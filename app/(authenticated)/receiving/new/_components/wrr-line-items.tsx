@@ -22,6 +22,7 @@ import { ItemSearchCombobox } from "./ItemSearchCombobox";
 
 export interface ImportedWrrLine {
   itemId: string;
+  sourceItemCode?: string;
   customerItemCode: string;
   description?: string;
   lotNumber: string;
@@ -37,6 +38,8 @@ export interface ImportedWrrLine {
 
 interface LineState {
   cartonQty: string;
+  lotNumber: string;
+  sourceItemCode: string;
   expectedQty: string;
   unitCbm: string;
   uom: string;
@@ -52,6 +55,8 @@ interface LineState {
 
 const EMPTY_LINE: LineState = {
   cartonQty: "",
+  lotNumber: "",
+  sourceItemCode: "",
   expectedQty: "",
   unitCbm: "",
   uom: "",
@@ -71,14 +76,8 @@ const STANDARD_UOM_OPTIONS = [
   { value: "meter", label: "METER" },
 ] as const;
 
-// Item Code label is conditional on the WRR's Inventory Model (2026-08-19
-// user request): Trading lines are identified by DSGC Item Number; VMI (and
-// unset/Supplies) lines keep the original Supplier Item Code framing —
-// `wrr_items` has no separate `dsgc_item_number` column at the line level,
-// so both cases still post to the same `line_N_itemCode` field / `item_code`
-// column, only the label changes.
 function itemCodeLabel(flowType: string): string {
-  return flowType === "trading" ? "DSGC Item Number" : "Item Code (Supplier)";
+  return flowType === "trading" ? "DSGC Item Number" : "Item Code";
 }
 
 export function WrrLineItems({
@@ -108,6 +107,8 @@ export function WrrLineItems({
         const item = itemOptions.find((candidate) => candidate.id === imp.itemId);
         return {
           cartonQty: imp.packageCount || (item ? String(exactCartonCount(Number(imp.expectedQty), item.spq) ?? "") : ""),
+          lotNumber: imp.lotNumber || "",
+          sourceItemCode: imp.sourceItemCode || "",
           expectedQty: imp.expectedQty || "",
           unitCbm: imp.unitCbm || (item ? item.volumeCbm : "0.001"),
           // Once an enrolled item is known, its UOM is authoritative. The
@@ -117,7 +118,7 @@ export function WrrLineItems({
             ? flowType === "trading"
               ? (item.dsgcItemNumber ?? item.code)
               : (item.supplierItemCode ?? item.code)
-            : "",
+            : (imp.sourceItemCode ?? ""),
           itemDescription: item ? (item.description?.trim() || item.name) : (imp.description || ""),
           customerItemCode: imp.customerItemCode || (item ? (item.customerItemCode ?? "") : ""),
           manufactureDate: imp.mfgDate || "",
@@ -188,12 +189,12 @@ export function WrrLineItems({
     } : line));
   }
 
-  function editItemCode(index: number, value: string) {
+  function editItemCode(index: number, _value: string) {
     setLines((prev) => prev.map((line, i) => i === index ? {
       ...line,
       itemId: "",
-      itemCode: value,
-      cartonQty: "",
+      // Search text is not an enrolled item code and is never written to WRR.
+      itemCode: "",
       itemDescription: "",
       customerItemCode: "",
       unitCbm: "",
@@ -275,6 +276,9 @@ export function WrrLineItems({
 
             <input type="hidden" name={`line_${index}_itemId`} value={line.itemId} />
             <input type="hidden" name={`line_${index}_itemCode`} value={line.itemCode} />
+            <input type="hidden" name={`line_${index}_sourceItemCode`} value={line.sourceItemCode} />
+            <input type="hidden" name={`line_${index}_lotNumber`} value={line.lotNumber} />
+            <input type="hidden" name={`line_${index}_expectedCartonCount`} value={line.cartonQty} />
             <input type="hidden" name={`line_${index}_disposition`} value="store" />
 
             {/* Row 1: Item Identification (3 balanced columns) */}
@@ -295,7 +299,6 @@ export function WrrLineItems({
                     selectedItemDescription={line.itemDescription}
                     onSelectItem={(item) => chooseItem(index, item.id)}
                     onInputValueChange={(value) => editItemCode(index, value)}
-                    onUseTypedCode={(value) => editItemCode(index, value)}
                     onRefresh={onRefresh}
                     disabled={isImported}
                   />
@@ -332,8 +335,13 @@ export function WrrLineItems({
               </div>
             </div>
 
-            {/* Row 2: Dates (lot identity is captured during receiving) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+            {/* Row 2: Expected lot and dates */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
+              <div>
+                <label htmlFor={`line-${index}-lotNumber`} className="block font-label text-label text-text-grey">Expected Lot Number (CIPL)</label>
+                <input id={`line-${index}-lotNumber`} value={line.lotNumber} readOnly={isImported} onChange={(e) => updateLine(index, "lotNumber", e.target.value)} placeholder="Not supplied" className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-body text-body-md text-on-surface ${isImported ? "bg-slate-100" : "bg-surface-white"}`} />
+                <p className="mt-1 font-body text-[11px] text-text-grey">Expected lot only; it does not define pallet contents.</p>
+              </div>
               {/* Col 1: Manufacturing Date */}
               <div>
                 <label htmlFor={`line-${index}-manufactureDate`} className="block font-label text-label text-text-grey">
@@ -379,19 +387,16 @@ export function WrrLineItems({
               </div>
             </div>
 
-            {/* Row 3: CIPL cartons, derived total units/labels, CBM & UOM */}
+            {/* Row 3: Pre-alert quantities and packaging validation */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
               {/* Col 1: CIPL carton quantity, with total units derived from SPQ */}
               <div>
                 {selectedItem ? (
                   <>
-                    <label htmlFor={`line-${index}-cartonQty`} className="block font-label text-label text-text-grey">
-                      Carton Qty (CIPL) <span aria-hidden="true" className="text-brand-red">*</span>
-                    </label>
+                    <label htmlFor={`line-${index}-cartonQty`} className="block font-label text-label text-text-grey">Expected Cartons / Packages (CIPL)</label>
                     <input
                       id={`line-${index}-cartonQty`}
                       type="number"
-                      required
                       min="1"
                       step="1"
                       value={line.cartonQty}
@@ -429,36 +434,12 @@ export function WrrLineItems({
                 )}
               </div>
 
-              {/* Col 2: Derived carton QR labels */}
+              {/* Col 2: SPQ reconciliation only; labels are created per pallet at receiving. */}
               <div>
-                <label className="block font-label text-label text-text-grey">
-                  Carton QR Labels
-                </label>
-                {(() => {
-                  const spq = selectedItem?.spq ?? 0;
-                  const total = Number(line.expectedQty);
-                  const valid = Number.isInteger(total) && total > 0 && spq > 0 && total % spq === 0;
-                  const cartons = Number.isInteger(total) && total > 0 && spq > 0 ? total / spq : 0;
-                  return (
-                    <>
-                      <div
-                        aria-live="polite"
-                        className={`mt-1 flex h-11 items-center rounded-lg border px-3 font-mono text-mono-md ${valid ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}
-                      >
-                        {valid ? `${cartons} labels` : selectedItem ? "Enter carton quantity" : "Select an enrolled item"}
-                      </div>
-                    </>
-                  );
-                })()}
+                <label className="block font-label text-label text-text-grey">Expected Total Units</label>
+                <div aria-live="polite" className="mt-1 flex h-11 items-center rounded-lg border border-outline-variant/40 bg-surface-white px-3 font-mono text-mono-md text-on-surface">{line.expectedQty || "Resolve item and SPQ"}</div>
                 <p className="mt-1 font-body text-[11px] text-text-grey">
-                  {selectedItem && (
-                    <>
-                      <span className="font-mono font-semibold text-brand-navy">
-                        SPQ detected: {selectedItem.spq} units/carton
-                      </span>{" "}
-                    </>
-                  )}
-                  {selectedItem ? "Derived from carton quantity × enrolled SPQ." : "Derived from total units ÷ enrolled SPQ."}
+                  {selectedItem ? `${line.cartonQty || "0"} cartons × SPQ ${selectedItem.spq}.` : "Select an enrolled item to validate total units against SPQ."}
                 </p>
               </div>
 

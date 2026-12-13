@@ -248,6 +248,19 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Receiving lot-group and customisable-location amendment approval — Product owner: User, 2026-12-10 (chat).
 - [x] Receiving lot-group and customisable-location amendment approval — Second approver: andjhelyn, 2026-12-10 (relayed by the Product Owner in chat).
 
+## Approved 2026-12-13 amendment — Organization-Owned Pre-Alerts and Mixed-Pallet Receiving
+
+See [Organization-Owned Pre-Alerts and Mixed-Pallet Receiving](amendment-mixed-pallet-receiving.md). The 2026-12-13 collective approval authorizes this replacement contract. Check implementation tasks only after RED → GREEN → VERIFY evidence is recorded.
+
+- [ ] Update WRR/CIPL item selection and create/edit server validation to require an active item explicitly owned by the selected Organization, including imported rows; reject unassigned legacy items.
+- [ ] Preserve CIPL item, lot, and package/carton quantity in the pre-alert and reconcile with SPQ without inferring physical pallet contents.
+- [ ] Replace one-item/one-lot and per-line placement assumptions with mixed pallet content and per-pallet atomic/idempotent placement.
+- [ ] Add remaining expected item/lot carton totals, server-issued Pallet ID, ID-only QR, readable multi-row label, destination scan, and item/lot reconciliation/discrepancy resolution.
+- [ ] Add approved enrollment recovery path; remove free-text item-code fallback and WRR line carton-label preview.
+- [ ] Add focused unit, integration, real-Postgres/RLS, and browser/scanner coverage listed in the amendment.
+
+**Sign-offs:** Product Owner — User, 2026-12-13 (“we approve”); second approval — collectively conveyed by User, 2026-12-13.
+
 ## Reconciled tasks — receiving line loop (2026-12-10)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.

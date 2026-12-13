@@ -34,6 +34,7 @@ function reasonIcon(reasonCode: string): LucideIcon {
     case "unknown_item":
     case "pick_not_completed":
     case "invalid_status":
+    case "physical_pallet_receiving_active":
       return Ban;
     case "offline":
     case "offline_blocked":
@@ -92,6 +93,13 @@ export function ScanDiscrepancyModal({
           description: "This barcode isn't a registered item.",
           recommendation: "Enroll this item in Master Data or verify if the vendor used an internal part number.",
           canEnroll: true,
+        };
+      case "physical_pallet_receiving_active":
+        return {
+          title: "Physical Pallet Receiving Started",
+          description: "This WRR has staged or placed physical pallets, so line-based scans cannot continue.",
+          recommendation: "Continue with the staged pallet labels, place every pallet, then reconcile the WRR.",
+          canEnroll: false,
         };
       case "no_match":
         return {

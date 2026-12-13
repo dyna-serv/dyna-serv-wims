@@ -183,6 +183,15 @@ function makeReceivingDb(
       const allRows = [...wrrRows, ...wrrItemRows];
       const chain = makeSelectChain(allRows);
       chain.from.mockImplementation((table: Record<PropertyKey, unknown>) => {
+        if (table[Symbol.for("drizzle:Name")] === "items") {
+          const catalogRows = allRows.flatMap((row) => {
+            const joinedItem = row.items as AnyRecord | undefined;
+            if (joinedItem) return [{ ...joinedItem, id: row.itemId ?? row.wrr_items?.itemId ?? joinedItem.id, defaultSupplierPartyId: joinedItem.defaultSupplierPartyId ?? "party-uuid-vendor", ownerPartyId: joinedItem.defaultSupplierPartyId ?? "party-uuid-vendor", isActive: joinedItem.isActive ?? true }];
+            if (row.wrr_items?.items) return [{ ...row.wrr_items.items, id: row.wrr_items.itemId ?? row.wrr_items.items.id, defaultSupplierPartyId: row.wrr_items.items.defaultSupplierPartyId ?? "party-uuid-vendor", ownerPartyId: row.wrr_items.items.defaultSupplierPartyId ?? "party-uuid-vendor", isActive: row.wrr_items.items.isActive ?? true }];
+            return wrrItemRows.includes(row) ? [row] : [];
+          });
+          return makeSelectChain(catalogRows);
+        }
         if (table[Symbol.for("drizzle:Name")] === "parties") {
           return makeSelectChain(organizationRows);
         }
@@ -392,11 +401,7 @@ describe("createWrr — success (R1.1, R1.4, design.md §4)", () => {
     expect((db._inserted[1] as AnyRecord[])[0].uom).toBe("piece");
   });
 
-  it("(AC: itemCode resolves to catalog itemId) resolves line.itemId from the items catalog when the caller supplies itemCode but not itemId, so the line is not permanently unlinked from an already-enrolled item", async () => {
-    // The items-catalog lookup shares the same generic select() mock as the
-    // wrr/wrr_items rows — passing the match as the second arg makes it the
-    // row returned for any select() call in this test (createWrr issues only
-    // one: the catalog lookup).
+  it("does not bind a CIPL source code to an item without an explicit enrolled item selection", async () => {
     const db = makeReceivingDb([], [{
       id: "resolved-item-uuid",
       defaultSupplierPartyId: "party-uuid-vendor",
@@ -425,13 +430,11 @@ describe("createWrr — success (R1.1, R1.4, design.md §4)", () => {
       mockRlsDeps(db).deps,
     );
 
-    expect(result.ok).toBe(true);
-    // Second insert() call is the wrr_items batch (first is wrr_documents).
-    const insertedLines = db._inserted[1] as AnyRecord[];
-    expect(insertedLines[0].itemId).toBe("resolved-item-uuid");
+    expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/select an active item enrolled/i)] });
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
-  it("allows an imported legacy item with no default organization when the WRR supplies the source organization", async () => {
+  it("rejects an imported legacy item with no organization assignment", async () => {
     const db = makeReceivingDb([], [{
       id: "legacy-item-uuid",
       defaultSupplierPartyId: null,
@@ -458,9 +461,8 @@ describe("createWrr — success (R1.1, R1.4, design.md §4)", () => {
       mockRlsDeps(db).deps,
     );
 
-    expect(result.ok).toBe(true);
-    const insertedLines = db._inserted[1] as AnyRecord[];
-    expect(insertedLines[0].itemId).toBe("legacy-item-uuid");
+    expect(result).toEqual({ ok: false, errors: [expect.stringMatching(/select an active item enrolled/i)] });
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
   it("rejects a selected item that is not assigned to the WRR organization", async () => {

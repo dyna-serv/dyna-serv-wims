@@ -93,12 +93,9 @@ export type WrrItemOption = {
 };
 
 /**
- * Lists active catalog items for the WRR office form. Existing inventory
- * imports predate the required item-to-organization field and therefore have
- * a nullable `defaultSupplierPartyId`; they must still be selectable so an
- * operator can receive them against the WRR's selected source organization.
- * The client marks those legacy rows as unassigned, while the server action
- * still rejects an explicitly assigned item from a different organization.
+ * Lists active catalog items for the WRR office form. The caller filters these
+ * options to the selected Organization; unassigned legacy items remain
+ * unavailable until they are explicitly enrolled.
  */
 export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOption[]> {
   try {

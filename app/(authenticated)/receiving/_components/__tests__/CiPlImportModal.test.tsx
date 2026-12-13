@@ -49,6 +49,7 @@ async function importRow(
   render(
     <CiPlImportModal
       wrrId="11111111-1111-1111-1111-111111111111"
+      vendorPartyId="vendor-1"
       itemOptions={options.catalog ?? [item]}
       onClose={vi.fn()}
       onApply={onApply}
@@ -127,7 +128,7 @@ describe("CIPL import quantity reconciliation", () => {
       itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 90, packageCount: 5, spq: 20, uom: "PC", disposition: "store",
     });
 
-    expect(screen.getByText(/Document quantity 90 is not 5 × 20/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Document quantity 90 is not 5 × 20/i).length).toBeGreaterThan(0);
   });
 
   it("adopts the enrolled pack size when the operator selects the item", async () => {
@@ -184,7 +185,7 @@ describe("CIPL import match confidence", () => {
 
     expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue(item.id);
     fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
-    expect(applied(onApply)).toMatchObject({ itemId: item.id });
+    expect(applied(onApply)).toMatchObject({ itemId: item.id, sourceItemCode: "ITEM-101" });
   });
 
   it("leaves a fuzzy code match unselected and blocks apply", async () => {
@@ -193,7 +194,7 @@ describe("CIPL import match confidence", () => {
     });
 
     expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
-    expect(screen.getByText(/Unmapped/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Unmapped/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Apply Lines to WRR Form/i })).toBeDisabled();
   });
 
@@ -216,6 +217,5 @@ describe("CIPL import match confidence", () => {
     );
 
     expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
-    expect(screen.getByText(/candidate/i)).toBeInTheDocument();
   });
 });

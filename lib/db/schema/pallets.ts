@@ -13,9 +13,11 @@ export type PalletStatus = (typeof palletStatuses)[number];
 export const pallets = pgTable("pallets", {
   id: uuid("id").primaryKey().defaultRandom(),
   palletId: text("pallet_id").notNull().unique(), // system-generated, never reused
-  itemId: uuid("item_id").references(() => items.id).notNull(),
-  lotNumber: varchar("lot_number", { length: 100 }).notNull(),
-  lotId: uuid("lot_id").references(() => lots.id).notNull(),
+  // Legacy summary fields are null for mixed-content pallets; pallet_contents
+  // is authoritative for their item and lot composition.
+  itemId: uuid("item_id").references(() => items.id),
+  lotNumber: varchar("lot_number", { length: 100 }),
+  lotId: uuid("lot_id").references(() => lots.id),
   wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id), // optional provenance
   cartonCount: integer("carton_count").notNull(),
   status: text("status").$type<PalletStatus>().notNull().default("active"),

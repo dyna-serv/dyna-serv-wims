@@ -85,6 +85,10 @@ history contract in their owning approved specs. They are not duplicated here.
 - Product Owner sign-off: Lauren, 2026-11-04.
 - Second sign-off: System standing approval convention, 2026-11-04.
 
+## Pending 2026-12-13 content-model amendment
+
+The [Mixed Pallet Contents and Pallet-Level Receipt Commit amendment](amendment-mixed-pallet-contents.md) records the proposed replacement for single-item/one-lot pallets and line-wide receiving commits. Existing approved requirements remain the baseline until the amendment's second sign-off and dependent tasks are reconciled.
+
 ## Reconciled amendments — pallet-first identity and scanning (2026-12-10)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.

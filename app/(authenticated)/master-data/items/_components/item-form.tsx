@@ -43,6 +43,7 @@ interface ItemFormProps {
   supplierParties: SupplierPartyOption[];
   cancelHref: string;
   initialCode?: string;
+  initialPartyId?: string;
   suggestedDsgcCode?: string;
   suggestedGenericCode?: string;
 }
@@ -71,6 +72,7 @@ export function ItemForm({
   supplierParties,
   cancelHref,
   initialCode = "",
+  initialPartyId = "",
   suggestedDsgcCode = "DSGC-TRD-0001",
   suggestedGenericCode = "ITM-00001",
 }: ItemFormProps) {
@@ -82,7 +84,7 @@ export function ItemForm({
   const [localCategories, setLocalCategories] = useState<CategoryOption[]>(categories);
 
   // Organization selection & auto-assigned inventory model state
-  const [selectedPartyId, setSelectedPartyId] = useState(item?.defaultSupplierPartyId ?? "");
+  const [selectedPartyId, setSelectedPartyId] = useState(item?.defaultSupplierPartyId ?? initialPartyId);
   const [autoAssignedInfo, setAutoAssignedInfo] = useState<string | null>(() => {
     if (item?.defaultSupplierPartyId) {
       const p = supplierParties.find((party) => party.id === item.defaultSupplierPartyId);
@@ -127,7 +129,7 @@ export function ItemForm({
     ? initialCategory.id
     : "";
   const organizationInventoryModel = supplierParties.find(
-    (party) => party.id === item?.defaultSupplierPartyId,
+    (party) => party.id === (item?.defaultSupplierPartyId ?? initialPartyId),
   )?.defaultInventoryModel;
   const initialInventoryModel =
     organizationInventoryModel ?? "";
