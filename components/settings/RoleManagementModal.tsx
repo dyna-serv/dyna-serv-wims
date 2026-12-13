@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import {
   deleteDynamicRole,
   listPermissionCatalog,
@@ -58,7 +60,7 @@ export function AccessDialog({ title, onClose, busy = false, children }: { title
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy} className="max-h-full w-full max-w-4xl overflow-y-auto rounded-xl border border-border bg-surface shadow-elevation-2 outline-hidden">
         <div className="flex items-center justify-between gap-4 border-b border-border p-4 sm:px-6">
           <h2 id={titleId} className="font-heading text-headline-sm text-heading">{title}</h2>
-          <button type="button" className={`${button} flex min-w-11 items-center justify-center px-2`} aria-label="Close access editor" onClick={onClose} disabled={busy}><X className="h-5 w-5" /></button>
+          <Button type="button" variant="ghost" size="sm" aria-label="Close access editor" onClick={onClose} disabled={busy}><X className="h-5 w-5" /></Button>
         </div>
         {children}
       </div>
@@ -89,7 +91,7 @@ export function RoleManagementModal({ isOpen, onClose, roles, canManageAccess = 
     <div className="grid gap-6 p-4 sm:p-6 md:grid-cols-3">
       <div className="space-y-3">
         <h3 className="font-heading text-body-md text-heading">Role catalog</h3>
-        {canManageAccess && <button className={`${button} w-full bg-brand-navy text-white`} type="button" disabled={busy} onClick={() => setSelectedId("__new__")}>Create role</button>}
+        {canManageAccess && <Button variant="primary" size="sm" fullWidth type="button" disabled={busy} onClick={() => setSelectedId("__new__")}>Create role</Button>}
         <div className="space-y-2">{roles.map((role) => <button key={role.id} type="button" disabled={busy} aria-pressed={!creating && selected?.id === role.id} onClick={() => setSelectedId(role.id)} className={`${button} w-full text-left ${!creating && selected?.id === role.id ? "bg-background text-heading" : "bg-surface text-text-primary"}`}><span className="block wrap-break-word">{role.name}</span><span className="block font-body text-body-sm text-text-secondary">{role.isSystem ? "Protected system role" : "Custom role"}{!role.isActive ? " · Inactive" : ""}</span></button>)}</div>
       </div>
       <div className="min-w-0 md:col-span-2">
@@ -137,15 +139,15 @@ function RoleEditor({ role, canManageAccess, onBusy, onSaved }: { role: DynamicR
   if (!editable) return <div className="space-y-4"><h3 className="font-heading text-headline-sm text-heading">{role?.name}</h3><p className="font-body text-body-sm text-text-secondary">{role?.description}</p>{role?.isSystem && <p className="rounded-lg bg-background p-3 font-body text-body-sm text-text-primary">System roles are protected. Create a custom role for a different permission bundle.</p>}<h4 className="font-label text-label text-heading">Exact permissions</h4><GrantList grants={role?.grants ?? []} /></div>;
   return <form onSubmit={(event) => { event.preventDefault(); void mutate(false); }} className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-2">
-      <label className="space-y-1 font-label text-label text-heading">Role key<input className={input} value={key} onChange={(event) => setKey(event.target.value)} disabled={Boolean(role) || pending} required pattern="[a-z][a-z0-9_]+" minLength={2} maxLength={100} /></label>
-      <label className="space-y-1 font-label text-label text-heading">Role name<input className={input} value={name} onChange={(event) => setName(event.target.value)} disabled={pending} required minLength={2} maxLength={255} /></label>
+      <Input label="Role key" value={key} onChange={(event) => setKey(event.target.value)} disabled={Boolean(role) || pending} required pattern="[a-z][a-z0-9_]+" minLength={2} maxLength={100} sizeVariant="sm" />
+      <Input label="Role name" value={name} onChange={(event) => setName(event.target.value)} disabled={pending} required minLength={2} maxLength={255} sizeVariant="sm" />
     </div>
     <label className="block space-y-1 font-label text-label text-heading">Description<textarea className={input} value={description} onChange={(event) => setDescription(event.target.value)} disabled={pending} maxLength={2000} /></label>
     <div className="rounded-lg bg-background p-3 font-body text-body-sm text-text-primary">Permissions combine across assigned roles. Warehouse-wide permissions apply across Organizations. Assigned Organization permissions are limited by each account’s active Organization and Inventory Model scope. Scoped and warehouse-wide grants cannot be mixed in one role. Organization accounts must keep scoped access. Removing a grant here changes access for every account assigned this role.</div>
     <fieldset disabled={pending || !catalog} className="space-y-3">
       <legend className="font-label text-label text-heading">Permissions ({grants.length} selected)</legend>
       {catalogError ? <p role="alert" className="font-body text-body-sm text-status-held">{catalogError}</p> : !catalog ? <p role="status" className="font-body text-body-sm text-text-secondary">Loading permission catalog…</p> : <>
-        <label className="block font-label text-label text-heading">Find permissions<input className={input} value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Resource or action" /></label>
+        <Input label="Find permissions" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Resource or action" sizeVariant="sm" />
         <div className="max-h-80 overflow-y-auto rounded-lg border border-border">{catalog.filter((option) => `${option.resource}.${option.action}`.includes(filter.toLowerCase())).map((option) => <label key={grantKey(option)} className="flex min-h-11 cursor-pointer items-start gap-3 border-b border-border px-3 py-3 last:border-0"><input type="checkbox" className="mt-1 h-5 w-5 accent-primary" aria-label={`${option.resource}.${option.action} — ${scopeLabel(option.scopeKind)}`} checked={grants.some((grant) => grantKey(grant) === grantKey(option))} onChange={(event) => setGrants((current) => event.target.checked ? [...current, { permissionId: option.permissionId, scopeKind: option.scopeKind }] : current.filter((grant) => grantKey(grant) !== grantKey(option)))} /><span className="min-w-0"><code className="block break-all font-body text-body-sm text-text-primary">{option.resource}.{option.action}</code><span className="block font-body text-body-sm text-text-secondary">{scopeLabel(option.scopeKind)}{option.description ? ` · ${option.description}` : ""}</span></span></label>)}</div>
       </>}
     </fieldset>
@@ -154,8 +156,8 @@ function RoleEditor({ role, canManageAccess, onBusy, onSaved }: { role: DynamicR
     <label className="flex min-h-11 items-center gap-3 font-body text-body-sm text-text-primary"><input type="checkbox" className="h-5 w-5 accent-primary" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={pending} />I confirm these access changes and their effect on assigned accounts.</label>
     {error && <p role="alert" className="font-body text-body-sm text-status-held">{error}</p>}
     <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
-      {role?.isActive && <button className={`${button} bg-surface text-status-held`} type="button" disabled={!ready} onClick={() => void mutate(true)}>Deactivate role</button>}
-      <button className={`${button} bg-brand-navy text-white`} type="submit" disabled={!ready || mixedScopes || !catalog || Boolean(catalogError)}>{pending ? "Saving…" : role && !role.isActive ? "Reactivate role" : "Save role"}</button>
+      {role?.isActive && <Button variant="outline" size="sm" type="button" disabled={!ready} onClick={() => void mutate(true)}>Deactivate role</Button>}
+      <Button variant="primary" size="sm" type="submit" disabled={!ready || mixedScopes || !catalog || Boolean(catalogError)}>{pending ? "Saving…" : role && !role.isActive ? "Reactivate role" : "Save role"}</Button>
     </div>
   </form>;
 }

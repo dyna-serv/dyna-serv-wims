@@ -19,6 +19,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Users, ShieldCheck, SlidersHorizontal, Loader2 } from "@/components/ui/icons";
 import { Text } from "@/components/ui/Typography";
+import settingsScope from "./UserSettingsScope.module.css";
 
 const SETTINGS_NAV_GROUPS = [
   {
@@ -79,7 +80,8 @@ export function SettingsNav() {
     <nav
       aria-label="Settings"
       data-testid="settings-nav"
-      className="min-w-0 shrink-0 border-b border-border md:w-64 md:border-b-0 md:border-r md:py-2"
+      data-user-settings-surface="office"
+      className={`${settingsScope.scope} min-w-0 shrink-0 border-b border-border md:w-64 md:border-b-0 md:border-r md:py-2`}
     >
       <div className="flex gap-6 overflow-x-auto px-1 md:flex-col md:gap-6 md:overflow-visible md:px-0 md:pr-4">
         {SETTINGS_NAV_GROUPS.map((group) => (

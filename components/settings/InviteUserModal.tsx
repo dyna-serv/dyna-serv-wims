@@ -16,6 +16,8 @@ import {
 } from "@/lib/user-settings/schemas";
 import { SYSTEM_ROLE_OPTIONS } from "@/lib/user-settings/roles";
 import type { ActivePartyOption } from "@/app/(authenticated)/settings/team/actions";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export function InviteUserModal({
   parties,
@@ -76,72 +78,50 @@ export function InviteUserModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/40 p-4"
     >
       {/* Modal surface — Level 2 elevation per ui-ux-design-plan.md §6. */}
-      <div className="w-full max-w-md rounded-xl bg-surface-white p-6 shadow-elevation-2">
+      <div className="w-full max-w-md rounded-xl bg-surface p-6 shadow-elevation-2">
         <h2
           id="invite-user-title"
-          className="font-heading text-headline-md font-semibold text-on-surface"
+          className="font-heading text-headline-md font-semibold text-text-primary"
         >
           Invite User
         </h2>
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <label
-              htmlFor="invite-email"
-              className="font-label text-label uppercase tracking-wide text-on-surface"
-            >
-              Email address
-            </label>
-            <input
+            <Input
               id="invite-email"
+              label="Email address"
+              sizeVariant="sm"
+              error={errors.email}
               data-testid="invite-email-input"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             />
-            {errors.email && (
-              <p role="alert" className="font-body text-body-sm text-brand-red">
-                {errors.email}
-              </p>
-            )}
           </div>
 
           <div className="flex flex-col gap-1">
-            <label
-              htmlFor="invite-display-name"
-              className="font-label text-label uppercase tracking-wide text-on-surface"
-            >
-              Display name
-            </label>
-            <input
+            <Input
               id="invite-display-name"
+              label="Display name"
+              sizeVariant="sm"
+              error={errors.displayName}
               data-testid="invite-display-name-input"
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             />
-            {errors.displayName && (
-              <p role="alert" className="font-body text-body-sm text-brand-red">
-                {errors.displayName}
-              </p>
-            )}
           </div>
 
           <div className="flex flex-col gap-1">
-            <label
-              htmlFor="invite-role"
-              className="font-label text-label uppercase tracking-wide text-on-surface"
-            >
-              Role
-            </label>
+            <label htmlFor="invite-role" className="font-label text-label text-text-primary">Role</label>
             <select
               id="invite-role"
+              aria-label="Role"
               data-testid="invite-role-select"
               value={role}
               onChange={(e) => setRole(e.target.value as InviteUserInput["role"])}
-              className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="rounded border border-border/30 bg-surface px-3 py-2 font-body text-body-md text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               {SYSTEM_ROLE_OPTIONS.map((option) => (
                 <option key={option.key} value={option.key}>
@@ -155,18 +135,13 @@ export function InviteUserModal({
               step 5, FR-4.2). */}
           {requiresParty && (
             <div className="flex flex-col gap-1" data-testid="invite-party-field">
-              <label
-                htmlFor="invite-party"
-                className="font-label text-label uppercase tracking-wide text-on-surface"
-              >
-                Organization (Supplier / Customer)
-              </label>
+              <label htmlFor="invite-party" className="font-label text-label text-text-primary">Organization (Supplier / Customer)</label>
               <select
                 id="invite-party"
                 data-testid="invite-party-select"
                 value={partyId}
                 onChange={(e) => setPartyId(e.target.value)}
-                className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+                className="rounded border border-border/30 bg-surface px-3 py-2 font-body text-body-md text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
               >
                 <option value="">Select an organization…</option>
                 {parties.map((party) => (
@@ -176,7 +151,7 @@ export function InviteUserModal({
                 ))}
               </select>
               {errors.partyId && (
-                <p role="alert" className="font-body text-body-sm text-brand-red">
+                <p role="alert" className="font-body text-body-sm text-error">
                   {errors.partyId}
                 </p>
               )}
@@ -184,27 +159,29 @@ export function InviteUserModal({
           )}
 
           {serverError && (
-            <p role="alert" className="font-body text-body-md text-brand-red">
+            <p role="alert" className="font-body text-body-md text-error">
               {serverError}
             </p>
           )}
 
           <div className="mt-2 flex justify-end gap-3">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={onClose}
-              className="flex min-h-11 items-center rounded border-2 border-outline-variant/30 px-4 font-label text-label uppercase tracking-wide text-on-surface hover:bg-surface-light-grey"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              size="sm"
               data-testid="invite-submit"
               disabled={submitting}
-              className="flex min-h-11 items-center rounded bg-brand-red px-4 font-label text-label uppercase tracking-wide text-surface-white hover:bg-brand-red/90 disabled:opacity-60"
             >
               {submitting ? "Sending…" : "Send invite"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

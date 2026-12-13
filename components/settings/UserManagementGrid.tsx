@@ -25,6 +25,7 @@ import { UserAuditDrawer } from "./UserAuditDrawer";
 import { RoleManagementModal } from "./RoleManagementModal";
 import { UserAccessModal } from "./UserAccessModal";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { SettingsPageHeader } from "./SettingsLayoutPrimitives";
 import settingsScope from "./UserSettingsScope.module.css";
 import { DataTable } from "@/components/tables/DataTable";
@@ -347,13 +348,15 @@ export function UserManagementGrid({
             )}
             <span>{feedback.message}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
-            className="p-1 rounded-lg hover:bg-primary/5 text-text-secondary transition-colors"
           >
             <X className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       )}
 
@@ -373,38 +376,39 @@ export function UserManagementGrid({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setRolesModalOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 font-label text-label text-text-primary shadow-elevation-1 hover:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <Sliders className="h-4 w-4 text-text-secondary" />
               {canManageAccess ? "Manage Roles" : "Role Capability Reference"}
-            </button>
-            {canManageAccess && <button
+            </Button>
+            {canManageAccess && <Button
               type="button"
+              variant="primary"
+              size="sm"
               data-testid="open-invite-user"
               onClick={() => setInviteOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2 font-label text-label text-white shadow-elevation-1 hover:bg-brand-navy/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <UserPlus className="h-4 w-4" />
               Invite Operator
-            </button>}
+            </Button>}
           </div>
         </div>
 
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[260px] flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />
-            <input
-              type="text"
+          <div className="min-w-[260px] flex-1 max-w-md">
+            <Input
               data-testid="team-search-input"
               aria-label="Search team members by name, employee ID, email, or role"
               placeholder="Search by Name, Employee ID, Email, or Role..."
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="h-11 w-full rounded-xl border border-border bg-surface pl-9 pr-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              leftIcon={<Search className="size-4" aria-hidden="true" />}
+              sizeVariant="sm"
             />
           </div>
 

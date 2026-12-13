@@ -6,6 +6,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
 
 export function SuspendUserDialog({
   displayName,
@@ -43,21 +44,21 @@ export function SuspendUserDialog({
       data-testid="suspend-user-dialog"
       className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/40 p-4"
     >
-      <div className="w-full max-w-sm rounded-xl bg-surface-white p-6 shadow-elevation-2">
+      <div className="w-full max-w-sm rounded-xl bg-surface p-6 shadow-elevation-2">
         <h2
           id="suspend-user-title"
           className="font-heading text-headline-md font-semibold text-status-held"
         >
           Suspend {displayName}?
         </h2>
-        <p className="mt-2 font-body text-body-md text-text-grey">
+        <p className="mt-2 font-body text-body-md text-text-secondary">
           This immediately revokes their access and active sessions. This action is logged.
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-3">
           <label
             htmlFor="suspend-reason"
-            className="font-label text-label uppercase tracking-wide text-on-surface"
+            className="font-label text-label text-text-primary"
           >
             Reason
           </label>
@@ -67,31 +68,33 @@ export function SuspendUserDialog({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
-            className="rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-md text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
           />
 
           {error && (
-            <p role="alert" className="font-body text-body-sm text-brand-red">
+            <p role="alert" className="font-body text-body-sm text-error">
               {error}
             </p>
           )}
 
           <div className="mt-2 flex justify-end gap-3">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={onCancel}
-              className="flex min-h-11 items-center rounded border-2 border-outline-variant/30 px-4 font-label text-label uppercase tracking-wide text-on-surface hover:bg-surface-light-grey"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="destructive"
+              size="sm"
               data-testid="suspend-confirm"
               disabled={submitting}
-              className="flex min-h-11 items-center rounded bg-status-held px-4 font-label text-label uppercase tracking-wide text-surface-white hover:bg-status-held/90 disabled:opacity-60"
             >
               {submitting ? "Suspending…" : "Suspend user"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

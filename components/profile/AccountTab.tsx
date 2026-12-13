@@ -23,6 +23,9 @@ import { updateProfileDetails, disconnectCurrentDevice } from "@/app/(authentica
 import { EffectivePermissionsModal } from "./EffectivePermissionsModal";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export function AccountTab({ profile }: { profile: OwnProfile }) {
   const { formatTime } = useFormatSettings();
@@ -81,10 +84,10 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
     <div className="space-y-8">
       {/* ── 1. Personal Identity & Credentials ─────────────────── */}
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-border">
           {/* Avatar Upload / Capture */}
-          <div className="relative group shrink-0">
-            <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-700 shadow-xs">
+          <div className="flex shrink-0 flex-col items-center gap-2">
+            <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-border bg-background text-text-primary shadow-xs">
               {avatarPreview ? (
                 <img src={avatarPreview} alt={displayName} className="h-full w-full object-cover" />
               ) : (
@@ -93,8 +96,9 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
                 </span>
               )}
             </div>
-            <label className="absolute -bottom-2 -right-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-brand-navy text-white shadow-md hover:bg-brand-navy/90 transition-colors">
-              <Camera className="h-4 w-4" />
+            <label className="inline-flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg border border-primary bg-primary px-4 font-label text-body-md font-semibold text-white transition-colors hover:bg-primary-hover active:scale-[0.97]">
+              <Camera className="h-5 w-5" aria-hidden="true" />
+              Change photo
               <input
                 type="file"
                 accept="image/*"
@@ -108,17 +112,17 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
           {/* Quick Header Info */}
           <div className="space-y-1 text-center sm:text-left flex-1">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-              <h3 className="font-heading text-lg font-bold text-slate-900">{profile.displayName}</h3>
-              <span className="rounded-md bg-brand-navy/10 px-2 py-0.5 font-mono text-xs font-bold text-brand-navy border border-brand-navy/20">
+              <h3 className="font-heading text-subgroup-title font-bold text-text-primary">{profile.displayName}</h3>
+              <span className="rounded-md bg-brand-navy/10 px-2 py-0.5 font-mono text-body-sm font-bold text-brand-navy border border-brand-navy/20">
                 {profile.employeeId}
               </span>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-label text-[11px] font-bold text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="rounded-full bg-success/5 px-2 py-0.5 font-label text-body-sm font-bold text-status-success-strong border border-success/25 flex items-center gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-success/50" />
                 Active Badge
               </span>
             </div>
-            <p className="font-body text-xs text-slate-500">{profile.email || "No email registered"}</p>
-            <p className="font-body text-xs text-slate-400">
+            <p className="font-body text-body-sm text-text-secondary">{profile.email || "No email registered"}</p>
+            <p className="font-body text-body-sm text-text-secondary">
               Avatar and ID badge are synchronized across floor scanning stations.
             </p>
           </div>
@@ -126,52 +130,42 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
 
         {/* Form Inputs Grid */}
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="account-display-name" className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Full Legal Name <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="account-display-name"
-              type="text"
-              required
-              data-testid="display-name-input"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-            />
-          </div>
+          <Input
+            id="account-display-name"
+            label="Full Legal Name"
+            required
+            type="text"
+            data-testid="display-name-input"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            sizeVariant="floor"
+            surface="floor"
+          />
+
+          <Input
+            id="account-employee-id"
+            label="Employee ID Badge (Read-Only)"
+            type="text"
+            readOnly
+            disabled
+            value={profile.employeeId}
+            sizeVariant="floor"
+            surface="floor"
+          />
+
+          <Input
+            id="account-email"
+            label="Email"
+            type="email"
+            readOnly
+            disabled
+            value={profile.email ?? "—"}
+            sizeVariant="floor"
+            surface="floor"
+          />
 
           <div>
-            <label htmlFor="account-employee-id" className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Employee ID Badge (Read-Only)
-            </label>
-            <input
-              id="account-employee-id"
-              type="text"
-              readOnly
-              disabled
-              value={profile.employeeId}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-600 cursor-not-allowed"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="account-email" className="block font-label text-xs font-bold text-slate-700 mb-1">
-              Email
-            </label>
-            <input
-              id="account-email"
-              aria-label="Email"
-              type="email"
-              readOnly
-              disabled
-              value={profile.email ?? "—"}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-body text-xs text-slate-600 cursor-not-allowed"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="account-contact" className="block font-label text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor="account-contact" className="block font-label text-body-sm font-bold text-text-primary mb-1">
               Contact Phone Number
             </label>
             <PhoneInputField
@@ -188,60 +182,62 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
         {saveStatus && (
           <div
             role={saveStatus.type === "success" ? "status" : "alert"}
-            className={`flex items-center gap-2 rounded-xl p-3 text-xs font-medium border ${
+            className={`flex items-center gap-2 rounded-xl p-3 text-body-sm font-medium border ${
               saveStatus.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                : "bg-rose-50 text-rose-800 border-rose-200"
+                ? "bg-success/5 text-status-success-strong border-success/25"
+                : "bg-error/5 text-error border-error/25"
             }`}
           >
             {saveStatus.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-error" />
             )}
             <span>{saveStatus.message}</span>
           </div>
         )}
 
         <div className="flex justify-end">
-          <button
+          <Button
             type="submit"
             data-testid="save-display-name"
+            variant="floor-primary"
+            size="floor"
             disabled={isSaving}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
           >
             {isSaving ? "Saving..." : "Save Identity Changes"}
-          </button>
+          </Button>
         </div>
       </form>
 
       {/* ── 2. Assigned System Roles & Effective Permissions ────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
+      <section className="rounded-2xl border border-border/80 bg-background p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
           <div>
-            <h4 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
+            <h4 className="font-heading text-subgroup-title text-text-primary flex items-center gap-2">
               <Shield className="h-4 w-4 text-brand-navy" />
               Assigned Dynamic Roles &amp; Badges
             </h4>
-            <p className="mt-0.5 font-body text-xs text-slate-500">
+            <p className="mt-0.5 font-body text-body-sm text-text-secondary">
               Active roles determine what warehouse operations and financial tiers you can access.
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setPermissionsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-label text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
+            <ExternalLink className="h-3.5 w-3.5 text-text-secondary" />
             View Effective Permissions
-          </button>
+          </Button>
         </div>
 
         <div className="flex flex-wrap gap-2 pt-1">
           {profile.roles.map((role) => (
             <span
               key={role.key}
-              className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 font-label text-xs font-bold border ${role.color || "bg-white text-slate-800 border-slate-200"}`}
+              className="inline-flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-1.5 font-label text-body-sm font-bold text-primary"
             >
               <span className="h-2 w-2 rounded-full bg-current" />
               {role.name}
@@ -251,67 +247,70 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       </section>
 
       {/* ── 3. BYOD Device & Active Session Card ───────────────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      <section className="rounded-2xl border border-border/80 bg-surface p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
           <div>
-            <h4 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
+            <h4 className="font-heading text-subgroup-title text-text-primary flex items-center gap-2">
               <Smartphone className="h-4 w-4 text-primary" />
               BYOD Device &amp; Active Shift Session
             </h4>
-            <p className="mt-0.5 font-body text-xs text-slate-500">
+            <p className="mt-0.5 font-body text-body-sm text-text-secondary">
               Hardware device fingerprinting and floor shift bindings for physical scan attribution.
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="destructive"
+            size="sm"
             onClick={handleDisconnect}
             disabled={isDisconnecting}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 font-label text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors"
           >
             <LogOut className="h-3.5 w-3.5" />
             {isDisconnecting ? "Disconnecting..." : "Disconnect Device"}
-          </button>
+          </Button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 text-xs">
-          <div className="rounded-xl border border-slate-100 bg-[#F8FAFC] p-3 space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block font-mono">
+        <div className="grid gap-3 sm:grid-cols-2 text-body-sm">
+          <div className="rounded-xl border border-border bg-background p-3 space-y-1">
+            <span className="text-body-sm font-bold uppercase tracking-wider text-text-secondary block font-mono">
               Session Device Alias
             </span>
-            <p className="font-heading font-semibold text-slate-800 flex items-center gap-1.5">
-              <Smartphone className="h-3.5 w-3.5 text-slate-500" />
+            <p className="font-heading font-semibold text-text-primary flex items-center gap-1.5">
+              <Smartphone className="h-3.5 w-3.5 text-text-secondary" />
               {profile.session.deviceAlias}
             </p>
-            <p className="font-mono text-[11px] text-slate-400 truncate" title={profile.session.browserUserAgent}>
-              {profile.session.browserUserAgent}
-            </p>
+            <Tooltip content={profile.session.browserUserAgent}>
+              <p tabIndex={0} className="truncate font-mono text-body-sm text-text-secondary focus-visible:outline-hidden">
+                {profile.session.browserUserAgent}
+              </p>
+            </Tooltip>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-[#F8FAFC] p-3 space-y-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block font-mono">
+          <div className="rounded-xl border border-border bg-background p-3 space-y-1">
+            <span className="text-body-sm font-bold uppercase tracking-wider text-text-secondary block font-mono">
               Ephemeral Session UUID
             </span>
-            <p className="font-mono font-bold text-brand-navy text-xs">
+            <p className="font-mono font-bold text-brand-navy text-body-sm">
               {profile.session.sessionId}
             </p>
-            <p className="font-body text-[11px] text-slate-500 flex items-center gap-1">
-              <Wifi className="h-3 w-3 text-emerald-600" />
+            <p className="font-body text-body-sm text-text-secondary flex items-center gap-1">
+              <Wifi className="h-3 w-3 text-success" />
               {profile.session.ipAddress}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-[#F8FAFC] p-3 space-y-1 sm:col-span-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block font-mono">
+          <div className="rounded-xl border border-border bg-background p-3 space-y-1 sm:col-span-2">
+            <span className="text-body-sm font-bold uppercase tracking-wider text-text-secondary block font-mono">
               Current Shift &amp; Zone Binding
             </span>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <QrCode className="h-4 w-4 text-emerald-600" />
-                <span className="font-heading font-bold text-slate-800">
+                <QrCode className="h-4 w-4 text-success" />
+                <span className="font-heading font-bold text-text-primary">
                   {profile.session.shiftBinding}
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-slate-500">
+              <span className="font-mono text-body-sm text-text-secondary">
                 Logged in today at {profile.session.loginTime}
               </span>
             </div>
@@ -320,46 +319,46 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       </section>
 
       {/* ── 4. My Personal Activity Log (Self-Service Audit) ────── */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <section className="rounded-2xl border border-border/80 bg-surface p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
-            <h4 className="font-heading text-subgroup-title text-slate-900 flex items-center gap-2">
-              <History className="h-4 w-4 text-slate-700" />
+            <h4 className="font-heading text-subgroup-title text-text-primary flex items-center gap-2">
+              <History className="h-4 w-4 text-text-primary" />
               My Personal Activity Log (Self-Service Audit)
             </h4>
-            <p className="mt-0.5 font-body text-xs text-slate-500">
+            <p className="mt-0.5 font-body text-body-sm text-text-secondary">
               Recent physical floor scans, intakes, picks, and system actions bound to your account.
             </p>
           </div>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-600">
+          <span className="rounded-full bg-background px-2 py-0.5 font-mono text-body-sm font-bold text-text-secondary">
             {profile.recentActivity.length} recent
           </span>
         </div>
 
         {profile.recentActivity.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-500 font-body">
+          <p className="py-6 text-center text-body-sm text-text-secondary font-body">
             No personal activity records logged yet. Your physical floor scans, intakes, and profile changes will appear here.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-border">
             {profile.recentActivity.map((act) => (
-              <div key={act.id} className="py-3 flex items-start justify-between gap-3 text-xs first:pt-0 last:pb-0">
+              <div key={act.id} className="py-3 flex items-start justify-between gap-3 text-body-sm first:pt-0 last:pb-0">
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-heading font-bold text-slate-900">
+                    <span className="font-heading font-bold text-text-primary">
                       {act.action}
                     </span>
                     {act.entityId && (
-                      <span className="font-mono text-[10px] font-bold text-primary bg-blue-50 px-1.5 py-0.2 rounded border border-blue-100">
+                      <span className="font-mono text-body-sm font-bold text-primary bg-primary/5 px-1.5 py-0.2 rounded border border-primary/20">
                         {act.entityId}
                       </span>
                     )}
                   </div>
-                  <p className="font-body text-slate-600 text-[11px] line-clamp-1">
+                  <p className="font-body text-text-secondary text-body-sm line-clamp-1">
                     {act.details}
                   </p>
                 </div>
-                <span className="font-mono text-[10px] text-slate-400 shrink-0 mt-0.5">
+                <span className="font-mono text-body-sm text-text-secondary shrink-0 mt-0.5">
                   {formatTime(act.timestamp)}
                 </span>
               </div>

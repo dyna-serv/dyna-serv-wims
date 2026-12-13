@@ -444,18 +444,20 @@ export function SecuritySettingsView({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1 font-mono text-body-sm text-text-primary"
                   >
                     {ip}
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       aria-label={`Remove ${ip}`}
                       onClick={() =>
                         update("network", {
                           allowedIpRanges: draft.network.allowedIpRanges.filter((item) => item !== ip),
                         })
                       }
-                      className="rounded text-text-secondary hover:text-error"
+                      className="text-text-secondary hover:text-error"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    </Button>
                   </span>
                 ))
               )}
