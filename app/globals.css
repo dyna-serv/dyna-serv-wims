@@ -1380,6 +1380,13 @@ html[data-theme="dark"] svg[data-brand-logo] {
   border-collapse: collapse;
   text-align: start;
 }
+/* A sticky identity column only has a horizontal scroll surface when the
+ * table keeps its intrinsic column width. Fill the viewport when it fits;
+ * otherwise let the DataTable scroll region expose the remaining columns. */
+.bui-table--sticky {
+  width: max-content;
+  min-width: 100%;
+}
 /* Header background and borders live on the cells: with border-collapse the
  * browser doesn't paint backgrounds or borders set on the <thead> row group. */
 .bui-table thead th {

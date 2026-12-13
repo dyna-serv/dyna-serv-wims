@@ -271,7 +271,7 @@ export function DataTable<TData>({
   const isStickyColumn = (columnId: string) => stickyColumnIds.includes(columnId);
 
   return (
-    <div className={`space-y-3 ${className}`}>
+    <div className={`min-w-0 w-full space-y-3 ${className}`}>
       {/* ── Bento-Box Header Toolbar (Soft Cream Theme + Glassmorphism) ── */}
       {shouldRenderHeader && (
         <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-xs space-y-3">
@@ -428,7 +428,10 @@ export function DataTable<TData>({
             * what data-table-design-proposal-2026-12-03.md §1 and §6 ask
             * for. Per-cell padding/type/colour classes were removed with it;
             * what remains below is behaviour, not appearance. */}
-          <table className="bui-table" aria-label={title ?? "Data table records"}>
+          <table
+            className={`bui-table ${stickyColumnIds.length > 0 ? "bui-table--sticky" : ""}`}
+            aria-label={title ?? "Data table records"}
+          >
             {/* Header with Sorting & Google Sheets-Style Filter Popovers */}
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
