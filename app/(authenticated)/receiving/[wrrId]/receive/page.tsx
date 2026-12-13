@@ -33,7 +33,7 @@ import { db } from "@/lib/db/client";
 import { eq, and } from "drizzle-orm";
 import { locations } from "@/lib/db/schema/locations";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
-import { getPutawayLocationContents, suggestPutawayLocations } from "@/lib/db/queries/locations";
+import { suggestPutawayLocations } from "@/lib/db/queries/locations";
 import type { PutawayCandidate } from "@/lib/db/queries/locations";
 import { recordScan, startReceiving, commitWrrLine, closeWrrWithShortage } from "@/lib/actions/receiving";
 import type { WrrItemRow } from "@/lib/db/queries/receiving";
@@ -209,7 +209,6 @@ export default async function ReceiveFloorPage({
 
   // Fetch putaway suggestions (store) and active inspection locations.
   let primaryStoreCandidates: PutawayCandidate[] = [];
-  let primaryStoreContents: Record<string, Awaited<ReturnType<typeof getPutawayLocationContents>>[string]> = {};
   let inspectionLocations: Array<{ id: string; label: string }> = [];
 
   if (primaryReadyLine) {
@@ -235,13 +234,8 @@ export default async function ReceiveFloorPage({
         // recommendation window (for example, A1 locations).
         includeAll: true,
       });
-      primaryStoreContents = await getPutawayLocationContents(
-        db,
-        primaryStoreCandidates.map((candidate) => candidate.id),
-      );
     } catch {
       primaryStoreCandidates = [];
-      primaryStoreContents = {};
     }
   }
 
@@ -738,7 +732,6 @@ export default async function ReceiveFloorPage({
                 <PutawayLocationSelector
                   candidates={primaryStoreCandidates}
                   inspectionCandidates={inspectionLocations}
-                  contents={primaryStoreContents}
                   quantity={primaryReadyLine.cartonCount}
                   scannedQuantity={primaryReadyLine.scannedQty}
                   unitCbm={Number(primaryReadyLine.unitCbm) || 0}

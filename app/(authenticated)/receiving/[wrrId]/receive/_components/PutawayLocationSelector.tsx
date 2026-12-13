@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { LocationStoredItem, PutawayCandidate } from "@/lib/db/queries/locations";
+import type { PutawayCandidate } from "@/lib/db/queries/locations";
 import { LocationCombobox } from "./LocationCombobox";
 import { evaluateExpiry, expiryReviewKey, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 
 interface PutawayLocationSelectorProps {
   candidates: PutawayCandidate[];
   inspectionCandidates?: Array<{ id: string; label: string }>;
-  contents: Record<string, LocationStoredItem[]>;
   quantity: number;
   scannedQuantity?: number;
   unitCbm: number;
@@ -37,7 +36,6 @@ function maxBoxesFor(candidate: PutawayCandidate | undefined, unitCbm: number, q
 export function PutawayLocationSelector({
   candidates = [],
   inspectionCandidates = [],
-  contents = {},
   quantity = 0,
   scannedQuantity = quantity,
   unitCbm = 0,
@@ -367,9 +365,6 @@ export function PutawayLocationSelector({
               const opt = allLocationOptions.find((o) => o.id === allocation.locationId);
               if (!opt) return null;
               const location = candidates.find((c) => c.id === allocation.locationId);
-              const storedItems = location ? (contents[location.id] ?? []) : [];
-              const occupied = location ? (Number(location.occupiedCbm) || 0) : 0;
-              const maxCapacity = location ? (Number(location.maxCbmCapacity) || 0) : 0;
               const isInspection = opt.locationType === "inspection";
 
               return (
@@ -385,27 +380,11 @@ export function PutawayLocationSelector({
                   </summary>
                   <div className="mt-1 border-t border-outline-variant/30 pt-1">
                     {location ? (
-                      <>
-                        <p className="font-body text-body-md text-text-grey">
-                          Currently used: {occupied.toFixed(2)} of {maxCapacity.toFixed(2)} CBM
-                        </p>
-                        {storedItems.length > 0 ? (
-                          <ul className="mt-2 space-y-1">
-                            {storedItems.map((item) => (
-                              <li
-                                key={`${item.itemCode}-${item.lotNumber}`}
-                                className="font-body text-body-md text-text-grey"
-                              >
-                                {item.itemCode} · {item.lotNumber} · {item.qtyRemaining.toLocaleString()} pcs ({item.boxesRemaining.toLocaleString()} boxes) remaining
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="mt-2 font-body text-body-md text-text-grey">Location is empty.</p>
-                        )}
-                      </>
+                      <p className="font-body text-body-md text-text-grey">
+                        This receiving: {allocation.qty} box{allocation.qty === 1 ? "" : "es"} assigned to this location.
+                      </p>
                     ) : (
-                      <p className="font-body text-body-md text-text-grey">Inbound Inspection Holding Bay. Stock placed here will be quarantined for QA review.</p>
+                      <p className="font-body text-body-md text-text-grey">This receiving: {allocation.qty} box{allocation.qty === 1 ? "" : "es"} will be quarantined for QA review.</p>
                     )}
                   </div>
                 </details>

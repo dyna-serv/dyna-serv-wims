@@ -11,7 +11,6 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     render(
       <PutawayLocationSelector
         candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
-        contents={{}}
         quantity={7}
         scannedQuantity={1}
         unitCbm={1}
@@ -36,7 +35,6 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     const { container } = render(
       <PutawayLocationSelector
         candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
-        contents={{}}
         quantity={3}
         scannedQuantity={1}
         unitCbm={1}
@@ -68,7 +66,6 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     const { container } = render(
       <PutawayLocationSelector
         candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
-        contents={{}}
         quantity={2}
         scannedQuantity={1}
         unitCbm={1}
@@ -101,7 +98,6 @@ describe("PutawayLocationSelector whole-line receiving", () => {
             remainingCbm: 100,
           },
         ]}
-        contents={{}}
         quantity={3}
         scannedQuantity={1}
         unitCbm={1}
@@ -134,6 +130,8 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
 
     expect(screen.getByText(/3\/3 Boxes Assigned/)).toBeInTheDocument();
+    expect(screen.getByText("This receiving: 3 boxes assigned to this location.")).toBeInTheDocument();
+    expect(screen.queryByText(/Currently used:/)).not.toBeInTheDocument();
     expect(JSON.parse(unitLocationIds?.value ?? "null")).toEqual(["loc-1", "loc-1", "loc-1"]);
     expect(JSON.parse(allocations?.value ?? "null")).toEqual([
       { locationId: "loc-1", qty: 3 },
@@ -161,7 +159,6 @@ describe("PutawayLocationSelector whole-line receiving", () => {
             remainingCbm: 1000,
           },
         ]}
-        contents={{}}
         quantity={800}
         scannedQuantity={1}
         unitCbm={1}
@@ -200,7 +197,6 @@ describe("PutawayLocationSelector whole-line receiving", () => {
             remainingCbm: 1000,
           },
         ]}
-        contents={{}}
         quantity={70}
         scannedQuantity={1}
         unitCbm={1}
