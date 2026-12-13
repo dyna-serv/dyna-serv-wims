@@ -9,6 +9,7 @@ import { LotQrViewer } from "./LotQrViewer";
 import { OpeningStockImportModal } from "./OpeningStockImportModal";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
 export type AggregatedLot = {
   lotId: string;
@@ -373,6 +374,13 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-2 font-body text-body-sm text-text-secondary">
+        <span>Inventory terms:</span>
+        <BusinessTermHelp term="SPQ" content="Standard Pack Quantity: the enrolled number of base units in one box. Total quantity is calculated from SPQ multiplied by boxes." />
+        <BusinessTermHelp term="CBM" content="Cubic metres of warehouse volume, calculated from the item's packaging dimensions and quantity." />
+        <BusinessTermHelp term="FIFO and FEFO" content="FIFO prioritizes eligible stock received earliest. FEFO prioritizes eligible stock with the earliest expiry date." />
+        <BusinessTermHelp term="available quantity" content="Stock that can currently be allocated after existing commitments and eligibility rules are applied." />
+      </div>
       <DataTable
         columns={columns}
         data={items}

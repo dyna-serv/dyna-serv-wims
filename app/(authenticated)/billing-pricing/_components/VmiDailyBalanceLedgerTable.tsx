@@ -13,6 +13,7 @@ import type { VmiDailyBalanceRow, VmiCbmLedgerRow } from "@/lib/billing/queries/
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { FilterSelect } from "@/components/ui/FilterSelect";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
 type Option = { id: string; name: string; code: string };
 
@@ -142,6 +143,13 @@ export function VmiDailyBalanceLedgerTable({
           <p className="font-body text-body-sm text-text-grey">
             Nightly-computed CBM balances and storage amounts.
           </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 font-body text-body-sm text-text-secondary">
+            <span>Ledger terms:</span>
+            <BusinessTermHelp term="beginning balance" content="Eligible cubic-metre balance at the start of the billing day." />
+            <BusinessTermHelp term="IN / OUT FG and Raw" content="Inbound or outbound volume split between finished goods (FG) and raw materials (Raw). These movement categories explain how the daily storage balance changed." />
+            <BusinessTermHelp term="ending balance" content="Eligible cubic-metre balance at the end of the billing day, used in the period's daily storage calculation." />
+            <BusinessTermHelp term="applied rate" content="The storage rate used for that billing day under the applicable contract terms." />
+          </div>
         </div>
         <button
           type="button"

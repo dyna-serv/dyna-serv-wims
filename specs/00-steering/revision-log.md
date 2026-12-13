@@ -1,5 +1,9 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-13 — Product Owner approves tooltip, toast, and breadcrumb coverage
+
+The Product Owner approved the cross-screen tooltip/toast/breadcrumb coverage request in conversation. The approved presentation-only rules and business-term/feedback inventory are recorded in [tooltip-toast-breadcrumb-coverage-2026-12-13.md](tooltip-toast-breadcrumb-coverage-2026-12-13.md). Existing business behavior, permissions, calculations, and workflow contracts do not change. Tooltips are supplemental on office screens; floor-critical instructions and outcomes remain inline. Toasts require confirmed, non-duplicative outcomes; breadcrumbs use the shared component on office routes with meaningful parent navigation. Initial implementation adds keyboard-discoverable term help to the VMI billing overview, SOA archive, migration workspace, and Master Inventory register. Remaining route coverage and rendered browser review are outstanding.
+
 ## Track A inventory-plan reconciliation (2026-12-12)
 
 The older Milestone 2/Track A planning notes were stale: the Pick Lists index

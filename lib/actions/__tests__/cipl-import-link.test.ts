@@ -24,6 +24,7 @@ import { mockRlsDeps } from "@/lib/db/__tests__/helpers/mock-rls";
 
 const WRR_ID = "11111111-1111-1111-1111-111111111111";
 const UPLOAD_ID = "22222222-2222-2222-2222-222222222222";
+const ITEM_ID = "33333333-3333-3333-3333-333333333333";
 const CIPL_PATH = `cipl/${WRR_ID}/${UPLOAD_ID}/cipl.xlsx`;
 
 const confirmContext: AuthorizationContext = {
@@ -69,6 +70,15 @@ function makeDb() {
               relationship: "vmi_customer",
               relationshipIsActive: true,
             }])
+          : table[Symbol.for("drizzle:Name")] === "items"
+            ? chainOf([{
+                id: ITEM_ID,
+                defaultSupplierPartyId: "party-uuid-vendor",
+                isActive: true,
+                isPerishable: false,
+                spq: 1,
+                uom: "piece",
+              }])
           : chain,
       );
       return chain;
@@ -94,6 +104,7 @@ function input(overrides: AnyRecord = {}) {
     flowType: "vmi",
     commercialInvoiceNo: "INV-2026-77",
     lines: [{
+      itemId: ITEM_ID,
       lotNumber: "LOT-001",
       expectedQty: 100,
       unitCbm: 0.5,

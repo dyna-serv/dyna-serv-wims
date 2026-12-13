@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Building2, Package, Layers, Calendar, AlertCircle, CheckCircle2, ArrowRight } from "@/components/ui/icons";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 import type { VmiCbmLedgerRow } from "@/lib/billing/queries/vmi-ledger";
 
 interface BillingOverviewTabProps {
@@ -46,6 +47,7 @@ export function BillingOverviewTab({
           <div className="flex items-center justify-between">
             <span className="font-label text-label font-bold text-text-grey uppercase tracking-wider">
               Total Storage Footprint
+              <BusinessTermHelp compact term="storage footprint" content="Average daily occupied volume for the selected month, shown in cubic metres (CBM)." />
             </span>
             <Layers className="text-brand-blue" size={20} />
           </div>
@@ -76,6 +78,7 @@ export function BillingOverviewTab({
           <div className="flex items-center justify-between">
             <span className="font-label text-label font-bold text-text-grey uppercase tracking-wider">
               Accrued Storage Fees
+              <BusinessTermHelp compact term="accrued storage fees" content="Estimated storage charges accumulated for the selected month. The issued VMI period documents are the official bill." />
             </span>
             <Calendar className="text-brand-navy" size={20} />
           </div>
@@ -102,9 +105,15 @@ export function BillingOverviewTab({
           <div className="inline-flex items-center gap-2 rounded-lg bg-surface-light-grey px-3 py-1.5 font-label text-label text-text-grey">
             <CheckCircle2 size={16} className="text-status-available" />
             <span>Daily CBM Replay Active</span>
+            <BusinessTermHelp compact term="daily CBM replay" content="The daily balance calculation is available to build the selected month's storage summary." />
           </div>
         </div>
 
+        <div className="mb-2 flex flex-wrap items-center gap-2 font-body text-body-sm text-text-secondary">
+          <span>Billing terms:</span>
+          <BusinessTermHelp term="average daily CBM" content="Cubic metres of storage averaged across the selected billing month. This is a volume measure, not a one-day peak." />
+          <BusinessTermHelp term="storage rate per CBM" content="The contract rate applied to each billable cubic metre of storage for the selected period." />
+        </div>
         {summaryRows.length === 0 ? (
           <div className="py-12 text-center text-text-grey">
             <Package size={40} className="mx-auto mb-2 opacity-40" />

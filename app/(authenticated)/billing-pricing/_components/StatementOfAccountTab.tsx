@@ -7,6 +7,7 @@ import { FileText, Plus, Eye, Search, Filter, Building2, Calendar, DollarSign } 
 import type { VmiBillingPeriodRow } from "@/lib/billing/queries/vmi-ledger";
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
 import { SoaStatusSelect, type SoaStatus } from "@/components/billing/SoaStatusSelect";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
 interface StatementOfAccountTabProps {
   periods: VmiBillingPeriodRow[];
@@ -70,6 +71,12 @@ export function StatementOfAccountTab({
           <p className="font-body text-body-sm text-text-grey">
             Historical billing statements, locked exchange rates, and period settlement records.
           </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 font-body text-body-sm text-text-secondary">
+            <span>Billing terms:</span>
+            <BusinessTermHelp term="SOA" content="Statement of Account: the period statement summarizing charges, payments, and the amount due." />
+            <BusinessTermHelp term="locked exchange rate" content="The currency conversion rate captured for this issued period. It preserves the rate used for that statement." />
+            <BusinessTermHelp term="close period" content="Closing a billing period prepares its statement from the eligible activity and rates for the selected date range." />
+          </div>
         </div>
 
         <button
