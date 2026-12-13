@@ -54,7 +54,6 @@ export function OfficeLanding({
   hasTransferAccess: _hasTransferAccess,
   hasInspectionAccess: _hasInspectionAccess,
   hasApprovalAccess: _hasApprovalAccess,
-  hasFinancialAccess: _hasFinancialAccess,
   hasReportingAccess,
   openWrrRows: _openWrrRows,
   openPickListRows: _openPickListRows,
@@ -90,7 +89,7 @@ export function OfficeLanding({
   hasTransferAccess: boolean;
   hasInspectionAccess: boolean;
   hasApprovalAccess: boolean;
-  hasFinancialAccess: boolean;
+  hasFinancialAccess?: boolean;
   hasReportingAccess: boolean;
   openWrrRows: WrrDocumentRow[];
   openPickListRows: PickListRow[];

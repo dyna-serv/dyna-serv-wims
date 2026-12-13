@@ -9,6 +9,7 @@
 // See ./actions.ts for the known 02-rbac-roles backend seam gap
 // (`loadAuthorizationRecord` has no real query yet).
 import type { ReactNode } from "react";
+import "react-grid-layout/css/styles.css";
 import { AuthenticatedShellBoundary } from "@/components/global/AuthenticatedShellBoundary";
 import { ShellChrome } from "@/components/global/ShellChrome";
 import { UserPreferencesProvider } from "@/lib/user-settings/preferences";

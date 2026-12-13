@@ -43,8 +43,6 @@ import {
   getPickListCountByFlow,
 } from "@/lib/analytics/queries/outbound";
 import { toNumber } from "@/lib/analytics/queries/shared";
-import { listStockView } from "@/lib/db/queries/inventory";
-import type { StockViewRow } from "@/lib/db/queries/inventory";
 import { FloorLanding } from "./_components/FloorLanding";
 import { OfficeLanding, type RecentActivityItem } from "./_components/OfficeLanding";
 import type { WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
@@ -115,69 +113,6 @@ function withDashboardDataFallback<T>(request: Promise<T>, fallback: T): Promise
   });
 }
 
-// ─── Derived inventory preview (top N items by total available stock) ──────────
-// Groups listStockView rows by item, sums qtyRemaining, sorts descending, takes
-// top N. Returns items with their FIFO/FEFO-ordered lot summary.
-
-type ItemPreviewRow = {
-  itemId: string;
-  itemCode: string;
-  itemName: string;
-  uom: string;
-  totalQty: number;
-  flowType?: "vmi" | "trading" | "supplies";
-  lots: Array<{
-    lotId: string;
-    lotNumber: string;
-    locationLabel: string;
-    qtyRemaining: number;
-  }>;
-};
-
-function buildInventoryPreview(
-  stockRows: StockViewRow[],
-  topN: number,
-): ItemPreviewRow[] {
-  // Group by itemId, accumulate total qty.
-  const byItem = new Map<string, ItemPreviewRow>();
-  for (const row of stockRows) {
-    const existing = byItem.get(row.itemId);
-    if (existing) {
-      existing.totalQty += row.qtyRemaining;
-      if (!existing.lots.find((l) => l.lotId === row.lotId && l.locationLabel === row.locationLabel)) {
-        existing.lots.push({
-          lotId: row.lotId,
-          lotNumber: row.lotNumber,
-          locationLabel: row.locationLabel,
-          qtyRemaining: row.qtyRemaining,
-        });
-      }
-    } else {
-      byItem.set(row.itemId, {
-        itemId: row.itemId,
-        itemCode: row.itemCode,
-        itemName: row.itemName,
-        uom: row.uom,
-        totalQty: row.qtyRemaining,
-        flowType: row.flowType,
-        lots: [
-          {
-            lotId: row.lotId,
-            lotNumber: row.lotNumber,
-            locationLabel: row.locationLabel,
-            qtyRemaining: row.qtyRemaining,
-          },
-        ],
-      });
-    }
-  }
-  // Sort items descending by total available qty, take top N.
-  return Array.from(byItem.values())
-    .sort((a, b) => b.totalQty - a.totalQty)
-    .slice(0, topN);
-}
-
-
 // ─── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function Home() {
@@ -203,7 +138,6 @@ export default async function Home() {
     inspectionPermission,
     approvalPermission,
     reportingPermission,
-    financialPermission,
     dashboardCustomizationPermission,
   ] = await Promise.all([
     requirePermission(resolver, "receiving.view"),
@@ -212,7 +146,6 @@ export default async function Home() {
     requirePermission(resolver, "inspection.perform"),
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "reporting.read"),
-    requirePermission(resolver, "reporting.financial_read"),
     requirePermission(resolver, "dashboard.customize"),
   ]);
   const hasReceivingAccess = receivingPermission.kind === "authorized";
@@ -221,7 +154,6 @@ export default async function Home() {
   const hasInspectionAccess = inspectionPermission.kind === "authorized";
   const hasApprovalAccess = approvalPermission.kind === "authorized";
   const hasReportingAccess = reportingPermission.kind === "authorized";
-  const hasFinancialAccess = financialPermission.kind === "authorized";
   const canCustomizeDashboard = dashboardCustomizationPermission.kind === "authorized";
 
   async function handleQuickJump(formData: FormData): Promise<void> {
@@ -304,21 +236,18 @@ export default async function Home() {
   // with the shell's own authorization/notification reads.
   const [
     inventoryKpisResult,
-    stockRowsResult,
     openWrrRowsResult,
     openPickListRowsResult,
     openInspectionRowsResult,
     approvalRowsResult,
     weeklyTrendRowsResult,
     monthlyTrendRowsResult,
+    dashboardConfigurationResult,
   ] = await withDashboardDataTimeout(Promise.all([
     // Low Stock Items KPI — operational stock-count metric, gated
     // reporting.read (NOT reporting.financial_read — that gate was wrong
     // for a non-financial count; see specs/05 R11.5 gate-fix decision).
     hasReportingAccess ? withDashboardDataFallback(getInventoryKpis(), null) : Promise.resolve(availableDashboardData(null)),
-    // Master inventory preview — uses listStockView (lot_inventory_totals-backed)
-    // Gated reporting.financial_read so only supervisors/admins see it.
-    hasFinancialAccess ? withDashboardDataFallback(listStockView(db), [] as StockViewRow[]) : Promise.resolve(availableDashboardData([] as StockViewRow[])),
     // Action queue rows (max 3 each)
     hasReceivingAccess
       ? withDashboardDataFallback(listWrrDocuments(db, { limit: 3, offset: 0, status: "receiving_in_progress" }), { rows: [] as WrrDocumentRow[], total: 0 })
@@ -343,16 +272,18 @@ export default async function Home() {
     hasPickListAccess
       ? withDashboardDataFallback(getPickListQtyAndCbmTrend({ startDate: monthStart, endDate: now }, "all", "day"), [])
       : Promise.resolve(availableDashboardData([] as Array<{ period: string; total_qty: string; total_cbm: string }>)),
+    // Start the small personal-layout read with the first office data batch.
+    // Keeping it here avoids an extra sequential database round trip before
+    // the remaining dashboard queries can begin.
+    withDashboardDataFallback(
+      getDashboardConfigurationForSession(),
+      {
+        configuration: DEFAULT_DASHBOARD_CONFIGURATION,
+        isCustomized: false,
+        updatedAt: null,
+      },
+    ),
   ]));
-
-  const dashboardConfigurationResult = await withDashboardDataFallback(
-    getDashboardConfigurationForSession(),
-    {
-      configuration: DEFAULT_DASHBOARD_CONFIGURATION,
-      isCustomized: false,
-      updatedAt: null,
-    },
-  );
 
   const [
     recentWrrRowsResult,
@@ -396,7 +327,6 @@ export default async function Home() {
   ]));
 
   const inventoryKpis = inventoryKpisResult.data;
-  const stockRows = stockRowsResult.data;
   const openWrrRows = openWrrRowsResult.data;
   const openPickListRows = openPickListRowsResult.data;
   const openInspectionRows = openInspectionRowsResult.data;
@@ -413,7 +343,6 @@ export default async function Home() {
   const dashboardDeliveryPerformance = dashboardDeliveryPerformanceResult.data;
   const officeDataUnavailable = [
     inventoryKpisResult,
-    stockRowsResult,
     openWrrRowsResult,
     openPickListRowsResult,
     openInspectionRowsResult,
@@ -429,9 +358,6 @@ export default async function Home() {
     dashboardLocationOccupancyResult,
     dashboardDeliveryPerformanceResult,
   ].some((result) => result.unavailable);
-
-  // Build top-5 inventory preview from stock rows.
-  const inventoryPreview = buildInventoryPreview(stockRows, 5);
 
   // Chart axis ticks: the two call sites below ask for partial labels ("Mar 9",
   // "9") that none of lib/user-settings/format.ts's whole-date formatters
@@ -524,17 +450,6 @@ export default async function Home() {
     .sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1))
     .slice(0, 5);
 
-  // Compute stock ownership split for the donut chart
-  const stockOwnershipSplit = stockRows.reduce(
-    (acc, row) => {
-      if (row.flowType === "trading") acc.trading += row.qtyRemaining;
-      else if (row.flowType === "vmi") acc.vmi += row.qtyRemaining;
-      else if (row.flowType === "supplies") acc.supplies += row.qtyRemaining;
-      return acc;
-    },
-    { trading: 0, vmi: 0, supplies: 0 }
-  );
-
   // "office" and "party" tiers both receive the office content shape.
   return (
     <OfficeLanding
@@ -551,20 +466,18 @@ export default async function Home() {
       hasTransferAccess={hasTransferAccess}
       hasInspectionAccess={hasInspectionAccess}
       hasApprovalAccess={hasApprovalAccess}
-      hasFinancialAccess={hasFinancialAccess}
       hasReportingAccess={hasReportingAccess}
       openWrrRows={openWrrRows.rows}
       openPickListRows={openPickListRows.rows}
       openInspectionRows={openInspectionRows.rows}
       pendingApprovalRows={approvalRows.rows}
-      inventoryPreview={inventoryPreview}
+      inventoryPreview={[]}
       recentActivity={recentActivity}
       weeklyTrend={weeklyTrend}
       monthlyOutgoingQty={monthlyOutgoingQty}
       monthlyTrend={monthlyTrend}
       dispatchRate={dispatchRate}
       flowActivity={flowActivity}
-      stockOwnershipSplit={stockOwnershipSplit}
       dashboardKpis={dashboardKpisResult.unavailable ? undefined : dashboardKpis ?? undefined}
       dashboardMonthlyFlow={dashboardMonthlyFlowResult.unavailable ? undefined : dashboardMonthlyFlow}
       dashboardLocationOccupancy={dashboardLocationOccupancyResult.unavailable ? undefined : dashboardLocationOccupancy}

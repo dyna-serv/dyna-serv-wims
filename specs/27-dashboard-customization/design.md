@@ -128,10 +128,29 @@ office dashboard composition. Proposed client boundaries are:
 - `WidgetSettingsPanel` — widget-key-specific controls;
 - `widget-registry` and `dashboard-config-schema` — shared contracts.
 
-Edit mode is client-only and loaded only when needed. View mode remains
-server-rendered with Suspense boundaries. `react-grid-layout` is the preferred
-proof-of-fit candidate, but it is not added unless React 19, touch, keyboard,
-SSR boundary, and bundle checks pass. A narrow internal adapter is the fallback.
+Edit mode uses `react-grid-layout` v2 and is mounted only for authorized office
+users while they are editing. The dependency supplies pointer/touch drag,
+resize bounds, and serializable 12-column layouts; it receives only the
+server-authorized widget list and presentation data. Keep the existing
+keyboard move/resize controls because the grid library does not replace those
+accessible alternatives. View mode remains server-rendered and uses the same
+saved positions without mounting the editor. Floor and Organization Portal
+surfaces do not mount this grid.
+
+The application owns each widget's responsive presentation: desktop uses the
+persisted 12-column layout; tablet and narrow screens use a collision-free
+single-column stack. Persist only the validated desktop geometry. The editor
+must preserve widget identity and per-widget minimum/maximum dimensions when
+converting RGL callbacks to the existing dashboard configuration contract.
+At tablet widths the layout stacks into one wide card column and keeps touch
+dragging available; narrow mobile stays a one-column view with the existing
+keyboard move/resize controls.
+
+The Product Owner authorized adding this dependency on 2026-12-14 after the
+initial no-dependency decision. The v2 documentation declares React 18+
+compatibility and provides a container-width hook for responsive sizing. The
+implementation pins `react-grid-layout` 2.4.0 and still must verify React 19 rendering, touch interaction,
+keyboard alternatives, and client-only loading before release.
 
 The current approved UI tokens, Inter/JetBrains Mono typography, office card
 patterns, reduced-motion behavior, and `ui-ux-design-plan.md` responsive rules

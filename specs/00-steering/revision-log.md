@@ -1,5 +1,18 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-14 — Dashboard grid dependency and unused-read optimization
+
+The Product Owner authorized `react-grid-layout` v2 after the earlier
+no-dependency choice for dashboard customization. The editor now uses a
+dynamically loaded responsive grid for bounded drag and resize; the existing
+keyboard controls remain available, the saved desktop layout remains a
+12-column configuration, and floor/portal surfaces stay outside the editor.
+Recharts remains the chart library, and widget availability/data access remain
+capability-gated by the server. The root dashboard also stopped querying the
+full stock view for inventory preview/ownership data that `OfficeLanding` did
+not render, and its `reporting.financial_read` precheck was removed with that
+unused read. Runtime/type/accessibility verification remains outstanding.
+
 ## 2026-12-13 — Product Owner approves tooltip, toast, and breadcrumb coverage
 
 The Product Owner approved the cross-screen tooltip/toast/breadcrumb coverage request in conversation. The approved presentation-only rules and business-term/feedback inventory are recorded in [tooltip-toast-breadcrumb-coverage-2026-12-13.md](tooltip-toast-breadcrumb-coverage-2026-12-13.md). Existing business behavior, permissions, calculations, and workflow contracts do not change. Tooltips are supplemental on office screens; floor-critical instructions and outcomes remain inline. Toasts require confirmed, non-duplicative outcomes; breadcrumbs use the shared component on office routes with meaningful parent navigation. Initial implementation adds keyboard-discoverable term help to the VMI billing overview, SOA archive, migration workspace, and Master Inventory register. Remaining route coverage and rendered browser review are outstanding.

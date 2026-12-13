@@ -38,6 +38,7 @@
     "react": "19.2.8",
     "react-aria-components": "^1.23.0",
     "react-dom": "19.2.8",
+    "react-grid-layout": "2.4.0",
     "react-qr-code": "^2.2.0",
     "recharts": "^3.10.1",
     "resend": "6.18.1",
