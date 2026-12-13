@@ -136,15 +136,15 @@ describe("ItemDetailModal — movement date filter", () => {
     const user = await openMovementsTab();
 
     // Unfiltered: both movements are listed.
-    expect(screen.getByText("TXN-TODAY")).toBeInTheDocument();
-    expect(screen.getByText("TXN-YESTERDAY")).toBeInTheDocument();
+    expect(screen.getAllByText("TXN-TODAY").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("TXN-YESTERDAY").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: "Today" }));
 
     // 01:00 Manila on 2 January is today; 18:00 Manila on 1 January is not,
     // even though both fall on 2027-01-01 in UTC.
-    expect(screen.getByText("TXN-TODAY")).toBeInTheDocument();
-    expect(screen.queryByText("TXN-YESTERDAY")).not.toBeInTheDocument();
+    expect(screen.getAllByText("TXN-TODAY").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("TXN-YESTERDAY")).toHaveLength(0);
     expect(
       screen.queryByText(/No inventory movements match the selected date/i),
     ).not.toBeInTheDocument();

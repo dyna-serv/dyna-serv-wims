@@ -1,19 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
-import {
-  Search,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  X,
-  FileText,
-  ArrowRight,
-} from "@/components/ui/icons";
+import type { ColumnDef, Row } from "@tanstack/react-table";
+import { ArrowRight, FileText } from "@/components/ui/icons";
+import { DataTable } from "@/components/tables/DataTable";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
-import { TablePagination } from "@/components/ui/TablePagination";
-import { FilterSelect } from "@/components/ui/FilterSelect";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 const STATUS_CLASSES: Record<string, string> = {
@@ -39,7 +31,7 @@ function PickListAction({
 }: {
   row: PickListRow;
   canExecute: boolean;
-  deleted?: boolean;
+  deleted: boolean;
 }) {
   if (deleted) return <span className="font-body text-body-sm text-text-grey">Deleted</span>;
 
@@ -47,26 +39,24 @@ function PickListAction({
     <div className="flex flex-wrap justify-end gap-2">
       <Link
         href={`/pick-lists/${row.id}/print`}
-        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-xs hover:bg-surface-light-grey hover:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-xs hover:bg-surface-light-grey hover:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
       >
         <FileText size={14} aria-hidden="true" />
         PDF
       </Link>
       {row.status === "allocated" && canExecute && (
-        <>
-          <Link
-            href={`/pick-lists/${row.id}/pick`}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-          >
-            Review &amp; Approve
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </>
+        <Link
+          href={`/pick-lists/${row.id}/pick`}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+        >
+          Review &amp; Approve
+          <ArrowRight size={14} aria-hidden="true" />
+        </Link>
       )}
       {row.status === "picked" && (
         <Link
           href={`/pick-lists/${row.id}/dispatch`}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           Dispatch
           <ArrowRight size={14} aria-hidden="true" />
@@ -76,14 +66,45 @@ function PickListAction({
   );
 }
 
-type SortField =
-  | "pickListNumber"
-  | "status"
-  | "flowType"
-  | "endCustomerPartyId"
-  | "createdAt";
+function PickListCard({
+  row,
+  canExecute,
+  deleted,
+  formatDate,
+}: {
+  row: Row<PickListRow>;
+  canExecute: boolean;
+  deleted: boolean;
+  formatDate: (date: Date | string) => string;
+}) {
+  const item = row.original;
+  const recipient = item.endCustomerPartyName ?? item.endCustomerPartyId ?? "Not assigned";
 
-type SortDirection = "asc" | "desc";
+  return (
+    <article className="space-y-3 rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="break-words font-mono text-mono-md font-bold text-on-surface">{item.pickListNumber}</h3>
+          <p className="mt-1 font-body text-body-md text-text-grey">{FLOW_LABELS[item.flowType] ?? item.flowType}</p>
+        </div>
+        <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 font-label text-label ${STATUS_CLASSES[item.status] ?? "bg-status-neutral/15 text-status-neutral"}`}>
+          {statusLabel(item.status)}
+        </span>
+      </div>
+      <dl className="grid grid-cols-1 gap-3 border-y border-outline-variant/30 py-3 sm:grid-cols-2">
+        <div className="min-w-0">
+          <dt className="font-label text-label uppercase tracking-wide text-text-grey">Recipient</dt>
+          <dd className="mt-1 break-words font-body text-body-md text-on-surface">{recipient}</dd>
+        </div>
+        <div>
+          <dt className="font-label text-label uppercase tracking-wide text-text-grey">Created</dt>
+          <dd className="mt-1 font-body text-body-md text-on-surface">{formatDate(item.createdAt)}</dd>
+        </div>
+      </dl>
+      <PickListAction row={item} canExecute={canExecute} deleted={deleted} />
+    </article>
+  );
+}
 
 interface Props {
   rows: PickListRow[];
@@ -92,287 +113,85 @@ interface Props {
   isDeleted: boolean;
 }
 
-export function PickListsFilterableTable({
-  rows,
-  total,
-  canExecute,
-  isDeleted,
-}: Props) {
-  const [searchQuery, setSearchQuery] = useState("");
+export function PickListsFilterableTable({ rows, total, canExecute, isDeleted }: Props) {
   const { formatDate, formatDateTime } = useFormatSettings();
-  const [selectedFlow, setSelectedFlow] = useState<string>("all");
-  const [sortField, setSortField] = useState<SortField>("createdAt");
-  const [sortDir, setSortDir] = useState<SortDirection>("desc");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDir(sortDir === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDir("asc");
-    }
-  };
-
-  const filteredAndSortedRows = useMemo(() => {
-    return rows
-      .filter((row) => {
-        // Flow filter
-        if (selectedFlow !== "all" && row.flowType !== selectedFlow) {
-          return false;
-        }
-
-        // Omni search
-        if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase().trim();
-        const searchCorpus = `${row.pickListNumber} ${row.endCustomerPartyName ?? ""} ${row.endCustomerPartyId ?? ""} ${row.flowType} ${row.status}`.toLowerCase();
-        return searchCorpus.includes(q);
-      })
-      .sort((a, b) => {
-        if (sortField === "createdAt") {
-          const timeA = new Date(a.createdAt).getTime();
-          const timeB = new Date(b.createdAt).getTime();
-          return sortDir === "asc" ? timeA - timeB : timeB - timeA;
-        }
-
-        const valA = ((a[sortField] as string) || "").toLowerCase();
-        const valB = ((b[sortField] as string) || "").toLowerCase();
-        return sortDir === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
-      });
-  }, [rows, searchQuery, selectedFlow, sortField, sortDir]);
-
-  const totalCount = filteredAndSortedRows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return filteredAndSortedRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [filteredAndSortedRows, pageIndex, pageSize]);
-
-  const renderSortIcon = (field: SortField) => {
-    if (sortField !== field) {
-      return <ArrowUpDown size={14} className="opacity-40" />;
-    }
-    return sortDir === "asc" ? (
-      <ArrowUp size={14} className="text-brand-navy font-bold" />
-    ) : (
-      <ArrowDown size={14} className="text-brand-navy font-bold" />
-    );
-  };
+  const columns = useMemo<ColumnDef<PickListRow, unknown>[]>(() => [
+    {
+      accessorKey: "pickListNumber",
+      header: "Pick List",
+      meta: { filterVariant: "text", filterLabel: "Pick List" },
+      cell: (info) => <span className="font-mono font-bold text-on-surface">{String(info.getValue())}</span>,
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      meta: {
+        filterVariant: "multi-select",
+        filterLabel: "Status",
+        filterOptions: [
+          { value: "allocated", label: "Allocated" },
+          { value: "picked", label: "Picked" },
+          { value: "dispatched", label: "Dispatched" },
+        ],
+      },
+      cell: (info) => {
+        const status = String(info.getValue());
+        return <span className={`inline-flex items-center rounded-full px-2 py-1 font-label text-label ${STATUS_CLASSES[status] ?? "bg-status-neutral/15 text-status-neutral"}`}>{statusLabel(status)}</span>;
+      },
+    },
+    {
+      accessorKey: "flowType",
+      header: "Inventory Model",
+      meta: {
+        filterVariant: "multi-select",
+        filterLabel: "Inventory Model",
+        filterOptions: [
+          { value: "vmi", label: "VMI" },
+          { value: "trading", label: "Trading" },
+          { value: "supplies", label: "Supplies" },
+        ],
+      },
+      cell: (info) => <span>{FLOW_LABELS[String(info.getValue())] ?? String(info.getValue())}</span>,
+    },
+    {
+      id: "recipient",
+      accessorFn: (row) => row.endCustomerPartyName ?? row.endCustomerPartyId ?? "Not assigned",
+      header: "Recipient",
+      meta: { filterVariant: "text", filterLabel: "Recipient" },
+      cell: (info) => <span className="break-words">{String(info.getValue())}</span>,
+    },
+    {
+      accessorKey: "createdAt",
+      header: "Created",
+      cell: (info) => <time dateTime={new Date(info.getValue() as string | Date).toISOString()}>{formatDateTime(info.getValue() as string | Date)}</time>,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      enableSorting: false,
+      meta: { align: "right" },
+      cell: (info) => <PickListAction row={info.row.original} canExecute={canExecute} deleted={isDeleted} />,
+    },
+  ], [canExecute, formatDateTime, isDeleted]);
 
   return (
-    <div className="space-y-4">
-      {/* ── Search & Filter Toolbar ────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
-        {/* Omni Search Box */}
-        <div className="relative flex-1 min-w-[280px]">
-          <Search
-            size={18}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-grey"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPageIndex(0);
-            }}
-            placeholder="Search by pick list #, organization, flow, status…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setPageIndex(0);
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-              aria-label="Clear search"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Flow Filter */}
-          <FilterSelect
-            label="Model"
-            value={selectedFlow}
-            onChange={(value) => {
-              setSelectedFlow(value);
-              setPageIndex(0);
-            }}
-            options={[
-              { value: "all", label: "All Models" },
-              { value: "vmi", label: "VMI" },
-              { value: "trading", label: "Trading" },
-              { value: "supplies", label: "Supplies" },
-            ]}
-          />
-
-          {(searchQuery || selectedFlow !== "all") && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setSelectedFlow("all");
-                setPageIndex(0);
-              }}
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ── Summary Count Strip ────────────────────────────────────────── */}
-      <div className="flex items-center gap-2 text-body-sm text-text-grey px-1">
-        <span>Showing <strong className="text-on-surface">{filteredAndSortedRows.length}</strong> of {total} pick lists</span>
-      </div>
-
-      {/* ── Table & Cards Section ──────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        {filteredAndSortedRows.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <p className="font-body text-body-md text-text-grey">
-              {isDeleted ? "No deleted pick lists match your filter." : "No pick lists match your filter."}
-            </p>
-            <p className="mt-2 font-body text-body-sm text-text-grey">
-              Try adjusting your search terms or filters.
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* Mobile card view */}
-            <div className="divide-y divide-outline-variant/30 md:hidden">
-              {pagedRows.map((row) => (
-                <article key={row.id} className="space-y-4 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-mono text-mono-md font-bold text-on-surface">
-                        {row.pickListNumber}
-                      </p>
-                      <p className="mt-1 font-body text-body-md text-text-grey">
-                        {FLOW_LABELS[row.flowType] ?? row.flowType}
-                      </p>
-                    </div>
-                    <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 font-label text-label ${STATUS_CLASSES[row.status] ?? "bg-status-neutral/15 text-status-neutral"}`}>
-                      {statusLabel(row.status)}
-                    </span>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-3 border-y border-outline-variant/30 py-3 font-body text-body-md">
-                    <div>
-                      <dt className="font-label text-label uppercase tracking-wide text-text-grey">Recipient</dt>
-                      <dd className="mt-1 truncate font-mono text-mono-md text-on-surface">{row.endCustomerPartyName ?? row.endCustomerPartyId}</dd>
-                    </div>
-                    <div>
-                      <dt className="font-label text-label uppercase tracking-wide text-text-grey">Created</dt>
-                      <dd className="mt-1 text-on-surface">{formatDate(row.createdAt)}</dd>
-                    </div>
-                  </dl>
-                  <PickListAction row={row} canExecute={canExecute} deleted={isDeleted} />
-                </article>
-              ))}
-            </div>
-
-            {/* Desktop table view */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                    <th className="px-5 py-3 text-left font-label text-label uppercase tracking-wide text-text-grey">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("pickListNumber")}
-                        className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                      >
-                        <span>Pick List</span>
-                        {renderSortIcon("pickListNumber")}
-                      </button>
-                    </th>
-                    <th className="px-5 py-3 text-left font-label text-label uppercase tracking-wide text-text-grey">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("status")}
-                        className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                      >
-                        <span>Status</span>
-                        {renderSortIcon("status")}
-                      </button>
-                    </th>
-                    <th className="px-5 py-3 text-left font-label text-label uppercase tracking-wide text-text-grey">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("flowType")}
-                        className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                      >
-                        <span>Inventory Model</span>
-                        {renderSortIcon("flowType")}
-                      </button>
-                    </th>
-                    <th className="px-5 py-3 text-left font-label text-label uppercase tracking-wide text-text-grey">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("endCustomerPartyId")}
-                        className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                      >
-                        <span>Recipient</span>
-                        {renderSortIcon("endCustomerPartyId")}
-                      </button>
-                    </th>
-                    <th className="px-5 py-3 text-left font-label text-label uppercase tracking-wide text-text-grey">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("createdAt")}
-                        className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                      >
-                        <span>Created</span>
-                        {renderSortIcon("createdAt")}
-                      </button>
-                    </th>
-                    <th className="sr-only">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/30">
-                  {pagedRows.map((row) => (
-                    <tr key={row.id} className="hover:bg-surface-light-grey/50">
-                      <td className="px-5 py-4 font-mono text-mono-md font-bold text-on-surface">{row.pickListNumber}</td>
-                      <td className="px-5 py-4">
-                        <span className={`inline-flex items-center rounded-full px-2 py-1 font-label text-label ${STATUS_CLASSES[row.status] ?? "bg-status-neutral/15 text-status-neutral"}`}>
-                          {statusLabel(row.status)}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 font-body text-body-md text-on-surface">{FLOW_LABELS[row.flowType] ?? row.flowType}</td>
-                      <td className="px-5 py-4 font-mono text-mono-md text-on-surface">{row.endCustomerPartyName ?? row.endCustomerPartyId}</td>
-                      <td className="px-5 py-4 font-body text-body-md text-text-grey">{formatDateTime(row.createdAt)}</td>
-                      <td className="px-5 py-4 text-right"><PickListAction row={row} canExecute={canExecute} deleted={isDeleted} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <TablePagination
-              pageIndex={pageIndex}
-              pageSize={pageSize}
-              totalCount={totalCount}
-              pageCount={pageCount}
-              canPreviousPage={pageIndex > 0}
-              canNextPage={pageIndex < pageCount - 1}
-              onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-              onPageSizeChange={(newPageSize) => {
-                setPageSize(newPageSize);
-                setPageIndex(0);
-              }}
-              pageSizeOptions={[5, 10, 20, 50]}
-            />
-          </>
-        )}
-      </div>
-    </div>
+    <DataTable
+      columns={columns}
+      data={rows}
+      sourceTotalCount={total}
+      title={isDeleted ? "Deleted Pick Lists" : "Open Pick Lists"}
+      subtitle="Review pick list status, recipient, inventory model, and created date."
+      searchLabel="Search pick lists"
+      searchPlaceholder="Search by pick list, recipient, model, or status…"
+      initialSorting={[{ id: "createdAt", desc: true }]}
+      initialPageSize={10}
+      tableBreakpoint="md"
+      stickyColumnIds={["pickListNumber"]}
+      emptyMessage={isDeleted ? "No deleted pick lists are available." : "No pick lists are available."}
+      renderMobileCard={({ row }) => (
+        <PickListCard row={row} canExecute={canExecute} deleted={isDeleted} formatDate={formatDate} />
+      )}
+    />
   );
 }

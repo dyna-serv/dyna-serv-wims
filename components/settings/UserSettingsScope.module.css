@@ -1,0 +1,220 @@
+/* Scoped visual contract shared by Profile and every Settings surface.
+   It standardizes native controls and typography without changing the shared
+   controls used elsewhere in the app. */
+.scope {
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+
+.scope :global([class*="text-xs"]),
+.scope :global([class*="text-[10px]"]),
+.scope :global([class*="text-[11px]"]),
+.scope :global([class*="text-[12px]"]) {
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--text-body-sm--line-height, 20px);
+}
+
+.scope :global([class*="text-body-xs"]) {
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--text-body-sm--line-height, 20px);
+}
+
+.scope :global(p),
+.scope :global(label) {
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--text-body-sm--line-height, 20px);
+}
+
+.scope :global(label) {
+  color: var(--color-text-primary);
+  font-family: var(--font-label);
+  font-weight: 600;
+}
+
+.scope :global([class*="font-heading"]) {
+  font-family: var(--font-heading);
+}
+
+.scope :global([class*="font-body"]) {
+  font-family: var(--font-body);
+}
+
+.scope :global([class*="font-label"]) {
+  font-family: var(--font-label);
+}
+
+.scope :global([class*="font-mono"]) {
+  font-family: var(--font-mono);
+}
+
+.scope :global([class*="border-slate-"]) {
+  border-color: var(--color-border) !important;
+}
+
+.scope :global([class*="bg-slate-50"]),
+.scope :global([class*="bg-slate-100"]),
+.scope :global([class*="bg-[#F8FAFC]"]) {
+  background-color: var(--color-background) !important;
+}
+
+.scope :global([class*="text-red-"]),
+.scope :global([class*="text-rose-"]) {
+  color: var(--color-error) !important;
+}
+
+.scope :global([class*="bg-red-50"]),
+.scope :global([class*="bg-rose-50"]) {
+  background-color: color-mix(in srgb, var(--color-error) 5%, white) !important;
+}
+
+.scope :global([class*="border-red-"]),
+.scope :global([class*="border-rose-"]) {
+  border-color: color-mix(in srgb, var(--color-error) 25%, white) !important;
+}
+
+.scope :global([class*="text-emerald-"]) {
+  color: var(--color-status-success-strong) !important;
+}
+
+.scope :global([class*="text-amber-"]) {
+  color: var(--color-status-warning-strong) !important;
+}
+
+.scope :global([class*="text-blue-"]) {
+  color: var(--color-primary) !important;
+}
+
+.scope :global(h1),
+.scope :global(h2),
+.scope :global(h3),
+.scope :global(h4),
+.scope :global(h5),
+.scope :global(h6) {
+  font-family: var(--font-heading);
+  color: var(--color-heading);
+}
+
+.scope :global(input:not([type="checkbox"]):not([type="radio"]):not([type="file"])),
+.scope :global(select),
+.scope :global(textarea) {
+  min-height: 44px;
+  border-color: var(--color-border);
+  border-radius: 0.5rem;
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--text-body-sm--line-height, 20px);
+}
+
+.scope :global(textarea) {
+  min-height: 7rem;
+}
+
+.scope :global(input::placeholder),
+.scope :global(textarea::placeholder) {
+  color: var(--color-text-secondary);
+  opacity: 0.8;
+}
+
+.scope :global(input:focus-visible),
+.scope :global(select:focus-visible),
+.scope :global(textarea:focus-visible),
+.scope :global(button:focus-visible),
+.scope :global(a:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.scope :global([tabindex="0"]:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.scope :global(input[type="checkbox"]),
+.scope :global(input[type="radio"]) {
+  accent-color: var(--color-primary);
+}
+
+.scope :global(button) {
+  min-height: 44px;
+  border-radius: 0.5rem;
+  font-family: var(--font-label);
+}
+
+.scope :global(button[role="switch"]),
+.scope :global(button[aria-label^="Help for "]) {
+  border-radius: 9999px;
+}
+
+.scope :global(button:disabled) {
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-background) !important;
+  color: var(--color-text-secondary) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+}
+
+.scope :global([role="switch"]) {
+  min-width: 44px;
+}
+
+.floor :global(input:not([type="checkbox"]):not([type="radio"]):not([type="file"])),
+.floor :global(select),
+.floor :global(textarea) {
+  min-height: 56px;
+  font-size: var(--text-body-md, 16px);
+  line-height: var(--text-body-md--line-height, 24px);
+}
+
+.floor :global(button) {
+  min-height: 56px;
+  font-size: var(--text-body-md, 16px);
+}
+
+.floor :global([role="switch"]) {
+  min-width: 56px;
+  min-height: 56px;
+}
+
+.floor :global(p),
+.floor :global(label),
+.floor :global(small) {
+  font-size: var(--text-body-md, 16px);
+  line-height: var(--text-body-md--line-height, 24px);
+}
+
+.floor :global([class*="text-body-sm"]),
+.floor :global([class*="text-body-xs"]),
+.floor :global([class*="text-xs"]),
+.floor :global([class*="text-[10px]"]),
+.floor :global([class*="text-[11px]"]),
+.floor :global([class*="text-[12px]"]) {
+  font-size: var(--text-body-md, 16px);
+  line-height: var(--text-body-md--line-height, 24px);
+}
+
+.floor :global(button svg) {
+  min-width: 1.25rem;
+  min-height: 1.25rem;
+}
+
+.floor :global(button.primary-floor),
+.floor :global(button[type="submit"]) {
+  min-height: 64px;
+}
+
+/* The printed-document preview is a fixed-scale artifact inside General.
+   Keep its typography faithful to the PDF instead of applying page form sizes. */
+.scope :global([data-pdf-template-preview] [class*="text-xs"]),
+.scope :global([data-pdf-template-preview] [class*="text-[10px]"]),
+.scope :global([data-pdf-template-preview] [class*="text-[11px]"]),
+.scope :global([data-pdf-template-preview] [class*="text-[12px]"]),
+.scope :global([data-pdf-template-preview] [class*="text-body-xs"]),
+.scope :global([data-pdf-template-preview] p),
+.scope :global([data-pdf-template-preview] label),
+.scope :global([data-pdf-template-preview] small) {
+  font-size: revert;
+  line-height: revert;
+}

@@ -55,6 +55,16 @@ export type GroupedItem = {
   lots: AggregatedLot[];
 };
 
+function getOldestReceivedAt(item: GroupedItem): Date | null {
+  return item.lots
+    .filter((lot) => lot.lotStatus === "available" && lot.onHandQty > 0)
+    .reduce<Date | null>((oldest, lot) => {
+      const receivedAt = new Date(lot.receivedAt);
+      if (Number.isNaN(receivedAt.getTime())) return oldest;
+      return !oldest || receivedAt < oldest ? receivedAt : oldest;
+    }, null);
+}
+
 export function StockViewFilterableRegister({ items }: { items: GroupedItem[] }) {
   const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -316,6 +326,22 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
       },
     },
 
+    {
+      id: "oldestReceivedAt",
+      accessorFn: getOldestReceivedAt,
+      header: "Oldest Received",
+      meta: {
+        filterVariant: "date-range",
+        filterLabel: "Oldest Received Date",
+      },
+      cell: (info) => {
+        const value = info.getValue();
+        return value instanceof Date && !Number.isNaN(value.getTime())
+          ? <time dateTime={value.toISOString()}>{formatCalendarDate(value)}</time>
+          : <span className="text-text-grey">Not recorded</span>;
+      },
+    },
+
     // 13. UOM (Unit of Measure from Item Enrollment — beside Total Qty)
     {
       accessorKey: "uom",
@@ -370,7 +396,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         );
       },
     },
-  ], [expandedItemId]);
+  ], [expandedItemId, formatCalendarDate]);
 
   return (
     <div className="space-y-3">
@@ -385,16 +411,18 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         columns={columns}
         data={items}
         title="Master Inventory Register"
-        subtitle="Item catalog with per-field Google Sheets filtering by SKU, category, subcategory, SPQ, boxes, and total quantity"
+        subtitle="Filter by item code, lot or location, organization, model, category, quantity, and packaging."
         icon={<Package size={18} />}
         enableGrouping={false}
         initialSorting={[{ id: "totalQty", desc: true }]}
+        tableBreakpoint="md"
+        stickyColumnIds={["itemCode"]}
         emptyMessage="No inventory items match the specified filters."
         actions={
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand-navy px-3 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs shrink-0"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-3 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs shrink-0"
           >
             <PackagePlus size={14} /> Import Opening Stock
           </button>
@@ -444,6 +472,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
           const isLotsExpanded = expandedItemId === item.itemId;
           const totalCalculated = item.totalQty || (item.spq * item.boxesOnHand) || 0;
           const modelVal = String(item.inventoryModel || "TRADING").toUpperCase();
+          const oldestDate = getOldestReceivedAt(item);
 
           return (
             <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 space-y-3 transition-all">
@@ -480,7 +509,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                 <button
                   type="button"
                   onClick={() => setSelectedItemForView(item)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 text-xs font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 active:scale-[0.98] transition-all shrink-0"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 text-xs font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 active:scale-[0.98] transition-all shrink-0"
                 >
                   <Eye size={13} /> View
                 </button>
@@ -498,6 +527,11 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                     </>
                   )}
                 </div>
+                <p className="mt-2 text-sm text-slate-700">
+                  Oldest received: <span className="font-mono font-semibold text-on-surface">
+                    {oldestDate ? formatCalendarDate(oldestDate) : "Not recorded"}
+                  </span>
+                </p>
               </div>
 
               {/* Key Metrics: Current Net Balance (Total Qty) with Boxes & SPQ */}

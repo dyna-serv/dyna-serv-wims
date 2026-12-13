@@ -87,6 +87,26 @@ export function OutgoingLedgerClientTable({
 
   const selectedRows = selectedDrNumber ? drGroups[selectedDrNumber] ?? [] : [];
   const activeDrMeta = selectedRows[0];
+  const deliveryLineColumns = useMemo<ColumnDef<OutgoingLedgerRow, unknown>[]>(() => [
+    {
+      accessorKey: "itemCode",
+      header: "Item Code",
+      cell: (info) => <span className="font-mono font-bold text-on-surface">{String(info.getValue())}</span>,
+    },
+    { accessorKey: "itemName", header: "Item Name" },
+    {
+      accessorKey: "lotNumber",
+      header: "Lot Number",
+      cell: (info) => <span className="font-mono">{String(info.getValue())}</span>,
+    },
+    {
+      accessorKey: "qty",
+      header: "Qty",
+      meta: { align: "right" },
+      cell: (info) => <span className="font-mono font-bold">{Number(info.getValue()).toLocaleString()}</span>,
+    },
+    { accessorKey: "fromLocationLabel", header: "Location" },
+  ], []);
 
   const { formatDate, formatDateMedium, formatTime, formatDateTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<OutgoingLedgerRow, unknown>[]>(() => [
@@ -524,6 +544,7 @@ export function OutgoingLedgerClientTable({
       <DataTable
         columns={columns}
         data={rows}
+        stickyColumnIds={["createdAt"]}
         title="Outgoing Dispatch Ledger"
         subtitle="Immutable transaction audit log of released shipments with multi-field filtering, date ranges, and POD proof-of-delivery tracking."
         icon={<FileSpreadsheet size={18} />}
@@ -611,28 +632,15 @@ export function OutgoingLedgerClientTable({
 
             {/* Table of items inside this DR */}
             <div className="flex-1 overflow-y-auto p-6">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Item Code</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Item Name</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Lot Number</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey text-right">Qty</th>
-                    <th className="px-4 py-2.5 font-label text-label uppercase text-text-grey">Location</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/30 font-body text-body-sm">
-                  {selectedRows.map((item) => (
-                    <tr key={item.transactionId} className="hover:bg-surface-light-grey/30">
-                      <td className="px-4 py-3 font-mono font-bold text-on-surface">{item.itemCode}</td>
-                      <td className="px-4 py-3 text-on-surface">{item.itemName}</td>
-                      <td className="px-4 py-3 font-mono text-text-grey">{item.lotNumber}</td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-on-surface">{item.qty.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-text-grey">{item.fromLocationLabel}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                columns={deliveryLineColumns}
+                data={selectedRows}
+                showHeader={false}
+                enableGlobalSearch={false}
+                enablePagination={false}
+                stickyColumnIds={["itemCode"]}
+                emptyMessage="No dispatched item lines are available."
+              />
             </div>
 
             {/* Modal Footer */}

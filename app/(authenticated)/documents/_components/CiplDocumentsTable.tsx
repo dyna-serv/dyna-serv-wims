@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
+import type { ColumnDef } from "@tanstack/react-table";
 import { FileText, Eye, Download, Share2, Paperclip } from "@/components/ui/icons";
 import type { CiplArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 
 interface CiplDocumentsTableProps {
@@ -14,14 +15,6 @@ interface CiplDocumentsTableProps {
 
 export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
-
-  const totalCount = rows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [rows, pageIndex, pageSize]);
 
   // `ciplFileUrl` holds a private Storage object path
   // (`cipl/{wrr_id}/{upload_uuid}/{file}`, specs/04 §10.2), not a URL. It is
@@ -29,7 +22,7 @@ export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
   // its own `receiving.view` gate (getCiplSignedUrl). So every action here
   // routes to that page rather than putting the raw path in an href — which
   // would be a broken same-origin link and would publish the object path.
-  const handleShare = async (row: CiplArchiveRow) => {
+  const handleShare = useCallback(async (row: CiplArchiveRow) => {
     const url = typeof window !== "undefined" ? `${window.location.origin}/receiving/${row.id}` : "";
     if (url && typeof navigator !== "undefined") {
       const documentNumber = row.commercialInvoiceNo || row.wrrNumber;
@@ -38,13 +31,49 @@ export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
         ? `CIPL ${documentNumber} link copied. Paste it where you need it.`
         : `Could not copy the CIPL ${documentNumber} link. Open the document and copy its address instead.`);
     }
-  };
+  }, []);
 
-  const handleDownload = (row: CiplArchiveRow) => {
+  const handleDownload = useCallback((row: CiplArchiveRow) => {
     if (typeof window !== "undefined") {
       window.open(`/receiving/${row.id}`, "_blank", "noopener,noreferrer");
     }
-  };
+  }, []);
+
+  const columns = useMemo<ColumnDef<CiplArchiveRow, unknown>[]>(() => [
+    {
+      id: "invoiceNumber",
+      accessorFn: (row) => row.commercialInvoiceNo || "CIPL / Invoice",
+      header: "Invoice / CI/PL #",
+      cell: ({ row }) => (
+        <div>
+          <div className="flex items-center gap-1.5 font-mono text-mono-md font-bold text-on-surface"><FileText size={15} className="text-brand-navy shrink-0" /><span>{row.original.commercialInvoiceNo || "CIPL / Invoice"}</span></div>
+          {row.original.ciplFileUrl && <span className="inline-flex items-center gap-1 font-body text-[11px] text-brand-navy font-semibold"><Paperclip size={11} /> Uploaded Document</span>}
+        </div>
+      ),
+    },
+    { accessorKey: "wrrNumber", header: "WRR Ref", cell: ({ row }) => <Link href={`/receiving/${row.original.id}`} className="font-mono text-mono-sm font-bold text-brand-navy hover:underline">{row.original.wrrNumber}</Link> },
+    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => <time className="font-mono text-mono-md text-text-grey" dateTime={new Date(row.original.createdAt).toISOString()}>{new Date(row.original.createdAt).toISOString().slice(0, 10)}</time> },
+    { id: "vendor", accessorFn: (row) => row.vendorPartyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.vendorPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.vendorPartyCode}</div></div> },
+    { accessorKey: "flowType", header: "Inventory Model", cell: ({ row }) => <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-1 font-label text-label uppercase text-brand-navy">{row.original.flowType}</span> },
+    { accessorKey: "totalQuantity", header: "Items / Qty", meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-mono-md text-on-surface">{row.original.itemCount} items / {row.original.totalQuantity.toLocaleString()} pcs</span> },
+    {
+      id: "actions",
+      header: "Actions",
+      enableSorting: false,
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const record = row.original;
+        const documentNumber = record.commercialInvoiceNo || "CIPL / Invoice";
+        return (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => setPreviewDoc({ id: record.id, documentNumber, title: `Imported CI/PL Supplier Document — ${documentNumber}`, documentType: "cipl", status: record.status, organizationName: record.vendorPartyName, previewUrl: null, downloadUrl: null, snapshotHash: null, generatedAt: record.confirmedAt ?? record.createdAt, actorName: null })} title="Preview Imported CIPL" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> Preview</button>
+            <button type="button" onClick={() => handleShare(record)} aria-label={`Copy link for CIPL ${documentNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Share2 size={14} /><span className="sm:hidden">Share</span></button>
+            <button type="button" onClick={() => handleDownload(record)} aria-label={`Open CIPL ${documentNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3 text-surface-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Download size={14} /><span className="sm:hidden">Open</span></button>
+          </div>
+        );
+      },
+    },
+  ], [handleDownload, handleShare]);
 
   if (rows.length === 0) {
     return (
@@ -62,144 +91,16 @@ export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Invoice / CI/PL #
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  WRR Ref
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Date
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Supplier / Vendor
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Model
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Items / Qty
-                </th>
-                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {pagedRows.map((row) => {
-                const displayInvoice = row.commercialInvoiceNo || "CIPL / Invoice";
-                const formattedDate = new Date(row.createdAt).toISOString().slice(0, 10);
-
-                return (
-                  <tr key={row.id} className="hover:bg-surface-light-grey/40 transition-colors">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 font-mono text-mono-md font-bold text-on-surface">
-                        <FileText size={15} className="text-brand-navy shrink-0" />
-                        <span>{displayInvoice}</span>
-                      </div>
-                      {row.ciplFileUrl && (
-                        <span className="inline-flex items-center gap-1 font-body text-[11px] text-brand-navy font-semibold">
-                          <Paperclip size={11} /> Uploaded Document
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-sm text-text-grey">
-                      <Link
-                        href={`/receiving/${row.id}`}
-                        className="font-bold text-brand-navy hover:underline"
-                      >
-                        {row.wrrNumber}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-text-grey">
-                      {formattedDate}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-body text-body-md font-medium text-on-surface">
-                        {row.vendorPartyName}
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        {row.vendorPartyCode}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-0.5 font-label text-label uppercase text-brand-navy">
-                        {row.flowType}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                      {row.itemCount} items / {row.totalQuantity.toLocaleString()} pcs
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPreviewDoc({
-                              id: row.id,
-                              documentNumber: displayInvoice,
-                              title: `Imported CI/PL Supplier Document — ${displayInvoice}`,
-                              documentType: "cipl",
-                              status: row.status,
-                              organizationName: row.vendorPartyName,
-                              // Not the object path — see handleShare above.
-                              previewUrl: null,
-                              downloadUrl: null,
-                              snapshotHash: null,
-                              generatedAt: row.confirmedAt ?? row.createdAt,
-                              actorName: null,
-                            });
-                          }}
-                          title="Preview Imported CIPL"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                        >
-                          <Eye size={14} /> Preview
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleShare(row)}
-                          title="Copy Link"
-                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden transition-colors"
-                        >
-                          <Share2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(row)}
-                          title="Download Document"
-                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-hidden transition-colors"
-                        >
-                          <Download size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <TablePagination
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-          onPageSizeChange={(newPageSize) => {
-            setPageSize(newPageSize);
-            setPageIndex(0);
-          }}
-          pageSizeOptions={[5, 10, 20, 50]}
-        />
-      </div>
-
+      <DataTable
+        columns={columns}
+        data={rows}
+        title="Supplier CI/PL Documents"
+        subtitle="Uploaded commercial invoices and packing lists linked to receiving records."
+        enableGlobalSearch
+        initialPageSize={10}
+        stickyColumnIds={["invoiceNumber"]}
+        emptyMessage="No supplier CI/PL documents are available."
+      />
       {previewDoc && (
         <DocumentPreviewModal
           doc={previewDoc}

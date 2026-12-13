@@ -1366,14 +1366,11 @@ html[data-theme="dark"] svg[data-brand-logo] {
  *      hex outside the @theme block.
  *   4. FOCUS. BoardUI's --color-border-focus-ring becomes --color-primary.
  *
- * DENSITY. One tier, no variants: the office model from the data table
- * proposal §3, matched exactly — 48px rows, 44px header, 14px text.
+* DENSITY. One tier, no variants: the approved data-table design §3 office
+* model, matched exactly — 48px rows, 44px header, 14px text.
  *
- * There is no taller floor tier, and adding one is not the answer if a list
- * reads badly on a handheld. Product Owner decision, 2026-12-12: the floor
- * gets stacked cards, not a dense table (ui-ux-design-plan.md §11, and §3's
- * 72px stacked row for narrow screens). A 64px `.bui-table-md` tier was
- * drafted and removed the same day.
+* There is no taller floor tier: handhelds use stacked records, not a dense
+* table. A 64px `.bui-table-md` tier was drafted and removed 2026-12-12.
  *
  * Height on a table cell behaves as a minimum: a wrapping cell, a zoomed page
  * or a taller control still grows the row rather than clipping it.
@@ -1393,9 +1390,9 @@ html[data-theme="dark"] svg[data-brand-logo] {
   font-family: var(--font-label);
   font-size: var(--text-body-sm);
   line-height: var(--text-body-sm--line-height);
-  /* ui-ux-design-plan.md §11: office tables use Inter Bold uppercase headers.
-   * (The data-table proposal §3 asks for semibold instead, but it is still
-   * "Proposed; awaiting Product Owner review", so the approved plan governs.)
+  /* ui-ux-design-plan.md §11 and the approved data-table proposal §3 both
+   * keep office headers in the shared Inter label style. The plan's bold
+   * uppercase treatment is retained for this existing BoardUI-derived layer.
    * Colour is --color-text-primary, not the secondary grey BoardUI uses: on
    * the --color-background header fill that grey is about 5.3:1, which is AA
    * but not the AAA §13 asks of floor content, and a column header carries
@@ -1430,6 +1427,18 @@ html[data-theme="dark"] svg[data-brand-logo] {
   color: var(--color-text-primary);
   outline: none;
 }
+.bui-table tfoot td,
+.bui-table tfoot th {
+  padding: 12px;
+  vertical-align: middle;
+  font-family: var(--font-label);
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  background-color: var(--color-background);
+  border-top: 1px solid var(--color-border);
+}
 /* Numeric columns opt in: tabular figures, right-aligned, never truncated
  * (data-table-design-proposal-2026-12-03.md §4). */
 .bui-table th[data-numeric],
@@ -1447,6 +1456,22 @@ html[data-theme="dark"] svg[data-brand-logo] {
 .bui-table th[data-align="right"],
 .bui-table td[data-align="right"] {
   text-align: end;
+}
+/* Optional per-table identity column. Keep its surface opaque while the rest
+ * of the semantic table scrolls so rows and headers stay easy to track. */
+.bui-table [data-sticky="start"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--color-surface-white);
+  box-shadow: 1px 0 0 var(--color-border);
+}
+.bui-table thead [data-sticky="start"] {
+  z-index: 2;
+  background-color: var(--color-background);
+}
+.bui-table tbody tr:hover > [data-sticky="start"] {
+  background-color: var(--color-background);
 }
 /* Separators sit *between* rows only: the trailing row's boundary is drawn by
  * whatever follows the table (the container's bottom edge, or the pagination

@@ -1,51 +1,22 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   Search,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   X,
 } from "@/components/ui/icons";
 import type { TradingMarginRow } from "@/lib/billing/queries/trading-margin";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { DataTable } from "@/components/tables/DataTable";
 
 interface Props {
   rows: TradingMarginRow[];
   hasMarginView: boolean;
 }
 
-type SortField =
-  | "orderNumber"
-  | "party"
-  | "item"
-  | "lot"
-  | "qty"
-  | "sellPrice"
-  | "revenue"
-  | "cogs"
-  | "margin";
-
-type SortDirection = "asc" | "desc";
-
 export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const [marginFilter, setMarginFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<SortField>("orderNumber");
-  const [sortDir, setSortDir] = useState<SortDirection>("asc");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
-
-  const handleSort = (field: SortField) => {
-    setPageIndex(0);
-    if (sortField === field) {
-      setSortDir(sortDir === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDir("asc");
-    }
-  };
 
   const filteredAndSortedRows = useMemo(() => {
     return rows
@@ -71,40 +42,8 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
         const q = searchQuery.toLowerCase().trim();
         const searchCorpus = `${r.orderNumber} ${r.party ?? ""} ${r.item ?? ""} ${r.lot ?? ""}`.toLowerCase();
         return searchCorpus.includes(q);
-      })
-      .sort((a, b) => {
-        const revA = a.qty * a.sellPrice;
-        const revB = b.qty * b.sellPrice;
-        const cogsA = a.qty * (a.cogs ?? 0);
-        const cogsB = b.qty * (b.cogs ?? 0);
-        const marginA = revA - cogsA;
-        const marginB = revB - cogsB;
-
-        if (sortField === "revenue") {
-          return sortDir === "asc" ? revA - revB : revB - revA;
-        }
-        if (sortField === "cogs") {
-          return sortDir === "asc" ? cogsA - cogsB : cogsB - cogsA;
-        }
-        if (sortField === "margin") {
-          return sortDir === "asc" ? marginA - marginB : marginB - marginA;
-        }
-        if (sortField === "qty" || sortField === "sellPrice") {
-          return sortDir === "asc" ? (a[sortField] ?? 0) - (b[sortField] ?? 0) : (b[sortField] ?? 0) - (a[sortField] ?? 0);
-        }
-
-        const valA = ((a[sortField as keyof TradingMarginRow] as string) || "").toLowerCase();
-        const valB = ((b[sortField as keyof TradingMarginRow] as string) || "").toLowerCase();
-        return sortDir === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
       });
-  }, [rows, searchQuery, marginFilter, sortField, sortDir]);
-
-  const totalCount = filteredAndSortedRows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = filteredAndSortedRows.slice(
-    pageIndex * pageSize,
-    (pageIndex + 1) * pageSize
-  );
+  }, [rows, searchQuery, marginFilter]);
 
   const totalFilteredSalesAmount = useMemo(() => {
     return filteredAndSortedRows.reduce((sum, r) => sum + r.qty * r.sellPrice, 0);
@@ -118,16 +57,25 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
 
   const totalFilteredMarginAmount = totalFilteredSalesAmount - totalFilteredCogsAmount;
 
-  const renderSortIcon = (field: SortField) => {
-    if (sortField !== field) {
-      return <ArrowUpDown size={14} className="opacity-40" />;
+  const columns = useMemo<ColumnDef<TradingMarginRow>[]>(() => {
+    const definition: ColumnDef<TradingMarginRow>[] = [
+      { accessorKey: "orderNumber", header: "Order / Ref #", cell: ({ getValue }) => getValue<string>() || "Not recorded" },
+      { accessorKey: "party", header: "Customer", cell: ({ getValue }) => getValue<string>() || "Not recorded" },
+      { accessorKey: "item", header: "Item Code" },
+      { accessorKey: "lot", header: "Lot #", cell: ({ getValue }) => getValue<string>() || "Not recorded" },
+      { accessorKey: "qty", header: "Qty", meta: { align: "right" } },
+      { accessorKey: "sellPrice", header: "Sell Price", meta: { align: "right" }, cell: ({ getValue }) => `₱${Number(getValue()).toFixed(2)}` },
+      { id: "revenue", header: "Total Revenue", accessorFn: (row) => row.qty * row.sellPrice, meta: { align: "right" }, cell: ({ getValue }) => `₱${Number(getValue()).toFixed(2)}` },
+    ];
+    if (hasMarginView) {
+      definition.push(
+        { id: "cogs", header: "Buy Cost", accessorFn: (row) => row.qty * (row.cogs ?? 0), meta: { align: "right" }, cell: ({ getValue }) => `₱${Number(getValue()).toFixed(2)}` },
+        { id: "margin", header: "Gross Margin", accessorFn: (row) => row.qty * (row.sellPrice - (row.cogs ?? 0)), meta: { align: "right" }, cell: ({ getValue }) => `₱${Number(getValue()).toFixed(2)}` },
+        { id: "marginPct", header: "Margin %", accessorFn: (row) => row.marginPct ?? 0, meta: { align: "right" }, cell: ({ getValue }) => `${Number(getValue()).toFixed(1)}%` },
+      );
     }
-    return sortDir === "asc" ? (
-      <ArrowUp size={14} className="text-brand-navy font-bold" />
-    ) : (
-      <ArrowDown size={14} className="text-brand-navy font-bold" />
-    );
-  };
+    return definition;
+  }, [hasMarginView]);
 
   if (rows.length === 0) {
     return (
@@ -195,7 +143,6 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
-              setPageIndex(0);
             }}
             placeholder="Search by order #, customer, item code, lot #…"
             className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
@@ -205,7 +152,6 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
               type="button"
               onClick={() => {
                 setSearchQuery("");
-                setPageIndex(0);
               }}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
               aria-label="Clear search"
@@ -224,7 +170,6 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
                 value={marginFilter}
                 onChange={(e) => {
                   setMarginFilter(e.target.value);
-                  setPageIndex(0);
                 }}
                 className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-hidden cursor-pointer"
               >
@@ -242,7 +187,6 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
               onClick={() => {
                 setSearchQuery("");
                 setMarginFilter("all");
-                setPageIndex(0);
               }}
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10"
             >
@@ -257,211 +201,37 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
         <span>Showing <strong className="text-on-surface">{filteredAndSortedRows.length}</strong> trading sales records</span>
       </div>
 
-      {/* Main Ledger Table */}
-      <div className="overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        {filteredAndSortedRows.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <p className="font-body text-body-md font-semibold text-on-surface">No transactions match your filter.</p>
-            <p className="mt-1 font-body text-body-sm text-text-grey">Try adjusting search terms or resetting filters.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("orderNumber")}
-                      className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Order / Ref #</span>
-                      {renderSortIcon("orderNumber")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("party")}
-                      className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Customer</span>
-                      {renderSortIcon("party")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("item")}
-                      className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Item Code</span>
-                      {renderSortIcon("item")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("lot")}
-                      className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Lot #</span>
-                      {renderSortIcon("lot")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("qty")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Qty</span>
-                      {renderSortIcon("qty")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("sellPrice")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Sell Price</span>
-                      {renderSortIcon("sellPrice")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("revenue")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Total Revenue</span>
-                      {renderSortIcon("revenue")}
-                    </button>
-                  </th>
-
-                  {hasMarginView && (
-                    <>
-                      <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleSort("cogs")}
-                          className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                        >
-                          <span>Buy Cost</span>
-                          {renderSortIcon("cogs")}
-                        </button>
-                      </th>
-                      <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleSort("margin")}
-                          className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                        >
-                          <span>Gross Margin</span>
-                          {renderSortIcon("margin")}
-                        </button>
-                      </th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30">
-                {pagedRows.map((row) => {
-                  const revenue = row.qty * row.sellPrice;
-                  const cogs = row.qty * (row.cogs ?? 0);
-                  const margin = revenue - cogs;
-                  const marginPct = revenue > 0 ? (margin / revenue) * 100 : 0;
-
-                  return (
-                    <tr key={row.id} className="hover:bg-surface-light-grey/40">
-                      <td className="px-4 py-3 font-mono text-mono-md font-bold text-on-surface">
-                        {row.orderNumber || "—"}
-                      </td>
-                      <td className="px-4 py-3 font-body text-body-md text-on-surface">
-                        {row.party}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                        {row.item}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-mono-md text-text-grey">
-                        {row.lot || "—"}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-mono-md text-on-surface text-right font-bold">
-                        {row.qty}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-mono-md text-on-surface text-right">
-                        ₱{row.sellPrice.toFixed(2)}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-mono-md font-bold text-on-surface text-right">
-                        ₱{revenue.toFixed(2)}
-                      </td>
-
-                      {hasMarginView && (
-                        <>
-                          <td className="px-4 py-3 font-mono text-mono-md text-text-grey text-right">
-                            ₱{(row.cogs ?? 0).toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-mono-md font-bold text-status-available text-right">
-                            ₱{margin.toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-mono-md font-bold text-status-available text-right">
-                            {marginPct.toFixed(1)}%
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot className="border-t-2 border-brand-navy bg-surface-light-grey/80 font-bold">
-                <tr>
-                  <td colSpan={4} className="px-4 py-3 text-right font-label uppercase text-on-surface">
-                    Total Trading Sales:
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md font-bold text-on-surface">
-                    {filteredAndSortedRows.reduce((sum, r) => sum + r.qty, 0).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3 text-right font-label text-label-xs uppercase text-text-grey">
-                    —
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md font-bold text-brand-navy">
-                    ₱{totalFilteredSalesAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </td>
-                  {hasMarginView && (
-                    <>
-                      <td className="px-4 py-3 text-right font-mono text-mono-md text-text-grey">
-                        ₱{totalFilteredCogsAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-mono-md font-bold text-status-available">
-                        ₱{totalFilteredMarginAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              </tfoot>
-            </table>
-
-            {/* Table Pagination */}
-            <div className="border-t border-outline-variant/30 p-3">
-              <TablePagination
-                pageIndex={pageIndex}
-                pageSize={pageSize}
-                totalCount={totalCount}
-                pageCount={pageCount}
-                canPreviousPage={pageIndex > 0}
-                canNextPage={pageIndex < pageCount - 1}
-                onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-                onPageSizeChange={(newPageSize) => {
-                  setPageSize(newPageSize);
-                  setPageIndex(0);
-                }}
-                pageSizeOptions={[5, 10, 20, 50]}
-              />
-            </div>
-          </div>
-        )}
-      </div>
+      <DataTable
+        title="Trading Sales Ledger"
+        columns={columns}
+        data={filteredAndSortedRows}
+        stickyColumnIds={["orderNumber"]}
+        enableGlobalSearch={false}
+        initialSorting={[{ id: "orderNumber", desc: false }]}
+        initialPageSize={10}
+        emptyMessage="No transactions match your filters. Try adjusting the search or resetting the margin filter."
+        renderFooter={<tr>
+          <th scope="row" colSpan={4}>Total Trading Sales</th>
+          <td>{filteredAndSortedRows.reduce((sum, row) => sum + row.qty, 0).toLocaleString()}</td>
+          <td>—</td>
+          <td>₱{totalFilteredSalesAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          {hasMarginView && <>
+            <td>₱{totalFilteredCogsAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td>₱{totalFilteredMarginAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td>{totalFilteredSalesAmount > 0 ? `${((totalFilteredMarginAmount / totalFilteredSalesAmount) * 100).toFixed(1)}%` : "0.0%"}</td>
+          </>}
+        </tr>}
+        renderMobileFooter={<div className="space-y-1 text-body-sm">
+          <p className="font-semibold">Total Trading Sales</p>
+          <p>Quantity: {filteredAndSortedRows.reduce((sum, row) => sum + row.qty, 0).toLocaleString()}</p>
+          <p>Revenue: ₱{totalFilteredSalesAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+          {hasMarginView && <>
+            <p>COGS: ₱{totalFilteredCogsAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p>Gross margin: ₱{totalFilteredMarginAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p>Margin: {totalFilteredSalesAmount > 0 ? `${((totalFilteredMarginAmount / totalFilteredSalesAmount) * 100).toFixed(1)}%` : "0.0%"}</p>
+          </>}
+        </div>}
+      />
     </div>
   );
 }

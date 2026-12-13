@@ -10,6 +10,8 @@ import { DraImportReview, type ReviewedDraImport } from "./DraImportReview";
 import { boxesToPieces, piecesToBoxes } from "@/lib/inventory/quantities";
 import { buildAllocationPlan, orderLotLocationRows, type AllocationPlan } from "@/lib/withdrawal/allocation";
 import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
+import { DataTable } from "@/components/tables/DataTable";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type StockSource = {
@@ -838,6 +840,28 @@ export function MultiItemPickListDraft({
                 ? "The selected location cannot cover the request. Switch to multi-location allocation or choose a location with enough boxes."
                 : null;
 
+  type PickLineDetail = (typeof lineDetails)[number];
+  const lineColumns: ColumnDef<PickLineDetail>[] = [
+    { id: "itemCode", header: "Item Code", accessorFn: (row) => row.item ? itemCodeFor(row.item, flowType) : "Select an item", cell: ({ row }) => <PickListItemSearch catalog={catalog} flowType={flowType} selectedItemId={row.original.line.itemId} onSelectItem={(itemId) => { const selectedItem = catalog.find((candidate) => candidate.itemId === itemId); updateLine(row.original.line.id, { itemId, boxes: "", sourceBalanceId: "", manualSplit: true, manualAllocations: [], customerItemCode: selectedItem?.customerItemCode ?? "" }); }} disabled={!canEditLines} /> },
+    { id: "spq", header: "SPQ", accessorFn: (row) => row.item?.spq ?? "—", cell: ({ row }) => <span className="block rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-right font-mono text-xs font-semibold text-slate-900">{row.original.item?.spq ?? "—"}</span> },
+    { id: "boxes", header: "Qty (Boxes)", accessorFn: (row) => row.line.boxes, cell: ({ row }) => <input aria-label="Quantity in boxes" value={row.original.line.boxes} onChange={(event) => handleBoxesChange(row.original.line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !row.original.item} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm font-semibold text-slate-900 disabled:bg-slate-50" placeholder="0" /> },
+    { id: "units", header: "Qty (Units)", accessorFn: (row) => row.requestedUnits ?? "—", cell: ({ row }) => <span className="block rounded-xl bg-slate-50 px-3 py-2.5 text-right font-mono text-sm font-semibold">{row.original.requestedUnits ?? "—"}</span> },
+    { id: "allocation", header: "Location allocation", accessorFn: (row) => row.fifoAllocations.map(({ source, boxes }) => `${boxes} · ${source.locationLabel}`).join(", "), cell: ({ row }) => { const detail = row.original; const { line, item, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, totalAvailableBoxes, stockShortageBoxes, allocationShortageBoxes, requiresOverride, selectedSource, selectedAvailableBoxes } = detail; const allocationOpen = openAllocationLineIds.has(line.id); return <div className="grid min-w-[20rem] gap-2">
+      <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines || !item} className="min-h-11 justify-self-start rounded-lg px-2 font-label text-xs font-bold text-brand-navy underline">{line.manualSplit ? "Use fixed location" : "Split quantities manually"}</button>
+      {!line.manualSplit ? <select aria-label="Fixed location" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm"><option value="">Select a fixed location</option>{item?.sources.map((source) => <option key={source.balanceId} value={source.balanceId}>{source.locationLabel} · {source.lotNumber} · {availableBoxesForSource(source)} boxes</option>)}</select> : <><button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={allocationOpen} disabled={!canEditLines || !item} className="min-h-11 justify-self-start rounded-lg px-2 font-label text-xs font-bold text-brand-navy underline">{allocationOpen ? "Hide details" : "Edit allocation"}</button>{allocationOpen && <AllocationRankPlan plan={allocationPlan} sources={item?.sources ?? []} allocations={line.manualAllocations} requestedBoxes={requestedBoxes} disabled={!canEditLines} onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)} onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)} />}</>}
+      <p className="text-xs text-slate-600">{fifoAllocations.length ? fifoAllocations.map(({ source, boxes }) => `${boxes} boxes · ${source.locationLabel} · Lot ${source.lotNumber}`).join("; ") : "No location allocated yet"}</p>
+      {requestedBoxes !== null && <p className="text-xs text-slate-600">Requested {requestedBoxes} · Available {totalAvailableBoxes} · Allocated {allocatedBoxes} · Unallocated {allocationShortageBoxes}{stockShortageBoxes > 0 ? ` · Stock short ${stockShortageBoxes}` : ""}</p>}
+      {requestedBoxes !== null && allocatedBoxes < requestedBoxes && <p role="alert" className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900">{!line.manualSplit && selectedSource && requestedBoxes > selectedAvailableBoxes ? `Selected location has ${selectedAvailableBoxes} boxes; ${totalAvailableBoxes} are available across FIFO/FEFO locations.` : requestedBoxes > totalAvailableBoxes ? `Short ${requestedBoxes - allocatedBoxes} boxes: ${requestedBoxes} requested, ${totalAvailableBoxes} available.` : `${requestedBoxes - allocatedBoxes} requested boxes still need a location.`}</p>}
+      {requiresOverride && <p className="text-xs font-semibold text-amber-700">Supervisor approval required for this source.</p>}
+    </div>; } },
+    { id: "customerCode", header: "Cust PN", accessorFn: (row) => row.line.customerItemCode, cell: ({ row }) => <input aria-label="Customer part number" title="Customer part number snapshot" value={row.original.line.customerItemCode} onChange={(event) => updateLine(row.original.line.id, { customerItemCode: event.target.value })} placeholder={row.original.item?.customerItemCode || "Enter customer PN"} className="h-10 w-full min-w-[9rem] rounded-xl border border-slate-200 px-3 font-mono text-sm" /> },
+    { id: "description", header: "Item Description", accessorFn: (row) => row.item?.itemName ?? "—" },
+    { id: "lot", header: "Lot Number", accessorFn: (row) => [...new Set(row.fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—" },
+    { id: "manufactureDate", header: "Mfg Date", accessorFn: (row) => formatStockDate(row.fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? "Not recorded" },
+    { id: "expiryDate", header: "Expiry Date", accessorFn: (row) => formatStockDate(row.fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? "Not recorded" },
+    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <button type="button" onClick={() => removeLine(row.original.line.id)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove line"><Trash2 size={16} aria-hidden="true" /></button> },
+  ];
+
   const addLine = () => setLines((current) => [...current, blankDraftLine(crypto.randomUUID())]);
   const updateLine = (id: string, patch: Partial<DraftLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
   const removeLine = (id: string) => {
@@ -1284,7 +1308,7 @@ export function MultiItemPickListDraft({
                     <dl className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 font-body text-sm">
                       <div><dt className="text-slate-500">SPQ</dt><dd className="mt-1 font-mono font-bold text-slate-900">{item?.spq ?? "—"}</dd></div>
                       <div><dt className="text-slate-500">Remaining after allocation</dt><dd className="mt-1 font-mono font-bold text-slate-900">{Math.max(0, totalAvailableBoxes - allocatedBoxes)} boxes</dd></div>
-                      <div><dt className="text-slate-500">Customer PN</dt><dd className="mt-1"><input value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" /></dd></div>
+                      <div><dt className="text-slate-500">Customer PN</dt><dd className="mt-1"><input title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" /></dd></div>
                       <div><dt className="text-slate-500">Lot</dt><dd className="mt-1 wrap-break-word font-mono text-slate-900">{[...new Set(fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—"}</dd></div>
                       <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
                       <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
@@ -1298,265 +1322,18 @@ export function MultiItemPickListDraft({
         </div>
 
         {/* Pick List Table: desktop */}
-        <div className="hidden min-w-0 max-w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
-          <table aria-label="Pick list lines" className="w-full min-w-[1860px] table-fixed border-collapse text-left">
-            <caption className="sr-only">Pick list lines and selected inventory sources</caption>
-            <colgroup>
-              <col className="w-[280px]" />
-              <col className="w-[72px]" />
-              <col className="w-[108px]" />
-              <col className="w-[118px]" />
-              <col className="w-[360px]" />
-              <col className="w-[180px]" />
-              <col className="w-[220px]" />
-              <col className="w-[170px]" />
-              <col className="w-[130px]" />
-              <col className="w-[120px]" />
-              <col className="w-[52px]" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                <th scope="col" className="h-14 px-4 text-left">Item Code</th>
-                <th scope="col" className="h-14 px-2 text-right">SPQ</th>
-                <th scope="col" className="h-14 px-3 text-right">Qty (Boxes)</th>
-                <th scope="col" className="h-14 px-3 text-right">Qty (Units)</th>
-                <th scope="col" className="h-14 px-4 text-left">Location</th>
-                <th scope="col" className="h-14 px-4 text-left">Cust PN</th>
-                <th scope="col" className="h-14 px-4 text-left">Item Description</th>
-                <th scope="col" className="h-14 px-4 text-left">Lot Number</th>
-                <th scope="col" className="h-14 px-4 text-left">Mfg Date</th>
-                <th scope="col" className="h-14 px-4 text-left">Expiry Date</th>
-                <th scope="col" className="h-14 px-3 text-center"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {lines.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="py-12 px-4 text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
-                      <FileSpreadsheet className="h-6 w-6" />
-                    </div>
-                    <p className="font-heading text-sm font-bold text-slate-700">No pick lines added yet</p>
-                    <p className="mt-1 font-body text-xs text-slate-400 max-w-md mx-auto">
-                      Import a DRA document above or click &ldquo;+ Add item line&rdquo; below to manually build this pick list.
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                lineDetails.map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
-                  <tr key={line.id} className="bg-white transition-colors hover:bg-[#F8FAFC]">
-                    {/* ITEM CODE */}
-                    <td className="px-4 py-4 align-top">
-                      <PickListItemSearch
-                        catalog={catalog}
-                        flowType={flowType}
-                        selectedItemId={line.itemId}
-                        onSelectItem={(itemId) => {
-                          const selectedItem = catalog.find((candidate) => candidate.itemId === itemId);
-                          updateLine(line.id, {
-                            itemId,
-                            boxes: "",
-                            sourceBalanceId: "",
-                            manualSplit: true,
-                            manualAllocations: [],
-                            customerItemCode: selectedItem?.customerItemCode ?? "",
-                          });
-                        }}
-                        disabled={!canEditLines}
-                      />
-                    </td>
-
-                    {/* SPQ (inherited from item enrollment; never manually adjusted) */}
-                    <td className="px-2 py-4 align-top">
-                      <span className="block rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-right font-mono text-xs font-semibold text-slate-900" title="Standard Packaging Quantity (SPQ)">
-                        {item?.spq ?? "—"}
-                      </span>
-                    </td>
-
-                    {/* Qty (Boxes input) */}
-                    <td className="px-3 py-4 align-top">
-                      <input
-                        value={line.boxes}
-                        onChange={(event) => handleBoxesChange(line.id, event.target.value)}
-                        type="number"
-                        min="1"
-                        step="1"
-                        disabled={!canEditLines || !item}
-                        className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm font-semibold text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
-                        placeholder="0"
-                        title="Quantity in complete boxes"
-                      />
-                    </td>
-
-                    {/* Qty (Units, derived from boxes × SPQ) */}
-                    <td className="px-3 py-4 align-top">
-                      <span className="block rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-right font-mono text-sm font-semibold text-slate-900">
-                        {requestedUnits ?? "—"}
-                      </span>
-                    </td>
-
-                    {/* LOCATION */}
-                    <td className="px-4 py-4 align-top">
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <p className="font-label text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                          Location allocation
-                        </p>
-                        {item && (
-                          <button
-                            type="button"
-                            onClick={() => handleManualSplitToggle(line.id)}
-                            disabled={!canEditLines}
-                            className="inline-flex min-h-11 items-center rounded-lg px-2 font-label text-[10px] font-bold text-brand-navy underline-offset-2 hover:bg-slate-50 hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
-                          >
-                            {line.manualSplit ? "Use fixed location" : "Split quantities manually"}
-                          </button>
-                        )}
-                      </div>
-                      {requestedBoxes !== null && item && (
-                        <div aria-label="Allocation summary" className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-body text-[11px] leading-4 text-slate-600">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <p className="font-label text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Current allocation</p>
-                              <p className="mt-1 truncate text-sm font-semibold text-slate-800" title={fifoAllocations.map(({ source }) => source.locationLabel).join(", ") || undefined}>
-                                {fifoAllocations.length > 0
-                                  ? fifoAllocations.map(({ source, boxes }) => `${boxes} box${boxes === 1 ? "" : "es"} · ${source.locationLabel}`).join(", ")
-                                  : "No location allocated yet"}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => toggleAllocationDetails(line.id)}
-                              aria-expanded={openAllocationLineIds.has(line.id)}
-                              aria-controls={`allocation-editor-desktop-${line.id}`}
-                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
-                            >
-                              {openAllocationLineIds.has(line.id) ? "Hide details" : "Edit allocation"}
-                              <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
-                            </button>
-                          </div>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1">
-                            <span><strong className="text-slate-800">Requested:</strong> {requestedBoxes}</span>
-                            <span><strong className="text-slate-800">Available:</strong> {totalAvailableBoxes}</span>
-                            <span><strong className="text-slate-800">Allocated:</strong> {allocatedBoxes}</span>
-                            <span><strong className="text-slate-800">Remaining:</strong> {Math.max(0, totalAvailableBoxes - allocatedBoxes)}</span>
-                            {allocationShortageBoxes > 0 && <span className="font-semibold text-amber-700"><strong>Unallocated:</strong> {allocationShortageBoxes}</span>}
-                            {stockShortageBoxes > 0 && <span className="font-semibold text-amber-700"><strong>Stock short:</strong> {stockShortageBoxes}</span>}
-                          </div>
-                        </div>
-                      )}
-                      {openAllocationLineIds.has(line.id) && (
-                        <div id={`allocation-editor-desktop-${line.id}`} className="grid gap-2 rounded-xl border border-brand-navy/15 bg-brand-navy/3 p-2.5">
-                          {!line.manualSplit ? (
-                            <>
-                              <select aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
-                                <option value="">Select a fixed location</option>
-                                {item?.sources.map((source) => {
-                                  const lotRank = allocationPlan?.lots.find((lot) => lot.lotId === source.lotId)?.rank;
-                                  return (
-                                  <option key={source.balanceId} value={source.balanceId}>
-                                    {source.locationLabel} · Lot #{lotRank ?? "—"} {source.lotNumber} · {availableBoxesForSource(source)} boxes{lotRank === 1 ? " · Recommended" : " · Approval"}
-                                  </option>
-                                  );
-                                })}
-                              </select>
-                              <div className="min-h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 font-body text-xs text-slate-700">
-                                {fifoAllocations.length > 0 ? fifoAllocations.map(({ source, boxes }) => (
-                                  <div key={source.balanceId} className="flex items-center justify-between gap-3 leading-5">
-                                    <span className="truncate" title={`${source.locationLabel} · ${source.lotNumber}`}>{boxes} boxes from {source.locationLabel} · Lot {source.lotNumber}</span>
-                                  </div>
-                                )) : <span className="text-slate-400">{!item ? "Select item" : !hasWholeCartonQuantity ? `Qty ÷ SPQ must be whole (${item.spq})` : "No FIFO source"}</span>}
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <p className="font-body text-[11px] leading-4 text-slate-600">{allocationPlan?.strategy ?? "FIFO"} is applied automatically across lots. Adjust the locations below if needed.</p>
-                              <AllocationRankPlan
-                                plan={allocationPlan}
-                                sources={item?.sources ?? []}
-                                allocations={line.manualAllocations}
-                                requestedBoxes={requestedBoxes}
-                                disabled={!canEditLines}
-                                onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)}
-                                onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)}
-                              />
-                            </>
-                          )}
-                        </div>
-                      )}
-                      {!line.manualSplit && fifoAllocations.length > 0 && (
-                        <span className="mt-2 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 font-label text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                          {selectedSource ? "Fixed location selected" : "FIFO allocation ready"}
-                        </span>
-                      )}
-                      {requestedBoxes !== null && allocatedBoxes < requestedBoxes && (
-                        <p role="alert" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 font-body text-[11px] leading-4 text-amber-900">
-                          {!line.manualSplit && selectedSource && requestedBoxes > selectedAvailableBoxes
-                            ? `This location has ${selectedAvailableBoxes} boxes; ${totalAvailableBoxes} are available across FIFO/FEFO locations${requestedBoxes > totalAvailableBoxes ? `, leaving ${stockShortageBoxes} boxes short` : ""}. Keep the ${requestedBoxes}-box request and split across locations${stockShortageBoxes > 0 ? " or receive/locate more stock" : ""}.`
-                            : requestedBoxes > totalAvailableBoxes
-                              ? `Short ${requestedBoxes - allocatedBoxes} boxes: ${requestedBoxes} requested, ${totalAvailableBoxes} available. Add/receive stock or intentionally adjust the request.`
-                              : `${requestedBoxes - allocatedBoxes} requested boxes still need a location. Add a location or complete the split.`}
-                        </p>
-                      )}
-                      {requiresOverride && <p className="mt-1 text-[11px] font-semibold leading-4 text-amber-700">{selectedSource ? "Supervisor approval required for this source." : "Supervisor approval required for one or more selected sources."}</p>}
-                    </td>
-
-                    {/* CUST PN */}
-                    <td className="px-4 py-4 align-top">
-                      <input value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} title="Customer part number snapshot" className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-700 outline-hidden transition-colors placeholder:text-slate-400 focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
-                    </td>
-
-                    {/* ITEM DESCRIPTION */}
-                    <td className="px-4 py-4 align-top">
-                      <span className="block truncate pt-2.5 font-body text-sm text-slate-800" title={item?.itemName ?? undefined}>
-                        {item?.itemName || <span className="text-slate-400">—</span>}
-                      </span>
-                    </td>
-
-                    {/* LOT NUMBER */}
-                    <td className="px-4 py-4 align-top">
-                      <span className="block truncate pt-2.5 font-mono text-sm text-slate-700" title={fifoAllocations.map(({ source }) => source.lotNumber).join(", ") || undefined}>
-                        {[...new Set(fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || <span className="text-slate-400">—</span>}
-                      </span>
-                    </td>
-
-                    {/* MFG DATE */}
-                    <td className="px-4 py-4 align-top">
-                      <div className="pt-1.5">
-                        <span className="block font-mono text-sm text-slate-600" title="Inherited from the selected inventory lot; correct this on the receiving record.">
-                          {formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}
-                        </span>
-                        <span className="mt-1 block font-body text-[10px] leading-4 text-slate-400">Inherited from lot</span>
-                      </div>
-                    </td>
-
-                    {/* EXPIRY DATE */}
-                    <td className="px-4 py-4 align-top">
-                      <div className="pt-1.5">
-                        <span className="block font-mono text-sm text-slate-600" title="Inherited from the selected inventory lot; correct this on the receiving record.">
-                          {formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}
-                        </span>
-                        <span className="mt-1 block font-body text-[10px] leading-4 text-slate-400">Inherited from lot</span>
-                      </div>
-                    </td>
-
-                    {/* Action */}
-                    <td className="px-3 py-4 align-top text-center">
-                      <button
-                        type="button"
-                        onClick={() => removeLine(line.id)}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-                        aria-label="Remove line"
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="hidden min-w-0 max-w-full md:block">
+          <DataTable
+            columns={lineColumns}
+            data={lineDetails}
+            title="Pick list lines"
+            enableGlobalSearch={false}
+            enablePagination={false}
+            stickyColumnIds={["itemCode"]}
+            emptyMessage="No pick lines added yet. Import a DRA document above or add an item line below."
+            tableBreakpoint="md"
+          />
         </div>
-
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <button
             type="button"

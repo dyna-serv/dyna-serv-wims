@@ -1,16 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getSortedRowModel,
-  getPaginationRowModel,
-  flexRender,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   Building2,
   FileText,
@@ -19,9 +11,8 @@ import {
   Search,
 } from "@/components/ui/icons";
 import type { VmiBillingRow } from "./types";
-import { TablePagination } from "@/components/ui/TablePagination";
 import { Badge } from "@/components/ui/Badge";
-import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
+import { DataTable } from "@/components/tables/DataTable";
 
 interface VmiBillingTableProps {
   initialData?: VmiBillingRow[];
@@ -42,9 +33,6 @@ export function VmiBillingTable({
 }: VmiBillingTableProps) {
   const [data] = useState<VmiBillingRow[]>(initialData || []);
   const [searchTerm, setSearchTerm] = useState("");
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "mtdAccruedStorage", desc: true },
-  ]);
 
   const columns = useMemo<ColumnDef<VmiBillingRow>[]>(
     () => [
@@ -196,23 +184,6 @@ export function VmiBillingTable({
   const totalAccrued = data.reduce((acc, row) => acc + row.mtdAccruedStorage, 0);
   const totalOccupied = data.reduce((acc, row) => acc + row.occupiedCbm, 0);
 
-  const table = useReactTable({
-    data: filteredData,
-    columns,
-    state: {
-      sorting,
-    },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: {
-        pageSize: 5,
-      },
-    },
-  });
-
   return (
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-4">
       {/* ── Table Header & Controls ────────────────────────────────────────── */}
@@ -260,115 +231,44 @@ export function VmiBillingTable({
         </div>
       </div>
 
-      {/* ── TanStack Table View ─────────────────────────── */}
-      <MobileDataCardList className="md:hidden -mx-1">
-        {table.getRowModel().rows.length === 0 ? (
-          <p className="p-4 text-center font-body text-sm text-text-secondary">No VMI billing clients match your search.</p>
-        ) : table.getRowModel().rows.map((row) => {
+      <DataTable
+        columns={columns}
+        data={filteredData}
+        enableGlobalSearch={false}
+        initialSorting={[{ id: "mtdAccruedStorage", desc: true }]}
+        initialPageSize={5}
+        tableBreakpoint="md"
+        stickyColumnIds={["clientName"]}
+        emptyMessage="No VMI billing clients match your search."
+        renderMobileCard={({ row }) => {
           const item = row.original;
           return (
-            <MobileDataCard
-              key={row.id}
-              title={item.clientName}
-              subtitle={`${item.clientCode} · ${item.contactPerson}`}
-              badge={<Badge size="sm" variant={item.billingStatus === "Ready to Invoice" || item.billingStatus === "Paid" ? "success" : item.billingStatus === "Draft Generated" ? "primary" : "neutral"}>{item.billingStatus}</Badge>}
-              fields={[
-                { label: "Avg. Occupied CBM (MTD)", value: `${item.occupiedCbm.toFixed(2)} m³` },
-                { label: "Contract CBM threshold", value: item.cbmThresholdType === "none" || item.cbmThresholdCbm === null ? "None" : `${item.cbmThresholdType.replaceAll("_", " ")} · ${item.cbmThresholdCbm} m³` },
-                { label: "Rate / CBM / day", value: `${formatCurrency(item.contractedRatePerCbmDay, item.currency)} / m³ / day` },
-                { label: "MTD accrued", value: `$${item.mtdAccruedStorage.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, className: "col-span-2" },
-                ...(item.currentPeriodNumber ? [{ label: "Current period", value: `#${item.currentPeriodNumber} · ${formatCurrency(item.currentPeriodTotalUsd ?? 0, "USD")}` }, { label: "SOA balance", value: formatCurrency(item.soaBalanceUsd ?? 0, "USD") }] : []),
-              ]}
-              actions={<><button type="button" onClick={() => onAuditDwellTime(item)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 font-label text-sm font-bold text-brand-navy"><Clock size={15} /> Audit</button><Link href={`/billing-pricing/soa/${item.id || item.clientCode}?partyId=${item.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-navy px-3 font-label text-sm font-bold text-white"><FileText size={15} /> SOA</Link></>}
-            />
+            <article className="rounded-xl border border-border bg-surface-white p-4 shadow-xs">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h4 className="font-heading text-body-md font-bold text-text-primary">{item.clientName}</h4>
+                  <p className="font-mono text-xs text-text-secondary">{item.clientCode} · {item.contactPerson}</p>
+                </div>
+                <Badge size="sm" variant={item.billingStatus === "Ready to Invoice" || item.billingStatus === "Paid" ? "success" : item.billingStatus === "Draft Generated" ? "primary" : "neutral"}>{item.billingStatus}</Badge>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                <dt className="text-text-secondary">Avg. Occupied CBM (MTD)</dt><dd className="text-right font-mono">{item.occupiedCbm.toFixed(2)} m³</dd>
+                <dt className="text-text-secondary">Contract CBM threshold</dt><dd className="text-right font-mono">{item.cbmThresholdType === "none" || item.cbmThresholdCbm === null ? "None" : `${item.cbmThresholdType.replaceAll("_", " ")} · ${item.cbmThresholdCbm} m³`}</dd>
+                <dt className="text-text-secondary">Rate / CBM / day</dt><dd className="text-right font-mono">{formatCurrency(item.contractedRatePerCbmDay, item.currency)} / m³ / day</dd>
+                <dt className="text-text-secondary">MTD accrued</dt><dd className="text-right font-mono font-bold">${item.mtdAccruedStorage.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd>
+                {item.currentPeriodNumber ? <>
+                  <dt className="text-text-secondary">Current period</dt><dd className="text-right font-mono">#{item.currentPeriodNumber} · {formatCurrency(item.currentPeriodTotalUsd ?? 0, "USD")}</dd>
+                  <dt className="text-text-secondary">SOA balance</dt><dd className="text-right font-mono">{formatCurrency(item.soaBalanceUsd ?? 0, "USD")}</dd>
+                </> : null}
+              </dl>
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+                <button type="button" onClick={() => onAuditDwellTime(item)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 font-label text-sm font-bold text-brand-navy"><Clock size={15} /> Audit</button>
+                <Link href={`/billing-pricing/soa/${item.id || item.clientCode}?partyId=${item.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-navy px-3 font-label text-sm font-bold text-white"><FileText size={15} /> SOA</Link>
+              </div>
+            </article>
           );
-        })}
-      </MobileDataCardList>
-      {filteredData.length > 0 && (
-        <div className="md:hidden">
-          <TablePagination
-            pageIndex={table.getState().pagination.pageIndex}
-            pageSize={table.getState().pagination.pageSize}
-            pageCount={table.getPageCount()}
-            totalCount={filteredData.length}
-            canPreviousPage={table.getCanPreviousPage()}
-            canNextPage={table.getCanNextPage()}
-            onPageChange={(p) => table.setPageIndex(p)}
-            onPageSizeChange={(newSize) => table.setPageSize(newSize)}
-          />
-        </div>
-      )}
-      <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface md:block">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id} className="border-b border-border bg-[#F4F6FB]">
-                {headerGroup.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className="px-4 py-3 font-heading text-xs font-bold uppercase tracking-wider text-slate-700 select-none cursor-pointer"
-                    onClick={header.column.getToggleSortingHandler()}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      {flexRender(
-                        header.column.columnDef.header,
-                        header.getContext()
-                      )}
-                      {{
-                        asc: " ↑",
-                        desc: " ↓",
-                      }[header.column.getIsSorted() as string] ?? null}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody className="divide-y divide-border/60">
-            {table.getRowModel().rows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={columns.length}
-                  className="px-4 py-8 text-center font-body text-xs text-text-secondary"
-                >
-                  No VMI billing clients match your search.
-                </td>
-              </tr>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="hover:bg-slate-50 transition-colors"
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-4 py-3 align-middle">
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-
-        {filteredData.length > 0 && (
-          <div className="p-3 border-t border-border">
-            <TablePagination
-              pageIndex={table.getState().pagination.pageIndex}
-              pageSize={table.getState().pagination.pageSize}
-              pageCount={table.getPageCount()}
-              totalCount={filteredData.length}
-              canPreviousPage={table.getCanPreviousPage()}
-              canNextPage={table.getCanNextPage()}
-              onPageChange={(p) => table.setPageIndex(p)}
-              onPageSizeChange={(newSize) => table.setPageSize(newSize)}
-            />
-          </div>
-        )}
-      </div>
+        }}
+      />
     </div>
   );
 }

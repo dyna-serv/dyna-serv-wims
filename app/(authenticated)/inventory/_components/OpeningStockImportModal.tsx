@@ -13,7 +13,19 @@ import {
   ArrowRight,
 } from "@/components/ui/icons";
 import { parseOpeningStockFile, commitOpeningStockMigration, type ValidatedOpeningStockRow } from "@/lib/actions/inventory-migration";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { DataTable } from "@/components/tables/DataTable";
+import type { ColumnDef } from "@tanstack/react-table";
+
+const previewColumns: ColumnDef<ValidatedOpeningStockRow>[] = [
+  { id: "status", header: "Status", accessorFn: (row) => row.isValid ? "Ready" : `Invalid ${row.error ?? ""}`, cell: ({ row }) => row.original.isValid ? <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700"><CheckCircle2 size={12} /> Ready</span> : <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700" title={row.original.error}><AlertTriangle size={12} /> Invalid</span> },
+  { accessorKey: "itemCode", header: "Item Code", cell: ({ getValue }) => <span className="font-bold text-brand-navy">{String(getValue())}</span> },
+  { accessorKey: "itemName", header: "Item Name", cell: ({ row }) => <span className="block max-w-[140px] truncate" title={row.original.itemName}>{row.original.itemName}</span> },
+  { accessorKey: "lotNumber", header: "Lot #" },
+  { accessorKey: "locationCode", header: "Location", cell: ({ getValue }) => <span className="font-bold text-slate-800">{String(getValue())}</span> },
+  { accessorKey: "boxes", header: "Boxes", meta: { align: "right" } },
+  { accessorKey: "spqResolved", header: "SPQ", meta: { align: "right" } },
+  { id: "totalQty", header: "Total Qty", accessorFn: (row) => `${row.totalQty.toLocaleString()} ${row.uom}`, meta: { align: "right" }, cell: ({ getValue }) => <span className="font-bold text-brand-navy">{String(getValue())}</span> },
+];
 
 export function OpeningStockImportModal({
   onClose,
@@ -30,8 +42,6 @@ export function OpeningStockImportModal({
   const [rows, setRows] = useState<ValidatedOpeningStockRow[]>([]);
   const [totalBoxes, setTotalBoxes] = useState(0);
   const [totalPcs, setTotalPcs] = useState(0);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
@@ -242,66 +252,17 @@ export function OpeningStockImportModal({
               </div>
 
               {/* Data Preview Table */}
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white text-xs">
-                <table className="w-full border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 font-bold text-slate-700">
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Item Code</th>
-                      <th className="px-3 py-2">Item Name</th>
-                      <th className="px-3 py-2">Lot #</th>
-                      <th className="px-3 py-2">Location</th>
-                      <th className="px-3 py-2 text-right">Boxes</th>
-                      <th className="px-3 py-2 text-right">SPQ</th>
-                      <th className="px-3 py-2 text-right">Total Qty</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-mono">
-                    {rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).map((row, idx) => (
-                      <tr key={idx} className={row.isValid ? "hover:bg-slate-50" : "bg-rose-50/40"}>
-                        <td className="px-3 py-2">
-                          {row.isValid ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
-                              <CheckCircle2 size={12} /> Ready
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700" title={row.error}>
-                              <AlertTriangle size={12} /> Invalid
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 font-bold text-brand-navy">{row.itemCode}</td>
-                        <td className="px-3 py-2 font-sans truncate max-w-[140px]" title={row.itemName}>
-                          {row.itemName}
-                        </td>
-                        <td className="px-3 py-2 text-slate-600">{row.lotNumber}</td>
-                        <td className="px-3 py-2 font-bold text-slate-800">{row.locationCode}</td>
-                        <td className="px-3 py-2 text-right text-slate-800">{row.boxes}</td>
-                        <td className="px-3 py-2 text-right text-text-grey">{row.spqResolved}</td>
-                        <td className="px-3 py-2 text-right font-bold text-brand-navy">
-                          {row.totalQty.toLocaleString()} {row.uom}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                <TablePagination
-                  pageIndex={pageIndex}
-                  pageSize={pageSize}
-                  totalCount={rows.length}
-                  pageCount={Math.ceil(rows.length / pageSize) || 1}
-                  canPreviousPage={pageIndex > 0}
-                  canNextPage={pageIndex < (Math.ceil(rows.length / pageSize) || 1) - 1}
-                  onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-                  onPageSizeChange={(newPageSize) => {
-                    setPageSize(newPageSize);
-                    setPageIndex(0);
-                  }}
-                  pageSizeOptions={[5, 10, 20, 50]}
-                />
-              </div>
-
+              <DataTable
+                columns={previewColumns}
+                data={rows}
+                title="Opening stock preview"
+                enableGlobalSearch={false}
+                initialPageSize={10}
+                pageSizeOptions={[5, 10, 20, 50]}
+                tableBreakpoint="md"
+                stickyColumnIds={["itemCode"]}
+                emptyMessage="No preview rows are available."
+              />
               {invalidCount > 0 && (
                 <p className="text-[11px] text-rose-700 italic">
                   Note: {invalidCount} invalid row(s) will be skipped during import. Please verify item codes and location codes.

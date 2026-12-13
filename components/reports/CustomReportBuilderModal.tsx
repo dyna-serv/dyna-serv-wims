@@ -30,6 +30,8 @@ import {
 } from "recharts";
 import type { CustomReportPreviewRow, ReportCategory, ReportFormat } from "./types";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "@/components/tables/DataTable";
 
 interface CustomReportBuilderModalProps {
   isOpen: boolean;
@@ -111,6 +113,59 @@ export function CustomReportBuilderModal({
   const totalVolume = sumMetric("volumeQty");
   const avgOtif = averageMetric("otifPct");
   const totalAccrual = sumMetric("accrualUsd");
+
+  const previewColumns: ColumnDef<CustomReportPreviewRow>[] = [
+    { accessorKey: "name", header: selectedDimension, enableSorting: false },
+    { accessorKey: "flow", header: "Flow", enableSorting: false, cell: ({ getValue }) => {
+      const flow = getValue<string>();
+      return <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${flow === "VMI" ? "bg-blue-100 text-blue-800" : flow === "Trading" ? "bg-purple-100 text-purple-800" : "bg-slate-100 text-slate-800"}`}>{flow}</span>;
+    } },
+    { accessorKey: "cbm", header: "Occupied CBM", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `${value.toFixed(1)} m³`;
+    } },
+    { accessorKey: "valuation", header: "Valuation ($)", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `$${value.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+    } },
+    { accessorKey: "marginPct", header: "Margin %", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `${value}%`;
+    } },
+    { accessorKey: "volumeQty", header: "Volume", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : value.toLocaleString();
+    } },
+    { accessorKey: "otifPct", header: "OTIF %", enableSorting: false, cell: ({ getValue }) => {
+      const value = getValue<number | null>();
+      return value === null ? "—" : `${value}%`;
+    } },
+  ];
+
+  const previewFooter = (
+    <tr className="border-t-2 border-slate-900 bg-slate-100 font-mono text-xs font-bold text-slate-900">
+      <td className="font-body">TOTALS / COMPOSITE AVERAGE</td>
+      <td className="text-center">—</td>
+      <td className="text-right">{totalCbm === null ? "—" : `${totalCbm.toFixed(1)} m³`}</td>
+      <td className="text-right">{totalValuation === null ? "—" : `$${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}</td>
+      <td className="text-right text-emerald-800">{avgMargin}%</td>
+      <td className="text-right">{totalVolume === null ? "—" : totalVolume.toLocaleString()}</td>
+      <td className="text-right text-blue-800">{avgOtif}%</td>
+    </tr>
+  );
+
+  const previewMobileFooter = (
+    <div className="rounded-xl border border-slate-300 bg-slate-100 p-3 font-mono text-xs font-bold text-slate-900">
+      <p className="mb-2 font-body">TOTALS / COMPOSITE AVERAGE</p>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+        <dt>Occupied CBM</dt><dd className="text-right">{totalCbm === null ? "—" : `${totalCbm.toFixed(1)} m³`}</dd>
+        <dt>Valuation ($)</dt><dd className="text-right">{totalValuation === null ? "—" : `$${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}</dd>
+        <dt>Margin %</dt><dd className="text-right text-emerald-800">{avgMargin}%</dd>
+        <dt>Volume</dt><dd className="text-right">{totalVolume === null ? "—" : totalVolume.toLocaleString()}</dd>
+        <dt>OTIF %</dt><dd className="text-right text-blue-800">{avgOtif}%</dd>
+      </dl>
+    </div>
+  );
 
   const handlePrint = () => {
     window.print();
@@ -764,77 +819,30 @@ export function CustomReportBuilderModal({
                   </span>
                 </div>
 
-                <div className="overflow-hidden rounded-xl border border-slate-200">
-                  <table className="w-full border-collapse text-left text-xs font-body">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-100 font-label text-[11px] font-bold text-slate-800">
-                        <th className="px-3.5 py-2.5">{selectedDimension}</th>
-                        <th className="px-3 py-2.5 text-center">Flow</th>
-                        <th className="px-3 py-2.5 text-right">Occupied CBM</th>
-                        <th className="px-3 py-2.5 text-right">Valuation ($)</th>
-                        <th className="px-3 py-2.5 text-right">Margin %</th>
-                        <th className="px-3 py-2.5 text-right">Volume</th>
-                        <th className="px-3 py-2.5 text-right">OTIF %</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                      {activeDataset.length === 0 ? (
-                        <tr>
-                          <td colSpan={7} className="px-3.5 py-8 text-center font-body text-xs text-slate-500">
-                            No live records are available for this dimension and scope.
-                          </td>
-                        </tr>
-                      ) : activeDataset.map((row, idx) => (
-                        <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"}>
-                          <td className="px-3.5 py-2 font-body font-semibold text-slate-900">
-                            {row.name}
-                          </td>
-                          <td className="px-3 py-2 text-center font-label">
-                            <span
-                              className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                                row.flow === "VMI"
-                                  ? "bg-blue-100 text-blue-800"
-                                  : row.flow === "Trading"
-                                  ? "bg-purple-100 text-purple-800"
-                                  : "bg-slate-100 text-slate-800"
-                              }`}
-                            >
-                              {row.flow}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
-                            {row.cbm === null ? "—" : `${row.cbm.toFixed(1)} m³`}
-                          </td>
-                          <td className="px-3 py-2 text-right font-bold text-slate-900">
-                            {row.valuation === null ? "—" : `$${row.valuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
-                          </td>
-                          <td className="px-3 py-2 text-right text-emerald-700 font-bold">
-                            {row.marginPct === null ? "—" : `${row.marginPct}%`}
-                          </td>
-                          <td className="px-3 py-2 text-right text-slate-700">
-                            {row.volumeQty === null ? "—" : row.volumeQty.toLocaleString()}
-                          </td>
-                          <td className="px-3 py-2 text-right text-blue-700 font-bold">
-                            {row.otifPct === null ? "—" : `${row.otifPct}%`}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-900 bg-slate-100 font-mono text-xs font-bold text-slate-900">
-                        <td className="px-3.5 py-2.5 font-body">TOTALS / COMPOSITE AVERAGE</td>
-                        <td className="px-3 py-2.5 text-center">—</td>
-                        <td className="px-3 py-2.5 text-right">{totalCbm === null ? "—" : `${totalCbm.toFixed(1)} m³`}</td>
-                        <td className="px-3 py-2.5 text-right">
-                          {totalValuation === null ? "—" : `$${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
-                        </td>
-                        <td className="px-3 py-2.5 text-right text-emerald-800">{avgMargin}%</td>
-                        <td className="px-3 py-2.5 text-right">{totalVolume === null ? "—" : totalVolume.toLocaleString()}</td>
-                        <td className="px-3 py-2.5 text-right text-blue-800">{avgOtif}%</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                <DataTable
+                  columns={previewColumns}
+                  data={activeDataset}
+                  showHeader={false}
+                  enableGlobalSearch={false}
+                  enablePagination={false}
+                  emptyMessage="No live records are available for this dimension and scope."
+                  stickyColumnIds={["name"]}
+                  renderFooter={previewFooter}
+                  renderMobileFooter={previewMobileFooter}
+                  renderMobileCard={({ row }) => (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 font-mono text-[11px]">
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+                        <dt className="font-body font-semibold text-slate-600">{selectedDimension}</dt><dd className="text-right font-body font-semibold text-slate-900">{row.original.name}</dd>
+                        <dt className="font-body text-slate-600">Flow</dt><dd className="text-right">{row.original.flow}</dd>
+                        <dt className="font-body text-slate-600">Occupied CBM</dt><dd className="text-right">{row.original.cbm === null ? "—" : `${row.original.cbm.toFixed(1)} m³`}</dd>
+                        <dt className="font-body text-slate-600">Valuation ($)</dt><dd className="text-right">{row.original.valuation === null ? "—" : `$${row.original.valuation.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}</dd>
+                        <dt className="font-body text-slate-600">Margin %</dt><dd className="text-right">{row.original.marginPct === null ? "—" : `${row.original.marginPct}%`}</dd>
+                        <dt className="font-body text-slate-600">Volume</dt><dd className="text-right">{row.original.volumeQty === null ? "—" : row.original.volumeQty.toLocaleString()}</dd>
+                        <dt className="font-body text-slate-600">OTIF %</dt><dd className="text-right">{row.original.otifPct === null ? "—" : `${row.original.otifPct}%`}</dd>
+                      </dl>
+                    </div>
+                  )}
+                />
               </div>
 
               {/* ── Tri-Sign-off Authorization Block ───────────────────── */}

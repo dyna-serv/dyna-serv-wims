@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { FileText, RefreshCw, ShieldCheck } from "@/components/ui/icons";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { DataTable } from "@/components/tables/DataTable";
+import type { ColumnDef } from "@tanstack/react-table";
 
 export type EditablePickListItem = {
   id: string;
@@ -18,6 +20,17 @@ export type EditablePickListItem = {
   spq: number;
   numberOfBoxes: number;
 };
+
+const itemColumns: ColumnDef<EditablePickListItem>[] = [
+  { accessorKey: "itemCode", header: "Item code", cell: ({ getValue }) => <span className="font-mono font-bold">{String(getValue())}</span> },
+  { accessorKey: "itemDescription", header: "Description", cell: ({ getValue }) => <span className="block max-w-[18rem] truncate">{String(getValue() ?? "—")}</span> },
+  { accessorKey: "lotNumber", header: "Lot" },
+  { accessorKey: "manufactureDate", header: "Mfg. date", cell: ({ getValue }) => String(getValue() ?? "—") },
+  { accessorKey: "expiryDate", header: "Expiry date", cell: ({ getValue }) => String(getValue() ?? "—") },
+  { accessorKey: "locationLabel", header: "Location", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{String(getValue())}</span> },
+  { accessorKey: "numberOfBoxes", header: "Boxes", meta: { align: "right" } },
+  { accessorKey: "qty", header: "Units", meta: { align: "right" } },
+];
 
 /**
  * Safe landing page for old edit bookmarks. Committed pick lists are
@@ -122,30 +135,17 @@ export function EditPickListClient({
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto rounded-xl border border-outline-variant/30 bg-surface-white">
-          <table className="w-full min-w-[930px] border-collapse text-left">
-            <thead className="bg-surface-light-grey">
-              <tr className="border-b border-outline-variant/30">
-                {["Item code", "Description", "Lot", "Mfg. date", "Expiry date", "Location", "Boxes", "Units"].map((label) => (
-                  <th key={label} className="px-4 py-3 font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/20">
-              {initialItems.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-4 py-3 font-mono text-mono-sm font-bold text-on-surface">{item.itemCode}</td>
-                  <td className="max-w-[18rem] truncate px-4 py-3 font-body text-body-sm text-on-surface">{item.itemDescription ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.lotNumber}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.manufactureDate ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.expiryDate ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm font-bold text-brand-navy">{item.locationLabel}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.numberOfBoxes}</td>
-                  <td className="px-4 py-3 font-mono text-mono-sm text-on-surface">{item.qty}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-5">
+          <DataTable
+            columns={itemColumns}
+            data={initialItems}
+            title="Committed pick list lines"
+            enableGlobalSearch={false}
+            enablePagination={false}
+            stickyColumnIds={["itemCode"]}
+            tableBreakpoint="md"
+            emptyMessage="No committed pick lines are available."
+          />
         </div>
       </section>
     </div>

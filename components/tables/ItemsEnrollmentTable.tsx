@@ -140,6 +140,7 @@ export function ItemsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["code"]}
       title="Master Material Catalog"
       subtitle="Catalog of all active inventory materials, barcodes, and measurement specifications"
       icon={<Package size={18} />}

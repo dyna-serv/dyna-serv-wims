@@ -86,7 +86,7 @@ describe("MultiItemPickListDraft organization selection", () => {
       "SPQ",
       "Qty (Boxes)",
       "Qty (Units)",
-      "Location",
+      "Location allocation",
       "Cust PN",
       "Item Description",
       "Lot Number",
@@ -314,7 +314,7 @@ describe("MultiItemPickListDraft organization selection", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Edit allocation" })[0]);
     fireEvent.change(screen.getAllByLabelText("Boxes from A4-01")[0], { target: { value: "20" } });
 
-    expect(screen.getAllByText("2000")).toHaveLength(2);
+    expect(within(screen.getByRole("table", { name: "Pick list lines" })).getByText("2000")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeEnabled();
     const request = screen.getByDisplayValue(/party-vmi-owner/) as HTMLInputElement;
     expect(JSON.parse(request.value).lines[0].qty).toBe(2000);

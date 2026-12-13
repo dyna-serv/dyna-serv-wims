@@ -137,7 +137,7 @@ export function ColumnFilter<TData extends RowData>({
         }}
         aria-label={`Filter by ${filterLabel}`}
         title={`Filter by ${filterLabel}`}
-        className={`flex h-6 w-6 items-center justify-center rounded-md transition-all ${
+        className={`flex h-11 w-11 items-center justify-center rounded-md transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue ${
           isActive
             ? "bg-brand-navy text-surface-white shadow-xs ring-1 ring-brand-navy/30"
             : "text-text-grey hover:bg-slate-200/80 hover:text-on-surface"

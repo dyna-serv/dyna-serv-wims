@@ -6,6 +6,19 @@ import {
   Download,
 } from "@/components/ui/icons";
 import type { VmiBillingRow } from "./types";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "@/components/tables/DataTable";
+
+type DailyAuditRow = {
+  date: string;
+  openingCbm: number;
+  inboundCbm: number;
+  outboundCbm: number;
+  closingCbm: number;
+  rate: number;
+  dailyFee: number;
+  cumulativeCost: number;
+};
 
 interface VmiAuditModalProps {
   isOpen: boolean;
@@ -16,16 +29,7 @@ interface VmiAuditModalProps {
 export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
   if (!isOpen || !row) return null;
 
-  const dailyAuditRows = row.dailyLedgerRows.reduce<Array<{
-    date: string;
-    openingCbm: number;
-    inboundCbm: number;
-    outboundCbm: number;
-    closingCbm: number;
-    rate: number;
-    dailyFee: number;
-    cumulativeCost: number;
-  }>>((rows, day) => {
+  const dailyAuditRows = row.dailyLedgerRows.reduce<DailyAuditRow[]>((rows, day) => {
     const cumulativeCost = (rows.at(-1)?.cumulativeCost ?? 0) + day.storageAmountUsd;
     rows.push({
       date: day.date,
@@ -40,6 +44,15 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
     return rows;
   }, []);
   const rate = row.contractedRatePerCbmDay;
+  const columns: ColumnDef<DailyAuditRow>[] = [
+    { accessorKey: "date", header: "Date", enableSorting: false },
+    { accessorKey: "openingCbm", header: "Opening CBM", enableSorting: false, cell: ({ getValue }) => `${getValue<number>()} m³` },
+    { accessorKey: "inboundCbm", header: "Inbound (+)", enableSorting: false, cell: ({ row }) => row.original.inboundCbm > 0 ? `+${row.original.inboundCbm} m³` : "—" },
+    { accessorKey: "outboundCbm", header: "Outbound (-)", enableSorting: false, cell: ({ row }) => row.original.outboundCbm > 0 ? `-${row.original.outboundCbm} m³` : "—" },
+    { accessorKey: "closingCbm", header: "Billable CBM", enableSorting: false, cell: ({ getValue }) => `${getValue<number>()} m³` },
+    { accessorKey: "dailyFee", header: "Daily Fee", enableSorting: false, cell: ({ row }) => `$${row.original.dailyFee.toFixed(2)}` },
+    { accessorKey: "cumulativeCost", header: "Cumulative", enableSorting: false, cell: ({ row }) => `$${row.original.cumulativeCost.toFixed(2)}` },
+  ];
 
   const handleExportAuditCsv = () => {
     const headers = ["Date", "Opening CBM", "Inbound CBM", "Outbound CBM", "Closing Billable CBM", "Rate ($/m3/day)", "Daily Storage Fee ($)", "Cumulative ($)"];
@@ -142,40 +155,14 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
           <h4 className="border-b border-slate-200 pb-2 font-heading text-subgroup-title text-brand-navy">Day-by-Day CBM Ledger · Current Month</h4>
 
           {/* Content Views */}
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                    <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5 text-right">Opening CBM</th>
-                    <th className="px-3 py-2.5 text-right">Inbound (+)</th>
-                    <th className="px-3 py-2.5 text-right">Outbound (-)</th>
-                    <th className="px-3 py-2.5 text-right">Billable CBM</th>
-                    <th className="px-3 py-2.5 text-right">Daily Fee</th>
-                    <th className="px-3 py-2.5 text-right">Cumulative</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs font-mono">
-                  {dailyAuditRows.length === 0 ? (
-                    <tr><td colSpan={7} className="px-3 py-8 text-center font-body text-sm text-text-grey">No VMI ledger rows are available for this organization.</td></tr>
-                  ) : dailyAuditRows.map((d) => (
-                    <tr key={d.date} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="px-3 py-2 font-bold text-slate-800">{d.date}</td>
-                      <td className="px-3 py-2 text-right text-text-grey">{d.openingCbm} m³</td>
-                      <td className="px-3 py-2 text-right text-emerald-700">
-                        {d.inboundCbm > 0 ? `+${d.inboundCbm} m³` : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right text-purple-700">
-                        {d.outboundCbm > 0 ? `-${d.outboundCbm} m³` : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right font-bold text-brand-navy">{d.closingCbm} m³</td>
-                      <td className="px-3 py-2 text-right text-slate-700">${d.dailyFee.toFixed(2)}</td>
-                      <td className="px-3 py-2 text-right font-bold text-emerald-700">${d.cumulativeCost.toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={columns}
+              data={dailyAuditRows}
+              enableGlobalSearch={false}
+              enablePagination={false}
+              stickyColumnIds={["date"]}
+              emptyMessage="No VMI ledger rows are available for this organization."
+            />
         </div>
 
         {/* Modal Footer */}

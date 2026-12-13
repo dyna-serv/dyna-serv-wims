@@ -152,6 +152,7 @@ export function LocationsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["label"]}
       title="Warehouse Location Grid"
       subtitle="Master directory of warehouse racks, levels, positions, and CBM volumetric limits"
       icon={<MapPin size={18} />}

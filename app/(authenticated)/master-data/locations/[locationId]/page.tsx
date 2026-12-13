@@ -12,6 +12,7 @@ import { getLocation, getLocationInventory } from "@/lib/db/queries/locations";
 import { getLocationTransactionLedger } from "@/lib/db/queries/ledgers";
 import { DeactivateLocationSection } from "../_components/location-deactivate";
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
+import { LocationInventoryDataTable, LocationMovementLedgerTable } from "@/components/tables/MasterDataDetailTables";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
@@ -249,31 +250,8 @@ export default async function LocationDetailPage({
               </div>
               {utilization >= 90 && <span className="rounded-full bg-status-held/10 px-3 py-1 font-label text-label text-status-held">Nearly full</span>}
             </div>
-            <div className="mt-4 overflow-x-auto">
-              {inventory.rows.length === 0 ? (
-                <p className="py-8 text-center font-body text-body-md text-text-grey">No inventory stored at this location.</p>
-              ) : (
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Item</th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Lot</th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">Pieces / Boxes</th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">CBM</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-outline-variant/30">
-                    {inventory.rows.map((row) => (
-                      <tr key={`${row.itemId}-${row.lotNumber}`} className="hover:bg-surface-light-grey/50">
-                        <td className="px-4 py-3"><p className="font-mono text-mono-md font-bold text-on-surface">{row.itemCode}</p><p className="mt-0.5 font-body text-body-sm text-text-grey">{row.itemName}</p></td>
-                        <td className="px-4 py-3 font-mono text-mono-md text-on-surface">{row.lotNumber}</td>
-                        <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">{row.qtyRemaining.toLocaleString()} / {row.boxesRemaining.toLocaleString()}</td>
-                        <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">{row.occupiedCbm.toFixed(2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+            <div className="mt-4">
+              <LocationInventoryDataTable rows={inventory.rows} />
             </div>
           </div>
         </section>
@@ -304,62 +282,16 @@ export default async function LocationDetailPage({
           All inventory movements in or out of this location.
         </p>
 
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4">
           {ledger.rows.length === 0 ? (
             <p className="py-8 text-center font-body text-body-md text-text-grey">
               No movements recorded yet.
             </p>
           ) : (
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Direction
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Reference
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Type
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                    Qty
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Timestamp
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30">
-                {ledger.rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-light-grey/50">
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label ${
-                          row.direction === "in"
-                            ? "bg-status-available/10 text-status-available"
-                            : "bg-status-pending/10 text-status-pending"
-                        }`}
-                      >
-                        {row.direction === "in" ? "▼ In" : "▲ Out"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                      {row.reference ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 font-body text-body-md text-on-surface capitalize">
-                      {row.movementType.replace(/_/g, " ")}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">
-                      {row.quantity}
-                    </td>
-                    <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                      {formatDateTime(row.createdAt, formatPreferences)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <LocationMovementLedgerTable
+              rows={ledger.rows.map((row) => ({ ...row, formattedCreatedAt: formatDateTime(row.createdAt, formatPreferences) }))}
+              total={ledger.total}
+            />
           )}
         </div>
 

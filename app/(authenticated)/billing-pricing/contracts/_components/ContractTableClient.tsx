@@ -2,8 +2,9 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { Search, Filter, FileText, Plus } from "@/components/ui/icons";
-import { TablePagination } from "@/components/ui/TablePagination";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Search, Filter, Plus } from "@/components/ui/icons";
+import { DataTable } from "@/components/tables/DataTable";
 
 export interface ContractItem {
   id: string;
@@ -26,8 +27,6 @@ interface ContractTableClientProps {
 export function ContractTableClient({ initialContracts }: ContractTableClientProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
 
   const filteredContracts = useMemo(() => {
     return initialContracts.filter((c) => {
@@ -41,11 +40,45 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
     });
   }, [initialContracts, searchTerm, statusFilter]);
 
-  const totalCount = filteredContracts.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedContracts = useMemo(() => {
-    return filteredContracts.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [filteredContracts, pageIndex, pageSize]);
+  const columns = useMemo<ColumnDef<ContractItem>[]>(() => [
+    {
+      accessorKey: "contractNumber",
+      header: "Contract #",
+      cell: ({ row }) => (
+        <Link className="font-mono font-semibold text-brand-blue hover:underline" href={`/billing-pricing/contracts/${row.original.id}`}>
+          {row.original.contractNumber}
+        </Link>
+      ),
+    },
+    { accessorKey: "partyName", header: "Organization (Customer)" },
+    {
+      accessorKey: "contractType",
+      header: "Contract Type",
+      cell: ({ getValue }) => String(getValue()).replace("_", " + "),
+    },
+    { accessorKey: "effectiveDate", header: "Effective Date" },
+    {
+      accessorKey: "expirationDate",
+      header: "Expiration Date",
+      cell: ({ getValue }) => getValue<string | null>() ?? "Open-ended",
+    },
+    { accessorKey: "currency", header: "Currency" },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ getValue }) => {
+        const status = getValue<ContractItem["status"]>();
+        return <span className={`inline-flex rounded-full px-2.5 py-1 text-body-xs font-semibold ${status === "active" ? "bg-status-available/10 text-status-available" : status === "pending_approval" ? "bg-status-pending/10 text-status-pending" : "bg-surface-light-grey text-on-surface"}`}>{status.replaceAll("_", " ")}</span>;
+      },
+    },
+    {
+      id: "actions",
+      header: "Action",
+      enableSorting: false,
+      meta: { align: "right" },
+      cell: ({ row }) => <Link href={`/billing-pricing/contracts/${row.original.id}`} className="inline-flex min-h-11 items-center font-body text-body-sm font-semibold text-brand-blue hover:underline">View &amp; Edit</Link>,
+    },
+  ], []);
 
   return (
     <div className="overflow-hidden rounded-card bg-surface-white border border-border-light shadow-card">
@@ -57,7 +90,6 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
-              setPageIndex(0);
             }}
             placeholder="Search contract # or customer..."
             className="w-full rounded-btn border border-border-medium bg-surface-white pl-9 pr-3 py-1.5 font-body text-body-sm focus:border-brand-blue focus:outline-hidden"
@@ -71,7 +103,6 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
-              setPageIndex(0);
             }}
             className="rounded-btn border border-border-medium bg-surface-white px-3 py-1.5 font-body text-body-sm"
           >
@@ -90,95 +121,16 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-border-light bg-surface-background text-text-grey font-body text-body-xs uppercase tracking-wider">
-              <th className="py-3 px-4">Contract #</th>
-              <th className="py-3 px-4">Organization (Customer)</th>
-              <th className="py-3 px-4">Contract Type</th>
-              <th className="py-3 px-4">Effective Date</th>
-              <th className="py-3 px-4">Expiration Date</th>
-              <th className="py-3 px-4">Currency</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-light font-body text-body-sm text-text-dark">
-            {filteredContracts.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="py-10 px-4 text-center">
-                  <div className="flex flex-col items-center justify-center">
-                    <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-blue/20 bg-brand-blue/10 text-brand-blue">
-                      <FileText size={24} aria-hidden="true" />
-                    </div>
-                    <h4 className="font-heading text-title-sm font-bold text-text-dark">No Commercial Contracts Found</h4>
-                    <p className="mt-1 max-w-sm font-body text-body-sm text-text-grey">
-                      {initialContracts.length === 0
-                        ? "No commercial contracts configured yet. Click \"New Contract\" to define your first rate-card contract."
-                        : "No contracts match your search query or filter criteria."}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              pagedContracts.map((contract) => (
-                <tr key={contract.id} className="hover:bg-surface-background/50 transition-colors">
-                  <td className="py-3.5 px-4 font-mono text-mono-md font-semibold text-brand-blue">
-                    <Link href={`/billing-pricing/contracts/${contract.id}`}>
-                      {contract.contractNumber}
-                    </Link>
-                  </td>
-                  <td className="py-3.5 px-4 font-medium">{contract.partyName}</td>
-                  <td className="py-3.5 px-4 uppercase text-body-xs font-semibold text-text-grey">
-                    {contract.contractType.replace("_", " + ")}
-                  </td>
-                  <td className="py-3.5 px-4 font-mono text-mono-sm">{contract.effectiveDate}</td>
-                  <td className="py-3.5 px-4 font-mono text-mono-sm">
-                    {contract.expirationDate ?? "Open-ended"}
-                  </td>
-                  <td className="py-3.5 px-4 font-mono text-mono-sm">{contract.currency}</td>
-                  <td className="py-3.5 px-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-body-xs font-semibold ${
-                        contract.status === "active"
-                          ? "bg-green-100 text-green-800"
-                          : contract.status === "draft"
-                          ? "bg-yellow-100 text-yellow-800"
-                          : "bg-gray-100 text-gray-800"
-                      }`}
-                    >
-                      {contract.status.replace("_", " ")}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-right">
-                    <Link
-                      href={`/billing-pricing/contracts/${contract.id}`}
-                      className="inline-flex items-center font-body text-body-xs font-semibold text-brand-blue hover:underline"
-                    >
-                      View & Edit
-                    </Link>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <TablePagination
-        pageIndex={pageIndex}
-        pageSize={pageSize}
-        totalCount={totalCount}
-        pageCount={pageCount}
-        canPreviousPage={pageIndex > 0}
-        canNextPage={pageIndex < pageCount - 1}
-        onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-        onPageSizeChange={(newPageSize) => {
-          setPageSize(newPageSize);
-          setPageIndex(0);
-        }}
-        pageSizeOptions={[5, 10, 20, 50]}
+      <DataTable
+        title="Commercial Contracts"
+        columns={columns}
+        data={filteredContracts}
+        stickyColumnIds={["contractNumber"]}
+        enableGlobalSearch={false}
+        initialPageSize={10}
+        emptyMessage={initialContracts.length === 0
+          ? "No commercial contracts configured yet. Use New Contract to define a rate-card contract."
+          : "No contracts match your search or status filter."}
       />
     </div>
   );
