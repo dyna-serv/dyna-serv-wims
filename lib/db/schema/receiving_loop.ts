@@ -10,6 +10,8 @@ import { userProfiles } from "./rbac";
 
 export const lotGroupDestinations = ["storage", "inspection", "missing"] as const;
 export type ReceivingLotGroupDestination = (typeof lotGroupDestinations)[number];
+export const receivingScanModes = ["pallet", "carton"] as const;
+export type ReceivingScanMode = (typeof receivingScanModes)[number];
 
 /** One lot number + one destination on one WRR line (0077). */
 export const receivingLotGroups = pgTable("receiving_lot_groups", {
@@ -19,6 +21,8 @@ export const receivingLotGroups = pgTable("receiving_lot_groups", {
   cartonCount: integer("carton_count").notNull(),
   quantity: integer("quantity").notNull(), // base units
   destination: text("destination").$type<ReceivingLotGroupDestination>().notNull(),
+  // 0086: immutable snapshot of items.scan_mode at receipt commit.
+  scanMode: text("scan_mode").$type<ReceivingScanMode>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   createdBy: uuid("created_by").references(() => userProfiles.id),
 }, (table) => ({
@@ -26,6 +30,7 @@ export const receivingLotGroups = pgTable("receiving_lot_groups", {
   quantityPositive: check("receiving_lot_groups_quantity_positive", sql`${table.quantity} > 0`),
   lotNumberNonblank: check("receiving_lot_groups_lot_number_nonblank", sql`btrim(${table.lotNumber}) <> ''`),
   destinationCheck: check("receiving_lot_groups_destination_check", sql`${table.destination} in ('storage', 'inspection', 'missing')`),
+  scanModeCheck: check("receiving_lot_groups_scan_mode_valid", sql`${table.scanMode} in ('pallet', 'carton')`),
   lineLotDestinationUnique: unique("receiving_lot_groups_line_lot_destination_unique").on(table.wrrItemId, table.lotNumber, table.destination),
   // 0081: composite-FK target so a pallet scan's group must belong to the same line.
   idLineUnique: unique("receiving_lot_groups_id_line_unique").on(table.id, table.wrrItemId),

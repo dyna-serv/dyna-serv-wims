@@ -1183,7 +1183,7 @@ export async function commitWrrLine(
         return { ok: false, errors: ["The WRR line must be matched to an enrolled item before receiving."] } satisfies CommitWrrLineResult;
       }
       const [catalogItem] = await tx
-        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion })
+        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, scanMode: itemCatalog.scanMode })
         .from(itemCatalog)
         .where(eq(itemCatalog.id, line.itemId))
         .limit(1);
@@ -1370,16 +1370,25 @@ export async function commitWrrLine(
       // transaction rolls back if the claim or any downstream inventory write
       // fails, so the groups cannot outlive a successful line commit.
       const groupsToPersist = suppliedLotGroups.filter((group) => group.cartonCount > 0 && group.quantity > 0);
-      if (groupsToPersist.length > 0) await tx.insert(receivingLotGroups).values(
-        groupsToPersist.map((group) => ({
-          wrrItemId: line.id,
-          lotNumber: group.lotNumber.trim(),
-          cartonCount: group.cartonCount,
-          quantity: group.quantity,
-          destination: group.destination,
-          createdBy: userId,
-        })),
-      ).returning({ id: receivingLotGroups.id });
+      const lotGroupIdByIndex = new Map<number, string>();
+      if (groupsToPersist.length > 0) {
+        const persistedGroups = await tx.insert(receivingLotGroups).values(
+          groupsToPersist.map((group) => ({
+            wrrItemId: line.id,
+            lotNumber: group.lotNumber.trim(),
+            cartonCount: group.cartonCount,
+            quantity: group.quantity,
+            destination: group.destination,
+            scanMode: catalogItem.scanMode,
+            createdBy: userId,
+          })),
+        ).returning({ id: receivingLotGroups.id });
+        groupsToPersist.forEach((group, index) => {
+          const groupIndex = suppliedLotGroups.indexOf(group);
+          const persisted = persistedGroups[index];
+          if (groupIndex >= 0 && persisted?.id) lotGroupIdByIndex.set(groupIndex, persisted.id);
+        });
+      }
 
       // Conditional claim: only the caller who flips committed_at from NULL to
       // now() may post this line's inventory rows below.
@@ -1551,6 +1560,7 @@ export async function commitWrrLine(
               sourceRefType: "wrr_item",
               sourceRefId: line.id,
               lotId: lotIdByGroup.get(groupIndex)!,
+              lotGroupId: lotGroupIdByIndex.get(groupIndex)!,
               itemId: line.itemId!,
               partyId: doc.vendorPartyId,
               flowType: doc.flowType as "vmi" | "trading" | "supplies",

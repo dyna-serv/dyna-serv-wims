@@ -207,7 +207,7 @@ function pgError(error: unknown): { code?: string; constraint?: string; message:
 type LineCtx = {
   doc: { id: string; wrrNumber: string; status: string; flowType: "vmi" | "trading" | "supplies"; vendorPartyId: string; pezaNumber: string | null; commercialInvoiceNo: string | null; ipNumber: string | null };
   line: { id: string; itemId: string | null; expectedQty: number; committedAt: Date | null; unitCbm: number; manufactureDate: string | null; expiryDate: string | null };
-  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown };
+  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; scanMode: "pallet" | "carton" };
 };
 
 async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<LineCtx | null> {
@@ -232,6 +232,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
       isPerishable: itemCatalog.isPerishable,
       expiryPolicy: itemCatalog.expiryPolicy,
       expiryPolicyVersion: itemCatalog.expiryPolicyVersion,
+      scanMode: itemCatalog.scanMode,
     })
     .from(wrrItems)
     .innerJoin(wrrDocuments, eq(wrrDocuments.id, wrrItems.wrrId))
@@ -243,7 +244,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
   return {
     doc: { id: r.docId, wrrNumber: r.wrrNumber, status: r.status, flowType: r.flowType, vendorPartyId: r.vendorPartyId, pezaNumber: r.pezaNumber ?? null, commercialInvoiceNo: r.commercialInvoiceNo ?? null, ipNumber: r.ipNumber ?? null },
     line: { id: r.lineId, itemId: r.itemId ?? null, expectedQty: Number(r.expectedQty), committedAt: r.committedAt ?? null, unitCbm: Number(r.unitCbm), manufactureDate: r.manufactureDate ?? null, expiryDate: r.expiryDate ?? null },
-    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion },
+    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, scanMode: r.scanMode === "carton" ? "carton" : "pallet" },
   };
 }
 
@@ -562,7 +563,7 @@ export async function scanReceivingPallet(
     if (!group) {
       const [created] = await db
         .insert(receivingLotGroups)
-        .values({ wrrItemId: ctx.line.id, lotNumber, cartonCount: count, quantity: boxesToPieces(count, spq), destination: input.destination, createdBy: userId })
+        .values({ wrrItemId: ctx.line.id, lotNumber, cartonCount: count, quantity: boxesToPieces(count, spq), destination: input.destination, scanMode: ctx.item.scanMode, createdBy: userId })
         .returning();
       group = created;
     } else {
@@ -1032,7 +1033,7 @@ export async function confirmReceivingLinePlacement(
         // One inspection case per lot group (R-RL-9, R-IN-1).
         await db.insert(inspectionCases).values({
           contextType: "inbound", sourceRefType: "wrr_item", sourceRefId: ctx.line.id, lotId: lot.id, itemId: ctx.line.itemId!,
-          partyId: ctx.doc.vendorPartyId, flowType: ctx.doc.flowType, status: "open", openedBy: userId,
+          lotGroupId: g.id, partyId: ctx.doc.vendorPartyId, flowType: ctx.doc.flowType, status: "open", openedBy: userId,
         });
       }
     }
