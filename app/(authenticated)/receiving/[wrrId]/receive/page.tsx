@@ -109,8 +109,14 @@ function getCommitErrorMessage(reason: string): string {
   if (reason.includes("expiry_acknowledgement_required")) {
     return "The expiry review is missing or no longer current. Review the Storage destinations and acknowledge again before confirming placement.";
   }
-  if (reason.includes("expiry_date_required") || reason.includes("expiry_date_invalid") || reason.includes("expiry_policy_unavailable")) {
-    return "Expiry information could not be validated. Correct the WRR date or item policy, then retry placement.";
+  if (reason.includes("expiry_policy_unavailable")) {
+    return "This item's expiry rules could not be read. Ask an administrator to check the item's expiry settings in Master Data, then retry placement.";
+  }
+  if (reason.includes("expiry_date_required")) {
+    return "This item requires an expiry date before receiving. Add the date to the WRR line, then retry placement.";
+  }
+  if (reason.includes("expiry_date_invalid")) {
+    return "The WRR expiry date is not valid. Correct the date, then retry placement.";
   }
   switch (reason) {
     case "network_restricted":

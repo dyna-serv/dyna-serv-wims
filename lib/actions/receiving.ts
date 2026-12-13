@@ -1596,7 +1596,9 @@ export async function commitWrrLine(
       : "";
     if (detail.includes("stock_expiry_blocked")) return { ok: false, errors: ["expiry_blocks_storage"] };
     if (detail.includes("expiry_acknowledgement") || detail.includes("expiry_acknowledgements")) return { ok: false, errors: ["expiry_acknowledgement_required"] };
-    if (detail.includes("expiry_policy") || detail.includes("expiry_date")) return { ok: false, errors: ["expiry_policy_unavailable"] };
+    if (detail.includes("expiry_policy_unavailable")) return { ok: false, errors: ["expiry_policy_unavailable"] };
+    if (detail.includes("expiry_date_required")) return { ok: false, errors: ["expiry_date_required"] };
+    if (detail.includes("expiry_date_invalid")) return { ok: false, errors: ["expiry_date_invalid"] };
     if (code === "42501" || /row-level security policy/i.test(detail)) return { ok: false, errors: ["receiving_write_forbidden"] };
     if (code === "23505" || /duplicate key|unique constraint/i.test(detail)) return { ok: false, errors: ["receiving_write_conflict"] };
     if (code === "23503" || /foreign key constraint/i.test(detail)) return { ok: false, errors: ["receiving_reference_changed"] };
