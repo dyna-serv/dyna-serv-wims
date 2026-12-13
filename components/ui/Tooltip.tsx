@@ -54,7 +54,8 @@
  * may reference this component.
  */
 
-import React, { cloneElement, isValidElement, useId, useState } from "react";
+import React, { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export interface TooltipProps {
   content: React.ReactNode;
@@ -62,13 +63,6 @@ export interface TooltipProps {
   children: React.ReactNode;
   className?: string;
 }
-
-const positionStyles = {
-  top: "bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom",
-  bottom: "top-full left-1/2 -translate-x-1/2 mt-2 origin-top",
-  left: "right-full top-1/2 -translate-y-1/2 mr-2 origin-right",
-  right: "left-full top-1/2 -translate-y-1/2 ml-2 origin-left",
-};
 
 /** The caret, per side. Each one points at the trigger from the tooltip's own
  *  edge, the way BoardUI's `TOOLTIP_CARETS` do — drawn per side rather than
@@ -88,6 +82,77 @@ export function Tooltip({
 }: TooltipProps) {
   const [isVisible, setIsVisible] = useState(false);
   const tooltipId = useId();
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const [tooltipPlacement, setTooltipPlacement] = useState(position);
+  const [tooltipPoint, setTooltipPoint] = useState<{ top: number; left: number; transform: string } | null>(null);
+
+  useEffect(() => {
+    if (!isVisible) {
+      setTooltipPoint(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const anchor = triggerRef.current?.getBoundingClientRect();
+      const tooltip = tooltipRef.current?.getBoundingClientRect();
+      if (!anchor || !tooltip) return;
+
+      const gap = 8;
+      const edge = 8;
+      let nextPlacement = position;
+      if (nextPlacement === "top" && anchor.top < tooltip.height + gap + edge) nextPlacement = "bottom";
+      if (nextPlacement === "bottom" && anchor.bottom + tooltip.height + gap + edge > window.innerHeight) nextPlacement = "top";
+      if (nextPlacement === "left" && anchor.left < tooltip.width + gap + edge) nextPlacement = "right";
+      if (nextPlacement === "right" && anchor.right + tooltip.width + gap + edge > window.innerWidth) nextPlacement = "left";
+
+      const centerX = Math.min(
+        Math.max(anchor.left + anchor.width / 2, tooltip.width / 2 + edge),
+        window.innerWidth - tooltip.width / 2 - edge,
+      );
+      const centerY = Math.min(
+        Math.max(anchor.top + anchor.height / 2, tooltip.height / 2 + edge),
+        window.innerHeight - tooltip.height / 2 - edge,
+      );
+
+      let left: number;
+      let top: number;
+      let transform: string;
+      if (nextPlacement === "top") {
+        left = centerX;
+        top = anchor.top - gap;
+        transform = "translate(-50%, -100%)";
+      } else if (nextPlacement === "bottom") {
+        left = centerX;
+        top = anchor.bottom + gap;
+        transform = "translate(-50%, 0)";
+      } else if (nextPlacement === "left") {
+        left = anchor.left - gap;
+        top = centerY;
+        transform = "translate(-100%, -50%)";
+      } else {
+        left = anchor.right + gap;
+        top = centerY;
+        transform = "translate(0, -50%)";
+      }
+
+      if (nextPlacement === "top" || nextPlacement === "bottom") {
+        top = Math.min(Math.max(top, tooltip.height + edge), window.innerHeight - edge);
+      } else {
+        left = Math.min(Math.max(left, tooltip.width + edge), window.innerWidth - edge);
+      }
+      setTooltipPlacement(nextPlacement);
+      setTooltipPoint({ top, left, transform });
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [isVisible, position]);
 
   if (!content) return <>{children}</>;
 
@@ -101,25 +166,36 @@ export function Tooltip({
 
   return (
     <div
+      ref={triggerRef}
       className={`relative inline-flex ${className}`}
       onMouseEnter={() => setIsVisible(true)}
       onMouseLeave={() => setIsVisible(false)}
       onFocus={() => setIsVisible(true)}
       onBlur={() => setIsVisible(false)}
+      onPointerDown={(event) => {
+        if (event.pointerType === "touch") setIsVisible(true);
+      }}
+      onTouchStart={() => setIsVisible(true)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setIsVisible(false);
+      }}
     >
       {describedChildren}
-      {isVisible && (
+      {isVisible && typeof document !== "undefined" && createPortal(
         <div
+          ref={tooltipRef}
           role="tooltip"
           id={tooltipId}
-          className={`absolute z-(--z-tooltip) max-w-[240px] select-none rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm font-medium text-text-primary shadow-elevation-1 pointer-events-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${positionStyles[position]}`}
+          style={tooltipPoint ? { position: "fixed", top: tooltipPoint.top, left: tooltipPoint.left, transform: tooltipPoint.transform } : { position: "fixed", top: 0, left: 0, visibility: "hidden" }}
+          className="z-(--z-tooltip) max-w-[min(240px,calc(100vw-16px))] select-none rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm font-medium text-text-primary shadow-elevation-1 pointer-events-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
         >
           <span
             aria-hidden="true"
-            className={`absolute size-2 rotate-45 border-border bg-surface ${caretStyles[position]}`}
+            className={`absolute size-2 rotate-45 border-border bg-surface ${caretStyles[tooltipPlacement]}`}
           />
           <span className="relative">{content}</span>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

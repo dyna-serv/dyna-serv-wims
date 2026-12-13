@@ -68,7 +68,7 @@ export function StatementOfAccountTab({
     { id: "dateRange", header: "Billing Date Range", accessorFn: (row) => row.periodStartDate, cell: ({ row }) => <span className="font-mono text-mono-sm text-text-grey">{row.original.periodStartDate} to {row.original.periodEndDate}</span> },
     { accessorKey: "status", header: "Status", cell: ({ row }) => <SoaStatusSelect value={row.original.status} /> },
     { id: "billingStatementTotalUsd", header: "Statement Total (USD)", accessorFn: (row) => row.billingStatementTotalUsd, meta: { align: "right" }, cell: ({ row }) => <span className="font-mono font-bold text-on-surface">${row.original.billingStatementTotalUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
-    { id: "lockedExchangeRatePhp", header: "Locked FX (PHP)", accessorFn: (row) => row.lockedExchangeRatePhp, meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-text-grey">{row.original.lockedExchangeRatePhp ? `₱${row.original.lockedExchangeRatePhp.toFixed(2)}` : "—"}</span> },
+    { id: "lockedExchangeRatePhp", header: "Locked FX (PHP)", accessorFn: (row) => row.lockedExchangeRatePhp, meta: { align: "right", helpTerm: "Locked FX", helpContent: "The PHP-to-USD conversion rate captured for this issued billing period. It preserves the rate used to calculate its statement." }, cell: ({ row }) => <span className="font-mono text-text-grey">{row.original.lockedExchangeRatePhp ? `₱${row.original.lockedExchangeRatePhp.toFixed(2)}` : "—"}</span> },
     { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <Link href={`/billing-pricing/soa/${row.original.partyId.slice(0, 8)}?partyId=${row.original.partyId}&month=${selectedMonth}&year=${selectedYear}`} className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-brand-royal-blue/25 bg-surface px-4 font-label text-label font-bold text-brand-navy shadow-xs transition-all hover:-translate-y-0.5 hover:border-brand-royal-blue/50 hover:bg-background hover:shadow-elevation-1 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-royal-blue"><Eye size={14} /> View SOA Schedule</Link> },
   ], [selectedMonth, selectedYear]);
 
@@ -78,26 +78,23 @@ export function StatementOfAccountTab({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
         <div>
           <h2 className="font-heading text-heading-md font-bold text-on-surface">
-            Statements of Account (SOA Archive &amp; History)
+            Statements of Account (<span className="inline-flex items-center gap-1">SOA<BusinessTermHelp compact term="SOA" content="Statement of Account: the period statement summarizing charges, payments, and the amount due." /></span> Archive &amp; History)
           </h2>
           <p className="font-body text-body-sm text-text-grey">
             Historical billing statements, locked exchange rates, and period settlement records.
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-2 font-body text-body-sm text-text-secondary">
-            <span>Billing terms:</span>
-            <BusinessTermHelp term="SOA" content="Statement of Account: the period statement summarizing charges, payments, and the amount due." />
-            <BusinessTermHelp term="locked exchange rate" content="The currency conversion rate captured for this issued period. It preserves the rate used for that statement." />
-            <BusinessTermHelp term="close period" content="Closing a billing period prepares its statement from the eligible activity and rates for the selected date range." />
-          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsCloseModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-label text-label font-bold text-white shadow-md hover:bg-primary-hover transition-colors"
-        >
-          <Plus size={16} /> Close Period &amp; Generate SOA
-        </button>
+        <div className="inline-flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setIsCloseModalOpen(true)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-label text-label font-bold text-white shadow-md hover:bg-primary-hover transition-colors"
+          >
+            <Plus size={16} /> Close Period &amp; Generate SOA
+          </button>
+          <BusinessTermHelp compact term="Close Period" content="Starts the billing-period preparation flow. Confirm the organization and date range, then review the draft before it is saved." />
+        </div>
       </div>
 
       {/* Period Close Modal */}

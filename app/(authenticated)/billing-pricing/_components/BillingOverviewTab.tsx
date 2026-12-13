@@ -28,9 +28,9 @@ export function BillingOverviewTab({
   const columns = useMemo<ColumnDef<VmiCbmLedgerRow>[]>(() => [
     { accessorKey: "party", header: "Client Organization", cell: ({ row }) => <div><div className="font-heading font-bold text-on-surface">{row.original.party}</div><div className="font-mono text-mono-sm text-text-grey">ID: {row.original.id.slice(0, 8)}</div></div> },
     { accessorKey: "lotsInStorage", header: "Active Lots", meta: { align: "right" }, cell: ({ getValue }) => Number(getValue()).toLocaleString() },
-    { accessorKey: "avgDailyCbm", header: "Avg Daily CBM", meta: { align: "right" }, cell: ({ getValue }) => Number(getValue()).toFixed(2) },
-    { accessorKey: "ratePerCbm", header: "Storage Rate ($/CBM)", meta: { align: "right" }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}` },
-    { id: "subtotal", header: "Accrued Storage (USD)", accessorFn: (row) => row.subtotal, meta: { align: "right" }, cell: ({ row }) => <span className="font-bold text-brand-navy">${row.original.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
+    { accessorKey: "avgDailyCbm", header: "Avg Daily CBM", meta: { align: "right", helpTerm: "Avg Daily CBM", helpContent: "Average occupied storage volume for each day in the selected month, measured in cubic metres. It is not a one-day peak." }, cell: ({ getValue }) => Number(getValue()).toFixed(2) },
+    { accessorKey: "ratePerCbm", header: "Storage Rate ($/CBM)", meta: { align: "right", helpTerm: "Storage Rate", helpContent: "The contracted amount charged per billable cubic metre of storage for each billing day." }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}` },
+    { id: "subtotal", header: "Accrued Storage (USD)", accessorFn: (row) => row.subtotal, meta: { align: "right", helpTerm: "Accrued Storage", helpContent: "Estimated storage charges accumulated for the selected month. The issued VMI period documents are the official bill." }, cell: ({ row }) => <span className="font-bold text-brand-navy">${row.original.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
     { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <Link href={`/billing-pricing?section=ledger&subtab=vmi&partyId=${row.original.id}&month=${selectedMonth}&year=${selectedYear}`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors">View Ledger <ArrowRight size={14} /></Link> },
   ], [selectedMonth, selectedYear]);
 
@@ -119,11 +119,6 @@ export function BillingOverviewTab({
           </div>
         </div>
 
-        <div className="mb-2 flex flex-wrap items-center gap-2 font-body text-body-sm text-text-secondary">
-          <span>Billing terms:</span>
-          <BusinessTermHelp term="average daily CBM" content="Cubic metres of storage averaged across the selected billing month. This is a volume measure, not a one-day peak." />
-          <BusinessTermHelp term="storage rate per CBM" content="The contract rate applied to each billable cubic metre of storage for the selected period." />
-        </div>
         <DataTable
           title={`Client Storage & Billing Overview — ${selectedMonthName} ${selectedYear}`}
           columns={columns}

@@ -396,6 +396,22 @@ describe("ShellChrome (design.md §4, requirements.md R5.1/R5.5)", () => {
     expect(nav).toHaveAttribute("data-current-path", "/");
   });
 
+  it("shows the current route guide on demand without opening it automatically", async () => {
+    const user = userEvent.setup();
+    render(
+      <ShellChrome>
+        <div>page</div>
+      </ShellChrome>,
+    );
+
+    const triggers = screen.getAllByRole("button", { name: "Page guide" });
+    expect(triggers.length).toBeGreaterThan(0);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(triggers[0]);
+    expect(screen.getByRole("dialog", { name: "Dashboard guide" })).toBeInTheDocument();
+  });
+
   // -------------------------------------------------------------------------
   // RED TESTS (spec-required, not yet implemented)
   // design.md §4 defines the full shell composition tree; ShellChrome

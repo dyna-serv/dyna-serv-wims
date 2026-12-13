@@ -11,7 +11,6 @@ import type { VmiDailyBalanceRow, VmiCbmLedgerRow } from "@/lib/billing/queries/
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
 import { FilterSelect } from "@/components/ui/FilterSelect";
 import { DataTable } from "@/components/tables/DataTable";
-import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
 type Option = { id: string; name: string; code: string };
 
@@ -63,14 +62,14 @@ export function VmiDailyBalanceLedgerTable({
 
   const columns = useMemo<ColumnDef<VmiDailyBalanceRow>[]>(() => [
     { accessorKey: "ledgerDate", header: "Date" },
-    { accessorKey: "beginningCbm", header: "Beginning (m³)", meta: { align: "right" }, cell: ({ getValue }) => `${Number(getValue()).toFixed(2)} m³` },
-    { accessorKey: "inFgCbm", header: "IN FG (m³)", meta: { align: "right" }, cell: ({ getValue }) => Number(getValue()) > 0 ? `+${Number(getValue()).toFixed(2)}` : "0.00" },
-    { accessorKey: "inRawCbm", header: "IN Raw (m³)", meta: { align: "right" }, cell: ({ getValue }) => Number(getValue()) > 0 ? `+${Number(getValue()).toFixed(2)}` : "0.00" },
-    { accessorKey: "outFgCbm", header: "OUT FG (m³)", meta: { align: "right" }, cell: ({ getValue }) => Number(getValue()) > 0 ? `-${Number(getValue()).toFixed(2)}` : "0.00" },
-    { accessorKey: "outRawCbm", header: "OUT Raw (m³)", meta: { align: "right" }, cell: ({ getValue }) => Number(getValue()) > 0 ? `-${Number(getValue()).toFixed(2)}` : "0.00" },
-    { accessorKey: "endingCbm", header: "Ending (m³)", meta: { align: "right" }, cell: ({ getValue }) => `${Number(getValue()).toFixed(2)} m³` },
-    { accessorKey: "appliedStorageRateUsd", header: "Rate ($/m³)", meta: { align: "right" }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(4)}` },
-    { accessorKey: "storageAmountUsd", header: "Amount ($)", meta: { align: "right" }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}` },
+    { accessorKey: "beginningCbm", header: "Beginning (m³)", meta: { align: "right", helpTerm: "Beginning balance", helpContent: "Eligible cubic-metre balance at the start of the billing day, before that day's recorded movements." }, cell: ({ getValue }) => `${Number(getValue()).toFixed(2)} m³` },
+    { accessorKey: "inFgCbm", header: "IN FG (m³)", meta: { align: "right", helpTerm: "IN FG", helpContent: "Inbound volume for Finished Goods (FG) recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `+${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "inRawCbm", header: "IN Raw (m³)", meta: { align: "right", helpTerm: "IN Raw", helpContent: "Inbound volume for Raw Materials recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `+${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "outFgCbm", header: "OUT FG (m³)", meta: { align: "right", helpTerm: "OUT FG", helpContent: "Outbound volume for Finished Goods (FG) recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `-${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "outRawCbm", header: "OUT Raw (m³)", meta: { align: "right", helpTerm: "OUT Raw", helpContent: "Outbound volume for Raw Materials recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `-${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "endingCbm", header: "Ending (m³)", meta: { align: "right", helpTerm: "Ending balance", helpContent: "Eligible cubic-metre balance at the end of the billing day after recorded inbound and outbound movements." }, cell: ({ getValue }) => `${Number(getValue()).toFixed(2)} m³` },
+    { accessorKey: "appliedStorageRateUsd", header: "Rate ($/m³)", meta: { align: "right", helpTerm: "Applied rate", helpContent: "The contract storage rate applied to each billable cubic metre for this billing day." }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(4)}` },
+    { accessorKey: "storageAmountUsd", header: "Amount ($)", meta: { align: "right", helpTerm: "Daily storage amount", helpContent: "The storage charge calculated for this day using its eligible balance and applied contract rate." }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}` },
   ], []);
 
   if (!summary && dailyRows.length === 0) {
@@ -97,13 +96,6 @@ export function VmiDailyBalanceLedgerTable({
           <p className="font-body text-body-sm text-text-grey">
             Nightly-computed CBM balances and storage amounts.
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-2 font-body text-body-sm text-text-secondary">
-            <span>Ledger terms:</span>
-            <BusinessTermHelp term="beginning balance" content="Eligible cubic-metre balance at the start of the billing day." />
-            <BusinessTermHelp term="IN / OUT FG and Raw" content="Inbound or outbound volume split between finished goods (FG) and raw materials (Raw). These movement categories explain how the daily storage balance changed." />
-            <BusinessTermHelp term="ending balance" content="Eligible cubic-metre balance at the end of the billing day, used in the period's daily storage calculation." />
-            <BusinessTermHelp term="applied rate" content="The storage rate used for that billing day under the applicable contract terms." />
-          </div>
         </div>
         <button
           type="button"

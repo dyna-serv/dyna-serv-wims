@@ -188,6 +188,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
       accessorKey: "inventoryModel",
       header: "Model",
       meta: {
+        helpTerm: "Inventory Model",
+        helpContent: "How this inventory is owned and handled: VMI is vendor-owned stock, Trading is warehouse-owned stock for resale, and Supplies are items for internal use.",
         filterVariant: "multi-select",
         filterLabel: "Model",
         filterOptions: [
@@ -276,6 +278,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
       accessorKey: "spq",
       header: "SPQ",
       meta: {
+        helpTerm: "SPQ",
+        helpContent: "Standard Pack Quantity: the enrolled number of base units in one box. Total quantity is calculated from SPQ multiplied by boxes.",
         filterVariant: "numeric-range",
         filterLabel: "SPQ",
         align: "right",
@@ -311,6 +315,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
       accessorKey: "totalQty",
       header: "Total Qty",
       meta: {
+        helpTerm: "Total Qty",
+        helpContent: "Total individual units on hand, calculated as boxes multiplied by the enrolled SPQ.",
         filterVariant: "numeric-range",
         filterLabel: "Total Quantity (SPQ × Boxes)",
         align: "right",
@@ -365,6 +371,8 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
       accessorKey: "cbmOccupied",
       header: "CBM",
       meta: {
+        helpTerm: "CBM",
+        helpContent: "Cubic metres of warehouse volume occupied by this inventory, based on the item's packaging dimensions and quantity.",
         filterVariant: "numeric-range",
         filterLabel: "CBM",
         align: "right",
@@ -400,13 +408,6 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-2 font-body text-body-sm text-text-secondary">
-        <span>Inventory terms:</span>
-        <BusinessTermHelp term="SPQ" content="Standard Pack Quantity: the enrolled number of base units in one box. Total quantity is calculated from SPQ multiplied by boxes." />
-        <BusinessTermHelp term="CBM" content="Cubic metres of warehouse volume, calculated from the item's packaging dimensions and quantity." />
-        <BusinessTermHelp term="FIFO and FEFO" content="FIFO prioritizes eligible stock received earliest. FEFO prioritizes eligible stock with the earliest expiry date." />
-        <BusinessTermHelp term="available quantity" content="Stock that can currently be allocated after existing commitments and eligibility rules are applied." />
-      </div>
       <DataTable
         columns={columns}
         data={items}
@@ -436,6 +437,14 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-slate-700">
                   Lots for <strong className="font-mono text-brand-navy">{item.itemCode}</strong> · {item.isPerishable ? "FEFO" : "FIFO"}
+                  <BusinessTermHelp
+                    compact
+                    term={item.isPerishable ? "FEFO" : "FIFO"}
+                    content={item.isPerishable
+                      ? "First Expired, First Out: eligible perishable stock with the earliest expiry date is prioritized."
+                      : "First In, First Out: eligible stock received earliest is prioritized."
+                    }
+                  />
                 </span>
                 <span className="font-mono text-sm font-bold text-brand-navy">Eligible quantity (expiry review may be required): {total.toLocaleString()} {item.uom}</span>
               </div>

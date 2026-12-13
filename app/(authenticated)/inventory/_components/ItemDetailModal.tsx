@@ -38,6 +38,9 @@ import { piecesToBoxes } from "@/lib/inventory/quantities";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { DataTable } from "@/components/tables/DataTable";
 import type { ColumnDef } from "@tanstack/react-table";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
+import { getContextDefinition } from "@/lib/help/catalog";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface ItemDetailModalProps {
   isOpen: boolean;
@@ -218,7 +221,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
     { accessorKey: "lotNumber", header: "Lot Number", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{String(getValue())}</span> },
     { accessorKey: "lotStatus", header: "Status" },
     { id: "locations", header: "Locations", accessorFn: (lot) => lot.locationLabels?.join(", ") || "—" },
-    { id: "availableBoxes", header: "Available Boxes", accessorFn: (lot) => piecesToBoxes(lot.availableQty, effectiveSpq).toLocaleString(undefined, { maximumFractionDigits: 2 }), meta: { align: "right" } },
+    { id: "availableBoxes", header: "Available Boxes", accessorFn: (lot) => piecesToBoxes(lot.availableQty, effectiveSpq).toLocaleString(undefined, { maximumFractionDigits: 2 }), meta: { align: "right", helpTerm: "Available Boxes", helpContent: getContextDefinition("inventory", "available-quantity")?.definition } },
     { id: "totalUnits", header: "Total Units", accessorFn: (lot) => `${lot.availableQty.toLocaleString()} ${uom}`, meta: { align: "right" } },
     { id: "manufactureDate", header: "Manufacture Date", accessorFn: (lot) => lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "—" },
     { id: "expiryDate", header: "Expiry Date", accessorFn: (lot) => lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "—" },
@@ -227,13 +230,13 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
   const movementColumns: ColumnDef<ItemMovementRow>[] = [
     { id: "date", header: "Date / Time", accessorFn: (txn) => formatDateTime(txn.createdAt) },
     { id: "transaction", header: "Txn Number", accessorFn: (txn) => `${txn.transactionNumber} ${txn.lotNumber ?? ""}`, cell: ({ row }) => <div className="font-mono font-bold">{row.original.transactionNumber}{row.original.lotNumber && <span className="block text-[10px] font-normal text-text-grey">Lot: {row.original.lotNumber}</span>}</div> },
-    { accessorKey: "movementType", header: "Movement Type", cell: ({ row }) => { const inbound = row.original.movementType === "receive" || row.original.movementType === "putaway"; const outbound = row.original.movementType === "pick" || row.original.movementType === "dispatch"; return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold uppercase ${inbound ? "bg-emerald-50 text-emerald-700" : outbound ? "bg-rose-50 text-rose-700" : "bg-blue-50 text-blue-700"}`}>{inbound ? <ArrowDownRight size={12} /> : outbound ? <ArrowUpRight size={12} /> : <RefreshCw size={11} />}{row.original.movementType}</span>; } },
-    { id: "route", header: "From → To", accessorFn: (txn) => `${txn.fromLocationLabel ?? ""} ${txn.toLocationLabel ?? "Staging"}`, cell: ({ row }) => <span className="inline-flex items-center gap-1 font-mono">{row.original.fromLocationLabel || ""}<ArrowRight size={12} />{row.original.toLocationLabel || "Staging"}</span> },
-    { id: "spq", header: "SPQ", accessorFn: () => effectiveSpq.toLocaleString(), meta: { align: "right" } },
-    { id: "boxes", header: "Boxes", accessorFn: (txn) => { const sign = txn.movementType === "receive" || txn.movementType === "putaway" ? "+" : txn.movementType === "pick" || txn.movementType === "dispatch" ? "−" : ""; return `${sign}${piecesToBoxes(txn.qty, effectiveSpq).toLocaleString()} bx`; }, meta: { align: "right" } },
-    { id: "qty", header: "Total Qty", accessorFn: (txn) => { const sign = txn.movementType === "receive" || txn.movementType === "putaway" ? "+" : txn.movementType === "pick" || txn.movementType === "dispatch" ? "−" : ""; return `${sign}${txn.qty.toLocaleString()} ${uom}`; }, meta: { align: "right" } },
-    { id: "reference", header: "Reference Doc", accessorFn: (txn) => txn.wrrNumber ? `WRR: ${txn.wrrNumber}${txn.commercialInvoiceNo ? ` (${txn.commercialInvoiceNo})` : ""}` : txn.pickListNumber ? `Pick: ${txn.pickListNumber}${txn.arReferenceNo ? ` (${txn.arReferenceNo})` : ""}` : txn.arReferenceNo || txn.commercialInvoiceNo || "—" },
-    { id: "user", header: "Person in Charge", accessorFn: (txn) => txn.performedByUserName || "System / Operator" },
+    { accessorKey: "movementType", header: "Movement Type", meta: { helpTerm: "Movement Type", helpContent: getContextDefinition("inventory", "movement-type")?.definition }, cell: ({ row }) => { const inbound = row.original.movementType === "receive" || row.original.movementType === "putaway"; const outbound = row.original.movementType === "pick" || row.original.movementType === "dispatch"; return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold uppercase ${inbound ? "bg-emerald-50 text-emerald-700" : outbound ? "bg-rose-50 text-rose-700" : "bg-blue-50 text-blue-700"}`}>{inbound ? <ArrowDownRight size={12} /> : outbound ? <ArrowUpRight size={12} /> : <RefreshCw size={11} />}{row.original.movementType}</span>; } },
+    { id: "route", header: "From → To", accessorFn: (txn) => `${txn.fromLocationLabel ?? ""} ${txn.toLocationLabel ?? "Staging"}`, meta: { helpTerm: "From → To", helpContent: getContextDefinition("inventory", "movement-route")?.definition }, cell: ({ row }) => <span className="inline-flex items-center gap-1 font-mono">{row.original.fromLocationLabel || ""}<ArrowRight size={12} />{row.original.toLocationLabel || "Staging"}</span> },
+    { id: "spq", header: "SPQ", accessorFn: () => effectiveSpq.toLocaleString(), meta: { align: "right", helpTerm: "SPQ", helpContent: getContextDefinition("inventory", "spq")?.definition } },
+    { id: "boxes", header: "Boxes", accessorFn: (txn) => { const sign = txn.movementType === "receive" || txn.movementType === "putaway" ? "+" : txn.movementType === "pick" || txn.movementType === "dispatch" ? "−" : ""; return `${sign}${piecesToBoxes(txn.qty, effectiveSpq).toLocaleString()} bx`; }, meta: { align: "right", helpTerm: "Boxes", helpContent: "The movement quantity converted from individual units using this item's SPQ. A plus sign adds stock; a minus sign removes it." } },
+    { id: "qty", header: "Total Qty", accessorFn: (txn) => { const sign = txn.movementType === "receive" || txn.movementType === "putaway" ? "+" : txn.movementType === "pick" || txn.movementType === "dispatch" ? "−" : ""; return `${sign}${txn.qty.toLocaleString()} ${uom}`; }, meta: { align: "right", helpTerm: "Total Qty", helpContent: getContextDefinition("inventory", "movement-quantity")?.definition } },
+    { id: "reference", header: "Reference Doc", accessorFn: (txn) => txn.wrrNumber ? `WRR: ${txn.wrrNumber}${txn.commercialInvoiceNo ? ` (${txn.commercialInvoiceNo})` : ""}` : txn.pickListNumber ? `Pick: ${txn.pickListNumber}${txn.arReferenceNo ? ` (${txn.arReferenceNo})` : ""}` : txn.arReferenceNo || txn.commercialInvoiceNo || "—", meta: { helpTerm: "Reference Doc", helpContent: getContextDefinition("inventory", "movement-reference")?.definition } },
+    { id: "user", header: "Person in Charge", accessorFn: (txn) => txn.performedByUserName || "System / Operator", meta: { helpTerm: "Person in Charge", helpContent: getContextDefinition("inventory", "movement-person")?.definition } },
   ];
 
   return (
@@ -317,17 +320,19 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
           >
             <Layers size={14} /> Live Stock & Lots ({groupedItem.lots.length})
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("movements")}
-            className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-              activeTab === "movements"
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-slate-800"
-            }`}
-          >
-            <History size={14} /> Movement History & Audit ({movements.length})
-          </button>
+          <Tooltip content={getContextDefinition("inventory", "audit-log")?.definition ?? "Read-only inventory movement history for this item."}>
+            <button
+              type="button"
+              onClick={() => setActiveTab("movements")}
+              className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
+                activeTab === "movements"
+                  ? "border-brand-navy text-brand-navy"
+                  : "border-transparent text-text-grey hover:text-slate-800"
+              }`}
+            >
+              <History size={14} /> Movement History & Audit ({movements.length})
+            </button>
+          </Tooltip>
         </div>
 
         {/* ── Modal Body Content ── */}
@@ -794,7 +799,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                     <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-blue-900">
-                        <span>Net Range Delta</span>
+                        <span className="inline-flex items-center gap-1">
+                          Net Range Delta
+                          <BusinessTermHelp compact term="Net Range Delta" content={getContextDefinition("inventory", "net-range-delta")?.definition ?? "Net stock change under the current filters."} />
+                        </span>
                         <TrendingUp size={16} className="text-brand-navy" />
                       </div>
                       <p className="font-mono text-lg font-bold text-brand-navy mt-1">
@@ -807,7 +815,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                     <div className="rounded-2xl border border-purple-200/80 bg-purple-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-purple-900">
-                        <span>Pack SPQ Factor</span>
+                        <span className="inline-flex items-center gap-1">
+                          Pack SPQ Factor
+                          <BusinessTermHelp compact term="Pack SPQ Factor" content={getContextDefinition("inventory", "pack-spq-factor")?.definition ?? "The enrolled number of individual units in one box."} />
+                        </span>
                         <Package size={16} className="text-purple-700" />
                       </div>
                       <p className="font-mono text-lg font-bold text-purple-800 mt-1">
@@ -876,6 +887,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                               columns={movementColumns}
                               data={group.txns}
                               title="Daily movement ledger"
+                              subtitle="Read-only stock movement records for this item, including operation, route, reference document, and person in charge."
                               enableGlobalSearch={false}
                               enablePagination={false}
                               stickyColumnIds={["transaction"]}
@@ -892,6 +904,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       columns={movementColumns}
                       data={filteredMovements}
                       title="Movement history"
+                      subtitle="Read-only stock movement records for this item, including operation, route, reference document, and person in charge."
                       enableGlobalSearch={false}
                       enablePagination={false}
                       stickyColumnIds={["transaction"]}

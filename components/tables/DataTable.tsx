@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/icons";
 import { ColumnFilter } from "./ColumnFilter";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
 // ── Built-in Standard TanStack Filter Functions ───────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -461,21 +462,30 @@ export function DataTable<TData>({
                             }`}
                           >
                             {/* Sortable Header Label */}
-                            <button
-                              type="button"
-                              onClick={header.column.getToggleSortingHandler()}
-                              disabled={!header.column.getCanSort()}
-                              className="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue disabled:cursor-default"
-                            >
-                              <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-                              {isSorted === "asc" ? (
-                                <ArrowUp size={14} className="text-brand-navy font-bold shrink-0" />
-                              ) : isSorted === "desc" ? (
-                                <ArrowDown size={14} className="text-brand-navy font-bold shrink-0" />
-                              ) : header.column.getCanSort() ? (
-                                <ArrowUpDown size={13} aria-hidden="true" className="opacity-60 shrink-0" />
-                              ) : null}
-                            </button>
+                            <div className="inline-flex min-w-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={header.column.getToggleSortingHandler()}
+                                disabled={!header.column.getCanSort()}
+                                className="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue disabled:cursor-default"
+                              >
+                                <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                                {isSorted === "asc" ? (
+                                  <ArrowUp size={14} className="text-brand-navy font-bold shrink-0" />
+                                ) : isSorted === "desc" ? (
+                                  <ArrowDown size={14} className="text-brand-navy font-bold shrink-0" />
+                                ) : header.column.getCanSort() ? (
+                                  <ArrowUpDown size={13} aria-hidden="true" className="opacity-60 shrink-0" />
+                                ) : null}
+                              </button>
+                              {header.column.columnDef.meta?.helpContent && (
+                                <BusinessTermHelp
+                                  compact
+                                  term={header.column.columnDef.meta.helpTerm ?? String(header.column.columnDef.header ?? header.column.id)}
+                                  content={header.column.columnDef.meta.helpContent}
+                                />
+                              )}
+                            </div>
 
                             {/* Google Sheets-Style Filter Icon & Popover */}
                             {canFilter && (
@@ -628,9 +638,16 @@ export function DataTable<TData>({
                 {/* Mobile Card Header */}
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                   <div className="min-w-0">
-                    <span className="block text-xs uppercase font-bold text-text-grey">
-                      {String(primaryCell?.column.columnDef.header || "Item")}
-                    </span>
+                    <div className="flex items-center gap-1 text-xs uppercase font-bold text-text-grey">
+                      <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
+                      {primaryCell?.column.columnDef.meta?.helpContent && (
+                        <BusinessTermHelp
+                          compact
+                          term={primaryCell.column.columnDef.meta.helpTerm ?? String(primaryCell.column.columnDef.header ?? primaryCell.column.id)}
+                          content={primaryCell.column.columnDef.meta.helpContent}
+                        />
+                      )}
+                    </div>
                     <div className="break-words text-sm font-bold text-brand-navy">
                       {primaryCell && flexRender(primaryCell.column.columnDef.cell, primaryCell.getContext())}
                     </div>
@@ -649,9 +666,16 @@ export function DataTable<TData>({
                     const label = typeof colHeader === "string" ? colHeader : cell.column.id;
                     return (
                       <div key={cell.id} className="min-w-0">
-                        <span className="block text-xs text-text-grey font-medium">
-                          {label}
-                        </span>
+                        <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
+                          <span>{label}</span>
+                          {cell.column.columnDef.meta?.helpContent && (
+                            <BusinessTermHelp
+                              compact
+                              term={cell.column.columnDef.meta.helpTerm ?? label}
+                              content={cell.column.columnDef.meta.helpContent}
+                            />
+                          )}
+                        </div>
                         <div className="break-words font-semibold text-on-surface">
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </div>

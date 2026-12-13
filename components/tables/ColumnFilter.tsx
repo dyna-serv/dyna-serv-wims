@@ -27,6 +27,9 @@ declare module "@tanstack/react-table" {
     filterOptions?: Array<{ label: string; value: string | number | boolean; count?: number }>;
     parentColumnId?: string;
     filterLabel?: string;
+    /** Short term definition rendered beside the column title, outside its sort button. */
+    helpTerm?: string;
+    helpContent?: string;
     textMode?: "contains" | "startsWith" | "equals";
     align?: "left" | "center" | "right";
   }

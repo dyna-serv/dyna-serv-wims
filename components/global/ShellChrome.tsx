@@ -29,6 +29,9 @@ import {
   markAllNotificationsReadAction,
 } from "@/lib/actions/notifications";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { resolveHelpRoute } from "@/lib/help/resolver";
+import { filterVisibleHelpGuides } from "@/lib/help/visibility";
+import { PageGuideControl } from "@/components/help/PageGuideControl";
 
 const CONNECTIVITY_LABEL: Record<
   ReturnType<typeof useConnectivityStatus>,
@@ -287,6 +290,12 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   const tier = resolveSessionPresentationTier(context?.activeRoleKeys ?? [], context ?? undefined);
   const showFloorTabBar = tier === "floor" && !isScanLoopRoute(pathname);
   const pageTitle = getPageTitle(pathname);
+  const helpResolution = pathname ? resolveHelpRoute(pathname) : null;
+  const visibleGuideIds = context
+    ? new Set(filterVisibleHelpGuides(context).map((guide) => guide.id))
+    : new Set<string>();
+  const resolvedGuide = helpResolution?.route.disposition === "shell" ? helpResolution.guide : undefined;
+  const pageGuide = resolvedGuide && visibleGuideIds.has(resolvedGuide.id) ? resolvedGuide : undefined;
   const canManageAccess = context?.grants.some(
     (grant) => grant.resource === "users" && grant.action === "read",
   );
@@ -368,6 +377,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               />
             )}
           </span>
+          {pageGuide && <PageGuideControl guide={pageGuide} floor={tier === "floor"} />}
           <button
             ref={mobileBellRef}
             type="button"
@@ -490,6 +500,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                 </span>
               )}
             </button>
+            {pageGuide && <PageGuideControl guide={pageGuide} floor={tier === "floor"} />}
             {canManageAccess && (
               <Link
                 href="/settings"

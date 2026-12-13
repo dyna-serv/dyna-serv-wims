@@ -31,9 +31,10 @@ import { signOutAction } from "@/app/(authenticated)/actions";
 import { AccountTab } from "./AccountTab";
 import { SecurityTab } from "./SecurityTab";
 import { PreferencesTab } from "./PreferencesTab";
-import { User, Sliders, LogOut, Lock } from "@/components/ui/icons";
+import { User, Sliders, LogOut, Lock, BookOpen } from "@/components/ui/icons";
 import { SettingsPageHeader, SettingsSection } from "@/components/settings/SettingsLayoutPrimitives";
 import { Button } from "@/components/ui/Button";
+import { HelpGuideLibrary } from "./HelpGuideLibrary";
 import settingsScope from "@/components/settings/UserSettingsScope.module.css";
 
 export function ProfileContainer({
@@ -52,6 +53,13 @@ export function ProfileContainer({
         title="My Profile & Identity"
         description="Manage your personal credentials, assigned dynamic roles, BYOD security, and interface preferences."
       />
+      <a
+        href="#profile-section-help-guide-heading"
+        className="inline-flex min-h-14 w-fit items-center gap-2 rounded-xl border border-border bg-surface px-4 font-label text-body-md font-semibold text-text-primary shadow-xs transition-colors hover:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <BookOpen className="h-5 w-5 text-primary" aria-hidden="true" />
+        Browse Help Guide
+      </a>
 
       {/* Account / Personal Identity Section */}
       <SettingsSection
@@ -91,6 +99,18 @@ export function ProfileContainer({
         testId="profile-section-preferences"
       >
         <PreferencesTab />
+      </SettingsSection>
+
+      {/* Shared guide catalog; the library filters by the resolved session context. */}
+      <SettingsSection
+        surface="floor"
+        title="Help Guide"
+        description="Browse page instructions and business terms for workflows available to your account."
+        icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
+        id="profile-section-help-guide"
+        testId="profile-section-help-guide"
+      >
+        <HelpGuideLibrary />
       </SettingsSection>
 
       {/* Sign Out Section */}
