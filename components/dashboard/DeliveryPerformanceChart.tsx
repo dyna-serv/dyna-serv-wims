@@ -38,27 +38,27 @@ export function DeliveryPerformanceChart({ initialData, unavailable = false, tit
   const currentOtif = chartData.length > 0 ? chartData[chartData.length - 1].otifRate : 0;
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+    <div className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface-white p-4 shadow-elevation-1">
       {/* Clean Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5">
         <div>
-          <h2 className="font-heading text-title-md font-bold text-brand-navy">
+          <h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">
             {title}
           </h2>
-          <p className="mt-0.5 font-body text-body-xs text-text-grey">
+          <p className="mt-1 font-body text-[14px] leading-5 text-text-grey">
             On-Time In-Full fulfillment rate benchmarked against {miniMetrics.slaTargetPct}% SLA target
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="font-mono text-mono-md font-bold text-emerald-700">
+          <span className="font-body text-[14px] leading-5 font-semibold tabular-nums text-emerald-700">
             {chartData.length > 0 ? `${currentOtif}% OTIF` : "— OTIF"}
           </span>
         </div>
       </div>
 
       {/* Legend */}
-      <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-label font-semibold">
+      <div className="mt-3 flex flex-wrap items-center gap-4 text-[12px] leading-4 font-label font-medium">
         <div className="flex items-center gap-1.5 text-brand-navy">
           <span className="h-2 w-4 rounded-full bg-brand-navy"></span>
           <span>OTIF Rate</span>
@@ -78,31 +78,31 @@ export function DeliveryPerformanceChart({ initialData, unavailable = false, tit
       </div>
 
       {/* Recharts Multi-Line Chart */}
-      <div className="mt-4 h-64 w-full">
+      <div className="mt-4 h-52 min-h-52 w-full flex-1">
         {unavailable ? (
-          <div role="status" className="flex h-full items-center justify-center rounded-xl border border-dashed border-border bg-surface-light-grey px-4 text-center font-body text-body-sm text-text-grey">
+          <div role="status" className="flex h-full items-center justify-center rounded-xl border border-dashed border-border bg-surface-light-grey px-4 text-center font-body text-[14px] leading-5 text-text-grey">
             Delivery performance data is unavailable right now. Refresh the dashboard to try again.
           </div>
         ) : chartData.length === 0 ? (
-          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center font-body text-sm text-text-grey">
+          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-border bg-surface-light-grey px-4 text-center font-body text-[14px] leading-5 text-text-grey">
             No live delivery performance data is available for this period.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 15, right: 15, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
             <XAxis
               dataKey="month"
               axisLine={false}
               tickLine={false}
-              tick={{ fill: "#64748B", fontSize: 11, fontWeight: 600 }}
+              tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }}
             />
             <YAxis
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: "#64748B", fontSize: 11, fontFamily: "monospace" }}
+              tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }}
               tickFormatter={(v) => `${v}%`}
             />
             <Tooltip
@@ -136,13 +136,13 @@ export function DeliveryPerformanceChart({ initialData, unavailable = false, tit
             {/* SLA Target Line */}
             <ReferenceLine
               y={miniMetrics.slaTargetPct}
-              stroke="#10B981"
+            stroke="var(--color-success)"
               strokeDasharray="4 4"
               strokeWidth={1.5}
               label={{
                 value: `SLA (${miniMetrics.slaTargetPct}%)`,
-                fill: "#10B981",
-                fontSize: 10,
+                fill: "var(--color-success)",
+                fontSize: 12,
                 fontWeight: 700,
                 position: "insideBottomRight",
               }}
@@ -151,28 +151,28 @@ export function DeliveryPerformanceChart({ initialData, unavailable = false, tit
               type="monotone"
               dataKey="otifRate"
               name="OTIF Rate"
-              stroke="#002060"
+              stroke="var(--color-brand-navy)"
               strokeWidth={3}
-              dot={{ fill: "#002060", r: 3 }}
-              activeDot={{ r: 5, fill: "#002060" }}
+              dot={{ fill: "var(--color-brand-navy)", r: 3 }}
+              activeDot={{ r: 5, fill: "var(--color-brand-navy)" }}
             />
             <Line
               type="monotone"
               dataKey="otdRate"
               name="On-Time Delivery"
-              stroke="#2563EB"
+              stroke="var(--color-primary)"
               strokeWidth={2}
-              dot={{ fill: "#2563EB", r: 2.5 }}
-              activeDot={{ r: 4, fill: "#2563EB" }}
+              dot={{ fill: "var(--color-primary)", r: 2.5 }}
+              activeDot={{ r: 4, fill: "var(--color-primary)" }}
             />
             <Line
               type="monotone"
               dataKey="inFullRate"
               name="In-Full Rate"
-              stroke="#0D9488"
+              stroke="var(--color-success)"
               strokeWidth={2}
-              dot={{ fill: "#0D9488", r: 2.5 }}
-              activeDot={{ r: 4, fill: "#0D9488" }}
+              dot={{ fill: "var(--color-success)", r: 2.5 }}
+              activeDot={{ r: 4, fill: "var(--color-success)" }}
             />
             </LineChart>
           </ResponsiveContainer>
@@ -180,30 +180,30 @@ export function DeliveryPerformanceChart({ initialData, unavailable = false, tit
       </div>
 
       {/* Clean Structured Metric Footer */}
-      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3 border-t border-border pt-3">
+      <div className="mt-4 grid grid-cols-1 gap-2.5 border-t border-border pt-3 sm:grid-cols-3">
         <div className="flex items-center gap-2 rounded-lg bg-surface-light-grey/50 px-3 py-2">
           <Clock size={14} className="text-text-grey" />
-          <div className="font-body text-body-xs">
+          <div className="font-body text-[12px] leading-4">
             <span className="text-text-grey">Avg Lead Time: </span>
-            <strong className="font-mono text-on-surface">{miniMetrics.avgLeadTimeHours}h</strong>
-            <span className="text-text-grey text-[11px]"> (&lt;24h)</span>
+            <strong className="font-body font-semibold tabular-nums text-on-surface">{miniMetrics.avgLeadTimeHours}h</strong>
+            <span className="text-text-grey"> (&lt;24h)</span>
           </div>
         </div>
 
         <div className="flex items-center gap-2 rounded-lg bg-surface-light-grey/50 px-3 py-2">
           <CheckCheck size={14} className="text-emerald-600" />
-          <div className="font-body text-body-xs">
+          <div className="font-body text-[12px] leading-4">
             <span className="text-text-grey">First Attempt: </span>
-            <strong className="font-mono text-emerald-800">{miniMetrics.firstAttemptDeliveryRatePct}%</strong>
+            <strong className="font-body font-semibold tabular-nums text-emerald-800">{miniMetrics.firstAttemptDeliveryRatePct}%</strong>
           </div>
         </div>
 
         <div className="flex items-center gap-2 rounded-lg bg-surface-light-grey/50 px-3 py-2">
           <ShieldAlert size={14} className="text-text-grey" />
-          <div className="font-body text-body-xs">
+          <div className="font-body text-[12px] leading-4">
             <span className="text-text-grey">Damage Claims: </span>
-            <strong className="font-mono text-on-surface">{miniMetrics.freightDamageClaimsPct}%</strong>
-            <span className="text-text-grey text-[11px]"> (&lt;0.5%)</span>
+            <strong className="font-body font-semibold tabular-nums text-on-surface">{miniMetrics.freightDamageClaimsPct}%</strong>
+            <span className="text-text-grey"> (&lt;0.5%)</span>
           </div>
         </div>
       </div>

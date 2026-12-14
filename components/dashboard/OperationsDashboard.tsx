@@ -128,8 +128,6 @@ export function OperationsDashboard({
     return (
       <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
         <DashboardHeader
-          title={dashboardConfiguration.title}
-          description={dashboardConfiguration.description ?? "Real-time warehouse telemetry, location occupancy, and stock positions"}
           dateHorizon={dateHorizon}
           onDateHorizonChange={setDateHorizon}
           onRefresh={handleRefresh}
@@ -160,7 +158,6 @@ export function OperationsDashboard({
           monthlyOutgoingQty={monthlyOutgoingQty}
           editing={editingDashboard}
           onEditingChange={setEditingDashboard}
-          showTitle={false}
           showEditButton={false}
         />
       </div>

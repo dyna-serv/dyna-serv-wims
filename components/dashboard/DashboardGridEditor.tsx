@@ -94,7 +94,9 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
       ...widget.layout,
       minW: WIDGET_REGISTRY[widget.widgetKey].minSize.w,
       maxW: WIDGET_REGISTRY[widget.widgetKey].maxSize.w,
-      minH: WIDGET_REGISTRY[widget.widgetKey].minSize.h,
+      minH: widget.widgetKey === "stock-health"
+        ? Math.max(7, WIDGET_REGISTRY[widget.widgetKey].minSize.h)
+        : WIDGET_REGISTRY[widget.widgetKey].minSize.h,
       maxH: WIDGET_REGISTRY[widget.widgetKey].maxSize.h,
     })),
     // Keep a two-column tablet grid. Only desktop geometry is persisted, so

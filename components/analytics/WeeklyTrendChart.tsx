@@ -1,6 +1,6 @@
 "use client";
 
-// Weekly transaction line graph for the `/` office landing summary.
+// Weekly transaction trend for the `/` office dashboard.
 //
 // Traceability:
 //   specs/05-ui-shell-and-navigation/requirements.md R11.3 (Weekly
@@ -14,6 +14,8 @@
 
 import {
   CartesianGrid,
+  Bar,
+  BarChart,
   Legend,
   Line,
   LineChart,
@@ -25,37 +27,59 @@ import {
 
 export type WeeklyTrendDatum = { period: string; qty: number; cbm: number };
 
-export function WeeklyTrendChart({ data }: { data: WeeklyTrendDatum[] }) {
+export function WeeklyTrendChart({ data, format = "line" }: { data: WeeklyTrendDatum[]; format?: "line" | "bar" }) {
   return (
-    <div className="h-72">
+    <div className="h-56 min-h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#E2E8F0" strokeOpacity={0.3} />
+        {format === "bar" ? (
+          <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--color-border)" />
+            <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
+            <YAxis yAxisId="qty" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
+            <YAxis yAxisId="cbm" orientation="right" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
+            <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontFamily: "Inter, Arial, sans-serif", fontSize: 14 }} />
+            <Legend verticalAlign="top" align="right" height={28} wrapperStyle={{ fontFamily: "Inter, Arial, sans-serif", fontSize: 12, color: "var(--color-text-grey)" }} />
+            <Bar yAxisId="qty" dataKey="qty" name="Outgoing quantity" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="cbm" dataKey="cbm" name="CBM" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        ) : (
+          <LineChart data={data} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--color-border)" />
           <XAxis
             dataKey="period"
             axisLine={false}
             tickLine={false}
-            tick={{ fill: "#475569", fontSize: 12, fontFamily: "Inter, Helvetica Neue, Arial, sans-serif" }}
+            tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }}
           />
           <YAxis
+            yAxisId="qty"
             axisLine={false}
             tickLine={false}
-            tick={{ fill: "#475569", fontSize: 12, fontFamily: "Inter, Helvetica Neue, Arial, sans-serif" }}
+            tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }}
+            width={34}
+          />
+          <YAxis
+            yAxisId="cbm"
+            orientation="right"
+            axisLine={false}
+            tickLine={false}
+            tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }}
             width={34}
           />
           <Tooltip
             cursor={{ stroke: "#E2E8F0" }}
-            contentStyle={{ borderRadius: 8, border: "1px solid rgba(226,232,240,0.3)", fontFamily: "Inter, Helvetica Neue, Arial, sans-serif", fontSize: 13 }}
+            contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontFamily: "Inter, Arial, sans-serif", fontSize: 14 }}
           />
           <Legend
             verticalAlign="top"
             align="right"
             height={28}
-            wrapperStyle={{ fontFamily: "Inter, Helvetica Neue, Arial, sans-serif", fontSize: 12, color: "#475569" }}
+            wrapperStyle={{ fontFamily: "Inter, Arial, sans-serif", fontSize: 12, color: "var(--color-text-grey)" }}
           />
-          <Line type="monotone" dataKey="qty" name="Outgoing Qty" stroke="#1E293B" strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="cbm" name="CBM" stroke="#64748B" strokeWidth={2} dot={false} />
-        </LineChart>
+          <Line yAxisId="qty" type="monotone" dataKey="qty" name="Outgoing quantity" stroke="var(--color-brand-navy)" strokeWidth={2.5} dot={false} />
+          <Line yAxisId="cbm" type="monotone" dataKey="cbm" name="CBM" stroke="var(--color-primary)" strokeWidth={2.5} dot={false} />
+          </LineChart>
+        )}
       </ResponsiveContainer>
     </div>
   );

@@ -22,7 +22,7 @@ interface KpiGridProps {
 }
 
 const cardClass = "min-w-0 rounded-xl border border-border bg-surface-white p-4";
-const metricClass = "font-heading text-2xl font-bold tabular-nums text-brand-navy";
+const metricClass = "font-body text-[24px] leading-7 font-semibold tabular-nums text-brand-navy";
 
 export function KpiGrid({
   data,
@@ -36,7 +36,7 @@ export function KpiGrid({
 
   return (
     <section aria-label={title ?? "Warehouse operations summary"} className="space-y-4">
-      {title && <h2 className="font-heading text-title-md font-bold text-brand-navy">{title}</h2>}
+      {title && <h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">{title}</h2>}
       {(hasReceivingAccess || hasPickListAccess) && (
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           {hasReceivingAccess && (
@@ -90,7 +90,7 @@ export function KpiGrid({
               <span className="block font-body text-body-sm text-text-grey">At or below reorder level</span>
             </span>
           </span>
-          <span className="shrink-0 font-heading text-xl font-bold tabular-nums text-brand-navy">{stockHealth.lowStockCount.toLocaleString()}</span>
+          <span className="shrink-0 font-body text-[24px] leading-7 font-semibold tabular-nums text-brand-navy">{stockHealth.lowStockCount.toLocaleString()}</span>
         </button>
 
         <button
@@ -106,7 +106,7 @@ export function KpiGrid({
               <span className="block font-body text-body-sm text-text-grey">Quarantined inventory</span>
             </span>
           </span>
-          <span className="shrink-0 font-heading text-xl font-bold tabular-nums text-brand-navy">{stockHealth.heldLotsCount.toLocaleString()}</span>
+          <span className="shrink-0 font-body text-[24px] leading-7 font-semibold tabular-nums text-brand-navy">{stockHealth.heldLotsCount.toLocaleString()}</span>
         </button>
 
         <div className={`${cardClass} flex min-h-20 items-center justify-between gap-3`}>
@@ -117,13 +117,13 @@ export function KpiGrid({
               <span className="block font-body text-body-sm text-text-grey">Recorded inspections</span>
             </span>
           </span>
-          <span className="shrink-0 font-heading text-xl font-bold tabular-nums text-brand-navy">{stockHealth.qcPassRatePct}%</span>
+          <span className="shrink-0 font-body text-[24px] leading-7 font-semibold tabular-nums text-brand-navy">{stockHealth.qcPassRatePct}%</span>
         </div>
       </div>
 
       <section className={cardClass} aria-labelledby="dashboard-stock-position-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="dashboard-stock-position-title" className="flex items-center gap-2 font-heading text-title-md font-bold text-brand-navy">
+          <h2 id="dashboard-stock-position-title" className="flex items-center gap-2 font-body text-[16px] leading-5 font-semibold text-on-surface">
             <Layers size={18} aria-hidden="true" /> Current warehouse stock
           </h2>
           <p className="font-body text-body-sm text-text-grey">Pickable stock · base quantity is pieces</p>

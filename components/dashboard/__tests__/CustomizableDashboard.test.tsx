@@ -101,7 +101,7 @@ describe("CustomizableDashboard", () => {
   it("renders the saved view without edit controls for unauthorized users", () => {
     renderDashboard(false);
 
-    expect(screen.getByRole("heading", { name: "Operations Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Operations Dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Dashboard" })).not.toBeInTheDocument();
     expect(screen.getByText("Low stock")).toBeInTheDocument();
     expect(screen.getByTestId("weekly-outgoing-chart")).toBeInTheDocument();
@@ -116,8 +116,9 @@ describe("CustomizableDashboard", () => {
 
     expect(screen.getByText("Edit Mode")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
-    expect(screen.getAllByLabelText(/format$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByLabelText(/title$/i).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(/format$/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/title$/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" })).toBeInTheDocument();
   });
 
   it("changes a chart widget's rendered format when the user selects a new format", async () => {
@@ -125,7 +126,9 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement format"), { target: { value: "line" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
+    await user.click(screen.getByLabelText("Monthly Flow Movement format"));
+    await user.click(screen.getByRole("option", { name: "Line" }));
 
     expect(screen.getByTestId("flow-chart")).toHaveAttribute("data-format", "line");
   });
@@ -135,7 +138,9 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    fireEvent.change(screen.getByLabelText("Inventory Health & Operations format"), { target: { value: "table" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Inventory Health & Operations" }));
+    await user.click(screen.getByLabelText("Inventory Health & Operations format"));
+    await user.click(screen.getByRole("option", { name: "Table" }));
 
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Low stock" })).toBeInTheDocument();
@@ -146,6 +151,7 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
+    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
     fireEvent.change(screen.getByLabelText("Monthly Flow Movement title"), { target: { value: "Outbound and Inbound" } });
 
     expect(screen.getByTestId("flow-chart")).toHaveAttribute("data-title", "Outbound and Inbound");
@@ -156,6 +162,7 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
+    await user.click(screen.getByRole("button", { name: "Settings for Delivery Performance & OTIF" }));
     fireEvent.change(screen.getByLabelText("Delivery Performance & OTIF title"), { target: { value: "Delivery Service" } });
 
     expect(screen.getByTestId("delivery-chart")).toHaveAttribute("data-title", "Delivery Service");
@@ -171,7 +178,9 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement Date range"), { target: { value: "90d" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
+    await user.click(screen.getByLabelText("Monthly Flow Movement Date range"));
+    await user.click(screen.getByRole("option", { name: "Last 90 days" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Dashboard changes saved.");

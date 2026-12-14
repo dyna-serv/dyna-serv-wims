@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardHeader } from "../DashboardHeader";
 
-describe("DashboardHeader responsive layout", () => {
-  it("allows the title and toolbar to wrap at constrained widths", () => {
+describe("DashboardHeader layout", () => {
+  it("shows the toolbar without a dashboard heading and uses a fixed type size", () => {
     const { container } = render(
       <DashboardHeader
         dateHorizon="30D MTD"
@@ -19,10 +19,10 @@ describe("DashboardHeader responsive layout", () => {
     const header = container.querySelector("header");
     expect(header).toBeTruthy();
     expect(header).toHaveClass("min-w-0");
-    expect(screen.getByRole("heading", { name: "Operations Dashboard" })).not.toHaveClass(
-      "whitespace-nowrap",
-    );
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     expect(header?.innerHTML).toContain("flex-wrap");
     expect(header?.innerHTML).not.toContain("lg:flex-nowrap");
+    expect(header?.innerHTML).toContain("text-[14px]");
+    expect(header?.innerHTML).not.toContain("sm:text-");
   });
 });

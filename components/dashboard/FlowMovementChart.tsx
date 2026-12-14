@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import {
   BarChart,
   Bar,
+  AreaChart,
+  Area,
   LineChart,
   Line,
   XAxis,
@@ -16,7 +18,7 @@ import type { FlowTypeFilter, MonthlyFlowDatum } from "./types";
 
 interface FlowMovementChartProps {
   initialData?: Record<string, MonthlyFlowDatum[]>;
-  format?: "bar" | "line";
+  format?: "bar" | "line" | "area";
   title?: string;
 }
 
@@ -41,25 +43,25 @@ export function FlowMovementChart({ initialData, format = "bar", title = "Monthl
   ];
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs">
+    <div className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface-white p-4 shadow-elevation-1">
       {/* Header with Title & Inventory Model Filter Tabs */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading text-2xl leading-8 font-bold text-brand-navy sm:text-title-md">
+            <h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">
               {title}
             </h2>
-            <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-sm font-bold text-slate-700">
+            <span className="rounded-full bg-surface-light-grey px-2.5 py-1 font-body text-[12px] leading-4 font-medium text-text-grey">
               Live Movement Ledger
             </span>
           </div>
-          <p className="mt-1 font-body text-base leading-6 text-text-grey">
+          <p className="mt-1 font-body text-[14px] leading-5 text-text-grey">
             Inbound Receiving vs. Outbound Dispatch volumes from the live movement ledger
           </p>
         </div>
 
         {/* Filter Tabs */}
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 font-label text-base font-semibold sm:flex">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-light-grey p-1 font-label text-[14px] leading-5 font-semibold sm:flex">
           {flowTabs.map((tab) => (
             <button
               key={tab.key}
@@ -92,7 +94,7 @@ export function FlowMovementChart({ initialData, format = "bar", title = "Monthl
       </div>
 
       {/* Recharts Grouped Bar Chart */}
-      <div className="mt-4 h-64 w-full">
+      <div className="mt-4 h-56 min-h-56 w-full flex-1">
         {data.length === 0 ? (
           <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center font-body text-sm text-text-grey">
             No live movement data is available for this period.
@@ -100,32 +102,43 @@ export function FlowMovementChart({ initialData, format = "bar", title = "Monthl
         ) : format === "line" ? (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11, fontWeight: 600 }} />
-              <YAxis domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11, fontFamily: "monospace" }} />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
+              <YAxis domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <Tooltip />
-              <Line type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="#002060" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="#2563EB" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="var(--color-brand-navy)" strokeWidth={2.5} dot={false} />
+              <Line type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="var(--color-primary)" strokeWidth={2.5} dot={false} />
             </LineChart>
+          </ResponsiveContainer>
+        ) : format === "area" ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
+              <YAxis domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
+              <Tooltip />
+              <Area type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="var(--color-brand-navy)" fill="var(--color-brand-navy)" fillOpacity={0.16} strokeWidth={2.5} />
+              <Area type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="var(--color-primary)" fill="var(--color-primary)" fillOpacity={0.14} strokeWidth={2.5} />
+            </AreaChart>
           </ResponsiveContainer>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
             <XAxis
               dataKey="month"
               axisLine={false}
               tickLine={false}
-              tick={{ fill: "#64748B", fontSize: 11, fontWeight: 600 }}
+              tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }}
             />
             <YAxis
               domain={[0, "auto"]}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: "#64748B", fontSize: 11, fontFamily: "monospace" }}
+              tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }}
             />
             <Tooltip
-              cursor={{ fill: "rgba(241, 245, 249, 0.6)" }}
+              cursor={{ fill: "var(--color-background)" }}
               content={({ active, payload, label }) => {
                 if (active && payload && payload.length) {
                   const inboundVal = Number(payload[0]?.value ?? 0);
@@ -133,9 +146,9 @@ export function FlowMovementChart({ initialData, format = "bar", title = "Monthl
                   const netFlux = inboundVal - outboundVal;
 
                   return (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-elevation-2 font-body text-xs">
+                    <div className="rounded-xl border border-border bg-surface-white p-3 shadow-elevation-2 font-body text-[14px] leading-5">
                       <p className="font-bold text-brand-navy mb-1.5 border-b border-slate-100 pb-1">
-                        {label} 2026 Movement
+                        {label} movement
                       </p>
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-4">
@@ -165,8 +178,8 @@ export function FlowMovementChart({ initialData, format = "bar", title = "Monthl
                 return null;
               }}
             />
-            <Bar dataKey="inbound" name="Inbound Receiving" fill="#002060" radius={[4, 4, 0, 0]} maxBarSize={28} />
-            <Bar dataKey="outbound" name="Outbound Dispatch" fill="#2563EB" radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar dataKey="inbound" name="Inbound Receiving" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+            <Bar dataKey="outbound" name="Outbound Dispatch" fill="var(--color-primary)" radius={[4, 4, 0, 0]} maxBarSize={32} />
             </BarChart>
           </ResponsiveContainer>
         )}

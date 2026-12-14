@@ -11,6 +11,11 @@
   grid-column: 1 / -1;
 }
 
+.widgetContentEditing :global(h2),
+.widgetContentEditing :global(caption) {
+  display: none;
+}
+
 .editor :global(.react-resizable-handle) {
   width: 44px;
   height: 44px;
@@ -45,7 +50,8 @@
 @container (min-width: 1120px) {
   .widgetGrid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-auto-rows: 4rem;
+    /* Content establishes a minimum row size; saved spans still add room when resized. */
+    grid-auto-rows: minmax(4rem, max-content);
   }
 
   .widget {

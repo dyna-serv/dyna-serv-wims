@@ -35,19 +35,19 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
   const overallPctLabel = overallPct === 0 && totalCbmUsed > 0 ? "<1" : overallPct.toString();
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-surface-white p-5 shadow-xs">
+    <div className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface-white p-4 shadow-elevation-1">
       {/* Header */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-3">
           <div>
-            <h2 className="font-heading text-title-md font-bold text-brand-navy">
+            <h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">
               {title}
             </h2>
-            <p className="mt-0.5 font-body text-xs text-text-grey">
+            <p className="mt-1 font-body text-[14px] leading-5 text-text-grey">
               Storage allocation by warehouse zone
             </p>
           </div>
-          <span className="w-max min-w-[250px] max-w-full whitespace-nowrap rounded-md border border-blue-200/80 bg-blue-50 px-3 py-1 font-mono text-[10px] font-bold text-brand-navy">
+          <span className="w-max max-w-full whitespace-nowrap rounded-full border border-border bg-background px-3 py-1 font-body text-[12px] leading-4 font-semibold tabular-nums text-brand-navy">
             {totalCbmUsed.toLocaleString()} / {totalCbmCapacity.toLocaleString()} m³
           </span>
         </div>
@@ -61,11 +61,11 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
           ) : (
           <ResponsiveContainer width="100%" height="100%">
             {format === "bar" ? <BarChart data={chartData} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11 }} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11 }} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <Tooltip />
-              <Bar dataKey="chartValue" name="Allocated capacity" fill="#0A2FAE" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="chartValue" name="Allocated capacity" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
             </BarChart> : <PieChart>
               <Pie
                 data={chartData}
@@ -88,7 +88,7 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
                       ? ((d.cbmUsed / d.cbmTotal) * 100).toFixed(2)
                       : "0.00";
                     return (
-                      <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-elevation-2 font-body text-xs">
+                      <div className="rounded-xl border border-border bg-surface-white p-3 shadow-elevation-2 font-body text-[14px] leading-5">
                         <p className="font-bold text-slate-900 mb-1">{d.name}</p>
                         <div className="space-y-0.5">
                           <p className="text-brand-navy font-bold">{occupancyPct}% of capacity</p>
@@ -107,10 +107,10 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
           {/* Center Metric — only overlay the donut when chart data exists. */}
           {format === "donut" && data.length > 0 && (
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="font-mono text-xl font-black text-brand-navy leading-none">
+                <span className="font-body text-[24px] leading-7 font-semibold tabular-nums text-brand-navy">
                 {overallPctLabel}%
               </span>
-              <span className="text-[10px] font-label font-bold uppercase tracking-wider text-text-grey mt-0.5">
+                <span className="mt-1 text-[12px] leading-4 font-label font-semibold uppercase text-text-grey">
                 UTILIZED
               </span>
             </div>
