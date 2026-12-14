@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -14,9 +16,11 @@ import type { FlowTypeFilter, MonthlyFlowDatum } from "./types";
 
 interface FlowMovementChartProps {
   initialData?: Record<string, MonthlyFlowDatum[]>;
+  format?: "bar" | "line";
+  title?: string;
 }
 
-export function FlowMovementChart({ initialData }: FlowMovementChartProps) {
+export function FlowMovementChart({ initialData, format = "bar", title = "Monthly Flow Movement" }: FlowMovementChartProps) {
   const [activeFlow, setActiveFlow] = useState<FlowTypeFilter>("all");
 
   const defaultDataset: Record<string, MonthlyFlowDatum[]> = {
@@ -43,7 +47,7 @@ export function FlowMovementChart({ initialData }: FlowMovementChartProps) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-heading text-2xl leading-8 font-bold text-brand-navy sm:text-title-md">
-              Monthly Flow Movement
+              {title}
             </h2>
             <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-sm font-bold text-slate-700">
               Live Movement Ledger
@@ -93,6 +97,17 @@ export function FlowMovementChart({ initialData }: FlowMovementChartProps) {
           <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center font-body text-sm text-text-grey">
             No live movement data is available for this period.
           </div>
+        ) : format === "line" ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11, fontWeight: 600 }} />
+              <YAxis domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11, fontFamily: "monospace" }} />
+              <Tooltip />
+              <Line type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="#002060" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="#2563EB" strokeWidth={2} dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

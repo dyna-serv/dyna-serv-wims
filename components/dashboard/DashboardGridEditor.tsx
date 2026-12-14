@@ -15,7 +15,7 @@ type Props = {
   onReady: () => void;
 };
 
-function stackLayout(widgets: DashboardWidget[], columns: number, draggable: boolean): Layout {
+export function stackLayout(widgets: DashboardWidget[], columns: number, draggable: boolean): Layout {
   let y = 0;
   return widgets.map((widget) => {
     const item = {
@@ -36,8 +36,58 @@ function stackLayout(widgets: DashboardWidget[], columns: number, draggable: boo
   });
 }
 
+export function tabletLayout(widgets: DashboardWidget[]): Layout {
+  let y = 0;
+  let nextColumn = 0;
+  let currentRowHeight = 0;
+  const layout: Array<Layout[number]> = [];
+
+  for (const widget of widgets) {
+    const fullWidth = widget.layout.w >= 8;
+    if (fullWidth && nextColumn !== 0) {
+      y += currentRowHeight;
+      nextColumn = 0;
+      currentRowHeight = 0;
+    }
+
+    const w = fullWidth ? COLUMNS.md : COLUMNS.md / 2;
+    const h = widget.layout.h;
+    layout.push({
+      i: widget.instanceId,
+      x: fullWidth ? 0 : nextColumn * w,
+      y,
+      w,
+      h,
+      minW: w,
+      maxW: w,
+      minH: 1,
+      maxH: 24,
+      isDraggable: false,
+      isResizable: false,
+    });
+
+    if (fullWidth) {
+      y += h;
+    } else {
+      currentRowHeight = Math.max(currentRowHeight, h);
+      nextColumn += 1;
+      if (nextColumn === 2) {
+        y += currentRowHeight;
+        nextColumn = 0;
+        currentRowHeight = 0;
+      }
+    }
+  }
+
+  return layout;
+}
+
 export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady }: Props) {
   const { width, containerRef, mounted } = useContainerWidth({ initialWidth: 1120 });
+  // RGL cannot resolve a breakpoint at a zero-width container (common during
+  // first paint and in layout-less test environments). Preserve the mobile
+  // breakpoint until a real measurement is available.
+  const measuredWidth = Math.max(width, 320);
   const layouts = useMemo<ResponsiveLayouts>(() => ({
     lg: widgets.map((widget) => ({
       i: widget.instanceId,
@@ -47,7 +97,10 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
       minH: WIDGET_REGISTRY[widget.widgetKey].minSize.h,
       maxH: WIDGET_REGISTRY[widget.widgetKey].maxSize.h,
     })),
-    md: stackLayout(widgets, COLUMNS.md, true),
+    // Keep a two-column tablet grid. Only desktop geometry is persisted, so
+    // pointer drag/resize stays disabled until the contract supports saving
+    // breakpoint-specific layouts.
+    md: tabletLayout(widgets),
     sm: stackLayout(widgets, COLUMNS.sm, false),
   }), [widgets]);
 
@@ -60,7 +113,7 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
       {mounted ? (
         <Responsive
           className={styles.editor}
-          width={width}
+          width={measuredWidth}
           layouts={layouts}
           breakpoints={BREAKPOINTS}
           cols={COLUMNS}

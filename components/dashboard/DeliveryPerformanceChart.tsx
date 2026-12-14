@@ -15,13 +15,15 @@ import { Clock, CheckCheck, ShieldAlert } from "@/components/ui/icons";
 import type { DeliveryPerformanceDatum, DeliveryPerformanceMiniMetrics } from "./types";
 
 interface DeliveryPerformanceChartProps {
+  title?: string;
+  unavailable?: boolean;
   initialData?: {
     chartData: DeliveryPerformanceDatum[];
     miniMetrics: DeliveryPerformanceMiniMetrics;
   };
 }
 
-export function DeliveryPerformanceChart({ initialData }: DeliveryPerformanceChartProps) {
+export function DeliveryPerformanceChart({ initialData, unavailable = false, title = "Delivery Performance & OTIF" }: DeliveryPerformanceChartProps) {
   const defaultChartData: DeliveryPerformanceDatum[] = [];
 
   const defaultMiniMetrics: DeliveryPerformanceMiniMetrics = {
@@ -41,7 +43,7 @@ export function DeliveryPerformanceChart({ initialData }: DeliveryPerformanceCha
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5">
         <div>
           <h2 className="font-heading text-title-md font-bold text-brand-navy">
-            Delivery Performance &amp; OTIF
+            {title}
           </h2>
           <p className="mt-0.5 font-body text-body-xs text-text-grey">
             On-Time In-Full fulfillment rate benchmarked against {miniMetrics.slaTargetPct}% SLA target
@@ -77,7 +79,11 @@ export function DeliveryPerformanceChart({ initialData }: DeliveryPerformanceCha
 
       {/* Recharts Multi-Line Chart */}
       <div className="mt-4 h-64 w-full">
-        {chartData.length === 0 ? (
+        {unavailable ? (
+          <div role="status" className="flex h-full items-center justify-center rounded-xl border border-dashed border-border bg-surface-light-grey px-4 text-center font-body text-body-sm text-text-grey">
+            Delivery performance data is unavailable right now. Refresh the dashboard to try again.
+          </div>
+        ) : chartData.length === 0 ? (
           <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center font-body text-sm text-text-grey">
             No live delivery performance data is available for this period.
           </div>

@@ -52,7 +52,7 @@
 //   export function OfficeLanding(props: {
 //     ...all pre-existing props unchanged (dateString, openWrrs,
 //       openPickLists, pendingTransfers, openInspections, pendingApprovals,
-//       inventoryKpis, hasReceivingAccess, hasPickListAccess,
+//       hasReceivingAccess, hasPickListAccess,
 //       hasTransferAccess, hasInspectionAccess, hasApprovalAccess,
 //       hasFinancialAccess, heatmapData, heatmapFilter, openWrrRows,
 //       openPickListRows, openInspectionRows, pendingApprovalRows,
@@ -98,7 +98,6 @@ const baseProps = {
   pendingTransfers: 2,
   openInspections: 1,
   pendingApprovals: 4,
-  inventoryKpis: { totalLotsInStock: 120, totalCommittedQty: 40, lowStockItemsCount: 7 },
   hasReceivingAccess: true,
   hasPickListAccess: true,
   hasTransferAccess: true,
@@ -108,10 +107,6 @@ const baseProps = {
   hasReportingAccess: true,
   heatmapData: null,
   heatmapFilter: "all" as const,
-  openWrrRows: [],
-  openPickListRows: [],
-  openInspectionRows: [],
-  pendingApprovalRows: [],
   inventoryPreview: [],
   recentActivity: [
     { id: "txn-1", description: "Received WRR-00042 from Acme Trading", timestamp: "2026-08-16T08:15:00Z" },
@@ -126,12 +121,6 @@ const baseProps = {
     { period: "1", qty: 150, cbm: 0 },
     { period: "2", qty: 200, cbm: 0 },
     { period: "3", qty: 90, cbm: 0 },
-  ],
-  dispatchRate: { dispatched: 18, notDispatched: 2 },
-  flowActivity: [
-    { flowType: "vmi", count: 12 },
-    { flowType: "trading", count: 7 },
-    { flowType: "supplies", count: 3 },
   ],
 };
 
@@ -188,77 +177,10 @@ describe("OfficeLanding (specs/05-ui-shell-and-navigation/tasks.md §7 — Recen
     expect(screen.queryByTestId("landing-monthly-trend-graph")).not.toBeInTheDocument();
   });
 
-  // R11.5 — Low Stock Items is an operational stock-count metric, not a
-  // financial/margin KPI; it must gate on reporting.read, not
-  // reporting.financial_read. Positive case: user has reporting.read but
-  // NOT reporting.financial_read — the card must still show the real count.
-  it("AC R11.5 (gate fix): Low Stock Items card shows the real count when hasReportingAccess is true, even without hasFinancialAccess", () => {
-    render(
-      <OfficeLanding
-        {...baseProps}
-        hasReportingAccess={true}
-        hasFinancialAccess={false}
-      />,
-    );
-    const card = screen.getByLabelText(/Low Stock Items: 7/i);
-    expect(card).toBeInTheDocument();
-  });
-
-  // R11.5 — negative case: without reporting.read, the card must show the
-  // safe "—" placeholder even if the (now-irrelevant) hasFinancialAccess
-  // happens to be true, proving the gate switched capabilities rather than
-  // just being loosened to "either".
-  it("AC R11.5 (gate fix): Low Stock Items card shows '—' when hasReportingAccess is false, even with hasFinancialAccess true", () => {
-    render(
-      <OfficeLanding
-        {...baseProps}
-        hasReportingAccess={false}
-        hasFinancialAccess={true}
-      />,
-    );
-    const card = screen.getByLabelText(/Low Stock Items: —/i);
-    expect(card).toBeInTheDocument();
-  });
 });
 
 // ---------------------------------------------------------------------------
-// 2026-08-17 dashboard restyle — dispatch-rate ring, flow-type activity bar
-// chart, and the capability-gated omission behavior for both (same pattern
-// as the pre-existing heatmap: null -> omitted entirely, no locked
-// placeholder).
-// ---------------------------------------------------------------------------
-
-describe("OfficeLanding (2026-08-17 restyle — dispatch rate ring, flow-type activity)", () => {
-  it("renders the Dispatch Rate ring with the computed percentage when dispatchRate is provided", () => {
-    render(<OfficeLanding {...baseProps} />);
-    // 18 dispatched / 20 total = 90%
-    expect(screen.getByText("90")).toBeInTheDocument();
-    // DonutChart legitimately renders "Dispatched" twice (legend + sr-only
-    // accessible table) — assert presence, not uniqueness.
-    expect(screen.getAllByText("Dispatched").length).toBeGreaterThan(0);
-  });
-
-  it("omits the Dispatch Rate ring entirely when dispatchRate is null (no pick_list.read)", () => {
-    render(<OfficeLanding {...baseProps} hasPickListAccess={false} dispatchRate={null} />);
-    expect(screen.queryByText("Dispatched")).not.toBeInTheDocument();
-    expect(screen.getByText("Dispatch rate unavailable")).toBeInTheDocument();
-  });
-
-  it("renders the Activity by Inventory Model bar chart with a bar per model", () => {
-    render(<OfficeLanding {...baseProps} />);
-    const chart = screen.getByLabelText("Activity by Inventory Model");
-    // BarChart legitimately renders each label twice (visible bar label +
-    // sr-only accessible table row) — assert presence, not uniqueness.
-    expect(within(chart).getAllByText("VMI").length).toBeGreaterThan(0);
-    expect(within(chart).getAllByText("Trading").length).toBeGreaterThan(0);
-    expect(within(chart).getAllByText("Supplies").length).toBeGreaterThan(0);
-  });
-
-  it("omits the flow-type bar chart entirely when flowActivity is null (no pick_list.read)", () => {
-    render(<OfficeLanding {...baseProps} hasPickListAccess={false} flowActivity={null} />);
-    expect(screen.queryByLabelText("Activity by Inventory Model")).not.toBeInTheDocument();
-  });
-
+describe("OfficeLanding (legacy unrendered analytics removed from root)", () => {
   it("renders the Monthly Outgoing Qty stat block with the same value and testid as before the restyle", () => {
     render(<OfficeLanding {...baseProps} />);
     const kpi = screen.getByTestId("landing-monthly-kpi");

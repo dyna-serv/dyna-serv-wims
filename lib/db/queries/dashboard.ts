@@ -11,12 +11,13 @@ import { items } from "@/lib/db/schema/items";
 import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
-import { pickLists } from "@/lib/db/schema/pick_lists";
+import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { wrrDocuments, wrrInspectionLogs } from "@/lib/db/schema/wrr";
 import { vmiContractTerms, vmiBillingPeriods } from "@/lib/db/schema/vmi_billing";
 import { tradingPolicies } from "@/lib/db/schema/trading_pricing";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { getInventoryPositionSummary } from "@/lib/db/queries/inventory";
+import { dashboardDateRangeStart, dashboardLast12MonthsStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 import type {
   DashboardKpiData,
   MonthlyFlowDatum,
@@ -31,9 +32,11 @@ import type {
 /**
  * 1. Live Dashboard KPIs & Financial / Stock Telemetry
  */
-export async function getDashboardKpis(options: { includeFinancial?: boolean } = {}): Promise<DashboardKpiData> {
+export async function getDashboardKpis(options: { includeFinancial?: boolean; includeReceiving?: boolean; includePickLists?: boolean } = {}): Promise<DashboardKpiData> {
   try {
     const includeFinancial = options.includeFinancial ?? true;
+    const includeReceiving = options.includeReceiving ?? true;
+    const includePickLists = options.includePickLists ?? true;
     const inventoryPosition = await getInventoryPositionSummary(db);
     // A. Valuation (Lots available quantity * items unit/buying price grouped by flow type)
     const valuationRows = includeFinancial ? await db
@@ -56,19 +59,19 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean } =
     const totalValuation = vmiValuation + tradingValuation;
 
     // B. Floor Queues
-    const [wrrPendingRow] = await db
+    const [wrrPendingRow] = includeReceiving ? await db
       .select({
         count: sql<number>`count(*)::int`,
       })
       .from(wrrDocuments)
-      .where(inArray(wrrDocuments.status, ["staged_pending_arrival", "receiving_in_progress"]));
+      .where(inArray(wrrDocuments.status, ["staged_pending_arrival", "receiving_in_progress"])) : [];
 
-    const [pickActiveRow] = await db
+    const [pickActiveRow] = includePickLists ? await db
       .select({
         count: sql<number>`count(*)::int`,
       })
       .from(pickLists)
-      .where(inArray(pickLists.status, ["allocated", "picked"]));
+      .where(inArray(pickLists.status, ["allocated", "picked"])) : [];
 
     const [qcPendingRow] = await db
       .select({
@@ -167,8 +170,14 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean } =
 /**
  * 2. Live Monthly Flow Movement Aggregated from inventory_transactions
  */
-export async function getDashboardMonthlyFlow(): Promise<Record<string, MonthlyFlowDatum[]>> {
+export async function getDashboardMonthlyFlow(filters: DashboardWidgetFilters = {}): Promise<Record<string, MonthlyFlowDatum[]>> {
   try {
+    const startDate = dashboardDateRangeStart(filters.dateRange, new Date(), filters.timeZone) ?? dashboardLast12MonthsStart(new Date(), filters.timeZone);
+    const conditions = [];
+    conditions.push(gte(inventoryTransactions.createdAt, startDate));
+    if (filters.inventoryModel && filters.inventoryModel !== "all") conditions.push(eq(inventoryTransactions.flowType, filters.inventoryModel));
+    if (filters.locationId) conditions.push(or(eq(inventoryTransactions.fromLocationId, filters.locationId), eq(inventoryTransactions.toLocationId, filters.locationId))!);
+    if (filters.organizationId) conditions.push(eq(lots.ownerPartyId, filters.organizationId));
     const rawMovements = await db
       .select({
         monthStr: sql<string>`to_char(${inventoryTransactions.createdAt}, 'Mon')`,
@@ -178,6 +187,8 @@ export async function getDashboardMonthlyFlow(): Promise<Record<string, MonthlyF
         outboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} IN ('pick', 'transfer') then ${inventoryTransactions.qty} else 0 end), 0)::int`,
       })
       .from(inventoryTransactions)
+      .innerJoin(lots, eq(inventoryTransactions.lotId, lots.id))
+      .where(conditions.length ? and(...conditions) : undefined)
       .groupBy(
         sql`to_char(${inventoryTransactions.createdAt}, 'Mon')`,
         sql`extract(month from ${inventoryTransactions.createdAt})`,
@@ -234,7 +245,7 @@ export async function getDashboardMonthlyFlow(): Promise<Record<string, MonthlyF
 /**
  * 3. Live Location Occupancy & Zone CBM Distribution
  */
-export async function getDashboardLocationOccupancy(): Promise<LocationOccupancyDatum[]> {
+export async function getDashboardLocationOccupancy(filters: DashboardWidgetFilters = {}): Promise<LocationOccupancyDatum[]> {
   try {
     // Aggregate capacities independently from balances. Joining locations to
     // lot_location_balances before summing capacity multiplies each location's
@@ -247,7 +258,7 @@ export async function getDashboardLocationOccupancy(): Promise<LocationOccupancy
           totalCapacityCbm: locations.maxCbmCapacity,
         })
         .from(locations)
-        .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"))),
+        .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"), ...(filters.locationId ? [eq(locations.id, filters.locationId)] : []))),
       db
         .select({
           locationId: lotLocationBalances.locationId,
@@ -256,6 +267,11 @@ export async function getDashboardLocationOccupancy(): Promise<LocationOccupancy
         .from(lotLocationBalances)
         .leftJoin(lots, eq(lotLocationBalances.lotId, lots.id))
         .leftJoin(items, eq(lots.itemId, items.id))
+        .where(and(
+          ...(filters.locationId ? [eq(lotLocationBalances.locationId, filters.locationId)] : []),
+          ...(filters.organizationId ? [eq(lots.ownerPartyId, filters.organizationId)] : []),
+          ...(filters.inventoryModel && filters.inventoryModel !== "all" ? [eq(lots.flowType, filters.inventoryModel)] : []),
+        ))
         .groupBy(lotLocationBalances.locationId),
     ]);
 
@@ -305,12 +321,18 @@ export async function getDashboardLocationOccupancy(): Promise<LocationOccupancy
 /**
  * 4. Live Delivery OTIF & Fulfillment Performance
  */
-export async function getDashboardDeliveryPerformance(): Promise<{
+export async function getDashboardDeliveryPerformance(filters: DashboardWidgetFilters = {}): Promise<{
   chartData: DeliveryPerformanceDatum[];
   miniMetrics: DeliveryPerformanceMiniMetrics;
 }> {
   try {
     const monthBucket = sql`date_trunc('month', ${pickLists.createdAt})`;
+    const startDate = dashboardDateRangeStart(filters.dateRange, new Date(), filters.timeZone) ?? dashboardLast12MonthsStart(new Date(), filters.timeZone);
+    const deliveryConditions = [];
+    deliveryConditions.push(gte(pickLists.createdAt, startDate));
+    if (filters.organizationId) deliveryConditions.push(eq(pickLists.customerPartyId, filters.organizationId));
+    if (filters.inventoryModel && filters.inventoryModel !== "all") deliveryConditions.push(eq(pickLists.flowType, filters.inventoryModel));
+    if (filters.locationId) deliveryConditions.push(sql`${pickLists.id} in (select ${pickListItems.pickListId} from ${pickListItems} where ${pickListItems.locationId} = ${filters.locationId})`);
     const rawDelivery = await db
       .select({
         monthStr: sql<string>`to_char(${monthBucket}, 'Mon YYYY')`,
@@ -318,6 +340,7 @@ export async function getDashboardDeliveryPerformance(): Promise<{
         completedPicks: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
       })
       .from(pickLists)
+      .where(deliveryConditions.length ? and(...deliveryConditions) : undefined)
       .groupBy(monthBucket)
       .orderBy(monthBucket);
 
@@ -336,7 +359,8 @@ export async function getDashboardDeliveryPerformance(): Promise<{
         total: sql<number>`count(*)::int`,
         dispatched: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
       })
-      .from(pickLists);
+      .from(pickLists)
+      .where(deliveryConditions.length ? and(...deliveryConditions) : undefined);
 
     const firstAttemptDeliveryRatePct =
       totalPicksRow && totalPicksRow.total > 0

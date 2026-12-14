@@ -15,6 +15,7 @@ import type {
   DeliveryPerformanceMiniMetrics,
   LocationOccupancyDatum,
 } from "./types";
+import type { WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
 import {
   PieChart,
   Activity,
@@ -22,7 +23,8 @@ import {
 import { WorkflowState } from "@/components/ui/WorkflowState";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import type { DashboardConfiguration } from "@/lib/dashboard/config";
-import { CustomizableDashboard } from "./CustomizableDashboard";
+import { CustomizableDashboard, type DashboardWidgetData } from "./CustomizableDashboard";
+import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
 import { toast, Toaster } from "@/components/ui/boardui/Toast";
 
 export interface OperationsDashboardProps {
@@ -33,7 +35,10 @@ export interface OperationsDashboardProps {
     chartData: DeliveryPerformanceDatum[];
     miniMetrics: DeliveryPerformanceMiniMetrics;
   };
+  unavailableWidgets?: { deliveryPerformance?: boolean; recentActivity?: boolean; recentReceiving?: boolean; recentOutgoing?: boolean };
   recentActivity?: Array<{ id: string; description: string; timestamp?: string }>;
+  weeklyTrendData?: WeeklyTrendDatum[];
+  monthlyOutgoingQty?: number;
   hasReceivingAccess?: boolean;
   hasPickListAccess?: boolean;
   hasReportingAccess?: boolean;
@@ -42,6 +47,8 @@ export interface OperationsDashboardProps {
   dashboardConfiguration?: DashboardConfiguration;
   dashboardConfigurationUpdatedAt?: string | null;
   canCustomizeDashboard?: boolean;
+  filterOptions?: DashboardFilterOptions;
+  widgetData?: Record<string, DashboardWidgetData>;
 }
 
 export function OperationsDashboard({
@@ -49,7 +56,10 @@ export function OperationsDashboard({
   flowData,
   occupancyData,
   deliveryPerformance,
+  unavailableWidgets,
   recentActivity = [],
+  weeklyTrendData,
+  monthlyOutgoingQty,
   hasReceivingAccess = false,
   hasPickListAccess = false,
   hasReportingAccess = false,
@@ -58,6 +68,8 @@ export function OperationsDashboard({
   dashboardConfiguration,
   dashboardConfigurationUpdatedAt,
   canCustomizeDashboard = false,
+  filterOptions,
+  widgetData,
 }: OperationsDashboardProps) {
   const router = useRouter();
   const { formatTime } = useFormatSettings();
@@ -131,6 +143,8 @@ export function OperationsDashboard({
           configuration={dashboardConfiguration}
           updatedAt={dashboardConfigurationUpdatedAt ?? null}
           canCustomize={canCustomizeDashboard}
+          filterOptions={filterOptions}
+          widgetData={widgetData}
           hasReceivingAccess={hasReceivingAccess}
           hasPickListAccess={hasPickListAccess}
           hasReportingAccess={hasReportingAccess}
@@ -140,7 +154,10 @@ export function OperationsDashboard({
           flowData={flowData}
           occupancyData={occupancyData}
           deliveryPerformance={filteredDeliveryPerformance}
+          unavailableWidgets={unavailableWidgets}
           recentActivity={recentActivity}
+          weeklyTrendData={weeklyTrendData}
+          monthlyOutgoingQty={monthlyOutgoingQty}
           editing={editingDashboard}
           onEditingChange={setEditingDashboard}
           showTitle={false}
@@ -168,6 +185,8 @@ export function OperationsDashboard({
       {kpis ? (
         <KpiGrid
           data={kpis}
+          hasReceivingAccess={hasReceivingAccess}
+          hasPickListAccess={hasPickListAccess}
           onFilterStockHealth={setActiveStockFilter}
           activeStockFilter={activeStockFilter}
         />

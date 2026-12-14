@@ -88,6 +88,18 @@ describe("lib/analytics/queries/outbound — no raw Date bind parameters (2026-0
     expect(params).toContain(range.endDate.toISOString());
   });
 
+  it("applies scoped location and Organization predicates as bound parameters", async () => {
+    const executor = captureExecutor();
+    const locationId = "11111111-1111-4111-8111-111111111111";
+    const organizationId = "22222222-2222-4222-8222-222222222222";
+    await getPickListQtyAndCbmTrend(range, "trading", "day", executor, { locationId, organizationId });
+    const query = dialect.sqlToQuery(executor.captured[0]);
+    expect(query.params).toContain(locationId);
+    expect(query.params).toContain(organizationId);
+    expect(query.sql).toContain("pli.location_id");
+    expect(query.sql).toContain("pl.customer_party_id");
+  });
+
   it("getDispatchRate never binds a raw Date", async () => {
     const executor = captureExecutor();
     await getDispatchRate(range, executor);

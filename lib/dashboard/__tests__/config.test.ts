@@ -7,6 +7,7 @@ import {
   parseDashboardConfiguration,
   validateLayout,
 } from "@/lib/dashboard/config";
+import { dashboardDateRangeStart, isDashboardFilterOptionValid } from "@/lib/dashboard/filters";
 
 describe("dashboard configuration contract", () => {
   it("provides a versioned default with unique, non-overlapping widgets", () => {
@@ -125,5 +126,77 @@ describe("dashboard configuration contract", () => {
 
     expect(unsupportedSettings.success).toBe(false);
     expect(unsupportedFormat.success).toBe(false);
+  });
+
+  it("migrates older no-op formats to each widget's rendered format without dropping the layout", () => {
+    const parsed = parseDashboardConfiguration({
+      title: "Dashboard",
+      description: null,
+      schemaVersion: DASHBOARD_SCHEMA_VERSION,
+      widgets: [
+        {
+          instanceId: "receiving-1",
+          widgetKey: "receiving-volume",
+          displayTitle: "Receiving",
+          layout: { x: 0, y: 0, w: 4, h: 3 },
+          settings: { format: "bar" },
+        },
+        {
+          instanceId: "model-1",
+          widgetKey: "inventory-model-summary",
+          displayTitle: "Models",
+          layout: { x: 4, y: 0, w: 4, h: 3 },
+          settings: { format: "donut" },
+        },
+      ],
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.widgets.map((widget) => widget.settings.format)).toEqual(["kpi", "kpi"]);
+  });
+
+  it("accepts bounded filters only on widgets whose loaders support them", () => {
+    const movement = parseDashboardConfiguration({
+      title: "Dashboard",
+      description: null,
+      schemaVersion: DASHBOARD_SCHEMA_VERSION,
+      widgets: [{ instanceId: "movement-1", widgetKey: "movement-trend", displayTitle: "Movement", layout: { x: 0, y: 0, w: 8, h: 6 }, settings: { dateRange: "90d", inventoryModel: "trading" } }],
+    });
+    const stock = parseDashboardConfiguration({
+      title: "Dashboard",
+      description: null,
+      schemaVersion: DASHBOARD_SCHEMA_VERSION,
+      widgets: [{ instanceId: "stock-1", widgetKey: "stock-health", displayTitle: "Stock", layout: { x: 0, y: 0, w: 12, h: 5 }, settings: { dateRange: "90d" } }],
+    });
+
+    expect(movement.success).toBe(true);
+    expect(stock.success).toBe(false);
+  });
+
+  it("preserves distinct settings for duplicate instances of the same widget", () => {
+    const parsed = parseDashboardConfiguration({
+      title: "Dashboard",
+      description: null,
+      schemaVersion: DASHBOARD_SCHEMA_VERSION,
+      widgets: [
+        { instanceId: "movement-7d", widgetKey: "movement-trend", displayTitle: "Recent movement", layout: { x: 0, y: 0, w: 6, h: 6 }, settings: { dateRange: "7d", inventoryModel: "vmi" } },
+        { instanceId: "movement-90d", widgetKey: "movement-trend", displayTitle: "Quarter movement", layout: { x: 6, y: 0, w: 6, h: 6 }, settings: { dateRange: "90d", inventoryModel: "trading" } },
+      ],
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.widgets.map((widget) => widget.settings.dateRange)).toEqual(["7d", "90d"]);
+  });
+
+  it("maps date presets to a bounded server-side start and validates IDs against authorized options", () => {
+    const now = new Date("2026-12-15T10:00:00.000Z");
+    expect(dashboardDateRangeStart("7d", now, "UTC")?.toISOString()).toBe("2026-12-09T00:00:00.000Z");
+    expect(dashboardDateRangeStart("7d", now, "Asia/Manila")?.toISOString()).toBe("2026-12-08T16:00:00.000Z");
+    const options = { locations: [{ id: "loc-1", label: "A1" }], organizations: [{ id: "org-1", name: "North" }], canChooseLocation: true, canChooseOrganization: false };
+    expect(isDashboardFilterOptionValid("movement-trend", "locationId", "loc-1", options)).toBe(true);
+    expect(isDashboardFilterOptionValid("movement-trend", "locationId", "loc-2", options)).toBe(false);
+    expect(isDashboardFilterOptionValid("movement-trend", "organizationId", "org-1", options)).toBe(false);
+    expect(isDashboardFilterOptionValid("stock-health", "locationId", "loc-1", options)).toBe(false);
   });
 });

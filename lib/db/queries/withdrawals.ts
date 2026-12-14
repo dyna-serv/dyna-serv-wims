@@ -31,6 +31,7 @@ import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
+import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
@@ -184,9 +185,16 @@ export async function listPickLists(
 
 export async function listRecentPickLists(
   db: DbLike,
-  opts: { limit: number },
+  opts: Pick<DashboardWidgetFilters, "dateRange" | "timeZone" | "locationId" | "organizationId" | "inventoryModel" | "recordLimit" | "sortOrder"> & { limit?: number },
 ): Promise<PickListRow[]> {
   const endCustomerParties = alias(parties, "recent_pick_list_end_customer_parties");
+  const filters = [];
+  const dateStart = dashboardDateRangeStart(opts.dateRange, new Date(), opts.timeZone);
+  if (dateStart) filters.push(gte(pickLists.createdAt, dateStart));
+  if (opts.organizationId) filters.push(eq(pickLists.customerPartyId, opts.organizationId));
+  if (opts.inventoryModel && opts.inventoryModel !== "all") filters.push(eq(pickLists.flowType, opts.inventoryModel));
+  if (opts.locationId) filters.push(sql`${pickLists.id} in (select ${pickListItems.pickListId} from ${pickListItems} where ${pickListItems.locationId} = ${opts.locationId})`);
+  const limit = Math.max(1, Math.min(50, opts.recordLimit ?? opts.limit ?? 5));
   return (await db
     .select({
       id: pickLists.id,
@@ -202,8 +210,9 @@ export async function listRecentPickLists(
     .from(pickLists)
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
     .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
-    .orderBy(desc(pickLists.createdAt))
-    .limit(opts.limit)) as PickListRow[];
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(opts.sortOrder === "oldest" ? asc(pickLists.createdAt) : desc(pickLists.createdAt))
+    .limit(limit)) as PickListRow[];
 }
 
 // ---------------------------------------------------------------------------

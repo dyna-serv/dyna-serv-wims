@@ -20,13 +20,13 @@
 // All inventory aggregates read lot_inventory_totals (never raw lot_location_balances).
 // KPI/financial analytics remain on /reports; this page owns operational queues.
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { resolveSessionPresentationTier } from "@/lib/shell/surface";
 import { db } from "@/lib/db/client";
-import { userProfiles } from "@/lib/db/schema";
+import { locations, parties, userProfiles } from "@/lib/db/schema";
 import { findWrrDocumentByNumber, listWrrDocuments, listRecentWrrDocuments } from "@/lib/db/queries/receiving";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
 import { listPickLists, listRecentPickLists } from "@/lib/db/queries/withdrawals";
@@ -36,11 +36,8 @@ import { listInspectionCases } from "@/lib/db/queries/transfers";
 import type { InspectionCaseListRow } from "@/lib/db/queries/transfers";
 import { listPendingApprovalRequests } from "@/lib/db/queries/approvals";
 import type { ApprovalRequestRow } from "@/lib/db/queries/approvals";
-import { getInventoryKpis } from "@/lib/analytics/queries/inventory";
 import {
   getPickListQtyAndCbmTrend,
-  getDispatchRate,
-  getPickListCountByFlow,
 } from "@/lib/analytics/queries/outbound";
 import { toNumber } from "@/lib/analytics/queries/shared";
 import { FloorLanding } from "./_components/FloorLanding";
@@ -53,7 +50,9 @@ import {
   getDashboardDeliveryPerformance,
 } from "@/lib/db/queries/dashboard";
 import { getDashboardConfigurationForSession } from "@/lib/dashboard/queries";
-import { DEFAULT_DASHBOARD_CONFIGURATION } from "@/lib/dashboard/config";
+import { DEFAULT_DASHBOARD_CONFIGURATION, WIDGET_FILTER_FIELDS, WIDGET_REGISTRY, type DashboardWidget } from "@/lib/dashboard/config";
+import { dashboardDateRangeStart, dashboardWidgetFilters, isDashboardFilterOptionValid, type DashboardFilterOptions, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
+import type { DashboardWidgetData } from "@/components/dashboard/CustomizableDashboard";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDateLong, toIanaTimeZone, type FormatPreferences } from "@/lib/user-settings/format";
 
@@ -223,10 +222,8 @@ export default async function Home() {
 
   // ─── Weekly/monthly outgoing trend ranges ──────────────────────────────
   // Weekly: last 7 days (inclusive of today). Monthly: month-to-date.
-  const weekStart = new Date(now);
-  weekStart.setDate(weekStart.getDate() - 6);
-  weekStart.setHours(0, 0, 0, 0);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const weekStart = dashboardDateRangeStart("7d", now, toIanaTimeZone(formatPreferences.timezone))!;
+  const monthStart = dashboardDateRangeStart("month_to_date", now, toIanaTimeZone(formatPreferences.timezone))!;
 
   // ─── Office variant — additional data fetches ─────────────────────────
   // Keep each batch bounded. The dashboard is a wide read surface, but
@@ -235,43 +232,8 @@ export default async function Home() {
   // Two bounded batches preserve parallelism without making one page compete
   // with the shell's own authorization/notification reads.
   const [
-    inventoryKpisResult,
-    openWrrRowsResult,
-    openPickListRowsResult,
-    openInspectionRowsResult,
-    approvalRowsResult,
-    weeklyTrendRowsResult,
-    monthlyTrendRowsResult,
     dashboardConfigurationResult,
   ] = await withDashboardDataTimeout(Promise.all([
-    // Low Stock Items KPI — operational stock-count metric, gated
-    // reporting.read (NOT reporting.financial_read — that gate was wrong
-    // for a non-financial count; see specs/05 R11.5 gate-fix decision).
-    hasReportingAccess ? withDashboardDataFallback(getInventoryKpis(), null) : Promise.resolve(availableDashboardData(null)),
-    // Action queue rows (max 3 each)
-    hasReceivingAccess
-      ? withDashboardDataFallback(listWrrDocuments(db, { limit: 3, offset: 0, status: "receiving_in_progress" }), { rows: [] as WrrDocumentRow[], total: 0 })
-      : Promise.resolve(availableDashboardData({ rows: [] as WrrDocumentRow[], total: 0 })),
-    hasPickListAccess
-      ? withDashboardDataFallback(listPickLists(db, { limit: 3, offset: 0, status: "allocated" }), { rows: [] as PickListRow[], total: 0 })
-      : Promise.resolve(availableDashboardData({ rows: [] as PickListRow[], total: 0 })),
-    hasInspectionAccess
-      ? withDashboardDataFallback(listInspectionCases(db, { status: "open", limit: 3 }), { rows: [] as InspectionCaseListRow[], total: 0 })
-      : Promise.resolve(availableDashboardData({ rows: [] as InspectionCaseListRow[], total: 0 })),
-    hasApprovalAccess
-      ? withDashboardDataFallback(listPendingApprovalRequests(db, { limit: 3, offset: 0 }), { rows: [] as ApprovalRequestRow[], total: 0 })
-      : Promise.resolve(availableDashboardData({ rows: [] as ApprovalRequestRow[], total: 0 })),
-    // Weekly transaction line graph (R11.3/R11.5 — outgoing qty + CBM only)
-    hasPickListAccess
-      ? withDashboardDataFallback(getPickListQtyAndCbmTrend({ startDate: weekStart, endDate: now }, "all", "day"), [])
-      : Promise.resolve(availableDashboardData([] as Array<{ period: string; total_qty: string; total_cbm: string }>)),
-    // Monthly outgoing KPI summary (month-to-date) — daily granularity
-    // (2026-08-19: was period="month", collapsing the whole range into one
-    // bucket; changed to "day" so the total can be shown as a bar graph,
-    // not just a single number).
-    hasPickListAccess
-      ? withDashboardDataFallback(getPickListQtyAndCbmTrend({ startDate: monthStart, endDate: now }, "all", "day"), [])
-      : Promise.resolve(availableDashboardData([] as Array<{ period: string; total_qty: string; total_cbm: string }>)),
     // Start the small personal-layout read with the first office data batch.
     // Keeping it here avoids an extra sequential database round trip before
     // the remaining dashboard queries can begin.
@@ -285,74 +247,124 @@ export default async function Home() {
     ),
   ]));
 
-  const [
-    recentWrrRowsResult,
-    recentPickListRowsResult,
-    dispatchRateRowResult,
-    flowActivityRowsResult,
-    dashboardKpisResult,
-    dashboardMonthlyFlowResult,
-    dashboardLocationOccupancyResult,
-    dashboardDeliveryPerformanceResult,
-  ] = await withDashboardDataTimeout(Promise.all([
+  const configuredWidgets = dashboardConfigurationResult.data.configuration.widgets;
+  const capabilityAccess: Record<string, boolean> = {
+    "reporting.read": hasReportingAccess,
+    "receiving.view": hasReceivingAccess,
+    "pick_list.read": hasPickListAccess,
+  };
+  const authorizedConfiguredWidgets = configuredWidgets.filter((widget) => WIDGET_REGISTRY[widget.widgetKey].requiredCapabilities.every((capability) => capabilityAccess[capability] === true));
+  const requestedFilterFields = new Set(authorizedConfiguredWidgets.flatMap((widget) => WIDGET_FILTER_FIELDS[widget.widgetKey] ?? []));
+  const filterOptionsPromise = (async (): Promise<DashboardFilterOptions> => {
+    const options: DashboardFilterOptions = { locations: [], organizations: [], canChooseLocation: false, canChooseOrganization: false, locationOptionsUnavailable: false, organizationOptionsUnavailable: false };
+    const locationOptionsResult = requestedFilterFields.has("locationId")
+      ? await (async () => {
+          const permission = await requirePermission(resolver, "locations.read");
+          if (permission.kind !== "authorized") return availableDashboardData([] as Array<{ id: string; label: string }>);
+          return withDashboardDataFallback(
+            db.select({ id: locations.id, label: locations.label }).from(locations).where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"))).limit(500),
+            [] as Array<{ id: string; label: string }>,
+          );
+        })()
+      : availableDashboardData([] as Array<{ id: string; label: string }>);
+    options.locations = locationOptionsResult.data.filter((row): row is { id: string; label: string } => Boolean(row.label));
+    options.locationOptionsUnavailable = locationOptionsResult.unavailable;
+    options.canChooseLocation = requestedFilterFields.has("locationId") && !locationOptionsResult.unavailable && (await requirePermission(resolver, "locations.read")).kind === "authorized";
+
+    const partyReadGrants = context.grants.filter((grant) => grant.resource === "parties" && grant.action === "read");
+    if (requestedFilterFields.has("organizationId") && partyReadGrants.length > 0) {
+      const partyReadIsGlobal = partyReadGrants.some((grant) => grant.scopeKind === "global");
+      const scopedPartyIds = partyReadIsGlobal
+        ? []
+        : await Promise.all(context.partyScopes.map(async (scope) => {
+            const result = await requirePermission(resolver, "parties.read", { partyId: scope.partyId, flowType: scope.flowType ?? "trading" });
+            return result.kind === "authorized" ? scope.partyId : null;
+          }));
+      if (partyReadIsGlobal || scopedPartyIds.some(Boolean)) {
+        const partyQuery = db.select({ id: parties.id, name: parties.name }).from(parties).where(
+          partyReadIsGlobal ? eq(parties.isActive, true) : and(eq(parties.isActive, true), inArray(parties.id, scopedPartyIds.filter((id): id is string => Boolean(id)))),
+        ).limit(500);
+        const optionsResult = await withDashboardDataFallback(partyQuery, [] as Array<{ id: string; name: string }>);
+        options.organizations = optionsResult.data;
+        options.canChooseOrganization = !optionsResult.unavailable;
+        options.organizationOptionsUnavailable = optionsResult.unavailable;
+      }
+    }
+    return options;
+  })();
+
+  const widgetHasFilters = (widget: DashboardWidget) => Object.values(dashboardWidgetFilters(widget)).some((value) => value !== undefined);
+  const hasWidget = (...keys: string[]) => configuredWidgets.some((widget) => keys.includes(widget.widgetKey));
+  const hasUnfilteredWidget = (...keys: string[]) => configuredWidgets.some((widget) => keys.includes(widget.widgetKey) && !widgetHasFilters(widget));
+  const needsRecentReceiving = hasUnfilteredWidget("recent-activity", "recent-receiving");
+  const needsRecentOutgoing = hasUnfilteredWidget("recent-activity", "recent-outgoing");
+  const needsWeeklyTrend = hasPickListAccess && hasUnfilteredWidget("weekly-outgoing-trend");
+  const needsMonthlyOutgoing = hasPickListAccess && hasUnfilteredWidget("outgoing-volume");
+  const needsDashboardKpis = hasReportingAccess && hasWidget("stock-health", "low-stock");
+  const needsMonthlyFlow = hasReportingAccess && hasUnfilteredWidget("movement-trend", "inventory-model-summary");
+  const needsLocationOccupancy = hasReportingAccess && hasUnfilteredWidget("location-occupancy");
+  const needsDeliveryPerformance = hasReportingAccess && hasUnfilteredWidget("delivery-performance");
+
+  const dashboardDataResultsPromise = Promise.all([
+    // Chart and KPI data is loaded only when its widget is in the effective
+    // saved configuration. The role check remains independent and server-side.
+    needsWeeklyTrend
+      ? withDashboardDataFallback(getPickListQtyAndCbmTrend({ startDate: weekStart, endDate: now }, "all", "day"), [])
+      : Promise.resolve(availableDashboardData([] as Array<{ period: string; total_qty: string; total_cbm: string }>)),
+    needsMonthlyOutgoing
+      ? withDashboardDataFallback(getPickListQtyAndCbmTrend({ startDate: monthStart, endDate: now }, "all", "day"), [])
+      : Promise.resolve(availableDashboardData([] as Array<{ period: string; total_qty: string; total_cbm: string }>)),
     // Recent Activity feed source — genuinely recency-sorted (createdAt
     // DESC), distinct from the oldest-first action-queue rows above.
-    hasReceivingAccess
+    hasReceivingAccess && needsRecentReceiving
       ? withDashboardDataFallback(listRecentWrrDocuments(db, { limit: 5 }), [] as WrrDocumentRow[])
       : Promise.resolve(availableDashboardData([] as WrrDocumentRow[])),
-    hasPickListAccess
+    hasPickListAccess && needsRecentOutgoing
       ? withDashboardDataFallback(listRecentPickLists(db, { limit: 5 }), [] as PickListRow[])
       : Promise.resolve(availableDashboardData([] as PickListRow[])),
-    // Dispatch rate ring + flow-type activity bar chart (2026-08-17 restyle)
-    // — same weekly range as the Weekly Outgoing Trend chart they sit next to.
-    hasPickListAccess
-      ? withDashboardDataFallback(getDispatchRate({ startDate: weekStart, endDate: now }), null)
-      : Promise.resolve(availableDashboardData(null as { dispatched: string; not_dispatched: string } | null)),
-    hasPickListAccess
-      ? withDashboardDataFallback(getPickListCountByFlow({ startDate: weekStart, endDate: now }), [])
-      : Promise.resolve(availableDashboardData([] as Array<{ flow_type: string; count: string }>)),
     // Real-time WMS Operations Dashboard queries are reporting-scoped. In
     // particular, getDashboardKpis also contains valuation/financial fields;
     // do not query or pass it to users without reporting.read.
-    hasReportingAccess ? withDashboardDataFallback(getDashboardKpis({ includeFinancial: false }), null) : Promise.resolve(availableDashboardData(null)),
-    hasReportingAccess ? withDashboardDataFallback(getDashboardMonthlyFlow(), { all: [], vmi: [], trading: [], supplies: [] }) : Promise.resolve(availableDashboardData({ all: [], vmi: [], trading: [], supplies: [] })),
-    hasReportingAccess ? withDashboardDataFallback(getDashboardLocationOccupancy(), []) : Promise.resolve(availableDashboardData([])),
-    hasReportingAccess ? withDashboardDataFallback(getDashboardDeliveryPerformance(), {
+    needsDashboardKpis ? withDashboardDataFallback(getDashboardKpis({
+      includeFinancial: false,
+      includeReceiving: hasReceivingAccess,
+      includePickLists: hasPickListAccess,
+    }), null) : Promise.resolve(availableDashboardData(null)),
+    needsMonthlyFlow ? withDashboardDataFallback(getDashboardMonthlyFlow({ timeZone: toIanaTimeZone(formatPreferences.timezone) }), { all: [], vmi: [], trading: [], supplies: [] }) : Promise.resolve(availableDashboardData({ all: [], vmi: [], trading: [], supplies: [] })),
+    needsLocationOccupancy ? withDashboardDataFallback(getDashboardLocationOccupancy(), []) : Promise.resolve(availableDashboardData([])),
+    needsDeliveryPerformance ? withDashboardDataFallback(getDashboardDeliveryPerformance({ timeZone: toIanaTimeZone(formatPreferences.timezone) }), {
       chartData: [],
       miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 },
     }) : Promise.resolve(availableDashboardData({
       chartData: [],
       miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 },
     })),
-  ]));
+  ]);
+  const [dashboardDataResults, filterOptions] = await withDashboardDataTimeout(Promise.all([dashboardDataResultsPromise, filterOptionsPromise]));
+  const [
+    weeklyTrendRowsResult,
+    monthlyTrendRowsResult,
+    recentWrrRowsResult,
+    recentPickListRowsResult,
+    dashboardKpisResult,
+    dashboardMonthlyFlowResult,
+    dashboardLocationOccupancyResult,
+    dashboardDeliveryPerformanceResult,
+  ] = dashboardDataResults;
 
-  const inventoryKpis = inventoryKpisResult.data;
-  const openWrrRows = openWrrRowsResult.data;
-  const openPickListRows = openPickListRowsResult.data;
-  const openInspectionRows = openInspectionRowsResult.data;
-  const approvalRows = approvalRowsResult.data;
   const weeklyTrendRows = weeklyTrendRowsResult.data;
   const monthlyTrendRows = monthlyTrendRowsResult.data;
   const recentWrrRows = recentWrrRowsResult.data;
   const recentPickListRows = recentPickListRowsResult.data;
-  const dispatchRateRow = dispatchRateRowResult.data;
-  const flowActivityRows = flowActivityRowsResult.data;
   const dashboardKpis = dashboardKpisResult.data;
   const dashboardMonthlyFlow = dashboardMonthlyFlowResult.data;
   const dashboardLocationOccupancy = dashboardLocationOccupancyResult.data;
   const dashboardDeliveryPerformance = dashboardDeliveryPerformanceResult.data;
   const officeDataUnavailable = [
-    inventoryKpisResult,
-    openWrrRowsResult,
-    openPickListRowsResult,
-    openInspectionRowsResult,
-    approvalRowsResult,
     weeklyTrendRowsResult,
     monthlyTrendRowsResult,
     recentWrrRowsResult,
     recentPickListRowsResult,
-    dispatchRateRowResult,
-    flowActivityRowsResult,
     dashboardKpisResult,
     dashboardMonthlyFlowResult,
     dashboardLocationOccupancyResult,
@@ -382,6 +394,101 @@ export default async function Home() {
     return Number.isNaN(d.valueOf()) ? new Date().toISOString() : d.toISOString();
   }
 
+  const filteredWidgetData: Record<string, DashboardWidgetData> = {};
+  const filteredWidgets = configuredWidgets.filter(widgetHasFilters);
+  const filteredQueryCache = new Map<string, Promise<DashboardDataResult<unknown>>>();
+  const loadFilteredQuery = <T,>(key: string, request: () => Promise<T>, fallback: T) => {
+    const existing = filteredQueryCache.get(key);
+    if (existing) return existing as Promise<DashboardDataResult<T>>;
+    const result = withDashboardDataFallback(request(), fallback);
+    filteredQueryCache.set(key, result as Promise<DashboardDataResult<unknown>>);
+    return result;
+  };
+  const loadOneFilteredWidget = async (widget: DashboardWidget): Promise<void> => {
+    const filters = dashboardWidgetFilters(widget);
+    if (
+      !isDashboardFilterOptionValid(widget.widgetKey, "locationId", filters.locationId, filterOptions) ||
+      !isDashboardFilterOptionValid(widget.widgetKey, "organizationId", filters.organizationId, filterOptions)
+    ) {
+      filteredWidgetData[widget.instanceId] = {
+        unavailable: true,
+        unavailableReason:
+          (filters.locationId && filterOptions.locationOptionsUnavailable) || (filters.organizationId && filterOptions.organizationOptionsUnavailable)
+            ? "filter_options"
+            : "filter_scope",
+      };
+      return;
+    }
+    const queryKey = (source: string) => `${source}:${JSON.stringify(filters)}`;
+    const emptyFlow = { all: [], vmi: [], trading: [], supplies: [] };
+    const emptyDelivery = { chartData: [], miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 } };
+    switch (widget.widgetKey) {
+      case "movement-trend":
+      case "inventory-model-summary": {
+        if (!hasReportingAccess) return;
+        const result = await loadFilteredQuery(queryKey("movement"), () => getDashboardMonthlyFlow({ ...filters, timeZone: toIanaTimeZone(formatPreferences.timezone) }), emptyFlow);
+        filteredWidgetData[widget.instanceId] = { flowData: result.data as typeof emptyFlow, unavailable: result.unavailable };
+        return;
+      }
+      case "location-occupancy": {
+        if (!hasReportingAccess) return;
+        const result = await loadFilteredQuery(queryKey("occupancy"), () => getDashboardLocationOccupancy(filters), []);
+        filteredWidgetData[widget.instanceId] = { occupancyData: result.data as Awaited<ReturnType<typeof getDashboardLocationOccupancy>>, unavailable: result.unavailable };
+        return;
+      }
+      case "delivery-performance": {
+        if (!hasReportingAccess) return;
+        const result = await loadFilteredQuery(queryKey("delivery"), () => getDashboardDeliveryPerformance({ ...filters, timeZone: toIanaTimeZone(formatPreferences.timezone) }), emptyDelivery);
+        filteredWidgetData[widget.instanceId] = { deliveryPerformance: result.data as typeof emptyDelivery, unavailable: result.unavailable };
+        return;
+      }
+      case "weekly-outgoing-trend":
+      case "outgoing-volume": {
+        if (!hasPickListAccess) return;
+        const defaultStart = widget.widgetKey === "weekly-outgoing-trend" ? weekStart : monthStart;
+        const startDate = dashboardDateRangeStart(filters.dateRange, now, toIanaTimeZone(formatPreferences.timezone)) ?? defaultStart;
+        const flow = filters.inventoryModel ?? "all";
+        const requestFilters = { locationId: filters.locationId, organizationId: filters.organizationId };
+        const result = await loadFilteredQuery(queryKey(widget.widgetKey), () => getPickListQtyAndCbmTrend({ startDate, endDate: now }, flow, "day", undefined, requestFilters), [] as Array<{ period: string | Date; total_qty: string; total_cbm: string }>);
+        const rows = result.data as Array<{ period: string | Date; total_qty: string; total_cbm: string }>;
+        const trend = rows.map((row) => ({ period: safeDateLabel(row.period, { month: "short", day: "numeric" }), qty: toNumber(row.total_qty), cbm: toNumber(row.total_cbm) }));
+        filteredWidgetData[widget.instanceId] = widget.widgetKey === "weekly-outgoing-trend"
+          ? { weeklyTrendData: trend, unavailable: result.unavailable }
+          : { monthlyOutgoingQty: rows.reduce((sum, row) => sum + toNumber(row.total_qty), 0), unavailable: result.unavailable };
+        return;
+      }
+      case "recent-receiving": {
+        if (!hasReceivingAccess) return;
+        const result = await loadFilteredQuery(queryKey("recent-receiving"), () => listRecentWrrDocuments(db, { ...filters, timeZone: toIanaTimeZone(formatPreferences.timezone), limit: filters.recordLimit ?? 5 }), [] as WrrDocumentRow[]);
+        filteredWidgetData[widget.instanceId] = { recentActivity: result.data.map((row) => ({ id: `wrr-${row.id}`, description: `Receiving in progress: ${row.wrrNumber}${row.vendorPartyName ? ` from ${row.vendorPartyName}` : ""}`, timestamp: safeIsoString(row.createdAt) })), unavailable: result.unavailable };
+        return;
+      }
+      case "recent-outgoing": {
+        if (!hasPickListAccess) return;
+        const result = await loadFilteredQuery(queryKey("recent-outgoing"), () => listRecentPickLists(db, { ...filters, timeZone: toIanaTimeZone(formatPreferences.timezone), limit: filters.recordLimit ?? 5 }), [] as PickListRow[]);
+        filteredWidgetData[widget.instanceId] = { recentActivity: result.data.map((row) => ({ id: `pl-${row.id}`, description: `Pick List allocated: ${row.pickListNumber}`, timestamp: safeIsoString(row.createdAt) })), unavailable: result.unavailable };
+        return;
+      }
+      case "recent-activity": {
+        const sources: Promise<DashboardDataResult<RecentActivityItem[]>>[] = [];
+        if (hasReceivingAccess) sources.push(loadFilteredQuery(queryKey("recent-receiving"), () => listRecentWrrDocuments(db, { ...filters, timeZone: toIanaTimeZone(formatPreferences.timezone), limit: filters.recordLimit ?? 5 }), [] as WrrDocumentRow[]).then((result) => ({ data: result.data.map((row) => ({ id: `wrr-${row.id}`, description: `Receiving in progress: ${row.wrrNumber}${row.vendorPartyName ? ` from ${row.vendorPartyName}` : ""}`, timestamp: safeIsoString(row.createdAt) })), unavailable: result.unavailable })));
+        if (hasPickListAccess) sources.push(loadFilteredQuery(queryKey("recent-outgoing"), () => listRecentPickLists(db, { ...filters, timeZone: toIanaTimeZone(formatPreferences.timezone), limit: filters.recordLimit ?? 5 }), [] as PickListRow[]).then((result) => ({ data: result.data.map((row) => ({ id: `pl-${row.id}`, description: `Pick List allocated: ${row.pickListNumber}`, timestamp: safeIsoString(row.createdAt) })), unavailable: result.unavailable })));
+        const results = await Promise.all(sources);
+        filteredWidgetData[widget.instanceId] = {
+          recentActivity: results.flatMap((result) => result.data).sort((a, b) => filters.sortOrder === "oldest" ? ((a.timestamp ?? "") > (b.timestamp ?? "") ? 1 : -1) : ((a.timestamp ?? "") < (b.timestamp ?? "") ? 1 : -1)).slice(0, filters.recordLimit ?? 5),
+          unavailable: results.some((result) => result.unavailable),
+        };
+      }
+    }
+  };
+  let nextFilteredWidgetIndex = 0;
+  await Promise.all(Array.from({ length: Math.min(4, filteredWidgets.length) }, async () => {
+    while (nextFilteredWidgetIndex < filteredWidgets.length) {
+      const widget = filteredWidgets[nextFilteredWidgetIndex++];
+      await loadOneFilteredWidget(widget);
+    }
+  }));
+
   // Weekly trend: one point per day, quantity + CBM. No $/sales series
   // (R11.5 — no pricing/billing backend exists yet).
   const weeklyTrend: WeeklyTrendDatum[] = (
@@ -403,37 +510,12 @@ export default async function Home() {
     cbm: 0,
   }));
 
-  // Dispatch rate ring data (2026-08-17 restyle) — null when the session
-  // lacks pick_list.read, same omission pattern as the heatmap.
-  const dispatchRate = hasPickListAccess && dispatchRateRow
-    ? {
-        dispatched: toNumber(dispatchRateRow.dispatched),
-        notDispatched: toNumber(dispatchRateRow.not_dispatched),
-      }
-    : null;
-
-  // Flow-type activity bar chart data (2026-08-17 restyle).
-  const flowActivity = hasPickListAccess
-    ? flowActivityRows.map((row) => ({ flowType: row.flow_type, count: toNumber(row.count) }))
-    : null;
-
-  // Recent Activity feed (R11.3) — built from listRecentWrrDocuments/
-  // listRecentPickLists (createdAt DESC), NOT the openWrrRows/
-  // openPickListRows action-queue rows above (those are oldest-first —
-  // reusing them here previously surfaced the stalest items as "recent",
-  // a data-honesty bug caught by design-system-auditor 2026-08-16).
+  // Recent Activity feed (R11.3) — built from bounded, recency-sorted
+  // listRecentWrrDocuments/listRecentPickLists results.
   //
-  // Dedup against the action queues (2026-08-17): a WRR/pick list that's
-  // both freshly created AND still open legitimately matches both this
-  // recency query and the open-queue query above, so it rendered in both
-  // panels simultaneously — the "duplicated open queues" the user reported.
-  // Recent Activity is meant to be "what just happened," the action queues
-  // are "what still needs action" — excluding already-queued ids here keeps
-  // each item in exactly one panel rather than redefining either query.
-  const openQueueIds = new Set<string>([
-    ...openWrrRows.rows.map((wrr) => `wrr-${wrr.id}`),
-    ...openPickListRows.rows.map((pl) => `pl-${pl.id}`),
-  ]);
+  // Keep recency independent from queue state. New records may still be open;
+  // excluding them here made the recent widgets appear empty during busy
+  // periods even though matching records existed.
   const recentActivity: RecentActivityItem[] = [
     ...recentWrrRows.map((wrr) => ({
       id: `wrr-${wrr.id}`,
@@ -446,7 +528,6 @@ export default async function Home() {
       timestamp: safeIsoString(pl.createdAt),
     })),
   ]
-    .filter((entry) => !openQueueIds.has(entry.id))
     .sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1))
     .slice(0, 5);
 
@@ -459,7 +540,6 @@ export default async function Home() {
       pendingTransfers={pendingTransfers}
       openInspections={openInspections}
       pendingApprovals={pendingApprovals}
-      inventoryKpis={inventoryKpis}
       hasReceivingAccess={hasReceivingAccess}
       quickJumpAction={hasReceivingAccess ? handleQuickJump : undefined}
       hasPickListAccess={hasPickListAccess}
@@ -467,21 +547,23 @@ export default async function Home() {
       hasInspectionAccess={hasInspectionAccess}
       hasApprovalAccess={hasApprovalAccess}
       hasReportingAccess={hasReportingAccess}
-      openWrrRows={openWrrRows.rows}
-      openPickListRows={openPickListRows.rows}
-      openInspectionRows={openInspectionRows.rows}
-      pendingApprovalRows={approvalRows.rows}
       inventoryPreview={[]}
       recentActivity={recentActivity}
       weeklyTrend={weeklyTrend}
       monthlyOutgoingQty={monthlyOutgoingQty}
       monthlyTrend={monthlyTrend}
-      dispatchRate={dispatchRate}
-      flowActivity={flowActivity}
       dashboardKpis={dashboardKpisResult.unavailable ? undefined : dashboardKpis ?? undefined}
       dashboardMonthlyFlow={dashboardMonthlyFlowResult.unavailable ? undefined : dashboardMonthlyFlow}
       dashboardLocationOccupancy={dashboardLocationOccupancyResult.unavailable ? undefined : dashboardLocationOccupancy}
       dashboardDeliveryPerformance={dashboardDeliveryPerformanceResult.unavailable ? undefined : dashboardDeliveryPerformance}
+      dashboardUnavailableWidgets={{
+        deliveryPerformance: dashboardDeliveryPerformanceResult.unavailable,
+        recentReceiving: recentWrrRowsResult.unavailable,
+        recentOutgoing: recentPickListRowsResult.unavailable,
+        recentActivity: recentWrrRowsResult.unavailable || recentPickListRowsResult.unavailable,
+      }}
+      dashboardFilterOptions={filterOptions}
+      dashboardWidgetData={filteredWidgetData}
       dashboardConfiguration={dashboardConfigurationResult.data.configuration}
       dashboardConfigurationUpdatedAt={dashboardConfigurationResult.data.updatedAt}
       canCustomizeDashboard={canCustomizeDashboard}

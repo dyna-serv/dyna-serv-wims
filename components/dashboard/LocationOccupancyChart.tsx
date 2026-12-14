@@ -5,6 +5,11 @@ import {
   PieChart,
   Pie,
   Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
@@ -12,9 +17,11 @@ import type { LocationOccupancyDatum } from "./types";
 
 interface LocationOccupancyChartProps {
   initialData?: LocationOccupancyDatum[];
+  format?: "bar" | "donut";
+  title?: string;
 }
 
-export function LocationOccupancyChart({ initialData }: LocationOccupancyChartProps) {
+export function LocationOccupancyChart({ initialData, format = "donut", title = "Warehouse Occupancy" }: LocationOccupancyChartProps) {
   const defaultOccupancy: LocationOccupancyDatum[] = [];
 
   const data = initialData && initialData.length > 0 ? initialData : defaultOccupancy;
@@ -34,7 +41,7 @@ export function LocationOccupancyChart({ initialData }: LocationOccupancyChartPr
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-3">
           <div>
             <h2 className="font-heading text-title-md font-bold text-brand-navy">
-              Warehouse Occupancy
+              {title}
             </h2>
             <p className="mt-0.5 font-body text-xs text-text-grey">
               Storage allocation by warehouse zone
@@ -53,7 +60,13 @@ export function LocationOccupancyChart({ initialData }: LocationOccupancyChartPr
             </div>
           ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
+            {format === "bar" ? <BarChart data={chartData} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11 }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748B", fontSize: 11 }} />
+              <Tooltip />
+              <Bar dataKey="chartValue" name="Allocated capacity" fill="#0A2FAE" radius={[4, 4, 0, 0]} />
+            </BarChart> : <PieChart>
               <Pie
                 data={chartData}
                 cx="50%"
@@ -87,12 +100,12 @@ export function LocationOccupancyChart({ initialData }: LocationOccupancyChartPr
                   return null;
                 }}
               />
-            </PieChart>
+            </PieChart>}
           </ResponsiveContainer>
           )}
 
           {/* Center Metric — only overlay the donut when chart data exists. */}
-          {data.length > 0 && (
+          {format === "donut" && data.length > 0 && (
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <span className="font-mono text-xl font-black text-brand-navy leading-none">
                 {overallPctLabel}%

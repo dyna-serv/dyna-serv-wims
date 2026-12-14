@@ -10,6 +10,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
+import { getRequiredWidgetCapabilities } from "@/lib/dashboard/authorization";
 import { dashboardConfigurations } from "@/lib/db/schema";
 import {
   DEFAULT_DASHBOARD_CONFIGURATION,
@@ -37,7 +38,26 @@ function isExpectedRevision(value: Date | string, expected: string | null): bool
 
 async function authorizeDashboardCustomization() {
   const resolver = await createPageResolver();
-  return requirePermission(resolver, "dashboard.customize");
+  const permission = await requirePermission(resolver, "dashboard.customize");
+  return { resolver, permission };
+}
+
+async function authorizeDashboardConfiguration(configuration: DashboardConfiguration) {
+  const { resolver, permission: customization } = await authorizeDashboardCustomization();
+  if (customization.kind !== "authorized") return customization;
+
+  // The widget picker is a convenience filter, not an authorization
+  // boundary. Recheck every requested widget on the server before storing
+  // the user's configuration.
+  const widgetPermissions = await Promise.all(
+    getRequiredWidgetCapabilities(configuration).map((capability) =>
+      requirePermission(resolver, capability),
+    ),
+  );
+  if (widgetPermissions.some((permission) => permission.kind !== "authorized")) {
+    return { kind: "forbidden" as const, reason: "missing_grant" as const };
+  }
+  return customization;
 }
 
 export async function saveDashboardConfiguration(
@@ -45,11 +65,11 @@ export async function saveDashboardConfiguration(
   expectedUpdatedAt: string | null,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<DashboardActionResult> {
-  const permission = await authorizeDashboardCustomization();
-  if (permission.kind !== "authorized") return { ok: false, error: "forbidden" };
-
   const parsed = parseDashboardConfiguration(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
+
+  const permission = await authorizeDashboardConfiguration(parsed.data);
+  if (permission.kind !== "authorized") return { ok: false, error: "forbidden" };
 
   const result = await withRlsTransaction(rlsDeps, async (tx, session) => {
     const scopedDb = tx.db as DashboardDatabase;
@@ -106,7 +126,7 @@ export async function resetDashboardConfiguration(
   expectedUpdatedAt: string | null,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<DashboardActionResult> {
-  const permission = await authorizeDashboardCustomization();
+  const { permission } = await authorizeDashboardCustomization();
   if (permission.kind !== "authorized") return { ok: false, error: "forbidden" };
 
   const result = await withRlsTransaction(rlsDeps, async (tx, session) => {

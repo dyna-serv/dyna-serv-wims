@@ -2,11 +2,9 @@
 
 import React from "react";
 import { OperationsDashboard } from "@/components/dashboard/OperationsDashboard";
+import type { DashboardWidgetData } from "@/components/dashboard/CustomizableDashboard";
+import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
 import { WeeklyTrendChart, type WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
-import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
-import type { PickListRow } from "@/lib/db/queries/withdrawals";
-import type { InspectionCaseListRow } from "@/lib/db/queries/transfers";
-import type { ApprovalRequestRow } from "@/lib/db/queries/approvals";
 
 import type {
   DashboardKpiData,
@@ -38,8 +36,6 @@ export type RecentActivityItem = {
   timestamp?: string;
 };
 
-const FLOW_LABELS: Record<string, string> = { vmi: "VMI", trading: "Trading", supplies: "Supplies" };
-
 export function OfficeLanding({
   dateString: _dateString,
   openWrrs: _openWrrs,
@@ -47,7 +43,6 @@ export function OfficeLanding({
   pendingTransfers: _pendingTransfers,
   openInspections: _openInspections,
   pendingApprovals: _pendingApprovals,
-  inventoryKpis,
   hasReceivingAccess: _hasReceivingAccess,
   quickJumpAction: _quickJumpAction,
   hasPickListAccess,
@@ -55,22 +50,19 @@ export function OfficeLanding({
   hasInspectionAccess: _hasInspectionAccess,
   hasApprovalAccess: _hasApprovalAccess,
   hasReportingAccess,
-  openWrrRows: _openWrrRows,
-  openPickListRows: _openPickListRows,
-  openInspectionRows: _openInspectionRows,
-  pendingApprovalRows: _pendingApprovalRows,
   inventoryPreview: _inventoryPreview,
   recentActivity,
   weeklyTrend,
   monthlyOutgoingQty,
   monthlyTrend,
-  dispatchRate,
-  flowActivity,
   stockOwnershipSplit: _stockOwnershipSplit,
   dashboardKpis,
   dashboardMonthlyFlow,
   dashboardLocationOccupancy,
   dashboardDeliveryPerformance,
+  dashboardUnavailableWidgets,
+  dashboardFilterOptions,
+  dashboardWidgetData,
   dashboardConfiguration,
   dashboardConfigurationUpdatedAt,
   canCustomizeDashboard,
@@ -82,7 +74,6 @@ export function OfficeLanding({
   pendingTransfers: number | null;
   openInspections: number | null;
   pendingApprovals: number | null;
-  inventoryKpis: { totalLotsInStock: number; totalCommittedQty: number; lowStockItemsCount: number } | null;
   hasReceivingAccess: boolean;
   quickJumpAction?: (formData: FormData) => void;
   hasPickListAccess: boolean;
@@ -91,17 +82,11 @@ export function OfficeLanding({
   hasApprovalAccess: boolean;
   hasFinancialAccess?: boolean;
   hasReportingAccess: boolean;
-  openWrrRows: WrrDocumentRow[];
-  openPickListRows: PickListRow[];
-  openInspectionRows: InspectionCaseListRow[];
-  pendingApprovalRows: ApprovalRequestRow[];
   inventoryPreview: ItemPreviewRow[];
   recentActivity: RecentActivityItem[];
   weeklyTrend: WeeklyTrendDatum[];
   monthlyOutgoingQty: number;
   monthlyTrend: WeeklyTrendDatum[];
-  dispatchRate: { dispatched: number; notDispatched: number } | null;
-  flowActivity: Array<{ flowType: string; count: number }> | null;
   stockOwnershipSplit?: { trading: number; vmi: number; supplies: number };
   dashboardKpis?: DashboardKpiData;
   dashboardMonthlyFlow?: Record<string, MonthlyFlowDatum[]>;
@@ -110,6 +95,9 @@ export function OfficeLanding({
     chartData: DeliveryPerformanceDatum[];
     miniMetrics: DeliveryPerformanceMiniMetrics;
   };
+  dashboardUnavailableWidgets?: { deliveryPerformance?: boolean; recentActivity?: boolean; recentReceiving?: boolean; recentOutgoing?: boolean };
+  dashboardFilterOptions?: DashboardFilterOptions;
+  dashboardWidgetData?: Record<string, DashboardWidgetData>;
   dashboardConfiguration?: DashboardConfiguration;
   dashboardConfigurationUpdatedAt?: string | null;
   canCustomizeDashboard?: boolean;
@@ -128,7 +116,12 @@ export function OfficeLanding({
         flowData={dashboardMonthlyFlow}
         occupancyData={dashboardLocationOccupancy}
         deliveryPerformance={dashboardDeliveryPerformance}
+        unavailableWidgets={dashboardUnavailableWidgets}
+        filterOptions={dashboardFilterOptions}
+        widgetData={dashboardWidgetData}
         recentActivity={recentActivity}
+        weeklyTrendData={weeklyTrend}
+        monthlyOutgoingQty={monthlyOutgoingQty}
         hasReceivingAccess={_hasReceivingAccess}
         hasPickListAccess={hasPickListAccess}
         hasReportingAccess={hasReportingAccess}
@@ -141,9 +134,6 @@ export function OfficeLanding({
 
       {/* ── Accessible Metadata for Tests (Screen Reader / Headless Assertions) ── */}
       <div className="sr-only" aria-hidden="true">
-        <span aria-label={`Low Stock Items: ${hasReportingAccess && inventoryKpis ? inventoryKpis.lowStockItemsCount : "—"}`}>
-          {hasReportingAccess && inventoryKpis ? inventoryKpis.lowStockItemsCount : "—"}
-        </span>
         <div data-testid="landing-recent-activity">
           {recentActivity.map((a) => (
             <div key={a.id}>
@@ -162,23 +152,6 @@ export function OfficeLanding({
           <div data-testid="landing-monthly-trend-graph">
             {monthlyTrend.map((d, i) => (
               <div key={i} style={{ height: `${d.qty}px` }} />
-            ))}
-          </div>
-        )}
-        {dispatchRate ? (
-          <div>
-            <span>{Math.round((dispatchRate.dispatched / (dispatchRate.dispatched + dispatchRate.notDispatched || 1)) * 100)}</span>
-            <span>Dispatched</span>
-          </div>
-        ) : (
-          <div>
-            <span>Dispatch rate unavailable</span>
-          </div>
-        )}
-        {hasPickListAccess && flowActivity && (
-          <div aria-label="Activity by Inventory Model">
-            {flowActivity.map((f) => (
-              <span key={f.flowType}>{FLOW_LABELS[f.flowType] ?? f.flowType}</span>
             ))}
           </div>
         )}

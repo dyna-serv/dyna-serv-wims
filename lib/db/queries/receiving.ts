@@ -9,7 +9,7 @@
 //   specs/07-incoming-receiving/design.md §5.1 — expected line fields.
 //   specs/07-incoming-receiving/design.md §5.2 — scan-line state and discrepancy.
 
-import { eq, asc, desc, sql } from "drizzle-orm";
+import { eq, asc, desc, sql, and, gte } from "drizzle-orm";
 import { wrrDocuments, wrrItems, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
 import { locations } from "@/lib/db/schema/locations";
 // Aliased: getWrrDocument's own `items` local (the mapped WrrItemRow[]
@@ -23,6 +23,7 @@ import { parties as partiesTable } from "@/lib/db/schema/parties";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { exactCartonCount } from "@/lib/inventory/quantities";
+import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.
@@ -232,8 +233,14 @@ export async function listWrrDocuments(
 
 export async function listRecentWrrDocuments(
   db: DbLike,
-  opts: { limit: number },
+  opts: Pick<DashboardWidgetFilters, "dateRange" | "timeZone" | "organizationId" | "inventoryModel" | "recordLimit" | "sortOrder"> & { limit?: number },
 ): Promise<WrrDocumentRow[]> {
+  const filters = [];
+  const dateStart = dashboardDateRangeStart(opts.dateRange, new Date(), opts.timeZone);
+  if (dateStart) filters.push(gte(wrrDocuments.createdAt, dateStart));
+  if (opts.organizationId) filters.push(eq(wrrDocuments.vendorPartyId, opts.organizationId));
+  if (opts.inventoryModel && opts.inventoryModel !== "all") filters.push(eq(wrrDocuments.flowType, opts.inventoryModel));
+  const limit = Math.max(1, Math.min(50, opts.recordLimit ?? opts.limit ?? 5));
   return (await db
     .select({
       id: wrrDocuments.id,
@@ -248,8 +255,9 @@ export async function listRecentWrrDocuments(
     })
     .from(wrrDocuments)
     .leftJoin(partiesTable, eq(partiesTable.id, wrrDocuments.vendorPartyId))
-    .orderBy(desc(wrrDocuments.createdAt))
-    .limit(opts.limit)) as WrrDocumentRow[];
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(opts.sortOrder === "oldest" ? asc(wrrDocuments.createdAt) : desc(wrrDocuments.createdAt))
+    .limit(limit)) as WrrDocumentRow[];
 }
 
 /** Resolve an exact WRR number for the receiving queue's quick-jump control. */

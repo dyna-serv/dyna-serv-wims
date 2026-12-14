@@ -5,12 +5,34 @@ export const DESKTOP_GRID_COLUMNS = 12;
 
 const formatSettingsSchema = z.object({
   format: z.string().trim().min(1).max(20).optional(),
+}).strict();
+
+const analyticsFilterSettingsSchema = formatSettingsSchema.extend({
   dateRange: z.enum(["today", "7d", "30d", "90d", "month_to_date"]).optional(),
   locationId: z.string().uuid().optional(),
   organizationId: z.string().uuid().optional(),
   inventoryModel: z.enum(["vmi", "trading", "supplies", "all"]).optional(),
+}).strict();
+
+const recentFilterSettingsSchema = analyticsFilterSettingsSchema.extend({
   recordLimit: z.number().int().min(1).max(50).optional(),
-  sortOrder: z.enum(["newest", "oldest", "highest", "lowest"]).optional(),
+  sortOrder: z.enum(["newest", "oldest"]).optional(),
+}).strict();
+
+const recentReceivingSettingsSchema = formatSettingsSchema.extend({
+  dateRange: z.enum(["today", "7d", "30d", "90d", "month_to_date"]).optional(),
+  organizationId: z.string().uuid().optional(),
+  inventoryModel: z.enum(["vmi", "trading", "supplies", "all"]).optional(),
+  recordLimit: z.number().int().min(1).max(50).optional(),
+  sortOrder: z.enum(["newest", "oldest"]).optional(),
+}).strict();
+
+const recentActivitySettingsSchema = formatSettingsSchema.extend({
+  dateRange: z.enum(["today", "7d", "30d", "90d", "month_to_date"]).optional(),
+  organizationId: z.string().uuid().optional(),
+  inventoryModel: z.enum(["vmi", "trading", "supplies", "all"]).optional(),
+  recordLimit: z.number().int().min(1).max(50).optional(),
+  sortOrder: z.enum(["newest", "oldest"]).optional(),
 }).strict();
 
 const announcementSettingsSchema = z.object({
@@ -20,16 +42,17 @@ const announcementSettingsSchema = z.object({
 const WIDGET_SETTINGS_SCHEMAS = {
   "stock-health": formatSettingsSchema,
   "receiving-volume": formatSettingsSchema,
-  "outgoing-volume": formatSettingsSchema,
+  "outgoing-volume": analyticsFilterSettingsSchema,
+  "weekly-outgoing-trend": analyticsFilterSettingsSchema,
   "low-stock": formatSettingsSchema,
-  "recent-receiving": formatSettingsSchema,
-  "recent-outgoing": formatSettingsSchema,
-  "location-occupancy": formatSettingsSchema,
-  "inventory-model-summary": formatSettingsSchema,
-  "movement-trend": formatSettingsSchema,
-  "delivery-performance": formatSettingsSchema,
+  "recent-receiving": recentReceivingSettingsSchema,
+  "recent-outgoing": recentFilterSettingsSchema,
+  "location-occupancy": z.object({ format: z.string().trim().min(1).max(20).optional(), locationId: z.string().uuid().optional(), organizationId: z.string().uuid().optional(), inventoryModel: z.enum(["vmi", "trading", "supplies", "all"]).optional() }).strict(),
+  "inventory-model-summary": analyticsFilterSettingsSchema,
+  "movement-trend": analyticsFilterSettingsSchema,
+  "delivery-performance": analyticsFilterSettingsSchema,
   "pick-list-summary": formatSettingsSchema,
-  "recent-activity": formatSettingsSchema,
+  "recent-activity": recentActivitySettingsSchema,
   "quick-access": z.object({}).strict(),
   announcement: announcementSettingsSchema,
 } as const;
@@ -48,7 +71,8 @@ export const WIDGET_REGISTRY = {
   "receiving-volume": {
     key: "receiving-volume",
     label: "Receiving Volume",
-    formats: ["kpi", "bar", "line"] as const,
+    formats: ["kpi"] as const,
+    legacyFormats: ["bar", "line"] as const,
     requiredCapabilities: ["receiving.view"] as const,
     defaultLayout: { x: 4, y: 0, w: 4, h: 3 },
     minSize: { w: 3, h: 2 },
@@ -58,12 +82,23 @@ export const WIDGET_REGISTRY = {
   "outgoing-volume": {
     key: "outgoing-volume",
     label: "Outgoing Volume",
-    formats: ["kpi", "bar", "line"] as const,
+    formats: ["kpi"] as const,
+    legacyFormats: ["bar", "line"] as const,
     requiredCapabilities: ["pick_list.read"] as const,
-    defaultLayout: { x: 8, y: 0, w: 4, h: 3 },
+    defaultLayout: { x: 0, y: 24, w: 4, h: 3 },
     minSize: { w: 3, h: 2 },
     maxSize: { w: 12, h: 8 },
     settingsSchema: WIDGET_SETTINGS_SCHEMAS["outgoing-volume"],
+  },
+  "weekly-outgoing-trend": {
+    key: "weekly-outgoing-trend",
+    label: "Weekly Outgoing Trend",
+    formats: ["line"] as const,
+    requiredCapabilities: ["pick_list.read"] as const,
+    defaultLayout: { x: 4, y: 24, w: 8, h: 6 },
+    minSize: { w: 6, h: 4 },
+    maxSize: { w: 12, h: 10 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["weekly-outgoing-trend"],
   },
   "low-stock": {
     key: "low-stock",
@@ -98,7 +133,7 @@ export const WIDGET_REGISTRY = {
   "location-occupancy": {
     key: "location-occupancy",
     label: "Location Occupancy",
-    formats: ["bar", "donut"] as const,
+    formats: ["donut", "bar"] as const,
     requiredCapabilities: ["reporting.read"] as const,
     defaultLayout: { x: 8, y: 5, w: 4, h: 6 },
     minSize: { w: 4, h: 3 },
@@ -108,7 +143,8 @@ export const WIDGET_REGISTRY = {
   "inventory-model-summary": {
     key: "inventory-model-summary",
     label: "Inventory Model Summary",
-    formats: ["bar", "donut"] as const,
+    formats: ["kpi"] as const,
+    legacyFormats: ["bar", "donut"] as const,
     requiredCapabilities: ["reporting.read"] as const,
     defaultLayout: { x: 6, y: 7, w: 6, h: 5 },
     minSize: { w: 4, h: 3 },
@@ -118,7 +154,7 @@ export const WIDGET_REGISTRY = {
   "movement-trend": {
     key: "movement-trend",
     label: "Stock Movement Trend",
-    formats: ["line", "bar"] as const,
+    formats: ["bar", "line"] as const,
     requiredCapabilities: ["reporting.read"] as const,
     defaultLayout: { x: 0, y: 5, w: 8, h: 6 },
     minSize: { w: 5, h: 3 },
@@ -178,6 +214,18 @@ export const WIDGET_REGISTRY = {
 } as const;
 
 export type WidgetKey = keyof typeof WIDGET_REGISTRY;
+
+export const WIDGET_FILTER_FIELDS: Partial<Record<WidgetKey, readonly ("dateRange" | "locationId" | "organizationId" | "inventoryModel" | "recordLimit" | "sortOrder")[]>> = {
+  "outgoing-volume": ["dateRange", "locationId", "organizationId", "inventoryModel"],
+  "weekly-outgoing-trend": ["dateRange", "locationId", "organizationId", "inventoryModel"],
+  "recent-receiving": ["dateRange", "organizationId", "inventoryModel", "recordLimit", "sortOrder"],
+  "recent-outgoing": ["dateRange", "locationId", "organizationId", "inventoryModel", "recordLimit", "sortOrder"],
+  "location-occupancy": ["locationId", "organizationId", "inventoryModel"],
+  "inventory-model-summary": ["dateRange", "locationId", "organizationId", "inventoryModel"],
+  "movement-trend": ["dateRange", "locationId", "organizationId", "inventoryModel"],
+  "delivery-performance": ["dateRange", "locationId", "organizationId", "inventoryModel"],
+  "recent-activity": ["dateRange", "organizationId", "inventoryModel", "recordLimit", "sortOrder"],
+};
 
 export type DashboardLayout = {
   x: number;
@@ -239,6 +287,8 @@ export const DEFAULT_DASHBOARD_CONFIGURATION: DashboardConfiguration = {
     createDefaultWidget("location-occupancy", "Warehouse Occupancy", "location-occupancy-1"),
     createDefaultWidget("delivery-performance", "Delivery Performance & OTIF", "delivery-performance-1"),
     createDefaultWidget("recent-activity", "Recent Activity", "recent-activity-1"),
+    createDefaultWidget("outgoing-volume", "Monthly Outgoing", "outgoing-volume-1"),
+    createDefaultWidget("weekly-outgoing-trend", "Weekly Outgoing Trend", "weekly-outgoing-trend-1"),
   ],
 };
 
@@ -339,7 +389,10 @@ export function parseDashboardConfiguration(
 
   for (const [index, widget] of parsed.data.widgets.entries()) {
     const selectedFormat = widget.settings.format;
-    if (typeof selectedFormat === "string" && !(WIDGET_REGISTRY[widget.widgetKey].formats as readonly string[]).includes(selectedFormat)) {
+    const widgetDefinition = WIDGET_REGISTRY[widget.widgetKey];
+    const supported = widgetDefinition.formats as readonly string[];
+    const legacy = "legacyFormats" in widgetDefinition ? widgetDefinition.legacyFormats as readonly string[] : [];
+    if (typeof selectedFormat === "string" && !supported.includes(selectedFormat) && !legacy.includes(selectedFormat)) {
       return {
         success: false as const,
         error: new z.ZodError([
@@ -353,7 +406,18 @@ export function parseDashboardConfiguration(
     }
   }
 
-  return { success: true as const, data: parsed.data };
+  const widgets = parsed.data.widgets.map((widget) => {
+    const widgetDefinition = WIDGET_REGISTRY[widget.widgetKey];
+    const selectedFormat = widget.settings.format;
+    const supported = widgetDefinition.formats as readonly string[];
+    const legacy = "legacyFormats" in widgetDefinition ? widgetDefinition.legacyFormats as readonly string[] : [];
+    if (typeof selectedFormat === "string" && legacy.includes(selectedFormat) && !supported.includes(selectedFormat)) {
+      return { ...widget, settings: { ...widget.settings, format: widgetDefinition.formats[0] } };
+    }
+    return widget;
+  });
+
+  return { success: true as const, data: { ...parsed.data, widgets } };
 }
 
 export function normalizeDashboardConfiguration(
