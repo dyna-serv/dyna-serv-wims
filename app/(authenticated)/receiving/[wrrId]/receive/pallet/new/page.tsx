@@ -20,12 +20,12 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   const lines = [];
   for (const line of wrr.items) {
     if (!line.itemId || !line.spq || !Number.isInteger(line.spq) || line.spq < 1 || line.committedAt) continue;
-    const catalog = await db.select({ name: items.name }).from(items).where(eq(items.id, line.itemId)).limit(1);
+    const catalog = await db.select({ code: items.code, name: items.name }).from(items).where(eq(items.id, line.itemId)).limit(1);
     if (!catalog[0]) continue;
     const expected = line.expectedCartonCount ?? (line.expectedQty / line.spq);
     const remainingCartons = Math.max(0, expected - line.scannedQty);
     if (!Number.isSafeInteger(remainingCartons) || remainingCartons < 1) continue;
-    lines.push({ id: line.id, itemId: line.itemId, item: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, remainingCartons });
+    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, remainingCartons });
   }
   if (!lines.length) notFound();
 
