@@ -6,7 +6,7 @@ export type LocationOption = {
   id: string;
   label: string;
   detail?: string;
-  capacity?: { occupied: number; maximum: number };
+  capacity?: { occupied: number; maximum: number; remaining?: number };
   disabled?: boolean;
 };
 
@@ -19,6 +19,8 @@ export function LocationCombobox({
   onChange,
   placeholder = "Search locations...",
   required = false,
+  autoFocus = false,
+  ariaDescribedBy,
 }: {
   id: string;
   name?: string;
@@ -28,6 +30,8 @@ export function LocationCombobox({
   onChange?: (value: string) => void;
   placeholder?: string;
   required?: boolean;
+  autoFocus?: boolean;
+  ariaDescribedBy?: string;
 }) {
   const [internalValue, setInternalValue] = useState(value ?? defaultValue);
   const selectedValue = value !== undefined ? value : internalValue;
@@ -53,6 +57,21 @@ export function LocationCombobox({
       .filter((option) => `${option.label} ${option.detail ?? ""}`.toLowerCase().includes(normalized))
       .slice(0, 12);
   }, [options, query, selected]);
+  const allowedLabelPattern = useMemo(
+    () =>
+      options.length
+        ? `^(?:${options
+            .map((option) =>
+              Array.from(option.label, (character) =>
+                "\\^$.*+?()[]{}|".includes(character)
+                  ? `\\${character}`
+                  : character,
+              ).join(""),
+            )
+            .join("|")})$`
+        : "(?!)",
+    [options],
+  );
 
   function choose(option: LocationOption) {
     if (value === undefined) setInternalValue(option.id);
@@ -69,6 +88,10 @@ export function LocationCombobox({
         type="search"
         value={query}
         required={required}
+        pattern={name ? allowedLabelPattern : undefined}
+        title={name ? "Scan or choose a location from the suggestions." : undefined}
+        autoFocus={autoFocus}
+        aria-describedby={ariaDescribedBy}
         autoComplete="off"
         placeholder={placeholder}
         onFocus={() => {
@@ -78,11 +101,33 @@ export function LocationCombobox({
         onChange={(event) => {
           const nextQuery = event.target.value;
           setQuery(nextQuery);
-          if (!nextQuery.trim()) {
+          const stillMatchesSelection =
+            Boolean(selected) &&
+            nextQuery.trim().toLocaleLowerCase() ===
+              selected!.label.trim().toLocaleLowerCase();
+          if (!stillMatchesSelection) {
             if (value === undefined) setInternalValue("");
             onChange?.("");
           }
           setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !open) return;
+          const scannedLabel = query.trim().toLocaleLowerCase();
+          const exactMatch = options.find(
+            (option) =>
+              !option.disabled &&
+              option.label.trim().toLocaleLowerCase() === scannedLabel,
+          );
+          if (exactMatch) {
+            event.preventDefault();
+            event.stopPropagation();
+            choose(exactMatch);
+          } else {
+            // Barcode scanners commonly append Enter. Keep it from submitting
+            // the form when a scanned label does not match a destination.
+            event.preventDefault();
+          }
         }}
         onBlur={() => {
           setIsFocused(false);
@@ -100,6 +145,12 @@ export function LocationCombobox({
           {filtered.map((option) => {
             const occupied = Number(option.capacity?.occupied) || 0;
             const maximum = Number(option.capacity?.maximum) || 0;
+            const remaining = Math.max(
+              0,
+              Number.isFinite(Number(option.capacity?.remaining))
+                ? Number(option.capacity?.remaining)
+                : maximum - occupied,
+            );
             const hasValidCap = maximum > 0;
             const ratio = hasValidCap ? occupied / maximum : 0;
             const pct = Math.min(100, Math.max(0, ratio * 100));
@@ -116,10 +167,10 @@ export function LocationCombobox({
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
                   {option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
                   {option.capacity && (
-                    <span className="mt-2 block" aria-label={`${occupied.toFixed(2)} of ${maximum.toFixed(2)} CBM occupied`}>
+                    <span className="mt-2 block" aria-label={`${remaining.toFixed(2)} CBM remaining; ${occupied.toFixed(2)} of ${maximum.toFixed(2)} CBM occupied`}>
                       <span className="mb-1 flex justify-between font-label text-mono-sm text-text-grey">
-                        <span>Capacity</span>
-                        <span>{occupied.toFixed(2)} / {maximum.toFixed(2)} CBM</span>
+                        <span>Remaining</span>
+                        <span>{remaining.toFixed(2)} / {maximum.toFixed(2)} CBM</span>
                       </span>
                       {hasValidCap && (
                         <span className="block h-2 overflow-hidden rounded-full bg-outline-variant/30">

@@ -9,6 +9,7 @@ import { items } from "@/lib/db/schema/items";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { PrintPalletLabelButton } from "./PrintPalletLabelButton";
+import "./PalletLabelPrint.css";
 
 export default async function ReceivingPalletLabelPage({ params }: { params: Promise<{ wrrId: string; draftId: string }> }) {
   const { wrrId, draftId } = await params;
@@ -23,17 +24,18 @@ export default async function ReceivingPalletLabelPage({ params }: { params: Pro
   if (!rows.length) notFound();
 
   return (
-    <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 py-6 text-slate-950">
+    <main className="pallet-label-print-root mx-auto min-h-screen max-w-xl bg-slate-50 px-4 py-6 text-slate-950">
+      <style>{`@page palletLabel { size: 2in 2in; margin: 0; }`}</style>
       <Link href={`/receiving/${wrrId}/receive`} className="inline-flex min-h-11 items-center text-base font-semibold text-sky-900 print:hidden">← WRR overview</Link>
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600 print:hidden">Pallet label · Step 2 of 3</p>
       <h1 className="mt-1 text-2xl font-bold print:hidden">Print and apply the label</h1>
-      <section className="mx-auto mt-6 max-w-sm rounded-xl border-2 border-slate-900 bg-white p-5 text-center print:mt-0 print:max-w-none print:border-0">
-        <p className="text-sm font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
-        <div className="mx-auto my-4 w-52 bg-white p-2"><QRCode value={draft[0].palletId} size={192} level="M" /></div>
-        <p className="break-all font-mono text-xl font-bold">{draft[0].palletId}</p>
-        <div className="mt-4 border-t border-slate-300 pt-3 text-left">
-          <p className="text-sm font-semibold">{rows.length === 1 ? "Contents" : "Mixed contents"}</p>
-          {rows.map((row, index) => <p key={`${row.itemCode}-${row.lotNumber}-${index}`} className="mt-2 text-sm">{row.itemName} · Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</p>)}
+      <section className="pallet-label-print-card mx-auto mt-6 max-w-sm rounded-xl border-2 border-slate-900 bg-white p-5 text-center print:mt-0 print:max-w-none print:border-0">
+        <p className="pallet-label-print-brand text-sm font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
+        <div className="pallet-label-print-qr mx-auto my-4 w-52 bg-white p-2"><QRCode value={draft[0].palletId} size={192} level="M" /></div>
+        <p className="pallet-label-print-id break-all font-mono text-xl font-bold">{draft[0].palletId}</p>
+        <div className="pallet-label-print-contents mt-4 border-t border-slate-300 pt-3 text-left">
+          <p className="pallet-label-print-contents-heading text-sm font-semibold">{rows.length === 1 ? "Contents" : "Mixed contents"}</p>
+          {rows.map((row, index) => <p key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-2 text-sm">{row.itemName} · Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</p>)}
         </div>
       </section>
       <div className="mx-auto mt-5 max-w-sm space-y-3 print:hidden">

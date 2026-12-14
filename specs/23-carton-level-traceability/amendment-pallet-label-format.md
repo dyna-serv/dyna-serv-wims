@@ -73,7 +73,7 @@ Not allowed on the label: unit price, buy/sell price, billing values, or any dat
 2. **Pallet ID format (R-PL-2):** accept `DSGC-PLT-YYYYMMDD-NNNNNN`, or prefer a shorter format?
 3. **Mixed vendor pallets (R-PL-3):** accept splitting at receiving, or should the warehouse reject mixed pallets?
 4. **Provisional trading code (§3):** when `dsgc_item_number` is null, is printing a PROVISIONAL label acceptable, or should the pallet label wait?
-5. **Label stock:** label size and printer support for both QR and Code 128 on the handheld printers.
+5. **Label stock size:** the Product Owner selected 2 × 2 inches on 2026-12-15. Print output SHALL use a 2 × 2 inch page with zero margins; the physical printer must use matching 2 × 2 inch label stock. Printer support for QR and Code 128 remains to be verified.
 
 ## 8. Sign-off
 

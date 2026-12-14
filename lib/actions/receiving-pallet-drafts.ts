@@ -246,9 +246,11 @@ export async function commitReceivingPalletDraft(
         if(Number(counts.committed)+Number(counts.staged)+draftCartons>Number(c._expected_cartons)) return {ok:false as const,code:"over_quantity" as const};
       }
       if (Number(location.max_cbm_capacity) > 0) {
+        // CBM values are per carton; pallet_contents.quantity is base units,
+        // so use carton_count when checking existing pallet occupancy.
         const occupied=(await runRows(tx,`SELECT COALESCE(sum(CASE
-            WHEN pc.id IS NOT NULL THEN pc.quantity*COALESCE(wi.unit_cbm,0)
-            ELSE p.carton_count*l.spq_snapshot*COALESCE(wi.unit_cbm,i.volume_cbm,0)
+            WHEN pc.id IS NOT NULL THEN pc.carton_count*COALESCE(wi.unit_cbm,0)
+            ELSE p.carton_count*COALESCE(wi.unit_cbm,i.volume_cbm,0)
           END),0)::numeric AS cbm
           FROM public.pallets p
           LEFT JOIN public.pallet_contents pc ON pc.pallet_id=p.id

@@ -1,4 +1,15 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-15 — Pallet label stock size selected
+
+The Product Owner selected a 2 × 2 inch pallet label. Browser print output
+must use an exact 2 × 2 inch page with zero page margins, and the printer
+must use matching label stock. The receiving pallet label print stylesheet
+sets the page and label dimensions to 2 × 2 inches. Physical printer support
+for the QR and Code 128 formats remains unverified. The pallet placement page
+now offers searchable active destinations, displays remaining Storage CBM,
+accepts exact handheld scanner input, and filters locations against the same
+per-carton capacity and occupied-pallet rules used at commit time.
+
 ## 2026-12-14 — Dashboard grid dependency and unused-read optimization
 
 The Product Owner authorized `react-grid-layout` v2 after the earlier
