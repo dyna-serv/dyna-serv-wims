@@ -7,10 +7,11 @@ Status: Approved — Product Owner and second approver, 2026-12-13 (both confirm
 - [x] Reconcile `01`/`06` zone and capacity semantics and `25` read-only map contract with this approved package. `location_type` determines operational eligibility; zone is a physical tag; configured capacity writes the existing effective `max_cbm_capacity`. Product Owner decided on 2026-12-13 that all 367 unmatched rows remain in an Unmapped list for individual staff placement. No automatic deletion or reassignment.
 - [x] Approve the requirements, design, and tasks package together. Product Owner sign-off: User, 2026-12-13. Second sign-off: confirmed by User, 2026-12-13.
 - [x] RED: real-Postgres tests for additive schema/backfill with stable location IDs and exact inventory/reference parity. Disposable PostgreSQL rehearsals cover stable IDs, unchanged stock/reference counts, merge/split, occupancy guards, capacity, and version conflicts.
-- [x] GREEN: versioned layout/rack/level/position/merge schema, RLS, audit and safe backfill. Migrations 0100–0117 are applied and verified on disposable PostgreSQL; the 367 unmatched locations remain individually placeable and no stock is reassigned.
+- [x] GREEN: versioned layout/rack/level/position/merge schema, RLS, audit and safe backfill. Migrations 0100–0117 were applied and verified on disposable PostgreSQL; migration 0118 was separately rehearsed; the 367 unmatched locations remain individually placeable and no stock is reassigned.
 - [ ] RED/GREEN/VERIFY: shared effective capacity/eligibility service, occupied and over-capacity rules, and all transaction-time checks. Receiving commit and transfer request staging are guarded; transfer completion capacity checks await the atomic execution workflow in Spec 11.
 - [x] RED/GREEN/VERIFY: database-backed monitoring map and synchronized Table View, including unmatched/archived locations. The live map keeps stable IDs and unmatched rows; Table View retains all rows.
-- [ ] RED/GREEN/VERIFY: authorized layout and rack editor, selective merge/split, physical vs visual dimensions, undo/redo drafts, conflict review, and accessible selection. Core editor workflows and database conflict guards are implemented; keyboard/mobile accessibility and hands-on drag review remain.
+- [ ] RED/GREEN/VERIFY: authorized layout and rack editor, selective merge/split, physical vs visual dimensions, undo/redo drafts, conflict review, and accessible selection. Rack editing now combines grid counts, visual footprint and new-location defaults; manual keyboard/mobile accessibility review remains.
+- [x] Follow-up: remove visible rack nudge arrows; allow dragging any rack, cascade neighbors into free space, and save all changed positions atomically with version, overlap, audit, undo/redo, and keyboard guards. Migration 0118 is live; disposable PostgreSQL save, cascade, audit, overlap, stale-version and unauthenticated checks passed; focused client tests pass 2/2.
 - [ ] Verify every location consumer: dashboard, receiving, inventory, classification, transfers, pick lists, outgoing, exports, reports, and details panel. Updated consumers are covered below; remaining consumer-by-consumer parity review is open.
 - [ ] Run RLS, race/occupancy, migration rollback, keyboard, mobile, regression, and performance tests. Disposable migration/data-integrity, concurrency/occupancy, receiving, targeted query/action tests, typecheck, build, and diff checks pass. Rollback, manual device/accessibility, performance, and production-copy rehearsals remain. Obtain explicit approval before any production data migration.
 
@@ -22,7 +23,7 @@ checks. The full non-integration suite passed 3,620 tests and a production build
 passed. Production-copy migration and complete feature verification remain open.
 Migrations 0105–0107 reconcile dynamic zones, pallet storage markers and receiving placement guards on disposable PostgreSQL. A rack-zone occupancy test and a changed-capacity confirmation test pass there. The full receiving suite passed 201/202 cases; the remaining fixture needed `spq_snapshot`, and that case passed on rerun. The rack draft supports Undo and Redo; the map exposes the full Unmapped list
 in a scrollable panel while Table View retains all rows. The map has accessible
-zoom, pan, and fit controls.
+zoom-in and zoom-out controls only.
 The legacy receiving commit path now locks destinations, rereads capacity before
 claiming a line, and preserves balances for every selected location and
 Storage/Inspection lot segment. Its 15-case real-Postgres suite passes,
@@ -74,7 +75,7 @@ remains unavailable until Spec 11's scan-verified atomic command is implemented.
 Location workflow continuation (2026-12-14): fixed inherited-capacity location
 creation so the form submits when capacity comes from rack/level defaults or
 calculated dimensions. Added a mobile rack-position list with touch and keyboard
-selection, explicit accessible rack nudge controls, shared over-capacity figures
+selection, accessible rack repositioning, shared over-capacity figures
 in map/detail views, and map coordinates plus occupancy/status fields in location
 exports. Follow-up verification: full unit suite passed (3,622 tests across 277
 files); disposable Postgres integration passed 7/7; standalone typecheck and
@@ -96,3 +97,34 @@ unlinked; all 807 existing locations retained, with 367 unmapped; editor,
 merge, level-default and area RPCs present; RLS enabled on all seven layout
 tables. The 32 stock-bearing unmapped locations remain visible; no inventory
 was reassigned. Migration 0117 is not part of this production application.
+
+Rack rearrangement continuation (2026-12-15): removed the selected-rack nudge
+arrows and added a dedicated all-rack arrangement draft. Dragging or keyboard
+movement cascades neighboring racks into clear space; undo, redo, cancel and
+version-conflict behavior cover the whole draft. Saving validates the complete
+active-rack set against other racks and fixed areas, then updates positions,
+audits each changed rack and advances the layout version atomically. Migration
+0118 was rehearsed on disposable PostgreSQL 16 and applied to the connected
+WIMS database in one transaction with ledger version `20261214161537`. Live
+verification confirmed layout version 1, function owner
+`warehouse_layout_writer`, execute granted to `authenticated`, and no execute
+grant to `anon`. Focused reflow tests pass 2/2, targeted ESLint and diff checks
+pass. Full typecheck remains blocked by the existing missing
+`react-grid-layout` module in Dashboard files; manual mobile/keyboard review,
+broader performance checks, and the rest of the location-consumer parity review
+remain open.
+
+Editor simplification continuation (2026-12-15): removed duplicate-rack,
+mapped-location move, separate rack-grid/default, and floor/service-area panels.
+Levels, positions, Map length/height, and a rack diagram now live in the selected
+rack form; physical dimensions and default CBM for new locations are tucked
+under an expandable section. Rack saves now update metadata, grid cells, and
+defaults atomically through migration 0119. The editor has no Map X/Y fields or
+Done editing action; Undo/Redo sit left of Cancel/Save on one row. Unmapped
+locations are limited to two visible rows with vertical scrolling. Migration
+0119 passed disposable PostgreSQL 16 checks for safe resize, existing-location
+preservation, defaults, audit, overlap, stale-version and authorization guards;
+it was applied atomically and recorded as `20261214163820`. Targeted ESLint,
+the focused reflow test, and the full unit suite (3,655 tests across 285 files)
+pass. Manual mobile/keyboard review and the repository typecheck limitation
+above remain.

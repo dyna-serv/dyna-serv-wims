@@ -580,9 +580,9 @@ export function LocationMapView({
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4" aria-label="Unmapped locations">
           <h3 className="font-heading text-data-display font-semibold text-amber-950">Locations outside the rack map</h3>
           <p className="mt-1 font-body text-body-sm text-amber-900">These locations are outside the saved rack layout. {unmappedStockCount} contain stock. Review them in Table View before changing their configuration.</p>
-          <div className="mt-3 flex max-h-64 flex-wrap content-start gap-2 overflow-y-auto rounded-lg border border-amber-200 bg-white/60 p-2" aria-label="All unmapped locations">
+          <div className="mt-3 flex max-h-24 flex-wrap content-start gap-2 overflow-y-auto rounded-lg border border-amber-200 bg-white/60 p-2" aria-label="All unmapped locations">
             {unmappedRows.map((row) => (
-              <button key={row.id} type="button" onClick={(event) => selectLocation(row, event.shiftKey)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 font-mono text-xs font-semibold text-amber-950 hover:bg-amber-100 focus:outline-hidden focus:ring-2 focus:ring-amber-400">
+              <button key={row.id} type="button" onClick={(event) => selectLocation(row, event.shiftKey)} className="min-h-9 whitespace-nowrap rounded-lg border border-amber-300 bg-white px-3 py-2 font-mono text-xs font-semibold text-amber-950 hover:bg-amber-100 focus:outline-hidden focus:ring-2 focus:ring-amber-400">
                 {row.label ?? row.zone.toUpperCase()}
               </button>
             ))}

@@ -3101,3 +3101,48 @@ The Product Owner directed "best industry practice" for three items left open du
 - **Remaining:** This applies only the Spec 28 migration set. The broader P3
   migration-history reconciliation, production-copy rehearsal, rollback and
   performance review, and hands-on mobile/accessibility checks remain open.
+
+## 2026-12-15 — All-rack rearrangement and cascade save
+
+- Removed the rack nudge-arrow panel. The location editor now has a dedicated
+  all-rack arrangement draft: any rack can be dragged or moved with keyboard
+  arrows, and neighboring racks cascade into available space. Undo, redo and
+  cancel operate on the complete unsaved arrangement.
+- Added migration `0118_save_reflowed_warehouse_racks.sql`. Its versioned RPC
+  locks the layout, validates the exact active-rack set and final rack/area
+  geometry, writes changed coordinates and per-rack audit rows, then advances
+  the layout version in one transaction.
+- Disposable PostgreSQL 16 checks passed for migration ownership/grants,
+  multi-rack cascade persistence, one-version atomic save, per-rack audit,
+  overlap rejection, stale-version rejection, and unauthenticated rejection.
+  Client reflow tests passed 2/2; targeted ESLint and `git diff --check` passed.
+- After the existing both-party Spec 28 approval, migration 0118 was applied
+  atomically to the connected WIMS database and recorded as
+  `20261214161537`. Live verification confirmed the `warehouse_layout_writer`
+  owner, `authenticated` execute grant, no `anon` execute grant, and unchanged
+  layout version 1.
+- Full `tsc --noEmit` still reports the existing missing
+  `react-grid-layout` module and implicit-any errors in Dashboard components.
+  Manual mobile/keyboard review, broader performance checks and the remaining
+  location-consumer parity review remain open.
+
+## 2026-12-15 — Simplified Location editor and atomic rack configuration
+
+- Removed the duplicate-rack action, Map X/Y fields, Done editing action, and
+  standalone mapped-location move, rack-grid, rack-default, and floor/service
+  area panels. The editor now keeps rack setup in one selected-rack form.
+- Levels and positions are editable beside Map length/height and a labeled
+  footprint diagram. Physical dimensions and default CBM for new locations are
+  in an expandable section. Existing location capacities are not changed by
+  rack defaults. Undo/Redo are left aligned; Cancel/Save are right aligned in
+  the same row. Unmapped locations display two rows with vertical scrolling.
+- Migration `0119_save_rack_configuration.sql` adds one authorized,
+  version-checked transaction for rack metadata, grid cells and defaults. It
+  refuses to remove assigned/merged cells and rejects overlap with racks or
+  areas before any changes are committed.
+- Disposable PostgreSQL 16 checks passed for valid combined edits, linked-cell
+  preservation, occupied shrink rejection, overlap rejection, stale version,
+  unauthenticated denial, and audit. Migration 0119 was applied atomically to
+  WIMS with ledger version `20261214163820`; live verification confirmed its
+  `warehouse_layout_writer` owner, authenticated-only execute grant, and no
+  change to the saved layout data/version.

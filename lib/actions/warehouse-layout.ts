@@ -20,6 +20,16 @@ const rackInput = z.object({
   height: z.number().finite().positive(),
   rotationDegrees: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
   verticalPositions: z.boolean(),
+  defaultLengthCm: z.number().finite().positive().lt(1000000).nullable(),
+  defaultWidthCm: z.number().finite().positive().lt(1000000).nullable(),
+  defaultHeightCm: z.number().finite().positive().lt(1000000).nullable(),
+  defaultMaxCbm: z.number().finite().positive().lt(1000000).nullable(),
+}).superRefine((value, context) => {
+  const hasAnyDimension = value.defaultLengthCm !== null || value.defaultWidthCm !== null || value.defaultHeightCm !== null;
+  const hasAllDimensions = value.defaultLengthCm !== null && value.defaultWidthCm !== null && value.defaultHeightCm !== null;
+  if (hasAnyDimension && !hasAllDimensions) {
+    context.addIssue({ code: "custom", message: "Enter all three rack location dimensions, or leave all three blank." });
+  }
 });
 
 export type RackInput = z.input<typeof rackInput>;
@@ -33,11 +43,12 @@ export async function saveWarehouseRack(input: RackInput): Promise<SaveRackResul
     const result = await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
       const db = tx.db as { execute: (query: ReturnType<typeof sql>) => Promise<Array<{ result: { version: number } }>> };
       const rows = await db.execute(sql`
-        SELECT public.save_warehouse_rack(
+        SELECT public.save_warehouse_rack_configuration(
           ${rack.expectedVersion}, ${rack.id}, ${rack.code}, ${rack.name},
           ${rack.levels}, ${rack.positions}, ${rack.x}, ${rack.y},
           ${rack.width}, ${rack.height}, ${rack.rotationDegrees},
-          ${rack.verticalPositions}
+          ${rack.verticalPositions}, ${rack.defaultLengthCm}, ${rack.defaultWidthCm},
+          ${rack.defaultHeightCm}, ${rack.defaultMaxCbm}
         ) AS result
       `);
       return rows[0]?.result;
@@ -52,10 +63,51 @@ export async function saveWarehouseRack(input: RackInput): Promise<SaveRackResul
     if (code === "40001") return { ok: false, error: "The layout changed while you were editing. Review the latest version before saving.", conflict: true };
     if (code === "23505") return { ok: false, error: "That rack code is already in use." };
     if (code === "23P01") return { ok: false, error: "This rack overlaps another rack on the map. Move or resize it before saving." };
+    if (code === "23514") return { ok: false, error: "Cells you are removing still contain locations or merge history. Move or split them first." };
     if (code === "42501") return { ok: false, error: "You do not have permission to edit this layout." };
     if (code === "22023") return { ok: false, error: "This rack needs a structural review before its grid can change." };
     console.error("Warehouse rack save failed", error);
     return { ok: false, error: "The rack could not be saved. Try again or contact a supervisor." };
+  }
+}
+
+const rackLayoutInput = z.object({
+  expectedVersion: z.number().int().positive(),
+  positions: z.array(z.object({ id: z.uuid(), x: z.number().finite().min(0), y: z.number().finite().min(0) })).min(1).max(100),
+}).superRefine((value, context) => {
+  if (new Set(value.positions.map((position) => position.id)).size !== value.positions.length) {
+    context.addIssue({ code: "custom", message: "Rack positions must be unique." });
+  }
+});
+
+/** Save every rack position as one versioned layout change. */
+export async function saveWarehouseRackLayout(input: z.input<typeof rackLayoutInput>): Promise<SaveRackResult> {
+  const parsed = rackLayoutInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Check the rack positions and try again." };
+  const { expectedVersion, positions } = parsed.data;
+  try {
+    const result = await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
+      const db = tx.db as { execute: (query: ReturnType<typeof sql>) => Promise<Array<{ version: number }>> };
+      const rows = await db.execute(sql`
+        SELECT public.save_warehouse_rack_positions(
+          ${expectedVersion}, ${JSON.stringify(positions)}::jsonb
+        ) AS version
+      `);
+      return rows[0]?.version;
+    });
+    if (result.kind === "unauthenticated") return { ok: false, error: "Your session has expired. Sign in and try again." };
+    if (result.value === undefined) return { ok: false, error: "The rack layout was not saved. Try again." };
+    revalidatePath("/enrollment");
+    return { ok: true, version: result.value };
+  } catch (error) {
+    const cause = error as { code?: string; cause?: { code?: string } };
+    const code = cause.code ?? cause.cause?.code;
+    if (code === "40001") return { ok: false, error: "The layout changed while you were editing. Review the latest layout before saving.", conflict: true };
+    if (code === "23P01") return { ok: false, error: "There is not enough clear space for this arrangement. Move the racks to another area and try again." };
+    if (code === "22023") return { ok: false, error: "One or more racks changed. Refresh the layout and try again." };
+    if (code === "42501") return { ok: false, error: "You do not have permission to edit this layout." };
+    console.error("Warehouse rack layout save failed", error);
+    return { ok: false, error: "The rack layout could not be saved. Try again or contact a supervisor." };
   }
 }
 
