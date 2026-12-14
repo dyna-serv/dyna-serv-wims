@@ -64,7 +64,7 @@ import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { positiveInteger } from "@/lib/inventory/quantities";
 import { expiryReleaseReview, recordExpiryAcknowledgement } from "@/lib/inventory/expiry-acknowledgement";
-import { evaluateExpiry, manilaBusinessDate, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
+import { evaluateExpiry, manilaBusinessDate, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput } from "@/lib/inventory/expiry-policy";
 import { freezeTradingPriceInTransaction } from "@/lib/billing/trading-price-freeze";
 import {
   validateOutboundOrganization,
@@ -232,6 +232,8 @@ export async function requestFifoOverride(
           eq(lots.itemId, itemId),
           eq(lots.status, "available"),
           eq(lots.flowType, data.flowType),
+          eq(locations.isActive, true),
+          eq(locations.locationType, "storage"),
           stockOrganizationCondition(data.partyId),
           sql`${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted} > 0`,
         ))
@@ -494,6 +496,8 @@ export async function commitWithdrawal(
           eq(lots.itemId, itemId),
           eq(lots.status, "available"),
           eq(lots.flowType, data.flowType),
+          eq(locations.isActive, true),
+          eq(locations.locationType, "storage"),
           stockOrganizationCondition(data.partyId),
           sql`${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted} > 0`,
         ))
@@ -1263,6 +1267,7 @@ export async function dispatchPickList(
         .innerJoin(lots, eq(lots.id, pickListItems.lotId))
         .innerJoin(items, eq(items.id, pickListItems.itemId))
         .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+
       const dispatchExpiryNow = new Date();
       const dispatchExpiryLines = expiryReleaseReview(committedItems.map((line) => ({
         itemId: line.itemId, lotId: line.lotId, locationId: line.locationId, qty: line.qty,
@@ -1369,6 +1374,21 @@ export async function dispatchPickList(
         // No dispatch/pick transaction is written — the reservation is gone,
         // not executed.
         return { ok: false as const, errors: ["commitment_expired"] };
+      }
+
+      // A location may have been deactivated or reclassified after Stage 1.
+      // Recheck every dispatch source before any dispatch writes so only
+      // active storage locations can supply pickable stock.
+      const sourceLocationIds = [...new Set(committedItems.map((line) => String(line.locationId)))].sort();
+      for (const locationId of sourceLocationIds) {
+        const locationRows = (await db
+          .select({ isActive: locations.isActive, locationType: locations.locationType })
+          .from(locations)
+          .where(eq(locations.id, locationId))
+          .limit(1)) as AnyRecord[];
+        if (!locationRows[0]?.isActive || locationRows[0]?.locationType !== "storage") {
+          return { ok: false as const, errors: ["location_unavailable"] };
+        }
       }
 
       // Scan-evidence completeness (design.md §7, R7.2) — the caller must

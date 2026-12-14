@@ -13,22 +13,19 @@
 // Surface: FLOOR. Designed at 375px viewport first. No glassmorphism.
 // Permission gate: transfer.execute
 //
-// Feedback mechanism: after marking transferred, the server action redirects back
-// with `result=completed` on success or `result=error&reason=...` on failure.
-// Page reads search params to display the result.
+// Completion is unavailable until the scan-verified atomic stock movement
+// command is implemented. A status update alone cannot confirm a transfer.
 
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { getTransferRequest } from "@/lib/db/queries/transfers";
-import { updateTransferStatus } from "@/lib/actions/transfers";
 import type { TransferLineRow } from "@/lib/db/queries/transfers";
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
   AlertTriangle,
   AlertCircle,
 } from "@/components/ui/icons";
@@ -44,8 +41,10 @@ function getExecuteErrorMessage(reason: string): string {
       return "Transfer request not found.";
     case "invalid_status":
       return "This transfer cannot be executed in its current state.";
+    case "completion_requires_scan_commit":
+      return "Transfer completion is unavailable until both locations are scanned and the stock movement is recorded. No stock was moved.";
     default:
-      return `Action failed: ${reason}. Contact a supervisor if this persists.`;
+      return "We could not update this transfer. Refresh the request and review its current status.";
   }
 }
 
@@ -82,29 +81,7 @@ export default async function ExecuteTransferPage({
   // Only allow execution when transfer is in_progress.
   const isExecutable = transfer.status === "in_progress";
 
-  // Inline server action — marks the transfer completed.
-  // Closes over transferId from the page component.
-  async function handleMarkTransferred(formData: FormData): Promise<void> {
-    "use server";
-    // qty input is available in formData but updateTransferStatus only takes
-    // the new status; the physical quantity is recorded via the underlying
-    // inventory transaction which updateTransferStatus drives internally.
-    void formData; // acknowledged — qty collected for UX but not separately passed
-    const actionResolver = await createPageResolver();
-    const actionResult = await updateTransferStatus(
-      actionResolver,
-      transferId,
-      "completed"
-    );
-    if (actionResult.ok) {
-      redirect(`/transfers/${transferId}/execute?result=completed`);
-    }
-    redirect(
-      `/transfers/${transferId}/execute?result=error&reason=${encodeURIComponent(actionResult.reason)}`
-    );
-  }
-
-  const transferComplete = result === "completed" && transfer.status === "completed";
+  const transferMarkedComplete = transfer.status === "completed";
   const transferError = result === "error";
   const errorReason = reasonParam ?? "";
 
@@ -173,22 +150,21 @@ export default async function ExecuteTransferPage({
             not a gradient or blurred overlay. AAA contrast (7:1) for
             time-critical text per §1.5.
             text-on-surface (#0F172A) on status-available (#10B981) → 7.04:1, meets AAA. */}
-        {transferComplete && (
+        {transferMarkedComplete && (
           <div
-            role="status"
+            role="alert"
             aria-live="assertive"
             // White background + status-available left border — text-on-surface (#0F172A)
             // on white (#FFFFFF) → >15:1, meets AAA (7:1 floor requirement per
             // ui-ux-design-plan.md §1.5). Left border + icon carry the semantic
             // color signal per §1.3 floor color-blind rule.
-            className="mt-4 rounded-xl border border-status-available/40 bg-status-available/5 px-4 py-4 shadow-xs"
+            className="mt-4 rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-4 shadow-xs"
           >
-            {/* Icon paired with color per §1.3 floor color-blind rule */}
             <p className="font-heading font-semibold text-headline-md text-on-surface flex items-center gap-2">
-              <CheckCircle2 size={22} className="text-status-available" aria-hidden="true" /> Transfer Completed
+              <AlertTriangle size={22} className="text-status-held" aria-hidden="true" /> Verify Transfer Movement
             </p>
             <p className="mt-1 font-body text-body-md text-on-surface">
-              Stock movement recorded for this transfer.
+              This request is marked complete, but this screen cannot confirm its stock movement. Check the inventory transaction with a supervisor before relying on this status.
             </p>
           </div>
         )}
@@ -278,44 +254,23 @@ export default async function ExecuteTransferPage({
         </div>
       </div>
 
-      {/* Primary action — full-width, sticky bottom, 64px minimum height.
-          ui-ux-design-plan.md §3: primary action in the bottom third of the
-          viewport, full-width, always visible. 64px minimum for floor primary actions.
-          No hover: on floor — active: press feedback only (§3 §10).
-          focus:ring-brand-navy — NEVER focus:ring-brand-red (§9 forms). */}
-      {isExecutable && !transferComplete && (
+      {/* Completion remains blocked until the atomic scan-and-move command is available. */}
+      {isExecutable && !transferMarkedComplete && (
         <div className="sticky bottom-0 bg-brand-navy px-4 pb-6 pt-4 shadow-elevation-2">
-          <form action={handleMarkTransferred} className="flex flex-col gap-3">
-            <label
-              htmlFor="qty-input"
-              className="font-label text-body-md text-surface-white"
-            >
-              Quantity transferred (all lines)
-            </label>
-            <input
-              id="qty-input"
-              name="qty"
-              type="number"
-              min="0.0001"
-              step="0.0001"
-              placeholder="Enter transferred quantity…"
-              // h-14 = 56px — floor secondary input, min floor default per §3
-              className="h-14 w-full rounded border-2 border-surface-white bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
-            />
-            {/* Mark Transferred — 64px (h-16) full-width primary action per §3 */}
-            <button
-              type="submit"
-              // active: press feedback, no hover: (floor screen per §3 §10)
-              className="flex h-16 w-full items-center justify-center rounded bg-primary font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
-            >
-              Mark Transferred
-            </button>
-          </form>
+          <p role="status" className="mb-3 font-body text-body-md text-surface-white">
+            Completion is unavailable until source and destination scans are verified and the stock movement can be recorded atomically. No stock was moved.
+          </p>
+          <Link
+            href={`/transfers/${transferId}`}
+            className="flex h-16 w-full items-center justify-center rounded border-2 border-surface-white font-label text-body-md text-surface-white active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
+          >
+            Return to Transfer
+          </Link>
         </div>
       )}
 
-      {/* Post-completion back navigation — shown after successful transfer */}
-      {transferComplete && (
+      {/* Return navigation for records already marked complete. */}
+      {transferMarkedComplete && (
         <div className="sticky bottom-0 bg-brand-navy px-4 pb-6 pt-4 shadow-elevation-2">
           <Link
             href={`/transfers/${transferId}`}

@@ -1,11 +1,15 @@
 # Dynamic Warehouse Locations — Design
 
-Status: Draft — not implementation authority.
+Status: Approved — Product Owner and second approver, 2026-12-13 (both confirmed in conversation).
 Depends on: [requirements.md](requirements.md) and the owning feature specs named there.
 
 ## Current architecture and reconciliation
 
 `locations.id` is already the foreign key used by balances, units, pallets, receiving allocations, and transactions. Keep it. `lib/location-map/layout.ts` currently fixes rack geometry A–I and creates 472 SVG cells in code. `LocationMapView.tsx` and `listLocationMapRows()` match those cells to `locations.label`, producing 440 matched locations and 367 unmapped location rows on the connected database; 32 unmapped rows hold positive stock. The table reads all location rows independently. The database's 807 rows are all active, and zone values include rack codes, `FS`, `J`, and custom values rather than only `storage`/`rcv`/`hold`. These facts prohibit automatic zone normalization or dropping unmatched locations.
+
+Product Owner confirmed on 2026-12-13 that unmatched locations stay in an Unmapped list for staff to link individually to saved map cells. The map and table must expose every unmatched row, including stock-bearing rows, without guessing its physical position.
+
+Zone semantics: use `location_type` for eligibility and one-pallet storage rules. `zone` is a physical tag and may contain rack/custom values. The old three-value zone constraint and receiving/pallet guards are replaced additively in migrations 0105–0107. Effective capacity remains `locations.max_cbm_capacity`; physical dimensions are calculated into that field only on an explicit configuration save.
 
 ## Proposed persistence
 

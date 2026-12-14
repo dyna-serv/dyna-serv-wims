@@ -207,6 +207,7 @@ export async function updateLocation(
       .select({
         id: locations.id,
         label: locations.label,
+        zone: locations.zone,
         created_at: locations.createdAt,
       })
       .from(locations)
@@ -217,7 +218,10 @@ export async function updateLocation(
       return { ok: false, error: "Not found" } satisfies ActionResult;
     }
 
-    const row = currentRow as { id: string; label: string | null; created_at: Date };
+    const row = currentRow as { id: string; label: string | null; zone: string; created_at: Date };
+    if (!["storage", "rcv", "hold"].includes(row.zone)) {
+      return { ok: false, error: "Edit this location in Warehouse Layout." } satisfies ActionResult;
+    }
 
     // Stale-edit guard (created_at used as version token for locations)
     const dbTimestamp = row.created_at.getTime();

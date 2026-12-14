@@ -35,9 +35,9 @@ export function planSplit(parentCount: number, childCounts: readonly unknown[], 
   return { ok: true, childCounts: counts, remainder };
 }
 
-/** One pallet's volume in CBM: cartons x SPQ x unit CBM (R-PP-7). */
-export function palletCbm(cartons: number, spq: number, unitCbm: number): number {
-  return cartons * spq * unitCbm;
+/** WRR unit_cbm is per carton; SPQ affects pieces, not pallet volume. */
+export function palletCbm(cartons: number, _spq: number, unitCbm: number): number {
+  return cartons * unitCbm;
 }
 
 export function fitsCapacity(cbm: number, maxCbm: number | null): boolean {

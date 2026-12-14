@@ -42,10 +42,11 @@ export interface MockRlsDepsResult {
 export function mockRlsDeps(
   mockDb: unknown,
   session: AuthSession | null = { userId: DEFAULT_MOCK_USER_ID },
+  execute: (statement: unknown) => Promise<unknown> = async () => undefined,
 ): MockRlsDepsResult {
   const conn = {
     begin: vi.fn(async () => ({
-      execute: vi.fn(async () => undefined),
+      execute: vi.fn(execute),
       db: mockDb,
     })),
     commit: vi.fn(async () => undefined),

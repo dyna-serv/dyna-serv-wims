@@ -428,6 +428,23 @@ describe("updateTransferStatus — no transfer.execute permission (R8.1, design.
   });
 });
 
+describe("updateTransferStatus — completion requires an atomic movement command", () => {
+  it("cannot mark a transfer complete by changing status alone", async () => {
+    const db = makeTransferDb([transferRequestRow()]);
+
+    const result = await updateTransferStatus(
+      transferExecuteResolver(),
+      "transfer-uuid-existing",
+      "completed",
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "completion_requires_scan_commit" });
+    expect(db.select).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // updateTransferStatus — Transfer not found
 // (requirements.md R7.1; design.md §4)

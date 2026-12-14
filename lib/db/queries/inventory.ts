@@ -127,6 +127,8 @@ export async function listStockView(db: DbLike): Promise<StockViewRow[]> {
     .leftJoin(defaultSupplierParties, eq(items.defaultSupplierPartyId, defaultSupplierParties.id))
     .where(and(
       gt(lotLocationBalances.qtyRemaining, 0),
+      eq(locations.isActive, true),
+      eq(locations.locationType, "storage"),
     ))
     .orderBy(
       asc(items.code),

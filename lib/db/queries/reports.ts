@@ -462,7 +462,7 @@ export async function getWarehouseZonesList(): Promise<string[]> {
         zone: locations.zone,
       })
       .from(locations)
-      .where(eq(locations.isActive, true))
+      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
       .groupBy(locations.zone)
       .orderBy(locations.zone);
 

@@ -5,17 +5,17 @@ import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MapPin, MapPinned, Plus, Layers } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
-import type { LocationListRow } from "@/lib/db/queries/locations";
+import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 
 export function LocationsEnrollmentTable({
   data,
   canManage = false,
 }: {
-  data: LocationListRow[];
+  data: LocationMapRow[];
   canManage?: boolean;
 }) {
-  const columns = useMemo<ColumnDef<LocationListRow, unknown>[]>(() => [
+  const columns = useMemo<ColumnDef<LocationMapRow, unknown>[]>(() => [
     // 1. Location Label (e.g. A-01-01-01)
     {
       accessorKey: "label",
@@ -31,7 +31,8 @@ export function LocationsEnrollmentTable({
 
     // 2. Rack — this is the same grouping and identity used by the map.
     {
-      accessorKey: "rack",
+      id: "rack",
+      accessorFn: (row) => row.mapRack ?? row.rack,
       header: "Rack",
       meta: {
         filterVariant: "text",
@@ -40,11 +41,23 @@ export function LocationsEnrollmentTable({
       cell: (info) => <span className="font-mono text-sm font-semibold text-slate-800">{String(info.getValue() ?? "—")}</span>,
     },
 
+    {
+      accessorKey: "isMapped",
+      header: "Map",
+      meta: { filterVariant: "boolean", filterLabel: "On map" },
+      cell: (info) => info.getValue() ? (
+        <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">Mapped</span>
+      ) : (
+        <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">Unmapped</span>
+      ),
+    },
+
     // 3. Level & Position
     {
       id: "coordinates",
       header: "Level / Pos",
-      accessorFn: (row) => row.level && row.position ? `L${row.level} / P${row.position}` : "—",
+      accessorFn: (row) => (row.mapLevel ?? row.level) && (row.mapPosition ?? row.position)
+        ? `L${row.mapLevel ?? row.level} / P${row.mapPosition ?? row.position}` : "—",
       meta: {
         filterVariant: "text",
         filterLabel: "Coordinates",
@@ -89,6 +102,21 @@ export function LocationsEnrollmentTable({
       ),
     },
 
+    {
+      id: "capacityBalance",
+      header: "CBM available / excess",
+      accessorFn: (row) => row.maxCbmCapacity === null ? null : Number(row.maxCbmCapacity) - row.occupiedCbm,
+      meta: { align: "right" },
+      cell: (info) => {
+        const balance = info.getValue() as number | null;
+        return balance === null ? <span className="text-text-grey">Capacity missing</span> : (
+          <span className={`font-mono text-sm font-semibold ${balance < 0 ? "text-red-800" : "text-slate-900"}`}>
+            {balance < 0 ? `${Math.abs(balance).toFixed(2)} m³ excess` : `${balance.toFixed(2)} m³ available`}
+          </span>
+        );
+      },
+    },
+
     // 6. Status
     {
       accessorKey: "isActive",
@@ -125,9 +153,9 @@ export function LocationsEnrollmentTable({
         const loc = info.row.original;
         return (
           <div className="flex items-center justify-end gap-1.5">
-            {loc.label && (
+            {loc.label && loc.isMapped && (
               <Link
-                href={`/enrollment?tab=locations&view=map&label=${encodeURIComponent(loc.label)}`}
+                href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(loc.id)}`}
                 aria-label={`Locate ${loc.label} on map`}
                 title="Locate on map"
                 className="inline-flex items-center gap-1 rounded bg-blue-50 px-2.5 py-1 text-xs font-bold text-brand-navy transition-colors shadow-xs hover:bg-brand-navy hover:text-white"
@@ -153,7 +181,7 @@ export function LocationsEnrollmentTable({
       columns={columns}
       data={data}
       title="Warehouse Location Grid"
-      subtitle="Master directory of warehouse racks, levels, positions, and CBM volumetric limits"
+      subtitle="All locations, including those outside the saved map. Capacity reflects current stock."
       icon={<MapPin size={18} />}
       enableGrouping={true}
       initialGrouping={["rack"]}
@@ -166,11 +194,14 @@ export function LocationsEnrollmentTable({
             buttonLabel="Export Locations"
             columns={[
               { header: "Location Label", key: "label" },
-              { header: "Rack", key: "rack" },
-              { header: "Level", key: "level" },
-              { header: "Position", key: "position" },
+              { header: "Map Rack", format: (r) => r.mapRack ?? r.rack ?? "" },
+              { header: "Map Level", format: (r) => r.mapLevel ?? r.level ?? "" },
+              { header: "Map Position", format: (r) => r.mapPosition ?? r.position ?? "" },
+              { header: "Location Rack Tag", key: "rack" },
               { header: "Type", key: "locationType" },
               { header: "Max CBM", key: "maxCbmCapacity" },
+              { header: "Map", format: (r) => r.isMapped ? "Mapped" : "Unmapped" },
+              { header: "Occupied CBM", key: "occupiedCbm" },
               { header: "Status", format: (r) => (r.isActive ? "Active" : "Inactive") },
               { header: "Enrolled Date", format: (r) => new Date(r.createdAt).toISOString().split("T")[0] },
             ]}

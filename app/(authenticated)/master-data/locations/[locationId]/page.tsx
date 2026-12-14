@@ -9,6 +9,7 @@ import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getLocation, getLocationInventory } from "@/lib/db/queries/locations";
+import { getLocationCapacitySummary } from "@/lib/location-map/status";
 import { getLocationTransactionLedger } from "@/lib/db/queries/ledgers";
 import { DeactivateLocationSection } from "../_components/location-deactivate";
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
@@ -73,8 +74,8 @@ export default async function LocationDetailPage({
     1,
     Math.ceil(ledger.total / LEDGER_PAGE_SIZE),
   );
-  const capacity = Number(location.maxCbmCapacity);
-  const utilization = capacity > 0 ? Math.min(100, (inventory.occupiedCbm / capacity) * 100) : 0;
+  const capacitySummary = getLocationCapacitySummary(location.maxCbmCapacity, inventory.occupiedCbm);
+  const utilization = capacitySummary.utilizationPct ?? 0;
   const capacityTone = utilization >= 90
     ? "bg-status-held"
     : utilization >= 75
@@ -232,12 +233,21 @@ export default async function LocationDetailPage({
             <div className="rounded-xl border border-outline-variant/40 bg-surface-white p-5 shadow-elevation-1">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-label text-label uppercase tracking-wide text-text-grey">Capacity used</p>
-                <span className="font-mono text-body-sm font-bold text-on-surface">{utilization.toFixed(0)}%</span>
+                <span className="font-mono text-body-sm font-bold text-on-surface">{capacitySummary.utilizationPct === null ? "Capacity missing" : `${utilization.toFixed(1)}%`}</span>
               </div>
-              <div className="mt-4 h-3 overflow-hidden rounded-full bg-surface-light-grey" role="progressbar" aria-label="Location capacity used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(utilization)}>
-                <div className={`h-full rounded-full ${capacityTone}`} style={{ width: `${utilization}%` }} />
+              <div className="mt-4 h-3 overflow-hidden rounded-full bg-surface-light-grey" role="progressbar" aria-label="Location capacity used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(capacitySummary.fillPct)}>
+                <div className={`h-full rounded-full ${capacityTone}`} style={{ width: `${capacitySummary.fillPct}%` }} />
               </div>
-              <p className="mt-2 font-body text-body-sm text-text-grey">{inventory.occupiedCbm.toFixed(2)} / {capacity.toFixed(2)} CBM</p>
+              <p className="mt-2 font-body text-body-sm text-text-grey">
+                {capacitySummary.capacityCbm === null
+                  ? `${inventory.occupiedCbm.toFixed(4)} CBM occupied · capacity is not configured`
+                  : `${inventory.occupiedCbm.toFixed(4)} / ${capacitySummary.capacityCbm.toFixed(4)} CBM occupied · ${capacitySummary.availableCbm!.toFixed(4)} CBM available`}
+              </p>
+              {capacitySummary.excessCbm !== null && capacitySummary.excessCbm > 0 && (
+                <p role="status" className="mt-2 rounded-lg border border-red-200 bg-red-50 p-3 font-body text-body-sm text-red-900">
+                  Over capacity by {capacitySummary.excessCbm.toFixed(4)} CBM. Existing stock stays recorded; new inbound placement must fit available capacity.
+                </p>
+              )}
             </div>
           </div>
 
@@ -247,7 +257,9 @@ export default async function LocationDetailPage({
                 <h2 className="font-heading font-semibold text-data-display text-on-surface">Items stored here</h2>
                 <p className="mt-1 font-body text-body-sm text-text-grey">Live stock grouped by item and lot.</p>
               </div>
-              {utilization >= 90 && <span className="rounded-full bg-status-held/10 px-3 py-1 font-label text-label text-status-held">Nearly full</span>}
+              {capacitySummary.excessCbm !== null && capacitySummary.excessCbm > 0
+                ? <span className="rounded-full bg-status-held/10 px-3 py-1 font-label text-label text-status-held">Over capacity</span>
+                : utilization >= 90 && <span className="rounded-full bg-status-held/10 px-3 py-1 font-label text-label text-status-held">Nearly full</span>}
             </div>
             <div className="mt-4 overflow-x-auto">
               {inventory.rows.length === 0 ? (

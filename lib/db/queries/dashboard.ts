@@ -247,7 +247,7 @@ export async function getDashboardLocationOccupancy(): Promise<LocationOccupancy
           totalCapacityCbm: locations.maxCbmCapacity,
         })
         .from(locations)
-        .where(eq(locations.isActive, true)),
+        .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"))),
       db
         .select({
           locationId: lotLocationBalances.locationId,
@@ -381,7 +381,7 @@ export async function getDashboardHeatmapData(
         id: locations.id,
       })
       .from(locations)
-      .where(eq(locations.isActive, true))
+      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
       .limit(6);
 
     const locRows = queriedLocRows.filter(

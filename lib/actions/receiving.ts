@@ -231,6 +231,7 @@ async function fetchWrrForAction(
       itemDsgcNumber: (enrolledItem?.dsgcItemNumber ?? null) as string | null,
       lotNumber: (line.lotNumber ?? null) as string | null,
       spq: enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq),
+      unitCbm: Number(line.unitCbm ?? enrolledItem?.volumeCbm ?? 0),
       cartonCount: exactCartonCount(Number(line.expectedQty ?? 0), enrolledItem?.spq == null ? undefined : Number(enrolledItem.spq)) ?? 0,
       manufactureDate: (line.manufactureDate ?? null) as string | null,
       expiryDate: (line.expiryDate ?? null) as string | null,
@@ -1269,15 +1270,28 @@ export async function commitWrrLine(
         return { ok: false, errors: ["Lot groups are invalid. Enter a lot number and carton count for each receiving group."] } satisfies CommitWrrLineResult;
       }
       const hasExplicitLotGroups = Array.isArray(params.lotGroups);
+      const destinationForLocation = (locationId: string): LotGroupInput["destination"] =>
+        !locationId ? "missing" : locationsById.get(locationId)?.locationType === "inspection" ? "inspection" : "storage";
+      const implicitCounts = new Map<LotGroupInput["destination"], number>();
+      const addImplicit = (destination: LotGroupInput["destination"], qty: number) =>
+        implicitCounts.set(destination, (implicitCounts.get(destination) ?? 0) + qty);
+      if (requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
+        requestedUnitLocations.forEach((id) => addImplicit(destinationForLocation(id), 1));
+      } else if (isBatch) {
+        batchAllocations.forEach((allocation) => addImplicit(destinationForLocation(allocation.locationId), allocation.qty));
+        if (allocatedTotal < cartonCount) addImplicit("missing", cartonCount - allocatedTotal);
+      } else if (targetLocationIds[0]) {
+        addImplicit(destinationForLocation(targetLocationIds[0]), cartonCount);
+      }
       const suppliedLotGroups = params.lotGroups?.length
         ? params.lotGroups
         : line.lotNumber
-          ? [{
-              lotNumber: line.lotNumber,
-              cartonCount: allocatedTotal,
-              quantity: boxesToPieces(allocatedTotal, spq),
-              destination: (locationsById.get(targetLocationIds[0])?.locationType === "inspection" ? "inspection" : "storage") as "storage" | "inspection",
-            }]
+          ? (["storage", "inspection", "missing"] as const).filter((destination) => (implicitCounts.get(destination) ?? 0) > 0).map((destination) => ({
+              lotNumber: line.lotNumber!,
+              cartonCount: implicitCounts.get(destination)!,
+              quantity: boxesToPieces(implicitCounts.get(destination)!, spq),
+              destination,
+            }))
           : [];
       if (!hasExplicitLotGroups && suppliedLotGroups.length === 0) {
         return { ok: false, errors: ["Add at least one lot group before committing this line."] } satisfies CommitWrrLineResult;
@@ -1297,6 +1311,9 @@ export async function commitWrrLine(
         }
         return null;
       };
+      const groupForUnit = (index: number): LotGroupInput | null => hasExplicitLotGroups
+        ? groupForCarton(index)
+        : suppliedLotGroups.find((group) => group.destination === destinationForLocation(requestedUnitLocations?.[index] ?? "")) ?? null;
       if (hasExplicitLotGroups && requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
         for (let index = 0; index < cartonCount; index++) {
           const group = groupForCarton(index);
@@ -1362,6 +1379,41 @@ export async function commitWrrLine(
         : [];
       if (expiryLines.length > 0 && !validateExpiryAcknowledgement(params.expiryAcknowledgement, expiryLines, expiryNow)) {
         return { ok: false, errors: ["expiry_acknowledgement_required"] } satisfies CommitWrrLineResult;
+      }
+
+      const committedAllocations = isBatch
+        ? batchAllocations
+        : [{ locationId: targetLocationIds[0], qty: cartonCount }];
+      const storageAllocations = committedAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
+      const storageCbmByLocation = new Map<string, number>();
+      for (const allocation of storageAllocations) {
+        storageCbmByLocation.set(allocation.locationId, (storageCbmByLocation.get(allocation.locationId) ?? 0) + allocation.qty * Number(line.unitCbm ?? 0));
+      }
+      // Re-read effective capacity under a per-location lock. The selector's
+      // preview may be stale after another receipt or a capacity edit.
+      for (const [locationId, addedCbm] of [...storageCbmByLocation].sort(([a], [b]) => a.localeCompare(b))) {
+        if (!Number.isFinite(addedCbm) || addedCbm <= 0) {
+          return { ok: false, errors: ["receiving_reference_changed"] } satisfies CommitWrrLineResult;
+        }
+        await rlsTx.execute({ sql: "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", params: [locationId] });
+        await rlsTx.execute({ sql: "SELECT id FROM public.locations WHERE id=$1 FOR UPDATE", params: [locationId] });
+        const capacityRows = await rlsTx.execute({
+          sql: `SELECT l.is_active, l.max_cbm_capacity,
+                  coalesce(sum((b.qty_remaining::numeric / nullif(i.spq,0)) * i.volume_cbm),0) AS occupied_cbm
+                FROM public.locations l
+                LEFT JOIN public.lot_location_balances b ON b.location_id=l.id AND b.qty_remaining>0
+                LEFT JOIN public.lots lo ON lo.id=b.lot_id
+                LEFT JOIN public.items i ON i.id=lo.item_id
+                WHERE l.id=$1 GROUP BY l.id`,
+          params: [locationId],
+        }) as Array<{ is_active: boolean; max_cbm_capacity: string | null; occupied_cbm: string }>;
+        const capacity = capacityRows[0];
+        if (!capacity?.is_active || capacity.max_cbm_capacity === null) {
+          return { ok: false, errors: ["receiving_reference_changed"] } satisfies CommitWrrLineResult;
+        }
+        if (Number(capacity.occupied_cbm) + addedCbm > Number(capacity.max_cbm_capacity) + 0.0001) {
+          return { ok: false, errors: ["location_over_capacity"] } satisfies CommitWrrLineResult;
+        }
       }
 
       // Lot groups are inserted before the commit claim because their RLS
@@ -1433,11 +1485,6 @@ export async function commitWrrLine(
             },
           });
         }
-        const committedAllocations = isBatch
-          ? batchAllocations
-          : [{ locationId: targetLocationIds[0], qty: cartonCount }];
-        const storageAllocations = committedAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
-
         const lotIdByGroup = new Map<number, string>();
         for (let groupIndex = 0; groupIndex < suppliedLotGroups.length; groupIndex++) {
           const group = suppliedLotGroups[groupIndex];
@@ -1462,7 +1509,7 @@ export async function commitWrrLine(
         if (requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
           requestedUnitLocations.forEach((locationId, index) => {
             if (!locationId) return;
-            const group = groupForCarton(index);
+            const group = groupForUnit(index);
             if (!group) return;
             const groupIndex = suppliedLotGroups.indexOf(group);
             const key = `${groupIndex}:${locationId}`;
@@ -1470,9 +1517,17 @@ export async function commitWrrLine(
             groupLocationCounts.set(key, existing ? { ...existing, qty: existing.qty + 1 } : { groupIndex, locationId, qty: 1 });
           });
         } else {
-          const fallbackGroupIndex = suppliedLotGroups.findIndex((group) => group.destination !== "missing");
-          if (targetLocationIds[0] && fallbackGroupIndex >= 0) {
-            groupLocationCounts.set(`${fallbackGroupIndex}:${targetLocationIds[0]}`, { groupIndex: fallbackGroupIndex, locationId: targetLocationIds[0], qty: allocatedTotal });
+          for (const allocation of committedAllocations) {
+            const groupIndex = suppliedLotGroups.findIndex((group) => group.destination === destinationForLocation(allocation.locationId));
+            if (groupIndex >= 0) {
+              const key = `${groupIndex}:${allocation.locationId}`;
+              const existing = groupLocationCounts.get(key);
+              groupLocationCounts.set(key, {
+                groupIndex,
+                locationId: allocation.locationId,
+                qty: (existing?.qty ?? 0) + allocation.qty,
+              });
+            }
           }
         }
         const groupedLocationAllocations = [...groupLocationCounts.values()];
@@ -1503,12 +1558,12 @@ export async function commitWrrLine(
         const committedUnitPlacements = requestedUnitLocations && requestedUnitLocations.length === cartonCount
           ? requestedUnitLocations.flatMap((locationId, index) => {
               if (!locationId) return [];
-              const group = groupForCarton(index);
+              const group = groupForUnit(index);
               return group ? [{ locationId, groupIndex: suppliedLotGroups.indexOf(group), unitIndex: index + 1 }] : [];
             })
           : (isBatch
             ? committedAllocations.flatMap((allocation) =>
-                Array.from({ length: allocation.qty }, () => ({ locationId: allocation.locationId, groupIndex: suppliedLotGroups.findIndex((group) => group.destination !== "missing"), unitIndex: 0 })),
+                Array.from({ length: allocation.qty }, () => ({ locationId: allocation.locationId, groupIndex: suppliedLotGroups.findIndex((group) => group.destination === destinationForLocation(allocation.locationId)), unitIndex: 0 })),
               )
             : Array.from({ length: cartonCount }, (_, index) => ({ locationId: targetLocationIds[0], groupIndex: suppliedLotGroups.findIndex((group) => group.destination !== "missing"), unitIndex: index + 1 })));
         let nextImplicitUnitIndex = 1;

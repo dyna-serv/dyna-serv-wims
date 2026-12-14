@@ -88,6 +88,14 @@ Testing: Unit scan/commit tests; Playwright simulated scanner/real IndexedDB; re
 - [ ] Ensure duplicate/lost-response completion returns one result and never moves stock twice.
 - [ ] Implement explicit failure/reversal path; never edit/delete the original transaction.
 
+Safety status (2026-12-14): the generic status action is fail-closed for
+`in_progress → completed`; the floor screen no longer exposes a status-only
+completion control. Migration 0117 also blocks direct authenticated table updates
+from setting `completed`; disposable Postgres verifies the RLS rejection. The
+atomic scan, balance movement, capacity, ledger,
+idempotency, and reversal workflow above remains unimplemented and required
+before transfers can be completed in the application.
+
 ### 6. Implement transfer history and review
 
 Testing: Unit query/filter tests; real-Postgres RLS/query-plan integration; Playwright detail/history flows.

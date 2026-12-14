@@ -129,6 +129,8 @@ function getCommitErrorMessage(reason: string): string {
       return "This line has a conflicting receiving record. Refresh the page before retrying so the latest line state is loaded.";
     case "receiving_reference_changed":
       return "The item, lot, or location changed while this line was open. Refresh the page, reselect the lot groups and locations, then retry.";
+    case "location_over_capacity":
+      return "A selected Storage location no longer has enough capacity. Refresh the locations and choose another position before retrying.";
     case "not_found":
       return "This line could not be found.";
     case "commit_failed":

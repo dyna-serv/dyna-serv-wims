@@ -143,7 +143,7 @@ export async function getSpaceUtilizationForecast(
         JOIN items i ON i.id = l.item_id
         JOIN lot_inventory_totals lit ON lit.lot_id = l.id
         WHERE l.status = 'available'::lot_status), 0) AS current_cbm,
-      COALESCE((SELECT SUM(max_cbm_capacity) FROM locations WHERE zone = 'storage' AND is_active = TRUE), 0) AS total_capacity_cbm
+      COALESCE((SELECT SUM(max_cbm_capacity) FROM locations WHERE location_type = 'storage' AND is_active = TRUE), 0) AS total_capacity_cbm
   `);
 
   const currentCbm = toNumber(row?.current_cbm ?? 0);

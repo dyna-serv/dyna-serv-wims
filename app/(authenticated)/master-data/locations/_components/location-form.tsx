@@ -78,7 +78,8 @@ export function LocationForm({
   const [level, setLevel] = useState(location?.level ?? "");
   const [position, setPosition] = useState(location?.position ?? "");
   const [maxCbmCapacity, setMaxCbmCapacity] = useState(location?.maxCbmCapacity ?? "");
-  const isStorage = zone === "storage";
+  const [locationType, setLocationType] = useState(location?.locationType ?? "storage");
+  const isStorage = locationType === "storage";
   const positions = positionOptions(rack);
 
   const labelPreview = previewLabel(rack, level, position);
@@ -147,12 +148,6 @@ export function LocationForm({
             onChange={(event) => {
               const nextZone = event.target.value as "storage" | "rcv" | "hold";
               setZone(nextZone);
-              if (nextZone !== "storage") {
-                setRack("");
-                setLevel("");
-                setPosition("");
-                setMaxCbmCapacity("");
-              }
             }}
             className={inputClass("zone")}
             {...ariaProps("zone")}
@@ -176,7 +171,14 @@ export function LocationForm({
           <select
             id="locationType"
             name="locationType"
-            defaultValue={location?.locationType ?? "storage"}
+            value={locationType}
+            onChange={(event) => {
+              const nextType = event.target.value;
+              setLocationType(nextType);
+              if (nextType !== "storage") {
+                setRack(""); setLevel(""); setPosition(""); setMaxCbmCapacity("");
+              }
+            }}
             className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
           >
             {LOCATION_TYPES.map(({ value, label }) => (

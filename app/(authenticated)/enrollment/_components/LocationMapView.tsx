@@ -5,17 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ExternalLink, MapPinned, Search, X } from "@/components/ui/icons";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
+import { operationalMapCells, type SavedWarehouseLayout } from "@/lib/db/queries/warehouse-layout";
 import {
-  WAREHOUSE_MAP_CELLS,
-  WAREHOUSE_MAP_LAYOUT_VERSION,
-  WAREHOUSE_MAP_SOURCE,
-  WAREHOUSE_MAP_VIEWBOX,
-  WAREHOUSE_RACK_LAYOUT,
   rackLabelsForMap,
   totalPalletPositionCount,
+  warehouseMapViewBox,
 } from "@/lib/location-map/layout";
-import { getMapCellDisplayStatus, type LocationMapStatus } from "@/lib/location-map/status";
+import { getLocationCapacitySummary, getMapCellDisplayStatus, type LocationMapStatus } from "@/lib/location-map/status";
 import { toggleMapSelection } from "@/lib/location-map/selection";
+import { WarehouseRackEditor } from "./WarehouseRackEditor";
 
 const STATUS_META: Record<LocationMapStatus, { label: string; color: string; className: string }> = {
   available: { label: "Available", color: "#10B981", className: "bg-emerald-50 text-emerald-800 border-emerald-200" },
@@ -37,20 +35,27 @@ function formatNumber(value: number, maximumFractionDigits = 2): string {
   return value.toLocaleString(undefined, { maximumFractionDigits });
 }
 
-function statusForCell(row: LocationMapRow | undefined): { color: string; label: string } {
+function statusForCell(row: LocationMapRow | undefined, isDisabled = false): { color: string; label: string } {
+  if (!row || isDisabled) return { color: STATUS_META.unavailable.color, label: isDisabled ? "Disabled" : "No location assigned" };
   const status = getMapCellDisplayStatus(row?.status, row?.occupiedCbm);
   return { color: STATUS_META[status].color, label: STATUS_META[status].label };
 }
 
 export function LocationMapView({
   rows,
+  layout,
+  canManage = false,
   organizationOptions: suppliedOrganizationOptions = [],
   initialSelectedLabel,
+  initialSelectedLocationId,
   initialSearch,
 }: {
   rows: LocationMapRow[];
+  layout: SavedWarehouseLayout;
+  canManage?: boolean;
   organizationOptions?: string[];
   initialSelectedLabel?: string;
+  initialSelectedLocationId?: string;
   initialSearch?: string;
 }) {
   const router = useRouter();
@@ -59,11 +64,31 @@ export function LocationMapView({
   const [statusFilter, setStatusFilter] = useState("all");
   const [rackFilter, setRackFilter] = useState("all");
   const [organizationFilter, setOrganizationFilter] = useState("all");
-  const [selectedLabels, setSelectedLabels] = useState<string[]>(
-    initialSelectedLabel ? [initialSelectedLabel] : [],
+  const [mapView, setMapView] = useState<{ centerX: number; centerY: number; zoom: number } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>(
+    initialSelectedLocationId ? [initialSelectedLocationId]
+      : initialSelectedLabel ? rows.filter((row) => row.label === initialSelectedLabel).map((row) => row.id).slice(0, 1) : [],
   );
 
   const rowByLabel = useMemo(() => new Map(rows.map((row) => [row.label, row])), [rows]);
+  const rowById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
+  const rackByCode = useMemo(() => new Map(layout.racks.map((rack) => [rack.rack, rack])), [layout.racks]);
+  const mapBounds = [...layout.racks, ...(layout.areas ?? []).map((area) => ({ rack: area.code, levels: 1, positions: 1, x: area.x, y: area.y, width: area.width, height: area.height, verticalPositions: true }))];
+  const baseViewBox = warehouseMapViewBox(mapBounds).split(" ").map(Number);
+  const [baseX, baseY, baseWidth, baseHeight] = baseViewBox;
+  const currentView = mapView ?? { centerX: baseX + baseWidth / 2, centerY: baseY + baseHeight / 2, zoom: 1 };
+  const viewWidth = baseWidth / currentView.zoom;
+  const viewHeight = baseHeight / currentView.zoom;
+  const visibleViewBox = `${currentView.centerX - viewWidth / 2} ${currentView.centerY - viewHeight / 2} ${viewWidth} ${viewHeight}`;
+  const zoomMap = (factor: number) => setMapView((view) => {
+    const current = view ?? { centerX: baseX + baseWidth / 2, centerY: baseY + baseHeight / 2, zoom: 1 };
+    return { ...current, zoom: Math.min(4, Math.max(1, current.zoom * factor)) };
+  });
+  const panMap = (x: number, y: number) => setMapView((view) => {
+    const current = view ?? { centerX: baseX + baseWidth / 2, centerY: baseY + baseHeight / 2, zoom: 1 };
+    return { ...current, centerX: current.centerX + x * baseWidth / current.zoom, centerY: current.centerY + y * baseHeight / current.zoom };
+  });
+  const renderedCells = useMemo(() => operationalMapCells(layout), [layout]);
   const normalizedSearch = search.trim().toLowerCase();
   const organizationOptions = useMemo(
     () => Array.from(new Set(suppliedOrganizationOptions)).sort((a, b) => a.localeCompare(b)),
@@ -74,6 +99,9 @@ export function LocationMapView({
     const searchable = [
       row.label,
       row.zone,
+      row.mapRack,
+      row.mapLevel,
+      row.mapPosition,
       row.rack,
       row.level,
       row.position,
@@ -86,37 +114,44 @@ export function LocationMapView({
     return (
       (!normalizedSearch || searchable.includes(normalizedSearch)) &&
       (statusFilter === "all" || getMapCellDisplayStatus(row.status, row.occupiedCbm) === statusFilter) &&
-      (rackFilter === "all" || row.rack === rackFilter) &&
+      (rackFilter === "all" || (row.mapRack ?? row.rack) === rackFilter) &&
       (organizationFilter === "all" || row.organizationNames.includes(organizationFilter))
     );
   }), [normalizedSearch, organizationFilter, rackFilter, rows, statusFilter]);
 
-  const filteredByLabel = useMemo(
-    () => new Map(filteredRows.map((row) => [row.label, row])),
-    [filteredRows],
-  );
+  const filteredIds = useMemo(() => new Set(filteredRows.map((row) => row.id)), [filteredRows]);
 
   const selectedRows = useMemo(
-    () => selectedLabels
-      .map((label) => rowByLabel.get(label))
+    () => selectedIds
+      .map((id) => rowById.get(id))
       .filter((row): row is LocationMapRow => Boolean(row)),
-    [rowByLabel, selectedLabels],
+    [rowById, selectedIds],
   );
+  const selectedCells = useMemo(() => layout.cells.filter((cell) => cell.locationId && selectedIds.includes(cell.locationId)), [layout.cells, selectedIds]);
   const selectedRow = selectedRows.length === 1 ? selectedRows[0] : undefined;
+  const selectedCapacity = selectedRow
+    ? getLocationCapacitySummary(selectedRow.maxCbmCapacity, selectedRow.occupiedCbm)
+    : null;
+  const mobileRackCode = rackFilter !== "all"
+    ? rackFilter
+    : selectedRow?.mapRack ?? selectedRow?.rack ?? layout.racks[0]?.rack ?? "";
+  const mobileRackCells = renderedCells
+    .filter((cell) => cell.rack === mobileRackCode)
+    .filter((cell) => !cell.locationId || filteredIds.has(cell.locationId))
+    .sort((a, b) => Number(b.level.split("–")[0]) - Number(a.level.split("–")[0]) || Number(a.position) - Number(b.position));
   const mappedRows = filteredRows.filter((row) => row.isMapped);
-  const unmappedRows = filteredRows.filter((row) => (
-    !row.isMapped && (row.totalUnits > 0 || row.totalBoxes > 0 || row.occupiedCbm > 0)
-  ));
-  const rackLabels = rackLabelsForMap();
+  const unmappedRows = filteredRows.filter((row) => !row.isMapped);
+  const unmappedStockCount = unmappedRows.filter((row) => row.totalUnits > 0 || row.totalBoxes > 0 || row.occupiedCbm > 0).length;
+  const rackLabels = rackLabelsForMap(layout.racks);
   const visibleLayouts = rackFilter === "all"
-    ? WAREHOUSE_RACK_LAYOUT
-    : WAREHOUSE_RACK_LAYOUT.filter((layout) => layout.rack === rackFilter);
+    ? layout.racks
+    : layout.racks.filter((rack) => rack.rack === rackFilter);
   const visibleCells = rackFilter === "all"
-    ? WAREHOUSE_MAP_CELLS
-    : WAREHOUSE_MAP_CELLS.filter((cell) => cell.rack === rackFilter);
+    ? renderedCells
+    : renderedCells.filter((cell) => cell.rack === rackFilter);
   const palletPositionCount = totalPalletPositionCount(visibleLayouts);
   const palletPositionDescription = rackFilter === "all"
-    ? `${palletPositionCount.toLocaleString()} pallet positions across racks A–I`
+    ? `${palletPositionCount.toLocaleString()} mapped rack cells across ${visibleLayouts.length} racks`
     : `Rack ${rackFilter}: ${palletPositionCount.toLocaleString()} pallet positions (${visibleLayouts[0]?.levels ?? 0} levels × ${visibleLayouts[0]?.positions ?? 0} positions)`;
   const mapSummary = useMemo(() => filteredRows.reduce(
     (summary, row) => ({
@@ -138,25 +173,27 @@ export function LocationMapView({
     { pieces: 0, boxes: 0, cbm: 0, items: 0, lots: 0 },
   ), [selectedRows]);
 
-  function selectLocation(row: LocationMapRow | undefined, label: string, additive = false) {
-    const nextSelectedLabels = toggleMapSelection(selectedLabels, label, additive);
-    setSelectedLabels(nextSelectedLabels);
+  function selectLocation(row: LocationMapRow | undefined, additive = false) {
+    if (!row) return;
+    const nextSelectedIds = toggleMapSelection(selectedIds, row.id, additive);
+    setSelectedIds(nextSelectedIds);
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", "locations");
     params.set("view", "map");
-    const focusLabel = nextSelectedLabels.at(-1);
-    if (focusLabel) params.set("label", focusLabel);
-    else params.delete("label");
+    const focusId = nextSelectedIds.at(-1);
+    if (focusId) params.set("id", focusId);
+    else params.delete("id");
+    params.delete("label");
     router.replace(`/enrollment?${params.toString()}`, { scroll: false });
-    if (!row) return;
   }
 
   function clearSelection() {
-    setSelectedLabels([]);
+    setSelectedIds([]);
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", "locations");
     params.set("view", "map");
     params.delete("label");
+    params.delete("id");
     router.replace(`/enrollment?${params.toString()}`, { scroll: false });
   }
 
@@ -169,7 +206,7 @@ export function LocationMapView({
             <h2 className="font-heading text-headline-md font-semibold text-on-surface">Warehouse map</h2>
           </div>
           <p className="mt-1 font-body text-body-sm text-text-grey">
-            Live location occupancy mapped to the confirmed PDF RACK A-I arrangement. Each cell represents one pallet position; CBM capacity and stock status come from canonical locations.
+            Live location occupancy from the saved warehouse layout. CBM capacity and stock status come from canonical locations.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 font-label text-label">
@@ -229,41 +266,58 @@ export function LocationMapView({
           </span>
         ))}
         <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-label text-label text-slate-600">
-          {mappedRows.length} mapped rack locations{unmappedRows.length > 0 ? ` · ${unmappedRows.length} unmapped stock locations` : ""}
+          {mappedRows.length} mapped rack locations{unmappedRows.length > 0 ? ` · ${unmappedRows.length} unmapped locations (${unmappedStockCount} with stock)` : ""}
         </span>
         <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 font-label text-label text-blue-800" aria-label={palletPositionDescription}>
           {palletPositionDescription}
         </span>
+        {layout.merges.length > 0 && <span className="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 font-label text-label text-violet-900">{new Set(renderedCells.filter((cell) => cell.locationId && !cell.isDisabled).map((cell) => cell.locationId)).size} assigned operational locations · {layout.merges.length} merged locations</span>}
       </div>
       <p className="font-body text-xs text-text-grey">
-        Empty mapped cells are <span className="font-semibold text-emerald-800">Available</span>; cells containing stock are <span className="font-semibold text-blue-800">Occupied</span>. Records outside the reference layout remain in the unmapped list below.
+        Empty assigned cells are <span className="font-semibold text-emerald-800">Available</span>; cells containing stock are <span className="font-semibold text-blue-800">Occupied</span>. Unassigned or disabled cells are grey. Locations outside the layout appear below.
       </p>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 rounded-2xl bg-surface-white p-3 shadow-elevation-1 sm:p-5" aria-label="Interactive warehouse rack map">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <p className="font-label text-label uppercase tracking-wider text-text-grey">Layout {WAREHOUSE_MAP_LAYOUT_VERSION}</p>
+              <p className="font-label text-label uppercase tracking-wider text-text-grey">{layout.version === 0 ? "Reference layout — migration pending" : `Layout version ${layout.version}`}</p>
               <p className="font-body text-body-sm text-text-grey">Select a cell to inspect its live details.</p>
               <p className="mt-1 font-body text-xs font-semibold text-brand-navy">{palletPositionDescription} · 1 cell = 1 pallet position</p>
               <p className="mt-1 font-body text-xs text-text-grey">Tip: Hold Shift and click to compare cells.</p>
             </div>
-            <span className="hidden font-mono text-xs text-text-grey sm:inline">{WAREHOUSE_MAP_SOURCE}</span>
+            <div className="flex flex-wrap items-center gap-1" aria-label="Map navigation">
+              <button type="button" onClick={() => zoomMap(1.5)} aria-label="Zoom in" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 font-semibold text-on-surface">+</button>
+              <button type="button" onClick={() => zoomMap(1 / 1.5)} aria-label="Zoom out" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 font-semibold text-on-surface">−</button>
+              <button type="button" onClick={() => setMapView(null)} className="min-h-11 rounded-lg border border-outline-variant bg-white px-3 text-sm font-semibold text-on-surface">Fit</button>
+              <button type="button" onClick={() => panMap(-0.2, 0)} aria-label="Pan left" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">←</button>
+              <button type="button" onClick={() => panMap(0.2, 0)} aria-label="Pan right" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">→</button>
+              <button type="button" onClick={() => panMap(0, -0.2)} aria-label="Pan up" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">↑</button>
+              <button type="button" onClick={() => panMap(0, 0.2)} aria-label="Pan down" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">↓</button>
+            </div>
           </div>
           <div className="overflow-x-auto rounded-xl border border-outline-variant/70 bg-slate-50 p-2">
             <svg
-              viewBox={`0 0 ${WAREHOUSE_MAP_VIEWBOX.width} ${WAREHOUSE_MAP_VIEWBOX.height}`}
-              role="img"
-              aria-label="Warehouse rack layout for racks A through I"
+              viewBox={visibleViewBox}
+              role="group"
+              aria-label="Saved warehouse rack layout"
               className={`h-auto ${rackFilter === "all" ? "min-w-[1120px] w-full" : "min-w-[520px] w-full max-w-[760px]"}`}
             >
               <text x="24" y="34" className="fill-slate-700 text-[22px] font-bold">DSGC WAREHOUSE</text>
               <text x="24" y="58" className="fill-slate-500 text-[13px]">Rack positions · live WIMS status</text>
+              {(layout.areas ?? []).map((area) => (
+                <g key={area.id} aria-label={`${area.name}, ${area.areaType} area`}>
+                  <rect x={area.x} y={area.y} width={area.width} height={area.height} rx="8" fill="#E2E8F0" stroke="#475569" strokeDasharray="6 4" />
+                  <text x={area.x + area.width / 2} y={area.y + area.height / 2} textAnchor="middle" dominantBaseline="middle" className="fill-slate-700 text-[12px] font-semibold">{area.name}</text>
+                  <text x={area.x + area.width / 2} y={area.y + area.height / 2 + 16} textAnchor="middle" className="fill-slate-500 text-[9px]">{area.areaType.toUpperCase()}</text>
+                </g>
+              ))}
               {visibleCells.map((cell) => {
-                const row = filteredByLabel.get(cell.label) ?? rowByLabel.get(cell.label);
-                const { color, label } = statusForCell(row);
-                const selected = selectedLabels.includes(cell.label);
-                const isFilteredOut = Boolean(row && !filteredByLabel.has(cell.label));
+                const row = cell.locationId ? rowById.get(cell.locationId) : layout.version === 0 ? rowByLabel.get(cell.label) : undefined;
+                const { color, label } = statusForCell(row, cell.isDisabled);
+                const rack = rackByCode.get(cell.rack);
+                const selected = Boolean(row && selectedIds.includes(row.id));
+                const isFilteredOut = Boolean(row && !filteredIds.has(row.id));
                 return (
                   <g
                     key={cell.key}
@@ -271,15 +325,16 @@ export function LocationMapView({
                     tabIndex={0}
                     aria-pressed={selected}
                     aria-label={`${cell.label}: ${isFilteredOut ? "filtered out" : label}`}
-                    onClick={(event) => selectLocation(row, cell.label, event.shiftKey)}
+                    onClick={(event) => { if (row && !cell.isDisabled) selectLocation(row, event.shiftKey); }}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        selectLocation(row, cell.label, event.shiftKey);
+                        if (row && !cell.isDisabled) selectLocation(row, event.shiftKey);
                       }
                     }}
                     className="cursor-pointer outline-hidden"
                     opacity={isFilteredOut ? 0.18 : 1}
+                    transform={rack?.rotationDegrees ? `rotate(${rack.rotationDegrees} ${rack.x + rack.width / 2} ${rack.y + rack.height / 2})` : undefined}
                   >
                     <rect
                       x={cell.x}
@@ -299,7 +354,7 @@ export function LocationMapView({
                   </g>
                 );
               })}
-              {WAREHOUSE_RACK_LAYOUT
+              {layout.racks
                 .filter((layout) => rackFilter === "all" || layout.rack === rackFilter)
                 .map((layout) => {
                   const cellWidth = layout.width / (layout.verticalPositions ? layout.levels : layout.positions);
@@ -309,7 +364,7 @@ export function LocationMapView({
                     const rackTitleY = layout.y - 42;
                     const headerY = layout.y - 18;
                   return (
-                    <g key={`${layout.rack}-labels`} className="pointer-events-none">
+                    <g key={`${layout.rack}-labels`} className="pointer-events-none" transform={layout.rotationDegrees ? `rotate(${layout.rotationDegrees} ${layout.x + layout.width / 2} ${layout.y + layout.height / 2})` : undefined}>
                       <text
                         x={layout.x}
                         y={rackTitleY}
@@ -371,6 +426,51 @@ export function LocationMapView({
                 })}
             </svg>
           </div>
+          <section className="mt-4 rounded-xl border border-outline-variant bg-white p-3 lg:hidden" aria-label="Rack positions list">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="font-heading text-data-display font-semibold text-on-surface">Browse rack positions</h3>
+                <p className="mt-1 text-sm text-text-grey">Choose a rack, then select a location. This list works without map dragging or horizontal scrolling.</p>
+              </div>
+              <label className="w-full max-w-sm text-sm font-semibold text-on-surface">
+                Rack
+                <select
+                  value={mobileRackCode}
+                  onChange={(event) => setRackFilter(event.target.value)}
+                  className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy"
+                >
+                  {layout.racks.map((rack) => <option key={rack.rack} value={rack.rack}>{rack.name ?? `Rack ${rack.rack}`}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="mt-3 grid max-h-96 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" role="group" aria-label={`${mobileRackCode} rack cells`}>
+              {mobileRackCells.map((cell) => {
+                const row = cell.locationId ? rowById.get(cell.locationId) : layout.version === 0 ? rowByLabel.get(cell.label) : undefined;
+                const { label } = statusForCell(row, cell.isDisabled);
+                const selected = Boolean(row && selectedIds.includes(row.id));
+                const locationName = row?.label ?? cell.label;
+                return row && !cell.isDisabled ? (
+                  <button
+                    key={cell.key}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={(event) => selectLocation(row, event.shiftKey)}
+                    className={`min-h-14 rounded-lg border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand-navy ${selected ? "border-brand-navy bg-blue-50" : "border-outline-variant bg-white"}`}
+                  >
+                    <span className="block truncate font-semibold text-on-surface">{locationName}</span>
+                    <span className="mt-0.5 block text-sm text-text-grey">Level {cell.level} · Position {cell.position} · {label}</span>
+                  </button>
+                ) : (
+                  <div key={cell.key} aria-label={`${locationName}: ${label}`} className="min-h-14 rounded-lg border border-outline-variant bg-slate-50 px-3 py-2 text-sm text-text-grey">
+                    <span className="block truncate font-semibold text-on-surface">{locationName}</span>
+                    <span className="mt-0.5 block">Level {cell.level} · Position {cell.position} · {label}</span>
+                  </div>
+                );
+              })}
+              {mobileRackCells.length === 0 && <p className="col-span-full rounded-lg bg-slate-50 p-3 text-sm text-text-grey">No locations in this rack match the current filters.</p>}
+            </div>
+            {selectedIds.length > 1 && <p className="mt-2 text-sm text-text-grey">Use Shift+Enter or Shift+Space to compare another position with the keyboard.</p>}
+          </section>
         </section>
 
         <aside className="rounded-2xl bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-live="polite">
@@ -440,10 +540,13 @@ export function LocationMapView({
                 </span>
               </div>
               <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 font-body text-body-sm">
-                <div><dt className="text-text-grey">Rack / level / position</dt><dd className="mt-1 font-semibold text-on-surface">{selectedRow.rack} / {selectedRow.level} / {selectedRow.position}</dd></div>
+                <div><dt className="text-text-grey">Map rack / level / position</dt><dd className="mt-1 font-semibold text-on-surface">{selectedRow.mapRack ?? selectedRow.rack} / {selectedRow.mapLevel ?? selectedRow.level} / {selectedRow.mapPosition ?? selectedRow.position}</dd></div>
                 <div><dt className="text-text-grey">Location type</dt><dd className="mt-1 font-semibold text-on-surface">{LOCATION_TYPE_LABELS[selectedRow.locationType] ?? selectedRow.locationType}</dd></div>
                 <div><dt className="text-text-grey">Occupied CBM</dt><dd className="mt-1 font-semibold text-on-surface">{formatNumber(selectedRow.occupiedCbm, 4)} m³</dd></div>
-                <div><dt className="text-text-grey">Utilization</dt><dd className="mt-1 font-semibold text-on-surface">{selectedRow.utilizationPct === null ? "Capacity missing" : `${formatNumber(selectedRow.utilizationPct, 1)}%`}</dd></div>
+                <div><dt className="text-text-grey">Maximum CBM</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.capacityCbm === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.capacityCbm ?? 0, 4)} m³`}</dd></div>
+                <div><dt className="text-text-grey">Available CBM</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.availableCbm === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.availableCbm ?? 0, 4)} m³`}</dd></div>
+                <div><dt className="text-text-grey">Over capacity</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.excessCbm === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.excessCbm ?? 0, 4)} m³`}</dd></div>
+                <div><dt className="text-text-grey">Utilization</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.utilizationPct === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.utilizationPct ?? 0, 1)}%`}</dd></div>
                 <div><dt className="text-text-grey">Items / lots</dt><dd className="mt-1 font-semibold text-on-surface">{selectedRow.itemCount} / {selectedRow.lotCount}</dd></div>
                 <div><dt className="text-text-grey">Units</dt><dd className="mt-1 font-semibold text-on-surface">{formatNumber(selectedRow.totalUnits, 0)}</dd></div>
               </dl>
@@ -464,7 +567,7 @@ export function LocationMapView({
               </div>
               <div className="flex flex-wrap gap-2">
                 {selectedRows.map((row) => (
-                  <button key={row.id} type="button" onClick={() => row.label && selectLocation(row, row.label, true)} className="inline-flex items-center gap-1 rounded-lg border border-brand-navy/20 bg-blue-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-brand-navy hover:bg-blue-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy/30">
+                  <button key={row.id} type="button" onClick={() => selectLocation(row, true)} className="inline-flex items-center gap-1 rounded-lg border border-brand-navy/20 bg-blue-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-brand-navy hover:bg-blue-100 focus:outline-hidden focus:ring-2 focus:ring-brand-navy/30">
                     {row.label ?? row.zone.toUpperCase()}<X size={12} aria-hidden="true" />
                   </button>
                 ))}
@@ -480,13 +583,16 @@ export function LocationMapView({
         </aside>
       </div>
 
+      {canManage && layout.editingReady && <WarehouseRackEditor layout={layout} rows={rows} selectedCells={selectedCells} selectedLocation={selectedRow} />}
+      {canManage && layout.version > 0 && !layout.editingReady && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Layout editing is unavailable while the database update is incomplete. The saved map remains available for review.</p>}
+
       {unmappedRows.length > 0 && (
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4" aria-label="Unmapped locations">
-          <h3 className="font-heading text-data-display font-semibold text-amber-950">Stock outside the rack map</h3>
-          <p className="mt-1 font-body text-body-sm text-amber-900">These locations contain stock but are not part of the confirmed Rack A–I layout. Review them in Table View before assigning a rack location.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {unmappedRows.slice(0, 20).map((row) => (
-              <button key={row.id} type="button" onClick={(event) => row.label && selectLocation(row, row.label, event.shiftKey)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 font-mono text-xs font-semibold text-amber-950 hover:bg-amber-100 focus:outline-hidden focus:ring-2 focus:ring-amber-400">
+          <h3 className="font-heading text-data-display font-semibold text-amber-950">Locations outside the rack map</h3>
+          <p className="mt-1 font-body text-body-sm text-amber-900">These locations are outside the saved rack layout. {unmappedStockCount} contain stock. Review them in Table View before changing their configuration.</p>
+          <div className="mt-3 flex max-h-64 flex-wrap content-start gap-2 overflow-y-auto rounded-lg border border-amber-200 bg-white/60 p-2" aria-label="All unmapped locations">
+            {unmappedRows.map((row) => (
+              <button key={row.id} type="button" onClick={(event) => selectLocation(row, event.shiftKey)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 font-mono text-xs font-semibold text-amber-950 hover:bg-amber-100 focus:outline-hidden focus:ring-2 focus:ring-amber-400">
                 {row.label ?? row.zone.toUpperCase()}
               </button>
             ))}

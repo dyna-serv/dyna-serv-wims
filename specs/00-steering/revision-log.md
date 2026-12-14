@@ -1,5 +1,39 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## Dynamic warehouse locations approval and implementation draft (2026-12-13)
+
+The Product Owner confirmed both required sign-offs for spec 28's requirements,
+design, and tasks package. Spec 28 supersedes spec 25's fixed, read-only PDF
+map for future work. The existing layout remains the rollout fallback until
+the additive database migrations are separately rehearsed and approved for
+production. Existing location IDs, inventory, and unmatched location rows are
+preserved. The current implementation draft adds versioned rack geometry,
+manual links from unmapped locations to cells, and guarded merge/split SQL.
+The 0100–0104 migrations passed a disposable PostgreSQL 16 rehearsal with
+stable legacy IDs/balances, 472 seeded cells, location linking, two selective
+merges, occupancy and pending-transfer/WRR rejection, split/history, capacity
+calculate/override/restore, direct-write guards, auditing, and a competing
+versioned save. The non-integration suite passed 3,620 tests and the app build
+passed. It is not signed off as deployed or complete: production-copy parity,
+rack/level defaults, non-rack areas, full editor interaction and downstream
+consumer verification remain open in spec 28's tasks. No production migration
+was authorized by the two document sign-offs.
+The Product Owner later chose to retain all 367 unmatched locations in an
+Unmapped list for individual staff placement, including the 32 with stock.
+The map now exposes the full list, and rack geometry drafts support Undo/Redo
+before save. This decision does not authorize automatic reassignment.
+The follow-up workflow pass made `location_type` authoritative for rack-zone
+receiving, pallet occupancy, and the spatial capacity forecast. Migrations
+0105–0107 relax the legacy zone constraint without rewriting existing zones
+and update the pallet/receiving guards. Disposable PostgreSQL verified rack-zone
+occupancy and capacity rechecks; the receiving-loop integration suite passed
+202 cases after two missing-`spq_snapshot` fixture values were corrected.
+The legacy receipt commit rereads capacity before its claim and preserves
+split Storage/Inspection balances; all 15 of its real-Postgres cases pass,
+including a two-receipt capacity race. WRR `unit_cbm` is per carton in both
+receiving paths.
+Production remains untouched.
+
 ## Track A inventory-plan reconciliation (2026-12-12)
 
 The older Milestone 2/Track A planning notes were stale: the Pick Lists index

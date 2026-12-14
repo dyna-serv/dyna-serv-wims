@@ -124,7 +124,7 @@ describe("planSplit (R-SP-11)", () => {
 
 describe("palletCbm / fitsCapacity (R-PP-7)", () => {
   it("is cartons x SPQ x unit CBM", () => {
-    expect(palletCbm(4, 10, 0.02)).toBeCloseTo(0.8, 10);
+    expect(palletCbm(4, 10, 0.02)).toBeCloseTo(0.08, 10);
     expect(palletCbm(1, 1, 1)).toBe(1);
   });
   it("treats a null capacity as unlimited", () => expect(fitsCapacity(1e9, null)).toBe(true));

@@ -36,6 +36,7 @@ function fixture(policy: "block_release" | "allow_with_acknowledgement", generat
         {id:"recipient-1",isActive:true,role:"end_customer",relationship:null,relationshipIsActive:true},
       ]);
       if(name==="pick_lists") return chain(generation?[]:[{id:"pick-1",status:"picked",flowType:"vmi",customerPartyId:"owner-1"}]);
+      if(name==="locations") return chain([{isActive:true,locationType:"storage"}]);
       if(name==="pick_list_items") return chain([line]);
       if(name==="lot_location_balances") return chain(generation?[stock]:[{id:"balance-1",qtyRemaining:24,qtyCommitted:12}]);
       if(name==="inventory_commitments") return chain([{id:"commit-1",status:"active",expiresAt:new Date("2026-11-05T04:00:00Z")}]);

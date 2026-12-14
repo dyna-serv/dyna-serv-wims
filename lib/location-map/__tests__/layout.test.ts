@@ -4,6 +4,7 @@ import {
   canonicalLocationLabel,
   rackPalletPositionCount,
   totalPalletPositionCount,
+  warehouseMapViewBox,
   WAREHOUSE_MAP_CELLS,
   WAREHOUSE_RACK_LAYOUT,
 } from "@/lib/location-map/layout";
@@ -114,6 +115,11 @@ describe("warehouse map layout", () => {
     }]);
 
     expect(cells.map((cell) => cell.label)).toEqual(["G1-04", "G1-03", "G1-02", "G1-01"]);
+  });
+
+  it("expands the viewport when a rack is turned or moved outside the reference bounds", () => {
+    expect(warehouseMapViewBox([{ rack: "J", levels: 2, positions: 2, x: 1300, y: 0, width: 300, height: 100, rotationDegrees: 90 }]))
+      .toBe("0 -160 1560 980");
   });
 });
 

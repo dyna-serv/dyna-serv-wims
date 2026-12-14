@@ -123,7 +123,9 @@ export async function createTransfer(
   const data = validation.data;
   const userId = perm.context.userId;
 
-  const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
+  let rlsResult: Awaited<ReturnType<typeof withRlsTransaction<{ ok: true; transferId: string }>>>;
+  try {
+    rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
 
     // 3. INSERT into transfer_requests
@@ -155,7 +157,23 @@ export async function createTransfer(
 
     // 4. Return result
     return { ok: true, transferId: (inserted as { id: string }).id } as const;
-  });
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "";
+    if (detail.includes("active source location")) {
+      return { ok: false, errors: ["The source location is no longer active. Choose another source and retry."] };
+    }
+    if (detail.includes("active destination location")) {
+      return { ok: false, errors: ["The destination location is no longer active. Choose another destination and retry."] };
+    }
+    if (detail.includes("storage source location")) {
+      return { ok: false, errors: ["The source must be an active storage location. Choose another source and retry."] };
+    }
+    if (detail.includes("storage destination location")) {
+      return { ok: false, errors: ["The destination must be an active storage location. Choose another destination and retry."] };
+    }
+    throw error;
+  }
 
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
@@ -184,6 +202,13 @@ export async function updateTransferStatus(
     return { ok: false, reason: "forbidden" };
   }
 
+  // Completion is an inventory command, not a status edit. Until the
+  // scan-verified atomic movement command exists, fail closed here so this
+  // generic status action cannot report a movement that never occurred.
+  if (newStatus === "completed") {
+    return { ok: false, reason: "completion_requires_scan_commit" };
+  }
+
   const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
 
@@ -195,7 +220,7 @@ export async function updateTransferStatus(
 
     const transitions: Record<string, string[]> = {
       staged: ["in_progress", "cancelled"],
-      in_progress: ["completed", "cancelled"],
+      in_progress: ["cancelled"],
       completed: [],
       cancelled: [],
     };

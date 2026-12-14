@@ -353,6 +353,8 @@ export default async function DispatchConfirmationPage({
                     ? "Pick list not found. Contact a supervisor."
                     : errorReason === "commitment_expired"
                       ? "Pick list no longer active — return to queue."
+                      : errorReason === "location_unavailable"
+                        ? "A pick location is no longer active storage. No stock was dispatched. Refresh the pick list and ask a supervisor to review it."
                       : errorReason === "invalid_transition"
                         ? "This pick list or reservation is no longer dispatchable. Refresh the page and review the current status."
                         : errorReason === "shortage_after_selection"
@@ -367,7 +369,7 @@ export default async function DispatchConfirmationPage({
                           ? "Dispatch is restricted to the configured warehouse network. Connect to approved warehouse Wi-Fi and try again; no stock was moved."
                           : errorReason === "line_complete"
                           ? "This item has already reached its required box count. Continue with the next line."
-                          : `Error: ${errorReason}. Contact a supervisor if this persists.`}
+                          : "We could not confirm dispatch. Refresh the pick list and ask a supervisor for help if this continues."}
               </p>
             </div>
           </div>

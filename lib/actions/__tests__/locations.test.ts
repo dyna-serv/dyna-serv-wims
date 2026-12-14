@@ -421,6 +421,7 @@ describe("updateLocation — stale-edit conflict (design.md §6a Edit/deactivate
     const dbRow = {
       id: "loc-1",
       label: "A1-01",
+      zone: "storage",
       created_at: new Date("2024-06-01T12:00:00.000Z"),
     };
     const db = {
@@ -450,6 +451,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
     const currentRow = {
       id: "loc-1",
       label: "A1-01",
+      zone: "storage",
       rack: "A",
       level: "1",
       position: "01",
@@ -485,6 +487,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
     const currentRow = {
       id: "loc-1",
       label: "A1-01",
+      zone: "storage",
       rack: "A",
       level: "1",
       position: "01",

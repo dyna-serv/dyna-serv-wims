@@ -19,22 +19,14 @@ export const locations = pgTable("locations", {
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
-  zoneAllowed: check("locations_zone_allowed", sql`${table.zone} in ('storage', 'rcv', 'hold')`),
+  zoneAllowed: check("locations_zone_allowed", sql`btrim(${table.zone}) <> ''`),
   conditionalFields: check(
     "locations_zone_fields_valid",
     sql`(
-      (${table.zone} = 'storage'
-        and ${table.label} is not null
-        and btrim(${table.label}) <> ''
-        and ${table.maxCbmCapacity} is not null
-        and ${table.maxCbmCapacity} > 0)
-      or
-      (${table.zone} in ('rcv', 'hold')
-        and ${table.rack} is null
-        and ${table.level} is null
-        and ${table.position} is null
-        and ${table.label} is null
-        and ${table.maxCbmCapacity} is null)
+      (${table.label} is null or btrim(${table.label}) <> '')
+      and (${table.maxCbmCapacity} is null or ${table.maxCbmCapacity} > 0)
+      and (${table.locationType} <> 'storage'
+        or (${table.label} is not null and ${table.maxCbmCapacity} is not null))
     )`,
   ),
   labelLowerUnique: uniqueIndex("locations_label_lower_unique").on(sql`lower(${table.label})`),

@@ -2,13 +2,16 @@ export const WAREHOUSE_MAP_LAYOUT_VERSION = "v8-pdf-footprint-floor-up-positions
 export const WAREHOUSE_MAP_SOURCE = "DSGC PALLET POSITION.pdf / confirmed RACK A-I footprint";
 
 export type RackLayout = {
+  id?: string;
   rack: string;
+  name?: string;
   levels: number;
   positions: number;
   x: number;
   y: number;
   width: number;
   height: number;
+  rotationDegrees?: number;
   /**
    * Reverse the position sequence for horizontal layouts. Vertical rack
    * layouts always use the warehouse convention: position 1 at the bottom
@@ -17,6 +20,10 @@ export type RackLayout = {
   reversePositions?: boolean;
   /** Display the physical position run vertically while keeping labels canonical. */
   verticalPositions?: boolean;
+  defaultLengthCm?: number | null;
+  defaultWidthCm?: number | null;
+  defaultHeightCm?: number | null;
+  defaultMaxCbm?: number | null;
 };
 
 export type WarehouseMapCell = {
@@ -73,6 +80,26 @@ export const WAREHOUSE_RACK_LIMITS = {
 } as const;
 
 export const WAREHOUSE_MAP_VIEWBOX = { width: 1240, height: 820 } as const;
+
+/** Bound rotated rack footprints so a saved layout cannot be clipped by SVG. */
+export function warehouseMapViewBox(layouts: readonly RackLayout[]): string {
+  let minX = 0;
+  let minY = 0;
+  let maxX: number = WAREHOUSE_MAP_VIEWBOX.width;
+  let maxY: number = WAREHOUSE_MAP_VIEWBOX.height;
+  for (const rack of layouts) {
+    const turned = rack.rotationDegrees === 90 || rack.rotationDegrees === 270;
+    const halfWidth = (turned ? rack.height : rack.width) / 2;
+    const halfHeight = (turned ? rack.width : rack.height) / 2;
+    const centerX = rack.x + rack.width / 2;
+    const centerY = rack.y + rack.height / 2;
+    minX = Math.min(minX, centerX - halfWidth - 60);
+    minY = Math.min(minY, centerY - halfHeight - 60);
+    maxX = Math.max(maxX, centerX + halfWidth + 60);
+    maxY = Math.max(maxY, centerY + halfHeight + 60);
+  }
+  return `${minX} ${minY} ${maxX - minX} ${maxY - minY}`;
+}
 
 /**
  * The map is a pallet-position view: one rendered cell represents one pallet

@@ -52,6 +52,9 @@ export type LocationDetail = {
 };
 
 export type LocationMapRow = LocationListRow & {
+  mapRack?: string;
+  mapLevel?: string;
+  mapPosition?: string;
   occupiedCbm: number;
   utilizationPct: number | null;
   status: ReturnType<typeof getLocationMapStatus>;
@@ -143,8 +146,8 @@ export async function listLocations(
  *
  * Callers must gate by locations.read before invoking.
  */
-export async function listLocationMapRows(db: DbLike): Promise<LocationMapRow[]> {
-  const mappedLabels = new Set(WAREHOUSE_MAP_CELLS.map((cell) => cell.label));
+export async function listLocationMapRows(db: DbLike, mappedLocationIds?: ReadonlySet<string>): Promise<LocationMapRow[]> {
+  const mappedLabels = mappedLocationIds ? null : new Set(WAREHOUSE_MAP_CELLS.map((cell) => cell.label));
   const occupiedCbmExpr = sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining}::numeric / nullif(${items.spq}, 0)) * coalesce(${items.volumeCbm}, 0) else 0 end), 0)`;
   const totalUnitsExpr = sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then ${lotLocationBalances.qtyRemaining} else 0 end), 0)`;
   const totalBoxesExpr = sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining}::numeric / nullif(${items.spq}, 0)) else 0 end), 0)`;
@@ -222,7 +225,7 @@ export async function listLocationMapRows(db: DbLike): Promise<LocationMapRow[]>
   }>).map((row) => {
     const maxCbmCapacity = Number(row.maxCbmCapacity ?? 0);
     const occupiedCbm = Number(row.occupiedCbm ?? 0);
-    const isMapped = row.label !== null && mappedLabels.has(row.label);
+    const isMapped = mappedLocationIds ? mappedLocationIds.has(row.id) : row.label !== null && mappedLabels!.has(row.label);
 
     return {
       id: row.id,

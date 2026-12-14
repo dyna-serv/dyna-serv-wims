@@ -731,8 +731,9 @@ type Occupant = { palletId: string; kind: "pallet" | "staged"; wrrNumber?: strin
  * `exceptScanId` skips one scan (re-placing the same pallet).
  */
 async function findOccupant(db: DbLike, location: Row, opts: { exceptScanId?: string; ignoreLineId?: string } = {}): Promise<Occupant | null> {
-  // Only storage-zone positions are one-pallet (0080). rcv/hold may hold many.
-  if (location.zone !== "storage") return null;
+  // Rack zone values are physical tags (A, FS, J, etc.); location_type is
+  // authoritative for storage occupancy and the one-pallet rule.
+  if (location.locationType !== "storage") return null;
   const active: Row[] = await db.select({ palletId: pallets.palletId }).from(pallets).where(and(eq(pallets.locationId, location.id), eq(pallets.status, "active"))).limit(1);
   if (active[0]) return { palletId: active[0].palletId, kind: "pallet" };
   const staged: Row[] = await db
@@ -933,20 +934,21 @@ export async function confirmReceivingLinePlacement(
     }
     // Serialise with concurrent placements: lock every one-pallet position in a
     // stable order (no deadlocks), then check occupancy and other lines' claims.
-    const storageIds = [...locById.values()].filter((l) => l.zone === "storage").map((l) => l.id as string).sort();
+    const storageIds = [...locById.values()].filter((l) => l.locationType === "storage").map((l) => l.id as string).sort();
     for (const id of storageIds) await lockPosition(tx, id);
     for (const s of received) {
       const loc = locById.get(s.locationId)!;
       const dest = destOf.get(s.lotGroupId);
       if (!loc.isActive) return fail("position_inactive");
       if (!(dest === "storage" ? loc.locationType === "storage" : loc.locationType === "inspection")) return fail("position_wrong_type");
-      if (loc.zone === "storage") {
+      if (loc.locationType === "storage") {
         const holder = await findOccupant(db, loc, { ignoreLineId: ctx.line.id });
         if (holder?.kind === "pallet") return fail("position_occupied");
         if (holder?.kind === "staged") {
           return fail("position_claimed", { conflict: { wrrNumber: holder.wrrNumber ?? "" }, detail: holder.wrrNumber ? `It is held for ${holder.wrrNumber}.` : undefined });
         }
         if (received.filter((r) => r.locationId === loc.id).length > 1) return fail("position_occupied");
+        if (!fitsCapacity(palletCbm(s.cartonCount, spq, ctx.line.unitCbm), loc.maxCbmCapacity == null ? null : Number(loc.maxCbmCapacity))) return fail("over_capacity");
       }
     }
 

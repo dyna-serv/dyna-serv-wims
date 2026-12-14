@@ -25,6 +25,7 @@ import { db } from "@/lib/db/client";
 import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
 import { listItems } from "@/lib/db/queries/items";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
+import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { LocationMapView } from "./_components/LocationMapView";
 import {
@@ -52,6 +53,7 @@ interface PageProps {
     page?: string;
     view?: string;
     label?: string;
+    id?: string;
   }>;
 }
 
@@ -62,6 +64,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
     page: pageParam,
     view: viewParam,
     label: selectedLabel,
+    id: selectedLocationId,
   } = await searchParams;
 
   const activeTab: TabKey =
@@ -162,6 +165,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
           search={search}
           view={viewParam}
           selectedLabel={selectedLabel}
+          selectedLocationId={selectedLocationId}
         />
       )}
     </div>
@@ -238,11 +242,13 @@ async function LocationsTab({
   search,
   view,
   selectedLabel,
+  selectedLocationId,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
   view?: string;
   selectedLabel?: string;
+  selectedLocationId?: string;
 }) {
   const [canManage, locReadResult] = await Promise.all([
     requirePermission(resolver, "locations.manage").then(
@@ -264,20 +270,25 @@ async function LocationsTab({
   const isMapView = view === "map";
 
   if (isMapView) {
-    const [mapRows, organizationNames] = await Promise.all([
-      listLocationMapRows(db),
+    const savedLayout = await getSavedWarehouseLayout(db);
+    const [rawMapRows, organizationNames] = await Promise.all([
+      listLocationMapRows(db, savedLayout.version === 0 ? undefined : new Set(savedLayout.cells.map((cell) => cell.locationId).filter((id): id is string => Boolean(id)))),
       requirePermission(resolver, "parties.read").then((result) =>
         result.kind === "authorized" ? listPartyOrganizationNames(db) : [],
       ),
     ]);
+    const mapRows = withWarehouseMapCoordinates(rawMapRows, savedLayout);
     return (
       <div className="mt-4">
-        <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} />
+        <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} selectedLocationId={selectedLocationId} />
         <div className="mt-4">
           <LocationMapView
             rows={mapRows}
+            layout={savedLayout}
+            canManage={canManage}
             organizationOptions={organizationNames}
             initialSelectedLabel={selectedLabel}
+            initialSelectedLocationId={selectedLocationId}
             initialSearch={search}
           />
         </div>
@@ -287,12 +298,14 @@ async function LocationsTab({
 
   // Table View includes every canonical location, including RCV/Hold tracking
   // rows that intentionally have no rack-map cell.
-  const mapRows = await listLocationMapRows(db);
+  const savedLayout = await getSavedWarehouseLayout(db);
+  const rawMapRows = await listLocationMapRows(db, savedLayout.version === 0 ? undefined : new Set(savedLayout.cells.map((cell) => cell.locationId).filter((id): id is string => Boolean(id))));
+  const mapRows = withWarehouseMapCoordinates(rawMapRows, savedLayout);
   const rows = mapRows.filter((row) => matchesLocationSearch(row, search));
 
   return (
     <div className="mt-4">
-      <LocationViewSwitcher view="table" search={search} />
+      <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} />
       <div className="mt-4">
       <LocationsEnrollmentTable data={rows} canManage={canManage} />
       </div>
@@ -307,6 +320,9 @@ function matchesLocationSearch(row: LocationMapRow, search?: string): boolean {
   return [
     row.label,
     row.zone,
+    row.mapRack,
+    row.mapLevel,
+    row.mapPosition,
     row.rack,
     row.level,
     row.position,
@@ -321,15 +337,18 @@ function LocationViewSwitcher({
   view,
   search,
   selectedLabel,
+  selectedLocationId,
 }: {
   view: "table" | "map";
   search?: string;
   selectedLabel?: string;
+  selectedLocationId?: string;
 }) {
   function href(nextView: "table" | "map") {
     const params = new URLSearchParams({ tab: "locations", view: nextView });
     if (search) params.set("search", search);
-    if (nextView === "map" && selectedLabel) params.set("label", selectedLabel);
+    if (selectedLocationId) params.set("id", selectedLocationId);
+    else if (nextView === "map" && selectedLabel) params.set("label", selectedLabel);
     return `/enrollment?${params.toString()}`;
   }
 

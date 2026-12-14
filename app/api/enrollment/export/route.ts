@@ -4,6 +4,8 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties, partyRoles, partyRbeClassifications, items, locations } from "@/lib/db/schema";
 import { asc } from "drizzle-orm";
+import { listLocationMapRows } from "@/lib/db/queries/locations";
+import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 
 function csvCell(value: unknown): string {
   const text = value instanceof Date ? value.toISOString() : String(value ?? "");
@@ -27,7 +29,29 @@ export async function GET(request: Request) {
   if (tab === "items") {
     rows = (await db.select().from(items).orderBy(asc(items.code))) as Array<Record<string, unknown>>;
   } else if (tab === "locations") {
-    rows = (await db.select().from(locations).orderBy(asc(locations.label))) as Array<Record<string, unknown>>;
+    const [locationRows, layout] = await Promise.all([
+      db.select().from(locations).orderBy(asc(locations.label)),
+      getSavedWarehouseLayout(db),
+    ]);
+    const mappedLocationIds = layout.version === 0
+      ? undefined
+      : new Set(layout.cells.map((cell) => cell.locationId).filter((id): id is string => Boolean(id)));
+    const mapRows = await listLocationMapRows(db, mappedLocationIds);
+    const mappedRows = withWarehouseMapCoordinates(mapRows, layout);
+    const mapDetailsById = new Map(mappedRows.map((row) => [row.id, row]));
+    rows = locationRows.map((row) => {
+      const mapRow = mapDetailsById.get(row.id);
+      return {
+        ...row,
+        map_rack: mapRow?.mapRack ?? "",
+        map_level: mapRow?.mapLevel ?? "",
+        map_position: mapRow?.mapPosition ?? "",
+        is_mapped: mapRow?.isMapped ?? false,
+        occupied_cbm: mapRow?.occupiedCbm ?? 0,
+        utilization_pct: mapRow?.utilizationPct ?? "",
+        layout_status: mapRow?.status ?? "unavailable",
+      };
+    }) as Array<Record<string, unknown>>;
   } else {
     const partyRows = await db.select().from(parties).orderBy(asc(parties.code));
     const roleRows = await db.select({ partyId: partyRoles.partyId, role: partyRoles.role }).from(partyRoles);

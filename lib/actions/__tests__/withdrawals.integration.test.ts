@@ -66,7 +66,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     $$`);
     await sql.unsafe("CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$");
     await sql.unsafe("CREATE TABLE auth.users (id uuid PRIMARY KEY)");
-    await sql.unsafe("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated; END IF; END $$");
+    await sql.unsafe("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role; END IF; END $$");
     // Minimal Supabase Storage schema stub — 0030_cipl_documents_storage.sql
     // (already present in supabase/migrations/ before this task started;
     // unrelated to commitment expiry) inserts into storage.buckets and adds
@@ -90,6 +90,13 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
       bucket_id text REFERENCES storage.buckets(id),
       name text
     )`);
+    await sql.unsafe(`CREATE OR REPLACE FUNCTION storage.foldername(name text)
+      RETURNS text[] LANGUAGE sql IMMUTABLE STRICT AS $$
+        SELECT CASE WHEN array_length(parts, 1) > 1
+          THEN parts[1:array_length(parts, 1) - 1]
+          ELSE ARRAY[]::text[] END
+        FROM (SELECT string_to_array(name, '/') AS parts) path_parts
+      $$`);
 
     for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
       await sql.unsafe(readFileSync(path.join(migrationsDir, file), "utf8"));
@@ -108,7 +115,7 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
   beforeEach(async () => {
     await truncateForTests(sql, `inventory_transactions, inventory_commitment_lines,
       inventory_commitments, pick_list_items, pick_lists, lot_location_balances, lots,
-      wrr_items, wrr_documents, items, locations, parties`);
+      transfer_requests, wrr_items, wrr_documents, items, locations, parties`);
     const [party] = await sql`INSERT INTO parties (code, name) VALUES ('CUST-01', 'Customer One') RETURNING id`;
     partyId = party.id as string;
     await sql`INSERT INTO party_roles (party_id, role) VALUES (${partyId}, 'customer')`;
@@ -131,8 +138,8 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
       VALUES ('WRR-OUTBOUND-01', ${partyId}, 'trading', 'confirmed', ${userId}) RETURNING id`;
     const [wrrItem] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, scanned_qty, unit_cbm, uom, disposition)
       VALUES (${wrr.id}, ${itemId}, 'LOT-01', 20, 20, 0.1, 'piece', 'store') RETURNING id`;
-    const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status)
-      VALUES ('LOT-01', ${wrrItem.id}, ${itemId}, 'trading', 'available') RETURNING id`;
+    const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot)
+      VALUES ('LOT-01', ${wrrItem.id}, ${itemId}, 'trading', 'available', 1) RETURNING id`;
     lotId = lot.id as string;
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotId}, ${locationId}, 20, 20, 0)`;
@@ -173,6 +180,66 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     expect(retry).toEqual({ ok: false, errors: ["already_dispatched"] });
   });
 
+  it("RLS rejects status-only transfer completion", async () => {
+    const { asUser } = await import("@/lib/db/__tests__/helpers/real-postgres");
+    const [transfer] = await sql`
+      INSERT INTO transfer_requests
+        (from_location_id, to_location_id, flow_type, status, requested_by)
+      VALUES (${locationId}, ${locationId}, 'trading', 'in_progress', ${userId})
+      RETURNING id`;
+
+    await expect(asUser(sql, userId, async (tx) => {
+      await tx`UPDATE transfer_requests SET status = 'completed' WHERE id = ${transfer.id}`;
+    })).rejects.toThrow(/row-level security/i);
+
+    const [unchanged] = await sql`SELECT status FROM transfer_requests WHERE id = ${transfer.id}`;
+    expect(unchanged.status).toBe("in_progress");
+  });
+
+  it("does not reserve stock held at an active non-storage location", async () => {
+    const { commitWithdrawal } = await import("../withdrawals");
+    const { listStockView } = await import("@/lib/db/queries/inventory");
+    const { withRlsTransaction } = await import("@/lib/db/rls-transaction");
+    const [inspection] = await sql`INSERT INTO locations (zone, label, location_type, is_active)
+      VALUES ('FS', 'INSPECTION-01', 'inspection', true) RETURNING id`;
+    const [inspectionWrr] = await sql`INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id)
+      VALUES ('WRR-OUTBOUND-INSPECTION', ${partyId}, 'trading', 'confirmed', ${userId}) RETURNING id`;
+    const [inspectionWrrItem] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, scanned_qty, unit_cbm, uom, disposition)
+      VALUES (${inspectionWrr.id}, ${itemId}, 'LOT-INSPECTION', 10, 10, 0.1, 'piece', 'store') RETURNING id`;
+    const [inspectionLot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot)
+      VALUES ('LOT-INSPECTION', ${inspectionWrrItem.id}, ${itemId}, 'trading', 'available', 1) RETURNING id`;
+    await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
+      VALUES (${inspectionLot.id}, ${inspection.id}, 10, 10, 0)`;
+    await seedCartons(sql, {
+      lotId: inspectionLot.id as string,
+      locationId: inspection.id as string,
+      wrrItemId: inspectionWrrItem.id as string,
+      count: 10,
+      prefix: "CTN-INSPECTION",
+    });
+
+    const viewResult = await withRlsTransaction(await rlsDeps(), (tx) =>
+      listStockView(tx.db as Parameters<typeof listStockView>[0]),
+    );
+    expect(viewResult.kind).toBe("ok");
+    if (viewResult.kind === "ok") {
+      expect(viewResult.value.some((row) => row.locationId === inspection.id)).toBe(false);
+    }
+
+    const result = await commitWithdrawal(resolver, {
+      partyId,
+      flowType: "trading",
+      lines: [{ itemId, lotId: "client-cannot-select", locationId: "client-cannot-select", qty: 25, itemCodeIsProvisional: false }],
+    }, await rlsDeps());
+
+    expect(result).toEqual({ ok: false, errors: ["unable_to_reserve_stock"] });
+    const balances = await sql`SELECT sum(qty_remaining)::integer AS qty_remaining, sum(qty_committed)::integer AS qty_committed
+      FROM lot_location_balances`;
+    expect(balances[0]).toMatchObject({ qty_remaining: 30, qty_committed: 0 });
+    const pickLists = await sql`SELECT id FROM pick_lists`;
+    expect(pickLists).toHaveLength(0);
+  });
+
   // Bug 1 reproduction: commitWithdrawal's allocation SELECT
   // (lib/actions/withdrawals.ts, ~lines 165-196) never projects
   // lots.expiry_date / lots.created_at into the row shape, yet the mapping
@@ -207,10 +274,10 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     const [wrrItemB] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, scanned_qty, unit_cbm, uom, disposition)
       VALUES (${wrr2.id}, ${itemId}, 'LOT-B', 15, 15, 0.1, 'piece', 'store') RETURNING id`;
 
-    const [lotA] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, created_at)
-      VALUES ('LOT-A', ${wrrItemA.id}, ${itemId}, 'trading', 'available', '2026-01-01T00:00:00Z') RETURNING id`;
-    const [lotB] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, created_at)
-      VALUES ('LOT-B', ${wrrItemB.id}, ${itemId}, 'trading', 'available', '2026-02-01T00:00:00Z') RETURNING id`;
+    const [lotA] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot, created_at)
+      VALUES ('LOT-A', ${wrrItemA.id}, ${itemId}, 'trading', 'available', 1, '2026-01-01T00:00:00Z') RETURNING id`;
+    const [lotB] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, status, spq_snapshot, created_at)
+      VALUES ('LOT-B', ${wrrItemB.id}, ${itemId}, 'trading', 'available', 1, '2026-02-01T00:00:00Z') RETURNING id`;
 
     await sql`INSERT INTO lot_location_balances (lot_id, location_id, qty_received, qty_remaining, qty_committed)
       VALUES (${lotA.id}, ${locationId}, 15, 15, 0)`;

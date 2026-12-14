@@ -158,7 +158,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
       zone: locations.zone,
     })
     .from(locations)
-    .where(eq(locations.isActive, true))
+    .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
     .orderBy(asc(locations.label));
 
   const initialLines =

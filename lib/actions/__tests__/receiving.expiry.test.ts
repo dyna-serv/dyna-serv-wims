@@ -91,7 +91,12 @@ describe("R3 receiving expired material", () => {
     const {db,writes}=fixture("allow_with_acknowledgement");
     const lines=[{itemId,lotId:lineId,locationId,qty:24,expiryDate:"2026-11-03",expiryPolicy:"allow_with_acknowledgement" as const,expiryPolicyVersion:1}];
     const params={locationId,expiryAcknowledgement:{acknowledged:true,reason:"Material request reviewed",reviewKey:expiryReviewKey(lines,now)}};
-    const result=await commitWrrLine(resolver,wrrId,lineId,params,mockRlsDeps(db).deps);
+    const result=await commitWrrLine(resolver,wrrId,lineId,params,mockRlsDeps(db, undefined, async (statement) => {
+      const query = statement as { sql?: string };
+      return query.sql?.includes("SELECT l.is_active, l.max_cbm_capacity")
+        ? [{ is_active: true, max_cbm_capacity: "100", occupied_cbm: "0" }]
+        : undefined;
+    }).deps);
     expect(result.ok).toBe(true);
     const evidence=writes.findIndex((entry)=>entry.table==="expiry_acknowledgements");
     expect(evidence).toBeGreaterThanOrEqual(0);

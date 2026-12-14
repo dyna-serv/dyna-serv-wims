@@ -1,6 +1,7 @@
 // Location edit page — requires locations.manage (Administrator only).
 
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -27,6 +28,15 @@ export default async function EditLocationPage({ params }: PageProps) {
     listLocations(db, { limit: 5000, offset: 0 }),
   ]);
   if (!location) notFound();
+  if (!["storage", "rcv", "hold"].includes(location.zone)) {
+    return (
+      <section className="mx-auto max-w-2xl rounded-xl border border-outline-variant bg-surface-white p-6">
+        <h1 className="font-heading text-headline-md font-semibold text-on-surface">Edit {location.label ?? location.zone}</h1>
+        <p className="mt-3 text-body-md text-text-grey">This location uses the {location.zone} warehouse zone. Open Warehouse Layout to review its map position and capacity.</p>
+        <Link href={`/enrollment?tab=locations&view=map&id=${location.id}`} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-semibold text-white">Open Warehouse Layout</Link>
+      </section>
+    );
+  }
   const suggestions = {
     zones: [...new Set(locationList.rows.map((row) => row.zone))].sort(),
     racks: [...new Set(locationList.rows.map((row) => row.rack).filter((value): value is string => Boolean(value)))].sort(),

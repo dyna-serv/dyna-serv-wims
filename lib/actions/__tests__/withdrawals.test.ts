@@ -121,6 +121,7 @@ import {
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { locations } from "@/lib/db/schema/locations";
 
 // ---------------------------------------------------------------------------
 // Resolver mock helpers
@@ -305,6 +306,9 @@ function makeWithdrawalDb(
         }
         if (tableName === "forex_rates") {
           return makeSelectChain([], forCalls);
+        }
+        if (tableName === "locations") {
+          return makeSelectChain([{ isActive: true, locationType: "storage" }], forCalls);
         }
         if (cartonMode && tableName === "inventory_units") {
           lastCartonSelect = cartonQueue.shift() ?? [];
@@ -2001,6 +2005,7 @@ function makeFullDispatchDb(
   // Consumed once per line, in pick_list_items order (lineA then lineB).
   queues.set(lotLocationBalances, [[balanceA], [balanceB]]);
   queues.set(inventoryCommitmentLines, [[commitLineA], [commitLineB]]);
+  queues.set(locations, [[{ isActive: true, locationType: "storage" }]]);
 
   const forCalls: Array<{ table: TableRef; strength: string }> = [];
   const select = makeQueuedSelect(queues, forCalls);

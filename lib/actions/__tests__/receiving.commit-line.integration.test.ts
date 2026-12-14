@@ -298,7 +298,7 @@ describe.skipIf(!hasLiveDb)(
 
       const [storageLoc] = await sql`
         INSERT INTO locations (zone, rack, level, position, label, location_type, max_cbm_capacity, is_active)
-        VALUES ('storage', 'A', '1', '01', 'A1-01', 'storage', 100, true)
+        VALUES ('A', 'A', '1', '01', 'A1-01', 'storage', 100, true)
         RETURNING id
       `;
       storageLocationId = storageLoc.id as string;
@@ -663,6 +663,34 @@ describe.skipIf(!hasLiveDb)(
     // 6. Rejection cases — no partial writes (R7.2, R7.6)
     // -----------------------------------------------------------------
     describe("rejection cases leave no partial writes (R7.2, R7.6)", () => {
+      it("serializes two receipts competing for the last location capacity", async () => {
+        const { commitWrrLine } = await import("../receiving");
+        const { wrrId, lineIds } = await createWrrFixture([
+          { lotNumber: "LOT-RACE-A", expectedQty: 1, scannedQty: 1, disposition: "store" },
+          { lotNumber: "LOT-RACE-B", expectedQty: 1, scannedQty: 1, disposition: "store" },
+        ]);
+        await sql`UPDATE locations SET max_cbm_capacity=0.5 WHERE id=${storageLocationId}`;
+        const results = await Promise.all(lineIds.map(async (lineId) => commitWrrLine(
+          authorizedConfirmResolver(), wrrId, lineId, { locationId: storageLocationId }, await rlsDepsFor(confirmContext.userId),
+        )));
+        expect(results.filter((result) => result.ok)).toHaveLength(1);
+        expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, errors: ["location_over_capacity"] }]);
+        expect((await sql`SELECT count(*)::int AS n FROM lots WHERE wrr_item_id IN (${lineIds[0]}, ${lineIds[1]})`)[0].n).toBe(1);
+      });
+
+      it("rejects a rack-zone receipt when capacity has fallen before commit", async () => {
+        const { commitWrrLine } = await import("../receiving");
+        const { wrrId, lineIds } = await createWrrFixture([
+          { lotNumber: "LOT-CAPACITY", expectedQty: 10, scannedQty: 10, disposition: "store" },
+        ]);
+        await sql`UPDATE locations SET max_cbm_capacity=0.1 WHERE id=${storageLocationId}`;
+        const result = await commitWrrLine(authorizedConfirmResolver(), wrrId, lineIds[0],
+          { locationId: storageLocationId }, await rlsDepsFor(confirmContext.userId));
+        expect(result).toEqual({ ok: false, errors: ["location_over_capacity"] });
+        expect((await sql`SELECT count(*)::int AS n FROM lots WHERE wrr_item_id=${lineIds[0]}`)[0].n).toBe(0);
+        expect((await sql`SELECT committed_at FROM wrr_items WHERE id=${lineIds[0]}`)[0].committed_at).toBeNull();
+      });
+
       it("rejects a store line whose target location is not an active 'storage' location", async () => {
         const { commitWrrLine } = await import("../receiving");
 

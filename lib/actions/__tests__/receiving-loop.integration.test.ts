@@ -16,7 +16,7 @@
 // migration chain (lib/db/__tests__/helpers/real-postgres.ts).
 //
 // Fixture arithmetic: item SPQ = 10 pieces per carton, expected_qty = 100
-// pieces => 10 expected cartons per line. unit_cbm = 0.01 per piece => one
+// pieces => 10 expected cartons per line. unit_cbm = 0.1 per carton => one
 // carton = 0.1 CBM, so a 5-carton pallet is exactly 0.5 CBM.
 
 import { randomUUID } from "node:crypto";
@@ -145,7 +145,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
         RETURNING id`;
       return l.id as string;
     };
-    S1 = await mkLoc("A1-01", "storage", "storage", 100);
+    S1 = await mkLoc("A1-01", "A", "storage", 100);
     S2 = await mkLoc("A1-02", "storage", "storage", 100);
     S3 = await mkLoc("A1-03", "storage", "storage", 100);
     S4 = await mkLoc("A1-04", "storage", "storage", 100);
@@ -169,7 +169,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
     const item = o.item === undefined ? itemId : o.item;
     const [l] = await sql`
       INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom, expiry_date)
-      VALUES (${wrrId}, ${item}, NULL, ${qty}, 0.01, 'CTN', ${o.expiry ?? null}) RETURNING id`;
+      VALUES (${wrrId}, ${item}, NULL, ${qty}, 0.1, 'CTN', ${o.expiry ?? null}) RETURNING id`;
     return l.id as string;
   }
   async function newLine(o: { cartons?: number; qty?: number; item?: string | null; status?: string; expiry?: string | null } = {}): Promise<Line> {
@@ -194,7 +194,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
 
   type Ok<T> = Extract<T, { ok: true }>;
   function mustOk<T extends { ok: boolean }>(res: T): Ok<T> {
-    if (!res.ok) throw new Error("expected ok, got " + JSON.stringify(res));
+    if (!res.ok) throw new Error("expected ok, got " + JSON.stringify(res) + " server log: " + JSON.stringify(errSpy.mock.calls.slice(-1)));
     return res as Ok<T>;
   }
 
@@ -246,7 +246,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
 
   async function activePalletAt(locationId: string, palletId = "DSGC-PLT-20260101-900001") {
     const other = await newLine();
-    const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type) VALUES ('LOT-OTHER', ${other.lineId}, ${itemId}, 'vmi') RETURNING id`;
+    const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, spq_snapshot) VALUES ('LOT-OTHER', ${other.lineId}, ${itemId}, 'vmi', 10) RETURNING id`;
     await sql`INSERT INTO pallets (pallet_id, item_id, lot_number, lot_id, wrr_item_id, carton_count, status, location_id)
               VALUES (${palletId}, ${itemId}, 'LOT-OTHER', ${lot.id as string}, ${other.lineId}, 3, 'active', ${locationId})`;
     return palletId;
@@ -753,7 +753,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
 
       it("a line whose item is not enrolled is item_not_enrolled", async () => {
         const wrrId = await mkWrr();
-        const [l] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom) VALUES (${wrrId}, NULL, NULL, 100, 0.01, 'CTN') RETURNING id`;
+        const [l] = await sql`INSERT INTO wrr_items (wrr_id, item_id, lot_number, expected_qty, unit_cbm, uom) VALUES (${wrrId}, NULL, NULL, 100, 0.1, 'CTN') RETURNING id`;
         expectFail(await scan({ wrrId, lineId: l.id as string }), "item_not_enrolled");
       });
 
@@ -1015,7 +1015,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
     it("resolves an empty storage position by label, case-insensitively", async () => {
       const L = await newLine();
       const res = mustOk(await resolvePos(L, { label: "a1-01" }));
-      expect(res.position).toMatchObject({ locationId: S1, label: "A1-01", zone: "storage", locationType: "storage", maxCbmCapacity: 100, occupiedByPalletId: null });
+      expect(res.position).toMatchObject({ locationId: S1, label: "A1-01", zone: "A", locationType: "storage", maxCbmCapacity: 100, occupiedByPalletId: null });
     });
 
     it("resolves an unlabelled inspection position by location id", async () => {
@@ -1223,9 +1223,9 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       mustOk(await place(L, s.children[1].palletId, { locationId: S3 }));
     });
 
-    it("(R-PP-7) a pallet whose CBM (cartons x SPQ x unit CBM) is above the position's max is over_capacity; one exactly at the max fits", async () => {
+    it("(R-PP-7) a pallet whose CBM (cartons x per-carton CBM) is above the position's max is over_capacity; one exactly at the max fits", async () => {
       const L = await newLine();
-      const big = await count(L, 6); // 6 x 10 x 0.01 = 0.6 CBM > 0.5
+      const big = await count(L, 6); // 6 x 0.1 = 0.6 CBM > 0.5
       expectFail(await place(L, big.palletId, { label: "A1-05" }), "over_capacity");
       expectFail(await place(L, big.palletId, { locationId: SMALL }), "over_capacity");
       expect((await sql`SELECT location_id FROM receiving_pallet_scans WHERE pallet_id = ${big.palletId}`)[0].location_id).toBeNull();
@@ -1371,6 +1371,14 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
         await countAndPlace(L, 5, S1);
         await sql`UPDATE locations SET is_active = false WHERE id = ${S1}`;
         expectFail(await confirm(L, "k-inactive"), "position_inactive");
+        expect(stockOnly(await snapshot(L))).toEqual(NO_STOCK);
+      });
+
+      it("(capacity re-check) a reduced rack capacity rejects confirmation without stock writes", async () => {
+        const L = await newLine({ cartons: 5 });
+        await countAndPlace(L, 5, S1);
+        await sql`UPDATE locations SET max_cbm_capacity = 0.1 WHERE id = ${S1}`;
+        expectFail(await confirm(L, "k-capacity-recheck"), "over_capacity");
         expect(stockOnly(await snapshot(L))).toEqual(NO_STOCK);
       });
 
@@ -1770,7 +1778,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
         await countAndPlace(L, 2, S2, { lotNumber: "LOT-B" });
         // Another committed pallet takes the id of a staged one after staging (admin bypass).
         const other = await newLine();
-        const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type) VALUES ('LOT-O', ${other.lineId}, ${itemId}, 'vmi') RETURNING id`;
+        const [lot] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, spq_snapshot) VALUES ('LOT-O', ${other.lineId}, ${itemId}, 'vmi', 10) RETURNING id`;
         await sql`INSERT INTO pallets (pallet_id, item_id, lot_number, lot_id, wrr_item_id, carton_count, status, location_id)
                   VALUES (${a.palletId}, ${itemId}, 'LOT-O', ${lot.id as string}, ${other.lineId}, 1, 'active', ${S4})`;
         const res = await confirm(L, "k-rollback");

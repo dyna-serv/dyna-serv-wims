@@ -36,6 +36,8 @@ export type WrrLine = {
   /** Derived physical carton-label count; not persisted on wrr_items. */
   cartonCount?: number;
   spq?: number;
+  /** Per-carton volume on the WRR line, used for commit-time capacity checks. */
+  unitCbm?: number;
   expectedQty: number;
   scannedQty: number;
   disposition: "store" | "inspect";

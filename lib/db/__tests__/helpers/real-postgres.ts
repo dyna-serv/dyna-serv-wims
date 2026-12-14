@@ -59,6 +59,7 @@ export async function resetDatabase(sql: Sql) {
   await sql.unsafe(`DROP SCHEMA IF EXISTS auth CASCADE`);
   await sql.unsafe(`DROP SCHEMA IF EXISTS rbac_internal CASCADE`);
   await sql.unsafe(`DROP SCHEMA IF EXISTS offline_internal CASCADE`);
+  await sql.unsafe(`DROP SCHEMA IF EXISTS storage CASCADE`);
   await sql.unsafe(`CREATE SCHEMA public`);
   await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS auth`);
   await sql.unsafe(`
@@ -70,15 +71,17 @@ export async function resetDatabase(sql: Sql) {
   );
   await sql.unsafe(`CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY)`);
   await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS storage`);
+  await sql.unsafe(`CREATE OR REPLACE FUNCTION storage.foldername(object_name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$ SELECT string_to_array(trim(both '/' from object_name), '/') $$`);
   await sql.unsafe(`CREATE TABLE IF NOT EXISTS storage.buckets (
     id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false,
     file_size_limit bigint, allowed_mime_types text[])`);
   await sql.unsafe(
-    `CREATE TABLE IF NOT EXISTS storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text NOT NULL, name text NOT NULL DEFAULT '')`,
   );
   await sql.unsafe(`DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role; END IF;
   END $$;`);
 }
 

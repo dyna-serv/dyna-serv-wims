@@ -1,6 +1,6 @@
 # Dynamic Warehouse Locations — Requirements
 
-Status: Draft — implementation requires this package's approved tasks and both sign-offs.
+Status: Approved — Product Owner and second approver, 2026-12-13 (both confirmed in conversation).
 Source: Product Owner's "Dynamic and Customizable Warehouse Location Management" request, 2026-12-13 (attached to conversation).
 Depends on: `01-core-data-model`, `02-rbac-roles`, `06-party-and-item-enrollment`, `07-incoming-receiving`, `08-outgoing-withdrawal-and-two-stage-commitment`, `11-transfer-and-inspection`, `16-reporting-and-analytics`, `23-carton-level-traceability`, `25-warehouse-map-visualization`.
 
@@ -9,6 +9,8 @@ Depends on: `01-core-data-model`, `02-rbac-roles`, `06-party-and-item-enrollment
 Authorized users configure one warehouse's racks, areas, dimensions, positions, merges, and map geometry in Data Management → Locations. The saved configuration drives the map, table, eligible destination choices, and capacity calculations. Preserve all existing location UUIDs, inventory, transactions, and references. Import the existing map as the initial configuration; leave unmatched records visible for reconciliation. No automatic deletion, inventory movement, or reassignment.
 
 The initial map has 472 drawn cells; 440 match current location labels. The live database has 807 location rows, of which 367 are outside the drawn map and 32 of those have positive stock balances (read-only census on 2026-12-13). These are different counts, not interchangeable totals.
+
+Product Owner decision, 2026-12-13: keep all unmatched locations in an Unmapped list for staff to place individually. Do not infer their physical positions or hide stock-bearing locations.
 
 ## Acceptance requirements
 
@@ -29,6 +31,6 @@ The initial map has 472 drawn cells; 440 match current location labels. The live
 
 - No destructive production migration or production inventory change is authorized by this draft.
 - The current spec `25` deliberately defines a read-only PDF-based map; this package must formally supersede that limitation before implementation.
-- The existing `01`/`06` zone-only rule (`storage`/`rcv`/`hold`) conflicts with live `zone` values such as `A`, `FS`, and `J`; the canonical reconciliation and zone semantics must be approved before a migration.
-- The approved 2026-12-10 location amendment says dimensions are reference-only while `max_cbm_capacity` is authoritative. This request proposes calculated CBM with optional override. The exact fallback and migration behavior must be approved explicitly.
+- Zone reconciliation, confirmed by the Product Owner's approval of this package: `zone` is a physical tag, while `location_type` controls operational storage, inspection, and other placement rules. Existing values such as `A`, `FS`, and `J` are preserved; no automatic zone rewrite is allowed.
+- Capacity reconciliation, confirmed by the Product Owner's approval of this package: `max_cbm_capacity` remains the one authoritative effective limit. Configured dimensions calculate that field unless a manual maximum is supplied; existing locations keep their present limit until explicitly changed.
 - Define how a currently occupied location can be renamed or visually moved without being structurally removed; these should preserve its UUID and remain allowed when inventory remains valid.
