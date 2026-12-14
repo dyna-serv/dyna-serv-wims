@@ -9,10 +9,12 @@ import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/sc
 import { items } from "@/lib/db/schema/items";
 import { locations } from "@/lib/db/schema/locations";
 import { lots } from "@/lib/db/schema/lots";
-import { palletContents, pallets } from "@/lib/db/schema/mixed_pallet_receiving";
+import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { pallets } from "@/lib/db/schema/pallets";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { commitReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
-import { LocationCombobox, type LocationOption } from "../../../_components/LocationCombobox";
+import { type LocationOption } from "../../../_components/LocationCombobox";
+import { RefreshingDestinationPicker } from "./RefreshingDestinationPicker";
 
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
@@ -131,8 +133,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
     <form action={place} className="mt-5 space-y-4">
       <label htmlFor="location-label" className="block text-base font-semibold">Storage or Inspection location</label>
-      {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <LocationCombobox id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} required autoFocus ariaDescribedBy="location-help" placeholder="Scan or search location" />}
-      <p id="location-help" className="text-sm text-slate-700">Scan the location barcode with the handheld scanner and press Enter, or search and choose a suggestion. Storage suggestions show remaining CBM; availability is checked again when you confirm.</p>
+      {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />}
+      <p id="location-help" className="text-sm text-slate-700">Search and choose a suggestion, or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>
       <label className="flex min-h-12 items-start gap-3 text-base"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the scanned location.</span></label>
       <details className="rounded-lg border border-slate-300 bg-white p-3">
         <summary className="min-h-10 cursor-pointer text-base font-semibold">Expiry acknowledgement (if requested)</summary>
