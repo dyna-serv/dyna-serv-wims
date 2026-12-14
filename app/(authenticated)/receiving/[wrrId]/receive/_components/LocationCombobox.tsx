@@ -57,21 +57,11 @@ export function LocationCombobox({
       .filter((option) => `${option.label} ${option.detail ?? ""}`.toLowerCase().includes(normalized))
       .slice(0, 12);
   }, [options, query, selected]);
-  const allowedLabelPattern = useMemo(
-    () =>
-      options.length
-        ? `^(?:${options
-            .map((option) =>
-              Array.from(option.label, (character) =>
-                "\\^$.*+?()[]{}|".includes(character)
-                  ? `\\${character}`
-                  : character,
-              ).join(""),
-            )
-            .join("|")})$`
-        : "(?!)",
-    [options],
-  );
+  const selectedLabelPattern = selected
+    ? `^(?:${Array.from(selected.label, (character) =>
+        "\\^$.*+?()[]{}|".includes(character) ? `\\${character}` : character,
+      ).join("")})$`
+    : "(?!)";
 
   function choose(option: LocationOption) {
     if (value === undefined) setInternalValue(option.id);
@@ -88,7 +78,7 @@ export function LocationCombobox({
         type="search"
         value={query}
         required={required}
-        pattern={name ? allowedLabelPattern : undefined}
+        pattern={name ? selectedLabelPattern : undefined}
         title={name ? "Scan or choose a location from the suggestions." : undefined}
         autoFocus={autoFocus}
         aria-describedby={ariaDescribedBy}
