@@ -27,6 +27,7 @@ GRANT SELECT ON public.warehouse_racks,public.warehouse_map_cells TO warehouse_l
 GRANT SELECT,INSERT ON public.locations TO warehouse_layout_writer;
 GRANT UPDATE ON public.warehouse_map_cells TO warehouse_layout_writer;
 GRANT INSERT ON public.audit_log TO warehouse_layout_writer;
+GRANT CREATE ON SCHEMA public TO warehouse_layout_writer;
 GRANT EXECUTE ON FUNCTION auth.uid() TO warehouse_layout_writer;
 GRANT EXECUTE ON FUNCTION rbac_internal.has_permission(text,text,public.scope_kind) TO warehouse_layout_writer;
 

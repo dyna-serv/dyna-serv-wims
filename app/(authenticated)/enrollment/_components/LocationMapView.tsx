@@ -84,10 +84,6 @@ export function LocationMapView({
     const current = view ?? { centerX: baseX + baseWidth / 2, centerY: baseY + baseHeight / 2, zoom: 1 };
     return { ...current, zoom: Math.min(4, Math.max(1, current.zoom * factor)) };
   });
-  const panMap = (x: number, y: number) => setMapView((view) => {
-    const current = view ?? { centerX: baseX + baseWidth / 2, centerY: baseY + baseHeight / 2, zoom: 1 };
-    return { ...current, centerX: current.centerX + x * baseWidth / current.zoom, centerY: current.centerY + y * baseHeight / current.zoom };
-  });
   const renderedCells = useMemo(() => operationalMapCells(layout), [layout]);
   const normalizedSearch = search.trim().toLowerCase();
   const organizationOptions = useMemo(
@@ -289,11 +285,6 @@ export function LocationMapView({
             <div className="flex flex-wrap items-center gap-1" aria-label="Map navigation">
               <button type="button" onClick={() => zoomMap(1.5)} aria-label="Zoom in" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 font-semibold text-on-surface">+</button>
               <button type="button" onClick={() => zoomMap(1 / 1.5)} aria-label="Zoom out" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 font-semibold text-on-surface">−</button>
-              <button type="button" onClick={() => setMapView(null)} className="min-h-11 rounded-lg border border-outline-variant bg-white px-3 text-sm font-semibold text-on-surface">Fit</button>
-              <button type="button" onClick={() => panMap(-0.2, 0)} aria-label="Pan left" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">←</button>
-              <button type="button" onClick={() => panMap(0.2, 0)} aria-label="Pan right" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">→</button>
-              <button type="button" onClick={() => panMap(0, -0.2)} aria-label="Pan up" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">↑</button>
-              <button type="button" onClick={() => panMap(0, 0.2)} aria-label="Pan down" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 text-on-surface">↓</button>
             </div>
           </div>
           <div className="overflow-x-auto rounded-xl border border-outline-variant/70 bg-slate-50 p-2">
@@ -583,8 +574,7 @@ export function LocationMapView({
         </aside>
       </div>
 
-      {canManage && layout.editingReady && <WarehouseRackEditor layout={layout} rows={rows} selectedCells={selectedCells} selectedLocation={selectedRow} />}
-      {canManage && layout.version > 0 && !layout.editingReady && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Layout editing is unavailable while the database update is incomplete. The saved map remains available for review.</p>}
+      {canManage && <WarehouseRackEditor layout={layout} rows={rows} selectedCells={selectedCells} selectedLocation={selectedRow} />}
 
       {unmappedRows.length > 0 && (
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4" aria-label="Unmapped locations">

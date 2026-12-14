@@ -3071,3 +3071,33 @@ The Product Owner directed "best industry practice" for three items left open du
 - **Implementation and review:** `0101_repair_settings_capabilities_and_profile_password_timestamp.sql` was added under this named request and received a static `rbac-rls-reviewer` pass with no blocker.
 - **Application:** applied to the connected `dyna-serv-wims` Supabase project on 2026-12-13 after read-only inspection confirmed the profile column/settings capabilities were absent and the shared settings write policy remained.
 - **Verification:** live read-only SQL confirmed `password_changed_at` exists, all three settings capabilities are active, the administrator role has three global settings grants, and only the two approved key-scoped write policies remain. Real-Postgres test-suite verification is still outstanding.
+
+## 2026-12-14 — Spec 28 location schema applied to the connected WIMS project
+
+- **Approval:** Product Owner confirmed both required parties approved the
+  production location migration in conversation.
+- **Preflight:** The runtime database URL was verified against the app's
+  Supabase project reference. The live database had no `warehouse_layout`
+  table or Spec 28 editor RPCs. The 807 existing location rows passed the new
+  zone/capacity checks; the pallet preflight found no duplicate active storage
+  placements and no active storage pallets needing marker updates.
+- **Hosted-role defect found and fixed:** The first all-or-nothing apply rolled
+  back at migration 0113. Migration 0112 revokes `CREATE` on `public`, but 0113
+  did not temporarily restore it before creating functions. 0113 now grants
+  `CREATE` to `warehouse_layout_writer` for function creation and revokes it
+  before commit. This was not caught by the earlier disposable superuser replay.
+- **Application:** Migrations 0100–0116 were then applied and recorded together
+  in a single transaction. Because 0100/0101 prefixes collide with existing
+  migration files and the hosted ledger uses timestamp versions, the 17
+  original filenames were mapped to unique versions
+  `20261214153642`–`20261214153658`. Existing migration-ledger rows were left
+  untouched. Migration 0117 was not included in this location migration.
+- **Live verification:** `warehouse_layout.version=1`; 9 active racks; 472 map
+  cells (440 linked, 32 empty); all 807 pre-existing locations retained, 367
+  still unmapped; 0 active merges and 0 active areas. The 32 stock-bearing
+  unmapped locations remain in the Unmapped list; no inventory was reassigned.
+  Layout editing, merge, level-default and area functions are present, and RLS
+  is enabled on all seven layout tables.
+- **Remaining:** This applies only the Spec 28 migration set. The broader P3
+  migration-history reconciliation, production-copy rehearsal, rollback and
+  performance review, and hands-on mobile/accessibility checks remain open.

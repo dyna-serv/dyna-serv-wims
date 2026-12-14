@@ -83,3 +83,16 @@ an unused `DetailPageHeader` import; `git diff --check` passed. The build retain
 the existing generated-CSS warning for `print:hidden`. Hands-on mobile and
 keyboard review, rollback/performance checks, and production-copy rehearsal
 remain open.
+
+Production application (2026-12-14): after both-party approval, migrations
+0100–0116 were applied together in one transaction to the connected WIMS
+Supabase project and recorded in `supabase_migrations.schema_migrations` under
+unique timestamp versions `20261214153642`–`20261214153658`. The initial hosted
+attempt rolled back because migration 0113 omitted a temporary `CREATE` grant
+after 0112 revoked it; 0113 now grants it to `warehouse_layout_writer` before
+function creation and revokes it at the end. The successful transaction was
+verified live: layout version 1; 9 active racks; 472 cells, 440 linked and 32
+unlinked; all 807 existing locations retained, with 367 unmapped; editor,
+merge, level-default and area RPCs present; RLS enabled on all seven layout
+tables. The 32 stock-bearing unmapped locations remain visible; no inventory
+was reassigned. Migration 0117 is not part of this production application.

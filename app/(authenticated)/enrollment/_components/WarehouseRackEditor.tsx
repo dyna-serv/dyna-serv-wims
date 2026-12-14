@@ -39,7 +39,21 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
   const emptyCells = layout.cells.filter((cell) => cell.id && !cell.locationId);
   const emptyCell = emptyCells.find((cell) => cell.id === emptyCellId);
 
-  if (layout.version === 0) return null;
+  if (!layout.editingReady) return (
+    <section className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse layout controls">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-heading text-lg font-semibold text-on-surface">Warehouse layout</h3>
+          <p className="text-sm text-text-grey">
+            {layout.version === 0
+              ? "The saved-layout database migration has not been applied, so layout editing is unavailable."
+              : "The saved-layout database update is incomplete, so layout editing is unavailable."}
+          </p>
+        </div>
+        <button type="button" disabled aria-disabled="true" className="min-h-11 cursor-not-allowed rounded-lg bg-slate-200 px-4 font-semibold text-slate-600">Edit layout</button>
+      </div>
+    </section>
+  );
 
   if (!isEditing) return (
     <section className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse layout controls">
