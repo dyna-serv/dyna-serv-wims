@@ -359,7 +359,7 @@ function ContactPartyModal({
     >
       <div
         data-email-composer
-        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-elevation-3 animate-in zoom-in-95"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-elevation-3 animate-in zoom-in-95"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -372,16 +372,17 @@ function ContactPartyModal({
               >
                 New Message
               </h2>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-body text-[11px] text-text-grey">
-                <span>To: <strong className="text-on-surface">{partyName}</strong> ({partyEmail || "on record"})</span>
-                <span>•</span>
-                <span>From: <code className="font-mono text-brand-navy">operations@dyna-serv.com</code></span>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-body text-body-sm text-text-secondary">
+                <span>To <strong className="text-on-surface">{partyName}</strong></span>
+                <span className="break-all">{partyEmail || "Email on record"}</span>
+                <span aria-hidden="true">·</span>
+                <span>From Dyna-Serv Operations</span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center text-text-grey">
-            <button type="button" onClick={onClose} aria-label="Close composer" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-surface-light-grey hover:text-on-surface transition-colors"><X size={17} /></button>
+            <button type="button" onClick={onClose} aria-label="Close composer" className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface-light-grey hover:text-on-surface transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"><X size={17} /></button>
           </div>
         </div>
 
@@ -407,10 +408,10 @@ function ContactPartyModal({
               </div>
               <div>
                 <h3 className="font-heading text-title-md font-bold text-on-surface">
-                  Email sent to {partyName}
+                  Email accepted for sending to {partyName}
                 </h3>
                 <p className="mt-1 font-body text-body-sm text-text-grey max-w-md mx-auto">
-                  The email service accepted your message and attachments for delivery.
+                  The email service accepted your message for processing.
                 </p>
               </div>
               <button
@@ -433,16 +434,16 @@ function ContactPartyModal({
                 <div className="flex min-w-[220px] flex-1 items-center gap-2">
                   <Sparkles size={14} className="text-brand-navy shrink-0" />
                   <div className="min-w-0">
-                    <label htmlFor="template-selector" className="block font-label text-[10px] font-bold uppercase tracking-wide text-text-grey">
-                      Suggested draft
+                    <label htmlFor="template-selector" className="block font-label text-label font-semibold text-text-secondary">
+                      Message template
                     </label>
-                   <span className="hidden font-body text-[10px] text-text-grey sm:block">Choose a prepared operational message</span>
+                   <span className="hidden font-body text-body-sm text-text-secondary sm:block">Choose a prepared operational message</span>
                   </div>
                   <select
                     id="template-selector"
                     value={selectedTemplateId}
                     onChange={(e) => handleTemplateChange(e.target.value)}
-                     className="email-composer-field h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2.5 font-body text-xs font-semibold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+                     className="email-composer-field h-11 min-w-0 flex-1 rounded-md border border-border bg-surface px-3 font-body text-body-md font-semibold text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                   >
                     {EMAIL_TEMPLATES.map((tmpl) => (
                       <option key={tmpl.id} value={tmpl.id}>
@@ -457,7 +458,7 @@ function ContactPartyModal({
                   <button
                     type="button"
                     onClick={() => setActiveTab("compose")}
-                     className={`flex items-center gap-1 rounded px-2.5 py-1 font-label text-[10px] font-bold transition-colors ${
+                     className={`flex min-h-11 items-center gap-1 rounded px-3 py-2 font-label text-label font-bold transition-colors ${
                       activeTab === "compose"
                         ? "bg-brand-navy text-white"
                         : "text-text-grey hover:text-on-surface"
@@ -469,7 +470,7 @@ function ContactPartyModal({
                   <button
                     type="button"
                     onClick={() => setActiveTab("preview")}
-                     className={`flex items-center gap-1 rounded px-2.5 py-1 font-label text-[10px] font-bold transition-colors ${
+                     className={`flex min-h-11 items-center gap-1 rounded px-3 py-2 font-label text-label font-bold transition-colors ${
                       activeTab === "preview"
                         ? "bg-brand-navy text-white"
                         : "text-text-grey hover:text-on-surface"
@@ -485,26 +486,26 @@ function ContactPartyModal({
                  <div className="space-y-3">
                   {/* Familiar mail-client recipient, subject, and CC rows. */}
                   <div className="border-b border-border">
-                    <div className="flex min-h-10 items-center gap-2">
-                      <span className="font-body text-xs text-text-grey">To</span>
-                      <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-brand-navy/10 px-2 py-1 font-body text-xs text-on-surface">
-                        <span className="max-w-[190px] truncate font-semibold">{partyName}</span>
-                        <span className="max-w-[220px] truncate text-text-grey">&lt;{partyEmail || "email on record"}&gt;</span>
+                    <div className="flex min-h-12 items-center gap-3">
+                      <span className="w-12 shrink-0 font-body text-body-md text-text-secondary">To</span>
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-surface-light-grey px-3 py-1.5 font-body text-body-sm text-on-surface">
+                        <span className="max-w-[190px] truncate font-semibold">{contactPerson || partyName}</span>
+                        <span className="max-w-[220px] truncate text-text-secondary">&lt;{partyEmail || "Email on record"}&gt;</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowCc((visible) => !visible)}
                         aria-expanded={showCc}
                         aria-controls="email-cc-row"
-                        className="shrink-0 font-body text-xs font-semibold text-text-grey underline-offset-2 hover:text-brand-navy hover:underline"
+                        className="flex min-h-11 shrink-0 items-center px-2 font-body text-body-sm font-semibold text-text-secondary underline-offset-2 hover:text-brand-navy hover:underline"
                       >
                         Cc
                       </button>
                     </div>
 
                     {showCc && (
-                      <div id="email-cc-row" className="flex min-h-10 items-center gap-2 border-t border-border">
-                        <label htmlFor="email-cc" className="font-body text-xs text-text-grey">Cc</label>
+                      <div id="email-cc-row" className="flex min-h-12 items-center gap-3 border-t border-border">
+                        <label htmlFor="email-cc" className="w-12 shrink-0 font-body text-body-md text-text-secondary">Cc</label>
                         <input
                           id="email-cc"
                           name="cc"
@@ -514,18 +515,14 @@ function ContactPartyModal({
                           value={cc}
                           onChange={(e) => setCc(e.target.value)}
                           placeholder="Add email addresses, separated by commas"
-                          className="email-composer-field h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-body text-sm text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-0"
+                          className="email-composer-field h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-body text-body-md text-on-surface placeholder:text-text-secondary focus:outline-hidden focus:ring-0"
                         />
                       </div>
                     )}
                   </div>
-                  <div className="border-b border-border">
-                    <div>
-                      <label
-                        htmlFor="email-subject"
-                        className="sr-only"
-                      >
-                        Email Subject Line <span className="text-brand-red">*</span>
+                  <div className="flex min-h-12 items-center gap-3 border-b border-border">
+                      <label htmlFor="email-subject" className="w-12 shrink-0 font-body text-body-md text-text-secondary">
+                        Subject
                       </label>
                       <input
                         id="email-subject"
@@ -534,27 +531,18 @@ function ContactPartyModal({
                         required
                         value={subject}
                         onChange={(e) => setSubject(e.target.value)}
-                        placeholder="Enter email subject line…"
-                         className="email-composer-field h-10 w-full rounded-none border-0 bg-transparent px-0 font-body text-sm font-semibold text-on-surface focus:outline-hidden focus:ring-0"
+                        placeholder="Add a subject"
+                         className="email-composer-field h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-body text-body-md text-on-surface placeholder:text-text-secondary focus:outline-hidden focus:ring-0"
                       />
-                    </div>
-
                   </div>
 
                   {/* Message Body */}
                   <div>
                     <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="email-message"
-                        className="sr-only"
-                      >
-                        Message Body <span className="text-brand-red">*</span>
+                      <label htmlFor="email-message" className="font-body text-body-md font-medium text-text-secondary">
+                        Message <span className="text-brand-red">*</span>
                       </label>
-                      {lastSavedTime && (
-                        <span className="font-body text-body-xs text-text-grey italic">
-                          Draft auto-saved at {lastSavedTime}
-                        </span>
-                      )}
+                      {lastSavedTime && <span className="font-body text-body-sm text-text-secondary">Draft saved at {lastSavedTime}</span>}
                     </div>
                     <textarea
                       ref={messageRef}
@@ -565,20 +553,20 @@ function ContactPartyModal({
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Write your operational message to the organization here…"
-                       className="email-composer-field mt-1 block min-h-[220px] w-full resize-y rounded-none border-0 bg-transparent p-0 font-body text-sm text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-0 leading-6"
+                       className="email-composer-field mt-2 block min-h-[220px] w-full resize-y rounded-none border-0 bg-transparent p-0 font-body text-body-md text-on-surface placeholder:text-text-secondary focus:outline-hidden focus:ring-0 leading-6"
                     />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2 text-text-grey">
-                    <button type="button" aria-label="Bold" onClick={() => applyMessageMarkup("**")} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Bold size={17} /></button>
-                    <button type="button" aria-label="Italic" onClick={() => applyMessageMarkup("*")} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Italic size={17} /></button>
-                    <button type="button" aria-label="Underline" onClick={() => applyMessageMarkup("__")} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Underline size={17} /></button>
-                    <button type="button" aria-label="Strikethrough" onClick={() => applyMessageMarkup("~~")} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Strikethrough size={17} /></button>
-                    <button type="button" aria-label="Bulleted list" onClick={() => prependMessageLines("• ")} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><List size={17} /></button>
-                    <button type="button" aria-label="Numbered list" onClick={() => prependMessageLines("1. ")} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><ListOrdered size={17} /></button>
-                    <button type="button" aria-label="Insert link" onClick={insertLink} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Link2 size={17} /></button>
-                    <button type="button" aria-label="Insert emoji" onClick={() => insertMessageText("🙂")} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Smile size={17} /></button>
-                    <button type="button" aria-label="Add attachment" onClick={() => fileInputRef.current?.click()} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Paperclip size={17} /></button>
+                    <button type="button" aria-label="Bold" onClick={() => applyMessageMarkup("**")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Bold size={17} /></button>
+                    <button type="button" aria-label="Italic" onClick={() => applyMessageMarkup("*")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Italic size={17} /></button>
+                    <button type="button" aria-label="Underline" onClick={() => applyMessageMarkup("__")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Underline size={17} /></button>
+                    <button type="button" aria-label="Strikethrough" onClick={() => applyMessageMarkup("~~")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Strikethrough size={17} /></button>
+                    <button type="button" aria-label="Bulleted list" onClick={() => prependMessageLines("• ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><List size={17} /></button>
+                    <button type="button" aria-label="Numbered list" onClick={() => prependMessageLines("1. ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><ListOrdered size={17} /></button>
+                    <button type="button" aria-label="Insert link" onClick={insertLink} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Link2 size={17} /></button>
+                    <button type="button" aria-label="Insert emoji" onClick={() => insertMessageText("🙂")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Smile size={17} /></button>
+                    <button type="button" aria-label="Add attachment" onClick={() => fileInputRef.current?.click()} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Paperclip size={17} /></button>
                   </div>
 
                   {/* File Upload / Attachments Area */}
@@ -657,7 +645,7 @@ function ContactPartyModal({
             <button
               type="button"
               onClick={handleDiscardDraft}
-              className="flex items-center gap-1.5 text-text-grey hover:text-brand-red font-label text-label-xs font-semibold transition-colors"
+              className="flex min-h-11 items-center gap-1.5 px-2 text-text-secondary hover:text-brand-red font-label text-label font-semibold transition-colors"
             >
               <Trash2 size={13} />
               <span>Discard Draft</span>
@@ -667,7 +655,7 @@ function ContactPartyModal({
               <button
                 type="button"
                 onClick={onClose}
-                 className="flex h-9 items-center justify-center rounded-md border border-border bg-surface px-3.5 font-label text-[11px] font-bold text-on-surface hover:bg-surface-light-grey transition-colors"
+                 className="flex h-11 items-center justify-center rounded-md border border-border bg-surface px-4 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors"
               >
                 Cancel
               </button>
@@ -675,10 +663,10 @@ function ContactPartyModal({
                 type="submit"
                 form="email-dispatch-form"
                 disabled={isPending}
-                 className="flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-4 font-label text-[11px] font-bold text-surface-white hover:bg-primary-hover active:scale-95 shadow-xs transition-all disabled:opacity-50"
+                 className="flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 font-label text-label font-bold text-surface-white hover:bg-primary-hover active:scale-[0.98] shadow-xs transition-all disabled:opacity-50"
               >
                 <Mail size={14} />
-                <span>{isPending ? "Sending…" : "Send"}</span>
+                <span>{isPending ? "Sending…" : "Send email"}</span>
               </button>
             </div>
           </div>
