@@ -22,7 +22,7 @@ import React from "react";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip } from "../Tooltip";
 
@@ -113,6 +113,32 @@ describe("Tooltip — the API the 17 call sites rely on", () => {
     const trigger = screen.getByRole("button", { name: "Throughput" });
     await user.hover(trigger);
     expect(trigger.getAttribute("aria-describedby")).toBe(screen.getByRole("tooltip").id);
+  });
+
+  it("dismisses on Escape while keeping the trigger focused", async () => {
+    const user = userEvent.setup();
+    render(
+      <Tooltip content="Average of the last 30 days">
+        <button type="button">Throughput</button>
+      </Tooltip>,
+    );
+    const trigger = screen.getByRole("button", { name: "Throughput" });
+    await user.tab();
+    await waitFor(() => expect(screen.getByRole("tooltip")).toBeTruthy());
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+
+  it("opens on touch activation without requiring hover", async () => {
+    render(
+      <Tooltip content="Average of the last 30 days">
+        <button type="button">Throughput</button>
+      </Tooltip>,
+    );
+    fireEvent.touchStart(screen.getByRole("button", { name: "Throughput" }));
+    await waitFor(() => expect(screen.getByRole("tooltip")).toBeTruthy());
   });
 });
 

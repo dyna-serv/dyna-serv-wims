@@ -36,6 +36,11 @@ import type { ItemMovementRow } from "@/lib/db/queries/inventory";
 import { LotQrViewer } from "./LotQrViewer";
 import { piecesToBoxes } from "@/lib/inventory/quantities";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { DataTable } from "@/components/tables/DataTable";
+import type { ColumnDef } from "@tanstack/react-table";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
+import { getContextDefinition } from "@/lib/help/catalog";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface ItemDetailModalProps {
   isOpen: boolean;
@@ -212,6 +217,28 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
   // movement grouping key and the date filter, or the preset matches nothing.
   const todayKey = formatDateKey(new Date());
 
+  const activeLotColumns: ColumnDef<GroupedItem["lots"][number]>[] = [
+    { accessorKey: "lotNumber", header: "Lot Number", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{String(getValue())}</span> },
+    { accessorKey: "lotStatus", header: "Status" },
+    { id: "locations", header: "Locations", accessorFn: (lot) => lot.locationLabels?.join(", ") || "—" },
+    { id: "availableBoxes", header: "Available Boxes", accessorFn: (lot) => piecesToBoxes(lot.availableQty, effectiveSpq).toLocaleString(undefined, { maximumFractionDigits: 2 }), meta: { align: "right", helpTerm: "Available Boxes", helpContent: getContextDefinition("inventory", "available-quantity")?.definition } },
+    { id: "totalUnits", header: "Total Units", accessorFn: (lot) => `${lot.availableQty.toLocaleString()} ${uom}`, meta: { align: "right" } },
+    { id: "manufactureDate", header: "Manufacture Date", accessorFn: (lot) => lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "—" },
+    { id: "expiryDate", header: "Expiry Date", accessorFn: (lot) => lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "—" },
+    { id: "qr", header: "QR Label", enableSorting: false, cell: ({ row }) => <LotQrViewer lotId={row.original.lotId} lotNumber={row.original.lotNumber} itemCode={groupedItem.itemCode} compact /> },
+  ];
+  const movementColumns: ColumnDef<ItemMovementRow>[] = [
+    { id: "date", header: "Date / Time", accessorFn: (txn) => formatDateTime(txn.createdAt) },
+    { id: "transaction", header: "Txn Number", accessorFn: (txn) => `${txn.transactionNumber} ${txn.lotNumber ?? ""}`, cell: ({ row }) => <div className="font-mono font-bold">{row.original.transactionNumber}{row.original.lotNumber && <span className="block text-[10px] font-normal text-text-grey">Lot: {row.original.lotNumber}</span>}</div> },
+    { accessorKey: "movementType", header: "Movement Type", meta: { helpTerm: "Movement Type", helpContent: getContextDefinition("inventory", "movement-type")?.definition }, cell: ({ row }) => { const inbound = row.original.movementType === "receive" || row.original.movementType === "putaway"; const outbound = row.original.movementType === "pick" || row.original.movementType === "dispatch"; return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold uppercase ${inbound ? "bg-emerald-50 text-emerald-700" : outbound ? "bg-rose-50 text-rose-700" : "bg-blue-50 text-blue-700"}`}>{inbound ? <ArrowDownRight size={12} /> : outbound ? <ArrowUpRight size={12} /> : <RefreshCw size={11} />}{row.original.movementType}</span>; } },
+    { id: "route", header: "From → To", accessorFn: (txn) => `${txn.fromLocationLabel ?? ""} ${txn.toLocationLabel ?? "Staging"}`, meta: { helpTerm: "From → To", helpContent: getContextDefinition("inventory", "movement-route")?.definition }, cell: ({ row }) => <span className="inline-flex items-center gap-1 font-mono">{row.original.fromLocationLabel || ""}<ArrowRight size={12} />{row.original.toLocationLabel || "Staging"}</span> },
+    { id: "spq", header: "SPQ", accessorFn: () => effectiveSpq.toLocaleString(), meta: { align: "right", helpTerm: "SPQ", helpContent: getContextDefinition("inventory", "spq")?.definition } },
+    { id: "boxes", header: "Boxes", accessorFn: (txn) => { const sign = txn.movementType === "receive" || txn.movementType === "putaway" ? "+" : txn.movementType === "pick" || txn.movementType === "dispatch" ? "−" : ""; return `${sign}${piecesToBoxes(txn.qty, effectiveSpq).toLocaleString()} bx`; }, meta: { align: "right", helpTerm: "Boxes", helpContent: "The movement quantity converted from individual units using this item's SPQ. A plus sign adds stock; a minus sign removes it." } },
+    { id: "qty", header: "Total Qty", accessorFn: (txn) => { const sign = txn.movementType === "receive" || txn.movementType === "putaway" ? "+" : txn.movementType === "pick" || txn.movementType === "dispatch" ? "−" : ""; return `${sign}${txn.qty.toLocaleString()} ${uom}`; }, meta: { align: "right", helpTerm: "Total Qty", helpContent: getContextDefinition("inventory", "movement-quantity")?.definition } },
+    { id: "reference", header: "Reference Doc", accessorFn: (txn) => txn.wrrNumber ? `WRR: ${txn.wrrNumber}${txn.commercialInvoiceNo ? ` (${txn.commercialInvoiceNo})` : ""}` : txn.pickListNumber ? `Pick: ${txn.pickListNumber}${txn.arReferenceNo ? ` (${txn.arReferenceNo})` : ""}` : txn.arReferenceNo || txn.commercialInvoiceNo || "—", meta: { helpTerm: "Reference Doc", helpContent: getContextDefinition("inventory", "movement-reference")?.definition } },
+    { id: "user", header: "Person in Charge", accessorFn: (txn) => txn.performedByUserName || "System / Operator", meta: { helpTerm: "Person in Charge", helpContent: getContextDefinition("inventory", "movement-person")?.definition } },
+  ];
+
   return (
     <div
       role="dialog"
@@ -293,17 +320,19 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
           >
             <Layers size={14} /> Live Stock & Lots ({groupedItem.lots.length})
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("movements")}
-            className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-              activeTab === "movements"
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-slate-800"
-            }`}
-          >
-            <History size={14} /> Movement History & Audit ({movements.length})
-          </button>
+          <Tooltip content={getContextDefinition("inventory", "audit-log")?.definition ?? "Read-only inventory movement history for this item."}>
+            <button
+              type="button"
+              onClick={() => setActiveTab("movements")}
+              className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
+                activeTab === "movements"
+                  ? "border-brand-navy text-brand-navy"
+                  : "border-transparent text-text-grey hover:text-slate-800"
+              }`}
+            >
+              <History size={14} /> Movement History & Audit ({movements.length})
+            </button>
+          </Tooltip>
         </div>
 
         {/* ── Modal Body Content ── */}
@@ -602,79 +631,16 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                       <span className="text-text-grey font-mono text-xs">{groupedItem.lots.length} lot records</span>
                     </h3>
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase">
-                            <th className="py-2.5 px-3">Lot Number</th>
-                            <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-3">Locations</th>
-                            <th className="py-2.5 px-3 text-right">Available Boxes</th>
-                            <th className="py-2.5 px-3 text-right">Total Units</th>
-                            <th className="py-2.5 px-3">Manufacture Date</th>
-                            <th className="py-2.5 px-3">Expiry Date</th>
-                            <th className="py-2.5 px-3 text-right">QR Label</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-body">
-                          {groupedItem.lots.length === 0 ? (
-                            <tr>
-                              <td colSpan={8} className="py-6 text-center text-text-grey italic">
-                                No active stock lots currently on hand.
-                              </td>
-                            </tr>
-                          ) : (
-                            groupedItem.lots.map((lot) => {
-                              const lotUnits = lot.availableQty;
-                              const lotBoxes = piecesToBoxes(lot.availableQty, effectiveSpq);
-                              return (
-                                <tr key={lot.lotId} className="hover:bg-slate-50/80 transition-colors">
-                                  <td className="py-3 px-3 font-mono font-bold text-brand-navy">{lot.lotNumber}</td>
-                                  <td className="py-3 px-3">
-                                    <span
-                                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                                        lot.lotStatus === "available"
-                                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                          : lot.lotStatus === "hold"
-                                          ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                          : "bg-rose-50 text-rose-700 border border-rose-200"
-                                      }`}
-                                    >
-                                      {lot.lotStatus}
-                                    </span>
-                                  </td>
-                                  <td className="py-3 px-3">
-                                    <span className="font-mono font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                                      {lot.locationLabels?.join(", ") || "—"}
-                                    </span>
-                                  </td>
-                                  <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
-                                    {lotBoxes.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                                  </td>
-                                  <td className="py-3 px-3 text-right font-mono font-bold text-brand-navy">
-                                    {lotUnits.toLocaleString()} {uom}
-                                  </td>
-                                  <td className="py-3 px-3 font-mono text-slate-700">
-                                    {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "—"}
-                                  </td>
-                                  <td className="py-3 px-3 font-mono text-slate-700">
-                                    {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "—"}
-                                  </td>
-                                  <td className="py-3 px-3 text-right">
-                                    <LotQrViewer
-                                      lotId={lot.lotId}
-                                      lotNumber={lot.lotNumber}
-                                      itemCode={groupedItem.itemCode}
-                                      compact
-                                    />
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
+                    <DataTable
+                      columns={activeLotColumns}
+                      data={groupedItem.lots}
+                      title="Active storage lots"
+                      enableGlobalSearch={false}
+                      enablePagination={false}
+                      stickyColumnIds={["lotNumber"]}
+                      tableBreakpoint="md"
+                      emptyMessage="No active stock lots currently on hand."
+                    />
                   </div>
                 </div>
               )}
@@ -833,7 +799,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                     <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-blue-900">
-                        <span>Net Range Delta</span>
+                        <span className="inline-flex items-center gap-1">
+                          Net Range Delta
+                          <BusinessTermHelp compact term="Net Range Delta" content={getContextDefinition("inventory", "net-range-delta")?.definition ?? "Net stock change under the current filters."} />
+                        </span>
                         <TrendingUp size={16} className="text-brand-navy" />
                       </div>
                       <p className="font-mono text-lg font-bold text-brand-navy mt-1">
@@ -846,7 +815,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                     <div className="rounded-2xl border border-purple-200/80 bg-purple-50/70 p-3.5 shadow-xs">
                       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-purple-900">
-                        <span>Pack SPQ Factor</span>
+                        <span className="inline-flex items-center gap-1">
+                          Pack SPQ Factor
+                          <BusinessTermHelp compact term="Pack SPQ Factor" content={getContextDefinition("inventory", "pack-spq-factor")?.definition ?? "The enrolled number of individual units in one box."} />
+                        </span>
                         <Package size={16} className="text-purple-700" />
                       </div>
                       <p className="font-mono text-lg font-bold text-purple-800 mt-1">
@@ -911,296 +883,34 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                             </div>
 
                             {/* Day Ledger Table */}
-                            <div className="overflow-x-auto">
-                              <table className="w-full border-collapse text-left text-xs">
-                                <thead>
-                                  <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] text-slate-600 font-bold uppercase tracking-wider">
-                                    <th className="py-2 px-3">Time</th>
-                                    <th className="py-2 px-3">Txn Number</th>
-                                    <th className="py-2 px-3">Movement Type</th>
-                                    <th className="py-2 px-3">From → To</th>
-                                    <th className="py-2 px-3 text-right">SPQ</th>
-                                    <th className="py-2 px-3 text-right">Boxes</th>
-                                    <th className="py-2 px-3 text-right">Total Qty</th>
-                                    <th className="py-2 px-3">Reference Doc</th>
-                                    <th className="py-2 px-3">Person in Charge</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 font-body">
-                                  {group.txns.map((txn) => {
-                                    const isInbound = txn.movementType === "receive" || txn.movementType === "putaway";
-                                    const isOutbound = txn.movementType === "pick" || txn.movementType === "dispatch";
-                                    const calculatedTotalQty = txn.qty;
-                                    const calculatedBoxes = piecesToBoxes(txn.qty, effectiveSpq);
-
-                                    return (
-                                      <tr key={txn.id} className="hover:bg-slate-50/70 transition-colors">
-                                        {/* Time */}
-                                        <td className="py-2.5 px-3 font-mono text-slate-700 whitespace-nowrap">
-                                          {formatTime(txn.createdAt)}
-                                        </td>
-
-                                        {/* Txn Number & Lot */}
-                                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
-                                          <div>{txn.transactionNumber}</div>
-                                          {txn.lotNumber && (
-                                            <span className="text-[10px] font-normal text-text-grey">
-                                              Lot: {txn.lotNumber}
-                                            </span>
-                                          )}
-                                        </td>
-
-                                        {/* Movement Type Badge */}
-                                        <td className="py-2.5 px-3 whitespace-nowrap">
-                                          <span
-                                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                              isInbound
-                                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                                : isOutbound
-                                                ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                                : "bg-blue-50 text-blue-700 border border-blue-200"
-                                            }`}
-                                          >
-                                            {isInbound ? (
-                                              <ArrowDownRight size={11} />
-                                            ) : isOutbound ? (
-                                              <ArrowUpRight size={11} />
-                                            ) : (
-                                              <RefreshCw size={10} />
-                                            )}
-                                            {txn.movementType}
-                                          </span>
-                                        </td>
-
-                                        {/* From → To */}
-                                        <td className="py-2.5 px-3 font-mono text-slate-800 whitespace-nowrap">
-                                          <div className="flex items-center gap-1">
-                                            {txn.fromLocationLabel ? (
-                                              <>
-                                                <span>{txn.fromLocationLabel}</span>
-                                                <ArrowRight size={11} className="text-slate-400 shrink-0" />
-                                                <span>{txn.toLocationLabel || "—"}</span>
-                                              </>
-                                            ) : (
-                                              <>
-                                                <ArrowRight size={11} className="text-slate-400 shrink-0" />
-                                                <span>{txn.toLocationLabel || "Staging"}</span>
-                                              </>
-                                            )}
-                                          </div>
-                                        </td>
-
-                                        {/* SPQ */}
-                                        <td className="py-2.5 px-3 text-right font-mono text-slate-600 whitespace-nowrap">
-                                          {effectiveSpq.toLocaleString()}
-                                        </td>
-
-                                        {/* Boxes */}
-                                        <td
-                                          className={`py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap ${
-                                            isInbound
-                                              ? "text-emerald-700"
-                                              : isOutbound
-                                              ? "text-rose-700"
-                                              : "text-slate-900"
-                                          }`}
-                                        >
-                                          {isInbound ? "+" : isOutbound ? "-" : ""}
-                                          {calculatedBoxes.toLocaleString()} bx
-                                        </td>
-
-                                        {/* Total Qty */}
-                                        <td
-                                          className={`py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap ${
-                                            isInbound
-                                              ? "text-emerald-700"
-                                              : isOutbound
-                                              ? "text-rose-700"
-                                              : "text-slate-900"
-                                          }`}
-                                        >
-                                          {isInbound ? "+" : isOutbound ? "-" : ""}
-                                          {calculatedTotalQty.toLocaleString()} {uom}
-                                        </td>
-
-                                        {/* Reference Document */}
-                                        <td className="py-2.5 px-3 font-mono text-slate-700 whitespace-nowrap">
-                                          {txn.wrrNumber ? (
-                                            <span className="font-bold text-brand-navy">
-                                              WRR: {txn.wrrNumber}
-                                              {txn.commercialInvoiceNo && ` (${txn.commercialInvoiceNo})`}
-                                            </span>
-                                          ) : txn.pickListNumber ? (
-                                            <span className="font-bold text-blue-700">
-                                              Pick: {txn.pickListNumber}
-                                              {txn.arReferenceNo && ` (${txn.arReferenceNo})`}
-                                            </span>
-                                          ) : (
-                                            txn.arReferenceNo || txn.commercialInvoiceNo || "—"
-                                          )}
-                                        </td>
-
-                                        {/* Person in Charge */}
-                                        <td className="py-2.5 px-3 whitespace-nowrap">
-                                          <div className="flex items-center gap-1.5 min-w-0">
-                                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-                                              <User size={10} />
-                                            </div>
-                                            <div className="truncate">
-                                              <p className="font-bold text-slate-800 text-[11px] truncate">
-                                                {txn.performedByUserName || "System / Operator"}
-                                              </p>
-                                            </div>
-                                          </div>
-                                        </td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
+                            <DataTable
+                              columns={movementColumns}
+                              data={group.txns}
+                              title="Daily movement ledger"
+                              subtitle="Read-only stock movement records for this item, including operation, route, reference document, and person in charge."
+                              enableGlobalSearch={false}
+                              enablePagination={false}
+                              stickyColumnIds={["transaction"]}
+                              tableBreakpoint="md"
+                              emptyMessage="No movements are recorded for this day."
+                            />
                           </div>
                         );
                       })}
                     </div>
                   ) : (
                     /* Flat Table View */
-                    <div className="rounded-2xl border border-slate-200/90 bg-surface-white overflow-hidden shadow-xs">
-                      <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-left text-xs">
-                          <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold uppercase">
-                              <th className="py-2.5 px-3">Date / Time</th>
-                              <th className="py-2.5 px-3">Txn Number</th>
-                              <th className="py-2.5 px-3">Movement Type</th>
-                              <th className="py-2.5 px-3">From → To</th>
-                              <th className="py-2.5 px-3 text-right">SPQ</th>
-                              <th className="py-2.5 px-3 text-right">Boxes</th>
-                              <th className="py-2.5 px-3 text-right">Total Qty</th>
-                              <th className="py-2.5 px-3">Reference Doc</th>
-                              <th className="py-2.5 px-3">Person in Charge</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 font-body">
-                            {filteredMovements.map((txn) => {
-                              const isInbound = txn.movementType === "receive" || txn.movementType === "putaway";
-                              const isOutbound = txn.movementType === "pick" || txn.movementType === "dispatch";
-                              const calculatedTotalQty = txn.qty;
-                              const calculatedBoxes = piecesToBoxes(txn.qty, effectiveSpq);
-
-                              return (
-                                <tr key={txn.id} className="hover:bg-slate-50/80 transition-colors">
-                                  <td className="py-3 px-3 font-mono text-slate-700 whitespace-nowrap">
-                                    {formatDateTime(txn.createdAt)}
-                                  </td>
-                                  <td className="py-3 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
-                                    <div>{txn.transactionNumber}</div>
-                                    {txn.lotNumber && (
-                                      <span className="text-[10px] font-normal text-text-grey">
-                                        Lot: {txn.lotNumber}
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="py-3 px-3 whitespace-nowrap">
-                                    <span
-                                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                                        isInbound
-                                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                          : isOutbound
-                                          ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                          : "bg-blue-50 text-blue-700 border border-blue-200"
-                                      }`}
-                                    >
-                                      {isInbound ? (
-                                        <ArrowDownRight size={12} />
-                                      ) : isOutbound ? (
-                                        <ArrowUpRight size={12} />
-                                      ) : (
-                                        <RefreshCw size={11} />
-                                      )}
-                                      {txn.movementType}
-                                    </span>
-                                  </td>
-                                  <td className="py-3 px-3 font-mono text-slate-800 whitespace-nowrap">
-                                    <div className="flex items-center gap-1.5">
-                                      {txn.fromLocationLabel ? (
-                                        <>
-                                          <span>{txn.fromLocationLabel}</span>
-                                          <ArrowRight size={12} className="text-slate-400 shrink-0" />
-                                          <span>{txn.toLocationLabel || "—"}</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <ArrowRight size={12} className="text-slate-400 shrink-0" />
-                                          <span>{txn.toLocationLabel || "Staging"}</span>
-                                        </>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="py-3 px-3 text-right font-mono text-slate-600 whitespace-nowrap">
-                                    {effectiveSpq.toLocaleString()}
-                                  </td>
-                                  <td
-                                    className={`py-3 px-3 text-right font-mono font-bold whitespace-nowrap ${
-                                      isInbound
-                                        ? "text-emerald-700"
-                                        : isOutbound
-                                        ? "text-rose-700"
-                                        : "text-slate-900"
-                                    }`}
-                                  >
-                                    {isInbound ? "+" : isOutbound ? "-" : ""}
-                                    {calculatedBoxes.toLocaleString()} bx
-                                  </td>
-                                  <td
-                                    className={`py-3 px-3 text-right font-mono font-bold whitespace-nowrap ${
-                                      isInbound
-                                        ? "text-emerald-700"
-                                        : isOutbound
-                                        ? "text-rose-700"
-                                        : "text-slate-900"
-                                    }`}
-                                  >
-                                    {isInbound ? "+" : isOutbound ? "-" : ""}
-                                    {calculatedTotalQty.toLocaleString()} {uom}
-                                  </td>
-                                  <td className="py-3 px-3 font-mono text-slate-700 whitespace-nowrap">
-                                    {txn.wrrNumber ? (
-                                      <span className="font-bold text-brand-navy">
-                                        WRR: {txn.wrrNumber}
-                                        {txn.commercialInvoiceNo && ` (${txn.commercialInvoiceNo})`}
-                                      </span>
-                                    ) : txn.pickListNumber ? (
-                                      <span className="font-bold text-blue-700">
-                                        Pick: {txn.pickListNumber}
-                                        {txn.arReferenceNo && ` (${txn.arReferenceNo})`}
-                                      </span>
-                                    ) : (
-                                      txn.arReferenceNo || txn.commercialInvoiceNo || "—"
-                                    )}
-                                  </td>
-                                  <td className="py-3 px-3 whitespace-nowrap">
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-                                        <User size={12} />
-                                      </div>
-                                      <div className="truncate">
-                                        <p className="font-bold text-slate-800 truncate">
-                                          {txn.performedByUserName || "System / Operator"}
-                                        </p>
-                                        <p className="text-[10px] font-mono text-text-grey truncate">
-                                          ID: {txn.performedByUserId.slice(0, 8)}…
-                                        </p>
-                                      </div>
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
+                    <DataTable
+                      columns={movementColumns}
+                      data={filteredMovements}
+                      title="Movement history"
+                      subtitle="Read-only stock movement records for this item, including operation, route, reference document, and person in charge."
+                      enableGlobalSearch={false}
+                      enablePagination={false}
+                      stickyColumnIds={["transaction"]}
+                      tableBreakpoint="md"
+                      emptyMessage="No movements match the selected filters."
+                    />
                   )}
                 </div>
               )}

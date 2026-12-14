@@ -180,6 +180,7 @@ export function LocationsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["label"]}
       title="Warehouse Location Grid"
       subtitle="All locations, including those outside the saved map. Capacity reflects current stock."
       icon={<MapPin size={18} />}

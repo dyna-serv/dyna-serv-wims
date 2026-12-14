@@ -25,8 +25,10 @@ const CIPL_OBJECT_PATH_PATTERN =
   /^cipl\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[^/]{1,120}$/i;
 
 export type CreateWrrLine = {
-  /** Legacy compatibility only. New WRRs leave this null; receiving captures lot groups. */
+  /** Pre-alert lot expectation. It does not imply pallet membership. */
   lotNumber?: string | null;
+  /** Original CIPL carton/package quantity, when supplied. */
+  expectedCartonCount?: number | null;
   expectedQty: number;
   unitCbm: number;
   uom: string;
@@ -34,6 +36,7 @@ export type CreateWrrLine = {
   putawayLocationId?: string | null;
   itemId?: string | null;
   itemCode?: string | null;
+  sourceItemCode?: string | null;
   customerItemCode?: string | null;
   manufactureDate?: string | null;
   expiryDate?: string | null;
@@ -183,8 +186,7 @@ function validateLine(
 
   const line = rawLine as Record<string, unknown>;
 
-  // lotNumber is legacy compatibility only. If supplied, reject blank values;
-  // new WRR lines omit it and receive lot identity later per group.
+  // Retain the pre-alert lot when supplied. It does not identify a pallet.
   if (line["lotNumber"] !== undefined && line["lotNumber"] !== null &&
       (typeof line["lotNumber"] !== "string" || line["lotNumber"].trim() === "")) {
     errors.push(`Line[${index}]: lotNumber must be a non-empty string when provided`);
@@ -194,6 +196,12 @@ function validateLine(
   const expectedQty = line["expectedQty"];
   if (typeof expectedQty !== "number" || !Number.isInteger(expectedQty) || expectedQty <= 0) {
     errors.push(`Line[${index}]: expectedQty must be a whole number greater than 0`);
+  }
+
+  const expectedCartonCount = line["expectedCartonCount"];
+  if (expectedCartonCount !== undefined && expectedCartonCount !== null &&
+      (typeof expectedCartonCount !== "number" || !Number.isInteger(expectedCartonCount) || expectedCartonCount <= 0)) {
+    errors.push(`Line[${index}]: expectedCartonCount must be a whole number greater than 0 when provided`);
   }
 
   // uom: required because wrr_items.uom is NOT NULL and the receiving form
@@ -264,6 +272,7 @@ function validateLine(
     errors: [],
     line: {
       lotNumber: typeof line["lotNumber"] === "string" ? line["lotNumber"].trim() : null,
+      expectedCartonCount: typeof expectedCartonCount === "number" ? expectedCartonCount : null,
       expectedQty: expectedQty as number,
       unitCbm: unitCbm as number,
       uom: (uom as string).trim(),
@@ -272,6 +281,7 @@ function validateLine(
         typeof putawayLocationId === "string" ? putawayLocationId : null,
       itemId: (line["itemId"] as string | null | undefined) ?? null,
       itemCode: (line["itemCode"] as string | null | undefined) ?? null,
+      sourceItemCode: (line["sourceItemCode"] as string | null | undefined) ?? null,
       customerItemCode: (line["customerItemCode"] as string | null | undefined) ?? null,
       manufactureDate: (manufactureDate as string | null | undefined) || null,
       expiryDate: (expiryDate as string | null | undefined) || null,

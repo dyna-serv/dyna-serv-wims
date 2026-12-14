@@ -696,6 +696,10 @@ Evaluate expiry at receipt commit; block-policy expired cartons go to Inspection
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
 
+## Pending 2026-12-13 design amendment
+
+The [mixed-pallet receiving amendment](amendment-mixed-pallet-receiving.md) proposes pallet-scoped staging and commit with a pallet-to-content relation, retained CIPL expectations, and organization-owned item validation. It intentionally supersedes the whole-line commit design below if approved. Until then, the approved design below remains the baseline and implementation of the proposed changes is gated.
+
 ## Reconciled design — receiving line loop and placement commit (2026-12-10)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.

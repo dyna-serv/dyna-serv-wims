@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import Link from "next/link";
+import { useState, useMemo, useCallback } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Download, Share2, CheckCircle2, Info, Paperclip } from "@/components/ui/icons";
 import type { AcknowledgementReceiptArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 
 interface AcknowledgementReceiptsTableProps {
@@ -16,29 +16,40 @@ interface AcknowledgementReceiptsTableProps {
 export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTableProps) {
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const [reprintTarget, setReprintTarget] = useState<{ id: string; number: string } | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
-
-  const totalCount = rows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [rows, pageIndex, pageSize]);
-
-  const handleShare = async (r: AcknowledgementReceiptArchiveRow) => {
+  const handleShare = useCallback(async (r: AcknowledgementReceiptArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
       const copied = await copyTextToClipboard(`${window.location.origin}/pick-lists/${r.pickListId}/receipt`);
       alert(copied
         ? `Acknowledgement Receipt ${r.documentNumber} link copied. Paste it where you need it.`
         : `Could not copy the Acknowledgement Receipt ${r.documentNumber} link. Open the receipt and copy its address instead.`);
     }
-  };
+  }, []);
 
-  const handleDownload = (r: AcknowledgementReceiptArchiveRow) => {
+  const handleDownload = useCallback((r: AcknowledgementReceiptArchiveRow) => {
     if (typeof window !== "undefined") {
       window.open(`/pick-lists/${r.pickListId}/receipt`, "_blank");
     }
-  };
+  }, []);
+
+  const columns = useMemo<ColumnDef<AcknowledgementReceiptArchiveRow, unknown>[]>(() => [
+    { accessorKey: "documentNumber", header: "Doc #", cell: ({ row }) => <div><div className="font-mono text-mono-md font-bold text-on-surface">{row.original.documentNumber}</div><div className="font-mono text-mono-sm text-text-grey">PL: {row.original.pickListNumber}</div></div> },
+    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => { const date = new Date(row.original.createdAt); return <time className="font-mono text-mono-md text-text-grey" dateTime={date.toISOString()}>{date.toISOString().slice(0, 10)}</time>; } },
+    { id: "customer", accessorFn: (row) => row.customerPartyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.customerPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.customerPartyCode}</div></div> },
+    { accessorKey: "flowType", header: "Inventory Model", cell: ({ row }) => <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-1 font-label text-label uppercase text-brand-navy">{row.original.flowType}</span> },
+    { accessorKey: "packageCount", header: "Qty / Total", meta: { align: "right" }, cell: ({ row }) => <div><div className="font-mono text-mono-md text-on-surface font-bold">{row.original.packageCount.toLocaleString()} ctns</div><div className="font-mono text-mono-sm text-text-grey">{row.original.totalQuantity.toLocaleString()} pcs total</div></div> },
+    {
+      id: "actions", header: "Actions", enableSorting: false, meta: { align: "right" },
+      cell: ({ row }) => {
+        const record = row.original;
+        return <div className="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={() => setPreviewDoc({ id: record.id, documentNumber: record.documentNumber, title: "Delivery Receipt & Acknowledgement Receipt (DR / AR)", documentType: "acknowledgement_receipt", status: record.status, snapshotHash: record.snapshotHash, generatedAt: record.generatedAt ?? record.createdAt, organizationName: record.customerPartyName, actorName: record.dispatchedByName, previewUrl: `/pick-lists/${record.pickListId}/receipt`, downloadUrl: `/pick-lists/${record.pickListId}/receipt` })} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> Preview</button>
+          {record.deliveryReceiptPath && <button type="button" onClick={() => setPreviewDoc({ id: record.id, documentNumber: `POD-${record.documentNumber.replace(/^AR-/, "")}`, title: "Signed Proof of Delivery (POD)", documentType: "acknowledgement_receipt", status: record.status, snapshotHash: record.snapshotHash, generatedAt: record.generatedAt ?? record.createdAt, organizationName: record.customerPartyName, actorName: record.dispatchedByName, previewUrl: record.deliveryReceiptPath, downloadUrl: record.deliveryReceiptPath })} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Paperclip size={14} /> POD</button>}
+          <button type="button" onClick={() => handleShare(record)} aria-label={`Share acknowledgement receipt ${record.documentNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Share2 size={14} /><span className="sm:hidden">Share</span></button>
+          <button type="button" onClick={() => handleDownload(record)} aria-label={`Open acknowledgement receipt ${record.documentNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3 text-surface-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Download size={14} /><span className="sm:hidden">Open</span></button>
+        </div>;
+      },
+    },
+  ], [handleDownload, handleShare]);
 
   if (rows.length === 0) {
     return (
@@ -64,157 +75,17 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Doc #
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Date
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Customer
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Model
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Qty / Total
-                </th>
-                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {pagedRows.map((r) => {
-                const formattedDate = new Date(r.createdAt).toISOString().slice(0, 10);
-
-                return (
-                  <tr key={r.id} className="hover:bg-surface-light-grey/40 transition-colors">
-                    <td className="px-4 py-3">
-                      <div className="font-mono text-mono-md font-bold text-on-surface">
-                        {r.documentNumber}
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        PL: {r.pickListNumber}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-text-grey">
-                      {formattedDate}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-body text-body-md font-medium text-on-surface">
-                        {r.customerPartyName}
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        {r.customerPartyCode}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-0.5 font-label text-label uppercase text-brand-navy">
-                        {r.flowType}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-mono text-mono-md text-on-surface font-bold">
-                        {r.packageCount.toLocaleString()} ctns
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        {r.totalQuantity.toLocaleString()} pcs total
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewDoc({
-                              id: r.id,
-                              documentNumber: r.documentNumber,
-                              title: "Delivery Receipt & Acknowledgement Receipt (DR / AR)",
-                              documentType: "acknowledgement_receipt",
-                              status: r.status,
-                              snapshotHash: r.snapshotHash,
-                              generatedAt: r.generatedAt ?? r.createdAt,
-                              organizationName: r.customerPartyName,
-                              actorName: r.dispatchedByName,
-                              previewUrl: `/pick-lists/${r.pickListId}/receipt`,
-                              downloadUrl: `/pick-lists/${r.pickListId}/receipt`,
-                            })
-                          }
-                          title="Preview Delivery Receipt"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                        >
-                          <Eye size={14} /> Preview
-                        </button>
-                        {r.deliveryReceiptPath && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPreviewDoc({
-                                id: r.id,
-                                documentNumber: `POD-${r.documentNumber.replace(/^AR-/, "")}`,
-                                title: "Signed Proof of Delivery (POD)",
-                                documentType: "acknowledgement_receipt",
-                                status: r.status,
-                                snapshotHash: r.snapshotHash,
-                                generatedAt: r.generatedAt ?? r.createdAt,
-                                organizationName: r.customerPartyName,
-                                actorName: r.dispatchedByName,
-                                previewUrl: r.deliveryReceiptPath,
-                                downloadUrl: r.deliveryReceiptPath,
-                              })
-                            }
-                            title="Preview Signed Proof of Delivery"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 sm:px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                          >
-                            <Paperclip size={14} /> <span>POD</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleShare(r)}
-                          title="Copy Link"
-                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden transition-colors"
-                        >
-                          <Share2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(r)}
-                          title="Download Document"
-                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-hidden transition-colors"
-                        >
-                          <Download size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <TablePagination
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-          onPageSizeChange={(newPageSize) => {
-            setPageSize(newPageSize);
-            setPageIndex(0);
-          }}
-          pageSizeOptions={[5, 10, 20, 50]}
-        />
-      </div>
-
+      <DataTable
+        columns={columns}
+        data={rows}
+        title="Delivery Receipts and Acknowledgement Receipts"
+        subtitle="Signed dispatch documents and proof-of-delivery records."
+        enableGlobalSearch
+        initialPageSize={10}
+        initialSorting={[{ id: "createdAt", desc: true }]}
+        stickyColumnIds={["documentNumber"]}
+        emptyMessage="No acknowledgement receipts are available."
+      />
       <DocumentPreviewModal
         doc={previewDoc}
         onClose={() => setPreviewDoc(null)}

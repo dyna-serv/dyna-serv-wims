@@ -2,6 +2,7 @@
 
 import { X, ShieldCheck, Check, Lock } from "@/components/ui/icons";
 import type { PermissionCapability } from "@/app/(authenticated)/profile/actions";
+import { Button } from "@/components/ui/Button";
 
 interface EffectivePermissionsModalProps {
   isOpen: boolean;
@@ -28,44 +29,46 @@ export function EffectivePermissionsModal({
   const modules = Object.keys(grouped);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 animate-in fade-in duration-150">
-      <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/50 animate-in fade-in duration-150">
+      <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-surface shadow-2xl border border-border">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8FAFC] px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border bg-background px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-heading text-base font-bold text-slate-900">
+              <h3 className="font-heading text-body-md font-bold text-text-primary">
                 My Effective Platform Permissions
               </h3>
-              <p className="font-body text-xs text-slate-500">
+              <p className="font-body text-body-sm text-text-secondary">
                 Authorized capabilities calculated additively from your assigned roles.
               </p>
             </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Close effective permissions"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
           >
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
 
         {/* Body */}
         <div className="max-h-[65vh] overflow-y-auto p-6 space-y-6">
           {/* Active Roles Summary */}
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2 font-label">
+            <span className="text-body-sm font-bold uppercase tracking-wider text-text-secondary block mb-2 font-label">
               Active Assigned Roles
             </span>
             <div className="flex flex-wrap gap-2">
               {userRoles.map((role) => (
                 <span
                   key={role.key}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-label text-xs font-bold border ${role.color || "bg-slate-100 text-slate-800 border-slate-200"}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-label text-body-sm font-bold border ${role.color || "bg-background text-text-primary border-border"}`}
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-current" />
                   {role.name}
@@ -76,15 +79,15 @@ export function EffectivePermissionsModal({
 
           {/* Module-by-Module Capabilities */}
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-3 font-label">
+            <span className="text-body-sm font-bold uppercase tracking-wider text-text-secondary block mb-3 font-label">
               Authorized Capabilities Matrix ({permissions.length} total grants)
             </span>
 
             {modules.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 p-6 text-center">
-                <Lock className="mx-auto mb-2 h-6 w-6 text-slate-400" />
-                <p className="font-heading text-sm font-bold text-slate-700">Standard Floor View Access</p>
-                <p className="mt-0.5 text-xs text-slate-500">
+              <div className="rounded-xl border border-border p-6 text-center">
+                <Lock className="mx-auto mb-2 h-6 w-6 text-text-secondary" />
+                <p className="font-heading text-body-sm font-bold text-text-primary">Standard Floor View Access</p>
+                <p className="mt-0.5 text-body-sm text-text-secondary">
                   You have essential floor scanning, receiving intake, and picking permissions.
                 </p>
               </div>
@@ -93,11 +96,11 @@ export function EffectivePermissionsModal({
                 {modules.map((modName) => (
                   <div
                     key={modName}
-                    className="rounded-xl border border-slate-200/80 bg-[#F8FAFC]/50 p-4"
+                    className="rounded-xl border border-border/80 bg-background/50 p-4"
                   >
                     <h4 className="font-heading text-eyebrow uppercase text-brand-navy mb-2 flex items-center justify-between">
                       <span>{modName}</span>
-                      <span className="text-[11px] font-normal text-slate-500 lowercase">
+                      <span className="text-body-sm font-normal text-text-secondary lowercase">
                         {grouped[modName].length} capabilities
                       </span>
                     </h4>
@@ -105,16 +108,16 @@ export function EffectivePermissionsModal({
                       {grouped[modName].map((perm, idx) => (
                         <div
                           key={idx}
-                          className="flex items-start gap-2 rounded-lg bg-white p-2 border border-slate-100 text-xs"
+                          className="flex items-start gap-2 rounded-lg bg-surface p-2 border border-border text-body-sm"
                         >
-                          <Check className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                          <Check className="h-4 w-4 shrink-0 text-success mt-0.5" />
                           <div>
-                            <span className="font-mono font-bold text-slate-800 uppercase">
+                            <span className="font-mono font-bold text-text-primary uppercase">
                               {perm.action}
                             </span>
-                            <span className="text-slate-400 mx-1">·</span>
-                            <span className="font-mono text-slate-600">{perm.resource}</span>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
+                            <span className="text-text-secondary mx-1">·</span>
+                            <span className="font-mono text-text-secondary">{perm.resource}</span>
+                            <p className="text-body-sm text-text-secondary mt-0.5">
                               {perm.description}
                             </p>
                           </div>
@@ -129,17 +132,18 @@ export function EffectivePermissionsModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-100 bg-[#F8FAFC] px-6 py-3">
-          <span className="text-[11px] text-slate-400 font-body">
+        <div className="flex items-center justify-between border-t border-border bg-background px-6 py-3">
+          <span className="text-body-sm text-text-secondary font-body">
             Permissions are managed by your System Administrator.
           </span>
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={onClose}
-            className="rounded-xl bg-brand-navy px-4 py-2 font-label text-xs font-bold text-white hover:bg-brand-navy/90"
           >
             Close
-          </button>
+          </Button>
         </div>
       </div>
     </div>

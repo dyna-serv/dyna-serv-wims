@@ -26,17 +26,15 @@ import { getWrrDocument, getWrrPutawayAllocations } from "@/lib/db/queries/recei
 import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 import { resolveReceivingDiscrepancy } from "@/lib/actions/receiving-discrepancies";
 import { startReceiving, getCiplSignedUrl, cancelWrr } from "@/lib/actions/receiving";
-import type { WrrItemRow } from "@/lib/db/queries/receiving";
-import { WRRUnitLabelGenerator } from "@/components/barcode/WRRUnitLabelGenerator";
 import { FlaskConical, ChevronRight } from "@/components/ui/icons";
 import { CiplDocumentLink, type SignedUrlResult } from "./_components/CiplDocumentLink";
 import { WrrDetailTabs } from "./_components/WrrDetailTabs";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
-import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
 import { boxesToPieces } from "@/lib/inventory/quantities";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDateTime } from "@/lib/user-settings/format";
+import { ReceivingShipmentTable, ReceivingShortageTable } from "./_components/ReceivingWrrTables";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -351,41 +349,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
                   {totalMissingUnits.toLocaleString()} units ({totalMissingCartons} cartons) missing
                 </span>.
               </p>
-              <div className="mt-4 overflow-x-auto rounded-lg border border-status-held/20 bg-surface-white">
-                <table className="w-full min-w-[620px] border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-status-held/20 bg-status-held/5">
-                      <th className="px-3 py-2 font-label text-label uppercase text-text-grey">Item / Lot</th>
-                      <th className="px-3 py-2 text-right font-label text-label uppercase text-text-grey">Expected</th>
-                      <th className="px-3 py-2 text-right font-label text-label uppercase text-text-grey">Posted</th>
-                      <th className="px-3 py-2 text-right font-label text-label uppercase text-text-grey">Missing</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-status-held/10">
-                    {shortageItems.map((item) => {
-                      const missingCartons = Math.max(0, item.cartonCount - item.scannedQty);
-                      const spq = Number(item.spq) || 1;
-                      return (
-                        <tr key={item.id}>
-                          <td className="px-3 py-2 font-body text-body-sm text-on-surface">
-                            <span className="block font-mono font-bold">{item.itemCode ?? "—"}</span>
-                            <span className="block text-text-grey">Lot {item.lotNumber}</span>
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono text-body-sm text-on-surface">
-                            {item.expectedQty.toLocaleString()} {item.uom || "PCS"} ({item.cartonCount} cartons)
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono text-body-sm text-status-available">
-                            {boxesToPieces(item.scannedQty, spq).toLocaleString()} {item.uom || "PCS"} ({item.scannedQty} cartons)
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono text-body-sm font-bold text-status-held">
-                            {boxesToPieces(missingCartons, spq).toLocaleString()} {item.uom || "PCS"} ({missingCartons} cartons)
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <ReceivingShortageTable items={shortageItems} />
             </div>
           </div>
         </div>
@@ -445,113 +409,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
                 </p>
               </div>
             ) : (<>
-              <MobileDataCardList className="md:hidden">
-                {wrr.items.map((item: WrrItemRow) => {
-                  const spq = Number(item.spq) || 1;
-                  const isShortage = item.scannedQty < item.cartonCount && wrr.status === "confirmed";
-                  return (
-                    <MobileDataCard
-                      key={item.id}
-                      title={item.itemCode ?? "Unknown item"}
-                      subtitle={`Lot ${item.lotNumber}`}
-                      badge={<span className="rounded-full bg-surface-light-grey px-2 py-1 font-label text-xs font-bold text-text-secondary">SPQ {spq}</span>}
-                      fields={[
-                        { label: "Customer code", value: item.customerItemCode ?? "—" },
-                        { label: "Mfg. date", value: item.manufactureDate ?? "—" },
-                        { label: "Expiry date", value: item.expiryDate ?? "—" },
-                        { label: "Expected", value: `${item.expectedQty.toLocaleString()} ${item.uom || "PCS"} (${item.cartonCount} cartons)` },
-                        { label: "Received", value: <span className={isShortage ? "font-bold text-status-held" : ""}>{boxesToPieces(item.scannedQty, spq).toLocaleString()} {item.uom || "PCS"} ({item.scannedQty} cartons)</span> },
-                        { label: "Remarks", value: item.remarks ?? "—", className: "col-span-2" },
-                      ]}
-                    >
-                      <div className="mt-3 border-t border-border pt-3">
-                        <WRRUnitLabelGenerator wrrItemId={item.id} wrrNumber={wrr.wrrNumber} itemCode={item.itemCode ?? item.lotNumber} lotNumber={item.lotNumber} cartonCount={item.cartonCount} spq={spq} uom={item.uom || "units"} />
-                      </div>
-                    </MobileDataCard>
-                  );
-                })}
-              </MobileDataCardList>
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                        Lot Number
-                      </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                        Item Code & SPQ
-                      </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                        Customer Code
-                      </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                        Mfg. Date
-                      </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">Expiry Date</th>
-                        <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                        Expected Qty (Units)
-                      </th>
-                      <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                        Received Qty (Units)
-                      </th>
-                      <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                        Remarks
-                      </th>
-                      <th className="px-4 py-3 text-center font-label text-label uppercase tracking-wider text-text-grey">
-                        Labels
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-outline-variant/30">
-                    {wrr.items.map((item: WrrItemRow) => {
-                      const spq = Number(item.spq) || 1;
-                      const isShortage = item.scannedQty < item.cartonCount && wrr.status === "confirmed";
-
-                      return (
-                        <tr key={item.id} className="hover:bg-surface-light-grey/50">
-                          <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                            {item.lotNumber}
-                          </td>
-                          <td className="px-4 py-3 font-body text-body-md text-on-surface">
-                            <span className="block font-mono font-bold text-brand-navy">Dyna-Serv: {item.itemCode ?? "—"}</span>
-                            <span className="mt-0.5 block text-text-grey text-body-sm">Supplier: {item.supplierItemCode ?? "—"}</span>
-                            <span className="mt-1 inline-block rounded bg-surface-light-grey px-1.5 py-0.5 font-label text-label-xs font-bold text-text-grey">
-                              SPQ: {spq} {item.uom || "PCS"}/Carton
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 font-mono text-mono-md text-on-surface">{item.customerItemCode ?? "—"}</td>
-                          <td className="px-4 py-3 font-body text-body-md text-on-surface">{item.manufactureDate ?? "—"}</td>
-                          <td className="px-4 py-3 font-body text-body-md text-on-surface">{item.expiryDate ?? "—"}</td>
-                          <td className="px-4 py-3 text-right font-body text-body-md text-on-surface">
-                            <span className="font-mono font-bold block">{item.expectedQty.toLocaleString()} {item.uom || "PCS"}</span>
-                        <span className="text-text-grey font-mono text-body-xs">({item.cartonCount} cartons)</span>
-                          </td>
-                          <td className="px-4 py-3 text-right font-body text-body-md text-on-surface">
-                            <span className={`font-mono font-bold block ${isShortage ? "text-status-held" : ""}`}>
-                              {boxesToPieces(item.scannedQty, spq).toLocaleString()} {item.uom || "PCS"}
-                            </span>
-                            <span className="text-text-grey font-mono text-body-xs">
-                              ({item.scannedQty} cartons)
-                            </span>
-                          </td>
-                          <td className="max-w-56 px-4 py-3 font-body text-body-md text-text-grey">{item.remarks ?? "—"}</td>
-                          <td className="min-w-[188px] px-4 py-3 text-center align-middle">
-                            <WRRUnitLabelGenerator
-                              wrrItemId={item.id}
-                              wrrNumber={wrr.wrrNumber}
-                              itemCode={item.itemCode ?? item.lotNumber}
-                              lotNumber={item.lotNumber}
-                            cartonCount={item.cartonCount}
-                              spq={spq}
-                              uom={item.uom || "units"}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <ReceivingShipmentTable items={wrr.items} wrrNumber={wrr.wrrNumber} wrrStatus={wrr.status} />
             </>)}
           </div>
         }

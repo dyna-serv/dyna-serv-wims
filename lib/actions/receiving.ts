@@ -160,6 +160,7 @@ export type SetWrrLineDispositionResult = { ok: true } | { ok: false; errors: st
 export type UpdateWrrLineInput = {
   id: string;
   lotNumber?: string | null;
+  expectedCartonCount?: number | null;
   expectedQty: number;
   unitCbm: number;
   uom: string;
@@ -353,39 +354,13 @@ export async function createWrr(
         return { ok: false, errors: [resolvedModel.ok ? organizationValidationMessage("inventory_model_must_match_organization") : organizationValidationMessage(resolvedModel.error)] } satisfies CreateWrrActionResult;
       }
 
-      const assignmentErrors: string[] = [];
-      const resolvedLines = [];
-      for (const line of data.lines) {
-        if (line.itemId || !line.itemCode) {
-          resolvedLines.push(line);
-          continue;
-        }
-
-        const catalogMatches = await db
-          .select({ id: itemCatalog.id, defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId })
-          .from(itemCatalog)
-          .where(or(
-            eq(itemCatalog.code, line.itemCode),
-            eq(itemCatalog.supplierItemCode, line.itemCode),
-            eq(itemCatalog.dsgcItemNumber, line.itemCode),
-            eq(itemCatalog.barcode, line.itemCode),
-          ))
-          .limit(1);
-        const match = catalogMatches[0] as { id: string; defaultSupplierPartyId: string | null } | undefined;
-        // Imported catalog rows may have no default organization yet. The WRR
-        // source organization is authoritative for that receipt; only reject
-        // an item that is explicitly assigned to a different organization.
-        if (match && match.defaultSupplierPartyId && match.defaultSupplierPartyId !== data.vendorPartyId) {
-          assignmentErrors.push("The selected item is not assigned to this organization. Assign the material in Master Data before staging the WRR.");
-          resolvedLines.push(line);
-          continue;
-        }
-        resolvedLines.push(match ? { ...line, itemId: match.id } : line);
+      // A source item code is not proof of enrollment or ownership. Only an
+      // explicit active itemId selected from this Organization's catalog can
+      // bind a WRR line; unresolved CIPL rows remain pre-alert evidence.
+      const resolvedLines = data.lines;
+      if (resolvedLines.some((line) => !line.itemId)) {
+        return { ok: false, errors: ["Select an active item enrolled to this Organization before staging the WRR. Enroll the item in Master Data, then return to this CIPL."] } satisfies CreateWrrActionResult;
       }
-      if (assignmentErrors.length > 0) {
-        return { ok: false, errors: assignmentErrors } satisfies CreateWrrActionResult;
-      }
-
       const resolvedItemIds = resolvedLines.map((line) => line.itemId).filter((id): id is string => Boolean(id));
       let persistedLines = resolvedLines;
       if (resolvedItemIds.length > 0) {
@@ -423,7 +398,7 @@ export async function createWrr(
           if (catalogItem.isActive === false) {
             return { ok: false, errors: ["The selected item is inactive. Choose an active material in Master Data."] } satisfies CreateWrrActionResult;
           }
-          if (catalogItem.defaultSupplierPartyId && catalogItem.defaultSupplierPartyId !== data.vendorPartyId) {
+          if (catalogItem.defaultSupplierPartyId !== data.vendorPartyId) {
             return { ok: false, errors: ["The selected item is not assigned to this organization. Assign the material in Master Data before staging the WRR."] } satisfies CreateWrrActionResult;
           }
         }
@@ -438,10 +413,11 @@ export async function createWrr(
         const spqById = new Map<string, number>(catalogRows.map((row: { id: string; spq: number }) => [row.id, positiveInteger(row.spq)] as [string, number]));
         const quantityMismatch = persistedLines.find((line) => {
           const spq = line.itemId ? spqById.get(line.itemId) : undefined;
-          return spq !== undefined && exactCartonCount(line.expectedQty, spq) === null;
+          const derived = spq === undefined ? null : exactCartonCount(line.expectedQty, spq);
+          return spq !== undefined && (derived === null || (line.expectedCartonCount != null && derived !== line.expectedCartonCount));
         });
         if (quantityMismatch) {
-          return { ok: false, errors: ["Expected total quantity must be divisible by the selected item's SPQ before carton QR labels can be generated."] } satisfies CreateWrrActionResult;
+          return { ok: false, errors: ["The CIPL carton quantity and total units do not match the selected item's SPQ. Review the expected quantities before staging the WRR."] } satisfies CreateWrrActionResult;
         }
       }
 
@@ -502,9 +478,10 @@ export async function createWrr(
         persistedLines.map((line) => ({
           wrrId: inserted.id,
           itemId: line.itemId ?? null,
-          itemCode: line.itemCode ?? null,
+          itemCode: line.sourceItemCode?.trim() || line.itemCode?.trim() || null,
           customerItemCode: line.customerItemCode ?? null,
           lotNumber: line.lotNumber ?? null,
+          expectedCartonCount: line.expectedCartonCount ?? null,
           manufactureDate: line.manufactureDate ?? null,
           expiryDate: line.expiryDate ?? null,
           remarks: line.remarks ?? null,
@@ -657,6 +634,15 @@ export async function updateWrrHeader(
     if (!resolvedModel.ok || resolvedModel.inventoryModel !== input.flowType) {
       return { ok: false, errors: [resolvedModel.ok ? "inventory_model_must_match_organization" : resolvedModel.error] } satisfies UpdateWrrResult;
     }
+    const enrolledLines = await db.select({
+      itemId: wrrItems.itemId,
+      isActive: itemCatalog.isActive,
+      defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
+    }).from(wrrItems).leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId)).where(eq(wrrItems.wrrId, wrrId));
+    if (enrolledLines.some((line: { itemId: string | null; isActive: boolean | null; defaultSupplierPartyId: string | null }) =>
+      !line.itemId || line.isActive !== true || line.defaultSupplierPartyId !== input.vendorPartyId)) {
+      return { ok: false, errors: ["Every expected line must use an active item enrolled to the selected Organization before changing the WRR header."] } satisfies UpdateWrrResult;
+    }
     const updated = await db.update(wrrDocuments).set({
       vendorPartyId: input.vendorPartyId,
       flowType: input.flowType,
@@ -694,12 +680,12 @@ export async function updateWrrLines(
 
   const result = await withRlsTransaction(rlsDeps, async (tx) => {
     const database = tx.db as DbLike;
-    const documents = await database.select({ status: wrrDocuments.status }).from(wrrDocuments).where(eq(wrrDocuments.id, wrrId));
+    const documents = await database.select({ status: wrrDocuments.status, vendorPartyId: wrrDocuments.vendorPartyId }).from(wrrDocuments).where(eq(wrrDocuments.id, wrrId));
     if (documents.length !== 1 || documents[0].status !== "staged_pending_arrival") {
       return { ok: false, errors: ["Expected lines can only be edited while the WRR is staged."] } satisfies UpdateWrrResult;
     }
     const existingLines = await database
-      .select({ id: wrrItems.id, itemId: wrrItems.itemId, spq: itemCatalog.spq, enrolledUom: itemCatalog.uom })
+      .select({ id: wrrItems.id, itemId: wrrItems.itemId, spq: itemCatalog.spq, enrolledUom: itemCatalog.uom, defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId, isActive: itemCatalog.isActive })
       .from(wrrItems)
       .leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
       .where(and(
@@ -707,22 +693,27 @@ export async function updateWrrLines(
         or(...lines.map((line) => eq(wrrItems.id, line.id))),
       ));
     const existingById = new Map(
-      (existingLines as Array<{ id: string; itemId: string | null; spq: number | null; enrolledUom: string | null }>).map((line) => [line.id, line] as const),
+      (existingLines as Array<{ id: string; itemId: string | null; spq: number | null; enrolledUom: string | null; defaultSupplierPartyId: string | null; isActive: boolean | null }>).map((line) => [line.id, line] as const),
     );
     if (existingById.size !== lines.length) {
       return { ok: false, errors: ["One or more expected lines no longer belong to this WRR."] } satisfies UpdateWrrResult;
     }
     for (const line of lines) {
       const existing = existingById.get(line.id);
+      if (!existing?.itemId || !existing.isActive || existing.defaultSupplierPartyId !== documents[0].vendorPartyId) {
+        return { ok: false, errors: ["The expected line is no longer an active item enrolled to this Organization. Re-enroll or select the correct item in Master Data."] } satisfies UpdateWrrResult;
+      }
       const spq = existing?.spq == null ? null : positiveInteger(existing.spq);
-      if (spq !== null && exactCartonCount(line.expectedQty, spq) === null) {
-        return { ok: false, errors: ["Expected total quantity must be divisible by the enrolled item's SPQ before carton QR labels can be generated."] } satisfies UpdateWrrResult;
+      if (spq !== null && (exactCartonCount(line.expectedQty, spq) === null || (line.expectedCartonCount != null && exactCartonCount(line.expectedQty, spq) !== line.expectedCartonCount))) {
+        return { ok: false, errors: ["The CIPL carton quantity and total units do not match the enrolled item's SPQ."] } satisfies UpdateWrrResult;
       }
     }
     for (const line of lines) {
       const existing = existingById.get(line.id);
       const changed = await database.update(wrrItems).set({
         expectedQty: line.expectedQty, unitCbm: String(line.unitCbm),
+        lotNumber: line.lotNumber?.trim() || null,
+        expectedCartonCount: line.expectedCartonCount ?? null,
         uom: existing?.enrolledUom ? canonicalItemUom(existing.enrolledUom) : line.uom.trim(),
         itemCode: line.itemCode?.trim() || null, customerItemCode: line.customerItemCode?.trim() || null,
         manufactureDate: line.manufactureDate || null, expiryDate: line.expiryDate || null, remarks: line.remarks?.trim() || null,
@@ -920,6 +911,17 @@ export async function recordScan(
   const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
 
+    // Serialize legacy scans with pallet-draft creation and reconciliation.
+    await tx.execute({ sql: "SELECT id FROM public.wrr_documents WHERE id = $1 FOR UPDATE", params: [wrrId] });
+    const physicalDraft = await tx.execute({
+      sql: "SELECT 1 FROM public.receiving_pallet_drafts WHERE wrr_id = $1 AND status IN ('staged','committed') LIMIT 1",
+      params: [wrrId],
+    });
+    const physicalRows = Array.isArray(physicalDraft) ? physicalDraft : (physicalDraft as { rows?: unknown } | null)?.rows;
+    if (Array.isArray(physicalRows) && physicalRows.length > 0) {
+      return { ok: false, reason: "physical_pallet_receiving_active" } satisfies RecordScanResult;
+    }
+
     // 2. Fetch WRR with items
     const doc = await fetchWrrForAction(db, wrrId);
     if (doc === null) {
@@ -960,6 +962,15 @@ export async function recordScan(
     const line = matchResult.line;
     if (expectedWrrItemId && line.id !== expectedWrrItemId) {
       return { ok: false, reason: "stale_scan" } satisfies RecordScanResult;
+    }
+    if (!line.itemId) return { ok: false, reason: "unknown_item" } satisfies RecordScanResult;
+    const eligibleItem = await db
+      .select({ isActive: itemCatalog.isActive, ownerPartyId: itemCatalog.defaultSupplierPartyId })
+      .from(itemCatalog)
+      .where(eq(itemCatalog.id, line.itemId))
+      .limit(1);
+    if (!eligibleItem[0]?.isActive || eligibleItem[0].ownerPartyId !== doc.vendorPartyId) {
+      return { ok: false, reason: "unknown_item" } satisfies RecordScanResult;
     }
 
     // 5. Advance the matched line. Store-line scans consume the remaining
@@ -1167,6 +1178,18 @@ export async function commitWrrLine(
   try {
     rlsResult = await withRlsTransaction(rlsDeps, async (rlsTx) => {
       const tx = rlsTx.db as DbLike;
+      // Use the same WRR-before-line lock order as pallet draft creation and
+      // scanning so a stale line-based page cannot cross into physical mode.
+      await rlsTx.execute({ sql: "SELECT id FROM public.wrr_documents WHERE id = $1 FOR UPDATE", params: [wrrId] });
+      const physicalDraft = await rlsTx.execute({
+        sql: "SELECT 1 FROM public.receiving_pallet_drafts WHERE wrr_id = $1 AND status IN ('staged','committed') LIMIT 1",
+        params: [wrrId],
+      });
+      const physicalRows = Array.isArray(physicalDraft) ? physicalDraft : (physicalDraft as { rows?: unknown } | null)?.rows;
+      if (Array.isArray(physicalRows) && physicalRows.length > 0) {
+        return { ok: false, errors: ["Physical pallet receiving has started for this WRR. Continue with its staged pallet labels and reconcile the WRR there."] } satisfies CommitWrrLineResult;
+      }
+
       // Serialize receipt/date edits and policy changes before authoritative reads.
       await rlsTx.execute({ sql: "SELECT wi.id FROM wrr_items wi WHERE wi.id = $1 AND wi.wrr_id = $2 FOR UPDATE", params: [wrrItemId, wrrId] });
       await rlsTx.execute({ sql: "SELECT i.id FROM items i JOIN wrr_items wi ON wi.item_id = i.id WHERE wi.id = $1 AND wi.wrr_id = $2 FOR SHARE OF i", params: [wrrItemId, wrrId] });
@@ -1184,12 +1207,15 @@ export async function commitWrrLine(
         return { ok: false, errors: ["The WRR line must be matched to an enrolled item before receiving."] } satisfies CommitWrrLineResult;
       }
       const [catalogItem] = await tx
-        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, scanMode: itemCatalog.scanMode })
+        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, scanMode: itemCatalog.scanMode, isActive: itemCatalog.isActive, ownerPartyId: itemCatalog.defaultSupplierPartyId })
         .from(itemCatalog)
         .where(eq(itemCatalog.id, line.itemId))
         .limit(1);
       if (!catalogItem || !Number.isInteger(catalogItem.spq) || catalogItem.spq <= 0) {
         return { ok: false, errors: ["The enrolled item's SPQ is missing or invalid; update Material Enrollment before receiving."] } satisfies CommitWrrLineResult;
+      }
+      if (!catalogItem.isActive || catalogItem.ownerPartyId !== doc.vendorPartyId) {
+        return { ok: false, errors: ["The item is not active and enrolled to this Organization. Resolve it in Master Data before receiving."] } satisfies CommitWrrLineResult;
       }
       const spq = catalogItem.spq;
       const cartonCount = exactCartonCount(line.expectedQty, spq);

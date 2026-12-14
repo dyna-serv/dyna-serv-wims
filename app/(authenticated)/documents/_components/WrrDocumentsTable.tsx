@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import Link from "next/link";
+import { useState, useMemo, useCallback } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { FileText, Eye, Download, Share2, Package } from "@/components/ui/icons";
 import type { WrrArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 
 interface WrrDocumentsTableProps {
@@ -14,29 +14,56 @@ interface WrrDocumentsTableProps {
 
 export function WrrDocumentsTable({ rows }: WrrDocumentsTableProps) {
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
-
-  const totalCount = rows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [rows, pageIndex, pageSize]);
-
-  const handleShare = async (r: WrrArchiveRow) => {
+  const handleShare = useCallback(async (r: WrrArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
       const copied = await copyTextToClipboard(`${window.location.origin}/receiving/${r.id}/print`);
       alert(copied
         ? `WRR ${r.wrrNumber} link copied. Paste it where you need it.`
         : `Could not copy the WRR ${r.wrrNumber} link. Open the document and copy its address instead.`);
     }
-  };
+  }, []);
 
-  const handleDownload = (r: WrrArchiveRow) => {
+  const handleDownload = useCallback((r: WrrArchiveRow) => {
     if (typeof window !== "undefined") {
       window.open(`/receiving/${r.id}/print`, "_blank");
     }
-  };
+  }, []);
+
+  const columns = useMemo<ColumnDef<WrrArchiveRow, unknown>[]>(() => [
+    {
+      accessorKey: "wrrNumber",
+      header: "WRR #",
+      cell: ({ row }) => <div><div className="font-mono text-mono-md font-bold text-on-surface">{row.original.wrrNumber}</div>{row.original.commercialInvoiceNo && <div className="font-mono text-mono-sm text-text-grey">CIPL: {row.original.commercialInvoiceNo}</div>}</div>,
+    },
+    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => { const date = new Date(row.original.createdAt); return <time className="font-mono text-mono-md text-text-grey" dateTime={date.toISOString()}>{date.toISOString().slice(0, 10)}</time>; } },
+    { id: "organization", accessorFn: (row) => row.vendorPartyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.vendorPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.vendorPartyCode}</div></div> },
+    { accessorKey: "flowType", header: "Inventory Model", cell: ({ row }) => <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-1 font-label text-label uppercase text-brand-navy">{row.original.flowType}</span> },
+    { accessorKey: "totalQuantity", header: "Items / Qty", meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-mono-md text-on-surface">{row.original.itemCount} items / {row.original.totalQuantity.toLocaleString()} pcs</span> },
+    {
+      id: "actions", header: "Actions", enableSorting: false, meta: { align: "right" },
+      cell: ({ row }) => {
+        const record = row.original;
+        const openPreview = (type: "wrr" | "inbound_receipt") => setPreviewDoc({
+          id: record.id,
+          documentNumber: type === "wrr" ? record.wrrNumber : `IGR-${record.wrrNumber.replace(/^WRR-/, "")}`,
+          title: type === "wrr" ? "Warehouse Receiving Report (WRR)" : "Inbound Goods Turnover Receipt",
+          documentType: type,
+          status: record.status,
+          generatedAt: record.confirmedAt ?? record.createdAt,
+          organizationName: record.vendorPartyName,
+          actorName: record.stagedByUserName,
+          previewUrl: type === "wrr" ? `/receiving/${record.id}/print` : `/receiving/${record.id}/receipt`,
+          downloadUrl: type === "wrr" ? `/receiving/${record.id}/print` : `/receiving/${record.id}/receipt`,
+        });
+        return <div className="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={() => openPreview("wrr")} aria-label={`Preview WRR ${record.wrrNumber}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> WRR</button>
+          <button type="button" onClick={() => openPreview("inbound_receipt")} aria-label={`Preview receipt for ${record.wrrNumber}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><FileText size={14} /> Receipt</button>
+          <button type="button" onClick={() => handleShare(record)} aria-label={`Share WRR ${record.wrrNumber}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Share2 size={14} /><span className="sm:hidden">Share</span></button>
+          <button type="button" onClick={() => handleDownload(record)} aria-label={`Open WRR ${record.wrrNumber}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-3 text-surface-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Download size={14} /><span className="sm:hidden">Open</span></button>
+        </div>;
+      },
+    },
+  ], [handleDownload, handleShare]);
 
   if (rows.length === 0) {
     return (
@@ -54,151 +81,17 @@ export function WrrDocumentsTable({ rows }: WrrDocumentsTableProps) {
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  WRR #
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Date
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Organization
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Model
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                  Items / Qty
-                </th>
-                <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {pagedRows.map((r) => {
-                const formattedDate = new Date(r.createdAt).toISOString().slice(0, 10);
-
-                return (
-                  <tr key={r.id} className="hover:bg-surface-light-grey/40 transition-colors">
-                    <td className="px-4 py-3">
-                      <div className="font-mono text-mono-md font-bold text-on-surface">
-                        {r.wrrNumber}
-                      </div>
-                      {r.commercialInvoiceNo && (
-                        <div className="font-mono text-mono-sm text-text-grey">
-                          CIPL: {r.commercialInvoiceNo}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-text-grey">
-                      {formattedDate}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-body text-body-md font-medium text-on-surface">
-                        {r.vendorPartyName}
-                      </div>
-                      <div className="font-mono text-mono-sm text-text-grey">
-                        {r.vendorPartyCode}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-0.5 font-label text-label uppercase text-brand-navy">
-                        {r.flowType}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                      {r.itemCount} items / {r.totalQuantity.toLocaleString()} pcs
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewDoc({
-                              id: r.id,
-                              documentNumber: r.wrrNumber,
-                              title: "Warehouse Receiving Report (WRR)",
-                              documentType: "wrr",
-                              status: r.status,
-                              generatedAt: r.confirmedAt ?? r.createdAt,
-                              organizationName: r.vendorPartyName,
-                              actorName: r.stagedByUserName,
-                              previewUrl: `/receiving/${r.id}/print`,
-                              downloadUrl: `/receiving/${r.id}/print`,
-                            })
-                          }
-                          title="Preview Warehouse Receiving Report"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 sm:px-3 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                        >
-                          <Eye size={14} /> <span>WRR</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewDoc({
-                              id: r.id,
-                              documentNumber: `IGR-${r.wrrNumber.replace(/^WRR-/, "")}`,
-                              title: "Inbound Goods Turnover Receipt",
-                              documentType: "inbound_receipt",
-                              status: r.status,
-                              generatedAt: r.confirmedAt ?? r.createdAt,
-                              organizationName: r.vendorPartyName,
-                              actorName: r.stagedByUserName,
-                              previewUrl: `/receiving/${r.id}/receipt`,
-                              downloadUrl: `/receiving/${r.id}/receipt`,
-                            })
-                          }
-                          title="Preview Inbound Turnover Receipt"
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 sm:px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                        >
-                          <FileText size={14} /> <span>Receipt</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleShare(r)}
-                          title="Copy Link"
-                          className="inline-flex h-9 items-center justify-center rounded-xl border border-outline-variant/40 bg-surface-white px-2.5 text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus:outline-hidden transition-colors"
-                        >
-                          <Share2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(r)}
-                          title="Download PDF"
-                          className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-navy px-2.5 text-surface-white hover:bg-brand-navy/90 focus:outline-hidden transition-colors"
-                        >
-                          <Download size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <TablePagination
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-          onPageSizeChange={(newPageSize) => {
-            setPageSize(newPageSize);
-            setPageIndex(0);
-          }}
-          pageSizeOptions={[5, 10, 20, 50]}
-        />
-      </div>
-
+      <DataTable
+        columns={columns}
+        data={rows}
+        title="Warehouse Receiving Reports"
+        subtitle="Confirmed receiving records and their generated documents."
+        enableGlobalSearch
+        initialPageSize={10}
+        initialSorting={[{ id: "createdAt", desc: true }]}
+        stickyColumnIds={["wrrNumber"]}
+        emptyMessage="No warehouse receiving reports are available."
+      />
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
     </>
   );

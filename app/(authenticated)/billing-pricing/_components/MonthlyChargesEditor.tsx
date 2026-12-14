@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useMemo, useState, useTransition } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Truck, FileText, Users, Plus, Save, Clock } from "@/components/ui/icons";
+import { DataTable } from "@/components/tables/DataTable";
 import { logManpowerHoursAction } from "@/lib/actions/vmi-manpower";
 import type { VmiChargeLineRow, VmiManpowerSummary } from "@/lib/billing/queries/vmi-ledger";
 
@@ -37,6 +39,13 @@ export function MonthlyChargesEditor({
   const totalDeliveryUsd = lockedFxRate > 0 ? totalDeliveryPhp / lockedFxRate : 0;
   const totalDocUsd = docLines.reduce((sum, l) => sum + (l.currency === "USD" ? l.amount : l.amount / lockedFxRate), 0);
   const manpowerTotalUsd = parseFloat(manpowerHours || "0") * manpowerSummary.ratePerHour;
+  const chargeLineColumns = useMemo<ColumnDef<VmiChargeLineRow>[]>(() => [
+    { accessorKey: "createdAt", header: "Date", cell: ({ getValue }) => String(getValue()).slice(0, 10) },
+    { accessorKey: "chargeType", header: "Type", cell: ({ getValue }) => <span className="inline-flex rounded bg-brand-navy/10 px-2 py-0.5 font-label text-label uppercase text-brand-navy">{String(getValue())}</span> },
+    { id: "description", header: "Description", accessorFn: (line) => line.notes || `${line.chargeType} fee` },
+    { id: "phpAmount", header: "PHP Amount", accessorFn: (line) => line.currency === "PHP" ? line.amount : null, meta: { align: "right" }, cell: ({ row }) => row.original.currency === "PHP" ? `₱${row.original.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "—" },
+    { id: "usdAmount", header: "USD Amount", accessorFn: (line) => line.currency === "USD" ? line.amount : null, meta: { align: "right" }, cell: ({ row }) => row.original.currency === "USD" ? `$${row.original.amount.toFixed(2)}` : "—" },
+  ], []);
 
   function handleSaveManpower(e: React.FormEvent) {
     e.preventDefault();
@@ -168,58 +177,16 @@ export function MonthlyChargesEditor({
           Itemized Monthly Service Charges ({partyName})
         </h3>
 
-        {chargeLines.length === 0 ? (
-          <p className="py-6 text-center font-body text-body-md text-text-grey">
-            No delivery or ad-hoc service charges recorded for this period yet.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-2.5 text-left font-label text-label font-bold uppercase text-text-grey">
-                    Date
-                  </th>
-                  <th className="px-4 py-2.5 text-left font-label text-label font-bold uppercase text-text-grey">
-                    Type
-                  </th>
-                  <th className="px-4 py-2.5 text-left font-label text-label font-bold uppercase text-text-grey">
-                    Description
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-label text-label font-bold uppercase text-text-grey">
-                    PHP Amount
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-label text-label font-bold uppercase text-text-grey">
-                    USD Amount
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30 font-body text-body-md text-on-surface">
-                {chargeLines.map((line) => (
-                  <tr key={line.id} className="hover:bg-surface-light-grey/40">
-                    <td className="px-4 py-2.5 font-mono text-mono-sm text-text-grey">
-                      {line.createdAt.slice(0, 10)}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="inline-flex rounded bg-brand-navy/10 px-2 py-0.5 font-label text-label uppercase text-brand-navy">
-                        {line.chargeType}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 font-body">
-                      {line.notes || `${line.chargeType} fee`}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-mono-md">
-                      {line.currency === "PHP" ? `₱${line.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-mono-md font-bold">
-                      {line.currency === "USD" ? `$${line.amount.toFixed(2)}` : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataTable
+          title={`Itemized Monthly Service Charges — ${partyName}`}
+          columns={chargeLineColumns}
+          data={chargeLines}
+          stickyColumnIds={["createdAt"]}
+          enableGlobalSearch={false}
+          initialSorting={[{ id: "createdAt", desc: true }]}
+          initialPageSize={10}
+          emptyMessage="No delivery or ad-hoc service charges recorded for this period yet."
+        />
       </div>
     </div>
   );

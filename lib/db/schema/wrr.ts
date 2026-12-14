@@ -35,9 +35,11 @@ export const wrrItems = pgTable("wrr_items", {
   itemId: uuid("item_id").references(() => items.id), // Nullable: CIPL may reference an item not yet enrolled; resolved via 06's enrollment flow before receipt confirmation (07 design.md §6, §8 requires resolved item data as a commit prerequisite)
   itemCode: varchar("item_code", { length: 100 }), // Supplier Part Number from CIPL
   customerItemCode: varchar("customer_item_code", { length: 100 }), // Customer Part Number from CIPL
-  // Lot identity is captured per receiving lot group, not on the expected WRR
-  // line. Keep this nullable for legacy history and migration backfill.
+  // Expected CIPL lot, when supplied. It is an expectation only; actual pallet
+  // composition still records item-scoped lots at receiving.
   lotNumber: varchar("lot_number", { length: 100 }),
+  // Original pre-alert carton/package quantity, separate from base units.
+  expectedCartonCount: integer("expected_carton_count"),
   manufactureDate: date("manufacture_date"), // Supplier-declared date, copied to lots on receipt
   expiryDate: date("expiry_date"), // Required for perishable items; copied to lots on receipt
   remarks: text("remarks"), // CIPL/receiving note; never an inventory adjustment

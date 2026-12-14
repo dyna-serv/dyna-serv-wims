@@ -7,6 +7,8 @@ import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { PermitForm } from "./_components/PermitForm";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "@/components/tables/DataTable";
 
 interface Props { params: Promise<{ partyId: string }>; }
 
@@ -20,6 +22,13 @@ export default async function VmiPermitsPage({ params }: Props) {
   if (!party) notFound();
   const permitResult = await listVmiPermits(resolver, partyId);
   const permits = permitResult.ok ? permitResult.permits : [];
+  const permitColumns: ColumnDef<(typeof permits)[number]>[] = [
+    { accessorKey: "permitNumber", header: "Permit" },
+    { accessorKey: "itemScope", header: "Scope" },
+    { id: "validity", header: "Validity", accessorFn: (permit) => `${permit.validFrom} to ${permit.validTo}` },
+    { accessorKey: "monthlyFeeUsd", header: "Monthly Fee", meta: { align: "right" }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}` },
+    { accessorKey: "isActive", header: "Status", cell: ({ getValue }) => getValue<boolean>() ? <span className="font-semibold text-status-available">Active</span> : <span className="font-semibold text-text-grey">Inactive</span> },
+  ];
 
   return (
     <main className="mx-auto max-w-container space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -34,7 +43,16 @@ export default async function VmiPermitsPage({ params }: Props) {
       </div>
       <section className="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
         <h2 className="font-heading text-title-md font-bold text-on-surface">Permit history</h2>
-        {permits.length === 0 ? <p className="mt-3 font-body text-body-sm text-text-grey">No permits recorded for this organization.</p> : <div className="mt-3 overflow-x-auto"><table className="min-w-full text-left font-body text-body-sm"><thead className="bg-surface-light-grey/60 font-label text-label text-text-grey"><tr><th className="px-3 py-2">Permit</th><th className="px-3 py-2">Scope</th><th className="px-3 py-2">Validity</th><th className="px-3 py-2 text-right">Monthly fee</th><th className="px-3 py-2">Status</th></tr></thead><tbody>{permits.map((permit) => <tr key={permit.id} className="border-t border-outline-variant/20"><td className="px-3 py-2 font-mono">{permit.permitNumber}</td><td className="px-3 py-2">{permit.itemScope}</td><td className="px-3 py-2">{permit.validFrom} to {permit.validTo}</td><td className="px-3 py-2 text-right font-mono">${Number(permit.monthlyFeeUsd).toFixed(2)}</td><td className="px-3 py-2"><span className={permit.isActive ? "text-status-available font-bold" : "text-text-grey"}>{permit.isActive ? "Active" : "Inactive"}</span></td></tr>)}</tbody></table></div>}
+        <div className="mt-3">
+          <DataTable
+            title="Permit history"
+            columns={permitColumns}
+            data={permits}
+            stickyColumnIds={["permitNumber"]}
+            enableGlobalSearch={false}
+            emptyMessage="No permits recorded for this Organization."
+          />
+        </div>
       </section>
       <PermitForm partyId={party.id} />
     </main>

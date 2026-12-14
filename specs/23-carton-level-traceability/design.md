@@ -105,6 +105,10 @@ representative scan must be a unique carton QR assigned to the line.
 - Technical Lead: User / System, 2026-11-04.
 - Product/Operations Lead: User / System, 2026-11-04.
 
+## Pending 2026-12-13 content-model amendment
+
+The [Mixed Pallet Contents and Pallet-Level Receipt Commit amendment](amendment-mixed-pallet-contents.md) proposes separating physical pallet identity from its item/lot content rows. It supersedes the one-item/one-lot pallet rule only if approved; the model below remains the approved baseline until the second sign-off and dependent schema/task reconciliation are complete.
+
 ## Reconciled design — pallet, position, and breakout model (2026-12-10)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.

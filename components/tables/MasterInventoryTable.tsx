@@ -226,6 +226,7 @@ export function MasterInventoryTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["itemCode"]}
       title="Master Inventory Table"
       subtitle="Google Sheets-style per-column filtering with category hierarchy volume aggregation"
       icon={<Package size={18} />}

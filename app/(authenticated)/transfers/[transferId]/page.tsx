@@ -21,7 +21,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { getTransferRequest } from "@/lib/db/queries/transfers";
 import { updateTransferStatus } from "@/lib/actions/transfers";
-import type { TransferLineRow } from "@/lib/db/queries/transfers";
+import { TransferLinesDataTable } from "@/components/tables/TransferLinesDataTable";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
@@ -39,20 +39,6 @@ const STATUS_LABELS: Record<string, string> = {
 const STATUS_CLASSES: Record<string, string> = {
   staged: "bg-status-neutral/10 text-status-neutral",
   in_progress: "bg-status-pending/10 text-status-pending",
-  completed: "bg-status-available/10 text-status-available",
-  cancelled: "bg-status-held/10 text-status-held",
-};
-
-const LINE_STATUS_LABELS: Record<string, string> = {
-  pending: "PENDING",
-  in_transit: "IN TRANSIT",
-  completed: "COMPLETED",
-  cancelled: "CANCELLED",
-};
-
-const LINE_STATUS_CLASSES: Record<string, string> = {
-  pending: "bg-status-neutral/10 text-status-neutral",
-  in_transit: "bg-status-pending/10 text-status-pending",
   completed: "bg-status-available/10 text-status-available",
   cancelled: "bg-status-held/10 text-status-held",
 };
@@ -294,65 +280,7 @@ export default async function TransferDetailPage({
             Transfer Lines ({transfer.lines.length})
           </h2>
         </div>
-        {transfer.lines.length === 0 ? (
-          <div className="px-6 pb-8 text-center">
-            <p className="font-body text-body-md text-text-grey">
-              No lines on this transfer.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  {/* Epilogue SemiBold uppercase headers per §9 tables */}
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Lot ID
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Item ID
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                    Qty Requested
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                    Qty Transferred
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30">
-                {transfer.lines.map((line: TransferLineRow) => (
-                  <tr key={line.id} className="hover:bg-surface-light-grey/50">
-                    {/* Roboto Mono for lot/item IDs per §9 */}
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                      {line.lotId}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                      {line.itemId}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">
-                      {line.qtyRequested}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">
-                      {line.qtyTransferred}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label uppercase ${LINE_STATUS_CLASSES[line.status] ?? "bg-status-neutral/10 text-status-neutral"}`}
-                      >
-                        {LINE_STATUS_LABELS[line.status] ??
-                          line.status.toUpperCase()}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <TransferLinesDataTable rows={transfer.lines} />
       </div>
     </div>
   );

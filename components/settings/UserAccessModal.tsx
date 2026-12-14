@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getUserAccess, replaceUserRoles, type DynamicRole, type EffectiveGrant, type TeamMember } from "@/app/(authenticated)/settings/team/actions";
 import { AccessDialog, GrantList } from "./RoleManagementModal";
+import { Button } from "@/components/ui/Button";
 
 interface UserAccessModalProps {
   isOpen: boolean;
@@ -11,7 +12,6 @@ interface UserAccessModalProps {
   roles: DynamicRole[];
   onSaved: () => void;
 }
-const button = "min-h-11 rounded-lg border border-border px-4 py-2 font-label text-label focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50";
 
 export function UserAccessModal({ isOpen, onClose, member, roles, onSaved }: UserAccessModalProps) {
   if (!isOpen || !member) return null;
@@ -74,7 +74,7 @@ function AccountAccessEditor({ member, roles, onClose, onSaved }: Omit<UserAcces
         <label className="block space-y-1 font-label text-label text-heading">Reason for change<textarea required disabled={pending} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} minLength={3} className="min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" /></label>
         <label className="flex min-h-11 items-center gap-3 font-body text-body-sm text-text-primary"><input type="checkbox" className="h-5 w-5 accent-primary" disabled={pending} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />I confirm these access changes for this account.</label>
         {error && <p role="alert" className="font-body text-body-sm text-status-held">{error}</p>}
-        <div className="flex justify-end gap-3 border-t border-border pt-4"><button type="button" className={`${button} bg-surface text-text-primary`} onClick={onClose} disabled={pending}>Cancel</button><button type="submit" className={`${button} bg-brand-navy text-white`} disabled={!ready}>{pending ? "Saving…" : "Save account access"}</button></div>
+        <div className="flex justify-end gap-3 border-t border-border pt-4"><Button type="button" variant="outline" size="sm" onClick={onClose} disabled={pending}>Cancel</Button><Button type="submit" variant="primary" size="sm" disabled={!ready}>{pending ? "Saving…" : "Save account access"}</Button></div>
       </form>}
     </div>
   </AccessDialog>;

@@ -1,7 +1,7 @@
 # Data Table and Responsive Grid Proposal — 2026-12-03
 
-**Status:** Proposed; awaiting Product Owner review  
-**Scope:** Shared data tables and responsive record lists across Dyna-Serv WIMS  
+**Status:** Approved 2026-12-13; the Product Owner collectively conveyed the second approver sign-off
+**Scope:** Shared data tables and responsive record lists across Dyna-Serv WIMS
 **Relationship:** Addendum to [Design System Proposal](design-system-proposal-2026-12-03.md). All application changes remain gated by approval and owning feature tasks.
 
 ## 1. Audit notes and limits
@@ -129,7 +129,7 @@ Adapt all copy/actions to the actual workflow and `error-message-writing-guide.m
 
 ## 8. Existing source coverage register
 
-The review scan found these table source groups. This is a source locator for the next stage, not a claim that every table's columns, permissions, sort behavior, or runtime states have been fully validated. The request requires that detailed matrix before calling the table audit complete. Generated/print documents, chart data alternatives and location maps should be classified before any migration.
+The review scan found these table source groups. The implementation and classification record is in the [2026-12-13 coverage matrix](data-table-coverage-matrix-2026-12-13.md). It records the interactive table families, their priority/responsive rules and explicit exceptions. Manual visual/accessibility verification remains pending.
 
 | Area | Source families found |
 |---|---|
@@ -145,9 +145,9 @@ The review scan found these table source groups. This is a source locator for th
 | Settings/portal | `components/settings/UserManagementGrid.tsx`, `SecuritySettingsView.tsx`; portal inventory, orders, and documents table components |
 | Print-only or special-purpose | WRR/receipt/pre-alert print views, SOA print tables, `PdfPreviewModal`, custom report preview, `components/analytics/*` accessible chart data tables |
 
-### Search hits to classify in the coverage matrix
+### Broad source search register
 
-The following 78 source files matched table markup or table infrastructure references. This is deliberately broader than 78 interactive data tables: for example, some files only set responsive table CSS, embed a print document, or wrap a chart's accessible data alternative. Classification column should be completed during the detailed audit; no blind migration follows from a search hit.
+The following 78 source files matched table markup or table infrastructure references. This is deliberately broader than 78 interactive data tables: for example, some files only set responsive table CSS, embed a print document, or wrap a chart's accessible data alternative. The coverage matrix classifies active record tables and documents the main print, chart, grid, gated, and unmounted exceptions; no blind migration follows from a search hit.
 
 ```text
 app/globals.css
@@ -239,7 +239,7 @@ components/ui/TablePagination.tsx
 components/ui/UrlTablePagination.tsx
 ```
 
-During approved implementation, produce the required per-table coverage matrix from the source register. For each real table, record route, roles, purpose, columns and priorities, formats, density, actions, search/filter/sort/selection/pagination, responsive/sticky behavior, states, accessibility/performance considerations, dependencies, tokens, and test status. The scan indicates multiple independent table implementations, so this matrix is required before declaring consolidation done.
+During approved implementation, maintain the [per-table coverage matrix](data-table-coverage-matrix-2026-12-13.md) alongside the source register. The matrix records route/surface, purpose, identity and data priorities, responsive/sticky behavior, retained workflow controls, classification, and verification status. Role and permission behavior stays in the owning feature contract; detailed cell formatting and actions remain in the corresponding column definitions. The scan indicated multiple independent table implementations, so the matrix is required before declaring consolidation done.
 
 ## 9. Visual reference and preview
 
@@ -273,6 +273,6 @@ The eventual `/design-system` section should render actual shared production com
 
 Acceptance requires all actual data tables to use the shared visual/interaction foundation or have a documented exception (such as print output or chart text alternative); all static styling to use centralized tokens; no important number truncation; missing distinct from zero; responsive information remains reachable; no hover-only actions; loading is skeleton-based; and manual accessibility review is recorded. Do not add grid features, archive/delete actions, column tools, or virtualization unless a real workflow calls for them.
 
-## 11. Approval requested
+## 11. Approval and implementation gate
 
-Approve or revise the shared architecture, proposed density/token starting values, responsive selection rules, accessibility behaviors, and rollout. Provide the two referenced videos if they are intended to guide visual matching. No production code has been changed. Implementation remains subject to approval and sign-off in the owning feature `tasks.md` files.
+The Product Owner approved the shared architecture, proposed density/token starting values, responsive selection rules, accessibility behaviors, and rollout on 2026-12-13. The Product Owner collectively conveyed the second approver sign-off; it was not separately named. This approval establishes the shared design direction; it does not authorize application code for a feature whose `tasks.md` lacks the required approval and sign-offs. Implementation also remains subject to the owning feature's approved tasks and the coverage matrix in §8. The two reference videos mentioned in §1 were not provided, so visual matching against them remains outstanding.

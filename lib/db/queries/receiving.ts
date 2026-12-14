@@ -69,6 +69,7 @@ export type WrrItemRow = {
   wrrId: string;
   lotNumber: string;
   cartonCount: number;
+  expectedCartonCount: number | null;
   expectedQty: number;
   scannedQty: number;
   disposition: string;
@@ -129,6 +130,7 @@ type RawJoinRow = {
   itemWrrId: string | null;
   itemLotNumber: string | null;
   itemExpectedQty: number | null;
+  itemExpectedCartonCount: number | null;
   itemScannedQty: number | null;
   itemDisposition: string | null;
   itemItemId: string | null;
@@ -301,18 +303,18 @@ export async function getWrrDocument(
       // Item fields — aliased with "item" prefix to avoid collision
       itemRowId: wrrItems.id,
       itemWrrId: wrrItems.wrrId,
-      // Lot numbers are assigned during receiving now. Keep the legacy WRR
-      // field as a fallback, but surface the persisted lot-group numbers once
-      // the line has been committed.
+      // Prefer the CIPL/pre-alert lot expectation. Actual receiving lot groups
+      // are a fallback for legacy lines with no source lot.
       itemLotNumber: sql<string | null>`coalesce(
+        ${wrrItems.lotNumber},
         (
           select string_agg(distinct rlg.lot_number, ', ' order by rlg.lot_number)
           from ${receivingLotGroups} rlg
           where rlg.wrr_item_id = ${wrrItems.id}
-        ),
-        ${wrrItems.lotNumber}
+        )
       )`,
       itemExpectedQty: wrrItems.expectedQty,
+      itemExpectedCartonCount: wrrItems.expectedCartonCount,
       itemScannedQty: wrrItems.scannedQty,
       itemDisposition: wrrItems.disposition,
       itemItemId: wrrItems.itemId,
@@ -354,7 +356,10 @@ export async function getWrrDocument(
       wrrId: row.itemWrrId!,
       lotNumber: row.itemLotNumber ?? "",
       expectedQty: Number(row.itemExpectedQty ?? 0),
-      cartonCount: exactCartonCount(Number(row.itemExpectedQty ?? 0), row.itemSpq == null ? undefined : Number(row.itemSpq)) ?? 0,
+      cartonCount: row.itemExpectedCartonCount == null
+        ? (exactCartonCount(Number(row.itemExpectedQty ?? 0), row.itemSpq == null ? undefined : Number(row.itemSpq)) ?? 0)
+        : Number(row.itemExpectedCartonCount),
+      expectedCartonCount: row.itemExpectedCartonCount == null ? null : Number(row.itemExpectedCartonCount),
       scannedQty: Number(row.itemScannedQty ?? 0),
       disposition: row.itemDisposition ?? "store",
       itemId: row.itemItemId,

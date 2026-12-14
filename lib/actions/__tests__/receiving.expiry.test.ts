@@ -19,7 +19,7 @@ const resolver: RequestAuthorizationResolver = { getContext: async () => ({ kind
 // Deliberately table-based fixture: query ordering is not part of the contract.
 function fixture(policy: string, destination: "storage" | "inspection" = "storage") {
   const writes: Array<{ table: string; value: unknown }> = [];
-  const catalog = { id:itemId,spq:12,isPerishable:false,expiryPolicy:policy,expiryPolicyVersion:1,barcode:"MAT-1",code:"MAT-1" };
+  const catalog = { id:itemId,spq:12,isPerishable:false,expiryPolicy:policy,expiryPolicyVersion:1,barcode:"MAT-1",code:"MAT-1",isActive:true,defaultSupplierPartyId:"org-1",ownerPartyId:"org-1" };
   const line = { id:lineId,wrrId,itemId,lotNumber:"LOT-1",expectedQty:24,scannedQty:2,unitCbm:0.1,uom:"piece",expiryDate:"2026-11-03",disposition:"store",committedAt:null };
   const doc = { id:wrrId,wrrNumber:"WRR-1",status:"receiving_in_progress",flowType:"trading",vendorPartyId:"org-1",stagedByUserId:DEFAULT_MOCK_USER_ID };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -7,6 +7,7 @@ import { wrrItems } from "./wrr";
 import { locations } from "./locations";
 import { pallets } from "./pallets";
 import { userProfiles } from "./rbac";
+import { lots } from "./lots";
 
 export const lotGroupDestinations = ["storage", "inspection", "missing"] as const;
 export type ReceivingLotGroupDestination = (typeof lotGroupDestinations)[number];
@@ -21,6 +22,7 @@ export const receivingLotGroups = pgTable("receiving_lot_groups", {
   cartonCount: integer("carton_count").notNull(),
   quantity: integer("quantity").notNull(), // base units
   destination: text("destination").$type<ReceivingLotGroupDestination>().notNull(),
+  lotId: uuid("lot_id").references(() => lots.id), // populated atomically when mixed pallet contents are committed
   // 0086: immutable snapshot of items.scan_mode at receipt commit.
   scanMode: text("scan_mode").$type<ReceivingScanMode>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

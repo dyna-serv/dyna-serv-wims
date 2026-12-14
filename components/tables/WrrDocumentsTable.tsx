@@ -154,6 +154,7 @@ export function WrrDocumentsTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["wrrNumber"]}
       showHeader={false}
       initialSorting={[{ id: "createdAt", desc: true }]}
       emptyMessage="No WRR documents found."

@@ -170,6 +170,7 @@ export function WrrLedgerFilterableTable({ rows }: { rows: WrrDocumentRow[] }) {
     <DataTable
       columns={columns}
       data={rows}
+      stickyColumnIds={["wrrNumber"]}
       title="Incoming Transaction Ledger"
       subtitle="Immutable audit registry of confirmed warehouse receipts with multi-faceted filtering, inventory models, and date ranges."
       icon={<FileSpreadsheet size={18} />}

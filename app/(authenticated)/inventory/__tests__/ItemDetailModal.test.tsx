@@ -10,11 +10,13 @@
 // Traceability: specs/00-steering/date-time-sweep-remaining-2026-12-11.md §6.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ItemMovementRow } from "@/lib/db/queries/inventory";
 import { DEFAULT_FORMAT_PREFERENCES, formatDateKey } from "@/lib/user-settings/format";
+import { FormatSettingsProvider } from "@/components/global/FormatSettingsProvider";
 import type { GroupedItem } from "../_components/StockViewFilterableRegister";
+import { StockViewFilterableRegister } from "../_components/StockViewFilterableRegister";
 import { ItemDetailModal } from "../_components/ItemDetailModal";
 
 // Facility zone is Asia/Manila (UTC+8), the provider default this test renders
@@ -136,15 +138,15 @@ describe("ItemDetailModal — movement date filter", () => {
     const user = await openMovementsTab();
 
     // Unfiltered: both movements are listed.
-    expect(screen.getByText("TXN-TODAY")).toBeInTheDocument();
-    expect(screen.getByText("TXN-YESTERDAY")).toBeInTheDocument();
+    expect(screen.getAllByText("TXN-TODAY").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("TXN-YESTERDAY").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: "Today" }));
 
     // 01:00 Manila on 2 January is today; 18:00 Manila on 1 January is not,
     // even though both fall on 2027-01-01 in UTC.
-    expect(screen.getByText("TXN-TODAY")).toBeInTheDocument();
-    expect(screen.queryByText("TXN-YESTERDAY")).not.toBeInTheDocument();
+    expect(screen.getAllByText("TXN-TODAY").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("TXN-YESTERDAY")).toHaveLength(0);
     expect(
       screen.queryByText(/No inventory movements match the selected date/i),
     ).not.toBeInTheDocument();
@@ -157,5 +159,50 @@ describe("ItemDetailModal — movement date filter", () => {
 
     // Daily Trail header, rendered with formatDateLong in the facility zone.
     expect(screen.getByText("Saturday, 2 January 2027")).toBeInTheDocument();
+  });
+});
+
+describe("ItemDetailModal — contextual movement help", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("explains the movement ledger, filtered delta, and table columns at their labels", async () => {
+    const user = await openMovementsTab();
+    const movementTab = screen.getByRole("button", { name: /movement history & audit \(2\)/i });
+
+    expect(movementTab).toHaveAttribute("aria-describedby");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("account and settings changes appear in Settings audit logs");
+
+    const dailyTable = screen.getAllByRole("table", { name: "Daily movement ledger" })[0];
+    const movementTypeHelp = within(dailyTable).getByRole("button", { name: "What does Movement Type mean?" });
+    await user.hover(movementTypeHelp);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("The inventory operation recorded for an entry");
+
+    const deltaHelp = screen.getByRole("button", { name: "What does Net Range Delta mean?" });
+    await user.hover(deltaHelp);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("The signed stock change from matching receiving, putaway, picking, and dispatch movements");
+    expect(screen.getByText("Net Range Delta")).toBeInTheDocument();
+  });
+});
+
+describe("Master Inventory register — contextual column help", () => {
+  it("removes the detached glossary and attaches definitions to their table labels", () => {
+    render(
+      <FormatSettingsProvider preferences={DEFAULT_FORMAT_PREFERENCES}>
+        <StockViewFilterableRegister items={[]} />
+      </FormatSettingsProvider>,
+    );
+
+    expect(screen.queryByText("Inventory terms:")).not.toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Master Inventory Register" });
+    const spqHeader = within(table).getByRole("columnheader", { name: /SPQ/i });
+    expect(within(spqHeader).getByRole("button", { name: "What does SPQ mean?" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: /CBM/i })).toBeInTheDocument();
   });
 });

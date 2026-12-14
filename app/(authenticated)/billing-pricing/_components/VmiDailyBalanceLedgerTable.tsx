@@ -1,18 +1,16 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   Calculator,
   Search,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   X,
 } from "@/components/ui/icons";
 import type { VmiDailyBalanceRow, VmiCbmLedgerRow } from "@/lib/billing/queries/vmi-ledger";
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
-import { TablePagination } from "@/components/ui/TablePagination";
 import { FilterSelect } from "@/components/ui/FilterSelect";
+import { DataTable } from "@/components/tables/DataTable";
 
 type Option = { id: string; name: string; code: string };
 
@@ -25,19 +23,6 @@ interface Props {
   selectedYear?: number;
 }
 
-type SortField =
-  | "ledgerDate"
-  | "beginningCbm"
-  | "inFgCbm"
-  | "inRawCbm"
-  | "outFgCbm"
-  | "outRawCbm"
-  | "endingCbm"
-  | "appliedStorageRateUsd"
-  | "storageAmountUsd";
-
-type SortDirection = "asc" | "desc";
-
 export function VmiDailyBalanceLedgerTable({
   summary,
   dailyRows,
@@ -49,21 +34,6 @@ export function VmiDailyBalanceLedgerTable({
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activityFilter, setActivityFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<SortField>("ledgerDate");
-  const [sortDir, setSortDir] = useState<SortDirection>("asc");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
-
-  const handleSort = (field: SortField) => {
-    setPageIndex(0);
-    if (sortField === field) {
-      setSortDir(sortDir === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDir("asc");
-    }
-  };
-
   const filteredAndSortedRows = useMemo(() => {
     return dailyRows
       .filter((row) => {
@@ -83,40 +53,24 @@ export function VmiDailyBalanceLedgerTable({
         const q = searchQuery.toLowerCase().trim();
         const searchCorpus = `${row.ledgerDate} ${row.beginningCbm} ${row.endingCbm} ${row.storageAmountUsd} ${row.appliedStorageRateUsd}`.toLowerCase();
         return searchCorpus.includes(q);
-      })
-      .sort((a, b) => {
-        if (sortField === "ledgerDate") {
-          return sortDir === "asc"
-            ? a.ledgerDate.localeCompare(b.ledgerDate)
-            : b.ledgerDate.localeCompare(a.ledgerDate);
-        }
-
-        const valA = Number(a[sortField] || 0);
-        const valB = Number(b[sortField] || 0);
-        return sortDir === "asc" ? valA - valB : valB - valA;
       });
-  }, [dailyRows, searchQuery, activityFilter, sortField, sortDir]);
+  }, [dailyRows, searchQuery, activityFilter]);
 
   const totalFilteredStorageAmount = useMemo(() => {
     return filteredAndSortedRows.reduce((sum, r) => sum + r.storageAmountUsd, 0);
   }, [filteredAndSortedRows]);
 
-  const totalCount = filteredAndSortedRows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return filteredAndSortedRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [filteredAndSortedRows, pageIndex, pageSize]);
-
-  const renderSortIcon = (field: SortField) => {
-    if (sortField !== field) {
-      return <ArrowUpDown size={14} className="opacity-40" />;
-    }
-    return sortDir === "asc" ? (
-      <ArrowUp size={14} className="text-brand-navy font-bold" />
-    ) : (
-      <ArrowDown size={14} className="text-brand-navy font-bold" />
-    );
-  };
+  const columns = useMemo<ColumnDef<VmiDailyBalanceRow>[]>(() => [
+    { accessorKey: "ledgerDate", header: "Date" },
+    { accessorKey: "beginningCbm", header: "Beginning (m³)", meta: { align: "right", helpTerm: "Beginning balance", helpContent: "Eligible cubic-metre balance at the start of the billing day, before that day's recorded movements." }, cell: ({ getValue }) => `${Number(getValue()).toFixed(2)} m³` },
+    { accessorKey: "inFgCbm", header: "IN FG (m³)", meta: { align: "right", helpTerm: "IN FG", helpContent: "Inbound volume for Finished Goods (FG) recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `+${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "inRawCbm", header: "IN Raw (m³)", meta: { align: "right", helpTerm: "IN Raw", helpContent: "Inbound volume for Raw Materials recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `+${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "outFgCbm", header: "OUT FG (m³)", meta: { align: "right", helpTerm: "OUT FG", helpContent: "Outbound volume for Finished Goods (FG) recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `-${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "outRawCbm", header: "OUT Raw (m³)", meta: { align: "right", helpTerm: "OUT Raw", helpContent: "Outbound volume for Raw Materials recorded during the billing day." }, cell: ({ getValue }) => Number(getValue()) > 0 ? `-${Number(getValue()).toFixed(2)}` : "0.00" },
+    { accessorKey: "endingCbm", header: "Ending (m³)", meta: { align: "right", helpTerm: "Ending balance", helpContent: "Eligible cubic-metre balance at the end of the billing day after recorded inbound and outbound movements." }, cell: ({ getValue }) => `${Number(getValue()).toFixed(2)} m³` },
+    { accessorKey: "appliedStorageRateUsd", header: "Rate ($/m³)", meta: { align: "right", helpTerm: "Applied rate", helpContent: "The contract storage rate applied to each billable cubic metre for this billing day." }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(4)}` },
+    { accessorKey: "storageAmountUsd", header: "Amount ($)", meta: { align: "right", helpTerm: "Daily storage amount", helpContent: "The storage charge calculated for this day using its eligible balance and applied contract rate." }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}` },
+  ], []);
 
   if (!summary && dailyRows.length === 0) {
     return (
@@ -206,7 +160,6 @@ export function VmiDailyBalanceLedgerTable({
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
-              setPageIndex(0);
             }}
             placeholder="Search by date (YYYY-MM-DD), CBM balance, amount…"
             className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
@@ -216,7 +169,6 @@ export function VmiDailyBalanceLedgerTable({
               type="button"
               onClick={() => {
                 setSearchQuery("");
-                setPageIndex(0);
               }}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
               aria-label="Clear search"
@@ -233,7 +185,6 @@ export function VmiDailyBalanceLedgerTable({
               value={activityFilter}
               onChange={(value) => {
                 setActivityFilter(value);
-                setPageIndex(0);
               }}
               options={[
                 { value: "all", label: "All Days" },
@@ -249,7 +200,6 @@ export function VmiDailyBalanceLedgerTable({
               onClick={() => {
                 setSearchQuery("");
                 setActivityFilter("all");
-                setPageIndex(0);
               }}
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10"
             >
@@ -265,195 +215,33 @@ export function VmiDailyBalanceLedgerTable({
       </div>
 
       {/* Daily Balance Ledger Table */}
-      <div className="overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        {filteredAndSortedRows.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <p className="font-body text-body-md font-semibold text-on-surface">No ledger rows match your filter.</p>
-            <p className="mt-1 font-body text-body-sm text-text-grey">Try clearing search terms or selecting &quot;All Days&quot;.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("ledgerDate")}
-                      className="flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Date</span>
-                      {renderSortIcon("ledgerDate")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("beginningCbm")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Beginning (m³)</span>
-                      {renderSortIcon("beginningCbm")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("inFgCbm")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>IN FG (m³)</span>
-                      {renderSortIcon("inFgCbm")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("inRawCbm")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>IN Raw (m³)</span>
-                      {renderSortIcon("inRawCbm")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("outFgCbm")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>OUT FG (m³)</span>
-                      {renderSortIcon("outFgCbm")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("outRawCbm")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>OUT Raw (m³)</span>
-                      {renderSortIcon("outRawCbm")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("endingCbm")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Ending (m³)</span>
-                      {renderSortIcon("endingCbm")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("appliedStorageRateUsd")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Rate ($/m³)</span>
-                      {renderSortIcon("appliedStorageRateUsd")}
-                    </button>
-                  </th>
-                  <th className="px-4 py-3 font-label text-label uppercase tracking-wider text-text-grey text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleSort("storageAmountUsd")}
-                      className="inline-flex items-center gap-1 font-bold uppercase hover:text-brand-navy"
-                    >
-                      <span>Amount ($)</span>
-                      {renderSortIcon("storageAmountUsd")}
-                    </button>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30">
-                {pagedRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-light-grey/40">
-                    <td className="px-4 py-3 font-mono text-mono-md font-bold text-on-surface">
-                      {row.ledgerDate}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface text-right">
-                      {row.beginningCbm.toFixed(2)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-status-available text-right font-medium">
-                      {row.inFgCbm > 0 ? `+${row.inFgCbm.toFixed(2)}` : "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-status-available text-right font-medium">
-                      {row.inRawCbm > 0 ? `+${row.inRawCbm.toFixed(2)}` : "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-status-held text-right font-medium">
-                      {row.outFgCbm > 0 ? `-${row.outFgCbm.toFixed(2)}` : "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-status-held text-right font-medium">
-                      {row.outRawCbm > 0 ? `-${row.outRawCbm.toFixed(2)}` : "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md font-bold text-on-surface text-right">
-                      {row.endingCbm.toFixed(2)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-text-grey text-right">
-                      ${row.appliedStorageRateUsd.toFixed(4)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md font-bold text-on-surface text-right">
-                      ${row.storageAmountUsd.toFixed(2)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t-2 border-brand-navy bg-surface-light-grey/80 font-bold">
-                <tr>
-                  <td className="px-4 py-3 font-label text-label uppercase text-on-surface">
-                    Period Totals:
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md text-text-grey">
-                    {filteredAndSortedRows[0]?.beginningCbm.toFixed(2) ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md text-status-available">
-                    +{filteredAndSortedRows.reduce((sum, r) => sum + r.inFgCbm, 0).toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md text-status-available">
-                    +{filteredAndSortedRows.reduce((sum, r) => sum + r.inRawCbm, 0).toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md text-status-held">
-                    -{filteredAndSortedRows.reduce((sum, r) => sum + r.outFgCbm, 0).toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md text-status-held">
-                    -{filteredAndSortedRows.reduce((sum, r) => sum + r.outRawCbm, 0).toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md font-bold text-on-surface">
-                    {filteredAndSortedRows[filteredAndSortedRows.length - 1]?.endingCbm.toFixed(2) ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 text-right font-label text-label-xs uppercase text-text-grey">
-                    avg
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-mono-md font-bold text-brand-navy">
-                    ${totalFilteredStorageAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-
-            {/* Table Pagination */}
-            <div className="border-t border-outline-variant/30 p-3">
-              <TablePagination
-                pageIndex={pageIndex}
-                pageSize={pageSize}
-                totalCount={totalCount}
-                pageCount={pageCount}
-                canPreviousPage={pageIndex > 0}
-                canNextPage={pageIndex < pageCount - 1}
-                onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-                onPageSizeChange={(newPageSize) => {
-                  setPageSize(newPageSize);
-                  setPageIndex(0);
-                }}
-                pageSizeOptions={[5, 10, 20, 50]}
-              />
-            </div>
-          </div>
-        )}
-      </div>
+      <DataTable
+        title="VMI Daily Balance Storage Ledger"
+        columns={columns}
+        data={filteredAndSortedRows}
+        stickyColumnIds={["ledgerDate"]}
+        enableGlobalSearch={false}
+        initialSorting={[{ id: "ledgerDate", desc: false }]}
+        initialPageSize={10}
+        emptyMessage="No daily ledger rows match your filter. Clear the search or choose All Days."
+        renderFooter={<tr>
+          <th scope="row">Period Totals</th>
+          <td>{filteredAndSortedRows[0]?.beginningCbm.toFixed(2) ?? "Not recorded"}</td>
+          <td>{filteredAndSortedRows.reduce((sum, row) => sum + row.inFgCbm, 0).toFixed(2)}</td>
+          <td>{filteredAndSortedRows.reduce((sum, row) => sum + row.inRawCbm, 0).toFixed(2)}</td>
+          <td>{filteredAndSortedRows.reduce((sum, row) => sum + row.outFgCbm, 0).toFixed(2)}</td>
+          <td>{filteredAndSortedRows.reduce((sum, row) => sum + row.outRawCbm, 0).toFixed(2)}</td>
+          <td>{filteredAndSortedRows[filteredAndSortedRows.length - 1]?.endingCbm.toFixed(2) ?? "Not recorded"}</td>
+          <td>Average</td>
+          <td>${totalFilteredStorageAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>}
+        renderMobileFooter={<div className="space-y-1 text-body-sm">
+          <p className="font-semibold">Period Totals</p>
+          <p>IN FG: {filteredAndSortedRows.reduce((sum, row) => sum + row.inFgCbm, 0).toFixed(2)} m³ · IN Raw: {filteredAndSortedRows.reduce((sum, row) => sum + row.inRawCbm, 0).toFixed(2)} m³</p>
+          <p>OUT FG: {filteredAndSortedRows.reduce((sum, row) => sum + row.outFgCbm, 0).toFixed(2)} m³ · OUT Raw: {filteredAndSortedRows.reduce((sum, row) => sum + row.outRawCbm, 0).toFixed(2)} m³</p>
+          <p>Storage subtotal: ${totalFilteredStorageAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</p>
+        </div>}
+      />
 
       <PeriodCloseModal
         isOpen={isCloseModalOpen}

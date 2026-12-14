@@ -36,3 +36,4 @@ export * from "./expiry_acknowledgements";
 export * from "./pallets";
 export * from "./dashboard";
 export * from "./receiving_loop";
+export * from "./mixed_pallet_receiving";

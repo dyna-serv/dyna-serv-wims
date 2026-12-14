@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type InputHTMLAttributes } from "react";
 import { Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Check, Sparkles } from "@/components/ui/icons";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import type { CiplParseResult } from "@/lib/parsers/cipl-parser";
 import { isCartonUom } from "@/lib/parsers/cipl-parser";
 import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import { uploadAndParseCiplDocument } from "@/lib/actions/receiving";
+import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
+import { DataTable } from "@/components/tables/DataTable";
+import type { ColumnDef } from "@tanstack/react-table";
 
 export interface ImportedCiplLine {
   itemId: string;
+  sourceItemCode?: string;
   customerItemCode: string;
   description?: string;
   lotNumber: string;
@@ -82,6 +86,7 @@ function resolveQuantity(row: Pick<EditedRow, "quantity" | "quantityUnit" | "spq
 
 interface CiPlImportModalProps {
   wrrId: string;
+  vendorPartyId: string;
   itemOptions: WrrItemOption[];
   onClose: () => void;
   onApply: (
@@ -96,7 +101,8 @@ interface CiPlImportModalProps {
   ) => void;
 }
 
-export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlImportModalProps) {
+export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, onApply }: CiPlImportModalProps) {
+  const organizationItems = filterReceivingItemOptions(itemOptions, vendorPartyId);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parseResult, setParseResult] = useState<CiplParseResult | null>(null);
@@ -149,7 +155,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
           customerItemCode: row.customerItemCode,
           description: row.description,
         },
-        itemOptions
+        organizationItems
       );
 
       const best = matchRes.bestMatch;
@@ -213,7 +219,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
     setEditedRows((prev) => {
       const copy = [...prev];
       if (field === "itemId") {
-        const item = itemOptions.find((i) => i.id === value);
+        const item = organizationItems.find((i) => i.id === value);
         copy[index] = {
           ...copy[index],
           itemId: value,
@@ -236,9 +242,25 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
     });
   }
 
-  const mappedRows = editedRows.filter((r) => Boolean(r.itemId));
-  const unresolvedRows = mappedRows.filter((r) => resolveQuantity(r).totalUnits === undefined);
-  const canApply = mappedRows.length > 0 && unresolvedRows.length === 0;
+  // A source CIPL code is preserved as evidence, but it cannot stand in for
+  // an enrolled organization-owned item on a WRR line.
+  const rowsWithIdentity = editedRows.filter((r) => Boolean(r.itemId));
+  const unresolvedRows = editedRows.filter((r) => resolveQuantity(r).totalUnits === undefined && !(r.quantityUnit === "boxes" && Number.isInteger(Number(r.quantity)) && Number(r.quantity) > 0));
+  const canApply = rowsWithIdentity.length === editedRows.length && editedRows.length > 0 && unresolvedRows.length === 0;
+
+  const reviewData = editedRows.map((row, rowIndex) => ({ ...row, rowIndex }));
+  type ReviewRow = (typeof reviewData)[number];
+  const reviewColumns: ColumnDef<ReviewRow>[] = [
+    { id: "status", header: "Status", accessorFn: (row) => `${row.matchConfidence} ${row.matchScore} ${row.matchReason} ${row.documentConflict ?? ""}`, cell: ({ row }) => <div>{row.original.itemId ? <span className="font-semibold text-emerald-700">{row.original.matchConfidence === "high" ? row.original.matchScore === 100 ? "Exact" : "Auto-Matched" : row.original.matchConfidence === "medium" ? "Suggested" : "Mapped"} ({row.original.matchScore}%)</span> : <span className="font-semibold text-rose-700">Unmapped</span>}{row.original.documentConflict && <p className="mt-1 text-amber-700">{row.original.documentConflict} Check the quantity before applying.</p>}</div> },
+    { id: "item", header: "Item Code (Master Data)", accessorFn: (row) => row.itemCodeDisplay, cell: ({ row }) => <select value={row.original.itemId} onChange={(event) => handleRowChange(row.original.rowIndex, "itemId", event.target.value)} aria-label={`Master item for row ${row.original.rowIndex + 1}`} className="min-h-11 min-w-[13rem] rounded border border-outline-variant/50 bg-surface-white px-2 py-1"><option value="">-- Select Master Item ({row.original.itemCodeDisplay || "Extracted"}) --</option>{row.original.suggestedItems.length > 0 && <optgroup label="Suggested Matches">{row.original.suggestedItems.map((item) => <option key={item.id} value={item.id}>★ {item.code} - {item.name} ({item.score}% - {item.reason})</option>)}</optgroup>}<optgroup label="All Master Items">{organizationItems.map((item) => <option key={item.id} value={item.id}>{item.code} - {item.name}</option>)}</optgroup></select> },
+    ...(["customerItemCode", "description", "mfgDate", "unitCbm"] as const).map((field) => ({ id: field, header: field === "customerItemCode" ? "Cust Part #" : field === "description" ? "Item Description" : field === "mfgDate" ? "MFD" : "Unit CBM", accessorFn: (row: ReviewRow) => row[field], cell: ({ row }: { row: { original: ReviewRow } }) => <input aria-label={field} value={row.original[field]} onChange={(event) => handleRowChange(row.original.rowIndex, field, event.target.value)} placeholder={field === "mfgDate" ? "YYYY-MM-DD" : field === "unitCbm" ? "CBM" : field === "description" ? "Description" : "Cust P/N"} className="min-h-11 w-full min-w-[7rem] rounded border border-outline-variant/50 px-2 py-1" /> })),
+    { id: "quantity", header: "Qty on Doc", accessorFn: (row) => row.quantity, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.quantity} onChange={(event) => handleRowChange(row.original.rowIndex, "quantity", event.target.value)} aria-label={`Quantity on document for row ${row.original.rowIndex + 1}`} className="min-h-11 w-24 rounded border border-outline-variant/50 px-2 py-1 text-right" /> },
+    { id: "quantityUnit", header: "Counted In", accessorFn: (row) => row.quantityUnit, cell: ({ row }) => <select value={row.original.quantityUnit} onChange={(event) => handleRowChange(row.original.rowIndex, "quantityUnit", event.target.value)} aria-label={`Quantity unit for row ${row.original.rowIndex + 1}`} className="min-h-11 rounded border border-outline-variant/50 bg-surface-white px-2"><option value="units">Base units</option><option value="boxes">Cartons</option></select> },
+    { id: "spq", header: "SPQ", accessorFn: (row) => row.spq, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.spq} onChange={(event) => handleRowChange(row.original.rowIndex, "spq", event.target.value)} aria-label={`Units per carton for row ${row.original.rowIndex + 1}`} className="min-h-11 w-20 rounded border border-outline-variant/50 px-2 text-right" /> },
+    { id: "resolved", header: "Resolves To", accessorFn: (row) => resolveQuantity(row).totalUnits ?? "Unresolved", cell: ({ row }) => { const { totalUnits, cartons } = resolveQuantity(row.original); return totalUnits === undefined ? <span className="text-amber-700">{row.original.quantityUnit === "boxes" ? "Enter a carton quantity and SPQ" : "Enter a whole base-unit quantity"}</span> : <span className="block min-w-[8rem] font-mono">{totalUnits.toLocaleString()} units<br /><small className="text-text-grey">{cartons !== undefined ? `${cartons.toLocaleString()} cartons` : "Not a whole carton count"}</small></span>; } },
+    { id: "uom", header: "UOM", accessorFn: (row) => row.uom, cell: ({ row }) => <input value={row.original.uom} onChange={(event) => handleRowChange(row.original.rowIndex, "uom", event.target.value)} aria-label="Unit of measure" className="min-h-11 w-16 rounded border border-outline-variant/50 px-2 uppercase" /> },
+    { id: "disposition", header: "Disposition", accessorFn: (row) => row.disposition, cell: ({ row }) => <select value={row.original.disposition} onChange={(event) => handleRowChange(row.original.rowIndex, "disposition", event.target.value)} aria-label={`Disposition for row ${row.original.rowIndex + 1}`} className="min-h-11 rounded border border-outline-variant/50 px-2"><option value="store">Store</option><option value="inspect">Inspect</option></select> },
+  ];
 
   function handleApply() {
     if (!parseResult || !canApply) return;
@@ -254,6 +276,7 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
         const { totalUnits, cartons } = resolveQuantity(r);
         return {
           itemId: r.itemId,
+          sourceItemCode: r.itemCodeDisplay,
           customerItemCode: r.customerItemCode,
           description: r.description,
           lotNumber: r.lotNumber,
@@ -383,219 +406,31 @@ export function CiPlImportModal({ wrrId, itemOptions, onClose, onApply }: CiPlIm
               {/* Table preview */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-heading text-title-xs font-semibold text-on-surface">Extracted Line Items ({editedRows.length})</h4>
                   <span className="text-[11px] text-text-grey font-mono">Review and confirm item code mappings</span>
                 </div>
-                <div className="overflow-x-auto rounded-lg border border-outline-variant/40 max-h-[50vh]">
-                  <table className="w-full text-left border-collapse text-body-xs min-w-[900px]">
-                    <thead className="sticky top-0 bg-surface-variant/80 backdrop-blur-sm z-10">
-                      <tr className="border-b border-outline-variant/40 font-label text-label-xs text-text-grey">
-                        <th className="p-2.5">Status</th>
-                        <th className="p-2.5 min-w-[200px]">Item Code (Master Data)</th>
-                        <th className="p-2.5 min-w-[120px]">Cust Part #</th>
-                        <th className="p-2.5 min-w-[180px]">Item Description</th>
-                        <th className="p-2.5 min-w-[100px]">MFD</th>
-                        <th className="p-2.5 min-w-[80px]">Unit CBM</th>
-                        <th className="p-2.5 min-w-[85px] text-right">Qty on Doc</th>
-                        <th className="p-2.5 min-w-[90px]">Counted In</th>
-                        <th className="p-2.5 min-w-[70px] text-right">SPQ</th>
-                        <th className="p-2.5 min-w-[130px] text-right">Resolves To</th>
-                        <th className="p-2.5 min-w-[65px]">UOM</th>
-                        <th className="p-2.5 min-w-[90px]">Disposition</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-outline-variant/20">
-                      {editedRows.map((row, idx) => {
-                        const isMapped = Boolean(row.itemId);
-
-                        return (
-                          <tr key={idx} className={isMapped ? "bg-surface-white hover:bg-slate-50" : "bg-amber-500/5 hover:bg-amber-500/10"}>
-                            <td className="p-2.5 whitespace-nowrap">
-                              {row.matchConfidence === "high" && isMapped ? (
-                                <div className="flex flex-col">
-                                  <span className="inline-flex items-center gap-1 text-emerald-600 font-medium text-[11px]">
-                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                                    {row.matchScore === 100 ? "Exact" : "Auto-Matched"} ({row.matchScore}%)
-                                  </span>
-                                  <span className="text-[10px] text-text-grey truncate max-w-[150px]" title={row.matchReason}>
-                                    {row.matchReason}
-                                  </span>
-                                </div>
-                              ) : row.matchConfidence === "medium" && isMapped ? (
-                                <div className="flex flex-col">
-                                  <span className="inline-flex items-center gap-1 text-amber-600 font-medium text-[11px]">
-                                    <Sparkles className="h-3.5 w-3.5 shrink-0" /> Suggested ({row.matchScore}%)
-                                  </span>
-                                  <span className="text-[10px] text-amber-700/80 truncate max-w-[150px]" title={row.matchReason}>
-                                    {row.matchReason}
-                                  </span>
-                                </div>
-                              ) : (
-                                <div className="flex flex-col">
-                                  <span className="inline-flex items-center gap-1 text-rose-500 font-medium text-[11px]">
-                                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> Unmapped
-                                  </span>
-                                  {row.suggestedItems.length > 0 && (
-                                    <span className="text-[10px] text-text-grey">
-                                      {row.suggestedItems.length} candidate(s)
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                              {row.documentConflict && (
-                                <p className="mt-1 max-w-[170px] whitespace-normal font-body text-[10px] text-amber-700">
-                                  {row.documentConflict} Check the quantity before applying.
-                                </p>
-                              )}
-                            </td>
-                            <td className="p-2.5">
-                              <select
-                                value={row.itemId}
-                                onChange={(e) => handleRowChange(idx, "itemId", e.target.value)}
-                                aria-label={`Master item for row ${idx + 1}`}
-                                className={`w-full rounded border px-2 py-1 font-body text-body-xs ${
-                                  !isMapped
-                                    ? "border-amber-400 bg-amber-50/50 text-amber-900 font-semibold"
-                                    : "border-outline-variant/50 bg-surface-white text-on-surface"
-                                }`}
-                              >
-                                <option value="">-- Select Master Item ({row.itemCodeDisplay || "Extracted"}) --</option>
-                                {row.suggestedItems.length > 0 && (
-                                  <optgroup label="Suggested Matches">
-                                    {row.suggestedItems.map((s) => (
-                                      <option key={s.id} value={s.id}>
-                                        ★ {s.code} - {s.name} ({s.score}% - {s.reason})
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                )}
-                                <optgroup label="All Master Items">
-                                  {itemOptions.map((opt) => (
-                                    <option key={opt.id} value={opt.id}>
-                                      {opt.code} - {opt.name}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              </select>
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="text"
-                                value={row.customerItemCode}
-                                onChange={(e) => handleRowChange(idx, "customerItemCode", e.target.value)}
-                                placeholder="Cust P/N"
-                                className="w-full rounded border border-outline-variant/50 px-2 py-1 font-mono text-[11px]"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="text"
-                                value={row.description}
-                                onChange={(e) => handleRowChange(idx, "description", e.target.value)}
-                                placeholder="Description"
-                                className="w-full rounded border border-outline-variant/50 px-2 py-1 text-[11px]"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="text"
-                                value={row.mfgDate}
-                                onChange={(e) => handleRowChange(idx, "mfgDate", e.target.value)}
-                                placeholder="YYYY-MM-DD"
-                                className="w-full rounded border border-outline-variant/50 px-2 py-1 font-mono text-[11px]"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="text"
-                                value={row.unitCbm}
-                                onChange={(e) => handleRowChange(idx, "unitCbm", e.target.value)}
-                                placeholder="CBM"
-                                className="w-full rounded border border-outline-variant/50 px-2 py-1 font-mono text-[11px]"
-                              />
-                            </td>
-                            <td className="p-2.5 text-right">
-                              <input
-                                type="number"
-                                min="1"
-                                step="1"
-                                value={row.quantity}
-                                onChange={(e) => handleRowChange(idx, "quantity", e.target.value)}
-                                aria-label={`Quantity on document for row ${idx + 1}`}
-                                className="w-20 rounded border border-outline-variant/50 px-2 py-1 font-mono text-body-xs text-right"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <select
-                                value={row.quantityUnit}
-                                onChange={(e) => handleRowChange(idx, "quantityUnit", e.target.value)}
-                                aria-label={`Quantity unit for row ${idx + 1}`}
-                                className="w-full rounded border border-outline-variant/50 bg-surface-white px-2 py-1 text-[11px]"
-                              >
-                                <option value="units">Base units</option>
-                                <option value="boxes">Cartons</option>
-                              </select>
-                            </td>
-                            <td className="p-2.5 text-right">
-                              <input
-                                type="number"
-                                min="1"
-                                step="1"
-                                value={row.spq}
-                                onChange={(e) => handleRowChange(idx, "spq", e.target.value)}
-                                aria-label={`Units per carton for row ${idx + 1}`}
-                                className="w-16 rounded border border-outline-variant/50 px-2 py-1 font-mono text-[11px] text-right"
-                              />
-                            </td>
-                            <td className="p-2.5 text-right">
-                              {(() => {
-                                const { totalUnits, cartons } = resolveQuantity(row);
-                                if (totalUnits === undefined) {
-                                  return (
-                                    <span className="font-body text-[11px] text-amber-700">
-                                      {row.quantityUnit === "boxes"
-                                        ? "Enter a carton quantity and SPQ"
-                                        : "Enter a whole base-unit quantity"}
-                                    </span>
-                                  );
-                                }
-                                return (
-                                  <div className="flex flex-col items-end">
-                                    <span className="font-mono text-body-xs font-semibold text-on-surface">
-                                      {totalUnits.toLocaleString()} units
-                                    </span>
-                                    <span className="font-mono text-[10px] text-text-grey">
-                                      {cartons !== undefined ? `${cartons.toLocaleString()} cartons` : "Not a whole carton count"}
-                                    </span>
-                                  </div>
-                                );
-                              })()}
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="text"
-                                value={row.uom}
-                                onChange={(e) => handleRowChange(idx, "uom", e.target.value)}
-                                className="w-14 rounded border border-outline-variant/50 px-2 py-1 font-mono text-[11px] uppercase"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <select
-                                value={row.disposition}
-                                onChange={(e) => handleRowChange(idx, "disposition", e.target.value)}
-                                aria-label={`Disposition for row ${idx + 1}`}
-                                className="rounded border border-outline-variant/50 px-2 py-1 text-[11px]"
-                              >
-                                <option value="store">Store</option>
-                                <option value="inspect">Inspect</option>
-                              </select>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  columns={reviewColumns}
+                  data={reviewData}
+                  title="Extracted line items"
+                  enableGlobalSearch={false}
+                  enablePagination={false}
+                  stickyColumnIds={["item"]}
+                  tableBreakpoint="md"
+                  emptyMessage="No extracted line items are available."
+                  renderMobileCard={({ row }) => {
+                    const item = row.original;
+                    const fieldInput = (label: string, field: "customerItemCode" | "description" | "mfgDate" | "unitCbm" | "quantity" | "spq" | "uom", props: InputHTMLAttributes<HTMLInputElement> = {}) => <label className="grid gap-1 text-xs font-semibold text-text-grey">{label}<input {...props} value={item[field]} onChange={(event) => handleRowChange(item.rowIndex, field, event.target.value)} className="min-h-11 w-full rounded-lg border border-outline-variant/50 bg-surface-white px-3 text-sm text-on-surface" /></label>;
+                    const resolved = resolveQuantity(item);
+                    return <article className="grid gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4">
+                      <div><p className="font-mono font-bold text-brand-navy">{item.itemCodeDisplay || "Extracted item"}</p><p className="text-xs text-text-grey">{item.matchConfidence === "high" ? `Auto-matched (${item.matchScore}%)` : item.itemId ? `Suggested (${item.matchScore}%)` : "Unmapped"}</p>{item.documentConflict && <p className="mt-1 text-xs text-amber-700">{item.documentConflict} Check the quantity before applying.</p>}</div>
+                      <label className="grid gap-1 text-xs font-semibold text-text-grey">Master item<select value={item.itemId} onChange={(event) => handleRowChange(item.rowIndex, "itemId", event.target.value)} className="min-h-11 rounded-lg border border-outline-variant/50 bg-white px-3 text-sm"><option value="">Select master item</option>{item.suggestedItems.length > 0 && <optgroup label="Suggested matches">{item.suggestedItems.map((option) => <option key={option.id} value={option.id}>{option.code} — {option.name} ({option.score}%)</option>)}</optgroup>}<optgroup label="All master items">{organizationItems.map((option) => <option key={option.id} value={option.id}>{option.code} — {option.name}</option>)}</optgroup></select></label>
+                      {fieldInput("Customer part number", "customerItemCode", { placeholder: "Cust P/N" })}{fieldInput("Item description", "description", { placeholder: "Description" })}{fieldInput("Manufacture date", "mfgDate", { placeholder: "YYYY-MM-DD" })}{fieldInput("Unit CBM", "unitCbm", { placeholder: "CBM" })}
+                      <div className="grid grid-cols-2 gap-3">{fieldInput("Document quantity", "quantity", { type: "number", min: 1, step: 1 })}<label className="grid gap-1 text-xs font-semibold text-text-grey">Counted in<select value={item.quantityUnit} onChange={(event) => handleRowChange(item.rowIndex, "quantityUnit", event.target.value)} className="min-h-11 rounded-lg border border-outline-variant/50 bg-white px-3 text-sm"><option value="units">Base units</option><option value="boxes">Cartons</option></select></label>{fieldInput("Units per carton (SPQ)", "spq", { type: "number", min: 1, step: 1 })}</div>
+                      <p className="text-xs text-text-grey">{resolved.totalUnits === undefined ? "Quantity is unresolved. Check quantity and SPQ." : `${resolved.totalUnits.toLocaleString()} units${resolved.cartons !== undefined ? ` · ${resolved.cartons.toLocaleString()} cartons` : " · Not a whole carton count"}`}</p>
+                      <div className="grid grid-cols-2 gap-3">{fieldInput("UOM", "uom")}<label className="grid gap-1 text-xs font-semibold text-text-grey">Disposition<select value={item.disposition} onChange={(event) => handleRowChange(item.rowIndex, "disposition", event.target.value)} className="min-h-11 rounded-lg border border-outline-variant/50 bg-white px-3 text-sm"><option value="store">Store</option><option value="inspect">Inspect</option></select></label></div>
+                    </article>;
+                  }}
+                />
               </div>
             </div>
           )}

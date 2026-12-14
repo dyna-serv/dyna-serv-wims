@@ -18,10 +18,10 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   ArrowLeftRight,
   FlaskConical,
-  Clock,
   ShieldAlert,
   CheckCircle2,
   ChevronRight,
@@ -34,8 +34,8 @@ import {
   X,
 } from "@/components/ui/icons";
 import type { InspectionAndTransferQueueRow } from "@/lib/db/queries/transfers";
-import { TablePagination } from "@/components/ui/TablePagination";
-import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
+import { DataTable } from "@/components/tables/DataTable";
+import { MobileDataCard } from "@/components/ui/MobileDataCard";
 
 const TYPE_BADGE: Record<
   InspectionAndTransferQueueRow["type"],
@@ -103,8 +103,6 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
   const [selectedFilter, setSelectedFilter] = useState<
     "all" | "inbound" | "failed" | "passed" | "transfer"
   >("all");
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
   const [activeModalRow, setActiveModalRow] = useState<InspectionAndTransferQueueRow | null>(null);
 
   // Compute KPI metrics
@@ -160,11 +158,57 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
     return rows;
   }, [rows, selectedFilter]);
 
-  const totalCount = filteredRows.length;
-  const pageCount = Math.ceil(totalCount / pageSize) || 1;
-  const pagedRows = useMemo(() => {
-    return filteredRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
-  }, [filteredRows, pageIndex, pageSize]);
+  const columns = useMemo<ColumnDef<InspectionAndTransferQueueRow, unknown>[]>(() => [
+    {
+      accessorKey: "title",
+      header: "Item / Activity",
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <Link href={row.original.href} className="font-heading text-body-md font-bold text-brand-navy hover:text-brand-royal-blue hover:underline focus-visible:outline-2 focus-visible:outline-brand-navy">{row.original.title}</Link>
+          {row.original.itemCode && <span className="mt-1 font-mono text-body-sm text-text-grey">{row.original.itemCode}{row.original.lotNumber ? ` · Lot ${row.original.lotNumber}` : ""}</span>}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "type",
+      header: "Type",
+      cell: ({ getValue, row }) => {
+        const type = getValue() as InspectionAndTransferQueueRow["type"];
+        const badge = TYPE_BADGE[type];
+        const Icon = badge.icon;
+        const titleAlreadySaysType = row.original.title.toLowerCase().includes(type);
+        return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label text-label-xs font-bold uppercase ${badge.classes}`}><Icon size={13} aria-hidden="true" />{titleAlreadySaysType ? <span className="sr-only">{badge.label}</span> : badge.label}</span>;
+      },
+    },
+    {
+      id: "locationPartner",
+      header: "Location / Partner",
+      accessorFn: (row) => row.locationLabel || row.partyName || "Staging bay",
+      cell: ({ row }) => <div className="flex flex-col gap-1 font-body text-body-sm text-on-surface">{row.original.locationLabel ? <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden="true" />{row.original.locationLabel}</span> : <span className="text-text-grey">Staging bay</span>}{row.original.partyName && <span className="inline-flex items-center gap-1.5 text-text-grey"><Building2 size={14} aria-hidden="true" />{row.original.partyName}</span>}</div>,
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ getValue }) => {
+        const status = String(getValue());
+        const statusCfg = STATUS_CONFIG[status] ?? { label: status.toUpperCase(), badgeClasses: "bg-surface-light-grey text-text-grey border border-border", dotColor: "bg-text-grey" };
+        return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-label text-label-xs font-bold uppercase ${statusCfg.badgeClasses}`}><span className={`h-1.5 w-1.5 rounded-full ${statusCfg.dotColor}`} />{statusCfg.label}</span>;
+      },
+    },
+    {
+      id: "actions",
+      header: "Action",
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const item = row.original;
+        const isFailed = item.status === "failed" || item.status === "quarantine" || item.status === "flagged";
+        const isOpen = item.status === "open" || item.status === "pending";
+        if (item.type === "inspection" && isFailed) return <button type="button" onClick={() => setActiveModalRow(item)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 font-label text-label-xs font-bold text-rose-800 hover:bg-rose-100 active:scale-95"><ShieldAlert size={14} aria-hidden="true" /> Resolve / RTV <ChevronRight size={14} aria-hidden="true" /></button>;
+        const label = item.type === "transfer" ? "Execute" : isOpen ? "Inspect Now" : "View Audit";
+        return <Link href={item.href} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-label text-label-xs font-bold text-brand-navy hover:bg-brand-navy hover:text-white">{label}<ChevronRight size={14} aria-hidden="true" /></Link>;
+      },
+    },
+  ], []);
 
   if (rows.length === 0) {
     return (
@@ -262,7 +306,6 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             type="button"
             onClick={() => {
               setSelectedFilter("all");
-              setPageIndex(0);
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "all"
@@ -276,7 +319,6 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             type="button"
             onClick={() => {
               setSelectedFilter("inbound");
-              setPageIndex(0);
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "inbound"
@@ -290,7 +332,6 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             type="button"
             onClick={() => {
               setSelectedFilter("failed");
-              setPageIndex(0);
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "failed"
@@ -304,7 +345,6 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             type="button"
             onClick={() => {
               setSelectedFilter("passed");
-              setPageIndex(0);
             }}
             className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
               selectedFilter === "passed"
@@ -319,7 +359,6 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
               type="button"
               onClick={() => {
                 setSelectedFilter("transfer");
-                setPageIndex(0);
               }}
               className={`rounded-lg px-3 py-1.5 font-label text-label-xs font-bold transition-colors ${
                 selectedFilter === "transfer"
@@ -333,198 +372,43 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
         </div>
       </div>
 
-      {/* Main Queue Table */}
-      <div
-        data-testid="inspection-transfer-queue"
-        className="overflow-hidden rounded-xl border border-border bg-surface shadow-card"
-      >
-        <MobileDataCardList className="md:hidden">
-          {pagedRows.map((row) => {
-            const badge = TYPE_BADGE[row.type];
-            const statusCfg = STATUS_CONFIG[row.status] ?? { label: row.status.toUpperCase(), badgeClasses: "bg-surface-light-grey text-text-grey border border-border", dotColor: "bg-text-grey" };
-            const isFailed = row.status === "failed" || row.status === "quarantine" || row.status === "flagged";
-            const isOpen = row.status === "open" || row.status === "pending";
-            const action = row.type === "inspection"
+      <div data-testid="inspection-transfer-queue">
+        <DataTable
+          columns={columns}
+          data={filteredRows}
+          showHeader={false}
+          enableGlobalSearch={false}
+          initialPageSize={10}
+          pageSizeOptions={[5, 10, 20, 50]}
+          tableBreakpoint="md"
+          stickyColumnIds={["title"]}
+          emptyMessage="No transfer or inspection items match this view."
+          renderMobileCard={({ row }) => {
+            const item = row.original;
+            const badge = TYPE_BADGE[item.type];
+            const statusCfg = STATUS_CONFIG[item.status] ?? { label: item.status.toUpperCase(), badgeClasses: "bg-surface-light-grey text-text-grey border border-border", dotColor: "bg-text-grey" };
+            const isFailed = item.status === "failed" || item.status === "quarantine" || item.status === "flagged";
+            const isOpen = item.status === "open" || item.status === "pending";
+            const action = item.type === "inspection"
               ? isFailed
-                ? <button type="button" onClick={() => setActiveModalRow(row)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 font-label text-sm font-bold text-rose-800"><ShieldAlert size={15} /> Resolve / RTV <ChevronRight size={15} /></button>
-                : <Link href={row.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 font-label text-sm font-bold text-brand-navy">{isOpen ? "Inspect Now" : "View Audit"}<ChevronRight size={15} /></Link>
-              : <Link href={row.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-sm font-bold text-white">Execute <ChevronRight size={15} /></Link>;
+                ? <button type="button" onClick={() => setActiveModalRow(item)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 font-label text-sm font-bold text-rose-800"><ShieldAlert size={15} /> Resolve / RTV <ChevronRight size={15} /></button>
+                : <Link href={item.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 font-label text-sm font-bold text-brand-navy">{isOpen ? "Inspect Now" : "View Audit"}<ChevronRight size={15} /></Link>
+              : <Link href={item.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-sm font-bold text-white">Execute <ChevronRight size={15} /></Link>;
             return (
               <MobileDataCard
-                key={row.id}
-                title={<Link href={row.href} className="text-brand-navy underline-offset-2 hover:underline">{row.title}</Link>}
+                title={<Link href={item.href} className="text-brand-navy underline-offset-2 hover:underline">{item.title}</Link>}
                 badge={<span className={`rounded-full border px-2 py-1 font-label text-xs font-bold uppercase ${badge.classes}`}>{badge.label}</span>}
                 fields={[
-                  { label: "Item / Lot", value: row.itemCode ? `${row.itemCode}${row.lotNumber ? ` · Lot ${row.lotNumber}` : ""}` : "—" },
-                  { label: "Location / Partner", value: row.locationLabel || row.partyName || "Staging bay" },
+                  { label: "Item / Lot", value: item.itemCode ? `${item.itemCode}${item.lotNumber ? ` · Lot ${item.lotNumber}` : ""}` : "Not assigned" },
+                  { label: "Location / Partner", value: item.locationLabel || item.partyName || "Staging bay" },
                   { label: "Status", value: <span className={`rounded-full border px-2 py-1 font-label text-xs font-bold uppercase ${statusCfg.badgeClasses}`}>{statusCfg.label}</span>, className: "col-span-2" },
                 ]}
                 actions={action}
               />
             );
-          })}
-        </MobileDataCardList>
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-surface-light-grey/60">
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
-                  Type
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
-                  Item & Lot Details
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
-                  Location / Partner
-                </th>
-                <th className="px-4 py-3 text-left font-label text-label-xs uppercase tracking-wider text-text-grey">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-right font-label text-label-xs uppercase tracking-wider text-text-grey">
-                  Action
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {pagedRows.map((row) => {
-                const badge = TYPE_BADGE[row.type];
-                const Icon = badge.icon;
-                const statusCfg = STATUS_CONFIG[row.status] ?? {
-                  label: row.status.toUpperCase(),
-                  badgeClasses: "bg-surface-light-grey text-text-grey border border-border",
-                  dotColor: "bg-text-grey",
-                };
-                const titleAlreadySaysType = row.title.toLowerCase().includes(row.type);
-                const isFailed =
-                  row.status === "failed" ||
-                  row.status === "quarantine" ||
-                  row.status === "flagged";
-                const isOpen = row.status === "open" || row.status === "pending";
-
-                return (
-                  <tr key={row.id} className="transition-colors hover:bg-surface-light-grey/40">
-                    <td className="px-4 py-3.5 align-middle">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label text-label-xs font-bold uppercase ${badge.classes}`}
-                        {...(titleAlreadySaysType ? { "aria-label": badge.label } : {})}
-                      >
-                        <Icon size={13} aria-hidden="true" />
-                        {!titleAlreadySaysType && badge.label}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="flex flex-col">
-                        <Link
-                          href={row.href}
-                          className="font-heading text-body-md font-bold text-brand-navy hover:text-brand-royal-blue hover:underline focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                        >
-                          {row.title}
-                        </Link>
-                        {row.itemCode && (
-                          <div className="mt-0.5 flex items-center gap-2 font-mono text-body-xs text-text-grey">
-                            <span>Code: {row.itemCode}</span>
-                            {row.lotNumber && (
-                              <>
-                                <span>•</span>
-                                <span>Lot: {row.lotNumber}</span>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="flex flex-col gap-0.5 font-body text-body-xs text-on-surface">
-                        {row.locationLabel ? (
-                          <div className="flex items-center gap-1.5 font-medium text-text-grey">
-                            <MapPin size={12} className="text-brand-navy" />
-                            <span>{row.locationLabel}</span>
-                          </div>
-                        ) : (
-                          <span className="text-text-grey italic">Staging bay</span>
-                        )}
-                        {row.partyName && (
-                          <div className="flex items-center gap-1.5 text-text-grey">
-                            <Building2 size={12} />
-                            <span>{row.partyName}</span>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5 align-middle">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-label text-label-xs font-bold uppercase ${statusCfg.badgeClasses}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${statusCfg.dotColor}`} />
-                        {statusCfg.label}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3.5 text-right align-middle">
-                      {row.type === "inspection" ? (
-                        isFailed ? (
-                          <button
-                            type="button"
-                            onClick={() => setActiveModalRow(row)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-label text-label-xs font-bold text-rose-800 hover:bg-rose-100 active:scale-95 shadow-xs transition-all"
-                          >
-                            <ShieldAlert size={13} className="text-rose-600" />
-                            <span>Resolve / RTV</span>
-                            <ChevronRight size={13} />
-                          </button>
-                        ) : isOpen ? (
-                          <Link
-                            href={row.href}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy shadow-xs hover:bg-brand-navy hover:text-white transition-colors"
-                          >
-                            <span>Inspect Now</span>
-                            <ChevronRight size={13} />
-                          </Link>
-                        ) : (
-                          <Link
-                            href={row.href}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-text-grey shadow-xs hover:bg-surface-light-grey transition-colors"
-                          >
-                            <span>View Audit</span>
-                            <ChevronRight size={13} />
-                          </Link>
-                        )
-                      ) : (
-                        <Link
-                          href={row.href}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label-xs font-bold text-brand-navy shadow-xs hover:bg-brand-navy hover:text-white transition-colors"
-                        >
-                          <span>Execute</span>
-                          <ChevronRight size={13} />
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <TablePagination
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          totalCount={totalCount}
-          pageCount={pageCount}
-          canPreviousPage={pageIndex > 0}
-          canNextPage={pageIndex < pageCount - 1}
-          onPageChange={(newPageIndex) => setPageIndex(newPageIndex)}
-          onPageSizeChange={(newPageSize) => {
-            setPageSize(newPageSize);
-            setPageIndex(0);
           }}
-          pageSizeOptions={[5, 10, 20, 50]}
         />
       </div>
-
       {/* ── Quarantine / RTV Resolution Action Modal ── */}
       {activeModalRow && (
         <div

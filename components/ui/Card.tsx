@@ -1,3 +1,5 @@
+"use client";
+
 import React, { createContext, forwardRef, useContext } from "react";
 
 export type CardSurface = "office" | "floor";

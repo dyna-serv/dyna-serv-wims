@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PdfPreviewModal } from "../PdfPreviewModal";
 import { CustomReportBuilderModal } from "../CustomReportBuilderModal";
@@ -49,8 +49,11 @@ describe("reports modal smoke render", () => {
       currency: "USD",
     }]} />);
     fireEvent.click(screen.getAllByRole("button", { name: /Custom Report Builder/i })[0]);
-    expect(screen.getByRole("dialog", { name: /Executive Custom Report Builder/i })).toBeInTheDocument();
-    expect(screen.getByText("Org")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: /Executive Custom Report Builder/i });
+    expect(dialog).toBeInTheDocument();
+    // The responsive preview renders both table and stacked-card values; jsdom
+    // doesn't apply the CSS breakpoint that hides one of those presentations.
+    expect(within(dialog).getAllByText("Org").length).toBeGreaterThan(0);
   });
 
   it("renders the reports hub with live-shaped datasets", () => {

@@ -1,8 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
-import { Building2, Package, Layers, Calendar, AlertCircle, CheckCircle2, ArrowRight } from "@/components/ui/icons";
+import { Building2, Package, Layers, Calendar, CheckCircle2, ArrowRight } from "@/components/ui/icons";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "@/components/tables/DataTable";
+import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 import type { VmiCbmLedgerRow } from "@/lib/billing/queries/vmi-ledger";
 
 interface BillingOverviewTabProps {
@@ -22,6 +25,14 @@ export function BillingOverviewTab({
   const totalLots = summaryRows.reduce((sum, r) => sum + r.lotsInStorage, 0);
   const totalAvgCbm = summaryRows.reduce((sum, r) => sum + r.avgDailyCbm, 0);
   const totalAccruedStorage = summaryRows.reduce((sum, r) => sum + r.subtotal, 0);
+  const columns = useMemo<ColumnDef<VmiCbmLedgerRow>[]>(() => [
+    { accessorKey: "party", header: "Client Organization", cell: ({ row }) => <div><div className="font-heading font-bold text-on-surface">{row.original.party}</div><div className="font-mono text-mono-sm text-text-grey">ID: {row.original.id.slice(0, 8)}</div></div> },
+    { accessorKey: "lotsInStorage", header: "Active Lots", meta: { align: "right" }, cell: ({ getValue }) => Number(getValue()).toLocaleString() },
+    { accessorKey: "avgDailyCbm", header: "Avg Daily CBM", meta: { align: "right", helpTerm: "Avg Daily CBM", helpContent: "Average occupied storage volume for each day in the selected month, measured in cubic metres. It is not a one-day peak." }, cell: ({ getValue }) => Number(getValue()).toFixed(2) },
+    { accessorKey: "ratePerCbm", header: "Storage Rate ($/CBM)", meta: { align: "right", helpTerm: "Storage Rate", helpContent: "The contracted amount charged per billable cubic metre of storage for each billing day." }, cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}` },
+    { id: "subtotal", header: "Accrued Storage (USD)", accessorFn: (row) => row.subtotal, meta: { align: "right", helpTerm: "Accrued Storage", helpContent: "Estimated storage charges accumulated for the selected month. The issued VMI period documents are the official bill." }, cell: ({ row }) => <span className="font-bold text-brand-navy">${row.original.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
+    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <Link href={`/billing-pricing?section=ledger&subtab=vmi&partyId=${row.original.id}&month=${selectedMonth}&year=${selectedYear}`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors">View Ledger <ArrowRight size={14} /></Link> },
+  ], [selectedMonth, selectedYear]);
 
   return (
     <div className="space-y-6">
@@ -44,8 +55,9 @@ export function BillingOverviewTab({
 
         <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
           <div className="flex items-center justify-between">
-            <span className="font-label text-label font-bold text-text-grey uppercase tracking-wider">
+            <span className="inline-flex items-center font-label text-label font-bold text-text-grey uppercase tracking-wider">
               Total Storage Footprint
+              <BusinessTermHelp compact term="storage footprint" content="Average daily occupied volume for the selected month, shown in cubic metres (CBM)." />
             </span>
             <Layers className="text-brand-blue" size={20} />
           </div>
@@ -74,8 +86,9 @@ export function BillingOverviewTab({
 
         <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
           <div className="flex items-center justify-between">
-            <span className="font-label text-label font-bold text-text-grey uppercase tracking-wider">
+            <span className="inline-flex items-center font-label text-label font-bold text-text-grey uppercase tracking-wider">
               Accrued Storage Fees
+              <BusinessTermHelp compact term="accrued storage fees" content="Estimated storage charges accumulated for the selected month. The issued VMI period documents are the official bill." />
             </span>
             <Calendar className="text-brand-navy" size={20} />
           </div>
@@ -102,74 +115,20 @@ export function BillingOverviewTab({
           <div className="inline-flex items-center gap-2 rounded-lg bg-surface-light-grey px-3 py-1.5 font-label text-label text-text-grey">
             <CheckCircle2 size={16} className="text-status-available" />
             <span>Daily CBM Replay Active</span>
+            <BusinessTermHelp compact term="daily CBM replay" content="The daily balance calculation is available to build the selected month's storage summary." />
           </div>
         </div>
 
-        {summaryRows.length === 0 ? (
-          <div className="py-12 text-center text-text-grey">
-            <Package size={40} className="mx-auto mb-2 opacity-40" />
-            <p className="font-body text-body-md">No storage balance data recorded for {selectedMonthName} {selectedYear}.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 text-left font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Client Organization
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Active Lots
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Avg Daily CBM
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Storage Rate ($/CBM)
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Accrued Storage (USD)
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label font-bold uppercase tracking-wider text-text-grey">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30 font-body text-body-md text-on-surface">
-                {summaryRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-light-grey/40 transition-colors">
-                    <td className="px-4 py-3.5">
-                      <div className="font-heading font-bold text-on-surface">{row.party}</div>
-                      <div className="font-mono text-mono-sm text-text-grey">ID: {row.id.slice(0, 8)}</div>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-mono-md">
-                      {row.lotsInStorage.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-mono-md font-medium">
-                      {row.avgDailyCbm.toFixed(2)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-mono-md text-text-grey">
-                      ${row.ratePerCbm.toFixed(2)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-mono-md font-bold text-brand-navy">
-                      ${row.subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/billing-pricing?section=ledger&subtab=vmi&partyId=${row.id}&month=${selectedMonth}&year=${selectedYear}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-1.5 font-label text-label font-bold text-brand-navy hover:bg-background transition-colors"
-                        >
-                          View Ledger <ArrowRight size={14} />
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataTable
+          title={`Client Storage & Billing Overview — ${selectedMonthName} ${selectedYear}`}
+          columns={columns}
+          data={summaryRows}
+          stickyColumnIds={["party"]}
+          enableGlobalSearch={false}
+          initialSorting={[{ id: "party", desc: false }]}
+          initialPageSize={10}
+          emptyMessage={`No storage balance data recorded for ${selectedMonthName} ${selectedYear}.`}
+        />
       </div>
     </div>
   );

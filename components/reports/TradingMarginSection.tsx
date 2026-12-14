@@ -1,15 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import {
-  useReactTable,
-  getCoreRowModel,
-  getSortedRowModel,
-  getPaginationRowModel,
-  flexRender,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
+import { useState, useMemo } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -28,7 +20,7 @@ import {
   PieChart,
 } from "@/components/ui/icons";
 import type { TradingMarginRow, TradingCategoryPerformance } from "./types";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { DataTable } from "@/components/tables/DataTable";
 
 interface TradingMarginSectionProps {
   initialData?: {
@@ -45,7 +37,6 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
   const categoryData = initialData?.categoryBreakdown && initialData.categoryBreakdown.length > 0 ? initialData.categoryBreakdown : defaultCategoryData;
 
   const [, setIsMobileDrawerOpen] = useState(false);
-  const [categorySorting, setCategorySorting] = useState<SortingState>([]);
 
   const categoryColumns = useMemo<ColumnDef<TradingCategoryPerformance>[]>(
     () => [
@@ -101,23 +92,6 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
     ],
     []
   );
-
-  const categoryTable = useReactTable({
-    data: categoryData,
-    columns: categoryColumns,
-    state: {
-      sorting: categorySorting,
-    },
-    onSortingChange: setCategorySorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: {
-        pageSize: 5,
-      },
-    },
-  });
 
   const currentMonthData = marginData[marginData.length - 1];
   const totalRevenue = categoryData.reduce((acc, c) => acc + c.grossRevenue, 0);
@@ -290,61 +264,16 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
             </div>
 
             {/* Desktop / Large Table Powered by TanStack Table */}
-            <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200/80">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  {categoryTable.getHeaderGroups().map((headerGroup) => (
-                    <tr key={headerGroup.id} className="border-b border-slate-200 bg-slate-50/70">
-                      {headerGroup.headers.map((header) => (
-                        <th
-                          key={header.id}
-                          className="px-3 py-2 font-heading text-[10px] font-bold uppercase tracking-wider text-slate-700 select-none cursor-pointer"
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          <div className="flex items-center gap-1">
-                            {flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
-                            {{
-                              asc: " ↑",
-                              desc: " ↓",
-                            }[header.column.getIsSorted() as string] ?? null}
-                          </div>
-                        </th>
-                      ))}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-body text-xs">
-                  {categoryTable.getRowModel().rows.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
-                      {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-3 py-2.5 align-middle">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-3">
+              <DataTable
+                columns={categoryColumns}
+                data={categoryData}
+                enableGlobalSearch={false}
+                initialPageSize={5}
+                stickyColumnIds={["category"]}
+                emptyMessage="No category margin data is available."
+              />
             </div>
-          </div>
-
-          <div className="border-t border-slate-100 pt-2 mt-3">
-            <TablePagination
-              pageIndex={categoryTable.getState().pagination.pageIndex}
-              pageSize={categoryTable.getState().pagination.pageSize}
-              pageCount={categoryTable.getPageCount()}
-              totalCount={categoryData.length}
-              canPreviousPage={categoryTable.getCanPreviousPage()}
-              canNextPage={categoryTable.getCanNextPage()}
-              onPageChange={(p) => categoryTable.setPageIndex(p)}
-              onPageSizeChange={(newSize) => categoryTable.setPageSize(newSize)}
-            />
           </div>
         </div>
       </div>

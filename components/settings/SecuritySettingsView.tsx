@@ -12,7 +12,8 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   Wifi,
   KeyRound,
@@ -56,6 +57,9 @@ import {
 } from "./SettingsLayoutPrimitives";
 import { SettingsSaveBar } from "./SettingsSaveBar";
 import { useSettingsForm } from "./useSettingsForm";
+import { DataTable } from "@/components/tables/DataTable";
+import { Tooltip } from "@/components/ui/Tooltip";
+import settingsScope from "./UserSettingsScope.module.css";
 
 const EXPIRY_OPTIONS = [
   { value: 30, label: "Every 30 days" },
@@ -132,6 +136,140 @@ export function SecuritySettingsView({
   const [moduleFilter, setModuleFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [auditError, setAuditError] = useState<string | null>(null);
+
+  const sessionColumns = useMemo<ColumnDef<ActiveSessionItem, unknown>[]>(() => [
+    {
+      accessorKey: "userName",
+      header: "Operator",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="min-w-32">
+          <Text size="sm" weight="semibold" className="block">{row.original.userName}</Text>
+          <Text size="sm" variant="secondary" className="block font-mono">{row.original.employeeId}</Text>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "deviceAlias",
+      header: "Device",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="min-w-40">
+          <Text size="sm" className="block">{row.original.deviceAlias}</Text>
+          <Tooltip content={row.original.browserUserAgent}>
+            <Text tabIndex={0} size="sm" variant="secondary" className="block max-w-52 whitespace-normal break-words font-mono focus-visible:outline-hidden">
+              {row.original.browserUserAgent}
+            </Text>
+          </Tooltip>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "ipAddress",
+      header: "Network",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div>
+          <Text size="sm" className="block font-mono">{row.original.ipAddress}</Text>
+          <Text size="sm" variant="secondary" className="block">{row.original.connectedZone}</Text>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      enableSorting: false,
+      cell: ({ getValue }) => {
+        const active = getValue() === "active";
+        return (
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-label text-body-sm font-semibold ${active ? "border-success/30 bg-success/10 text-success" : "border-border bg-background text-text-secondary"}`}>
+            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${active ? "bg-success" : "bg-text-secondary"}`} />
+            {active ? "Active" : "Idle"}
+          </span>
+        );
+      },
+    },
+    {
+      id: "actions",
+      header: "Action",
+      enableSorting: false,
+      meta: { align: "right" },
+      cell: ({ row }) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-11"
+          onClick={() => setConfirmSession(row.original)}
+          disabled={busy === row.original.id}
+        >
+          {busy === row.original.id ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
+          Disconnect
+        </Button>
+      ),
+    },
+  ], [busy]);
+
+  const auditColumns = useMemo<ColumnDef<SystemAuditEvent, unknown>[]>(() => [
+    {
+      accessorKey: "timestamp",
+      header: "When",
+      enableSorting: false,
+      cell: ({ getValue }) => (
+        <Text size="sm" variant="secondary" className="min-w-36 whitespace-normal font-mono">
+          {formatDateTime(String(getValue()))}
+        </Text>
+      ),
+    },
+    {
+      accessorKey: "actor",
+      header: "Actor",
+      enableSorting: false,
+      cell: ({ getValue }) => <Text size="sm" weight="semibold" className="min-w-36 whitespace-normal">{String(getValue())}</Text>,
+    },
+    {
+      id: "actionTarget",
+      accessorFn: (event) => `${event.action} ${event.targetEntity}`,
+      header: "Action & target",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex min-w-44 flex-wrap items-center gap-1.5">
+          <Text as="span" size="sm" weight="semibold">{row.original.action}</Text>
+          <span className="break-all rounded border border-border bg-background px-1 font-mono text-body-sm text-text-secondary">
+            {row.original.targetEntity}
+          </span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "module",
+      header: "Module",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-label text-body-sm font-semibold ${
+          row.original.severity === "critical"
+            ? "border-error/30 bg-error/10 text-error"
+            : row.original.severity === "warning"
+              ? "border-warning/30 bg-warning/10 text-warning"
+              : "border-border bg-background text-text-secondary"
+        }`}>
+          {row.original.module}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: "Detail",
+      enableSorting: false,
+      meta: { align: "center" },
+      cell: ({ row }) => (
+        <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => setDiffModalEvent(row.original)}>
+          <Eye className="h-3 w-3" aria-hidden="true" />
+          View
+        </Button>
+      ),
+    },
+  ], [formatDateTime]);
 
   const refreshSessions = useCallback(async () => {
     setBusy("refresh");
@@ -256,7 +394,7 @@ export function SecuritySettingsView({
   }
 
   return (
-    <div className="min-w-0 max-w-5xl space-y-8">
+    <div data-user-settings-surface="office" className={`${settingsScope.scope} min-w-0 max-w-5xl space-y-8`}>
       <SettingsPageHeader
         title="Security"
         description="Where floor work may be performed from, how accounts authenticate, which devices are connected, and an immutable record of everything that changed."
@@ -306,18 +444,20 @@ export function SecuritySettingsView({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1 font-mono text-body-sm text-text-primary"
                   >
                     {ip}
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       aria-label={`Remove ${ip}`}
                       onClick={() =>
                         update("network", {
                           allowedIpRanges: draft.network.allowedIpRanges.filter((item) => item !== ip),
                         })
                       }
-                      className="rounded text-text-secondary hover:text-error"
+                      className="text-text-secondary hover:text-error"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    </Button>
                   </span>
                 ))
               )}
@@ -456,95 +596,15 @@ export function SecuritySettingsView({
           ) : null}
 
           <SettingsGroup title={`Connected devices (${sessions.length})`}>
-            <div className="min-w-0 overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[720px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-border bg-background font-label text-body-sm font-semibold text-text-secondary">
-                    <th className="px-3 py-2.5">Operator</th>
-                    <th className="px-3 py-2.5">Device</th>
-                    <th className="px-3 py-2.5">Network</th>
-                    <th className="px-3 py-2.5">Status</th>
-                    <th className="px-3 py-2.5 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {sessions.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-3 py-8 text-center">
-                        <Text size="sm" variant="secondary">
-                          No devices are connected right now.
-                        </Text>
-                      </td>
-                    </tr>
-                  ) : (
-                    sessions.map((session) => (
-                      <tr key={session.id} className="hover:bg-background">
-                        <td className="px-3 py-2.5">
-                          <Text size="sm" weight="semibold" className="block">
-                            {session.userName}
-                          </Text>
-                          <Text size="sm" variant="secondary" className="block font-mono">
-                            {session.employeeId}
-                          </Text>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <Text size="sm" className="block">
-                            {session.deviceAlias}
-                          </Text>
-                          <Text
-                            size="sm"
-                            variant="secondary"
-                            className="block max-w-[200px] truncate font-mono"
-                            title={session.browserUserAgent}
-                          >
-                            {session.browserUserAgent}
-                          </Text>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <Text size="sm" className="block font-mono">
-                            {session.ipAddress}
-                          </Text>
-                          <Text size="sm" variant="secondary" className="block">
-                            {session.connectedZone}
-                          </Text>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-label text-body-sm font-semibold ${
-                              session.status === "active"
-                                ? "border-success/30 bg-success/10 text-success"
-                                : "border-border bg-background text-text-secondary"
-                            }`}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                session.status === "active" ? "bg-success" : "bg-text-secondary"
-                              }`}
-                            />
-                            {session.status === "active" ? "Active" : "Idle"}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setConfirmSession(session)}
-                            disabled={busy === session.id}
-                          >
-                            {busy === session.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                            ) : null}
-                            Disconnect
-                          </Button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={sessionColumns}
+              data={sessions}
+              showHeader={false}
+              enableGlobalSearch={false}
+              enablePagination={false}
+              stickyColumnIds={["userName"]}
+              emptyMessage="No devices are connected right now."
+            />
           </SettingsGroup>
         </SettingsSection>
 
@@ -620,74 +680,15 @@ export function SecuritySettingsView({
           Showing {events.length.toLocaleString()} of {eventTotal.toLocaleString()} recorded events.
         </Text>
 
-        <div className="min-w-0 overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[900px] border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border bg-background font-label text-body-sm font-semibold text-text-secondary">
-                <th className="w-40 px-3 py-3">When</th>
-                <th className="min-w-[150px] px-3 py-3">Actor</th>
-                <th className="min-w-[180px] px-3 py-3">Action &amp; target</th>
-                <th className="w-36 px-3 py-3">Module</th>
-                <th className="w-24 px-3 py-3 text-center">Detail</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {events.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-3 py-10 text-center">
-                    <Text size="sm" variant="secondary">
-                      No audit events match these filters.
-                    </Text>
-                  </td>
-                </tr>
-              ) : (
-                events.map((event) => (
-                  <tr key={event.id} className="hover:bg-background">
-                    <td className="px-3 py-3 align-top">
-                      <Text size="sm" variant="secondary" className="font-mono">
-                        {formatDateTime(event.timestamp)}
-                      </Text>
-                    </td>
-                    <td className="px-3 py-3 align-top">
-                      <Text size="sm" weight="semibold">
-                        {event.actor}
-                      </Text>
-                    </td>
-                    <td className="px-3 py-3 align-top">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Text as="span" size="sm" weight="semibold">
-                          {event.action}
-                        </Text>
-                        <span className="rounded border border-border bg-background px-1 font-mono text-body-sm text-text-secondary">
-                          {event.targetEntity}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 align-top">
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 font-label text-body-sm font-semibold ${
-                          event.severity === "critical"
-                            ? "border-error/30 bg-error/10 text-error"
-                            : event.severity === "warning"
-                              ? "border-warning/30 bg-warning/10 text-warning"
-                              : "border-border bg-background text-text-secondary"
-                        }`}
-                      >
-                        {event.module}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-center align-top">
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setDiffModalEvent(event)}>
-                        <Eye className="h-3 w-3" aria-hidden="true" />
-                        View
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={auditColumns}
+          data={events}
+          showHeader={false}
+          enableGlobalSearch={false}
+          enablePagination={false}
+          stickyColumnIds={["timestamp"]}
+          emptyMessage="No audit events match these filters."
+        />
       </SettingsSection>
 
       <AuditDiffModal event={diffModalEvent} onClose={() => setDiffModalEvent(null)} />

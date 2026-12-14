@@ -126,8 +126,9 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
+              disabled={!vendorPartyId}
               onClick={() => setShowImportModal(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FileSpreadsheet className="h-4 w-4" />
               Auto-Parse Excel / PDF CIPL
@@ -158,6 +159,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
       {showImportModal && (
         <CiPlImportModal
           wrrId={wrrId}
+          vendorPartyId={vendorPartyId}
           itemOptions={itemOptions}
           onClose={() => setShowImportModal(false)}
           onApply={(header, lines, ciplFilePath) => {

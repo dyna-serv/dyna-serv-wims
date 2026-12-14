@@ -30,12 +30,14 @@ import { notFound, redirect } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import { locations } from "@/lib/db/schema/locations";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
+import { receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { suggestPutawayLocations } from "@/lib/db/queries/locations";
 import type { PutawayCandidate } from "@/lib/db/queries/locations";
 import { recordScan, startReceiving, commitWrrLine, closeWrrWithShortage } from "@/lib/actions/receiving";
+import { finalizeMixedPalletWrr } from "@/lib/actions/receiving-pallet-drafts";
 import type { WrrItemRow } from "@/lib/db/queries/receiving";
 import { OfflineReceivingScanForm } from "./_components/OfflineReceivingScanForm";
 import { PutawayLocationSelector } from "./_components/PutawayLocationSelector";
@@ -151,6 +153,14 @@ interface PageProps {
     line?: string;
     barcode?: string;
     stage?: "scan" | "assign" | "store";
+    pallet?: string;
+    location?: string;
+    cartons?: string;
+    first?: string;
+    second?: string;
+    expected?: string;
+    received?: string;
+    missing?: string;
   }>;
 }
 
@@ -166,6 +176,14 @@ export default async function ReceiveFloorPage({
     line: lineParam,
     barcode: barcodeParam,
     stage: stageParam,
+    pallet: palletParam,
+    location: locationParam,
+    cartons: cartonsParam,
+    first: firstPalletParam,
+    second: secondPalletParam,
+    expected: expectedParam,
+    received: receivedParam,
+    missing: missingParam,
   } = await searchParams;
 
   const resolver = await createPageResolver();
@@ -180,6 +198,10 @@ export default async function ReceiveFloorPage({
   if (!wrr) {
     notFound();
   }
+  const stagedPalletDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status, createdAt: receivingPalletDrafts.createdAt })
+    .from(receivingPalletDrafts)
+    .where(and(eq(receivingPalletDrafts.wrrId, wrrId), ne(receivingPalletDrafts.status, "cancelled")))
+    .orderBy(receivingPalletDrafts.createdAt);
 
   // Starting receipt is an explicit, authorized command. Loading or refreshing
   // this page must remain read-only and must not advance the WRR lifecycle.
@@ -284,6 +306,14 @@ export default async function ReceiveFloorPage({
     redirect(`/receiving/${wrrId}`);
   }
 
+  async function handleFinalizeMixed(formData: FormData): Promise<void> {
+    "use server";
+    const actionResolver=await createPageResolver();
+    const outcome=await finalizeMixedPalletWrr(actionResolver,{wrrId,presenceAttested:formData.get("presenceAttested")==="on"});
+    if(outcome.ok) redirect(`/receiving/${wrrId}/receive?result=reconciled&expected=${outcome.expectedCartons}&received=${outcome.receivedCartons}&missing=${outcome.missingCartons}`);
+    redirect(`/receiving/${wrrId}/receive?result=reconcile_error&reason=${outcome.code}`);
+  }
+
   // Inline server action — per-line carton placement commit. Closes over
   // wrrId. Each carton destination (Storage, Inspection, or Missing) is
   // submitted in unitLocationIds and is authoritative at commit time.
@@ -366,6 +396,12 @@ export default async function ReceiveFloorPage({
   const startError = result === "start_error";
   const commitSuccess = result === "committed" && (wrr.items ?? []).some((item) => item.id === lineParam && item.committedAt !== null);
   const commitError = result === "commit_error";
+  const palletPlaced = result === "pallet_placed";
+  const palletSplit = result === "pallet_split";
+  const splitError = result === "split_error";
+  const reconcileError = result === "reconcile_error";
+  const reconciled = result === "reconciled";
+  const pendingPalletCount=stagedPalletDrafts.filter(draft=>draft.status==="staged").length;
   const remainingQty = remainingParam ? parseInt(remainingParam, 10) : null;
   const errorReason = reasonParam ?? "";
   const feedbackLineId = lineParam ?? null;
@@ -388,6 +424,8 @@ export default async function ReceiveFloorPage({
   }));
   const activeStage: "scan" | "assign" | "store" =
     stageParam ?? (primaryReadyLine ? "assign" : "scan");
+  const hasLegacyReceiving=(wrr.items??[]).some((item:WrrItemRow)=>item.scannedQty>0||item.committedAt!==null);
+  const receivableLineCount=(wrr.items??[]).filter((item:WrrItemRow)=>item.itemId&&item.spq&&item.spq>0&&!item.committedAt).length;
 
   // ─── Receipt complete: all lines committed, WRR already confirmed server-side ───
   if (isComplete) {
@@ -421,6 +459,33 @@ export default async function ReceiveFloorPage({
     );
   }
 
+  if(isReceivable&&!hasLegacyReceiving){
+    return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-2xl bg-[#F3F6FC] px-4 pt-5 pb-28 text-on-surface">
+      <Link href={`/receiving/${wrrId}`} className="inline-flex min-h-14 items-center rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface">← Back to WRR</Link>
+      <div className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-white p-5">
+        <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-primary">Physical pallet receiving</p>
+        <h1 className="mt-1 font-heading text-headline-md font-extrabold">{wrr.wrrNumber}</h1>
+        <p className="mt-2 font-body text-body-md text-on-surface">Build a pallet from the cartons physically present. Entered counts stay hidden from expected totals until placement and WRR reconciliation.</p>
+      </div>
+      {palletPlaced&&<p role="status" className="mt-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md">Pallet {palletParam??""} was placed at {locationParam??"the scanned location"}. {cartonsParam??"0"} cartons were posted.</p>}
+      {palletSplit&&<p role="status" className="mt-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md">The old label was cancelled. New Pallet IDs were issued: {firstPalletParam??""} and {secondPalletParam??""}. Scan and place both child pallets.</p>}
+      {splitError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="network_restricted"?"Pallet splits are available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.":reasonParam==="split_mismatch"?"Each child pallet needs cartons, and the two child counts must equal the original contents. Review the split counts and retry.":"The staged pallet could not be split. Refresh the WRR and check whether the label was already cancelled."}</p>}
+      {reconcileError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="pending_pallets"?"Finish or split every staged pallet before reconciling the WRR.":reasonParam==="over_quantity"?"Received cartons exceed the WRR expectation. Review the pallet contents.":reasonParam==="legacy_receiving_in_progress"?"A line-based scan is still open. Complete it before reconciling physical pallets.":"The WRR could not be reconciled. Refresh the page and try again."}</p>}
+      {receivableLineCount===0&&<p role="status" className="mt-4 rounded-xl border border-status-pending/40 bg-status-pending p-4 font-body text-body-md">No open WRR lines have an active enrolled item and carton quantity. Return to the WRR to review item enrollment and expected packaging.</p>}
+      {stagedPalletDrafts.length>0&&<section className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-white p-4">
+        <h2 className="font-heading text-body-lg font-bold">Pallet labels</h2>
+        <ul className="mt-2 space-y-2">{stagedPalletDrafts.map(draft=><li key={draft.id}><Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} className="flex min-h-14 items-center justify-between rounded-lg border border-outline-variant/50 px-3 font-label text-body-md font-bold"><span>{draft.palletId}</span><span>{draft.status==="committed"?"Placed · reprint":"Continue / reprint"} →</span></Link></li>)}</ul>
+      </section>}
+      {receivableLineCount>0&&<Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-4 flex min-h-16 items-center justify-center rounded-xl bg-primary px-5 py-3 font-heading text-body-lg font-bold text-surface-white">Count and label another physical pallet</Link>}
+      {isReceivable&&canStartReceiving.kind==="authorized"&&pendingPalletCount===0&&stagedPalletDrafts.some(draft=>draft.status==="committed")&&<form action={handleFinalizeMixed} className="mt-5 rounded-2xl border border-outline-variant/50 bg-surface-white p-4">
+        <h2 className="font-heading text-body-lg font-bold">Reconcile WRR cartons</h2>
+        <p className="mt-2 font-body text-body-md">Compare posted pallet cartons with the WRR. Any shortage will be recorded as a receiving discrepancy.</p>
+        <label className="mt-3 flex min-h-14 items-start gap-3 font-body text-body-md"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5"/><span>I reviewed the pallet totals and confirm the receipt count is final.</span></label>
+        <button type="submit" className="mt-3 min-h-16 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
+      </form>}
+    </main>;
+  }
+
   return (
     // Floor screen uses the active light surface by default. Dark mode is
     // controlled globally from the Profile preference, never hard-coded here.
@@ -446,6 +511,37 @@ export default async function ReceiveFloorPage({
 
       {/* Main floor content — flex-1, single-column, 16px padding */}
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-5 pb-8">
+        {palletPlaced && <div role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md text-on-surface">Pallet {palletParam ?? ""} was placed at {locationParam ?? "the scanned location"}. {cartonsParam ?? "0"} cartons were posted. Continue with the next physical pallet or reconcile the WRR.</div>}
+        {palletSplit && <div role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md text-on-surface">The staged pallet was cancelled and split into new labels: {firstPalletParam ?? "first pallet"} and {secondPalletParam ?? "second pallet"}. Open the labels below, then scan each destination.</div>}
+        {reconciled && <div role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md text-on-surface">WRR reconciliation is complete: {receivedParam ?? "0"} of {expectedParam ?? "0"} cartons received, {missingParam ?? "0"} missing. The confirmed WRR is ready for review.</div>}
+        {reconcileError && <div role="alert" className="mb-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md text-on-surface">{reasonParam === "pending_pallets" ? "Finish or split every staged pallet before reconciling the WRR." : reasonParam === "over_quantity" ? "Received cartons exceed the WRR expectation. Review the pallet contents before continuing." : reasonParam === "legacy_receiving_in_progress" ? "A line-based receiving scan is still open. Complete that scan before reconciling physical pallets." : "The WRR could not be reconciled. Refresh the page and try again; posted pallet inventory remains recorded."}</div>}
+        {stagedPalletDrafts.length > 0 && (
+          <section aria-labelledby="saved-pallets-heading" className="mb-4 rounded-xl border border-outline-variant/50 bg-surface-white p-4">
+            <h2 id="saved-pallets-heading" className="font-heading text-body-lg font-bold text-on-surface">Physical pallet labels</h2>
+            <ul className="mt-2 space-y-2">
+              {stagedPalletDrafts.map((draft) => (
+                <li key={draft.id}>
+                  <Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} className="flex min-h-12 items-center justify-between rounded-lg border border-outline-variant/40 px-3 text-base font-semibold text-primary">
+                    <span>{draft.palletId}</span><span>{draft.status === "committed" ? "Placed · reprint label →" : "Staged · open label →"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {isReceivable && !hasLegacyReceiving && canStartReceiving.kind === "authorized" && (
+          <>
+          <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mb-4 flex min-h-16 items-center justify-center rounded-xl bg-primary px-5 py-3 font-heading text-body-lg font-bold text-surface-white focus:outline-hidden focus:ring-4 focus:ring-brand-navy">
+            Add physical pallet
+          </Link>
+        {pendingPalletCount === 0 && stagedPalletDrafts.length > 0 && <form action={handleFinalizeMixed} className="mb-5 rounded-xl border border-outline-variant/50 bg-surface-white p-4">
+          <h2 className="font-heading text-body-lg font-bold text-on-surface">Reconcile WRR cartons</h2>
+          <p className="mt-2 font-body text-body-md text-on-surface">Compare the cartons posted on all pallets with each WRR line. Any shortage will be recorded as a receiving discrepancy.</p>
+          <label className="mt-3 flex min-h-12 items-start gap-3 font-body text-body-md text-on-surface"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I have reviewed the pallet totals and confirmed this receipt count is final.</span></label>
+          <button type="submit" className="mt-3 min-h-14 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
+        </form>}
+          </>
+        )}
         {/* Progress header — Fira Sans, large enough for floor visibility */}
         <div className="rounded-2xl border border-outline-variant/40 bg-surface-white p-5 shadow-elevation-2 sm:p-6">
           <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-start sm:justify-between">

@@ -267,6 +267,10 @@ Evaluate expiry at receipt commit; block-policy expired cartons go to Inspection
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
 
+## Pending 2026-12-13 amendment
+
+The [Organization-Owned Pre-Alerts and Mixed-Pallet Receiving amendment](amendment-mixed-pallet-receiving.md) records later Product Owner direction for organization-owned item eligibility, retained CIPL lot/carton quantities, mixed pallet contents, and atomic pallet-level placement commits. It conflicts with the approved 2026-12-10 single-line commit and one-item/one-lot pallet assumptions. Treat that amendment as a proposed replacement only; it is not implementation-approved until its second sign-off is recorded and the affected tasks are reconciled.
+
 ## Reconciled amendments — receiving line loop, pallet scanning, and inspection grain (2026-12-10)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.

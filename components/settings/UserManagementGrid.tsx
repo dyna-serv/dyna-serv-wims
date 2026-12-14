@@ -1,14 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState, useEffect, useCallback } from "react";
 import {
-  useReactTable,
-  getCoreRowModel,
-  getSortedRowModel,
-  getPaginationRowModel,
   flexRender,
   type ColumnDef,
-  type SortingState,
 } from "@tanstack/react-table";
 import {
   UserPlus,
@@ -30,8 +25,11 @@ import { UserAuditDrawer } from "./UserAuditDrawer";
 import { RoleManagementModal } from "./RoleManagementModal";
 import { UserAccessModal } from "./UserAccessModal";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { SettingsPageHeader } from "./SettingsLayoutPrimitives";
-import { TablePagination } from "@/components/ui/TablePagination";
+import settingsScope from "./UserSettingsScope.module.css";
+import { DataTable } from "@/components/tables/DataTable";
+import { SectionHeading } from "@/components/ui/PageHeadings";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type {
   ActivePartyOption,
@@ -69,7 +67,6 @@ export function UserManagementGrid({
   const [roles, setRoles] = useState<DynamicRole[]>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [sorting, setSorting] = useState<SortingState>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [suspendTarget, setSuspendTarget] = useState<TeamMember | null>(null);
   const [cancelTarget, setCancelTarget] = useState<TeamMember | null>(null);
@@ -161,23 +158,24 @@ export function UserManagementGrid({
         cell: ({ row }) => {
           const m = row.original;
           return (
-            <div
+            <button
+              type="button"
               onClick={() => setAuditTarget(m)}
-              className="flex items-center gap-3 cursor-pointer group"
+              className="flex min-h-11 items-center gap-3 text-left group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-background font-heading font-bold text-xs text-brand-navy border border-border group-hover:bg-brand-navy group-hover:text-white transition-colors">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-background font-heading font-bold text-body-sm text-brand-navy border border-border group-hover:bg-brand-navy group-hover:text-white transition-colors">
                 {m.displayName.substring(0, 2).toUpperCase()}
               </div>
               <div>
-                <div className="flex items-center gap-1.5 font-heading text-xs font-bold text-heading group-hover:text-brand-navy transition-colors">
+                <div className="flex items-center gap-1.5 font-heading text-body-sm font-bold text-heading group-hover:text-brand-navy transition-colors">
                   <span>{m.displayName}</span>
                   <ChevronRight className="h-3 w-3 text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
-                <span className="font-mono text-[10px] font-semibold text-text-secondary">
+                <span className="font-mono text-body-sm font-semibold text-text-secondary">
                   {m.employeeId}
                 </span>
               </div>
-            </div>
+            </button>
           );
         },
       },
@@ -185,7 +183,7 @@ export function UserManagementGrid({
         accessorKey: "email",
         header: "Work Email",
         cell: ({ row }) => (
-          <span className="font-body text-xs text-text-secondary">
+          <span className="font-body text-body-sm text-text-secondary">
             {row.original.email || <span className="text-text-secondary">—</span>}
           </span>
         ),
@@ -200,7 +198,7 @@ export function UserManagementGrid({
               {userRoles.map((r) => (
                 <span
                   key={r}
-                  className="rounded-lg bg-background px-2 py-0.5 font-label text-[10px] font-bold text-text-primary uppercase tracking-wide border border-border/60"
+                  className="rounded-lg bg-background px-2 py-0.5 font-label text-body-sm font-bold text-text-primary uppercase tracking-wide border border-border/60"
                 >
                   {roleLabel(r)}
                 </span>
@@ -222,10 +220,10 @@ export function UserManagementGrid({
                 }`}
               />
               <div>
-                <span className="font-mono text-[11px] font-bold text-text-primary block">
+                <span className="font-mono text-body-sm font-bold text-text-primary block">
                   {m.sessionUuid}
                 </span>
-                <span className="font-body text-[10px] text-text-secondary block">
+                <span className="font-body text-body-sm text-text-secondary block">
                   {m.activeDevice}
                 </span>
               </div>
@@ -270,7 +268,6 @@ export function UserManagementGrid({
                     data-testid={`resend-invite-${member.id}`}
                     disabled={resendingId === member.id}
                     onClick={() => handleResendInvite(member)}
-                    title="Resend invitation link"
                   >
                     {resendingId === member.id ? (
                       <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -285,7 +282,6 @@ export function UserManagementGrid({
                     size="sm"
                     data-testid={`cancel-invite-${member.id}`}
                     onClick={() => setCancelTarget(member)}
-                    title="Cancel pending invitation"
                     className="text-error hover:bg-error/10"
                   >
                     <UserX className="h-3 w-3" aria-hidden="true" />
@@ -325,21 +321,8 @@ export function UserManagementGrid({
     [resendingId, canManageAccess, handleReactivate, handleResendInvite],
   );
 
-  const table = useReactTable({
-    data: filteredMembers,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: { pageSize: 8 },
-    },
-  });
-
   return (
-    <div className="min-w-0 max-w-full space-y-6">
+    <div data-user-settings-surface="office" className={`${settingsScope.scope} min-w-0 max-w-full space-y-6`}>
       {/* Page header, matching General and Security so all three tabs share
           one heading hierarchy (audit finding X2). */}
       <SettingsPageHeader
@@ -351,7 +334,7 @@ export function UserManagementGrid({
       {feedback && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-xs font-medium border shadow-elevation-1 transition-all ${
+          className={`flex items-center justify-between gap-3 rounded-xl p-3.5 text-body-sm font-medium border shadow-elevation-1 transition-all ${
             feedback.type === "success"
               ? "bg-success/10 text-text-primary border-success/30"
               : "bg-error/10 text-text-primary border-error/30"
@@ -365,13 +348,15 @@ export function UserManagementGrid({
             )}
             <span>{feedback.message}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
-            className="p-1 rounded-lg hover:bg-black/5 text-text-secondary transition-colors"
           >
             <X className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       )}
 
@@ -380,10 +365,8 @@ export function UserManagementGrid({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-heading text-xl font-semibold leading-7 text-heading">
-                Account directory
-              </h2>
-              <span className="rounded-full bg-background px-2.5 py-0.5 font-mono text-xs font-bold text-text-primary">
+              <SectionHeading as="h2">Account directory</SectionHeading>
+              <span className="rounded-full bg-background px-2.5 py-0.5 font-mono text-body-sm font-bold text-text-primary">
                 {members.length} operators
               </span>
             </div>
@@ -393,37 +376,39 @@ export function UserManagementGrid({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setRolesModalOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 font-label text-label text-text-primary shadow-elevation-1 hover:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <Sliders className="h-4 w-4 text-text-secondary" />
               {canManageAccess ? "Manage Roles" : "Role Capability Reference"}
-            </button>
-            {canManageAccess && <button
+            </Button>
+            {canManageAccess && <Button
               type="button"
+              variant="primary"
+              size="sm"
               data-testid="open-invite-user"
               onClick={() => setInviteOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2 font-label text-label text-white shadow-elevation-1 hover:bg-brand-navy/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <UserPlus className="h-4 w-4" />
               Invite Operator
-            </button>}
+            </Button>}
           </div>
         </div>
 
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[260px] flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />
-            <input
-              type="text"
+          <div className="min-w-[260px] flex-1 max-w-md">
+            <Input
               data-testid="team-search-input"
+              aria-label="Search team members by name, employee ID, email, or role"
               placeholder="Search by Name, Employee ID, Email, or Role..."
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="h-9 w-full rounded-xl border border-border bg-white pl-9 pr-3 font-body text-xs text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              leftIcon={<Search className="size-4" aria-hidden="true" />}
+              sizeVariant="sm"
             />
           </div>
 
@@ -431,7 +416,7 @@ export function UserManagementGrid({
             data-testid="team-status-filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-xl border border-border bg-white px-3 font-body text-xs text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
+            className="h-11 rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
           >
             {/* Labels, not raw enum values (audit finding T2). */}
             <option value="all">All account statuses</option>
@@ -441,53 +426,47 @@ export function UserManagementGrid({
           </select>
         </div>
 
-        {/* TanStack Data Table */}
-        <div className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-border bg-white shadow-elevation-1">
-          <table className="w-full text-left border-collapse min-w-[900px]">
-            <thead>
-              <tr className="border-b border-border bg-background text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-                {table.getHeaderGroups()[0]?.headers.map((h) => (
-                  <th key={h.id} className="py-3 px-3">
-                    {flexRender(h.column.columnDef.header, h.getContext())}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {table.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length} className="py-10 text-center text-xs text-text-secondary">
-                    No team members match your search.
-                  </td>
-                </tr>
-              ) : (
-                table.getRowModel().rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-background transition-colors">
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="py-3 px-3 align-middle">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Table Pagination */}
-        <div className="pt-2">
-          <TablePagination
-            pageIndex={table.getState().pagination.pageIndex}
-            pageCount={table.getPageCount()}
-            totalCount={table.getFilteredRowModel().rows.length}
-            canPreviousPage={table.getCanPreviousPage()}
-            canNextPage={table.getCanNextPage()}
-            pageSize={table.getState().pagination.pageSize}
-            onPageChange={(page) => table.setPageIndex(page)}
-            onPageSizeChange={(size) => table.setPageSize(size)}
-          />
-        </div>
+        <DataTable
+          columns={columns}
+          data={filteredMembers}
+          showHeader={false}
+          enableGlobalSearch={false}
+          initialPageSize={8}
+          stickyColumnIds={["displayName"]}
+          emptyMessage="No team members match your search."
+          renderMobileCard={({ row }) => {
+            const member = row.original;
+            const actionsCell = row.getVisibleCells().find((cell) => cell.column.id === "actions");
+            return (
+              <article className="space-y-3 rounded-xl border border-border bg-surface p-4 shadow-elevation-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setAuditTarget(member)}
+                      className="min-h-11 text-left font-heading text-body-md font-bold text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {member.displayName}
+                    </button>
+                    <p className="font-mono text-body-sm text-text-secondary">{member.employeeId}</p>
+                    <p className="break-words font-body text-body-sm text-text-secondary">{member.email || "Not available"}</p>
+                  </div>
+                  <StatusBadge status={member.status} size="sm" />
+                </div>
+                <div className="flex flex-wrap gap-1.5" aria-label="Assigned roles">
+                  {member.roleKeys.map((role) => (
+                    <span key={role} className="rounded-lg border border-border bg-background px-2 py-1 font-label text-label-xs font-bold text-text-primary">
+                      {roleLabel(role)}
+                    </span>
+                  ))}
+                </div>
+                <div className="border-t border-border pt-3">
+                  {actionsCell && flexRender(actionsCell.column.columnDef.cell, actionsCell.getContext())}
+                </div>
+              </article>
+            );
+          }}
+        />
       </section>
 
       {/* Invite Modal */}

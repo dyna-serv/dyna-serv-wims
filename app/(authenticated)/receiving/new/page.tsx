@@ -47,6 +47,14 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
           | "inspect",
       itemCode:
         (formData.get(`line_${i}_itemCode`) as string | null) || null,
+      sourceItemCode:
+        (formData.get(`line_${i}_sourceItemCode`) as string | null) || null,
+      lotNumber:
+        (formData.get(`line_${i}_lotNumber`) as string | null) || null,
+      expectedCartonCount: (() => {
+        const value = (formData.get(`line_${i}_expectedCartonCount`) as string | null)?.trim();
+        return value ? Number(value) : null;
+      })(),
       customerItemCode:
         (formData.get(`line_${i}_customerItemCode`) as string | null) || null,
       manufactureDate:

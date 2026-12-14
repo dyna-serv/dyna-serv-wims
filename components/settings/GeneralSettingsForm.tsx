@@ -58,6 +58,7 @@ import {
   SettingsFieldGrid,
 } from "./SettingsLayoutPrimitives";
 import { SettingsSaveBar } from "./SettingsSaveBar";
+import settingsScope from "./UserSettingsScope.module.css";
 import { useSettingsForm } from "./useSettingsForm";
 
 /** Zones the runtime knows, newest browsers first; a small list is the fallback. */
@@ -180,7 +181,8 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
         event.preventDefault();
         void form.submit();
       }}
-      className="min-w-0 max-w-4xl space-y-8"
+      data-user-settings-surface="office"
+      className={`${settingsScope.scope} min-w-0 max-w-4xl space-y-8`}
     >
       {!canEdit ? (
         <Alert
@@ -532,7 +534,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
               )}
             </div>
             <div className="flex flex-1 flex-wrap items-center gap-2">
-              <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 font-label text-body-sm font-semibold text-white hover:bg-primary-hover">
+              <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 font-label text-body-sm font-semibold text-white hover:bg-primary-hover">
                 <Upload size={13} aria-hidden="true" />
                 <span>{logoUploading ? "Uploading…" : "Upload image"}</span>
                 <input
@@ -722,14 +724,14 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
                     <tbody className="divide-y divide-border font-mono text-[9px]">
                       <tr>
                         <td className="p-2 font-bold text-heading">RES-10K-0805</td>
-                        <td className="p-2 font-sans text-text-primary">SMD Resistor 10K Ohm 0805 Reel</td>
+                        <td className="p-2 font-body text-text-primary">SMD Resistor 10K Ohm 0805 Reel</td>
                         <td className="p-2 text-text-secondary">LOT-20261013-01</td>
                         <td className="p-2 text-right font-bold">5,000 PCS</td>
                         <td className="p-2 text-right">0.024</td>
                       </tr>
                       <tr>
                         <td className="p-2 font-bold text-heading">CAP-100U-16V</td>
-                        <td className="p-2 font-sans text-text-primary">Aluminum Electrolytic Capacitor</td>
+                        <td className="p-2 font-body text-text-primary">Aluminum Electrolytic Capacitor</td>
                         <td className="p-2 text-text-secondary">LOT-20261013-02</td>
                         <td className="p-2 text-right font-bold">2,500 PCS</td>
                         <td className="p-2 text-right">0.048</td>

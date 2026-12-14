@@ -186,6 +186,7 @@ export function OrganizationsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["code"]}
       title="Organizations Directory"
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
       icon={<Building2 size={18} />}

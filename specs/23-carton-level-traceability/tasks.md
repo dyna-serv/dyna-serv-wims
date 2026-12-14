@@ -35,6 +35,17 @@ Updated: 2026-08-28
 - [x] Product Owner approval: Lauren, 2026-11-04 (explicit approval to proceed and selection of verifiable per-carton scans in Dispatch).
 - [x] Second approval: System standing approval convention, 2026-11-04.
 
+## Approved 2026-12-13 amendment — Mixed Pallet Contents and Pallet-Level Receipt Commit
+
+See [Mixed Pallet Contents and Pallet-Level Receipt Commit](amendment-mixed-pallet-contents.md). The 2026-12-13 collective approval authorizes this replacement contract. Check implementation tasks only after RED → GREEN → VERIFY evidence is recorded.
+
+- [ ] Design and migrate a pallet-content relation supporting multiple item/lot rows per pallet and the same WRR item/lot across multiple pallets; retain item-scoped `lot_id` identity.
+- [ ] Implement pallet-level atomic, idempotent placement, expected/received reconciliation, explicit discrepancy resolution, ID-only QR issuance, and mixed-content label data.
+- [ ] Enforce one destination per pallet; require audited split/breakout and quantity conservation before different destinations.
+- [ ] Verify RLS, constraints, rollback, duplicate scans, retries, and mixed-content cases against real PostgreSQL; add focused action/UI/scanner tests.
+
+**Sign-offs:** Product Owner — User, 2026-12-13 (“we approve”); second approval — collectively conveyed by User, 2026-12-13.
+
 ## Reconciled tasks — pallet-first model (2026-12-10)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.

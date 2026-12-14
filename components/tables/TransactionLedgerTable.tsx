@@ -220,6 +220,7 @@ export function TransactionLedgerTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["timestamp"]}
       title="Transaction Ledger"
       subtitle="Chronological event log with date range windowing and variance exception filtering"
       icon={<History size={18} />}

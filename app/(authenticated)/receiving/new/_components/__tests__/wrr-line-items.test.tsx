@@ -33,15 +33,15 @@ describe("WrrLineItems mobile item selection", () => {
     fireEvent.focus(input);
 
     expect(screen.getByText("DSGC-ITEM-1")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /DSGC-ITEM-1/ }));
+    fireEvent.click(screen.getByRole("option", { name: /DSGC-ITEM-1/ }));
 
     expect(input).toHaveValue("DSGC-ITEM-1");
     expect(screen.getByDisplayValue("Test material description")).toBeInTheDocument();
     expect(screen.getByDisplayValue("piece")).toBeInTheDocument();
-    expect(screen.getByText("SPQ detected: 100 units/carton")).toBeInTheDocument();
+    expect(screen.getByText("0 cartons × SPQ 100.")).toBeInTheDocument();
   });
 
-  it("derives total units and QR labels from the CIPL carton quantity", () => {
+  it("derives total units from the CIPL carton quantity without generating carton labels", () => {
     render(
       <WrrLineItems
         flowType="trading"
@@ -52,17 +52,18 @@ describe("WrrLineItems mobile item selection", () => {
 
     const itemInput = screen.getByPlaceholderText(/Type item code/i);
     fireEvent.focus(itemInput);
-    fireEvent.click(screen.getByRole("button", { name: /DSGC-ITEM-1/ }));
+    fireEvent.click(screen.getByRole("option", { name: /DSGC-ITEM-1/ }));
 
-    fireEvent.change(screen.getByLabelText(/Carton Qty \(CIPL\)/i), {
+    fireEvent.change(screen.getByLabelText(/Expected Cartons \/ Packages \(CIPL\)/i), {
       target: { value: "5" },
     });
 
     expect(screen.getByDisplayValue("500")).toBeInTheDocument();
-    expect(screen.getByText("5 labels")).toBeInTheDocument();
+    expect(screen.getByText("5 cartons × SPQ 100.")).toBeInTheDocument();
+    expect(screen.queryByText(/Carton QR Labels/i)).not.toBeInTheDocument();
   });
 
-  it("shows a legacy catalog material with no organization assignment", () => {
+  it("hides a legacy catalog material with no organization assignment", () => {
     render(
       <WrrLineItems
         flowType="vmi"
@@ -73,11 +74,11 @@ describe("WrrLineItems mobile item selection", () => {
 
     fireEvent.focus(screen.getByPlaceholderText(/Type item code/i));
 
-    expect(screen.getByText("SUP-ITEM-1")).toBeInTheDocument();
-    expect(screen.getByText("Legacy item")).toBeInTheDocument();
+    expect(screen.queryByText("SUP-ITEM-1")).not.toBeInTheDocument();
+    expect(screen.queryByText("Legacy item")).not.toBeInTheDocument();
   });
 
-  it("keeps a typed CIPL code so unresolved lines can be staged for enrollment", () => {
+  it("does not treat typed text as an enrolled CIPL item", () => {
     render(
       <WrrLineItems
         flowType="vmi"
@@ -90,11 +91,9 @@ describe("WrrLineItems mobile item selection", () => {
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "SUP-NEW-001" } });
 
-    fireEvent.click(screen.getByRole("button", { name: /Use “SUP-NEW-001” as CIPL code/i }));
-
     expect(input).toHaveValue("SUP-NEW-001");
     expect(document.querySelector('input[name="line_0_itemId"]')).toHaveValue("");
-    expect(document.querySelector('input[name="line_0_itemCode"]')).toHaveValue("SUP-NEW-001");
+    expect(document.querySelector('input[name="line_0_itemCode"]')).toHaveValue("");
   });
 
   it("offers a refresh action when no catalog materials are loaded", () => {

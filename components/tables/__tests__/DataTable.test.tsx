@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { MasterInventoryTable, type MasterInventoryRow } from "../MasterInventoryTable";
 import { TransactionLedgerTable, type TransactionLedgerRow } from "../TransactionLedgerTable";
@@ -214,5 +214,36 @@ describe("DataTable empty states", () => {
       expect(state).toHaveAttribute("data-empty-reason", "unavailable");
       expect(state).toHaveAttribute("role", "alert");
     }
+  });
+});
+
+describe("DataTable contextual column help", () => {
+  it("keeps a term tooltip beside the column label and outside the sort button", () => {
+    render(
+      <DataTable
+        columns={[
+          {
+            accessorKey: "spq",
+            header: "SPQ",
+            meta: {
+              helpTerm: "SPQ",
+              helpContent: "Standard Pack Quantity: the units in one box.",
+            },
+          },
+        ]}
+        data={[{ spq: 10 }]}
+        enableGlobalSearch={false}
+        enablePagination={false}
+      />,
+    );
+
+    const table = screen.getByRole("table", { name: "Data table records" });
+    const header = within(table).getByRole("columnheader", { name: /SPQ/i });
+    const helpButton = within(header).getByRole("button", { name: "What does SPQ mean?" });
+    const sortButton = within(header).getAllByRole("button").find((button) => button !== helpButton);
+
+    expect(sortButton).toBeDefined();
+    expect(sortButton).not.toContainElement(helpButton);
+    expect(helpButton.parentElement).toHaveClass("business-term-help");
   });
 });

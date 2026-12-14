@@ -200,6 +200,7 @@ export function OrganizationLedgerTable({
     <DataTable
       columns={columns}
       data={data}
+      stickyColumnIds={["timestamp"]}
       title={organizationName ? `${organizationName} — Transaction Ledger` : "Organization Transaction Ledger"}
       subtitle="Complete chronological audit trail of all receipts, releases, transfers, and VMI consumptions"
       icon={<History size={18} />}

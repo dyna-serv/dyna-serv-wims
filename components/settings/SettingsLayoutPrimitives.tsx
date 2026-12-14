@@ -24,21 +24,25 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
 import { GroupHeading, PageHeading, SectionHeading } from "@/components/ui/PageHeadings";
 import { Text } from "@/components/ui/Typography";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { Info } from "@/components/ui/icons";
 
 export function SettingsPageHeader({
   title,
   description,
   actions,
+  surface = "office",
 }: {
   title: string;
   description: string;
   actions?: ReactNode;
+  surface?: "office" | "floor";
 }) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <PageHeading>{title}</PageHeading>
-        <Text size="sm" variant="secondary" className="mt-1 max-w-2xl">
+        <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-1 max-w-2xl">
           {description}
         </Text>
       </div>
@@ -48,20 +52,33 @@ export function SettingsPageHeader({
 }
 
 export function SettingsSection({
+  id,
+  testId,
   title,
   description,
   icon,
   actions,
+  surface = "office",
   children,
 }: {
+  id?: string;
+  testId?: string;
   title: string;
   description?: string;
   icon?: ReactNode;
   actions?: ReactNode;
+  surface?: "office" | "floor";
   children: ReactNode;
 }) {
   return (
-    <Card padding="md" className="space-y-6">
+    <Card
+      role={id ? "region" : undefined}
+      aria-labelledby={id ? `${id}-heading` : undefined}
+      data-testid={testId}
+      surface={surface}
+      padding={surface === "floor" ? "sm" : "md"}
+      className="!rounded-xl space-y-6"
+    >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="flex min-w-0 items-start gap-3">
           {icon ? (
@@ -69,15 +86,15 @@ export function SettingsSection({
             // not encode severity or category.
             <span
               aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-background text-heading"
+              className={`flex shrink-0 items-center justify-center rounded-lg bg-background text-heading ${surface === "floor" ? "h-12 w-12" : "h-10 w-10"}`}
             >
               {icon}
             </span>
           ) : null}
           <div className="min-w-0">
-            <SectionHeading>{title}</SectionHeading>
+            <SectionHeading id={id ? `${id}-heading` : undefined}>{title}</SectionHeading>
             {description ? (
-              <Text size="sm" variant="secondary" className="mt-1">
+              <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-1">
                 {description}
               </Text>
             ) : null}
@@ -93,10 +110,12 @@ export function SettingsSection({
 export function SettingsGroup({
   title,
   hint,
+  surface = "office",
   children,
 }: {
   title: string;
   hint?: string;
+  surface?: "office" | "floor";
   children: ReactNode;
 }) {
   return (
@@ -104,7 +123,7 @@ export function SettingsGroup({
       <div>
         <GroupHeading>{title}</GroupHeading>
         {hint ? (
-          <Text size="sm" variant="secondary" className="mt-0.5">
+          <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">
             {hint}
           </Text>
         ) : null}
@@ -115,8 +134,14 @@ export function SettingsGroup({
 }
 
 /** Even two-column field grid used by every settings section. */
-export function SettingsFieldGrid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-5 sm:grid-cols-2">{children}</div>;
+export function SettingsFieldGrid({
+  children,
+  surface = "office",
+}: {
+  children: ReactNode;
+  surface?: "office" | "floor";
+}) {
+  return <div className={`grid gap-5 ${surface === "office" ? "sm:grid-cols-2" : ""}`}>{children}</div>;
 }
 
 /**
@@ -129,5 +154,20 @@ export function InertSettingNote({ children }: { children: ReactNode }) {
     <Text size="sm" variant="secondary" className="mt-1">
       {children}
     </Text>
+  );
+}
+
+/** Consistent, keyboard-accessible progressive help for settings controls. */
+export function SettingsFieldTooltip({ label, content }: { label: string; content: string }) {
+  return (
+    <Tooltip content={content}>
+      <button
+        type="button"
+        aria-label={`Help for ${label}`}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-background hover:text-primary active:scale-[0.97] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <Info className="size-5" aria-hidden="true" />
+      </button>
+    </Tooltip>
   );
 }

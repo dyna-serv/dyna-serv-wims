@@ -111,7 +111,7 @@ export function TablePagination({
                   onPageChange(1);
                 }
               }}
-              className="h-8 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 font-mono text-xs font-bold text-slate-800 dark:text-zinc-200 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+              className="h-11 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 font-mono text-xs font-bold text-slate-800 dark:text-zinc-200 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -131,7 +131,7 @@ export function TablePagination({
           onClick={() => handlePageClick(1)}
           disabled={!hasPrev}
           aria-label="First page"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronsLeft size={15} />
         </button>
@@ -142,7 +142,7 @@ export function TablePagination({
           onClick={() => handlePageClick(currentPage - 1)}
           disabled={!hasPrev}
           aria-label="Previous page"
-          className="flex h-8 min-w-office-margin px-2 items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-label text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex h-11 min-w-office-margin px-3 items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-label text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronLeft size={14} />
           <span className="hidden sm:inline">Prev</span>
@@ -165,7 +165,7 @@ export function TablePagination({
                 key={`page-btn-${pageNum}-${idx}`}
                 type="button"
                 onClick={() => handlePageClick(pageNum)}
-                className={`flex h-8 min-w-office-margin items-center justify-center rounded-lg px-2 font-mono text-xs font-bold transition-all ${
+                className={`flex h-11 min-w-office-margin items-center justify-center rounded-lg px-3 font-mono text-xs font-bold transition-all ${
                   isCurrent
                     ? "bg-brand-navy dark:bg-blue-600 text-white"
                     : "border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700"
@@ -188,7 +188,7 @@ export function TablePagination({
           onClick={() => handlePageClick(currentPage + 1)}
           disabled={!hasNext}
           aria-label="Next page"
-          className="flex h-8 min-w-office-margin px-2 items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-label text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex h-11 min-w-office-margin px-3 items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-label text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight size={14} />
@@ -200,7 +200,7 @@ export function TablePagination({
           onClick={() => handlePageClick(totalPages)}
           disabled={!hasNext}
           aria-label="Last page"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronsRight size={15} />
         </button>

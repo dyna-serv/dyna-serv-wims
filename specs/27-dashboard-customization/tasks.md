@@ -67,9 +67,15 @@ rendering; Playwright view-mode role and route-regression coverage.
   capability-filtered widget library, and widget settings controls.
 - [x] Implement add, remove, duplicate, retitle, format/announcement settings, move,
   resize, save, cancel, reset confirmation, and unsaved-leave warning.
-- [x] Complete the grid-library proof-of-fit decision without adding a
-  dependency; use
-  keyboard alternatives and a mobile single-column fallback.
+- [x] Product Owner authorizes `react-grid-layout` 2.4.0 on 2026-12-14; retain
+  Recharts for charts and retain explicit keyboard move/resize controls.
+- [x] Integrate the grid only in the authorized office Edit Mode, with saved
+  12-column placement, bounded drag/resize, and a single-column small-screen
+  fallback; keep View Mode and floor/portal routes out of the editor bundle.
+- [x] Add the `react-grid-layout` v2 editor as a separate dynamically loaded
+  client component; preserve the existing static View Mode and widget allowlist.
+- [ ] Verify React 19 rendering, touch scrolling/dragging, keyboard controls,
+  and saved-layout conversion before release.
 - [ ] Keep all drafts local until the server confirms save/reset.
 
 Testing: component tests for dirty state, focus, keyboard movement, modal
@@ -89,3 +95,12 @@ the complete edit flow at 375px, 430px, 768px, and 1280px.
 Completion requires all applicable unit, real-Postgres/RLS, E2E, accessibility,
 responsive, and build checks to pass. Passing specification sign-off does not
 replace runtime verification.
+
+## Grid library decision amendment (2026-12-14)
+
+The Product Owner changed the original no-dependency decision and authorized
+`react-grid-layout` 2.4.0 for a true draggable/resizable office dashboard. This
+does not change widget data sources, role/capability gates, the financial-data
+exclusion on `/`, or the separate `/reports` surface. RGL is presentation-only;
+server authorization remains authoritative. Runtime compatibility and
+accessibility validation remain release work.

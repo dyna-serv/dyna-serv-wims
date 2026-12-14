@@ -207,7 +207,7 @@ function pgError(error: unknown): { code?: string; constraint?: string; message:
 type LineCtx = {
   doc: { id: string; wrrNumber: string; status: string; flowType: "vmi" | "trading" | "supplies"; vendorPartyId: string; pezaNumber: string | null; commercialInvoiceNo: string | null; ipNumber: string | null };
   line: { id: string; itemId: string | null; expectedQty: number; committedAt: Date | null; unitCbm: number; manufactureDate: string | null; expiryDate: string | null };
-  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; scanMode: "pallet" | "carton" };
+  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; scanMode: "pallet" | "carton"; isActive: boolean; defaultSupplierPartyId: string | null };
 };
 
 async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<LineCtx | null> {
@@ -233,6 +233,8 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
       expiryPolicy: itemCatalog.expiryPolicy,
       expiryPolicyVersion: itemCatalog.expiryPolicyVersion,
       scanMode: itemCatalog.scanMode,
+      isActive: itemCatalog.isActive,
+      defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
     })
     .from(wrrItems)
     .innerJoin(wrrDocuments, eq(wrrDocuments.id, wrrItems.wrrId))
@@ -244,7 +246,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
   return {
     doc: { id: r.docId, wrrNumber: r.wrrNumber, status: r.status, flowType: r.flowType, vendorPartyId: r.vendorPartyId, pezaNumber: r.pezaNumber ?? null, commercialInvoiceNo: r.commercialInvoiceNo ?? null, ipNumber: r.ipNumber ?? null },
     line: { id: r.lineId, itemId: r.itemId ?? null, expectedQty: Number(r.expectedQty), committedAt: r.committedAt ?? null, unitCbm: Number(r.unitCbm), manufactureDate: r.manufactureDate ?? null, expiryDate: r.expiryDate ?? null },
-    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, scanMode: r.scanMode === "carton" ? "carton" : "pallet" },
+    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, scanMode: r.scanMode === "carton" ? "carton" : "pallet", isActive: Boolean(r.isActive), defaultSupplierPartyId: r.defaultSupplierPartyId ?? null },
   };
 }
 
@@ -296,6 +298,7 @@ async function runLineAction<T extends { ok: boolean }>(
         if (ctx.doc.status !== "receiving_in_progress") return fail("invalid_status");
       }
       if (!ctx.line.itemId) return fail("item_not_enrolled");
+      if (!ctx.item.isActive || ctx.item.defaultSupplierPartyId !== ctx.doc.vendorPartyId) return fail("item_not_enrolled");
       const spq = ctx.item.spq;
       const expectedCartons = spq && Number.isInteger(spq) && spq > 0 ? exactCartonCount(ctx.line.expectedQty, spq) : null;
       if (!spq || expectedCartons === null) return fail("spq_invalid");

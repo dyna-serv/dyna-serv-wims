@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import type { ColumnDef } from "@tanstack/react-table";
 import type { CycleCountLineRow, CycleCountSessionRow } from "@/lib/db/queries/cycle-count";
+import { DataTable } from "@/components/tables/DataTable";
 import { LocationCountSelector } from "./LocationCountSelector";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
@@ -53,6 +55,49 @@ export function StockCountTab({
   postAction: FormAction;
 }) {
   const { formatDateTime } = useFormatSettings();
+  const status = active?.session.status;
+  const renderCountEntry = (line: CycleCountLineRow) => status === "counting" || status === "rejected" ? (
+    <form action={recordAction} className="flex min-w-[240px] flex-wrap items-center gap-2">
+      <input type="hidden" name="sessionId" value={active?.session.id} />
+      <input type="hidden" name="lineId" value={line.id} />
+      <input name="countedQty" type="number" min="0" required defaultValue={line.countedQty ?? ""} aria-label={`Physical count for ${line.itemCode}`} className="h-11 w-24 rounded-lg border border-outline-variant px-2 font-mono text-body-sm" />
+      <label className="flex min-h-11 items-center gap-1 font-body text-body-sm text-text-grey"><input name="zeroConfirmed" value="yes" type="checkbox" /> Confirm zero</label>
+      <input name="note" placeholder="Reason if surplus" aria-label={`Explanation for ${line.itemCode}`} className="h-11 min-w-40 rounded-lg border border-outline-variant px-2 font-body text-body-sm" />
+      <button type="submit" className="h-11 rounded-lg border border-brand-navy px-3 font-label text-label font-semibold text-brand-navy">Save</button>
+    </form>
+  ) : <span className="font-label text-label text-text-grey">Locked for review</span>;
+
+  const columns: ColumnDef<CycleCountLineRow, unknown>[] = [
+    {
+      accessorKey: "itemCode",
+      header: "Item",
+      cell: ({ row }) => <div><p className="font-mono font-semibold text-on-surface">{row.original.itemCode}</p><p className="mt-1 font-body text-body-sm text-text-grey">{row.original.itemName}</p>{row.original.itemDescription ? <p className="mt-1 max-w-xs font-body text-body-sm text-text-grey">{row.original.itemDescription}</p> : null}</div>,
+    },
+    { accessorKey: "lotNumber", header: "Lot", cell: ({ getValue }) => <span className="font-mono">{String(getValue() || "Not recorded")}</span> },
+    { accessorKey: "uom", header: "UOM", cell: ({ getValue }) => <span className="font-mono">{String(getValue() || "Not recorded")}</span> },
+    {
+      accessorKey: "systemQty",
+      header: "System snapshot",
+      cell: ({ row }) => status === "counting" || status === "rejected" ? "Hidden during count" : row.original.systemQty.toLocaleString(),
+    },
+    {
+      accessorKey: "countedQty",
+      header: "Physical count",
+      cell: ({ getValue }) => getValue() == null ? "Not recorded" : Number(getValue()).toLocaleString(),
+    },
+    {
+      accessorKey: "variance",
+      header: "Variance",
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        if (status === "counting" || status === "rejected") return <span className="text-text-grey">Shown after submission</span>;
+        const variance = row.original.variance;
+        if (variance === null) return <span className="text-text-grey">Not recorded</span>;
+        return <span className={`font-mono font-semibold ${variance === 0 ? "text-status-available" : "text-status-pending"}`}>{variance > 0 ? `+${variance}` : variance}</span>;
+      },
+    },
+    { id: "actions", header: "Action", cell: ({ row }) => renderCountEntry(row.original) },
+  ];
 
   return (
     <div className="mt-6 space-y-6">
@@ -101,34 +146,32 @@ export function StockCountTab({
             <span className="inline-flex w-fit rounded-full bg-status-pending/10 px-3 py-1 font-label text-label font-semibold text-status-pending">{STATUS_LABELS[active.session.status] ?? active.session.status}</span>
           </div>
 
-          <div className="mt-5 overflow-x-auto rounded-xl border border-outline-variant/40">
-            <table className="w-full min-w-[820px] text-left">
-              <thead className="bg-surface-low font-label text-label font-semibold text-text-grey"><tr><th className="px-3 py-3">Item</th><th className="px-3 py-3">Lot</th><th className="px-3 py-3">UOM</th><th className="px-3 py-3">System snapshot</th><th className="px-3 py-3">Physical count</th><th className="px-3 py-3">Variance</th><th className="px-3 py-3">Action</th></tr></thead>
-              <tbody>
-                {active.lines.map((line) => (
-                  <tr key={line.id} className="border-t border-outline-variant/30 align-top">
-                    <td className="px-3 py-3"><p className="font-mono text-body-sm font-semibold text-on-surface">{line.itemCode}</p><p className="mt-1 font-body text-xs text-text-grey">{line.itemName}</p>{line.itemDescription ? <p className="mt-1 max-w-xs font-body text-xs text-text-grey">{line.itemDescription}</p> : null}</td>
-                    <td className="px-3 py-3 font-mono text-body-sm text-on-surface">{line.lotNumber}</td>
-                    <td className="px-3 py-3 font-mono text-body-sm text-on-surface">{line.uom}</td>
-                    <td className="px-3 py-3 font-mono text-body-sm font-semibold text-on-surface">{active.session.status === "counting" || active.session.status === "rejected" ? "Hidden during count" : line.systemQty}</td>
-                    <td className="px-3 py-3 font-mono text-body-sm text-on-surface">{line.countedQty ?? "—"}</td>
-                    <td className={`px-3 py-3 font-mono text-body-sm font-semibold ${active.session.status === "counting" || active.session.status === "rejected" ? "text-text-grey" : line.variance === null ? "text-text-grey" : line.variance === 0 ? "text-status-available" : "text-status-pending"}`}>{active.session.status === "counting" || active.session.status === "rejected" ? "Shown after submission" : line.variance === null ? "—" : line.variance > 0 ? `+${line.variance}` : line.variance}</td>
-                    <td className="px-3 py-3">
-                      {active.session.status === "counting" || active.session.status === "rejected" ? (
-                        <form action={recordAction} className="flex min-w-[240px] gap-2">
-                          <input type="hidden" name="sessionId" value={active.session.id} /><input type="hidden" name="lineId" value={line.id} />
-                          <input name="countedQty" type="number" min="0" required defaultValue={line.countedQty ?? ""} aria-label={`Physical count for ${line.itemCode}`} className="h-10 w-24 rounded-lg border border-outline-variant px-2 font-mono text-body-sm" />
-                          <label className="flex items-center gap-1 font-body text-xs text-text-grey"><input name="zeroConfirmed" value="yes" type="checkbox" /> Confirm zero</label>
-                          <input name="note" placeholder="Reason if surplus" aria-label={`Explanation for ${line.itemCode}`} className="h-10 min-w-40 rounded-lg border border-outline-variant px-2 font-body text-xs" />
-                          <button type="submit" className="h-10 rounded-lg border border-brand-navy px-3 font-label text-xs font-semibold text-brand-navy">Save</button>
-                        </form>
-                      ) : <span className="font-label text-xs text-text-grey">Locked for review</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={columns}
+            data={active.lines}
+            title="Count line items"
+            subtitle="System snapshots stay hidden until the count is submitted."
+            initialPageSize={20}
+            tableBreakpoint="md"
+            stickyColumnIds={["itemCode"]}
+            emptyMessage="This count has no line items."
+            renderMobileCard={({ row }) => {
+              const line = row.original;
+              return (
+                <article className="space-y-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-xs">
+                  <div><h3 className="font-mono font-bold text-brand-navy">{line.itemCode}</h3><p className="font-body text-body-sm text-text-grey">{line.itemName}</p>{line.itemDescription && <p className="font-body text-body-sm text-text-grey">{line.itemDescription}</p>}</div>
+                  <dl className="grid grid-cols-2 gap-3 text-body-sm">
+                    <div><dt className="text-text-grey">Lot</dt><dd className="font-mono">{line.lotNumber || "Not recorded"}</dd></div>
+                    <div><dt className="text-text-grey">UOM</dt><dd className="font-mono">{line.uom || "Not recorded"}</dd></div>
+                    <div><dt className="text-text-grey">System snapshot</dt><dd className="font-mono">{status === "counting" || status === "rejected" ? "Hidden during count" : line.systemQty.toLocaleString()}</dd></div>
+                    <div><dt className="text-text-grey">Physical count</dt><dd className="font-mono">{line.countedQty === null ? "Not recorded" : line.countedQty.toLocaleString()}</dd></div>
+                    <div><dt className="text-text-grey">Variance</dt><dd className="font-mono">{status === "counting" || status === "rejected" ? "Shown after submission" : line.variance === null ? "Not recorded" : line.variance > 0 ? `+${line.variance}` : line.variance}</dd></div>
+                  </dl>
+                  {renderCountEntry(line)}
+                </article>
+              );
+            }}
+          />
 
           <div className="mt-5 flex flex-wrap justify-end gap-3">
             {active.session.status === "counting" || active.session.status === "rejected" ? <form action={submitAction}><input type="hidden" name="sessionId" value={active.session.id} /><label className="mr-3 inline-flex items-center gap-2 font-body text-xs text-text-grey"><input name="missingLinesConfirmed" value="yes" type="checkbox" required /> I confirm every preloaded line was checked, including lines counted as zero.</label><button type="submit" className="min-h-11 rounded-xl bg-brand-navy px-4 font-label text-label font-semibold text-surface-white">Submit for Review</button></form> : null}

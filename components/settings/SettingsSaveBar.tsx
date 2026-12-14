@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Typography";
 import { CheckCircle2, AlertCircle, Loader2, Save, RotateCcw, Undo2 } from "@/components/ui/icons";
 import type { SaveStatus } from "./useSettingsForm";
+import { SettingsFieldTooltip } from "./SettingsLayoutPrimitives";
 
 export function SettingsSaveBar({
   status,
@@ -70,16 +71,21 @@ export function SettingsSaveBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onResetDefaults}
-            disabled={saving || isDefault}
-            title="Replace every field on this tab with its built-in default"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Reset to defaults
-          </Button>
+          <div className="inline-flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onResetDefaults}
+              disabled={saving || isDefault}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Reset to defaults
+            </Button>
+            <SettingsFieldTooltip
+              label="Reset to defaults"
+              content="Replace every field on this tab with its built-in default. Save to apply the defaults."
+            />
+          </div>
           <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty}>
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             Discard changes
