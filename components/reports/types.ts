@@ -84,10 +84,7 @@ export interface MovementThroughputDatum {
 
 export interface DeliverySlaDatum {
   period: string;
-  otifRate: number;
-  otdRate: number;
-  fillRate: number;
-  targetOtif: number;
+  conformanceRate: number;
 }
 
 export interface LocationOccupancyDatum {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 
 export type HeatmapCell = {
   row: string; // e.g. "Aisle A"
@@ -32,17 +32,17 @@ export function WarehouseHeatmap({
   unit = "picks",
   valueFormatter = (v) => `${v.toLocaleString()}`,
 }: WarehouseHeatmapProps) {
-  const [hoveredCell, setHoveredCell] = useState<HeatmapCell | null>(null);
+  const [selectedCell, setSelectedCell] = useState<HeatmapCell | null>(null);
+  const [focusedCell, setFocusedCell] = useState<HeatmapCell | null>(null);
+  const activeCell = focusedCell ?? selectedCell;
+  const cells = useMemo(() => new Map(matrix.map((cell) => [JSON.stringify([cell.row, cell.col]), cell])), [matrix]);
 
   // Compute min/max to normalize colors
   const values = matrix.map((c) => c.value);
   const maxVal = Math.max(...values, 1);
   const minVal = Math.min(...values, 0);
 
-  const getCellData = (row: string, col: string): HeatmapCell => {
-    const found = matrix.find((m) => m.row === row && m.col === col);
-    return found || { row, col, value: 0 };
-  };
+  const getCellData = (row: string, col: string) => cells.get(JSON.stringify([row, col]));
 
   // Color generator based on mode
   const getCellColor = (val: number) => {
@@ -66,13 +66,13 @@ export function WarehouseHeatmap({
 
   return (
     <div className="w-full rounded-xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
         <div>
           <h3 className="font-heading text-headline-md font-semibold text-on-surface">
             {title}
           </h3>
           {subtitle && (
-            <p className="font-body text-xs text-text-grey">{subtitle}</p>
+          <p className="mt-1 font-body text-sm text-text-grey">{subtitle}</p>
           )}
         </div>
 
@@ -115,6 +115,7 @@ export function WarehouseHeatmap({
               {columns.map((col) => (
                 <th
                   key={col}
+                  scope="col"
                   className="p-2 font-mono text-xs font-medium text-text-grey"
                 >
                   {col}
@@ -125,22 +126,27 @@ export function WarehouseHeatmap({
           <tbody>
             {rows.map((row) => (
               <tr key={row} className="border-t border-slate-100">
-                <td className="p-2 text-left font-label text-xs font-semibold text-on-surface whitespace-nowrap">
+                <th scope="row" className="p-2 text-left font-label text-sm font-semibold text-on-surface whitespace-nowrap">
                   {row}
-                </td>
+                </th>
                 {columns.map((col) => {
                   const cell = getCellData(row, col);
+                  if (!cell) return <td key={col} className="p-1 text-text-grey" aria-label="No data">—</td>;
+                  const selected = selectedCell?.row === row && selectedCell?.col === col;
                   return (
                     <td key={`${row}-${col}`} className="p-1">
                       <button
                         type="button"
-                        onMouseEnter={() => setHoveredCell(cell)}
-                        onMouseLeave={() => setHoveredCell(null)}
-                        className={`h-9 w-full min-w-12 rounded flex items-center justify-center font-mono text-xs transition-all hover:ring-2 hover:ring-brand-navy ${getCellColor(
+                        aria-label={`${row}, ${col}: ${valueFormatter(cell.value)} ${unit}`}
+                        aria-pressed={selected}
+                        onFocus={() => setFocusedCell(cell)}
+                        onBlur={() => setFocusedCell(null)}
+                        onClick={() => setSelectedCell(selected ? null : cell)}
+                        className={`h-11 w-full min-w-12 rounded-lg flex items-center justify-center font-mono text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy hover:ring-2 hover:ring-brand-navy ${selected ? "ring-2 ring-brand-navy" : ""} ${getCellColor(
                           cell.value
                         )}`}
                       >
-                        {cell.value > 0 ? valueFormatter(cell.value) : "—"}
+                        {valueFormatter(cell.value)}
                       </button>
                     </td>
                   );
@@ -151,17 +157,16 @@ export function WarehouseHeatmap({
         </table>
       </div>}
 
-      {/* Cell Hover Summary Footer */}
-      <div className="mt-3 flex min-h-6 items-center justify-between border-t border-slate-100 pt-2 text-xs">
-        {hoveredCell ? (
-          <p className="font-mono text-brand-navy font-semibold">
-            {hoveredCell.row} &gt; {hoveredCell.col}:{" "}
+      <div className="mt-3 flex min-h-10 items-center border-t border-border pt-3 text-sm" aria-live="polite">
+        {activeCell ? (
+          <p className="text-brand-navy font-semibold">
+            {activeCell.row} · {activeCell.col}:{" "}
             <span className="text-on-surface font-normal">
-              {valueFormatter(hoveredCell.value)} {unit} {hoveredCell.meta ? `(${hoveredCell.meta})` : ""}
+              {valueFormatter(activeCell.value)} {unit} {activeCell.meta ? `(${activeCell.meta})` : ""}
             </span>
           </p>
         ) : (
-          <p className="text-text-grey italic">Hover over any warehouse rack cell to view details</p>
+          <p className="text-text-grey">Select a location cell to view its details.</p>
         )}
       </div>
     </div>

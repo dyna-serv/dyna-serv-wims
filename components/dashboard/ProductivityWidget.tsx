@@ -83,8 +83,19 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
           <p className="text-[14px] leading-5 text-text-grey">Current {formatTime(data.bounds.currentStart)} – {formatTime(data.bounds.currentEnd)}<br />Previous {formatTime(data.bounds.previousStart)} – {formatTime(data.bounds.previousEnd)}</p>
           {rows.length > 0 && <>
             <div className="h-48 w-full min-w-0" aria-hidden="true"><ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="label" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="current" name="Current" fill="var(--color-brand-navy)" /><Bar dataKey="previous" name="Previous" fill="var(--color-text-grey)" /></BarChart>
+              <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} />
+                <YAxis allowDecimals={false} width={40} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} />
+                <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 14 }} />
+                <Bar isAnimationActive={false} dataKey="current" name="Current" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar isAnimationActive={false} dataKey="previous" name="Previous" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={28} />
+              </BarChart>
             </ResponsiveContainer></div>
+            <div className="flex flex-wrap gap-4 text-[12px] font-semibold text-text-grey" aria-label="Chart series">
+              <span className="flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-brand-navy" />Current</span>
+              <span className="flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-slate-400" />Previous</span>
+            </div>
             <ul className="text-[14px] leading-5 text-text-grey">{rows.map((row) => <li key={row.label}>{row.label} · {number.format(row.current)} current / {number.format(row.previous)} previous</li>)}</ul>
           </>}
           {([data.comparison.receiving, data.comparison.outgoing].some((source) => source.state === "unavailable")) && <State state="unavailable" />}
@@ -96,7 +107,13 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
         content = source.state === "ready" && source.data?.length ? <div className="space-y-2">
           <p className="text-[14px] leading-5 text-text-grey">Lots with remaining stock, by first receipt age</p>
           <div className="h-48 w-full min-w-0" aria-hidden="true"><ResponsiveContainer width="100%" height="100%">
-            <BarChart data={source.data}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="label" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="lotCount" name="Lots" fill="var(--color-brand-navy)" /></BarChart>
+            <BarChart data={source.data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
+              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} />
+              <YAxis allowDecimals={false} width={40} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} />
+              <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 14 }} />
+              <Bar isAnimationActive={false} dataKey="lotCount" name="Lots" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+            </BarChart>
           </ResponsiveContainer></div>
           <ul className="text-[14px] leading-5 text-text-grey">{source.data.map((row) => <li key={row.label}>{row.label} · {number.format(row.lotCount)} lots</li>)}</ul>
         </div> : <State state={source.state} />;

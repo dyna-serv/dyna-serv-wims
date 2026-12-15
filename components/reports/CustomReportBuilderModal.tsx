@@ -729,33 +729,33 @@ export function CustomReportBuilderModal({
                           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 9, fill: "#475569" }}
+                            tick={{ fontSize: 12, fill: "#475569" }}
                             interval={0}
                             tickFormatter={(val) =>
                               val.length > 16 ? `${val.slice(0, 14)}...` : val
                             }
                           />
-                          <YAxis tick={{ fontSize: 9, fill: "#475569" }} />
+                          <YAxis tick={{ fontSize: 12, fill: "#475569" }} />
                           <Tooltip
                             contentStyle={{
-                              fontSize: "11px",
+                              fontSize: "14px",
                               borderRadius: "8px",
                               backgroundColor: "#0f172a",
                               color: "#fff",
                               border: "none",
                             }}
                           />
-                          <Legend wrapperStyle={{ fontSize: "10px", paddingTop: "4px" }} />
+                          <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "4px" }} />
                           <Bar
                             dataKey="cbm"
                             name="Occupied CBM (m³)"
-                            fill="#1e3a8a"
+                            fill="var(--chart-series-one)"
                             radius={[4, 4, 0, 0]}
                           />
                           <Bar
                             dataKey="marginPct"
                             name="Margin %"
-                            fill="#059669"
+                            fill="var(--chart-series-two)"
                             radius={[4, 4, 0, 0]}
                           />
                         </BarChart>
@@ -767,28 +767,28 @@ export function CustomReportBuilderModal({
                           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 9, fill: "#475569" }}
+                            tick={{ fontSize: 12, fill: "#475569" }}
                             interval={0}
                             tickFormatter={(val) =>
                               val.length > 16 ? `${val.slice(0, 14)}...` : val
                             }
                           />
-                          <YAxis tick={{ fontSize: 9, fill: "#475569" }} />
+                          <YAxis tick={{ fontSize: 12, fill: "#475569" }} />
                           <Tooltip
                             contentStyle={{
-                              fontSize: "11px",
+                              fontSize: "14px",
                               borderRadius: "8px",
                               backgroundColor: "#0f172a",
                               color: "#fff",
                               border: "none",
                             }}
                           />
-                          <Legend wrapperStyle={{ fontSize: "10px", paddingTop: "4px" }} />
+                          <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "4px" }} />
                           <Line
                             type="monotone"
                             dataKey="cbm"
                             name="Occupied CBM (m³)"
-                            stroke="#1e3a8a"
+                            stroke="var(--chart-series-one)"
                             strokeWidth={2}
                             dot={{ r: 3 }}
                           />
@@ -796,8 +796,9 @@ export function CustomReportBuilderModal({
                             type="monotone"
                             dataKey="otifPct"
                             name="OTIF %"
-                            stroke="#059669"
+                            stroke="var(--chart-series-two)"
                             strokeWidth={2}
+                            strokeDasharray="6 3"
                             dot={{ r: 3 }}
                           />
                         </LineChart>

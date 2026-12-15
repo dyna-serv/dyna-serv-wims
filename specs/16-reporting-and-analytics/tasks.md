@@ -1,5 +1,8 @@
 # Reporting & Analytics — Tasks
 
+The [report workspace amendment](report-workspace-amendment.md) records the
+approved customization scope and its implementation checks.
+
 Status: Approved
 Updated: 2026-08-06
 

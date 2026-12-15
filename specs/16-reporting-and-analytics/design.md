@@ -1,5 +1,8 @@
 # Reporting & Analytics — Design
 
+The [report workspace amendment](report-workspace-amendment.md) defines the
+separate browser preference store, panel permissions and layout editor.
+
 Status: Approved
 Updated: 2026-08-06
 

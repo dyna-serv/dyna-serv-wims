@@ -16,6 +16,7 @@ interface DashboardHeaderProps {
   onGenerateReport?: () => Promise<void> | void;
   canCustomize?: boolean;
   onEdit?: () => void;
+  showDateHorizon?: boolean;
 }
 
 export function DashboardHeader({
@@ -25,6 +26,7 @@ export function DashboardHeader({
   onGenerateReport,
   canCustomize = false,
   onEdit,
+  showDateHorizon = true,
 }: DashboardHeaderProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -54,27 +56,29 @@ export function DashboardHeader({
   };
 
   return (
-    <header className="mb-4 min-w-0 rounded-2xl border border-border bg-surface p-3 shadow-card sm:p-4">
-      <div className="flex min-w-0 flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-end 2xl:gap-6">
+    <header className="min-w-0 rounded-xl border border-border bg-surface p-3">
+      <h1 className="mb-3 font-heading text-page-title font-bold text-heading">Operations dashboard</h1>
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {/* Global Toolbar Controls */}
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:gap-3 2xl:w-auto 2xl:justify-end">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
           {/* Date Horizon Switcher */}
-          <div className="flex min-h-11 min-w-0 w-full shrink-0 items-center gap-1 overflow-x-auto rounded-xl bg-surface-light-grey p-1 font-label text-[14px] leading-5 font-semibold sm:w-auto">
+          {showDateHorizon && <div className="flex min-h-11 min-w-0 w-full items-center gap-1 overflow-x-auto rounded-lg bg-surface-light-grey p-1 font-label text-[14px] leading-5 font-semibold sm:w-auto">
             {presets.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => onDateHorizonChange(preset)}
+                aria-pressed={dateHorizon === preset}
                 className={`flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 transition-all ${
                   dateHorizon === preset
-                    ? "bg-brand-navy text-white shadow-xs font-extrabold"
+                    ? "bg-brand-navy text-white shadow-xs font-semibold"
                     : "text-text-grey hover:text-on-surface hover:bg-surface/60"
                 }`}
               >
                 {preset}
               </button>
             ))}
-          </div>
+          </div>}
 
           {/* Refresh Button */}
           <button

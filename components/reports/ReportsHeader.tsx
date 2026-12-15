@@ -1,237 +1,98 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  FileText,
-  Download,
-  Plus,
-  ChevronDown,
-  Search,
-} from "@/components/ui/icons";
-import type { DateHorizon } from "./types";
-import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import type { ReportFlow, ReportInterval, ReportRange } from "@/lib/reports/filters";
+import { parseSavedReportRange, reportFilterStorageKey, reportRangeFromParams } from "@/lib/reports/filters";
 
-interface ReportsHeaderProps {
-  horizon: DateHorizon;
-  startDate: string;
-  endDate: string;
-  onHorizonChange: (h: DateHorizon) => void;
-  onStartDateChange: (d: string) => void;
-  onEndDateChange: (d: string) => void;
+const presets = [
+  { label: "Today", days: 1 },
+  { label: "7 days", days: 7 },
+  { label: "30 days", days: 30 },
+  { label: "90 days", days: 90 },
+] as const;
+
+function presetDates(days: number) {
+  const to = reportRangeFromParams({}).to;
+  const start = new Date(`${to}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - days + 1);
+  return { from: start.toISOString().slice(0, 10), to };
+}
+
+interface Props {
+  range: ReportRange;
+  accountId: string;
+  onApplyRange: (range: ReportRange) => void;
+  canExport: boolean;
+  canReadFinancial: boolean;
   onOpenReportBuilder: () => void;
   onQuickGeneratePdf: () => void;
   onExportRawData: (format: "csv" | "xlsx") => void;
 }
 
-// `value` is the `YYYY-MM-DD` out of a date input: a calendar date, so it is
-// formatted without timezone conversion.
-function formatDateLabel(value: string, format: (v: string) => string): string {
-  if (!value) return "Select date";
-  return format(value) || value;
-}
-
-export function ReportsHeader({
-  horizon,
-  startDate,
-  endDate,
-  onHorizonChange,
-  onStartDateChange,
-  onEndDateChange,
-  onOpenReportBuilder,
-  onQuickGeneratePdf,
-  onExportRawData,
-}: ReportsHeaderProps) {
-  const { formatCalendarDateMedium } = useFormatSettings();
-  const [showExportMenu, setShowExportMenu] = useState(false);
-  const [mobileSearch, setMobileSearch] = useState("");
-
-  return (
-    <div className="space-y-3">
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* 📱 MOBILE STICKY TITLE & FAST CONTROLS (< 1024px)                   */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      <div className="block lg:hidden space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="font-heading text-title-lg font-bold text-brand-navy">
-              Reports &amp; Settlement
-            </h1>
-            <p className="mt-0.5 font-body text-body-xs text-text-grey">
-              Ledgers, audit history, and throughput billing
-            </p>
-          </div>
-
-          {/* Primary + New Report Button (Min 48px Touch Target) */}
-          <button
-            type="button"
-            onClick={onOpenReportBuilder}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-white shadow-xs active:scale-95 transition-transform"
-          >
-            <Plus size={16} />
-            <span>+ New Report</span>
-          </button>
-        </div>
-
-        {/* Instant Report Search Bar */}
+export function ReportsHeader({ range, accountId, onApplyRange, canExport, canReadFinancial, onOpenReportBuilder, onQuickGeneratePdf, onExportRawData }: Props) {
+  const [from, setFrom] = useState(range.from);
+  const [to, setTo] = useState(range.to);
+  const [interval, setInterval] = useState<ReportInterval>(range.interval);
+  const [flow, setFlow] = useState<ReportFlow>(range.flow);
+  const [error, setError] = useState("");
+  const [exportOpen, setExportOpen] = useState(false);
+  useEffect(() => {
+    if (!accountId) return;
+    const params = new URLSearchParams(window.location.search);
+    if (["from", "to", "interval", "flow"].some((key) => params.has(key))) return;
+    try {
+      const raw = window.localStorage.getItem(reportFilterStorageKey(accountId));
+      const saved = raw ? parseSavedReportRange(JSON.parse(raw)) : null;
+      if (saved) onApplyRange(saved);
+    } catch { /* Storage is optional. */ }
+  }, [accountId, onApplyRange]);
+  return <div className="space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+    <h1 className="font-heading text-page-title font-bold text-heading">Reports and analytics</h1>
+    <div className="flex flex-wrap items-center gap-2">
+      {canExport && <>
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search report archive, VMI consignors..."
-            value={mobileSearch}
-            onChange={(e) => setMobileSearch(e.target.value)}
-            className="h-10 w-full rounded-xl border border-border bg-surface-light-grey/60 pl-9 pr-3 font-body text-body-xs text-on-surface placeholder:text-text-grey focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-          />
+          <Button variant="outline" onClick={() => setExportOpen(!exportOpen)} aria-expanded={exportOpen}>Export transactions</Button>
+          {exportOpen && <div className="absolute right-0 z-20 mt-2 w-40 rounded-xl border border-border bg-surface-white p-2 shadow-elevation-2">
+            {(["csv", "xlsx"] as const).map((format) => <button key={format} type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-[14px] hover:bg-surface-light-grey" onClick={() => { setExportOpen(false); onExportRawData(format); }}>{format.toUpperCase()}</button>)}
+          </div>}
         </div>
-      </div>
-
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      {/* 🖥️ DESKTOP TITLE & CONTROLS (>= 1024px)                             */}
-      {/* ─────────────────────────────────────────────────────────────────── */}
-      <div className="hidden min-w-0 flex-col gap-4 2xl:flex 2xl:flex-row 2xl:items-start 2xl:justify-between">
-        <div className="min-w-0">
-          <h1 className="wrap-break-word font-heading text-title-lg font-extrabold tracking-tight text-brand-navy sm:text-headline-md">
-            Warehouse Reports &amp; Financial Settlement
-          </h1>
-          <p className="mt-0.5 font-body text-body-xs sm:text-body-sm text-text-grey">
-            Generate, audit, schedule, and reconcile billing, inventory positions, and throughput movement
-          </p>
-        </div>
-
-        {/* Action Buttons Toolbar */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5 2xl:justify-end">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowExportMenu(!showExportMenu)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3.5 font-label text-xs font-bold text-brand-navy hover:bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
-            >
-              <Download size={14} className="text-brand-navy" />
-              <span>Export Raw Data</span>
-              <ChevronDown size={13} className="text-slate-400" />
-            </button>
-            {showExportMenu && (
-              <div className="absolute right-0 z-40 mt-1.5 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-elevation-3 animate-in fade-in">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onExportRawData("csv");
-                    setShowExportMenu(false);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left font-label text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Download size={13} className="text-slate-400" />
-                  <span>Download Ledger (.CSV)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onExportRawData("xlsx");
-                    setShowExportMenu(false);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left font-label text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <FileText size={13} className="text-slate-400" />
-                  <span>Download Workbook (.XLSX)</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={onQuickGeneratePdf}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 font-label text-xs font-bold text-brand-navy hover:bg-blue-100/80 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
-          >
-            <FileText size={14} className="text-brand-navy" />
-            <span>Generate Full Inventory PDF</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenReportBuilder}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
-          >
-            <Plus size={15} />
-            <span>Custom Report Builder</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── Global Filters Toolbar ────────────────────────────────────────── */}
-      <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white/80 p-2.5 backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/80">
-        <div className="flex min-w-max items-center gap-3 whitespace-nowrap">
-          {/* Date Horizon & Preset Switcher */}
-          <div className="flex shrink-0 items-center gap-1 rounded-xl bg-slate-100 p-1 font-label text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => onHorizonChange("7D")}
-              className={`rounded-lg px-2.5 py-1 transition-all ${
-                horizon === "7D" ? "bg-white text-brand-navy font-bold" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              7D
-            </button>
-            <button
-              type="button"
-              onClick={() => onHorizonChange("30D")}
-              className={`rounded-lg px-2.5 py-1 transition-all ${
-                horizon === "30D" ? "bg-white text-brand-navy font-bold" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              30D MTD
-            </button>
-            <button
-              type="button"
-              onClick={() => onHorizonChange("90D")}
-              className={`rounded-lg px-2.5 py-1 transition-all ${
-                horizon === "90D" ? "bg-white text-brand-navy font-bold" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              90D QTD
-            </button>
-            <button
-              type="button"
-              onClick={() => onHorizonChange("custom")}
-              className={`rounded-lg px-2.5 py-1 transition-all ${
-                horizon === "custom" ? "bg-white text-brand-navy font-bold" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Custom
-            </button>
-          </div>
-
-          {/* Active Date Span Pill */}
-          <span className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-700">
-            {formatDateLabel(startDate, formatCalendarDateMedium)} to{" "}
-            {formatDateLabel(endDate, formatCalendarDateMedium)}
-          </span>
-        </div>
-
-        {/* Inline Date Range Picker for Custom Horizon */}
-        {horizon === "custom" && (
-          <div className="flex shrink-0 items-center gap-2 border-l border-slate-100 pl-3">
-            <div className="flex items-center gap-1.5">
-              <span className="font-label text-[11px] font-bold text-text-grey">From:</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => onStartDateChange(e.target.value)}
-                className="h-8 rounded-lg border border-slate-200 bg-white px-2 font-mono text-xs text-slate-800 focus:border-brand-navy focus:outline-hidden"
-              />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-label text-[11px] font-bold text-text-grey">To:</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => onEndDateChange(e.target.value)}
-                className="h-8 rounded-lg border border-slate-200 bg-white px-2 font-mono text-xs text-slate-800 focus:border-brand-navy focus:outline-hidden"
-              />
-            </div>
-          </div>
-        )}
-      </div>
+        {canReadFinancial && <Button variant="outline" onClick={onQuickGeneratePdf}>Inventory PDF</Button>}
+      </>}
+      <Button variant="primary" onClick={onOpenReportBuilder}>Custom report</Button>
     </div>
-  );
+    </div>
+    <form className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-white p-4" onSubmit={(event) => {
+      event.preventDefault();
+      const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+      if (!Number.isFinite(days) || days < 0 || days > 365) { setError("Choose a valid date range of up to 366 days."); return; }
+      const next = { from, to, interval, flow };
+      if (accountId) {
+        try { window.localStorage.setItem(reportFilterStorageKey(accountId), JSON.stringify(next)); } catch { /* URL filters still work. */ }
+      }
+      setError(""); onApplyRange(next);
+    }}>
+      <span className="w-full text-[16px] leading-5 font-semibold text-on-surface">Movement and conformance period</span>
+      <div role="group" aria-label="Quick date ranges" className="flex w-full flex-wrap gap-2">
+        {presets.map((preset) => {
+          const dates = presetDates(preset.days);
+          const selected = range.from === dates.from && range.to === dates.to;
+          return <button key={preset.label} type="button" aria-pressed={selected} onClick={() => {
+            const next = { ...dates, interval, flow };
+            if (accountId) {
+              try { window.localStorage.setItem(reportFilterStorageKey(accountId), JSON.stringify(next)); } catch { /* URL filters still work. */ }
+            }
+            setFrom(dates.from); setTo(dates.to); setError(""); onApplyRange(next);
+          }} className={`min-h-11 rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy ${selected ? "border-brand-navy bg-brand-navy text-white" : "border-border bg-surface-white text-on-surface hover:bg-surface-light-grey"}`}>{preset.label}</button>;
+        })}
+      </div>
+      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">From<input type="date" required value={from} onChange={(event) => setFrom(event.target.value)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface" /></label>
+      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">To<input type="date" required value={to} onChange={(event) => setTo(event.target.value)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface" /></label>
+      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Group by<select value={interval} onChange={(event) => setInterval(event.target.value as ReportInterval)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="daily">Day</option><option value="weekly">Week</option><option value="monthly">Month</option></select></label>
+      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Inventory model<select value={flow} onChange={(event) => setFlow(event.target.value as ReportFlow)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="all">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option></select></label>
+      <Button type="submit" variant="outline">Apply filters</Button>
+      {error && <p role="alert" className="w-full text-[14px] text-status-held">{error}</p>}
+    </form>
+  </div>;
 }

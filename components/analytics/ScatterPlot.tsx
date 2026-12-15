@@ -49,7 +49,7 @@ export function ScatterPlot({
           <h3 className="font-heading text-headline-md font-semibold text-on-surface">
             {title}
           </h3>
-          <p className="font-body text-xs text-text-grey">
+          <p className="mt-1 font-body text-sm text-text-grey">
             Quadrants: Top-Right = <span className="font-semibold text-status-available">Stars</span> (High Margin, High Velocity), Top-Left = <span className="font-semibold text-brand-royal-blue">Question Marks</span>, Bottom-Right = <span className="font-semibold text-amber-600">Cash Cows</span>, Bottom-Left = <span className="font-semibold text-status-held">Dogs</span>.
           </p>
         </div>
@@ -62,7 +62,7 @@ export function ScatterPlot({
       ) : <div style={{ width: "100%", height }}>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 20, right: 30, bottom: 20, left: 10 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" strokeOpacity={0.7} />
             <XAxis
               type="number"
               dataKey="xTurnover"
@@ -125,10 +125,26 @@ export function ScatterPlot({
               data={data}
               fill="#2E4094"
               shape="circle"
+              isAnimationActive={false}
             />
           </ScatterChart>
         </ResponsiveContainer>
       </div>}
+      {data.length > 0 && <details className="mt-3 border-t border-border pt-3 text-sm text-text-grey">
+        <summary className="cursor-pointer font-semibold text-brand-navy">View item data</summary>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left">
+            <caption className="sr-only">{title}</caption>
+            <thead><tr><th scope="col">Item</th><th scope="col" className="text-right">Turnover</th><th scope="col" className="text-right">Margin</th><th scope="col" className="text-right">Volume</th></tr></thead>
+            <tbody>{data.map((item) => <tr key={item.id} className="border-t border-border">
+              <th scope="row" className="py-2 pr-3 font-medium text-on-surface">{item.code} · {item.name}</th>
+              <td className="text-right tabular-nums">{item.xTurnover}×</td>
+              <td className="text-right tabular-nums">{item.yGrossMarginPct}%</td>
+              <td className="text-right tabular-nums">{item.volume.toLocaleString()}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>}
     </div>
   );
 }

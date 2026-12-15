@@ -138,8 +138,9 @@ export function OperationsDashboard({
 
   if (dashboardConfiguration) {
     return (
-      <div className="mx-auto max-w-container bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
+      <div className="mx-auto max-w-container space-y-4 bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
         <DashboardHeader
+          showDateHorizon={false}
           dateHorizon={dateHorizon}
           onDateHorizonChange={setDateHorizon}
           onRefresh={handleRefresh}

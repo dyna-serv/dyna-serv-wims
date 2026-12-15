@@ -1,24 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
-  ResponsiveContainer,
-  ComposedChart,
-  Bar,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  CartesianGrid,
-  ReferenceLine,
+  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
+  Tooltip, Legend, CartesianGrid, ReferenceLine,
 } from "recharts";
-import {
-  DollarSign,
-  Layers,
-  PieChart,
-} from "@/components/ui/icons";
 import type { TradingMarginRow, TradingCategoryPerformance } from "./types";
 import { DataTable } from "@/components/tables/DataTable";
 
@@ -29,254 +16,89 @@ interface TradingMarginSectionProps {
   };
 }
 
+const currency = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", maximumFractionDigits: 2,
+});
+
 export function TradingMarginSection({ initialData }: TradingMarginSectionProps) {
-  const defaultMarginData: TradingMarginRow[] = [];
-  const defaultCategoryData: TradingCategoryPerformance[] = [];
+  const marginData = initialData?.marginHistory ?? [];
+  const categoryData = initialData?.categoryBreakdown ?? [];
+  const latest = marginData[marginData.length - 1];
+  const columns = useMemo<ColumnDef<TradingCategoryPerformance>[]>(() => [
+    {
+      accessorKey: "category",
+      header: "Category",
+      cell: ({ row }) => <div className="min-w-0">
+        <span className="block text-[14px] font-semibold text-on-surface">{row.original.category}</span>
+        <span className="block text-[12px] text-text-grey">{row.original.unitsSold.toLocaleString()} units sold</span>
+      </div>,
+    },
+    {
+      accessorKey: "grossRevenue",
+      header: "Revenue",
+      cell: ({ row }) => <span className="text-[14px] tabular-nums">{currency.format(row.original.grossRevenue)}</span>,
+    },
+    {
+      accessorKey: "marginPct",
+      header: "Margin",
+      cell: ({ row }) => <span className="text-[14px] font-semibold tabular-nums text-brand-navy">{row.original.marginPct}%</span>,
+    },
+  ], []);
 
-  const marginData = initialData?.marginHistory && initialData.marginHistory.length > 0 ? initialData.marginHistory : defaultMarginData;
-  const categoryData = initialData?.categoryBreakdown && initialData.categoryBreakdown.length > 0 ? initialData.categoryBreakdown : defaultCategoryData;
+  if (!initialData) return <p role="status" className="rounded-xl border border-border bg-surface-white p-4 text-[14px] text-text-grey">Trading margin data is unavailable. Refresh the page to try again.</p>;
 
-  const [, setIsMobileDrawerOpen] = useState(false);
-
-  const categoryColumns = useMemo<ColumnDef<TradingCategoryPerformance>[]>(
-    () => [
-      {
-        accessorKey: "category",
-        header: "Category",
-        cell: ({ row }) => {
-          const cat = row.original;
-          return (
-            <div>
-              <span
-                className="font-bold text-slate-900 block truncate max-w-[140px] text-[11px]"
-                title={cat.category}
-              >
-                {cat.category}
-              </span>
-              <span className="font-mono text-[10px] text-text-secondary">
-                {cat.unitsSold.toLocaleString()} units sold
-              </span>
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: "grossRevenue",
-        header: "Revenue",
-        cell: ({ row }) => (
-          <span className="font-mono text-right text-slate-800 text-xs block">
-            ${row.original.grossRevenue.toLocaleString()}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "marginPct",
-        header: "Margin %",
-        cell: ({ row }) => {
-          const cat = row.original;
-          return (
-            <div className="text-right">
-              <span
-                className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
-                  cat.marginPct >= 20
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                    : "bg-amber-50 text-amber-800 border border-amber-200"
-                }`}
-              >
-                {cat.marginPct}%
-              </span>
-            </div>
-          );
-        },
-      },
-    ],
-    []
-  );
-
-  const currentMonthData = marginData[marginData.length - 1];
-  const totalRevenue = categoryData.reduce((acc, c) => acc + c.grossRevenue, 0);
-  const totalMargin = categoryData.reduce((acc, c) => acc + c.netMargin, 0);
-  const avgMarginPct = totalRevenue > 0 ? `${((totalMargin / totalRevenue) * 100).toFixed(1)}%` : "—";
-
-  return (
-    <div className="space-y-6">
-      {/* ── Desktop & Mobile Container ────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* ── Left Column: Revenue, COGS & Realized Margin % ComposedChart ───── */}
-        <div className="xl:col-span-7 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between">
+  return <section className="@container min-w-0">
+    <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 @min-[1050px]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="flex min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
           <div>
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 dark:border-zinc-800 pb-4">
-              <div>
-                <h3 className="font-heading text-title-md font-bold text-brand-navy dark:text-zinc-100 flex items-center gap-2">
-                  <DollarSign size={18} className="text-brand-navy dark:text-blue-400" />
-                  Trading Revenue, COGS &amp; Realized Margin
-                </h3>
-                <p className="mt-0.5 font-body text-xs text-text-grey">
-                  Gross revenue vs. cost of goods sold with realized margin % trajectory.
-                </p>
-              </div>
-
-              {/* Current Month Highlight Pill */}
-              <div className="flex items-center gap-2 bg-slate-50 dark:bg-zinc-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono">
-                <span className="text-text-grey">MTD Realized:</span>
-                <span className="font-bold text-brand-navy dark:text-blue-400">
-                  {currentMonthData?.marginPct}%
-                </span>
-                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                  Target: 20%
-                </span>
-              </div>
-            </div>
-
-            {/* Chart Area */}
-            <div className="mt-4 h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={marginData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                  <XAxis
-                    dataKey="period"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#64748B", fontSize: 11, fontWeight: 600 }}
-                  />
-                  <YAxis
-                    yAxisId="left"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#64748B", fontSize: 10, fontFamily: "monospace" }}
-                    tickFormatter={(v) => `$${v / 1000}k`}
-                  />
-                  <YAxis
-                    yAxisId="right"
-                    orientation="right"
-                    domain={[10, 30]}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#002060", fontSize: 10, fontFamily: "monospace" }}
-                    tickFormatter={(v) => `${v}%`}
-                  />
-                  <Tooltip
-                    content={({ active, payload, label }) => {
-                      if (active && payload && payload.length) {
-                        return (
-                          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-elevation-2 font-body text-xs">
-                            <p className="font-bold text-brand-navy mb-1.5 border-b border-slate-100 pb-1">
-                              {label} Financial Realization
-                            </p>
-                            <div className="space-y-1">
-                              <div className="flex justify-between gap-4">
-                                <span className="text-slate-600">Gross Revenue:</span>
-                                <span className="font-mono font-bold text-slate-900">
-                                  ${Number(payload[0]?.value).toLocaleString()}
-                                </span>
-                              </div>
-                              <div className="flex justify-between gap-4">
-                                <span className="text-slate-600">COGS:</span>
-                                <span className="font-mono font-bold text-slate-700">
-                                  ${Number(payload[1]?.value).toLocaleString()}
-                                </span>
-                              </div>
-                              <div className="flex justify-between gap-4 pt-1 border-t border-slate-100">
-                                <span className="text-brand-navy font-bold">Realized Margin:</span>
-                                <span className="font-mono font-black text-brand-navy">
-                                  {payload[2]?.value}%
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Legend
-                    wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
-                    iconType="circle"
-                  />
-                  <ReferenceLine
-                    yAxisId="right"
-                    y={20}
-                    stroke="#F59E0B"
-                    strokeDasharray="4 4"
-                    label={{ value: "20% Target Margin", fill: "#D97706", fontSize: 10, position: "insideTopRight" }}
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="grossRevenue"
-                    name="Gross Revenue"
-                    fill="#002060"
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={28}
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="cogs"
-                    name="COGS"
-                    fill="#94A3B8"
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={28}
-                  />
-                  <Line
-                    yAxisId="right"
-                    type="monotone"
-                    dataKey="marginPct"
-                    name="Realized Margin %"
-                    stroke="#2563EB"
-                    strokeWidth={3}
-                    dot={{ fill: "#2563EB", r: 3 }}
-                    activeDot={{ r: 5 }}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
+            <h2 className="text-[16px] font-semibold leading-5 text-on-surface">Trading revenue and margin</h2>
+            <p className="mt-1 text-[14px] leading-5 text-text-grey">Revenue and cost of goods sold in USD, with realized margin</p>
           </div>
-
-          {/* Quick Summary Strip */}
-          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between text-xs font-label">
-            <div className="flex items-center gap-4">
-              <span className="text-text-grey">Avg 6-Mo Margin: <strong className="text-slate-900 font-mono">{avgMarginPct}</strong></span>
-              <span className="text-text-grey">Target SLA: <strong className="text-emerald-700 font-mono">20.0%</strong></span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsMobileDrawerOpen(true)}
-              className="xl:hidden inline-flex items-center gap-1 font-bold text-brand-navy hover:underline text-xs"
-            >
-              <PieChart size={13} />
-              <span>Category Breakdown ({categoryData.length})</span>
-            </button>
-          </div>
+          {latest && <div className="rounded-lg bg-surface-light-grey px-3 py-2">
+            <span className="block text-[12px] text-text-grey">{latest.period} margin</span>
+            <span className="text-[20px] font-semibold tabular-nums text-brand-navy">{latest.marginPct}%</span>
+          </div>}
         </div>
-
-        {/* ── Right Column: Trading Product Line Margin Breakdown Table ──────── */}
-        <div className="xl:col-span-5 rounded-2xl border border-slate-200/80 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-zinc-800 pb-3">
-              <div>
-                <h3 className="font-heading text-title-md font-bold text-brand-navy dark:text-zinc-100 flex items-center gap-2">
-                  <Layers size={17} className="text-brand-navy dark:text-blue-400" />
-                  Product Line Margin Realization
-                </h3>
-                <p className="mt-0.5 font-body text-xs text-text-grey">
-                  MTD Category volume &amp; realized margin %
-                </p>
-              </div>
-            </div>
-
-            {/* Desktop / Large Table Powered by TanStack Table */}
-            <div className="mt-3">
-              <DataTable
-                columns={categoryColumns}
-                data={categoryData}
-                enableGlobalSearch={false}
-                initialPageSize={5}
-                stickyColumnIds={["category"]}
-                emptyMessage="No category margin data is available."
-              />
-            </div>
+        {marginData.length ? <>
+          <div className="mt-4 min-w-0">
+            <ResponsiveContainer width="100%" height={256}>
+              <ComposedChart data={marginData} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
+                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} minTickGap={20} />
+                <YAxis yAxisId="amount" width={62} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} tickFormatter={(value: number) => new Intl.NumberFormat("en-US", { notation: "compact", style: "currency", currency: "USD", maximumFractionDigits: 1 }).format(value)} />
+                <YAxis yAxisId="percent" orientation="right" width={44} domain={["auto", "auto"]} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} tickFormatter={(value: number) => value + "%"} />
+                <Tooltip formatter={(value, name) => [name === "Realized margin" ? value + "%" : currency.format(Number(value)), name]} contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 14 }} />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                {latest && marginData.every((row) => row.targetMarginPct === latest.targetMarginPct) && <ReferenceLine yAxisId="percent" y={latest.targetMarginPct} stroke="#b45309" strokeDasharray="4 4" ifOverflow="extendDomain" />}
+                <Bar isAnimationActive={false} yAxisId="amount" dataKey="grossRevenue" name="Revenue" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar isAnimationActive={false} yAxisId="amount" dataKey="cogs" name="COGS" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Line isAnimationActive={false} yAxisId="percent" type="linear" dataKey="marginPct" name="Realized margin" stroke="var(--color-primary)" strokeWidth={2.5} dot={{ r: 3 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
           </div>
+          <details className="mt-3 text-[14px] text-text-grey">
+            <summary className="cursor-pointer font-semibold text-brand-navy">View chart data</summary>
+            <div className="overflow-x-auto">
+              <table className="mt-2 w-full text-left">
+                <caption className="sr-only">Trading margin history</caption>
+                <thead><tr><th scope="col">Period</th><th scope="col">Revenue</th><th scope="col">COGS</th><th scope="col">Margin</th></tr></thead>
+                <tbody>{marginData.map((row) => <tr key={row.period} className="border-t border-border">
+                  <th scope="row" className="py-2">{row.period}</th><td>{currency.format(row.grossRevenue)}</td><td>{currency.format(row.cogs)}</td><td>{row.marginPct}%</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </details>
+          {latest && marginData.every((row) => row.targetMarginPct === latest.targetMarginPct) && <p className="mt-2 text-[12px] text-text-grey">Dashed line shows the {latest.targetMarginPct}% margin target.</p>}
+        </> : <p role="status" className="mt-4 rounded-lg bg-surface-light-grey p-4 text-[14px] text-text-grey">No trading margin history is available.</p>}
+      </div>
+      <div className="min-w-0 rounded-xl border border-border bg-surface-white p-4">
+        <h2 className="text-[16px] font-semibold leading-5 text-on-surface">Product line margins</h2>
+        <p className="mt-1 border-b border-border pb-3 text-[14px] leading-5 text-text-grey">Revenue and realized margin by category</p>
+        <div className="mt-3 min-w-0">
+          <DataTable columns={columns} data={categoryData} enableGlobalSearch={false} initialPageSize={5} stickyColumnIds={["category"]} emptyMessage="No category margin data is available." />
         </div>
       </div>
     </div>
-  );
+  </section>;
 }
