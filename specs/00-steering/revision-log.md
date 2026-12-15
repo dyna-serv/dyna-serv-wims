@@ -3254,3 +3254,21 @@ Hosted deployment is outside this work.
   and resulting implicit-any errors in the unrelated `DashboardModal.tsx`.
   Real-Postgres and hands-on hardware checks remain pending; no production
   database change was made.
+
+## 2026-12-15 — Migrated item identifier reconciliation
+
+- Reconciled 19 item cross-references in the committed UBoT migration using
+  the explicit UBoT and customer part-number pairs in CIPL PR260030P.
+  Each match required the committed CODES identity and a matching description.
+- Preserved canonical item codes, IDs, barcodes, lots and inventory history.
+  The update and 19 audit entries committed together under correlation
+  `fedca9c1-6951-44ea-be61-1e3cc0d157cc`. The source SHA-256 was
+  `6ee9f4e663ff6f75ffe75f89d13d4e6f564e56fd88c5083fb87f13a0412970ba`.
+- The available CIPL did not establish identifiers for 533 records, and one
+  additional description differed. These records remain unchanged pending
+  source evidence. A repeat dry run planned zero changes.
+- The reconciliation script defaults to a read-only dry run and requires the
+  source hash and expected count for application.
+- Chromium checked shipment fields, date-picker bounds and inventory pills at
+  375, 430, 768, 1024 and 1440 pixels using the real components with synthetic
+  data. The date picker now opens above the field when needed.

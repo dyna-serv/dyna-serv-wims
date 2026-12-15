@@ -77,7 +77,7 @@ export default function LoginPage() {
     const code = searchParams.get("code");
     const errParam = searchParams.get("error_description") || searchParams.get("error");
     if (errParam) {
-      setError(errParam);
+      setError("This sign-in link could not be opened. Ask your administrator for a new invitation or request a new password reset.");
     }
 
     if (code) {

@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
-import type { ColumnDef, Row } from "@tanstack/react-table";
-import { ChevronDown, Package, Layers, ArrowRight, PackagePlus, Building2, Eye } from "@/components/ui/icons";
+import type { ColumnDef } from "@tanstack/react-table";
+import { ChevronDown, Package, Layers, PackagePlus, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { LotQrViewer } from "./LotQrViewer";
 import { OpeningStockImportModal } from "./OpeningStockImportModal";
@@ -54,6 +53,11 @@ export type GroupedItem = {
   cbmOccupied: number;
   lots: AggregatedLot[];
 };
+
+const compactCount = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 function getOldestReceivedAt(item: GroupedItem): Date | null {
   return item.lots
@@ -163,7 +167,9 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
           <button
             type="button"
             onClick={() => setExpandedItemId(isExpanded ? null : item.itemId)}
-            className={`group inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-all shadow-xs ${
+            aria-expanded={isExpanded}
+            aria-label={`${isExpanded ? "Hide" : "Show"} lots and locations for ${item.itemCode}, ${lotCount} ${lotCount === 1 ? "lot" : "lots"} across ${locationCount} ${locationCount === 1 ? "location" : "locations"}`}
+            className={`group inline-flex w-44 max-w-full items-center justify-between gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums transition-all shadow-xs ${
               isExpanded
                 ? "border-brand-navy bg-brand-navy text-surface-white"
                 : "border-slate-200 bg-surface-white text-brand-navy hover:bg-slate-50 hover:border-brand-navy/40"
@@ -172,7 +178,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
           >
             <Layers size={13} className={isExpanded ? "text-surface-white" : "text-brand-navy/70"} />
             <span>
-              {lotCount} {lotCount === 1 ? "Lot" : "Lots"} · {locationCount} {locationCount === 1 ? "Loc" : "Locs"}
+              {compactCount.format(lotCount)} {lotCount === 1 ? "Lot" : "Lots"} · {compactCount.format(locationCount)} {locationCount === 1 ? "Loc" : "Locs"}
             </span>
             <ChevronDown
               size={13}
@@ -479,6 +485,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         renderMobileCard={({ row }) => {
           const item = row.original;
           const isLotsExpanded = expandedItemId === item.itemId;
+          const locationCount = new Set(item.lots.flatMap((lot) => lot.locationLabels).filter(Boolean)).size;
           const totalCalculated = item.totalQty || (item.spq * item.boxesOnHand) || 0;
           const modelVal = String(item.inventoryModel || "TRADING").toUpperCase();
           const oldestDate = getOldestReceivedAt(item);
@@ -518,6 +525,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                 <button
                   type="button"
                   onClick={() => setSelectedItemForView(item)}
+                  aria-label={`View ${item.itemCode}`}
                   className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-3.5 text-xs font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 active:scale-[0.98] transition-all shrink-0"
                 >
                   <Eye size={13} /> View
@@ -563,21 +571,26 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
               </div>
 
               {/* Lots & Locations Accordion Bar */}
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-xs text-slate-600 font-mono truncate max-w-[180px]">
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="min-w-0 text-xs text-slate-600 font-mono truncate max-w-[180px]">
                   Locs: <strong className="text-slate-800">{item.locationLabels || "—"}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => setExpandedItemId(isLotsExpanded ? null : item.itemId)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all shadow-xs ${
+                  aria-expanded={isLotsExpanded}
+                  aria-label={`${isLotsExpanded ? "Hide" : "Show"} lots and locations for ${item.itemCode}, ${item.lots.length} ${item.lots.length === 1 ? "lot" : "lots"} across ${locationCount} ${locationCount === 1 ? "location" : "locations"}`}
+                  title={`View ${item.lots.length} lot(s) across ${locationCount} location(s)`}
+                  className={`inline-flex min-h-14 w-44 shrink-0 items-center justify-between gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold tabular-nums transition-all shadow-xs ${
                     isLotsExpanded
                       ? "border-brand-navy bg-brand-navy text-surface-white"
                       : "border-slate-200 bg-surface-white text-brand-navy hover:bg-slate-50"
                   }`}
                 >
                   <Layers size={13} />
-                  <span>{item.lots.length} {item.lots.length === 1 ? "Lot" : "Lots"}</span>
+                  <span>
+                    {compactCount.format(item.lots.length)} {item.lots.length === 1 ? "Lot" : "Lots"} · {compactCount.format(locationCount)} {locationCount === 1 ? "Loc" : "Locs"}
+                  </span>
                   <ChevronDown
                     size={13}
                     className={`transition-transform duration-200 ${isLotsExpanded ? "rotate-180 text-surface-white" : "text-slate-400"}`}

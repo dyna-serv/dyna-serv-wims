@@ -79,6 +79,10 @@ export default function AcceptInvitePage() {
         }
 
         const { data, error: userError } = await supabase.auth.getUser();
+        if (!userError && !data.user) {
+          if (active) setError("Open the invitation link from your email to set up your account. If it has expired, ask your administrator to resend it.");
+          return;
+        }
         if (userError || !data.user) throw userError ?? new Error("No invitation session found.");
         if (!active) return;
 
@@ -99,10 +103,8 @@ export default function AcceptInvitePage() {
         if (name) setDisplayName(name);
         setAuthenticated(true);
         window.history.replaceState(null, "", "/accept-invite");
-      } catch (cause) {
-        if (active) setError(cause instanceof Error && cause.message !== "No invitation session found."
-          ? `Invitation link could not be opened: ${cause.message}. Ask your administrator to resend it.`
-          : "Open the invitation link from your email to set up your account. If it has expired, ask your administrator to resend it.");
+      } catch {
+        if (active) setError("The invitation link could not be opened. Open the link from your email again, or ask your administrator to resend it.");
       } finally {
         if (active) setLoadingInitial(false);
       }

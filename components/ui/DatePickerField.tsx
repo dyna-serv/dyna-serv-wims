@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "@/components/ui/icons";
 
 const MONTHS = [
@@ -64,6 +64,8 @@ export function DatePickerField({
   required = false,
   disabled = false,
   placeholder = "MM/DD/YYYY",
+  labelId,
+  fitViewport = false,
 }: {
   id: string;
   name: string;
@@ -72,14 +74,44 @@ export function DatePickerField({
   required?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  labelId?: string;
+  fitViewport?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [popupOffset, setPopupOffset] = useState({ x: 0, y: 0 });
   const selectedDate = parseIsoDate(value);
   const today = new Date();
   const [open, setOpen] = useState(false);
   const [viewMonth, setViewMonth] = useState<Date>(() =>
     selectedDate ? monthStart(selectedDate.year, selectedDate.month) : monthStart(today.getFullYear(), today.getMonth() + 1),
   );
+
+  useLayoutEffect(() => {
+    if (!open || !fitViewport) return;
+    function fitPopup() {
+      if (!rootRef.current || !popupRef.current) return;
+      const anchor = rootRef.current.getBoundingClientRect();
+      const popup = popupRef.current.getBoundingClientRect();
+      const left = Math.max(8, Math.min(anchor.left, window.innerWidth - popup.width - 8));
+      const topBelow = anchor.bottom + 4;
+      const topAbove = anchor.top - popup.height - 4;
+      const top = topBelow + popup.height <= window.innerHeight - 8
+        ? topBelow
+        : topAbove >= 8
+          ? topAbove
+          : Math.max(8, window.innerHeight - popup.height - 8);
+      const next = { x: left - anchor.left, y: top - topBelow };
+      setPopupOffset((current) => current.x === next.x && current.y === next.y ? current : next);
+    }
+    fitPopup();
+    window.addEventListener("resize", fitPopup);
+    window.addEventListener("scroll", fitPopup, true);
+    return () => {
+      window.removeEventListener("resize", fitPopup);
+      window.removeEventListener("scroll", fitPopup, true);
+    };
+  }, [open, fitViewport, viewMonth]);
 
   useEffect(() => {
     if (!open) return;
@@ -142,6 +174,7 @@ export function DatePickerField({
         type="button"
         disabled={disabled}
         aria-label={displayValue || "Select date"}
+        aria-labelledby={labelId}
         aria-haspopup="dialog"
         aria-expanded={open}
         data-required={required || undefined}
@@ -156,6 +189,13 @@ export function DatePickerField({
 
       {open && (
         <div
+          ref={popupRef}
+          style={fitViewport ? {
+            left: popupOffset.x,
+            transform: `translateY(${popupOffset.y}px)`,
+            maxHeight: "calc(100dvh - 16px)",
+            overflowY: "auto",
+          } : undefined}
           role="dialog"
           aria-label="Choose date"
           className="absolute left-0 top-full z-50 mt-1 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-surface-white p-3 shadow-elevation-4"

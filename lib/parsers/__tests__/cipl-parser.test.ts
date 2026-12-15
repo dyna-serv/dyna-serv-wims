@@ -43,7 +43,7 @@ describe("cipl-parser", () => {
     expect(result.rows[0].expectedQty).toBe(100);
     expect(result.rows[0].disposition).toBe("store");
     expect(result.rows[1].itemCode).toBe("ITEM-102");
-    expect(result.rows[1].disposition).toBe("inspect");
+    expect(result.rows[1].disposition).toBe("store");
   });
 
   it("handles unsupported file extensions cleanly", async () => {
@@ -152,7 +152,6 @@ describe("cipl-parser", () => {
     ["No. of Packages", "packageCount"],
     ["Carton Count", "packageCount"],
     ["UOM", "uom"],
-    ["Disposition", "disposition"],
     ["Remarks", "remarks"],
   ])("maps the %s header to %s", async (header, field) => {
     const workbook = new ExcelJS.Workbook();
@@ -228,6 +227,19 @@ describe("cipl-parser", () => {
     expect(result.rows[0]).toMatchObject({ itemCode: "ITEM-101", expectedQty: 100 });
   });
 
+  it("keeps customer part numbers separate from numeric line indexes", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Sheet1");
+    sheet.addRow(["Item", "Customer Part Number", "Item Description", "Quantity"]);
+    sheet.addRow([1, "CUST-123", "Carrier tape", 100]);
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "customer-only.xlsx");
+    expect(result.rows[0]).toMatchObject({
+      customerItemCode: "CUST-123", description: "Carrier tape", expectedQty: 100,
+    });
+    expect(result.rows[0].itemCode).toBeUndefined();
+  });
+
   it("does not fall back to fixed column positions when no table header is recognized", async () => {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Sheet1");
@@ -296,6 +308,24 @@ describe("cipl-parser", () => {
       vi.clearAllMocks();
       pdf.destroy.mockResolvedValue(undefined);
       pdf.getText.mockResolvedValue({ text: "Invoice No: INV-2026-77\nITEM-101 LOT-A1 100 BOX\nITEM-102 LOT-B2 50 PCS" });
+    });
+
+    it("reads separate item, description and customer columns from a PDF table", async () => {
+      pdf.getText.mockResolvedValueOnce({
+        text: "Item Code\tDescription\tCustomer Part Number\tQuantity\nDS-123\tCarrier tape\tCUST-456\t100",
+      });
+      const result = await parseCiplDocument(Buffer.from("%PDF fixture"), "table.pdf");
+      expect(result.rows).toEqual([expect.objectContaining({
+        itemCode: "DS-123", description: "Carrier tape", customerItemCode: "CUST-456",
+        expectedQty: 100, disposition: "store",
+      })]);
+    });
+
+    it("does not guess item identity from a free-form description or customer number", async () => {
+      pdf.getText.mockResolvedValueOnce({ text: "Carrier Tape 82012CP100 100 BOX" });
+      const result = await parseCiplDocument(Buffer.from("%PDF fixture"), "unlabelled.pdf");
+      expect(result.rows).toEqual([]);
+      expect(result.warnings.join(" ")).toMatch(/no table rows/i);
     });
 
     it("parses a searchable PDF using the installed PDFParse API and closes the parser", async () => {

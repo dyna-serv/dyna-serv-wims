@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DatePickerField } from "@/components/ui/DatePickerField";
 
@@ -19,6 +19,23 @@ function Harness({ initialValue = "" }: { initialValue?: string }) {
 }
 
 describe("DatePickerField", () => {
+  it("moves the popup above the field when the viewport has insufficient space below", () => {
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const popup = this.getAttribute("role") === "dialog";
+      const top = popup ? 0 : window.innerHeight - 50;
+      const height = popup ? 290 : 44;
+      return { x: 20, y: top, left: 20, top, right: 220, bottom: top + height,
+        width: 200, height, toJSON: () => ({}) };
+    });
+    try {
+      render(<DatePickerField id="date" name="date" value="" onChange={() => {}} fitViewport />);
+      fireEvent.click(screen.getByRole("button", { name: /select date/i }));
+      expect(screen.getByRole("dialog", { name: "Choose date" })).toHaveStyle({ transform: "translateY(-342px)" });
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
   it("allows direct month and year selection before choosing a day", async () => {
     const user = userEvent.setup();
     render(<Harness />);

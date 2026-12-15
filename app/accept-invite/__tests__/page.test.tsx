@@ -91,7 +91,8 @@ describe("invitation onboarding", () => {
     window.history.replaceState(null, "", "/accept-invite?token_hash=expired&type=invite");
     verifyOtp.mockResolvedValue({ error: new Error("Token has expired") });
     render(<AcceptInvitePage />);
-    expect(await screen.findByText(/Token has expired/)).toBeInTheDocument();
+    expect(await screen.findByText(/invitation link could not be opened/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Token has expired/)).not.toBeInTheDocument();
     expect(getUser).not.toHaveBeenCalled();
     expect(screen.getByTestId("accept-invite-submit")).toBeDisabled();
   });
