@@ -28,6 +28,7 @@ import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { pallets } from "@/lib/db/schema/pallets";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
@@ -89,6 +90,9 @@ export type PickUnitSelectionRow = {
   unitIndex: number;
   locationId: string;
   status: string;
+  handlingUnitCode: string | null;
+  handlingUnitType: "pallet" | "tote" | null;
+  locationLabel: string | null;
 };
 
 export type PickUnitCandidateRow = {
@@ -371,9 +375,14 @@ export async function getPickUnitSelections(
       unitIndex: inventoryUnits.unitIndex,
       locationId: inventoryUnits.locationId,
       status: inventoryUnits.status,
+      handlingUnitCode: pallets.palletId,
+      handlingUnitType: pallets.handlingUnitType,
+      locationLabel: locations.label,
     })
     .from(inventoryUnits)
     .innerJoin(pickListItems, eq(pickListItems.id, inventoryUnits.pickListItemId))
+    .leftJoin(pallets, eq(pallets.id, inventoryUnits.currentHandlingUnitRef))
+    .leftJoin(locations, eq(locations.id, inventoryUnits.locationId))
     .where(eq(pickListItems.pickListId, pickListId))
     .orderBy(asc(inventoryUnits.unitIndex))) as PickUnitSelectionRow[];
 }

@@ -3,6 +3,17 @@
 Status: Approved
 Updated: 2026-11-04 (DRA import implementation verification)
 
+## Approved pallet-based handling-unit amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). The attached request and both-party approval authorize this replacement contract; implementation stays unchecked until verified.
+
+- [x] Allocate reserved quantities and existing carton identities to exact source handling units within Stage 1 transaction. *(Real-Postgres pallet-origin workflow verified.)*
+- [x] Add full-pallet and partial-pick confirmation, conserved source remainder, and outbound manifest without premature stock decrement. *(Real-Postgres test verifies a 10-carton pick from a 20-carton pallet; stock remains on hand until dispatch.)*
+- [x] Verify outbound handling-unit QR against the pick-list manifest and finalize existing commitment/balance exactly once; preserve legacy carton scan. *(QR issue, mismatch rejection, pre-dispatch scan, exact-manifest recheck, atomic dispatch, and legacy scan pass real-Postgres integration.)*
+- [ ] Verify allocation races, mismatch/duplicate scans, cancellation/expiry, returns, RLS, and real-Postgres atomicity.
+- [x] Product Owner approval — User, 2026-12-15 (attached workflow request, “both parties approved”).
+- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
+
 ## Implementation gate
 
 No withdrawal route, allocation engine integration, reservation/commitment mutation, pick/dispatch scan flow, ledger query, or document-generation trigger may be implemented until:

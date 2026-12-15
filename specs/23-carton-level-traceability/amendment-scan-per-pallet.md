@@ -63,7 +63,7 @@ This matches common third-party logistics practice for general goods, where the 
 - **R-SP-10** Carton count entry at receiving SHALL be a blind count. The expected count SHALL NOT be displayed before the operator submits the entry. The system SHALL then show any difference from the expected count and from the lot group total.
 - **R-SP-11** Unwrapping at receiving SHALL re-verify the pallet count. The child pallet counts SHALL sum to the parent pallet's count (R-SP-3), and any difference SHALL create a discrepancy (R-SP-8).
 - **R-SP-13** Pallet scans and count entries SHALL be made per line, in the line loop of `07/amendment-receiving-line-loop.md`. A line SHALL be committed once, at placement confirmation, after every pallet on it is placed (that amendment's R-RL-5, R-RL-6).
-- **R-SP-12** A loose carton move SHALL follow the two-scan rule in `amendment-pallet-label-format.md` R-PL-9. Pallet-level scanning (R-SP-1, R-SP-5) does not apply to loose cartons.
+- **R-SP-12 (clarified 2026-12-15)** A storage move for cartons retains original pallet provenance and records source/destination location IDs; it does not require carton QR scans or new group IDs. An explicitly configured carton verification path remains available for its own workflow and is not triggered merely by a location split.
 
 ## 5. What this does not change
 

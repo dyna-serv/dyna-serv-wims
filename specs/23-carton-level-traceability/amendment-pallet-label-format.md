@@ -5,6 +5,8 @@ Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `23-carton-level-traceability`, `07-incoming-receiving`, `18-barcode-integration`, `05-ui-shell-and-navigation` (item code display), `01-core-data-model` (`inventory_units`, `items` display rules, no new item fields), `08-outgoing-withdrawal-and-two-stage-commitment`
 GS1: not used. The GS1 proposal (`amendment-gs1-logistics-units.md`) is withdrawn.
 
+> **2026-12-15 governing clarification:** A storage-location split preserves each carton’s original pallet reference and QR. It does not require a carton label, split-group identity, or two scans. Use location IDs for digital tracking; additional physical identification is an exception only when existing identification is unreliable.
+
 ## 1. Purpose
 
 Define one pallet label that works for every inventory model, is readable at the floor, and never carries business data in the machine payload.
@@ -59,8 +61,8 @@ Not allowed on the label: unit price, buy/sell price, billing values, or any dat
 - **R-PL-5** Cartons on a pallet keep their own Carton IDs in the database (`inventory_units`). A sealed pallet's cartons are identified by pallet ID and position until breakout (`23` amendment, sealed-unit rule).
 - **R-PL-6** The vendor's own pallet label (if any) is recorded as `external_reference` text on the pallet. It is read-only evidence and is never used as the system's Pallet ID.
 - **R-PL-7** Unwrapped cartons at receiving SHALL be grouped into child pallets, each with its own Pallet ID, by destination. A group of one or more cartons with one destination is one child pallet.
-- **R-PL-8** A loose carton that is not placed on a child pallet SHALL carry its own carton label (`amendment-label-printing-placement.md`, L4a) before it is moved. Its location is recorded against its Carton ID.
-- **R-PL-9** A carton move SHALL be two scans: the carton label, then the destination (a pallet ID, or a location label). Both scans SHALL be recorded with the move. A destination that does not match the carton's item and lot SHALL be rejected.
+- **R-PL-8 (superseded for storage splits)** A loose carton remains linked to its original pallet in digital records and is located by its current location ID. A separate physical label is optional and used only for a documented identification exception.
+- **R-PL-9 (superseded for storage splits)** Record carton location changes against the existing digital carton identity and source/destination location IDs. Do not require a carton QR scan or generate a new QR solely for a storage move. If an exception label is issued, scan it only when needed to resolve that exception; validate item and lot against the digital record.
 
 ## 6. No GS1
 

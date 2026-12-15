@@ -4,6 +4,10 @@ Status: Approved
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Depends on: specs/00-steering/ (product.md, tech.md, structure.md)
 
+## Approved pallet handling-unit amendment — 2026-12-15
+
+See [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). `inventory_units.pallet_ref` is immutable original receiving provenance. Current physical handling-unit identity is tracked separately; neither relationship may duplicate quantities in the authoritative `lot_location_balances`.
+
 ## 1. Overview
 The Core Data Model defines the foundational database entities, relationships, constraints, and audit ledgers for Hyperion 3PL / Dyna-Serv. It establishes a single unified schema supporting VMI, Trading, and Supplies inventory partitions out of one physical warehouse.
 

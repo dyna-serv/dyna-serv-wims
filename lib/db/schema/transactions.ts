@@ -18,6 +18,7 @@ import { items } from "./items";
 import { locations } from "./locations";
 import { wrrDocuments } from "./wrr";
 import { pickLists } from "./pick_lists";
+import { transferLines } from "./transfers";
 
 export const inventoryTransactions = pgTable("inventory_transactions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -33,6 +34,7 @@ export const inventoryTransactions = pgTable("inventory_transactions", {
   arReferenceNo: varchar("ar_reference_no", { length: 100 }), // Associated with outgoing Dispatch/Withdrawal
   wrrId: uuid("wrr_id").references(() => wrrDocuments.id),
   pickListId: uuid("pick_list_id").references(() => pickLists.id), // Added 2026-08-07: mirrors wrrId for outgoing/dispatch movements; set only for movement_type = 'pick', pointing to the dispatched pick_lists row
+  transferLineId: uuid("transfer_line_id").references(() => transferLines.id), // Transfer movement source line; preserves exact request-to-ledger traceability
   cycleCountSessionId: uuid("cycle_count_session_id"),
   performedByUserId: uuid("performed_by_user_id").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),

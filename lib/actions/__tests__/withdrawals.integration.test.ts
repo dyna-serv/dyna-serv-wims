@@ -8,6 +8,8 @@ import postgres, { type Sql } from "postgres";
 import type { AuthorizationContext, RequestAuthorizationResolver } from "@/lib/rbac/session";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { truncateForTests } from "@/lib/db/__tests__/helpers/real-postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { listPalletMonitoring } from "@/lib/db/queries/pallet-monitoring";
 
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "";
 const hasLiveDb = connectionString.length > 0;
@@ -37,11 +39,29 @@ const resolver: RequestAuthorizationResolver = {
 // to lock. With spq = 1 (the items default used here), cartons equal quantity.
 async function seedCartons(
   sql: Sql,
-  args: { lotId: string; locationId: string; wrrItemId: string; count: number; prefix: string },
+  args: {
+    lotId: string;
+    locationId: string;
+    wrrItemId: string;
+    count: number;
+    prefix: string;
+    pallet?: { id: string; palletId: string };
+  },
 ) {
-  await sql`INSERT INTO inventory_units (unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id, status)
-    SELECT gen_random_uuid(), ${args.prefix} || '-' || g, g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available'
+  if (args.pallet) {
+    await sql`INSERT INTO inventory_units (
+      unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id,
+      status, pallet_ref, pallet_position, current_handling_unit_ref
+    )
+    SELECT gen_random_uuid(), ${args.pallet.palletId} || '-' || lpad(g::text, 3, '0'),
+      g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available',
+      ${args.pallet.id}, g, ${args.pallet.id}
     FROM generate_series(1, ${args.count}) AS g`;
+  } else {
+    await sql`INSERT INTO inventory_units (unit_id, carton_id, unit_index, wrr_item_id, lot_id, location_id, status)
+      SELECT gen_random_uuid(), ${args.prefix} || '-' || g, g, ${args.wrrItemId}, ${args.lotId}, ${args.locationId}, 'available'
+      FROM generate_series(1, ${args.count}) AS g`;
+  }
 }
 
 describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres", () => {
@@ -178,6 +198,124 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     expect(txns[0]).toMatchObject({ qty: 10, movement_type: "pick", pick_list_id: committed.pickListId });
     const retry = await dispatchPickList(resolver, committed.pickListId, [line[0].id as string], await rlsDeps());
     expect(retry).toEqual({ ok: false, errors: ["already_dispatched"] });
+  });
+
+  it("dispatches pallet-confirmed cartons into one outbound tote without losing original pallet provenance or manifest details", async () => {
+    const { commitWithdrawal, completeExactPick, selectPickUnit, issueOutboundHandlingUnit, verifyOutboundHandlingUnit, dispatchPickList } = await import("../withdrawals");
+    // Replace the generic legacy cartons with a real source pallet fixture.
+    await sql`DELETE FROM inventory_units`;
+    const sourcePalletCode = "DSGC-PLT-OUTBOUND-IT-01";
+    const [sourcePallet] = await sql.begin(async (tx) => {
+      // Seed a consistent historical receiving pallet without exercising the
+      // receiving commit path; dispatch behavior below runs with triggers on.
+      await tx.unsafe("SET LOCAL session_replication_role = replica");
+      const [pallet] = await tx`
+        INSERT INTO pallets (pallet_id, item_id, lot_number, lot_id, carton_count, status, location_id)
+        VALUES (${sourcePalletCode}, ${itemId}, 'LOT-01', ${lotId}, 20, 'active', ${locationId})
+        RETURNING id`;
+      await tx`INSERT INTO pallet_contents (pallet_id, wrr_item_id, item_id, lot_id, carton_count, quantity, spq_snapshot)
+        SELECT ${pallet.id}, wrr_items.id, ${itemId}, ${lotId}, 20, 20, 1
+        FROM wrr_items WHERE wrr_items.wrr_id = (SELECT id FROM wrr_documents WHERE wrr_number = 'WRR-OUTBOUND-01')`;
+      return [pallet];
+    });
+    await seedCartons(sql, {
+      lotId,
+      locationId,
+      wrrItemId: (await sql`SELECT id FROM wrr_items WHERE wrr_id = (SELECT id FROM wrr_documents WHERE wrr_number = 'WRR-OUTBOUND-01')`)[0].id as string,
+      count: 20,
+      prefix: "unused-with-pallet",
+      pallet: { id: sourcePallet.id as string, palletId: sourcePalletCode },
+    });
+
+    const committed = await commitWithdrawal(resolver, {
+      partyId,
+      flowType: "trading",
+      lines: [{ itemId, lotId: "client-cannot-select", locationId: "client-cannot-select", qty: 10, itemCodeIsProvisional: false }],
+    }, await rlsDeps());
+    expect(committed.ok).toBe(true);
+    if (!committed.ok) return;
+    const [line] = await sql`SELECT id FROM pick_list_items WHERE pick_list_id = ${committed.pickListId}`;
+    expect(await completeExactPick(resolver, committed.pickListId, await rlsDeps())).toEqual({ ok: true });
+    expect(await selectPickUnit(resolver, committed.pickListId, sourcePalletCode, await rlsDeps())).toMatchObject({
+      ok: true,
+      selectedCount: 10,
+      requiredCount: 10,
+    });
+    expect((await sql`SELECT qty_remaining, qty_committed FROM lot_location_balances WHERE lot_id = ${lotId}`)[0])
+      .toMatchObject({ qty_remaining: 20, qty_committed: 10 });
+
+    const issued = await issueOutboundHandlingUnit(resolver, committed.pickListId, await rlsDeps());
+    expect(issued).toMatchObject({ ok: true });
+    if (!issued.ok) return;
+    expect(issued.code).toMatch(/^DSGC-HU-/);
+    expect(await issueOutboundHandlingUnit(resolver, committed.pickListId, await rlsDeps()))
+      .toMatchObject({ ok: true, code: issued.code, alreadyIssued: true });
+    expect(await verifyOutboundHandlingUnit(resolver, committed.pickListId, "DSGC-HU-WRONG", await rlsDeps()))
+      .toEqual({ ok: false, errors: ["wrong_handling_unit_qr"] });
+    expect(await dispatchPickList(resolver, committed.pickListId, [line.id as string], await rlsDeps()))
+      .toEqual({ ok: false, errors: ["outbound_handling_unit_not_verified"] });
+    const unverifiedDispatch = await dispatchPickList(
+      resolver,
+      committed.pickListId,
+      [line.id as string],
+      await rlsDeps(),
+      undefined,
+      issued.code,
+    );
+    expect(unverifiedDispatch).toEqual({ ok: false, errors: ["outbound_handling_unit_not_verified"] });
+    expect((await sql`SELECT qty_remaining, qty_committed FROM lot_location_balances WHERE lot_id = ${lotId}`)[0])
+      .toMatchObject({ qty_remaining: 20, qty_committed: 10 });
+    const verified = await verifyOutboundHandlingUnit(resolver, committed.pickListId, issued.code, await rlsDeps());
+    expect(verified).toMatchObject({ ok: true, code: issued.code });
+    expect(await verifyOutboundHandlingUnit(resolver, committed.pickListId, issued.code, await rlsDeps()))
+      .toMatchObject({ ok: true, code: issued.code, alreadyIssued: true });
+
+    const dispatched = await dispatchPickList(
+      resolver,
+      committed.pickListId,
+      [line.id as string],
+      await rlsDeps(),
+      undefined,
+      issued.code,
+    );
+    expect(dispatched.ok).toBe(true);
+    if (!dispatched.ok) return;
+    const outboundCode = dispatched.outboundHandlingUnitCode;
+    expect(outboundCode).toMatch(/^DSGC-HU-/);
+    if (!outboundCode) return;
+
+    const [sourceRemainder] = await sql`SELECT count(*)::int AS count FROM inventory_units
+      WHERE pallet_ref = ${sourcePallet.id} AND current_handling_unit_ref = ${sourcePallet.id} AND status = 'available'`;
+    const [outboundCartons] = await sql`SELECT count(*)::int AS count,
+      bool_and(pallet_ref = ${sourcePallet.id}) AS original_pallet_preserved,
+      bool_and(status = 'dispatched') AS all_dispatched
+      FROM inventory_units WHERE current_handling_unit_ref = (SELECT id FROM pallets WHERE pallet_id = ${outboundCode})`;
+    expect(sourceRemainder.count).toBe(10);
+    expect(outboundCartons).toMatchObject({ count: 10, original_pallet_preserved: true, all_dispatched: true });
+
+    const [tote] = await sql`SELECT id, handling_unit_type, status FROM pallets WHERE pallet_id = ${outboundCode}`;
+    expect(tote).toMatchObject({ handling_unit_type: "tote", status: "consumed" });
+    const toteDetails = await listPalletMonitoring(drizzle(sql), { search: outboundCode });
+    expect(toteDetails.rows).toHaveLength(1);
+    expect(toteDetails.rows[0]).toMatchObject({
+      palletId: outboundCode,
+      handlingUnitType: "tote",
+      contents: [{ itemId, itemCode: "ITEM-01", lotId, lotNumber: "LOT-01", cartons: 10 }],
+    });
+    const [event] = await sql`SELECT event_data FROM pallet_events WHERE pallet_id = ${tote.id} AND event_type = 'outbound_created'`;
+    expect(event.event_data).toMatchObject({
+      pickListId: committed.pickListId,
+      sourcePallets: [{ id: sourcePallet.id, palletId: sourcePalletCode }],
+      manifest: [{ itemCode: "ITEM-01", lotNumber: "LOT-01", cartons: 10 }],
+    });
+    expect((await sql`SELECT count(*)::int AS count FROM pallet_events
+      WHERE pallet_id = ${tote.id} AND event_type = 'outbound_verified'`)[0].count).toBe(1);
+    expect((await sql`SELECT qty_remaining, qty_committed FROM lot_location_balances WHERE lot_id = ${lotId}`)[0])
+      .toMatchObject({ qty_remaining: 10, qty_committed: 0 });
+    expect((await sql`SELECT count(*)::int AS count FROM inventory_units`)[0].count).toBe(20);
+    const txns = await sql`SELECT qty, movement_type, pick_list_id FROM inventory_transactions WHERE pick_list_id = ${committed.pickListId}`;
+    expect(txns).toHaveLength(1);
+    expect(txns[0]).toMatchObject({ qty: 10, movement_type: "pick", pick_list_id: committed.pickListId });
   });
 
   it("RLS rejects status-only transfer completion", async () => {

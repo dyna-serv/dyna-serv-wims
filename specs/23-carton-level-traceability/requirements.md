@@ -3,6 +3,10 @@
 Status: Approved
 Approved: 2026-08-28
 
+## Approved pallet-based end-to-end handling-unit amendment — 2026-12-15
+
+See [`amendment-pallet-based-end-to-end-workflow.md`](amendment-pallet-based-end-to-end-workflow.md). Retain digital carton identities and immutable original pallet provenance while tracking a separate current handling unit. Default physical verification uses one QR per pallet or outbound handling unit and a manifest with confirmed quantities; individual carton scans remain for legacy/explicit cases. Transfers, splitting, picking, staging, and dispatch conserve quantities and use existing balances, commitments, transactions, and audit history.
+
 ## Purpose
 
 Every physical carton must have one globally unique, never-reused Carton ID.
@@ -89,7 +93,7 @@ history contract in their owning approved specs. They are not duplicated here.
 
 The [Mixed Pallet Contents and Pallet-Level Receipt Commit amendment](amendment-mixed-pallet-contents.md) records the proposed replacement for single-item/one-lot pallets and line-wide receiving commits. Existing approved requirements remain the baseline until the amendment's second sign-off and dependent tasks are reconciled.
 
-## Reconciled amendments — pallet-first identity and scanning (2026-12-10)
+## Reconciled amendments — pallet-first identity and scanning (2026-12-10; clarified 2026-12-15)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
@@ -97,15 +101,15 @@ Sources: `amendment-pallet-label-format.md`, `amendment-scan-per-pallet.md`, `am
 
 ### Supersessions
 
-- **R1 (unique Carton ID per physical carton):** identity still exists for every carton in the database, derived from Pallet ID and position. A physical carton label is applied only at breakout, sampling, a loose move, or for `carton` scan-mode items.
+- **R1 (unique Carton ID per physical carton):** identity still exists for every carton in the database, derived from Pallet ID and position. The original Pallet ID/QR reference stays on each carton after any storage split. Physical carton labels are optional identification exceptions, never required just because the carton is stored separately.
 - **R9 (labels):** payload remains the ID only. Label content comes from the database at print time.
-- **R11, R12, R14:** unchanged in effect. Reservation still names exact carton rows; dispatch still takes one scan per line.
+- **R11:** unchanged: reservation names exact digital carton rows. **R12, R14:** superseded for pallet-based stock by the 2026-12-15 approved pallet workflow. Dispatch confirms the source pallet/tote or existing location identifier and exact reserved quantity; it does not require a representative carton QR.
 
 ### New requirements (R-PL, R-SP, R-LP, R-PP, R-IN)
 
 - **Pallet identity:** every pallet has a unique, never-reused internal ID; one item and one lot per pallet; splits create child pallets; combines only for identical item and lot (R-PL-1 to R-PL-9).
 - **Scan unit:** items default to `pallet` scan mode; items flagged `carton` keep per-carton scans (R-SP-1 to R-SP-3, R-SP-9).
 - **Counts:** blind count at receiving; unwrap re-verifies counts (R-SP-10, R-SP-11).
-- **Label printing:** labels print at the event only; reprints keep the ID and are logged; print failure does not roll back the event (R-LP-1 to R-LP-9).
+- **Label printing:** labels print at the event only when an approved physical identifier is needed; reprints keep the ID and are logged; print failure does not roll back the event (R-LP-1 to R-LP-9).
 - **Positions:** one active pallet per storage position, enforced by the database (R-PP-1 to R-PP-10).
 - **Inspection:** one case per lot group; sampling takes one carton out without moving the pallet; whole-pallet hold only for pallet-wide problems (R-IN-1 to R-IN-9).

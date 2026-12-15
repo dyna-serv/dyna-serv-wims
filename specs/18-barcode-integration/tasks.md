@@ -2,6 +2,16 @@
 
 Status: Approved
 
+## Approved pallet handling-unit QR amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md).
+
+- [ ] Resolve pallet/outbound handling-unit QR to its current server manifest at receive, move, pick, and dispatch.
+- [ ] Preserve individual carton QR compatibility and distinguish system identity from physical scan evidence.
+- [ ] Verify wrong-context, stale, duplicate, and unauthorized scans.
+- [x] Product Owner approval — User, 2026-12-15 (attached workflow request, “both parties approved”).
+- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
+
 Updated: 2026-08-20
 
 Sign-off:
@@ -49,6 +59,6 @@ Sign-off:
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - [ ] Phase 4: pallet label rendering (QR and Code 128, same ID), with item code per inventory model.
-- [ ] Phase 4: carton label rendering for breakout, sampling, loose cartons, and `carton` scan-mode items.
+- [ ] Phase 4: preserve optional carton-label support for explicit verification cases; do not require carton labels/scans for storage splits or ordinary pallet-based handling.
 - [ ] Phase 4: reprint with watermark and audit log; same ID on reprint.
 - [ ] Retire §2.2 unit-label generation for `pallet` scan-mode items (verify no regression for `carton` mode).

@@ -50,6 +50,11 @@ describe("resolveInventoryTab (app/(authenticated)/inventory/_lib/resolveInvento
     expect(resolveInventoryTab("pick-lists")).toBe("pick-lists");
   });
 
+  it("resolves Pallet Monitoring and its short legacy alias", () => {
+    expect(resolveInventoryTab("pallet-monitoring")).toBe("pallet-monitoring");
+    expect(resolveInventoryTab("pallets")).toBe("pallet-monitoring");
+  });
+
   it("resolves 'stock-count' to the Stock Count tab", () => {
     expect(resolveInventoryTab("stock-count")).toBe("stock-count");
   });

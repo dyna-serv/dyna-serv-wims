@@ -122,6 +122,7 @@ import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { locations } from "@/lib/db/schema/locations";
+import { pallets } from "@/lib/db/schema/pallets";
 
 // ---------------------------------------------------------------------------
 // Resolver mock helpers
@@ -250,6 +251,7 @@ function makeWithdrawalDb(
   pickListRows: AnyRecord[] = [],
   selectRows: unknown[][] = [],
   cartonQueue: AnyRecord[][] = [],
+  sourceLocationRows: AnyRecord[] = [],
 ) {
   // Each inventory_units select (one per commit line) consumes the next entry in
   // cartonQueue. The following carton update returns those same rows, as the
@@ -279,7 +281,7 @@ function makeWithdrawalDb(
     _forCalls: forCalls,
     execute: vi.fn().mockResolvedValue([]),
 
-    select: vi.fn().mockImplementation(() => {
+    select: vi.fn().mockImplementation((selection?: Record<string, unknown>) => {
       const chain = makeSelectChain([], forCalls);
       chain.from.mockImplementation((table: Record<PropertyKey, unknown>) => {
         const tableName = table[Symbol.for("drizzle:Name")];
@@ -308,6 +310,9 @@ function makeWithdrawalDb(
           return makeSelectChain([], forCalls);
         }
         if (tableName === "locations") {
+          if (selection && Object.keys(selection).length === 1 && "id" in selection) {
+            return makeSelectChain(sourceLocationRows, forCalls);
+          }
           return makeSelectChain([{ isActive: true, locationType: "storage" }], forCalls);
         }
         if (cartonMode && tableName === "inventory_units") {
@@ -1148,6 +1153,37 @@ describe("markPickListPicked — physical pick completion", () => {
 describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
   const sharedItemQr = "ITEM-1";
 
+  it("selects only the reserved cartons carried by one mixed source pallet QR", async () => {
+    const db = makeWithdrawalDb([], [
+      [
+        { id: "line-a", itemCode: "ITEM-A", itemBarcode: "ITEM-A", lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a", numberOfBoxes: 2, pickListStatus: "picked" },
+        { id: "line-b", itemCode: "ITEM-B", itemBarcode: "ITEM-B", lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-a", numberOfBoxes: 1, pickListStatus: "picked" },
+      ],
+      [{ id: "pallet-row", status: "active" }],
+      [
+        { id: "unit-a1", cartonId: "CTN-A1", locationId: "loc-a", pickListItemId: "line-a" },
+        { id: "unit-a2", cartonId: "CTN-A2", locationId: "loc-a", pickListItemId: "line-a" },
+        { id: "unit-b1", cartonId: "CTN-B1", locationId: "loc-a", pickListItemId: "line-b" },
+      ],
+      [],
+      [],
+    ]);
+
+    const result = await selectPickUnit(
+      warehouseStaffResolver(),
+      "pick-list-1",
+      "DSGC-PLT-20261215-000001",
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: true, selectedCount: 3, requiredCount: 3 });
+    expect(db._updated).toContainEqual({ status: "selected", updatedAt: expect.any(Date) });
+    expect(db._inserted).toContainEqual(expect.arrayContaining([
+      expect.objectContaining({ cartonId: "CTN-A1", previousStatus: "reserved", newStatus: "selected" }),
+      expect.objectContaining({ cartonId: "CTN-B1", previousStatus: "reserved", newStatus: "selected" }),
+    ]));
+  });
+
   it("rejects a QR that does not match any Pick List item or lot", async () => {
     const db = makeWithdrawalDb([], [
       [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
@@ -1168,7 +1204,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
     const db = makeWithdrawalDb([], [
       [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [{ id: "already-selected" }],
-      [{ id: "unit-row-1", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null }],
+      [{ id: "unit-row-1", cartonId: "CTN-1", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 1 }],
     ]);
 
     const result = await selectPickUnit(
@@ -1192,7 +1228,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
         { id: "line-2", itemCode: "ITEM-2", itemBarcode: "ITEM-2", lotId: "lot-2", lotNumber: "LOT-2", locationId: "loc-b", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" },
       ],
       [],
-      [{ id: "unit-row-2", lotId: "lot-2", locationId: "loc-b", status: "available", pickListItemId: null }],
+      [{ id: "unit-row-2", cartonId: "CTN-2", lotId: "lot-2", locationId: "loc-b", status: "reserved", pickListItemId: "line-2", unitIndex: 2 }],
     ]);
 
     const result = await selectPickUnit(
@@ -1209,7 +1245,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
     }));
   });
 
-  it("counts a committed shared-QR box when a legacy lot is missing its internal unit row", async () => {
+  it("rejects a committed line if its reserved carton identities are missing", async () => {
     const db = makeWithdrawalDb([], [
       [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [{ id: "already-selected" }],
@@ -1224,10 +1260,10 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
       mockRlsDeps(db).deps,
     );
 
-    expect(result).toEqual({ ok: true, selectedCount: 2, requiredCount: 2 });
+    expect(result).toEqual({ ok: false, errors: ["carton_traceability_conflict"] });
   });
 
-  it("creates selectable box identities for an aggregate lot without WRR provenance", async () => {
+  it("does not invent carton identities during dispatch when reserved rows are missing", async () => {
     const db = makeWithdrawalDb([], [
       [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [],
@@ -1242,16 +1278,8 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
       mockRlsDeps(db).deps,
     );
 
-    expect(result).toEqual({ ok: true, selectedCount: 2, requiredCount: 2 });
-    expect(db._inserted).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        migrationBatchId: "migration-1",
-        lotId: "lot-1",
-        locationId: "loc-a",
-        status: "selected",
-        pickListItemId: "line-1",
-      }),
-    ]));
+    expect(result).toEqual({ ok: false, errors: ["carton_traceability_conflict"] });
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
   it("verifies all remaining boxes for a wrapped pallet line in a single scan", async () => {
@@ -1259,11 +1287,11 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
       [{ id: "line-1", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 5, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
       [], // no selections yet
       [
-        { id: "unit-1", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-2", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-3", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-4", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
-        { id: "unit-5", lotId: "lot-1", locationId: "loc-a", status: "available", pickListItemId: null },
+        { id: "unit-1", cartonId: "CTN-1", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 1 },
+        { id: "unit-2", cartonId: "CTN-2", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 2 },
+        { id: "unit-3", cartonId: "CTN-3", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 3 },
+        { id: "unit-4", cartonId: "CTN-4", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 4 },
+        { id: "unit-5", cartonId: "CTN-5", lotId: "lot-1", locationId: "loc-a", status: "reserved", pickListItemId: "line-1", unitIndex: 5 },
       ],
     ]);
 
@@ -1276,6 +1304,31 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
 
     expect(result).toEqual({ ok: true, selectedCount: 5, requiredCount: 5 });
     expect(db.update).toHaveBeenCalled();
+  });
+
+  it("confirms reserved cartons at a split storage location without a carton QR", async () => {
+    const db = makeWithdrawalDb([], [
+      [{ id: "line-a", itemCode: "ITEM-1", itemBarcode: "ITEM-1", lotId: "lot-1", lotNumber: "LOT-1", locationId: "loc-a", numberOfBoxes: 2, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false, pickListStatus: "picked" }],
+      [
+        { id: "unit-a1", cartonId: "CTN-A1", locationId: "loc-a", pickListItemId: "line-a", unitIndex: 1 },
+        { id: "unit-a2", cartonId: "CTN-A2", locationId: "loc-a", pickListItemId: "line-a", unitIndex: 2 },
+      ],
+      [],
+    ], [], [{ id: "loc-a" }]);
+
+    const result = await selectPickUnit(
+      pickerResolver(),
+      "pick-list-1",
+      "A1-01",
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: true, selectedCount: 2, requiredCount: 2 });
+    expect(db._updated).toContainEqual(expect.objectContaining({ status: "selected" }));
+    expect(db._inserted).toContainEqual(expect.arrayContaining([
+      expect.objectContaining({ cartonId: "CTN-A1", previousStatus: "reserved", newStatus: "selected" }),
+      expect.objectContaining({ cartonId: "CTN-A2", previousStatus: "reserved", newStatus: "selected" }),
+    ]));
   });
 });
 
@@ -1889,14 +1942,17 @@ function makeCapturingUpdate(opts: {
         };
       }
       const rowCount = opts.rowCountForCall?.(table, n);
+      const whereResult = Promise.resolve(rowCount === undefined ? undefined : Object.assign([], { count: rowCount }));
+      Object.assign(whereResult, {
+        returning: vi.fn().mockResolvedValue([{ id: `updated-${table}-${n}` }]),
+      });
+      const where = vi.fn().mockReturnValue(whereResult);
       if (rowCount !== undefined) {
         return {
-          where: vi
-            .fn()
-            .mockResolvedValue(Object.assign([], { count: rowCount })),
+          where,
         };
       }
-      return { where: vi.fn().mockResolvedValue(undefined) };
+      return { where };
     }),
   }));
   return { fn, calls };
@@ -1911,7 +1967,9 @@ const lineA = {
   id: "pli-uuid-1",
   pickListId: dispatchPickListRow.id,
   itemId: "item-uuid-1",
+  itemCode: "ITEM-A",
   lotId: "lot-uuid-1",
+  lotNumber: "LOT-A",
   locationId: "loc-uuid-1",
   qty: 10,
   numberOfBoxes: 1,
@@ -1925,7 +1983,9 @@ const lineB = {
   id: "pli-uuid-2",
   pickListId: dispatchPickListRow.id,
   itemId: "item-uuid-2",
+  itemCode: "ITEM-B",
   lotId: "lot-uuid-2",
+  lotNumber: "LOT-B",
   locationId: "loc-uuid-2",
   qty: 4,
   numberOfBoxes: 1,
@@ -1989,6 +2049,7 @@ function makeFullDispatchDb(
       callNumberForTable: number,
     ) => number | undefined;
   } = {},
+  includeOutboundHandlingUnit = false,
 ) {
   const queues = new Map<TableRef, unknown[][]>();
   queues.set(pickLists, [[dispatchPickListRow]]);
@@ -1998,9 +2059,18 @@ function makeFullDispatchDb(
   // per line, matching each line's numberOfBoxes: 1.
   queues.set(inventoryUnits, [
     [
-      { pickListItemId: "pli-uuid-1" },
-      { pickListItemId: "pli-uuid-2" },
+      { id: "carton-1", cartonId: "CARTON-1", locationId: "loc-uuid-1", pickListItemId: "pli-uuid-1" },
+      { id: "carton-2", cartonId: "CARTON-2", locationId: "loc-uuid-2", pickListItemId: "pli-uuid-2" },
     ],
+    [
+      { id: "carton-1", palletRef: "original-pallet-1", pickListItemId: "pli-uuid-1" },
+      { id: "carton-2", palletRef: "original-pallet-2", pickListItemId: "pli-uuid-2" },
+    ],
+    includeOutboundHandlingUnit ? [
+      { currentHandlingUnitRef: "inserted-1" },
+      { currentHandlingUnitRef: "inserted-1" },
+    ] : [],
+    [],
   ]);
   // Consumed once per line, in pick_list_items order (lineA then lineB).
   queues.set(lotLocationBalances, [[balanceA], [balanceB]]);
@@ -2011,18 +2081,36 @@ function makeFullDispatchDb(
   const select = makeQueuedSelect(queues, forCalls);
   const insertCap = makeCapturingInsert();
   const updateCap = makeCapturingUpdate(updateOpts);
+  const execute = vi.fn().mockResolvedValue([{ handling_unit_id: "DSGC-HU-20261215-000001" }]);
 
   return {
     select,
     insert: insertCap.fn,
     update: updateCap.fn,
+    execute,
     _insertCalls: insertCap.calls,
     _updateCalls: updateCap.calls,
+    _execute: execute,
     _forCalls: forCalls,
   };
 }
 
 describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.md §7)", () => {
+  it("keeps source-pallet dispatch on its original handling unit when no outbound tote QR is requested", async () => {
+    const db = makeFullDispatchDb();
+
+    const result = await dispatchPickList(
+      supervisorResolver(),
+      dispatchPickListRow.id,
+      ["pli-uuid-1", "pli-uuid-2"],
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(db._insertCalls.some((call) => call.table === pallets && call.values.handlingUnitType === "tote")).toBe(false);
+    expect(db._updateCalls.filter((call) => call.table === inventoryUnits).every((call) => call.values.status === "dispatched")).toBe(true);
+  });
+
   it(
     "(AC: one inventory_transactions row per pick_list_items line, with real per-line " +
       "lotId/itemId/qty/fromLocationId/pick_list_id, never a single aggregate row and " +

@@ -42,18 +42,15 @@
 // The actual dispatch command (dispatchPickList) is wired. On success the
 // user is returned to /outgoing so the next pick can begin immediately.
 //
-// Physical evidence is recorded here, at dispatch. The pick screen only stages
-// committed boxes and never prompts for a barcode/QR scan.
-// The offline-aware child renders the barcode input and replaces the legacy
-// CameraScanBridge while preserving the same selectPickUnit server action
-// (the child input remains name="barcode").
-// The child accepts a matching carton/item/lot QR and verifies its full
-// committed location line automatically.
+// Physical evidence is recorded here through the offline-aware scan input.
+// Pallet and tote QRs select all exact reserved carton rows assigned to that
+// handling unit; legacy item/lot/carton scans remain supported.
 
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
+import QRCode from "react-qr-code";
 import {
   ArrowLeft,
   AlertTriangle,
@@ -66,7 +63,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { getPickList, getPickListItems, getPickUnitSelections } from "@/lib/db/queries/withdrawals";
-import { dispatchPickList, selectPickUnit, reportLocationShortage, releaseExpiryBlockedPickList } from "@/lib/actions/withdrawals";
+import { dispatchPickList, selectPickUnit, reportLocationShortage, releaseExpiryBlockedPickList, issueOutboundHandlingUnit, verifyOutboundHandlingUnit } from "@/lib/actions/withdrawals";
 import { evaluateExpiry, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
 import { OfflineDispatchScanForm } from "./_components/OfflineDispatchScanForm";
@@ -83,6 +80,8 @@ interface PageProps {
     reason?: string;
     barcode?: string;
     shortageReported?: string;
+    outbound?: string;
+    outboundVerified?: string;
   }>;
 }
 
@@ -91,7 +90,7 @@ export default async function DispatchConfirmationPage({
   searchParams,
 }: PageProps) {
   const { pickListId } = await params;
-  const { result, reason: reasonParam, barcode: barcodeParam } = await searchParams;
+  const { result, reason: reasonParam, barcode: barcodeParam, outbound: outboundCode, outboundVerified } = await searchParams;
 
   const resolver = await createPageResolver();
 
@@ -135,7 +134,27 @@ export default async function DispatchConfirmationPage({
   ]);
   const selectionCountByLine = new Map<string, number>();
   for (const selection of selections) {
-    if (selection.pickListItemId) selectionCountByLine.set(selection.pickListItemId, (selectionCountByLine.get(selection.pickListItemId) ?? 0) + 1);
+    if (selection.status === "selected" && selection.pickListItemId) {
+      selectionCountByLine.set(selection.pickListItemId, (selectionCountByLine.get(selection.pickListItemId) ?? 0) + 1);
+    }
+  }
+  const handlingUnitScanProgress = new Map<string, { code: string; type: string; cartons: number; selected: number; location: string; lines: Set<string> }>();
+  for (const unit of selections) {
+    if (!unit.pickListItemId || !["reserved", "selected"].includes(unit.status)) continue;
+    const code = unit.handlingUnitCode ?? unit.locationLabel ?? "Unlabeled location";
+    const key = unit.handlingUnitCode ? `hu:${unit.handlingUnitCode}` : `location:${unit.locationId}`;
+    const group = handlingUnitScanProgress.get(key) ?? {
+      code,
+      type: unit.handlingUnitCode ? (unit.handlingUnitType ?? "pallet") : "Storage location · no separate QR",
+      cartons: 0,
+      selected: 0,
+      location: unit.locationLabel ?? "Unlabeled location",
+      lines: new Set<string>(),
+    };
+    group.cartons += 1;
+    if (unit.status === "selected") group.selected += 1;
+    group.lines.add(unit.pickListItemId);
+    handlingUnitScanProgress.set(key, group);
   }
 
   const partyRows = (await db
@@ -154,7 +173,7 @@ export default async function DispatchConfirmationPage({
 
   const totalLines = items.length;
   const totalRequiredBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
-  const selectedBoxCount = selections.length;
+  const selectedBoxCount = selections.filter((selection) => selection.status === "selected").length;
   const scanReady = pickList.status === "picked";
   const activeItem = scanReady
     ? items.find((item) => (selectionCountByLine.get(item.id) ?? 0) < item.numberOfBoxes)
@@ -196,6 +215,22 @@ export default async function DispatchConfirmationPage({
     redirect(`/pick-lists/${pickListId}/dispatch?shortageReported=true`);
   }
 
+  async function handleIssueOutboundHandlingUnit(): Promise<void> {
+    "use server";
+    const issued = await issueOutboundHandlingUnit(await createPageResolver(), pickListId);
+    if (!issued.ok) redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=${encodeURIComponent(issued.errors[0] ?? "handling_unit_unavailable")}`);
+    redirect(`/pick-lists/${pickListId}/dispatch?outbound=${encodeURIComponent(issued.code)}`);
+  }
+
+  async function handleVerifyOutboundHandlingUnit(formData: FormData): Promise<void> {
+    "use server";
+    const code = String(formData.get("outboundHandlingUnitCode") ?? "").trim();
+    const scannedCode = String(formData.get("outboundQrScan") ?? "").trim();
+    const verified = await verifyOutboundHandlingUnit(await createPageResolver(), pickListId, scannedCode);
+    if (!verified.ok) redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=${encodeURIComponent(verified.errors[0] ?? "handling_unit_manifest_mismatch")}&outbound=${encodeURIComponent(code)}`);
+    redirect(`/pick-lists/${pickListId}/dispatch?outbound=${encodeURIComponent(verified.code)}&outboundVerified=yes`);
+  }
+
   // Inline server action — executes Stage 2 dispatch.
   // design.md §7: atomically decrements qty_remaining, releases qty_committed,
   // transitions commitment → executed, inserts immutable pick transaction,
@@ -211,10 +246,15 @@ export default async function DispatchConfirmationPage({
       items.map((item) => item.id),
       undefined,
       { acknowledged: formData.get("expiryAcknowledged") === "yes", reason: String(formData.get("expiryReason") ?? ""), reviewKey: String(formData.get("expiryReviewKey") ?? "") },
+      String(formData.get("outboundHandlingUnitCode") ?? "").trim() || undefined,
     );
     // A duplicate submit means the first request already completed. Treat it
     // as success for navigation so the operator is never left on a stale
     // dispatch error screen after the stock has moved.
+    if (dispatchResult.ok && dispatchResult.outboundHandlingUnitCode) {
+      revalidatePath("/inventory");
+      redirect(`/inventory/pallets/${encodeURIComponent(dispatchResult.outboundHandlingUnitCode)}`);
+    }
     if (dispatchResult.ok || dispatchResult.errors[0] === "already_dispatched") {
       // Return to outgoing queue — dispatch is complete.
       revalidatePath("/outgoing");
@@ -365,6 +405,22 @@ export default async function DispatchConfirmationPage({
                               ? "This record changed in another session. Refresh to see the current state."
                               : errorReason === "wrong_item_or_lot_qr"
                         ? "This QR does not match an unfinished item or lot on this Pick List."
+                        : errorReason === "wrong_handling_unit_qr"
+                          ? "This QR does not identify an active pallet or tote. Scan the source handling unit assigned to this Pick List."
+                        : errorReason === "wrong_pick_list_handling_unit"
+                          ? "This outbound tote was issued for a different Pick List. Scan the tote QR shown here."
+                        : errorReason === "outbound_handling_unit_not_verified"
+                          ? "Scan the outbound tote QR shown here before confirming dispatch. No stock was dispatched."
+                        : errorReason === "handling_unit_manifest_mismatch"
+                          ? "The tote contents no longer match this Pick List. No stock was dispatched. Refresh and ask a supervisor to review it."
+                        : errorReason === "handling_unit_unavailable"
+                          ? "The outbound tote QR could not be issued. No stock was dispatched. Try again or ask a supervisor for help."
+                          : errorReason === "handling_unit_has_no_open_allocation"
+                            ? "This handling unit has no remaining cartons reserved for this Pick List. Check the source allocations and scan again."
+                        : errorReason === "handling_unit_allocation_conflict" || errorReason === "location_allocation_conflict"
+                          ? "The source allocation changed while scanning. Refresh the Pick List before continuing."
+                              : errorReason === "carton_traceability_conflict"
+                                ? "The reserved carton records no longer match this Pick List. No stock was moved. Refresh and ask a supervisor to review the allocation."
                           : errorReason === "network_restricted"
                           ? "Dispatch is restricted to the configured warehouse network. Connect to approved warehouse Wi-Fi and try again; no stock was moved."
                           : errorReason === "line_complete"
@@ -404,6 +460,20 @@ export default async function DispatchConfirmationPage({
             </div>
           </div>
 
+          {handlingUnitScanProgress.size > 0 && !alreadyDispatched && (
+            <section className="mt-4 rounded-xl border border-outline-variant/30 bg-surface-light-grey/50 p-4" aria-labelledby="handling-unit-scan-list">
+              <h2 id="handling-unit-scan-list" className="font-label text-label font-bold text-on-surface">Assigned sources to confirm</h2>
+              <ul className="mt-2 divide-y divide-outline-variant/30">
+                {[...handlingUnitScanProgress.values()].map((unit) => (
+                  <li key={unit.code} className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0">
+                    <div><p className="font-mono font-semibold text-brand-navy">{unit.code}</p><p className="mt-1 font-body text-body-md text-text-grey">{unit.type} · {unit.location} · {unit.lines.size} item/lot lines</p></div>
+                    <p className="font-mono text-body-md font-semibold text-on-surface">{unit.selected}/{unit.cartons} reserved cartons confirmed</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {/* Items list — one per card, scan status indicator per item.
               ui-ux-design-plan.md §9: floor tables are a fail case — card list. */}
           <div className="mt-4">
@@ -427,7 +497,7 @@ export default async function DispatchConfirmationPage({
 
         {!alreadyDispatched && scanReady && activeItem && (
           <section className="mb-3 rounded-2xl border border-brand-blue/30 bg-brand-blue/5 p-4">
-            <div className="flex items-start gap-3"><ScanLine size={24} className="mt-0.5 shrink-0 text-brand-navy" aria-hidden="true" /><div><h2 className="font-heading text-headline-sm font-bold text-on-surface">Scan QR for dispatch</h2><p className="mt-1 font-body text-body-md text-text-grey">Scan one carton, item, or lot QR on this Pick List. The matching unfinished location line is verified automatically. Next: {activeItem.itemCode} · Lot {activeItem.lotNumber} · {activeItem.locationLabel}.</p></div></div>
+            <div className="flex items-start gap-3"><ScanLine size={24} className="mt-0.5 shrink-0 text-brand-navy" aria-hidden="true" /><div><h2 className="font-heading text-headline-sm font-bold text-on-surface">Confirm assigned source</h2><p className="mt-1 font-body text-body-md text-text-grey">After picking the reserved quantity, scan the source pallet/tote QR or, for cartons stored separately, the existing location label. Individual carton QR labels are not required. Current line: {activeItem.itemCode} · Lot {activeItem.lotNumber} · {activeItem.locationLabel}.</p></div></div>
             <OfflineDispatchScanForm
               action={handleBoxScan}
               pickListId={pickListId}
@@ -498,13 +568,13 @@ export default async function DispatchConfirmationPage({
               className="mt-0.5 shrink-0 text-status-held"
             />
             <p className="font-body text-body-md text-status-held">
-              Scan one matching QR for each committed location line. Each scan confirms that line&apos;s full box quantity. Dispatch is final and deducts all listed quantities.
+              Confirm each assigned source after counting the cartons picked. Scan a pallet/tote QR when the cartons remain together, or the existing location label when they are stored separately. Dispatch is final and deducts the listed quantities.
             </p>
           </div>
         )}
       </div>
 
-      {/* One matching QR verifies each committed location line before final dispatch. */}
+      {/* Source handling-unit or legacy QR evidence is required before final dispatch. */}
       {expiryBlocked && !cancelled && !alreadyDispatched && <section role="alert" className="mx-auto my-4 w-full max-w-5xl rounded-xl border border-status-held/40 bg-status-held/5 p-4 text-base">
         <h2 className="font-semibold">Stock cannot be released</h2>
         <p>A lot is past expiry under a blocking policy, held, or unavailable. Review the affected material before continuing. Expiry-blocked reservations can be released below.</p>
@@ -516,21 +586,50 @@ export default async function DispatchConfirmationPage({
         </form>
       </section>}
       {cancelled && <section role="status" className="mx-auto my-4 w-full max-w-5xl rounded-xl border p-4 font-body text-body-md"><h2 className="font-semibold">Reservations released</h2><p>This pick list is cancelled. Review the original quantities below and create a replacement from eligible stock.</p><Link href={`/inventory?tab=pick-lists&replacementFor=${pickListId}`} className="inline-flex min-h-14 items-center underline">Review replacement stock</Link></section>}
+      {!alreadyDispatched && !cancelled && scanReady && allLinesVerified && !outboundCode && (
+        <section className="mx-auto my-4 w-full max-w-5xl rounded-xl border border-outline-variant/40 bg-surface-white p-4" aria-labelledby="outbound-tote-heading">
+          <h2 id="outbound-tote-heading" className="font-heading text-headline-sm font-bold text-on-surface">Consolidating into an outbound pallet or tote?</h2>
+          <p className="mt-1 font-body text-body-md text-text-grey">Issue its QR here, then scan that label to verify the tote manifest before dispatch. Original receiving pallet references remain linked.</p>
+          <form action={handleIssueOutboundHandlingUnit} className="mt-3">
+            <OnlineOnlySubmitButton type="submit" className="min-h-14 rounded-xl border border-brand-navy/30 bg-brand-navy/5 px-4 font-label text-body-md font-bold text-brand-navy">Issue outbound tote QR</OnlineOnlySubmitButton>
+          </form>
+        </section>
+      )}
+      {!alreadyDispatched && !cancelled && outboundCode && (
+        <section className="mx-auto my-4 flex w-full max-w-5xl flex-wrap items-center gap-5 rounded-xl border border-brand-blue/30 bg-surface-white p-4" aria-labelledby="outbound-tote-heading">
+          <div className="rounded-lg border bg-white p-3"><QRCode value={outboundCode} size={144} aria-label={`Outbound tote QR ${outboundCode}`} /></div>
+          <div className="min-w-[16rem] flex-1">
+            <h2 id="outbound-tote-heading" className="font-heading text-headline-sm font-bold text-on-surface">Outbound tote · {outboundCode}</h2>
+            <p className="mt-1 font-body text-body-md text-text-grey">Scan this issued tote QR to verify its pick-list manifest before dispatch.</p>
+            {outboundVerified === "yes" ? (
+              <p role="status" className="mt-3 font-label text-body-md font-bold text-status-available">Outbound tote QR verified for this pick list.</p>
+            ) : (
+              <form action={handleVerifyOutboundHandlingUnit} className="mt-3 flex flex-wrap gap-2">
+                <input type="hidden" name="outboundHandlingUnitCode" value={outboundCode} />
+                <label className="sr-only" htmlFor="outbound-qr-scan">Scanned outbound tote QR</label>
+                <input id="outbound-qr-scan" name="outboundQrScan" required autoComplete="off" className="min-h-14 min-w-[16rem] flex-1 rounded-lg border border-outline-variant/50 px-3 font-mono text-body-md" placeholder="Scan or enter tote QR" />
+                <OnlineOnlySubmitButton type="submit" className="min-h-14 rounded-xl bg-brand-navy px-4 font-label text-body-md font-bold text-white">Verify tote QR</OnlineOnlySubmitButton>
+              </form>
+            )}
+          </div>
+        </section>
+      )}
       {!alreadyDispatched && !cancelled && (
         <div className="sticky bottom-0 border-t border-outline-variant/30 bg-surface-white px-4 pb-6 pt-4 shadow-elevation-2">
           <div className="mx-auto w-full max-w-5xl">
             {totalLines > 0 ? (
               <form action={handleDispatch}>
                 <ExpiryAcknowledgementFields lines={expiryReviewLines} />
+                {outboundCode && outboundVerified === "yes" && <input type="hidden" name="outboundHandlingUnitCode" value={outboundCode} />}
                 <OnlineOnlySubmitButton
                   type="submit"
-                  disabled={!scanReady || !allLinesVerified || expiryBlocked}
+                  disabled={!scanReady || !allLinesVerified || expiryBlocked || Boolean(outboundCode && outboundVerified !== "yes")}
                   className="flex h-16 w-full items-center justify-center gap-2 rounded-xl bg-primary font-label text-body-md uppercase tracking-wide text-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100"
                 >
                   <Truck size={24} strokeWidth={2} aria-hidden="true" />
                   {allLinesVerified
                       ? "Confirm Dispatch"
-                      : `Scan ${remainingLineCount} More ${remainingLineCount === 1 ? "Line" : "Lines"}`}
+                      : `Confirm ${remainingLineCount} Remaining ${remainingLineCount === 1 ? "Line" : "Lines"}`}
                 </OnlineOnlySubmitButton>
               </form>
             ) : (

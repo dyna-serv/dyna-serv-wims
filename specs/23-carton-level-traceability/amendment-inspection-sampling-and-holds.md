@@ -20,7 +20,7 @@ Stock is quarantined at the level the problem is found. Identity is recorded at 
 
 - **R-IN-1** An Inspection destination at receiving SHALL create quarantined lot stock and one inspection case per lot group (I1, `07` R2a(7)).
 - **R-IN-2** An inspection case SHALL record: the lot segment, the item, the quantity held, the sampled carton IDs (if any), the inspector, the outcome, and the timestamps.
-- **R-IN-3** Sampling from stored stock SHALL be a breakout event (`23` breakout rule, `amendment-label-printing-placement.md` L4). The sampled carton SHALL receive a carton label before it moves.
+- **R-IN-3** Sampling from stored stock SHALL be recorded as a breakout event (`23` breakout rule). The sampled carton keeps its original pallet reference and is tracked at its Inspection location. A physical carton label is not required unless staff cannot reliably identify it by location and existing physical storage identification; record the exception reason.
 - **R-IN-4** A sampled carton SHALL move to an Inspection position as a loose-carton group. That group SHALL hold one item and one lot only (`amendment-one-pallet-per-position.md` R-PP-9).
 - **R-IN-5** When a sample is taken from stored stock, the lot is split by status: the remaining quantity stays available in its storage position, and the sampled quantity is quarantined under the case (`08` R6, `07` R2a(7)).
 - **R-IN-6** A whole-pallet hold SHALL move the pallet to one empty Inspection position (`amendment-one-pallet-per-position.md` R-PP-2) and quarantine the full lot segment.

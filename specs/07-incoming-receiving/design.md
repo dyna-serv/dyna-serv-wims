@@ -4,6 +4,10 @@ Status: Approved
 Updated: 2026-12-11 (CIPL import runtime contract recorded in §5.1b, reconciling this document with the 2026-08-28 adoption; approval unchanged).
 Previously updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
 
+## Approved pallet handling-unit integration — 2026-12-15
+
+The cross-module receiving output contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md): one physical pallet QR resolves to its committed mixed-item/lot manifest and current location; digital carton rows preserve original pallet provenance; quantities and receiving transactions are committed atomically. Draft pallets remain unavailable stock.
+
 ## 1. Design intent
 
 Incoming Receiving is a two-surface workflow:

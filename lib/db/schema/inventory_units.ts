@@ -21,6 +21,8 @@ export const inventoryUnits = pgTable("inventory_units", {
   // when linked (enforced by trigger, rejected not rewritten). NULL for legacy units.
   palletRef: uuid("pallet_ref").references(() => pallets.id, { onDelete: "restrict" }),
   palletPosition: integer("pallet_position"),
+  // Current physical pallet/tote; palletRef remains immutable receipt provenance.
+  currentHandlingUnitRef: uuid("current_handling_unit_ref").references(() => pallets.id, { onDelete: "restrict" }),
   lotId: uuid("lot_id").references(() => lots.id).notNull(),
   locationId: uuid("location_id").references(() => locations.id).notNull(),
   status: varchar("status", { length: 20 }).default("available").notNull(),
@@ -37,6 +39,9 @@ export const inventoryUnits = pgTable("inventory_units", {
     .where(sql`${table.palletRef} IS NOT NULL AND ${table.palletPosition} IS NOT NULL`),
   palletPositionPositive: check("inventory_units_pallet_position_positive", sql`${table.palletPosition} IS NULL OR ${table.palletPosition} > 0`),
   palletLinkBothOrNeither: check("inventory_units_pallet_link_both_or_neither", sql`(${table.palletRef} IS NULL) = (${table.palletPosition} IS NULL)`),
+  currentHandlingUnitLookup: index("inventory_units_current_handling_unit_idx")
+    .on(table.currentHandlingUnitRef, table.status)
+    .where(sql`${table.currentHandlingUnitRef} IS NOT NULL`),
 }));
 
 /** Immutable lifecycle events for a physical carton. */

@@ -3,6 +3,10 @@
 Status: Approved
 Updated: 2026-08-06
 
+## Approved pallet handling-unit transfer amendment — 2026-12-15
+
+Use the movement and quantity-conservation contract in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Integrate pallet identity into the existing transfer executor; do not introduce a second transfer ledger or bypass approval, reservation, occupancy, or capacity checks. A physical pallet has one current location; separated stock is represented by its current handling unit.
+
 ## 1. Design intent
 
 All list/table views in this feature consume the **Shared Table-Action and Filter/Search Contract** in `05-ui-shell-and-navigation` §8; this design adds only transfer/inspection-specific fields and capabilities and never replaces RLS with client filtering.
@@ -312,6 +316,6 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - Case per lot group, linked to the quarantined lot segment and the WRR line.
-- Sampling is a breakout event (`23` breakout rule). It writes the carton label event before the carton moves.
+- Sampling is a breakout event (`23` rule). It records the carton and Inspection location while retaining the original pallet reference. A physical label is only an identification exception, not a prerequisite to move the sampled stock.
 - Outcome transitions update `lot_location_balances` and `lots` status; they do not reopen the receiving line.
 - Open: stored-stock case grain, sampling rule, hold reasons, re-inspection (`amendment-inspection-sampling-and-holds.md` §4).

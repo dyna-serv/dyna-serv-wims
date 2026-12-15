@@ -3,6 +3,10 @@
 Status: Approved — Product Owner and second approver, 2026-12-13 (both confirmed in conversation).
 Depends on: [requirements.md](requirements.md) and the owning feature specs named there.
 
+## Approved pallet handling-unit location integration — 2026-12-15
+
+Apply the location-consumer rules from [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Resolve locations by stable ID and display current handling unit plus original pallet lineage. Capacity and occupancy use existing services and update in the same transaction as confirmed movement.
+
 ## Current architecture and reconciliation
 
 `locations.id` is already the foreign key used by balances, units, pallets, receiving allocations, and transactions. Keep it. `lib/location-map/layout.ts` currently fixes rack geometry A–I and creates 472 SVG cells in code. `LocationMapView.tsx` and `listLocationMapRows()` match those cells to `locations.label`, producing 440 matched locations and 367 unmapped location rows on the connected database; 32 unmapped rows hold positive stock. The table reads all location rows independently. The database's 807 rows are all active, and zone values include rack codes, `FS`, `J`, and custom values rather than only `storage`/`rcv`/`hold`. These facts prohibit automatic zone normalization or dropping unmatched locations.

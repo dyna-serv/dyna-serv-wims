@@ -3,6 +3,10 @@
 Status: Approved
 Updated: 2026-08-20
 
+## Approved pallet handling-unit QR amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Reuse the existing Pallet ID QR for original pallets; issue a distinct server-side identity for a separated/outbound physical group when formed. Keep quantity and ownership data server-side; the QR payload identifies the unit and the server resolves its current manifest.
+
 Cites foundational specs:
 - `specs/00-steering/tech.md`
 - `specs/00-steering/ui-ux-design-plan.md`
@@ -128,6 +132,6 @@ The matcher resolves `wrr_item_id` to the same expected line as §2.2, then acce
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - **§2.2 (one unique label per carton, N per line)** is retired as the default for general goods. Pallet labels replace it (`amendment-pallet-label-format.md`).
-- Per-carton labels still apply to: items in `carton` scan mode (R-SP-9), breakout (`amendment-label-printing-placement.md` L4), sampling (L4 and R-LP-8), and loose cartons (L4a).
+- Existing explicitly configured carton-scan cases remain supported. A storage split, breakout, sample, or location move does not by itself require a carton label/scan or split-group QR; use original pallet references and location IDs, with an extra label only for a documented physical-identification exception.
 - Label payload stays the ID only. Human-readable text shows the item code per inventory model: DSGC item number for trading, owner's item code for VMI (VMI field open, pallet label §7 Q1).
 - GS1 is not used. The GS1 proposal is withdrawn.

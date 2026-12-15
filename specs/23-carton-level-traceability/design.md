@@ -2,6 +2,10 @@
 
 Status: Approved
 
+## Approved pallet-based end-to-end handling-unit amendment — 2026-12-15
+
+The authoritative model and workflow are in [`amendment-pallet-based-end-to-end-workflow.md`](amendment-pallet-based-end-to-end-workflow.md). Existing exact-carton assignment remains internal reservation evidence; it does not require physical labels/scans for pallet-mode inventory. Reuse the pallet/event, breakout, commitment, and transaction architecture plus only the missing current-handling-unit relationship. Preserve append-only history and one quantity authority.
+
 ## Dependencies
 
 Depends on `01-core-data-model`, `07-incoming-receiving`,
@@ -125,8 +129,8 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 ### Command boundaries (additions)
 
 - `createPallet` / `splitPallet` / `combinePallet`: owned by `07` receiving and `23`. Each writes a pallet event in the same transaction as the affected balances.
-- `breakoutCarton`: owned by `08` (pick) or `11` (sample) or `07` (unwrap). Writes the carton label event and a carton history row.
-- `moveLooseCarton`: two scans (carton label, then destination). Owned by `23`.
+- `breakoutCarton`: owned by `08` (pick) or `11` (sample) or `07` (unwrap). Writes the carton history row and retains original pallet provenance. Physical carton labeling is only an identification exception, not a default breakout step.
+- `moveLooseCarton`: records the existing digital carton identity and source/destination location IDs. No carton QR scan is required for storage moves; any exception label remains optional and reasoned.
 - Placement confirmation (`07`) remains the single idempotent line commit (`07` R2a(4), R2a(8)).
 
 ### Open design points (not decided)

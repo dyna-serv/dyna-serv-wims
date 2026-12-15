@@ -3,6 +3,10 @@
 Status: Approved
 Updated: 2026-08-20
 
+## Approved pallet handling-unit QR amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Pallet and outbound handling-unit QRs resolve one server-issued identity and current manifest. Receiving does not require physical carton labels; existing carton QRs remain valid for legacy or explicit carton-scan cases. Scans are validated within the workflow and authorization scope bound to that unit.
+
 Depends on:
 - `specs/00-steering/tech.md`
 - `specs/00-steering/ui-ux-design-plan.md`
