@@ -24,6 +24,7 @@
 import postgres, { type Sql } from "postgres";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { RlsConnection, RlsPool } from "./rls-transaction";
+import { normalizeDatabaseConnectionString } from "./connection-string";
 import * as schema from "./schema";
 
 // Keep this in sync with lib/db/client.ts. Vercel's Supabase integration
@@ -31,11 +32,16 @@ import * as schema from "./schema";
 // This pool is used exclusively by protected writes, so accepting only the
 // latter made every party/item creation fail in the deployed environment
 // even though server-rendered reads could connect successfully.
-const connectionString =
+const configuredConnectionString =
   process.env.DATABASE_URL_RUNTIME ??
   process.env.DATABASE_URL ??
   process.env.POSTGRES_URL ??
   "";
+const isServerless = process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
+const connectionString = normalizeDatabaseConnectionString(
+  configuredConnectionString,
+  isServerless,
+);
 
 // `prepare: false` matches lib/db/client.ts's existing rationale: required
 // for Supabase's connection pooler (pgbouncer, transaction mode).
@@ -44,6 +50,7 @@ const sql: Sql = postgres(connectionString, {
   connect_timeout: 10,
   idle_timeout: 20,
   max: 10,
+  ssl: connectionString.includes("supabase") ? "require" : undefined,
 });
 
 function buildConnection(): RlsConnection {
