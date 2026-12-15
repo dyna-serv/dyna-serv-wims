@@ -1,21 +1,14 @@
 import React, { forwardRef } from "react";
+import styles from "./Switch.module.css";
 
 export interface SwitchProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
   label?: React.ReactNode;
   description?: string;
   sizeVariant?: "sm" | "md";
+  /** Place the track after the text, at the end of a full-width row. */
+  align?: "start" | "end";
 }
-
-const trackSizes = {
-  sm: "w-8 h-4",
-  md: "w-11 h-6",
-};
-
-const thumbSizes = {
-  sm: "w-3 h-3 translate-x-0.5 peer-checked:translate-x-4",
-  md: "w-5 h-5 translate-x-0.5 peer-checked:translate-x-5",
-};
 
 export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
   (
@@ -23,25 +16,35 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
       label,
       description,
       sizeVariant = "md",
+      align = "start",
       className = "",
       id,
       checked,
       disabled,
+      "aria-label": ariaLabel,
+      "aria-labelledby": labelledBy,
+      "aria-describedby": describedBy,
       ...props
     },
     ref
   ) => {
     const generatedId = React.useId();
     const switchId = id || generatedId;
+    const labelId = `${switchId}-label`;
+    const descriptionId = `${switchId}-description`;
 
     return (
       <label
         htmlFor={switchId}
-        className={`inline-flex items-start gap-3 cursor-pointer select-none ${
-          disabled ? "opacity-50 cursor-not-allowed" : ""
-        } ${className}`}
+        className={`inline-flex ${styles.row} ${align === "end" ? styles.end : ""} ${className}`}
       >
-        <div className="relative flex items-center shrink-0 mt-0.5">
+        {(label || description) && (
+          <span className={styles.copy}>
+            {label && <span id={labelId} className="font-body text-body-md font-semibold text-text-primary leading-tight">{label}</span>}
+            {description && <span id={descriptionId} className="font-body text-body-sm font-normal text-text-secondary mt-0.5">{description}</span>}
+          </span>
+        )}
+        <span className={`${styles.control} ${sizeVariant === "sm" ? styles.small : ""}`}>
           <input
             type="checkbox"
             role="switch"
@@ -49,31 +52,14 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
             ref={ref}
             checked={checked}
             disabled={disabled}
-            className="peer sr-only"
+            aria-label={ariaLabel}
+            aria-labelledby={labelledBy || (!ariaLabel && label ? labelId : undefined)}
+            aria-describedby={[describedBy, description ? descriptionId : undefined].filter(Boolean).join(" ") || undefined}
+            className={styles.input}
             {...props}
           />
-          <div
-            className={`rounded-full bg-slate-200 transition-colors duration-200 peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/20 ${trackSizes[sizeVariant]}`}
-          />
-          <div
-            className={`absolute top-0.5 left-0 rounded-full bg-white transition-transform duration-200 ${thumbSizes[sizeVariant]}`}
-          />
-        </div>
-
-        {(label || description) && (
-          <div className="flex flex-col">
-            {label && (
-              <span className="font-body text-sm font-semibold text-text-primary leading-tight">
-                {label}
-              </span>
-            )}
-            {description && (
-              <span className="font-body text-xs text-text-secondary mt-0.5">
-                {description}
-              </span>
-            )}
-          </div>
-        )}
+          <span className={styles.track} aria-hidden="true" />
+        </span>
       </label>
     );
   }

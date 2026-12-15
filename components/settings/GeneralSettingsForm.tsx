@@ -542,7 +542,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
                   accept="image/png,image/jpeg"
                   onChange={(event) => void handleLogoUpload(event)}
                   disabled={logoUploading}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
               {draft.printTemplate.logoUrl !== DEFAULT_GENERAL_SETTINGS.printTemplate.logoUrl ? (

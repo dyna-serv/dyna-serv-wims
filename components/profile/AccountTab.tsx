@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Camera,
   Shield,
@@ -33,6 +33,8 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
   const [phone, setPhone] = useState(profile.phone);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(profile.avatarUrl);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInput = useRef<HTMLInputElement>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [permissionsModalOpen, setPermissionsModalOpen] = useState(false);
@@ -62,7 +64,18 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
 
   function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
+    setAvatarError(null);
     if (file) {
+      if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+        setAvatarError("Choose a JPG, PNG, or WebP photo.");
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        setAvatarError("Choose a photo that is 2 MB or smaller.");
+        return;
+      }
+      setSaveStatus(null);
       setAvatarFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -96,17 +109,37 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
                 </span>
               )}
             </div>
-            <label className="inline-flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg border border-primary bg-primary px-4 font-label text-body-md font-semibold text-white transition-colors hover:bg-primary-hover active:scale-[0.97]">
-              <Camera className="h-5 w-5" aria-hidden="true" />
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              leftIcon={<Camera className="h-5 w-5" aria-hidden="true" />}
+              onClick={() => avatarInput.current?.click()}
+              disabled={isSaving}
+            >
               Change photo
-              <input
-                type="file"
-                accept="image/*"
-                capture="user"
-                className="sr-only"
-                onChange={handleAvatarChange}
-              />
-            </label>
+            </Button>
+            <input
+              ref={avatarInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Choose profile photo"
+              className="hidden"
+              onChange={handleAvatarChange}
+            />
+            <p className="text-center font-body text-body-sm text-text-secondary">
+              JPG, PNG or WebP, up to 2 MB.
+            </p>
+            {avatarFile && (
+              <p role="status" className="text-center font-body text-body-sm text-text-secondary">
+                Photo selected. Save identity changes to upload it.
+              </p>
+            )}
+            {avatarError && (
+              <p role="alert" className="text-center font-body text-body-sm text-error">
+                {avatarError}
+              </p>
+            )}
           </div>
 
           {/* Quick Header Info */}

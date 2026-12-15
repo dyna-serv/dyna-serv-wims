@@ -7,6 +7,7 @@
 
 "use client";
 
+import { Switch } from "@/components/ui/Switch";
 import { useUserPreferences } from "@/lib/user-settings/preferences";
 import { Moon, LayoutGrid } from "@/components/ui/icons";
 
@@ -35,28 +36,17 @@ function ToggleRow({
         </div>
         <div>
           <span className="font-heading text-body-sm font-bold text-text-primary block">{label}</span>
-          <p className="font-body text-body-sm text-text-secondary mt-0.5">{description}</p>
+          <p id={`${testId}-description`} className="font-body text-body-sm text-text-secondary mt-0.5">{description}</p>
         </div>
       </div>
       
-      {/* Modern, elegant toggle switch */}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
+      <Switch
+        aria-label={label}
+        aria-describedby={`${testId}-description`}
         data-testid={testId}
-        onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 ${
-          checked ? "bg-brand-navy" : "bg-border"
-        }`}
-      >
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface shadow-md ring-0 transition duration-200 ease-in-out ${
-            checked ? "translate-x-5" : "translate-x-0"
-          }`}
-        />
-      </button>
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
     </div>
   );
 }

@@ -157,6 +157,16 @@
   border-radius: var(--radius-full, 9999px);
 }
 
+/* Action labels retain the foreground used by primary buttons. */
+.scope :global(label[class~="bg-primary"]) {
+  color: var(--color-surface-white, #fff);
+}
+
+.scope :global(label:focus-within) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .scope :global(button[role="switch"]),
 .scope :global(button[aria-label^="Help for "]) {
   border-radius: 9999px;
@@ -169,10 +179,6 @@
   box-shadow: none !important;
   opacity: 1 !important;
   cursor: not-allowed;
-}
-
-.scope :global([role="switch"]) {
-  min-width: 44px;
 }
 
 .floor :global(input:not([type="checkbox"]):not([type="radio"]):not([type="file"])),
@@ -188,16 +194,15 @@
   font-size: var(--text-body-md, 16px);
 }
 
-.floor :global([role="switch"]) {
-  min-width: 56px;
-  min-height: 56px;
-}
-
 .floor :global(p),
 .floor :global(label),
 .floor :global(small) {
   font-size: var(--text-body-md, 16px);
   line-height: var(--text-body-md--line-height, 24px);
+}
+
+.floor :global(label:has([role="switch"])) {
+  min-height: 56px;
 }
 
 .floor :global([class*="text-body-sm"]),

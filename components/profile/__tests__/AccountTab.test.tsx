@@ -78,6 +78,29 @@ describe("AccountTab (Task 21.2)", () => {
     expect(empInput.value).toBe("EMP-1001");
   });
 
+  it("previews a supported photo and uploads it only when identity changes are saved", async () => {
+    const user = userEvent.setup();
+    render(<AccountTab profile={profile} />);
+    const photo = new File(["photo"], "avatar.png", { type: "image/png" });
+    const input = screen.getByLabelText("Choose profile photo");
+    await user.upload(input, photo);
+    expect(screen.getByRole("status")).toHaveTextContent("Photo selected");
+    expect(updateProfileDetailsMock).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId("save-display-name"));
+    expect(updateProfileDetailsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ avatarFile: photo }),
+    );
+  });
+
+  it("rejects photos over the upload limit before saving", async () => {
+    const user = userEvent.setup();
+    render(<AccountTab profile={profile} />);
+    const photo = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "avatar.png", { type: "image/png" });
+    await user.upload(screen.getByLabelText("Choose profile photo"), photo);
+    expect(screen.getByRole("alert")).toHaveTextContent("2 MB or smaller");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("calls the server action and shows a saved confirmation for a valid name", async () => {
     const user = userEvent.setup();
     render(<AccountTab profile={profile} />);
