@@ -128,6 +128,31 @@ function createWrrDatabaseErrorMessage(error: unknown): string {
   return "The WRR could not be created because the selected organization or line data changed. Refresh the page, reselect the organization and items, then try again.";
 }
 
+function databaseErrorLogDetails(error: unknown): { causes: Array<Record<string, string>> } {
+  const causes: Array<Record<string, string>> = [];
+  const seen = new Set<object>();
+  let current: unknown = error;
+  const fields = [
+    "name", "message", "code", "detail", "hint", "schema", "schema_name",
+    "table", "table_name", "column", "column_name", "constraint",
+    "constraint_name", "routine", "severity",
+  ] as const;
+
+  while (current && typeof current === "object" && !seen.has(current) && causes.length < 5) {
+    seen.add(current);
+    const value = current as Record<string, unknown>;
+    const cause: Record<string, string> = {};
+    for (const field of fields) {
+      const fieldValue = value[field];
+      if (typeof fieldValue === "string" && fieldValue.length > 0) cause[field] = fieldValue;
+    }
+    if (Object.keys(cause).length > 0) causes.push(cause);
+    current = value.cause;
+  }
+
+  return { causes };
+}
+
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
 // that PostgresJsDatabase, which has no index signature, is assignable here.
@@ -500,7 +525,13 @@ export async function createWrr(
     // session) must not escape a Server Action and render Next's generic
     // application-error page. Keep the detailed error server-side while
     // returning a recovery path to the operator.
-    console.error("Unable to create WRR", error);
+    // Emit the Postgres SQLSTATE and relation/constraint explicitly. Some
+    // serverless log viewers omit non-enumerable Error/cause fields, leaving
+    // only the message label and making an RLS denial impossible to diagnose.
+    console.error("Unable to create WRR", JSON.stringify({
+      wrrId: data.id ?? null,
+      ...databaseErrorLogDetails(error),
+    }));
     return { ok: false, errors: [createWrrDatabaseErrorMessage(error)] };
   }
 
