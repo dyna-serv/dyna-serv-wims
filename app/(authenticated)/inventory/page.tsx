@@ -26,6 +26,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
+import { listPalletMonitoring } from "@/lib/db/queries/pallet-monitoring";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
@@ -35,6 +36,7 @@ import { InspectionTab } from "./_components/InspectionTab";
 import { MultiItemPickListDraft } from "./_components/MultiItemPickListDraft";
 import { ToPickQueue } from "./_components/ToPickQueue";
 import { StockViewFilterableRegister, type GroupedItem } from "./_components/StockViewFilterableRegister";
+import { PalletMonitoringTab } from "./_components/PalletMonitoringTab";
 import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction, createPickList, requestPickListOverride } from "./actions";
 import { piecesToBoxes } from "@/lib/inventory/quantities";
 import { evaluateExpiry } from "@/lib/inventory/expiry-policy";
@@ -46,6 +48,7 @@ import { getCycleCountSession, listCountLocations, listCycleCountSessions } from
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "stock-view", label: "Stock View" },
   { key: "pick-lists", label: "Pick Lists" },
+  { key: "pallet-monitoring", label: "Pallet Monitoring" },
   { key: "inspection", label: "Inspection" },
   { key: "stock-count", label: "Stock Count" },
 ];
@@ -118,21 +121,25 @@ export default async function InventoryPage({ searchParams }: PageProps) {
 
   const resolver = await createPageResolver();
 
-  // Gate: pick_list.read required for all tabs on this hub.
-  const permResult = await requirePermission(resolver, "pick_list.read");
-  const countPermission = await requirePermission(resolver, "cycle_count.view");
-  if (activeTab === "stock-count" && countPermission.kind !== "authorized") {
-    notFound();
-  }
-  if (activeTab !== "stock-count" && permResult.kind !== "authorized") {
-    notFound();
+  // Each Master Inventory surface uses its own capability. Pallet visibility
+  // is part of inventory.read and must not inherit Pick List access.
+  const requiredPermission = activeTab === "pallet-monitoring"
+    ? "inventory.read"
+    : activeTab === "stock-count"
+      ? "cycle_count.view"
+      : activeTab === "inspection"
+        ? null // InspectionTabSection checks its transfer/inspection capabilities.
+        : "pick_list.read";
+  if (requiredPermission) {
+    const permission = await requirePermission(resolver, requiredPermission);
+    if (permission.kind !== "authorized") notFound();
   }
 
   return (
     <PageContainer>
       <PageHeader
         title="Master Inventory"
-        description="Search stock, generate pick lists, and review inspection work."
+        description="Review stock, pallets, pick lists, and inspection work."
       />
       <div
         role="tablist"
@@ -147,9 +154,11 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                 ? "/inventory"
                 : tab.key === "pick-lists"
                   ? "/inventory?tab=pick-lists"
-                  : tab.key === "inspection"
-                    ? "/inventory?tab=inspection"
-                    : "/inventory?tab=stock-count";
+                  : tab.key === "pallet-monitoring"
+                    ? "/inventory?tab=pallet-monitoring"
+                    : tab.key === "inspection"
+                      ? "/inventory?tab=inspection"
+                      : "/inventory?tab=stock-count";
             return (
               <Link
                 key={tab.key}
@@ -207,6 +216,8 @@ export default async function InventoryPage({ searchParams }: PageProps) {
           createdPickListId={pickListCreated}
           view={pickListView === "deleted" ? "deleted" : "open"}
         />
+      ) : activeTab === "pallet-monitoring" ? (
+        <PalletMonitoringTab data={await listPalletMonitoring(db, { search: q, limit: 50 })} search={q} />
       ) : activeTab === "stock-count" ? (
         <StockCountTabSection countId={countId} error={countError} />
       ) : (

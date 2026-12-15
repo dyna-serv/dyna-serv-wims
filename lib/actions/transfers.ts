@@ -23,7 +23,7 @@
 //     disposition table with balance effects.
 //   specs/00-steering/tech.md — RBAC always from session, never client params.
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { validateCreateTransfer } from "@/lib/transfer/transfer-validator";
@@ -35,6 +35,14 @@ import {
   inspectionDispositions,
 } from "@/lib/db/schema/transfers";
 import { locations } from "@/lib/db/schema/locations";
+import { items } from "@/lib/db/schema/items";
+import { lots } from "@/lib/db/schema/lots";
+import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
+import { inventoryTransactions } from "@/lib/db/schema/transactions";
+import { inventoryUnits, cartonStatusHistory } from "@/lib/db/schema/inventory_units";
+import { pallets } from "@/lib/db/schema/pallets";
+import { palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { approvalRequests } from "@/lib/db/schema/approvals";
 import { getTransferRequest } from "@/lib/db/queries/transfers";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
@@ -54,6 +62,7 @@ type DbLike = {
   select: (...args: any[]) => any;
   insert: (...args: any[]) => any;
   update: (...args: any[]) => any;
+  execute: (...args: any[]) => Promise<unknown>;
 };
 
 type AnyRecord = Record<string, any>;
@@ -245,6 +254,299 @@ export async function updateTransferStatus(
     return { ok: false, reason: "forbidden" };
   }
   return rlsResult.value;
+}
+
+export type CompleteTransferResult =
+  | { ok: true; movedLines: number; movedQuantity: number }
+  | { ok: false; reason: string };
+
+/**
+ * Atomically confirms both physical location identifiers and moves the
+ * requested stock. Carton rows retain pallet_ref; a location split clears
+ * only current_handling_unit_ref through the 0120 guard.
+ */
+export async function completeTransfer(
+  resolver: RequestAuthorizationResolver,
+  transferId: string,
+  scans: { sourceLocation: string; destinationLocation: string },
+  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+): Promise<CompleteTransferResult> {
+  const perm = await requirePermission(resolver, "transfer.execute");
+  if (perm.kind !== "authorized") return { ok: false, reason: "forbidden" };
+  const sourceScan = scans.sourceLocation.trim();
+  const destinationScan = scans.destinationLocation.trim();
+  if (!sourceScan || !destinationScan) return { ok: false, reason: "both_locations_required" };
+
+  const result = await withRlsTransaction(rlsDeps, async (tx) => {
+    const db = tx.db as DbLike;
+    const [request] = (await db.select().from(transferRequests)
+      .where(eq(transferRequests.id, transferId)).for("update")) as AnyRecord[];
+    if (!request) return { ok: false as const, reason: "not_found" };
+    if (request.status !== "in_progress") return { ok: false as const, reason: "invalid_status" };
+    if (request.requiresApproval) {
+      if (!request.approvalRequestId) return { ok: false as const, reason: "approval_required" };
+      const [approval] = (await db.select({
+        status: approvalRequests.status,
+        targetResourceId: approvalRequests.targetResourceId,
+        targetResourceType: approvalRequests.targetResourceType,
+        expiryAt: approvalRequests.expiryAt,
+      }).from(approvalRequests)
+        .where(eq(approvalRequests.id, String(request.approvalRequestId)))
+        .for("update")) as AnyRecord[];
+      if (!approval || approval.status !== "approved" || approval.targetResourceId !== transferId ||
+          approval.targetResourceType !== "transfer" || new Date(approval.expiryAt).getTime() <= Date.now()) {
+        return { ok: false as const, reason: "approval_required" };
+      }
+    }
+
+    const lockedLocations = (await db.select({
+      id: locations.id,
+      label: locations.label,
+      isActive: locations.isActive,
+      locationType: locations.locationType,
+      maxCbmCapacity: locations.maxCbmCapacity,
+    }).from(locations)
+      .where(inArray(locations.id, [String(request.fromLocationId), String(request.toLocationId)]))
+      .orderBy(asc(locations.id)).for("update")) as AnyRecord[];
+    const source = lockedLocations.find((row) => row.id === request.fromLocationId);
+    const destination = lockedLocations.find((row) => row.id === request.toLocationId);
+    if (!source || !destination || !source.isActive || !destination.isActive ||
+        source.locationType !== "storage" || destination.locationType !== "storage") {
+      return { ok: false as const, reason: "location_unavailable" };
+    }
+    if (source.label !== sourceScan || destination.label !== destinationScan) {
+      return { ok: false as const, reason: "location_scan_mismatch" };
+    }
+
+    const lines = (await db.select({
+      id: transferLines.id,
+      lotId: transferLines.lotId,
+      itemId: transferLines.itemId,
+      qtyRequested: transferLines.qtyRequested,
+      status: transferLines.status,
+      inspectionCaseId: transferLines.inspectionCaseId,
+      spqSnapshot: lots.spqSnapshot,
+      volumeCbm: items.volumeCbm,
+      lotStatus: lots.status,
+    }).from(transferLines)
+      .innerJoin(lots, eq(lots.id, transferLines.lotId))
+      .innerJoin(items, eq(items.id, transferLines.itemId))
+      .where(eq(transferLines.transferRequestId, transferId))
+      .orderBy(asc(transferLines.id)).for("update")) as AnyRecord[];
+    if (lines.length === 0 || lines.some((line) => line.status !== "pending" && line.status !== "in_transit")) {
+      return { ok: false as const, reason: "invalid_lines" };
+    }
+    if (new Set(lines.map((line) => String(line.lotId))).size !== lines.length) {
+      return { ok: false as const, reason: "duplicate_lot_line" };
+    }
+    if (lines.some((line) => line.lotStatus !== "available")) {
+      return { ok: false as const, reason: "lot_unavailable" };
+    }
+    const inspectionIds = lines.map((line) => line.inspectionCaseId).filter((id): id is string => typeof id === "string");
+    if (inspectionIds.length > 0) {
+      const caseRows = (await db.select({ id: inspectionCases.id, status: inspectionCases.status })
+        .from(inspectionCases)
+        .where(inArray(inspectionCases.id, inspectionIds))) as AnyRecord[];
+      if (caseRows.length !== inspectionIds.length || caseRows.some((row) => row.status !== "passed")) {
+        return { ok: false as const, reason: "inspection_not_passed" };
+      }
+    }
+
+    const requestedCbm = lines.reduce((sum, line) => {
+      const qty = Number(line.qtyRequested);
+      const spq = Number(line.spqSnapshot);
+      if (!Number.isSafeInteger(qty) || qty <= 0 || !Number.isSafeInteger(spq) || spq <= 0 || qty % spq !== 0) return Number.NaN;
+      return sum + qty / spq * Number(line.volumeCbm);
+    }, 0);
+    if (!Number.isFinite(requestedCbm)) return { ok: false as const, reason: "quantity_not_carton_aligned" };
+
+    const occupiedRows = (await db.select({
+      qtyRemaining: lotLocationBalances.qtyRemaining,
+      spqSnapshot: lots.spqSnapshot,
+      volumeCbm: items.volumeCbm,
+    }).from(lotLocationBalances)
+      .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
+      .innerJoin(items, eq(items.id, lots.itemId))
+      .where(eq(lotLocationBalances.locationId, String(destination.id)))) as AnyRecord[];
+    const occupiedCbm = occupiedRows.reduce((sum, row) =>
+      sum + Number(row.qtyRemaining) / Number(row.spqSnapshot) * Number(row.volumeCbm), 0);
+    const capacity = Number(destination.maxCbmCapacity);
+    if (!Number.isFinite(capacity) || capacity <= 0 || occupiedCbm + requestedCbm > capacity + 1e-9) {
+      return { ok: false as const, reason: "destination_capacity_exceeded" };
+    }
+
+    const activeDestinationPallet = (await db.select({ id: pallets.id })
+      .from(pallets)
+      .where(and(eq(pallets.locationId, String(destination.id)), eq(pallets.status, "active")))
+      .limit(1)) as AnyRecord[];
+    if (activeDestinationPallet.length > 0) {
+      return { ok: false as const, reason: "destination_position_occupied" };
+    }
+
+    const destinationOccupied = (await db.select({ id: lotLocationBalances.id })
+      .from(lotLocationBalances)
+      .where(and(
+        eq(lotLocationBalances.locationId, String(destination.id)),
+        sql`${lotLocationBalances.qtyRemaining} > 0`,
+      )).limit(1)) as AnyRecord[];
+    if (destinationOccupied.length > 0) {
+      return { ok: false as const, reason: "destination_position_occupied" };
+    }
+
+    const unitMoves: Array<{ id: string; cartonId: string; lotId: string; itemId: string; unitIndex: number; palletRef: string | null; currentHu: string | null }> = [];
+    const movementLines: Array<{ line: AnyRecord; quantity: number; unitRows: AnyRecord[] }> = [];
+    for (const line of lines) {
+      const quantity = Number(line.qtyRequested);
+      const boxes = quantity / Number(line.spqSnapshot);
+      const [balance] = (await db.select().from(lotLocationBalances)
+        .where(and(
+          eq(lotLocationBalances.lotId, String(line.lotId)),
+          eq(lotLocationBalances.locationId, String(request.fromLocationId)),
+        )).for("update")) as AnyRecord[];
+      if (!balance || Number(balance.qtyRemaining) - Number(balance.qtyCommitted) < quantity) {
+        return { ok: false as const, reason: "insufficient_uncommitted_stock" };
+      }
+      const cartonRows = (await db.select({
+        id: inventoryUnits.id,
+        cartonId: inventoryUnits.cartonId,
+        unitIndex: inventoryUnits.unitIndex,
+        palletRef: inventoryUnits.palletRef,
+        currentHu: inventoryUnits.currentHandlingUnitRef,
+        lotId: inventoryUnits.lotId,
+      }).from(inventoryUnits)
+        .where(and(
+          eq(inventoryUnits.lotId, String(line.lotId)),
+          eq(inventoryUnits.locationId, String(request.fromLocationId)),
+          eq(inventoryUnits.status, "available"),
+          sql`${inventoryUnits.pickListItemId} IS NULL`,
+        )).orderBy(asc(inventoryUnits.unitIndex), asc(inventoryUnits.id)).for("update")) as AnyRecord[];
+      if (cartonRows.length > 0 && cartonRows.length < boxes) {
+        return { ok: false as const, reason: "carton_traceability_conflict" };
+      }
+      const selectedRows = cartonRows.slice(0, boxes);
+      unitMoves.push(...selectedRows.map((row) => ({
+        id: String(row.id), cartonId: String(row.cartonId), lotId: String(line.lotId),
+        itemId: String(line.itemId), unitIndex: Number(row.unitIndex),
+        palletRef: typeof row.palletRef === "string" ? row.palletRef : null,
+        currentHu: typeof row.currentHu === "string" ? row.currentHu : null,
+      })));
+      movementLines.push({ line, quantity, unitRows: selectedRows });
+    }
+
+    const movedUnitIds = new Set(unitMoves.map((unit) => unit.id));
+    const fullyMovedHus = new Set<string>();
+    for (const huId of new Set(unitMoves.map((unit) => unit.currentHu).filter((id): id is string => Boolean(id)))) {
+      const huRows = (await db.select({ id: inventoryUnits.id })
+        .from(inventoryUnits)
+        .where(and(
+          eq(inventoryUnits.currentHandlingUnitRef, huId),
+          eq(inventoryUnits.locationId, String(request.fromLocationId)),
+          inArray(inventoryUnits.status, ["available", "reserved", "selected", "quarantined"]),
+        )).for("update")) as AnyRecord[];
+      if (huRows.length > 0 && huRows.every((row) => movedUnitIds.has(String(row.id)))) {
+        fullyMovedHus.add(huId);
+        await db.update(pallets).set({ locationId: String(destination.id), updatedAt: new Date() })
+          .where(and(eq(pallets.id, huId), eq(pallets.status, "active")));
+      }
+    }
+
+    const now = new Date();
+    if (unitMoves.length > 0) {
+      for (const line of lines) {
+        const movedForLot = unitMoves.filter((unit) => unit.lotId === String(line.lotId));
+        if (movedForLot.length === 0) continue;
+        const byCurrentUnit = new Map<string, string[]>();
+        for (const unit of movedForLot) {
+          const nextHu = unit.currentHu && fullyMovedHus.has(unit.currentHu) ? unit.currentHu : "";
+          const ids = byCurrentUnit.get(nextHu) ?? [];
+          ids.push(unit.id);
+          byCurrentUnit.set(nextHu, ids);
+        }
+        for (const [nextHu, unitIds] of byCurrentUnit) {
+          await db.update(inventoryUnits).set({
+            locationId: String(destination.id),
+            currentHandlingUnitRef: nextHu || null,
+            updatedAt: now,
+          }).where(inArray(inventoryUnits.id, unitIds));
+        }
+        await db.insert(cartonStatusHistory).values(movedForLot.map((unit) => ({
+          inventoryUnitId: unit.id,
+          cartonId: unit.cartonId,
+          previousStatus: "available",
+          newStatus: "available",
+          locationId: String(destination.id),
+          changedByUserId: perm.context.userId,
+          reason: `Transfer ${transferId}: ${sourceScan} to ${destinationScan}; original pallet retained`,
+        })));
+      }
+    }
+
+    for (const { line, quantity } of movementLines) {
+      const [balance] = (await db.select().from(lotLocationBalances)
+        .where(and(
+          eq(lotLocationBalances.lotId, String(line.lotId)),
+          eq(lotLocationBalances.locationId, String(request.fromLocationId)),
+        )).for("update")) as AnyRecord[];
+      await db.update(lotLocationBalances).set({
+        qtyRemaining: sql`${lotLocationBalances.qtyRemaining} - ${quantity}`,
+        version: sql`${lotLocationBalances.version} + 1`,
+        updatedAt: now,
+      }).where(eq(lotLocationBalances.id, String(balance.id)));
+      await db.insert(lotLocationBalances).values({
+        lotId: String(line.lotId), locationId: String(destination.id),
+        qtyReceived: quantity, qtyRemaining: quantity, qtyCommitted: 0,
+      }).onConflictDoUpdate({
+        target: [lotLocationBalances.lotId, lotLocationBalances.locationId],
+        set: {
+          qtyRemaining: sql`${lotLocationBalances.qtyRemaining} + ${quantity}`,
+          version: sql`${lotLocationBalances.version} + 1`,
+          updatedAt: now,
+        },
+      });
+      await db.insert(inventoryTransactions).values({
+        transactionNumber: `TRF-${transferId.slice(0, 8)}-${String(line.id).slice(0, 8)}`,
+        transferLineId: String(line.id),
+        lotId: String(line.lotId), itemId: String(line.itemId), movementType: "transfer",
+        fromLocationId: String(request.fromLocationId), toLocationId: String(destination.id),
+        qty: quantity, flowType: request.flowType, performedByUserId: perm.context.userId,
+      });
+      await db.update(transferLines).set({ qtyTransferred: String(quantity), status: "completed" })
+        .where(and(eq(transferLines.id, String(line.id)), inArray(transferLines.status, ["pending", "in_transit"])));
+    }
+
+    for (const palletId of new Set(unitMoves.map((unit) => unit.palletRef).filter((id): id is string => Boolean(id)))) {
+      const palletCartons = unitMoves.filter((unit) => unit.palletRef === palletId);
+      await db.insert(palletEvents).values({
+        palletId,
+        eventType: fullyMovedHus.has(palletId) ? "location_transfer" : "storage_split_transfer",
+        eventData: {
+          transferId,
+          fromLocationId: String(request.fromLocationId),
+          toLocationId: String(destination.id),
+          cartonsMoved: palletCartons.length,
+          originalPalletIdPreserved: true,
+        },
+        actorUserId: perm.context.userId,
+      });
+    }
+
+    const updatedRequest = await db.update(transferRequests).set({
+      status: "completed", version: sql`${transferRequests.version} + 1`, updatedAt: now,
+    }).where(and(
+      eq(transferRequests.id, transferId),
+      eq(transferRequests.status, "in_progress"),
+      eq(transferRequests.version, Number(request.version)),
+    )).returning({ id: transferRequests.id });
+    if (updatedRequest.length !== 1) return { ok: false as const, reason: "stale_record" };
+    return {
+      ok: true as const,
+      movedLines: movementLines.length,
+      movedQuantity: movementLines.reduce((sum, movement) => sum + movement.quantity, 0),
+    };
+  });
+
+  if (result.kind === "unauthenticated") return { ok: false, reason: "forbidden" };
+  return result.value;
 }
 
 // ---------------------------------------------------------------------------

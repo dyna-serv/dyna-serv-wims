@@ -9,7 +9,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
-import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
+import { getPickList, getPickListItems, getPickUnitSelections } from "@/lib/db/queries/withdrawals";
 import { approvePickList, deletePickList } from "../../_actions";
 
 const itemColumns: ColumnDef<import("@/lib/db/queries/withdrawals").PickListItemRow>[] = [
@@ -47,17 +47,33 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
   if (pickList.status === "dispatched") redirect("/outgoing");
   if (pickList.status !== "allocated") notFound();
 
-  const [items, partyRows] = await Promise.all([
+  const [items, partyRows, reservedUnits] = await Promise.all([
     getPickListItems(db, pickListId),
     db
       .select({ name: parties.name })
       .from(parties)
       .where(eq(parties.id, pickList.endCustomerPartyId))
       .limit(1),
+    getPickUnitSelections(db, pickListId),
   ]);
   const partyName = partyRows[0]?.name ?? "Unknown recipient";
   const totalBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
   const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
+  const sourceGroups = new Map<string, { code: string; type: string; location: string; lineId: string; cartons: number }>();
+  for (const unit of reservedUnits.filter((entry) => entry.status === "reserved")) {
+    if (!unit.pickListItemId) continue;
+    const code = unit.handlingUnitCode ?? unit.locationLabel ?? "Unlabeled location";
+    const key = `${unit.pickListItemId}:${unit.handlingUnitCode ? `hu:${unit.handlingUnitCode}` : `location:${unit.locationId}`}`;
+    const group = sourceGroups.get(key);
+    if (group) group.cartons += 1;
+    else sourceGroups.set(key, {
+      code,
+      type: unit.handlingUnitCode ? (unit.handlingUnitType ?? "pallet") : "Location · no separate QR",
+      location: unit.locationLabel ?? "Unlabeled location",
+      lineId: unit.pickListItemId,
+      cartons: 1,
+    });
+  }
 
   return (
     <PageContainer surface="floor" className="pb-10">
@@ -146,6 +162,21 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
             />
           </div>
         )}
+
+        <section className="mt-5 rounded-xl border border-outline-variant/30 bg-surface-white p-4" aria-labelledby="source-handling-unit-heading">
+          <h2 id="source-handling-unit-heading" className="font-heading text-headline-sm font-bold text-on-surface">Assigned source pallets and totes</h2>
+          <p className="mt-1 font-body text-body-md text-text-grey">Pick the reserved count from each listed source. Scan its pallet/tote QR when the cartons remain together; for cartons stored separately, scan the existing location label. Individual carton labels are not required.</p>
+          {sourceGroups.size === 0 ? (
+            <p className="mt-3 rounded-lg bg-surface-light-grey p-3 font-body text-body-sm text-text-grey">No reserved source cartons are linked to this pick list yet.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-outline-variant/30">
+              {[...sourceGroups.values()].map((group) => {
+                const line = items.find((item) => item.id === group.lineId);
+                return <li key={`${group.lineId}:${group.code}`} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0"><div><p className="font-mono font-semibold text-brand-navy">{group.code}</p><p className="mt-1 font-body text-body-md text-text-grey">{group.type} · {group.location} · {line?.itemCode ?? "Item"} · Lot {line?.lotNumber ?? "—"}</p></div><p className="font-mono text-body-md font-bold text-on-surface">{group.cartons} cartons</p></li>;
+              })}
+            </ul>
+          )}
+        </section>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-status-pending/30 pt-4">
           <form action={deletePickList}>

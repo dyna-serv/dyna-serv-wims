@@ -14,7 +14,7 @@ Receiving works **one WRR line at a time**. A line is committed **once**, at its
 1. **Select a line.** The screen shows the item, the expected quantity, and how much of the line is already committed.
 2. **Enter lot groups for the line.** A line can have more than one lot. Each lot group has a lot number, a destination (Storage, Inspection, or Missing), and a blind carton count per pallet.
 3. **Scan each pallet** in each group. Each pallet gets its Pallet ID label (`amendment-label-printing-placement.md` L1).
-4. **Unwrap and split, if needed.** Cartons that must be opened are grouped into child pallets by destination. Loose cartons get carton labels first (L4a). Child counts must add up to the parent (R-SP-11).
+4. **Unwrap and split, if needed.** Cartons that must be opened may be grouped into child pallets by destination. Cartons placed directly into storage locations retain their original pallet references and are tracked by location; no carton or group QR is required solely for this split. Child counts must add up to the parent (R-SP-11).
 5. **Place each pallet.** For each pallet or loose group, scan the empty position, then the pallet, then confirm the placement (`amendment-one-pallet-per-position.md` R-PP-2 to R-PP-5). Inspection destinations open an inspection case (§3, R-RL-9).
 6. **Confirm placement (commit the line).** One command commits the whole line: balances, carton records, inventory transactions, and lot segments. Missing creates nothing.
 7. **Next line.** The next line may use the same lot number or a new one. Lot numbers are entered again for every line. The loop repeats until every line is committed or discarded.
@@ -49,7 +49,7 @@ Receiving works **one WRR line at a time**. A line is committed **once**, at its
 | Position occupied | Rejected. Screen suggests empty positions. | Draft (R-PP-2) |
 | No empty position | Line stays open (R-RL-10). Pallet waits on staging (`rcv`). | Draft, see Q2 |
 | Unwrapped counts do not add up | Discrepancy raised. Child counts must sum to parent. | Draft (R-SP-11) |
-| Loose carton without a label | Cannot move until labelled. | Draft (R-LP-7) |
+| Loose carton without a separate label | Use its digital carton record, original pallet reference, and source/destination location IDs. Add physical identification only if existing identification is unreliable. | Clarified 2026-12-15 |
 | Handheld loses connection | Scans queue locally. Confirmation blocked until online. | Approved (`03`) |
 | Two users on the same line | Confirmation is idempotent. Second request gets the original result. | Approved (`07` R2a(8)) |
 | Scanning stops mid-line | Line stays open. WRR stays `receiving_in_progress`. | Approved (`07`) |

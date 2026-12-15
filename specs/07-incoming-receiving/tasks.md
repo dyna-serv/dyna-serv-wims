@@ -3,6 +3,13 @@
 Status: Approved
 Updated: 2026-11-04 (Product Owner carton destination authority amendment) — retires the floor Hold/Store toggle and makes carton placement authoritative.
 
+## Approved pallet handling-unit integration — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Product Owner and second approval are recorded there; implementation remains open until verification.
+
+- [ ] Verify receipt commit exposes the pallet QR, mixed manifest, original carton links, location, WRR, and balances to inventory/location reads.
+- [ ] Verify retries and partial failures cannot publish a partial pallet or double-post quantities.
+
 ## Implementation gate
 
 No receiving route, WRR form, scan queue, inspection mutation, receipt commit, migration, or ledger query may be implemented until:

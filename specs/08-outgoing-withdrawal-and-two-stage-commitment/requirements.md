@@ -3,6 +3,10 @@
 Status: Approved
 Updated: 2026-11-04 (DRA import implementation contract; approval unchanged)
 
+## Approved pallet-based picking and dispatch amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Stage 1 retains FIFO/FEFO and commitment authority while linking reserved quantities/carton rows to source handling units. Pallet-based picking confirms actual removed quantities and records outbound manifests. Dispatch verifies an outbound handling-unit QR when one has been issued; otherwise it confirms the assigned source handling unit or location and finalizes the same commitment. Legacy carton QR confirmation remains supported. This supersedes representative-carton scanning for pallet-based orders.
+
 ## 1. Purpose and scope
 
 This feature governs outbound withdrawal from the **Stock View** (Master Inventory) surface through FIFO/FEFO allocation, pick-list generation, commitment, physical picking/dispatch scan, inventory decrement, and handoff to priced **Delivery Receipt / Acknowledgement Receipt** documents.
@@ -70,11 +74,11 @@ The Outgoing page (`/outgoing`) features 2 primary sub-tabs:
 ### R3. Physical picking and Stage 2 dispatch confirmation
 
 1. Pick-list generation produces the operational PDF instructions and creates an `allocated` `pick_list`, not a dispatch-ready one. It returns to the Pick Lists tab with a confirmation and exposes **View / PDF** and **Review & Approve** beside the list.
-2. Before physical picking begins, an authorized reviewer SHALL review the committed lines, assigned carton IDs, quantities, and locations, then use **Review & Approve**. The system transitions only that list from `allocated` to `picked`; it does not scan, decrement inventory, or alter the reservation. The list then appears in **To Dispatch**, where the warehouseman picks from the listed locations and confirms each line with one assigned-carton QR scan.
-3. Dispatch is the sole scan gate. At Stage 1 commitment, the server SHALL assign and reserve exactly `number_of_boxes` existing `inventory_units` carton identities to each committed `pick_list_items` line, matching that line's item, lot, and location. In Dispatch, one QR belonging to the assigned line SHALL confirm that line's full preassigned carton set as an operator attestation that it was gathered and jackwrapped. The scan SHALL be identified as line-level confirmation; it is not per-carton verification.
+2. Before physical picking begins, an authorized reviewer SHALL review the committed lines, exact digital carton assignments, quantities, and locations, then use **Review & Approve**. The system transitions only that list from `allocated` to `picked`; it does not decrement inventory or alter the reservation. The list then appears in **To Dispatch**. Staff pick from the listed locations and confirm the exact reserved quantity by scanning its current pallet/tote QR or, for location-only split stock, the existing location identifier.
+3. Dispatch is the physical source-confirmation gate. At Stage 1 commitment, the server SHALL assign and reserve exactly `number_of_boxes` existing `inventory_units` carton identities to each committed `pick_list_items` line, matching item, lot, and location. Confirmation references these exact digital rows, but does not require a representative carton QR or an individual carton scan. When picked cartons are consolidated into an outbound unit with a QR, that QR may be scanned and validated against the same manifest.
 4. Final dispatch confirmation is enabled only after every committed line has been identified at dispatch. It atomically decrements `qty_remaining`, releases `qty_committed`, writes an immutable `pick` transaction, and makes the priced **Delivery Receipt / Acknowledgement Receipt** available for print/download.
-5. A line confirmation scan SHALL match an existing carton assigned to exactly one incomplete line. It SHALL NOT confirm another line or an unassigned carton. The system SHALL record the scanned representative carton and line-level attestation, reject wrong item/lot/location and duplicate completed-line scans, and SHALL NOT require scanning each carton or a second verification scan.
-6. When one lot/pallet is stored across multiple locations, Dispatch presents a separate line and assigned-carton set for each committed location. One QR from each line's preassigned carton set identifies and confirms only that exact line and its authoritative lot/location balance.
+5. A source confirmation SHALL match an active assigned pallet/tote or the exact reserved rows at the scanned location. It SHALL NOT confirm unassigned stock or rows from another pick list. The system records source identifier, actor, time, and selected digital carton rows; it rejects wrong, stale, duplicate, and over-allocated confirmations and SHALL NOT require individual carton QR scans.
+6. When one lot/pallet is stored across multiple locations, Dispatch presents a separate line and exact digital carton assignment for each committed location. Confirming a location identifies only reserved rows at that location and the corresponding authoritative lot/location balance.
 
 ### R4. Visual design & touch target enforcement
 
@@ -105,7 +109,7 @@ The Outgoing page (`/outgoing`) features 2 primary sub-tabs:
 - [ ] Visual design system rules (#0A2FAE, #33414F, #5A6787, #F3F6FE, #FFFFFF, Inter + JetBrains Mono typography, 64px floor CTAs) are fully satisfied.
 - [ ] Alternate-pallet requests cannot reserve stock until approved and can only generate the exact approved one-time allocation.
 - [ ] Stage 1 assigns and reserves exactly one existing carton identity for every committed box on each pick-list line, within the exact item/lot/location allocation; duplicate or insufficient identities block the whole commitment.
-- [ ] Dispatch requires one matching QR per committed line from its preassigned carton set. One scan confirms the line's full carton set by operator attestation; wrong, unassigned, cross-line, duplicate, stale, or already-dispatched scans are rejected. No per-carton scan loop or extra line scan is required.
+- [ ] Dispatch confirms exact reserved quantities by assigned source pallet/tote QR or existing source-location identifier. Individual carton QR scans are not required; an outbound unit QR is verified when issued.
 - [ ] The Outgoing header contains no non-functional or redundant generic Filter action.
 - [ ] Allocated and picked documents are visually separated into To Pick and To Dispatch queues and cannot expose the wrong phase action.
 - [ ] Generation creates an allocated list in To Pick; only the explicit non-scan Review & Approve action moves it to To Dispatch and enables Dispatch.
@@ -153,7 +157,7 @@ may differ from the stock owner.
 
 - Stage 1 commitment SHALL reserve the exact existing `inventory_units` rows for each pick-list line, equal to its committed box count and matching its item, lot, and location. The browser SHALL NOT supply carton IDs as allocation authority.
 - The To Pick review/approval screen remains non-scanning. Dispatch is the only carton-scan phase.
-- Dispatch SHALL accept one assigned-carton QR scan per committed line. That scan confirms the line's full preassigned carton set as an operator attestation; it is not per-carton verification. No pick-list scan is required at To Pick, no second line scan is required, and one scan cannot confirm another line.
+- This 2026-11-04 assigned-carton QR rule remains for legacy carton-scan flows only. For pallet-based stock it is superseded by the 2026-12-15 amendment: confirm the assigned pallet/tote or location identifier and exact reserved digital carton rows.
 - Final dispatch SHALL atomically transition the exact assigned carton rows, write carton history, update aggregate balances and commitments, and insert the immutable pick transaction.
 - If eligible carton identities do not cover the aggregate committed quantity, the entire commitment SHALL fail with a recoverable inventory traceability error; no synthetic identities or silent aggregate fallback are allowed.
 - Product Owner sign-off: Lauren, 2026-11-04 (explicit approval to reserve exact cartons and confirm one line per Dispatch scan).
@@ -176,9 +180,9 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 Sources: `23` pallet, position, and label amendments.
 
 - **Picks direct to a storage position** (one pallet per position). A whole-pallet pick scans the pallet at its position (R-PP-4).
-- **Partial picks break out a carton.** The carton gets its label before it is picked (`amendment-label-printing-placement.md` L4). Breakout is recorded as an event.
+- **Partial picks break out digitally.** Record the source pallet, location, item/lot, carton count, and event while preserving original pallet provenance. Physical carton labels are optional identification exceptions.
 - **Quarantined stock is never picked** (R-IN-9).
-- **Dispatch** keeps one scan per committed line (R-12 and R5 unchanged).
+- **Dispatch** confirms an assigned source pallet/tote or source location identifier against reserved digital carton rows. Representative carton scans are legacy-only for pallet-based stock.
 
 ## Decisions — partial-pick proof and short-count approval (2026-12-10)
 

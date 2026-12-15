@@ -32,7 +32,7 @@ Depends on: `amendment-pallet-label-format.md`, `amendment-scan-per-pallet.md`, 
 
 A position with loose cartons (no pallet ID) would break R-PP-1's "one pallet" rule in practice. Proposed rule:
 
-- **R-PP-9** A position MAY hold loose cartons only when they are one item and one lot, and they count as one occupied position. Loose cartons SHALL carry carton labels (`amendment-label-printing-placement.md` L4a). The position is recorded as holding a loose-carton group, not a pallet.
+- **R-PP-9 (clarified 2026-12-15)** A position MAY hold loose cartons only when they are one item and one lot, and they count as one occupied position. The position and digital carton records identify their storage; they retain their original pallet references. Carton labels or group QR codes are not required solely because cartons are separated.
 - **R-PP-10** A loose-carton group SHALL NOT share a position with a pallet.
 
 This keeps the one-occupant rule without forcing every loose carton onto a new pallet. It needs Product Owner confirmation (§6, Q2).

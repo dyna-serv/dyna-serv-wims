@@ -3,6 +3,16 @@
 Status: Approved
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 
+## Approved pallet handling-unit amendment — 2026-12-15
+
+See [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Approval authorizes additive schema work; implementation items remain open until verified.
+
+- [ ] Preserve immutable original pallet provenance and add the minimum current-handling-unit relation needed for split/outbound groups.
+- [ ] Add and verify constraints, RLS, compatibility, and consistency against `lot_location_balances` and physical location.
+- [ ] Verify existing linked/unlinked inventory is preserved without invented pallet provenance.
+- [x] Product Owner approval — User, 2026-12-15 (attached end-to-end workflow, “both parties approved”).
+- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
+
 ## Implementation Tasks
 
 ### Zone-only tracking areas amendment — 2026-10-23 (Approved)

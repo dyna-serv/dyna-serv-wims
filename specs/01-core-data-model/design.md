@@ -4,6 +4,10 @@ Status: Approved
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Depends on: specs/00-steering/ (tech.md, structure.md), specs/01-core-data-model/requirements.md
 
+## Approved pallet handling-unit amendment — 2026-12-15
+
+The canonical cross-feature relationship and transaction rules are in [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Preserve each `inventory_units` row's original pallet link. Add only the missing current-handling-unit relation needed for separated/outbound groups; keep aggregate quantity authority with `lot_location_balances`.
+
 ## 1. Data Model & Schema Definitions
 
 ### 1.1 Enumerations (`lib/db/schema/enums.ts`)

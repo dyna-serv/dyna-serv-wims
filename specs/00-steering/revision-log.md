@@ -3157,3 +3157,36 @@ The Product Owner directed "best industry practice" for three items left open du
   WIMS with ledger version `20261214163820`; live verification confirmed its
   `warehouse_layout_writer` owner, authenticated-only execute grant, and no
   change to the saved layout data/version.
+
+## 2026-12-15 — Approved pallet-based end-to-end workflow
+
+- **Approval:** Product Owner supplied the “Pallet-Based Inventory Tracking and End-to-End Workflow Integration” request and confirmed “both parties approved.” The amendment is recorded in `23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`; affected `01`, `07`, `08`, `11`, `18`, `23`, and `28` specs reference it. It supersedes representative-carton physical dispatch scans for pallet-mode stock while retaining exact digital carton identities and legacy carton QR support.
+- **Decision:** Preserve original receiving pallet provenance and track current handling unit separately. Reuse pallet/event, breakout, commitment, location, transaction, and carton-history structures; add only missing links. `lot_location_balances` remain the sole quantity authority. This approval does not authorize a production migration or inventory backfill.
+
+## Cross-track request — pallet handling-unit schema and workflow
+
+- **Migration authored:** `0120_pallet_current_handling_unit.sql`; it remains subject to schema review, real-Postgres verification, and renumbering if a newer migration exists.
+- **Scope:** Additive current-handling-unit relationship and consistency/RLS rules needed by the approved workflow. No second quantity ledger and no unverified legacy backfill.
+- **Approval:** The user approved the feature direction. Real-Postgres and RLS review is required before deployment. This migration has not been applied to production.
+
+## 2026-12-15 — Shared original pallet QR across storage splits
+
+- **Clarification:** Every digital carton keeps its original pallet ID/QR reference regardless of current location. Distributing cartons across storage locations uses the existing location identifiers and does not create a new QR, split-group identity, physical carton label, or mandatory carton scan. Individual carton records remain for digital monitoring and movement history.
+- **Visibility:** The original pallet view displays its remaining cartons by current location/item/lot. Each location links back to the original pallet and its all-location distribution. A physical outbound pallet/tote may receive a new QR when picked cartons are consolidated, while each carton keeps its original pallet reference.
+- **Picking:** For cartons still together, staff confirm the reserved count using the current pallet/tote QR. For cartons distributed as location-only stock, staff confirm the reserved count at the assigned source using that location's existing identifier; the system selects only the exact reserved digital carton rows for that location.
+- **Exception:** An additional physical identifier may be used only when staff cannot reliably identify the stock through existing location and physical storage identification; document the reason.
+- **Specification updates:** This clarification governs the approved pallet workflow amendment and supersedes older mandatory split-label/two-scan language for storage moves. No production migration or backfill is authorized by this clarification.
+
+## 2026-12-15 — Pallet workflow implementation progress
+
+- Added current handling-unit tracking while preserving `inventory_units.pallet_ref`, location-based confirmation for stock split across storage positions, pallet monitoring/detail pages, and pallet links from location detail.
+- Transfer completion now validates source/destination scans, stock, location eligibility, carton quantities, inspection state, and records the location movement without changing original pallet provenance. Transfer ledger rows now link to their exact transfer line.
+- Dispatch can optionally issue an outbound tote QR and item/lot carton manifest in the same transaction as the existing dispatch. It reuses the dispatched carton rows, records source pallet IDs, keeps original `pallet_ref` values, and opens the tote monitoring page after success. No carton QR labels or duplicate inventory rows are created.
+- Local verification: TypeScript passed; 72 focused tests passed across transfer, withdrawal/dispatch, and dispatch-page suites; ESLint and `git diff --check` passed. Real PostgreSQL 16 replayed the full migration chain through 0121 in a disposable Docker database; all 8 current-HU, original-pallet distribution, outbound-tote monitoring, RLS, and schema integration tests passed. Migrations 0120–0121 have not been applied to production. Physical outbound-QR verification before dispatch, migration review, and hands-on floor checks remain open, so implementation checklists stay open.
+- Follow-up regression fixes: the outbound tote event had been building its item/lot manifest from fields omitted by the dispatch query; dispatch now loads the pick-list line's item code and lot number. Real-Postgres testing caught that the selected-carton query must scope `FOR UPDATE` to `inventory_units` because its pallet join is left-optional. The canonical `pallet_contents` table remains receiving-only; outbound tote manifests stay in `pallet_events`, and live tote detail is derived from the same dispatched carton rows. A real-Postgres workflow test covers pallet QR confirmation, unchanged on-hand stock before dispatch, partial source remainder, outbound tote monitoring, preserved original pallet provenance, manifest item/lot identities, one balance decrement, one pick transaction, and no duplicate inventory-unit rows; the complete 8-test withdrawal integration suite and 49 unit tests pass. TypeScript, targeted ESLint, and `git diff --check` pass.
+
+## 2026-12-15 — Pre-dispatch outbound tote QR verification
+
+- Outbound tote creation is now an explicit pre-dispatch step after source carton confirmation. The screen displays the issued QR; staff scan it before dispatch. Server actions verify the tote belongs to the active pick list and that its item/lot/carton manifest still matches selected carton rows. Dispatch rechecks the created and verified events, manifest, source pallet IDs, and exact selected counts in its transaction; omitting verification after issuing a tote is rejected.
+- Updated migration 0120's deferred active-pallet guard: receiving pallets still require reconciled `pallet_contents`; outbound totes instead require an `outbound_created` event whose line carton counts sum to the tote carton count. This uses the existing event manifest and carton rows, with no added inventory rows or quantity ledger.
+- Disposable PostgreSQL 16 integration passed all 8 withdrawal tests and all 8 current-HU/schema/monitoring tests. The workflow test includes idempotent issuance/verification, wrong QR rejection, dispatch blocked before tote scan with balances unchanged, then successful exact-manifest verification and dispatch, original pallet provenance, source remainder, and monitoring. TypeScript, 55 focused withdrawal/dispatch page tests, ESLint (one existing unused-variable warning), and `git diff --check` pass. Migration 0120 remains unapplied to production; full cross-feature race/return review and floor hardware checks remain open.

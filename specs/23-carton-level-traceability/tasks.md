@@ -3,6 +3,17 @@
 Status: Approved
 Updated: 2026-08-28
 
+## Approved pallet-based end-to-end handling-unit amendment — 2026-12-15
+
+See [`amendment-pallet-based-end-to-end-workflow.md`](amendment-pallet-based-end-to-end-workflow.md). This supersedes representative-carton physical scans for pallet-mode stock; existing digital carton identities and legacy carton scan paths remain.
+
+- [ ] Integrate original pallet provenance with separate current handling-unit identity.
+- [ ] Complete pallet monitoring/detail, location distribution, and grouped digital Box Monitoring.
+- [ ] Integrate full/partial transfer and pick allocation with handling-unit manifests.
+- [ ] Verify handling-unit dispatch, legacy carton QR support, and no duplicate stock counting.
+- [x] Product Owner approval — User, 2026-12-15 (attached workflow request, “both parties approved”).
+- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
+
 ## Sign-off
 
 - Technical Lead: User / System, 2026-08-28
@@ -57,7 +68,7 @@ Each item is blocked until its phase is started under `00-steering/implementatio
 - [ ] Phase 1: carton identity derived from pallet and position; `reserved` state and breakout history (`23` amendment, `08` R3).
 - [ ] Phase 3: position-then-pallet putaway; reject occupied positions; child pallets into empty positions.
 - [ ] Phase 4: pallet ID generation at commit; reprint with watermark and audit log; print-at-event rule.
-- [ ] Phase 4: loose-carton labels before moves; whole-pallet hold prints nothing.
-- [ ] Phase 5: breakout event with carton label; two-scan loose move.
+- [ ] Phase 4: preserve original pallet reference during digital location moves; print no additional QR for a storage split. Support exception labels only when existing physical identification is insufficient.
+- [ ] Phase 5: record breakout and location history digitally; no mandatory carton label or two-scan move.
 - [ ] Phase 6: inspection case per lot group; sampling and holds (see `11` reconciliation).
 - [ ] Phase 9: backfill existing units without changing inventory totals.

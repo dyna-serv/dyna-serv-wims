@@ -178,9 +178,11 @@ export type PalletFixtures = {
 export async function seedPalletFixtures(sql: Sql, otherPartyId: string): Promise<PalletFixtures> {
   const [vend] = await sql`INSERT INTO parties (code, name) VALUES ('VEND-PF', 'Pallet Vendor') RETURNING id`;
   const [i1] = await sql`
-    INSERT INTO items (code, name, barcode, volume_cbm, spq) VALUES ('ITEM-PF1', 'Pallet Item 1', 'BC-PF1', 0.5, 10) RETURNING id`;
+    INSERT INTO items (code, name, barcode, volume_cbm, spq, default_supplier_party_id)
+    VALUES ('ITEM-PF1', 'Pallet Item 1', 'BC-PF1', 0.5, 10, ${vend.id as string}) RETURNING id`;
   const [i2] = await sql`
-    INSERT INTO items (code, name, barcode, volume_cbm, spq) VALUES ('ITEM-PF2', 'Pallet Item 2', 'BC-PF2', 0.5, 10) RETURNING id`;
+    INSERT INTO items (code, name, barcode, volume_cbm, spq, default_supplier_party_id)
+    VALUES ('ITEM-PF2', 'Pallet Item 2', 'BC-PF2', 0.5, 10, ${vend.id as string}) RETURNING id`;
   const mkWrr = async (num: string, party: string, item: string) => {
     const [w] = await sql`
       INSERT INTO wrr_documents (wrr_number, vendor_party_id, flow_type, status, staged_by_user_id)
@@ -194,8 +196,8 @@ export async function seedPalletFixtures(sql: Sql, otherPartyId: string): Promis
   const wrrItemOther = await mkWrr("WRR-PF-2", otherPartyId, i1.id as string);
   const mkLot = async (num: string, wrrItem: string, item: string) => {
     const [l] = await sql`
-      INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type)
-      VALUES (${num}, ${wrrItem}, ${item}, 'vmi') RETURNING id`;
+      INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, spq_snapshot)
+      VALUES (${num}, ${wrrItem}, ${item}, 'vmi', 10) RETURNING id`;
     return l.id as string;
   };
   return {

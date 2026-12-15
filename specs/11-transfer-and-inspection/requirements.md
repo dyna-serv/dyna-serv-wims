@@ -3,6 +3,10 @@
 Status: Approved
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
+## Approved pallet handling-unit transfer amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Full pallet movement preserves its QR and moves pallet/carton locations atomically. Partial movement records item/lot/count, source and destination, and a separated handling unit where needed; original pallet provenance remains unchanged and quantities reconcile to existing balances. Existing transfer approval, inspection, RLS, and transaction boundaries remain authoritative.
+
 ## 1. Purpose and scope
 
 This feature governs controlled internal movement of inventory between physical `locations` within the warehouse, together with inspection and exception handling specific to transfers and aging inventory.

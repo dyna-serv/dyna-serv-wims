@@ -32,6 +32,7 @@ import { dirname, resolve } from "node:path";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pageSource = () => readFileSync(resolve(__dirname, "../page.tsx"), "utf8");
 const checklistSource = () => readFileSync(resolve(__dirname, "../_components/PickListInteractiveChecklist.tsx"), "utf8");
+const scanFormSource = () => readFileSync(resolve(__dirname, "../_components/OfflineDispatchScanForm.tsx"), "utf8");
 
 describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/dispatch/page.tsx)", () => {
   // R7.5, R7.8 — page must exist as a module and export a default component
@@ -52,16 +53,12 @@ describe("DispatchConfirmationPage (app/(authenticated)/pick-lists/[pickListId]/
   });
 
   it("counts repeated shared item or lot QR scans at dispatch", () => {
-    const source = pageSource();
+    const source = `${pageSource()}\n${scanFormSource()}`;
     expect(source).toContain('name="barcode"');
-    expect(source).toContain("CameraScanBridge");
     expect(source).toContain("selectPickUnit");
-    expect(source).toContain("Scan QR for dispatch");
-    // Current approved design (specs/08 §Dispatch; screen plan F4): one matching
-    // QR verifies one committed location line. Repeated shared-QR counting was
-    // superseded by per-line verification, so the copy asserts the per-line rule.
-    expect(source).toContain("Scan one matching QR for each committed location line");
-    expect(source).toContain("Each scan confirms that line&apos;s full box quantity");
+    expect(source).toContain("Confirm assigned source");
+    expect(source).toContain("cartons stored separately, the existing location label");
+    expect(source).toContain("Individual carton QR labels are not required");
     expect(source).not.toContain('name="pickListItemId"');
     expect(source).toContain("Confirm Dispatch");
   });

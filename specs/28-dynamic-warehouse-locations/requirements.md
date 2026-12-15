@@ -4,6 +4,10 @@ Status: Approved — Product Owner and second approver, 2026-12-13 (both confirm
 Source: Product Owner's "Dynamic and Customizable Warehouse Location Management" request, 2026-12-13 (attached to conversation).
 Depends on: `01-core-data-model`, `02-rbac-roles`, `06-party-and-item-enrollment`, `07-incoming-receiving`, `08-outgoing-withdrawal-and-two-stage-commitment`, `11-transfer-and-inspection`, `16-reporting-and-analytics`, `23-carton-level-traceability`, `25-warehouse-map-visualization`.
 
+## Approved pallet handling-unit location integration — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Location details resolve current pallet/separated handling unit, original pallet lineage, item/lot quantities, reservations, and capacity from existing authorities. Confirmed movement updates occupancy atomically without changing total stock or double-counting original and separated units.
+
 ## Goal and existing-data contract
 
 Authorized users configure one warehouse's racks, areas, dimensions, positions, merges, and map geometry in Data Management → Locations. The saved configuration drives the map, table, eligible destination choices, and capacity calculations. Preserve all existing location UUIDs, inventory, transactions, and references. Import the existing map as the initial configuration; leave unmatched records visible for reconciliation. No automatic deletion, inventory movement, or reassignment.

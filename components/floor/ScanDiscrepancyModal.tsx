@@ -167,6 +167,27 @@ export function ScanDiscrepancyModal({
           recommendation: "Refresh the page and follow the approval or picking step shown above.",
           canEnroll: false,
         };
+      case "wrong_pick_list_handling_unit":
+        return {
+          title: "Tote QR Belongs to Another Pick List",
+          description: "The scanned outbound tote was not issued for this Pick List.",
+          recommendation: "Use the tote QR shown on this dispatch screen, or continue with the assigned source pallet or location.",
+          canEnroll: false,
+        };
+      case "outbound_handling_unit_not_verified":
+        return {
+          title: "Verify the Outbound Tote First",
+          description: "An outbound tote QR has been issued, but its scan has not been confirmed for this Pick List.",
+          recommendation: "Scan the tote QR shown on this screen, then confirm dispatch.",
+          canEnroll: false,
+        };
+      case "handling_unit_manifest_mismatch":
+        return {
+          title: "Tote Manifest Changed",
+          description: "The tote contents no longer match the reserved cartons on this Pick List. No stock was dispatched.",
+          recommendation: "Refresh the Pick List and ask a supervisor to review the tote and its source cartons.",
+          canEnroll: false,
+        };
       case "wrong_item":
       case "wrong_lot":
         return {

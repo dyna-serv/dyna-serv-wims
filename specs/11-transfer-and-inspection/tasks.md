@@ -4,6 +4,16 @@ Status: Approved
 Implementation: Complete (2026-08-08)
 Updated: 2026-08-08
 
+## Approved pallet handling-unit transfer amendment — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Approval authorizes integration into the existing transfer/inspection workflows.
+
+- [ ] Add full-pallet and partial handling-unit movement through the existing approved transfer transaction.
+- [ ] Enforce location occupancy/capacity and preserve quantities/original provenance in real PostgreSQL.
+- [ ] Verify inspection sampling and holds retain existing handling-unit and source-lineage rules.
+- [x] Product Owner approval — User, 2026-12-15 (attached workflow request, “both parties approved”).
+- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
+
 ## Implementation gate
 
 No transfer tables, routes, approval adapter, inspection mutation, scan flow, inventory transaction, or migration may be implemented until:

@@ -3,6 +3,10 @@
 Status: Approved
 Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
 
+## Approved pallet handling-unit integration — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. Committed pallet manifests, original carton identities, location, WRR references, and balances must be immediately readable by Master Inventory and Location. Ordinary receiving does not require individual carton labels.
+
 ## 1. Purpose and scope
 
 Incoming Receiving governs the inbound lifecycle from an external CIPL/packing-list reference through WRR staging, physical arrival, barcode reconciliation, inbound inspection, receipt confirmation, inventory posting, putaway handoff, and the incoming ledger.

@@ -11,6 +11,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { getLocation, getLocationInventory } from "@/lib/db/queries/locations";
 import { getLocationCapacitySummary } from "@/lib/location-map/status";
 import { getLocationTransactionLedger } from "@/lib/db/queries/ledgers";
+import { listLocationHandlingUnits } from "@/lib/db/queries/pallet-monitoring";
 import { DeactivateLocationSection } from "../_components/location-deactivate";
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
 import { LocationInventoryDataTable, LocationMovementLedgerTable } from "@/components/tables/MasterDataDetailTables";
@@ -47,7 +48,7 @@ export default async function LocationDetailPage({
     notFound();
   }
 
-  const [location, canManage, inventory] = await Promise.all([
+  const [location, canManage, inventory, handlingUnits] = await Promise.all([
     getLocation(db, locationId),
     requirePermission(resolver, "locations.manage").then(
       (r) => r.kind === "authorized",
@@ -55,6 +56,7 @@ export default async function LocationDetailPage({
     inventoryPerm.kind === "authorized"
       ? getLocationInventory(db, locationId)
       : Promise.resolve({ rows: [], itemCount: 0, totalUnits: 0, totalBoxes: 0, occupiedCbm: 0 }),
+    inventoryPerm.kind === "authorized" ? listLocationHandlingUnits(db, locationId) : Promise.resolve([]),
   ]);
   const formatPreferences = await getFormatPreferences();
 
@@ -265,6 +267,31 @@ export default async function LocationDetailPage({
             <div className="mt-4">
               <LocationInventoryDataTable rows={inventory.rows} />
             </div>
+          </div>
+
+          <div className="rounded-xl border border-outline-variant/40 bg-surface-white p-6 shadow-elevation-1">
+            <h2 className="font-heading font-semibold text-data-display text-on-surface">Pallet references and handling units</h2>
+            <p className="mt-1 font-body text-body-sm text-text-grey">Original pallet links stay with their cartons when stock is split across locations. Open a pallet to see its remaining cartons elsewhere.</p>
+            {handlingUnits.length === 0 ? (
+              <p className="mt-4 font-body text-body-sm text-text-grey">No pallet-linked or handling-unit stock is recorded at this location.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-outline-variant/30">
+                {handlingUnits.map((unit) => (
+                  <li key={unit.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0">
+                    <div>
+                      {unit.originalPalletCode ? (
+                        <p><span className="font-body text-body-sm text-text-grey">Original pallet: </span><Link href={`/inventory/pallets/${encodeURIComponent(unit.originalPalletCode)}`} className="font-mono text-body-md font-semibold text-brand-navy underline">{unit.originalPalletCode}</Link></p>
+                      ) : <p className="font-body text-body-sm text-text-grey">No verified original pallet link</p>}
+                      {unit.handlingUnitCode && unit.handlingUnitCode !== unit.originalPalletCode && (
+                        <p className="mt-1"><span className="font-body text-body-sm text-text-grey">Current handling unit: </span><Link href={`/inventory/pallets/${encodeURIComponent(unit.handlingUnitCode)}`} className="font-mono text-body-md font-semibold text-brand-navy underline">{unit.handlingUnitCode}</Link><span className="ml-2 font-body text-body-sm capitalize text-text-grey">{unit.handlingUnitType}</span></p>
+                      )}
+                      <p className="mt-1 font-body text-body-sm text-text-grey">{unit.contents.map((content) => `${content.itemCode} / ${content.lotNumber}`).join(", ")}</p>
+                    </div>
+                    <p className="font-mono text-body-md text-on-surface">{unit.onHand} on hand · {unit.available} available · {unit.reserved} reserved</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </section>
       )}

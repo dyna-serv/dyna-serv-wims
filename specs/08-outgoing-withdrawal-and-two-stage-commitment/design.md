@@ -3,6 +3,10 @@
 Status: Approved
 Updated: 2026-11-04 (DRA import runtime contract; approval unchanged)
 
+## Approved pallet-based handling-unit amendment — 2026-12-15
+
+The amended allocation, physical pick, staging, and dispatch contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Keep existing commercial lines, pricing, FIFO/FEFO, commitment rows, quantity authority, and final dispatch transaction. Add source handling-unit allocation and outbound-unit manifest verification to that same authority. For pallet-mode stock, a unit QR confirms the registered manifest; a representative carton QR does not stand in for unverified cartons. Legacy carton scan behavior remains available.
+
 ## 1. Design intent
 
 Outbound withdrawal is an authoritative pick-list-generation-and-execution workflow, not a single “click to subtract stock” action. It starts from the Master Inventory surface and keeps the final inventory decrement at a server transaction boundary. There is no separate withdrawal-request entity.

@@ -2,6 +2,15 @@
 
 Status: Approved — Product Owner and second approver, 2026-12-13 (both confirmed in conversation). Implementation tasks remain open until verified.
 
+## Approved pallet monitoring/location integration — 2026-12-15
+
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md).
+
+- [ ] Show current handling units, original pallet lineage, item/lot quantities, reservations, and location capacity in location details.
+- [ ] Verify full/partial movement updates stable location IDs and capacity without double-counting.
+- [x] Product Owner approval — User, 2026-12-15 (attached workflow request, “both parties approved”).
+- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
+
 - [x] Read full Product Owner request and inspect current map, location query, canonical IDs, and affected module boundaries.
 - [x] Run read-only census: 807 location rows; 472 static map cells; 440 matched; 367 unmatched; 32 unmatched with positive stock balances. Record live zone values that differ from existing spec assumptions.
 - [x] Reconcile `01`/`06` zone and capacity semantics and `25` read-only map contract with this approved package. `location_type` determines operational eligibility; zone is a physical tag; configured capacity writes the existing effective `max_cbm_capacity`. Product Owner decided on 2026-12-13 that all 367 unmatched rows remain in an Unmapped list for individual staff placement. No automatic deletion or reassignment.

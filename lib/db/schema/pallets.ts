@@ -9,10 +9,13 @@ import { locations } from "./locations";
 
 export const palletStatuses = ["active", "released", "consumed"] as const;
 export type PalletStatus = (typeof palletStatuses)[number];
+export const handlingUnitTypes = ["pallet", "tote"] as const;
+export type HandlingUnitType = (typeof handlingUnitTypes)[number];
 
 export const pallets = pgTable("pallets", {
   id: uuid("id").primaryKey().defaultRandom(),
   palletId: text("pallet_id").notNull().unique(), // system-generated, never reused
+  handlingUnitType: text("handling_unit_type").$type<HandlingUnitType>().notNull().default("pallet"),
   // Legacy summary fields are null for mixed-content pallets; pallet_contents
   // is authoritative for their item and lot composition.
   itemId: uuid("item_id").references(() => items.id),
@@ -32,6 +35,7 @@ export const pallets = pgTable("pallets", {
   lotNumberNonblank: check("pallets_lot_number_nonblank", sql`btrim(${table.lotNumber}) <> ''`),
   cartonCountPositive: check("pallets_carton_count_positive", sql`${table.cartonCount} > 0`),
   statusCheck: check("pallets_status_check", sql`${table.status} in ('active', 'released', 'consumed')`),
+  handlingUnitTypeCheck: check("pallets_handling_unit_type_check", sql`${table.handlingUnitType} in ('pallet', 'tote')`),
   noSelfParent: check("pallets_no_self_parent", sql`${table.parentPalletId} is null or ${table.parentPalletId} <> ${table.id}`),
   palletIdNormalisedUnique: uniqueIndex("pallets_pallet_id_normalised_unique").on(sql`lower(regexp_replace(${table.palletId}, '^[\\s\\u00a0]+|[\\s\\u00a0]+$', '', 'g'))`),
   lotIdx: index("pallets_lot_idx").on(table.lotId),

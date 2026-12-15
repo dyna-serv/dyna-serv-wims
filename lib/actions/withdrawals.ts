@@ -27,7 +27,7 @@
 //     withdrawal.request, withdrawal.execute, withdrawal.view
 //   specs/00-steering/tech.md — RBAC always from session, never client params.
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -48,6 +48,8 @@ import { generatedDocuments } from "@/lib/db/schema/documents";
 import { auditLog } from "@/lib/db/schema/audit";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { inventoryUnits, cartonStatusHistory } from "@/lib/db/schema/inventory_units";
+import { pallets } from "@/lib/db/schema/pallets";
+import { palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import {
   listOutgoingLedger as queryListOutgoingLedger,
@@ -60,7 +62,6 @@ import type {
 } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
-import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { positiveInteger } from "@/lib/inventory/quantities";
 import { expiryReleaseReview, recordExpiryAcknowledgement } from "@/lib/inventory/expiry-acknowledgement";
@@ -146,7 +147,11 @@ export type RequestFifoOverrideResult =
   | { ok: false; errors: string[] };
 
 export type DispatchPickListResult =
-  | { ok: true }
+  | { ok: true; outboundHandlingUnitCode?: string }
+  | { ok: false; errors: string[] };
+
+export type OutboundHandlingUnitResult =
+  | { ok: true; code: string; alreadyIssued?: boolean }
   | { ok: false; errors: string[] };
 
 export type MarkPickListPickedResult =
@@ -865,9 +870,8 @@ export async function commitWithdrawal(
 
 /**
  * Accepts one matching carton/item/lot QR for its committed dispatch line.
- * The scan verifies the line's full committed box quantity. Physical unit rows
- * are assigned server-side to retain the commitment/accounting invariant; the
- * scanned carton ID identifies the line but does not choose its quantity.
+ * Stage 1 already reserved the exact digital carton rows, so a physical scan
+ * moves those rows from reserved to selected; it never allocates new stock.
  */
 export async function selectPickUnit(
   resolver: RequestAuthorizationResolver,
@@ -909,6 +913,129 @@ export async function selectPickUnit(
         return { ok: false as const, errors: ["invalid_status"] };
       }
 
+      // Pallet mode uses one physical QR for the source handling unit. Stage 1
+      // has already reserved exact digital cartons and attached them to lines;
+      // this scan selects only those assigned rows carried by this HU. It may
+      // complete several item/lot lines when a pallet is mixed.
+      if (/^DSGC-(?:PLT|HU)-/.test(scannedValue)) {
+        const [handlingUnit] = (await db
+          .select({ id: pallets.id, status: pallets.status })
+          .from(pallets)
+          .where(eq(pallets.palletId, scannedValue))
+          .limit(1)
+          .for("update")) as AnyRecord[];
+        if (!handlingUnit || handlingUnit.status !== "active") {
+          return { ok: false as const, errors: ["wrong_handling_unit_qr"] };
+        }
+        const lineIds = lineRows.map((line) => String(line.id));
+        const reserved = (await db
+          .select({ id: inventoryUnits.id, cartonId: inventoryUnits.cartonId, locationId: inventoryUnits.locationId, pickListItemId: inventoryUnits.pickListItemId })
+          .from(inventoryUnits)
+          .where(and(
+            eq(inventoryUnits.currentHandlingUnitRef, String(handlingUnit.id)),
+            eq(inventoryUnits.status, "reserved"),
+            inArray(inventoryUnits.pickListItemId, lineIds),
+          ))
+          .orderBy(asc(inventoryUnits.unitIndex), asc(inventoryUnits.id))
+          .for("update")) as AnyRecord[];
+        if (reserved.length === 0) return { ok: false as const, errors: ["handling_unit_has_no_open_allocation"] };
+
+        for (const line of lineRows) {
+          const allocatedHere = reserved.filter((unit) => unit.pickListItemId === line.id).length;
+          if (allocatedHere === 0) continue;
+          const alreadySelected = (await db
+            .select({ id: inventoryUnits.id })
+            .from(inventoryUnits)
+            .where(and(
+              eq(inventoryUnits.pickListItemId, line.id),
+              eq(inventoryUnits.status, "selected"),
+            ))) as AnyRecord[];
+          if (alreadySelected.length + allocatedHere > Number(line.numberOfBoxes)) {
+            return { ok: false as const, errors: ["handling_unit_allocation_conflict"] };
+          }
+        }
+        await db.update(inventoryUnits)
+          .set({ status: "selected", updatedAt: new Date() })
+          .where(and(
+            eq(inventoryUnits.currentHandlingUnitRef, String(handlingUnit.id)),
+            eq(inventoryUnits.status, "reserved"),
+            inArray(inventoryUnits.pickListItemId, lineIds),
+          ));
+        await db.insert(cartonStatusHistory).values(reserved.map((unit) => ({
+          inventoryUnitId: unit.id as string,
+          cartonId: unit.cartonId as string,
+          previousStatus: "reserved",
+          newStatus: "selected",
+          locationId: unit.locationId as string,
+          changedByUserId: perm.context.userId,
+          reason: `Source handling unit ${scannedValue} confirmed for pick list ${pickListId}`,
+        })));
+        return {
+          ok: true as const,
+          selectedCount: reserved.length,
+          requiredCount: reserved.length,
+        };
+      }
+
+      // A storage split has no new handling-unit QR. The assigned location's
+      // existing identifier is the physical source cue; only exact reserved
+      // digital carton rows at that location are confirmed. Their immutable
+      // pallet_ref remains untouched.
+      const [sourceLocation] = (await db
+        .select({ id: locations.id })
+        .from(locations)
+        .where(and(eq(locations.label, scannedValue), eq(locations.isActive, true)))
+        .limit(1)
+        .for("update")) as AnyRecord[];
+      if (sourceLocation) {
+        const lineIds = lineRows.map((line) => String(line.id));
+        const reserved = (await db
+          .select({ id: inventoryUnits.id, cartonId: inventoryUnits.cartonId, locationId: inventoryUnits.locationId, pickListItemId: inventoryUnits.pickListItemId })
+          .from(inventoryUnits)
+          .where(and(
+            eq(inventoryUnits.locationId, String(sourceLocation.id)),
+            eq(inventoryUnits.status, "reserved"),
+            isNull(inventoryUnits.currentHandlingUnitRef),
+            inArray(inventoryUnits.pickListItemId, lineIds),
+          ))
+          .orderBy(asc(inventoryUnits.unitIndex), asc(inventoryUnits.id))
+          .for("update")) as AnyRecord[];
+        if (reserved.length > 0) {
+          for (const line of lineRows) {
+            const allocatedHere = reserved.filter((unit) => unit.pickListItemId === line.id).length;
+            if (allocatedHere === 0) continue;
+            const alreadySelected = (await db
+              .select({ id: inventoryUnits.id })
+              .from(inventoryUnits)
+              .where(and(
+                eq(inventoryUnits.pickListItemId, line.id),
+                eq(inventoryUnits.status, "selected"),
+              ))) as AnyRecord[];
+            if (alreadySelected.length + allocatedHere > Number(line.numberOfBoxes)) {
+              return { ok: false as const, errors: ["location_allocation_conflict"] };
+            }
+          }
+          await db.update(inventoryUnits)
+            .set({ status: "selected", updatedAt: new Date() })
+            .where(and(
+              eq(inventoryUnits.locationId, String(sourceLocation.id)),
+              eq(inventoryUnits.status, "reserved"),
+              isNull(inventoryUnits.currentHandlingUnitRef),
+              inArray(inventoryUnits.pickListItemId, lineIds),
+            ));
+          await db.insert(cartonStatusHistory).values(reserved.map((unit) => ({
+            inventoryUnitId: unit.id as string,
+            cartonId: unit.cartonId as string,
+            previousStatus: "reserved",
+            newStatus: "selected",
+            locationId: unit.locationId as string,
+            changedByUserId: perm.context.userId,
+            reason: `Storage location ${scannedValue} confirmed for pick list ${pickListId}`,
+          })));
+          return { ok: true as const, selectedCount: reserved.length, requiredCount: reserved.length };
+        }
+      }
+
       // Migration-origin carton labels carry the durable inventory-unit ID.
       // Resolve and reserve that exact carton instead of falling back to the
       // shared lot/item QR behavior below.
@@ -928,8 +1055,8 @@ export async function selectPickUnit(
           .where(eq(inventoryUnits.unitId, inventoryUnitId))
           .limit(1)) as AnyRecord[];
         if (!unit) return { ok: false as const, errors: ["wrong_item_or_lot_qr"] };
-        if (unit.status !== "available" || unit.pickListItemId) return { ok: false as const, errors: ["box_already_selected"] };
-        const line = lineRows.find((candidate) => candidate.lotId === unit.lotId && candidate.locationId === unit.locationId);
+        if (unit.status !== "reserved" || !unit.pickListItemId) return { ok: false as const, errors: ["box_already_selected"] };
+        const line = lineRows.find((candidate) => candidate.id === unit.pickListItemId && candidate.lotId === unit.lotId && candidate.locationId === unit.locationId);
         if (!line) return { ok: false as const, errors: ["wrong_item_or_lot_qr"] };
         inventoryUnitLineId = line.id;
         preferredInventoryUnitRowId = unit.id;
@@ -974,24 +1101,25 @@ export async function selectPickUnit(
       const neededCount = requiredCount - selectedRows.length;
       if (neededCount <= 0) return { ok: false as const, errors: ["line_complete"] };
 
-      // The matching QR verifies the line on the pallet. Assign all remaining
-      // physical units for this line from this committed lot/location.
-      const availableUnitRows = (await db
+      // Stage 1 assigned these exact internal carton rows to the line and
+      // reserved them. Dispatch evidence can only select that reservation.
+      const reservedUnitRows = (await db
         .select({
           id: inventoryUnits.id,
+          cartonId: inventoryUnits.cartonId,
           lotId: inventoryUnits.lotId,
           locationId: inventoryUnits.locationId,
           status: inventoryUnits.status,
           pickListItemId: inventoryUnits.pickListItemId,
+          unitIndex: inventoryUnits.unitIndex,
         })
         .from(inventoryUnits)
         .where(and(
-          eq(inventoryUnits.lotId, line.lotId),
-          eq(inventoryUnits.locationId, line.locationId),
-          eq(inventoryUnits.status, "available"),
-          sql`${inventoryUnits.pickListItemId} IS NULL`,
+          eq(inventoryUnits.pickListItemId, line.id),
+          eq(inventoryUnits.status, "reserved"),
         ))
-        .limit(neededCount)) as AnyRecord[];
+        .orderBy(asc(inventoryUnits.unitIndex), asc(inventoryUnits.id))
+        .for("update")) as AnyRecord[];
 
       // A unique carton QR identifies its committed line too. Include that
       // scanned unit first, then assign the rest of the line's committed units
@@ -999,60 +1127,34 @@ export async function selectPickUnit(
       const unitRows = preferredInventoryUnitRowId
         ? [
             { id: preferredInventoryUnitRowId },
-            ...availableUnitRows.filter((unit) => unit.id !== preferredInventoryUnitRowId),
+            ...reservedUnitRows.filter((unit) => unit.id !== preferredInventoryUnitRowId),
           ].slice(0, neededCount)
-        : availableUnitRows;
+        : reservedUnitRows;
+
+      const stillMissingCount = neededCount - unitRows.length;
+      if (stillMissingCount > 0) {
+        return { ok: false as const, errors: ["carton_traceability_conflict"] };
+      }
 
       for (const unit of unitRows) {
         await db
           .update(inventoryUnits)
           .set({ status: "selected", pickListItemId: line.id, updatedAt: new Date() })
-          .where(and(eq(inventoryUnits.id, unit.id), eq(inventoryUnits.status, "available")));
+          .where(and(
+            eq(inventoryUnits.id, unit.id),
+            eq(inventoryUnits.status, "reserved"),
+            eq(inventoryUnits.pickListItemId, line.id),
+          ));
       }
-
-      const stillMissingCount = neededCount - unitRows.length;
-      if (stillMissingCount > 0) {
-        // Older aggregate receipts can have a confirmed lot balance but fewer
-        // internal unit rows than physical boxes. A shared QR still represents
-        // the committed boxes, so reconstruct any missing internal accounting
-        // rows from the authoritative lot source rather than rejecting a valid scan.
-        const sourceRows = (await db
-          .select({
-            wrrItemId: lots.wrrItemId,
-            migrationBatchId: lots.migrationBatchId,
-            unitIndex: inventoryUnits.unitIndex,
-          })
-          .from(lots)
-          .leftJoin(inventoryUnits, eq(inventoryUnits.lotId, lots.id))
-          .where(eq(lots.id, line.lotId))) as Array<{
-            wrrItemId: string | null;
-            migrationBatchId: string | null;
-            unitIndex: number | null;
-          }>;
-        // Older aggregate and migration lots may not have a WRR source line.
-        // The lot/location commitment is still authoritative, so create
-        // durable box identities with whichever provenance is available.
-        const wrrItemId = sourceRows[0]?.wrrItemId ?? null;
-        const migrationBatchId = sourceRows[0]?.migrationBatchId ?? null;
-        let nextUnitIndex = Math.max(0, ...sourceRows.map((row) => row.unitIndex ?? 0)) + 1;
-
-        for (let i = 0; i < stillMissingCount; i++) {
-          const unitId = randomUUID();
-          await db
-            .insert(inventoryUnits)
-            .values({
-              unitId,
-              cartonId: cartonIdFromUnitId(unitId),
-              unitIndex: nextUnitIndex++,
-              wrrItemId,
-              migrationBatchId,
-              lotId: line.lotId,
-              locationId: line.locationId,
-              status: "selected",
-              pickListItemId: line.id,
-            });
-        }
-      }
+      await db.insert(cartonStatusHistory).values(unitRows.map((unit) => ({
+        inventoryUnitId: unit.id as string,
+        cartonId: unit.cartonId as string,
+        previousStatus: "reserved",
+        newStatus: "selected",
+        locationId: unit.locationId as string,
+        changedByUserId: perm.context.userId,
+        reason: `Pick list ${pickListId} item/lot scan confirmation`,
+      })));
 
       return {
         ok: true as const,
@@ -1133,6 +1235,167 @@ export async function markPickListPicked(
   return completeExactPick(resolver, pickListId, rlsDeps);
 }
 
+/** Issues a tote QR only after all assigned source cartons have been confirmed. */
+export async function issueOutboundHandlingUnit(
+  resolver: RequestAuthorizationResolver,
+  pickListId: string,
+  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+): Promise<OutboundHandlingUnitResult> {
+  const perm = await requirePermission(resolver, "dispatch.execute");
+  if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+  if (!(await verifyFloorNetworkAccess()).allowed) return { ok: false, errors: ["network_restricted"] };
+
+  try {
+    const result = await withRlsTransaction(rlsDeps, async (tx) => {
+      const db = tx.db as DbLike;
+      const [pickList] = (await db.select({ id: pickLists.id, status: pickLists.status })
+        .from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update")) as AnyRecord[];
+      if (!pickList) return { ok: false as const, errors: ["not_found"] };
+      if (pickList.status !== "picked") return { ok: false as const, errors: ["invalid_status"] };
+
+      const existing = (await db.select({ palletId: pallets.palletId, eventData: palletEvents.eventData })
+        .from(palletEvents).innerJoin(pallets, eq(pallets.id, palletEvents.palletId))
+        .where(and(eq(palletEvents.eventType, "outbound_created"), eq(pallets.handlingUnitType, "tote"), sql`${palletEvents.eventData}->>'pickListId' = ${pickListId}`))) as AnyRecord[];
+      const prior = existing[0];
+      if (prior?.palletId) return { ok: true as const, code: String(prior.palletId), alreadyIssued: true };
+
+      const lines = (await db.select({
+        id: pickListItems.id,
+        itemId: pickListItems.itemId,
+        itemCode: pickListItems.itemCode,
+        lotId: pickListItems.lotId,
+        lotNumber: lots.lotNumber,
+        numberOfBoxes: pickListItems.numberOfBoxes,
+      }).from(pickListItems).innerJoin(lots, eq(lots.id, pickListItems.lotId))
+        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+      if (!lines.length) return { ok: false as const, errors: ["no_pick_lines"] };
+
+      const lineIds = lines.map((line) => String(line.id));
+      const selected = (await db.select({
+        id: inventoryUnits.id,
+        pickListItemId: inventoryUnits.pickListItemId,
+        palletRef: inventoryUnits.palletRef,
+        sourcePalletCode: pallets.palletId,
+      }).from(inventoryUnits).leftJoin(pallets, eq(inventoryUnits.palletRef, pallets.id))
+        .where(and(inArray(inventoryUnits.pickListItemId, lineIds), eq(inventoryUnits.status, "selected")))
+        .for("update", { of: inventoryUnits })) as AnyRecord[];
+      if (lines.some((line) => selected.filter((unit) => unit.pickListItemId === line.id).length !== Number(line.numberOfBoxes))) {
+        return { ok: false as const, errors: ["scan_evidence_incomplete"] };
+      }
+
+      if (!db.execute) return { ok: false as const, errors: ["handling_unit_unavailable"] };
+      const idRows = (await db.execute(sql`SELECT public.issue_handling_unit_id() AS handling_unit_id`)) as Array<{ handling_unit_id?: string }>;
+      const code = idRows[0]?.handling_unit_id;
+      if (!code) return { ok: false as const, errors: ["handling_unit_unavailable"] };
+      const totalBoxes = lines.reduce((sum, line) => sum + Number(line.numberOfBoxes), 0);
+      const [tote] = (await db.insert(pallets).values({
+        palletId: code,
+        handlingUnitType: "tote",
+        cartonCount: totalBoxes,
+        status: "active",
+        locationId: null,
+      }).returning({ id: pallets.id })) as Array<{ id: string }>;
+      if (!tote?.id) return { ok: false as const, errors: ["handling_unit_unavailable"] };
+      const sourcePalletIds = [...new Set(selected.map((unit) => unit.palletRef).filter((id): id is string => Boolean(id)))];
+      const sourcePallets = [...new Map(selected.filter((unit) => unit.palletRef && unit.sourcePalletCode)
+        .map((unit) => [unit.palletRef, { id: unit.palletRef, palletId: unit.sourcePalletCode }])).values()];
+      await db.insert(palletEvents).values({
+        palletId: tote.id,
+        eventType: "outbound_created",
+        eventData: {
+          pickListId,
+          cartonCount: totalBoxes,
+          sourcePalletIds,
+          sourcePallets,
+          manifest: lines.map((line) => ({
+            pickListItemId: line.id,
+            itemId: line.itemId,
+            itemCode: line.itemCode,
+            lotId: line.lotId,
+            lotNumber: line.lotNumber,
+            cartons: Number(line.numberOfBoxes),
+          })),
+        },
+        actorUserId: perm.context.userId,
+      });
+      return { ok: true as const, code };
+    });
+    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+    return result.value;
+  } catch (error) {
+    console.error("Outbound handling unit issuance failed", error);
+    return { ok: false, errors: ["handling_unit_unavailable"] };
+  }
+}
+
+/** Confirms the newly issued tote QR and its pick-list manifest before dispatch. */
+export async function verifyOutboundHandlingUnit(
+  resolver: RequestAuthorizationResolver,
+  pickListId: string,
+  rawCode: string,
+  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+): Promise<OutboundHandlingUnitResult> {
+  const perm = await requirePermission(resolver, "dispatch.execute");
+  if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+  if (!(await verifyFloorNetworkAccess()).allowed) return { ok: false, errors: ["network_restricted"] };
+  const code = rawCode.trim();
+  if (!code) return { ok: false, errors: ["invalid_qr"] };
+
+  try {
+    const result = await withRlsTransaction(rlsDeps, async (tx) => {
+      const db = tx.db as DbLike;
+      const [tote] = (await db.select({ id: pallets.id, status: pallets.status, handlingUnitType: pallets.handlingUnitType })
+        .from(pallets).where(eq(pallets.palletId, code)).limit(1).for("update")) as AnyRecord[];
+      if (!tote || tote.handlingUnitType !== "tote" || tote.status !== "active") {
+        return { ok: false as const, errors: ["wrong_handling_unit_qr"] };
+      }
+      const events = (await db.select({ eventType: palletEvents.eventType, eventData: palletEvents.eventData })
+        .from(palletEvents).where(eq(palletEvents.palletId, tote.id))) as AnyRecord[];
+      const created = events.find((event) => event.eventType === "outbound_created" && event.eventData?.pickListId === pickListId);
+      if (!created) return { ok: false as const, errors: ["wrong_pick_list_handling_unit"] };
+      if (events.some((event) => event.eventType === "outbound_verified" && event.eventData?.pickListId === pickListId)) {
+        return { ok: true as const, code, alreadyIssued: true };
+      }
+      const manifest = Array.isArray(created.eventData?.manifest) ? created.eventData.manifest as AnyRecord[] : [];
+      const lines = (await db.select({
+        id: pickListItems.id,
+        itemId: pickListItems.itemId,
+        itemCode: pickListItems.itemCode,
+        lotId: pickListItems.lotId,
+        lotNumber: lots.lotNumber,
+        numberOfBoxes: pickListItems.numberOfBoxes,
+      }).from(pickListItems).innerJoin(lots, eq(lots.id, pickListItems.lotId))
+        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+      const selected = (await db.select({ pickListItemId: inventoryUnits.pickListItemId })
+        .from(inventoryUnits).where(and(
+          inArray(inventoryUnits.pickListItemId, lines.map((line) => String(line.id))),
+          eq(inventoryUnits.status, "selected"),
+        ))) as AnyRecord[];
+      const matches = lines.length === manifest.length && lines.every((line) => {
+        const entry = manifest.find((candidate) => candidate.pickListItemId === line.id);
+        const selectedCount = selected.filter((unit) => unit.pickListItemId === line.id).length;
+        return entry?.itemId === line.itemId && entry?.itemCode === line.itemCode
+          && entry?.lotId === line.lotId && entry?.lotNumber === line.lotNumber
+          && Number(entry?.cartons) === Number(line.numberOfBoxes)
+          && selectedCount === Number(line.numberOfBoxes);
+      });
+      if (!matches) return { ok: false as const, errors: ["handling_unit_manifest_mismatch"] };
+      await db.insert(palletEvents).values({
+        palletId: tote.id,
+        eventType: "outbound_verified",
+        eventData: { pickListId, palletId: code, verifiedManifest: manifest },
+        actorUserId: perm.context.userId,
+      });
+      return { ok: true as const, code };
+    });
+    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+    return result.value;
+  } catch (error) {
+    console.error("Outbound handling unit verification failed", error);
+    return { ok: false, errors: ["handling_unit_manifest_mismatch"] };
+  }
+}
+
 /**
  * Legacy mutation entry point retained for old form submissions.
  *
@@ -1174,6 +1437,7 @@ export async function dispatchPickList(
   scannedPickListItemIds: string[],
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
   expiryAcknowledgement?: unknown,
+  requestedOutboundHandlingUnitCode?: string,
 ): Promise<DispatchPickListResult> {
   // Step 1: Authorization — dispatch.execute required (design.md §7).
   // 2026-08-08: was "withdrawal.execute" — see commitWithdrawal's note above.
@@ -1253,7 +1517,9 @@ export async function dispatchPickList(
         .select({
           id: pickListItems.id,
           itemId: pickListItems.itemId,
+          itemCode: pickListItems.itemCode,
           lotId: pickListItems.lotId,
+          lotNumber: lots.lotNumber,
           locationId: pickListItems.locationId,
           qty: pickListItems.qty,
           numberOfBoxes: pickListItems.numberOfBoxes,
@@ -1410,12 +1676,17 @@ export async function dispatchPickList(
       // numberOfBoxes = 3 must have exactly 3 'selected' inventory_units rows
       // pointing at its pick_list_item_id, no more, no fewer.
       const selectedUnitRows = (await db
-        .select({ pickListItemId: inventoryUnits.pickListItemId })
+        .select({
+          id: inventoryUnits.id,
+          cartonId: inventoryUnits.cartonId,
+          locationId: inventoryUnits.locationId,
+          pickListItemId: inventoryUnits.pickListItemId,
+        })
         .from(inventoryUnits)
         .where(and(
           inArray(inventoryUnits.pickListItemId, committedItems.map((line) => line.id)),
           eq(inventoryUnits.status, "selected"),
-        ))) as Array<{ pickListItemId: string | null }>;
+        ))) as Array<{ id: string; cartonId: string; locationId: string; pickListItemId: string | null }>;
       const selectedCounts = new Map<string, number>();
       for (const row of selectedUnitRows) {
         if (row.pickListItemId) {
@@ -1431,6 +1702,60 @@ export async function dispatchPickList(
         )
       ) {
         return { ok: false as const, errors: ["scan_evidence_incomplete"] };
+      }
+
+      // An outbound tote QR must have been issued and scanned before dispatch.
+      // Recheck its pick-list manifest in this transaction so a stale or
+      // mismatched tote cannot commit the reserved cartons.
+      let outboundHandlingUnitId: string | null = null;
+      let outboundHandlingUnitCode: string | undefined;
+      let outboundSourcePalletIds: string[] = [];
+      const issuedOutboundEvents = (await db.select({ eventData: palletEvents.eventData })
+        .from(palletEvents).where(and(
+          eq(palletEvents.eventType, "outbound_created"),
+          sql`${palletEvents.eventData}->>'pickListId' = ${pickListId}`,
+        ))) as AnyRecord[];
+      if (issuedOutboundEvents.some((event) => event.eventData?.pickListId === pickListId) && !requestedOutboundHandlingUnitCode) {
+        return { ok: false as const, errors: ["outbound_handling_unit_not_verified"] };
+      }
+      if (requestedOutboundHandlingUnitCode) {
+        const [outboundUnit] = (await db.select({ id: pallets.id, status: pallets.status, handlingUnitType: pallets.handlingUnitType })
+          .from(pallets).where(eq(pallets.palletId, requestedOutboundHandlingUnitCode)).limit(1).for("update")) as AnyRecord[];
+        if (!outboundUnit || outboundUnit.status !== "active" || outboundUnit.handlingUnitType !== "tote") {
+          return { ok: false as const, errors: ["wrong_handling_unit_qr"] };
+        }
+        const toteEvents = (await db.select({ eventType: palletEvents.eventType, eventData: palletEvents.eventData })
+          .from(palletEvents).where(eq(palletEvents.palletId, outboundUnit.id))) as AnyRecord[];
+        const created = toteEvents.find((event) => event.eventType === "outbound_created" && event.eventData?.pickListId === pickListId);
+        const verified = toteEvents.find((event) => event.eventType === "outbound_verified" && event.eventData?.pickListId === pickListId);
+        if (!created || !verified) return { ok: false as const, errors: ["outbound_handling_unit_not_verified"] };
+        const manifest = Array.isArray(created.eventData?.manifest) ? created.eventData.manifest as AnyRecord[] : [];
+        const matchesManifest = committedItems.length === manifest.length && committedItems.every((line) => {
+          const entry = manifest.find((candidate) => candidate.pickListItemId === line.id);
+          return entry?.itemId === line.itemId && entry?.itemCode === line.itemCode
+            && entry?.lotId === line.lotId && entry?.lotNumber === line.lotNumber
+            && Number(entry?.cartons) === Number(line.numberOfBoxes);
+        });
+        if (!matchesManifest) return { ok: false as const, errors: ["handling_unit_manifest_mismatch"] };
+        outboundHandlingUnitId = String(outboundUnit.id);
+        outboundHandlingUnitCode = String(requestedOutboundHandlingUnitCode);
+        const selectedUnits = (await db.select({
+          id: inventoryUnits.id,
+          palletRef: inventoryUnits.palletRef,
+          pickListItemId: inventoryUnits.pickListItemId,
+          sourcePalletCode: pallets.palletId,
+        }).from(inventoryUnits).leftJoin(pallets, eq(inventoryUnits.palletRef, pallets.id)).where(and(
+          inArray(inventoryUnits.pickListItemId, committedItems.map((line) => line.id)),
+          eq(inventoryUnits.status, "selected"),
+        )).for("update", { of: inventoryUnits })) as Array<{ id: string; palletRef: string | null; pickListItemId: string | null; sourcePalletCode: string | null }>;
+        const totalBoxes = committedItems.reduce((sum, line) => sum + Number(line.numberOfBoxes), 0);
+        if (selectedUnits.length !== totalBoxes) return { ok: false as const, errors: ["scan_evidence_incomplete"] };
+        outboundSourcePalletIds = [...new Set(selectedUnits.map((unit) => unit.palletRef).filter((id): id is string => Boolean(id)))];
+        const createdSourceIds = Array.isArray(created.eventData?.sourcePalletIds) ? created.eventData.sourcePalletIds as string[] : [];
+        if (createdSourceIds.length !== outboundSourcePalletIds.length
+          || !createdSourceIds.every((id) => outboundSourcePalletIds.includes(id))) {
+          return { ok: false as const, errors: ["handling_unit_manifest_mismatch"] };
+        }
       }
 
       await recordExpiryAcknowledgement(db, "dispatch", pickListId, userId, expiryAcknowledgement, dispatchExpiryLines, dispatchExpiryNow);
@@ -1545,11 +1870,25 @@ export async function dispatchPickList(
         // same transaction's exact-box-count check above required.
         await db
           .update(inventoryUnits)
-          .set({ status: "dispatched", updatedAt: new Date() })
+          .set({
+            status: "dispatched",
+            ...(outboundHandlingUnitId ? { currentHandlingUnitRef: outboundHandlingUnitId } : {}),
+            updatedAt: new Date(),
+          })
           .where(and(
             eq(inventoryUnits.pickListItemId, line.id),
             eq(inventoryUnits.status, "selected"),
           ));
+        const dispatchedLineUnits = selectedUnitRows.filter((unit) => unit.pickListItemId === line.id);
+        await db.insert(cartonStatusHistory).values(dispatchedLineUnits.map((unit) => ({
+          inventoryUnitId: unit.id,
+          cartonId: unit.cartonId,
+          previousStatus: "selected",
+          newStatus: "dispatched",
+          locationId: unit.locationId,
+          changedByUserId: userId,
+          reason: `Pick list ${pickListId} dispatched`,
+        })));
 
         // Step 5: insert the immutable inventory_transactions pick row for
         // this line. pick_list_id is the symmetric link to the customer party
@@ -1571,6 +1910,75 @@ export async function dispatchPickList(
           .returning()) as AnyRecord[];
 
         insertedTransactions.push(insertedTransaction);
+      }
+
+      // Retire only handling units whose remaining digital carton rows have
+      // all left on this dispatch. A partial pick leaves the physical source
+      // pallet active with its unpicked cartons and original QR.
+      const dispatchedHandlingUnits = (await db
+        .select({ id: inventoryUnits.currentHandlingUnitRef })
+        .from(inventoryUnits)
+        .where(and(
+          inArray(inventoryUnits.pickListItemId, committedItems.map((line) => line.id)),
+          eq(inventoryUnits.status, "dispatched"),
+          sql`${inventoryUnits.currentHandlingUnitRef} IS NOT NULL`,
+        ))) as Array<{ id: string | null }>;
+      const handledUnitIds = [...new Set(dispatchedHandlingUnits.map((unit) => unit.id).filter((id): id is string => Boolean(id)))];
+      for (const handlingUnitId of handledUnitIds) {
+        if (handlingUnitId === outboundHandlingUnitId) continue;
+        const remainingUnits = (await db
+          .select({ id: inventoryUnits.id })
+          .from(inventoryUnits)
+          .where(and(
+            eq(inventoryUnits.currentHandlingUnitRef, handlingUnitId),
+            inArray(inventoryUnits.status, ["available", "reserved", "selected", "quarantined"]),
+          ))) as AnyRecord[];
+        if (remainingUnits.length > 0) continue;
+        const retired = (await db.update(pallets)
+          .set({ status: "consumed", updatedAt: new Date() })
+          .where(and(eq(pallets.id, handlingUnitId), eq(pallets.status, "active")))
+          .returning({ id: pallets.id })) as AnyRecord[];
+        if (retired.length) {
+          await db.insert(palletEvents).values({
+            palletId: handlingUnitId,
+            eventType: "released",
+            eventData: { status: "consumed", pickListId, reason: "all cartons dispatched" },
+            actorUserId: userId,
+          });
+        }
+      }
+
+      if (outboundHandlingUnitId && outboundHandlingUnitCode) {
+        for (const sourcePalletId of outboundSourcePalletIds) {
+          const remainingOriginalUnits = (await db.select({ id: inventoryUnits.id })
+            .from(inventoryUnits)
+            .where(and(
+              eq(inventoryUnits.palletRef, sourcePalletId),
+              inArray(inventoryUnits.status, ["available", "reserved", "selected", "quarantined"]),
+            ))) as AnyRecord[];
+          if (remainingOriginalUnits.length > 0) continue;
+          const retiredSource = (await db.update(pallets)
+            .set({ status: "consumed", updatedAt: new Date() })
+            .where(and(eq(pallets.id, sourcePalletId), eq(pallets.status, "active")))
+            .returning({ id: pallets.id })) as AnyRecord[];
+          if (retiredSource.length) {
+            await db.insert(palletEvents).values({
+              palletId: sourcePalletId,
+              eventType: "released",
+              eventData: { status: "consumed", pickListId, reason: "all cartons transferred to outbound handling unit and dispatched" },
+              actorUserId: userId,
+            });
+          }
+        }
+        await db.update(pallets)
+          .set({ status: "consumed", updatedAt: new Date() })
+          .where(eq(pallets.id, outboundHandlingUnitId));
+        await db.insert(palletEvents).values({
+          palletId: outboundHandlingUnitId,
+          eventType: "outbound_dispatched",
+          eventData: { pickListId, palletId: outboundHandlingUnitCode, cartonCount: committedItems.reduce((sum, line) => sum + Number(line.numberOfBoxes), 0) },
+          actorUserId: userId,
+        });
       }
 
       // Step 4: transition the inventory_commitments header to 'executed' and
@@ -1641,7 +2049,7 @@ export async function dispatchPickList(
         // Non-fatal — document generation failure does not roll back the stock movement.
       }
 
-      return { ok: true as const };
+      return { ok: true as const, ...(outboundHandlingUnitCode ? { outboundHandlingUnitCode } : {}) };
     });
   } catch (error) {
     if (error instanceof ConcurrentModificationError) {
