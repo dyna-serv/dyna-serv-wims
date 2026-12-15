@@ -172,7 +172,7 @@ export function OrganizationsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             <Link
               href={`/master-data/parties/${party.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white px-2.5 py-1 text-xs font-bold text-slate-800 transition-colors shadow-xs"
+              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
             >
               View
             </Link>
@@ -191,12 +191,12 @@ export function OrganizationsEnrollmentTable({
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
       icon={<Building2 size={18} />}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton
             data={data}
             filename="organizations_directory"
             sheetName="Organizations"
-            buttonLabel="Export Orgs"
+            buttonLabel="Export loaded rows"
             columns={[
               { header: "Code", key: "code" },
               { header: "Name", key: "name" },
@@ -210,7 +210,7 @@ export function OrganizationsEnrollmentTable({
           {canManage && (
             <Link
               href="/master-data/parties/new"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
             >
               <Plus size={14} /> New Organization
             </Link>

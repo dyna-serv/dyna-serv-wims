@@ -12,6 +12,8 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { locationEditVersion } from "@/lib/enrollment/location-version";
 import type { LocationFormState } from "../_actions";
 import type { LocationDetail } from "@/lib/db/queries/locations";
 
@@ -41,12 +43,6 @@ interface LocationFormProps {
   action: LocationFormAction;
   location?: LocationDetail;
   cancelHref: string;
-  suggestions?: {
-    zones: string[];
-    racks: string[];
-    levels: string[];
-    positions: string[];
-  };
 }
 
 function previewLabel(rack: string, level: string, position: string): string {
@@ -68,10 +64,10 @@ export function LocationForm({
   action,
   location,
   cancelHref,
-  suggestions,
 }: LocationFormProps) {
   const [state, formAction, isPending] = useActionState(action, {});
   const isEdit = !!location;
+  const [isActive, setIsActive] = useState(location?.isActive ?? true);
 
   const [zone, setZone] = useState(initialZone(location));
   const [rack, setRack] = useState(location?.rack ?? "");
@@ -79,7 +75,7 @@ export function LocationForm({
   const [position, setPosition] = useState(location?.position ?? "");
   const [maxCbmCapacity, setMaxCbmCapacity] = useState(location?.maxCbmCapacity ?? "");
   const [locationType, setLocationType] = useState(location?.locationType ?? "storage");
-  const isStorage = locationType === "storage";
+  const isStorage = zone === "storage";
   const positions = positionOptions(rack);
 
   const labelPreview = previewLabel(rack, level, position);
@@ -108,27 +104,20 @@ export function LocationForm({
       : {};
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} noValidate onReset={(event) => event.preventDefault()}>
       {isEdit && (
         <>
           <input type="hidden" name="id" value={location.id} />
-          {/* locations has no updated_at; createdAt is used as the stale-edit token */}
+          {/* Locations use the editable fields as their version token. */}
           <input
             type="hidden"
             name="updatedAt"
-            value={location.createdAt.toISOString()}
+            value={locationEditVersion(location)}
           />
         </>
       )}
 
-      {state.error && (
-        <div
-          role="alert"
-          className="mb-6 rounded border border-brand-red/30 bg-brand-red/5 px-4 py-3 font-body text-body-md text-brand-red"
-        >
-          {state.error}
-        </div>
-      )}
+      <EnrollmentFormFeedback error={state.error} fieldErrors={state.fieldErrors} pending={isPending} />
 
       <div className="grid gap-4 md:grid-cols-2">
         {/* Zone */}
@@ -148,6 +137,10 @@ export function LocationForm({
             onChange={(event) => {
               const nextZone = event.target.value as "storage" | "rcv" | "hold";
               setZone(nextZone);
+              if (nextZone !== "storage") {
+                setRack(""); setLevel(""); setPosition(""); setMaxCbmCapacity("");
+                if (locationType === "storage") setLocationType(nextZone === "rcv" ? "receiving_bay" : "inspection");
+              }
             }}
             className={inputClass("zone")}
             {...ariaProps("zone")}
@@ -173,16 +166,13 @@ export function LocationForm({
             name="locationType"
             value={locationType}
             onChange={(event) => {
-              const nextType = event.target.value;
-              setLocationType(nextType);
-              if (nextType !== "storage") {
-                setRack(""); setLevel(""); setPosition(""); setMaxCbmCapacity("");
-              }
+              setLocationType(event.target.value);
             }}
-            className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            {...ariaProps("locationType")}
           >
             {LOCATION_TYPES.map(({ value, label }) => (
-              <option key={value} value={value}>
+              <option key={value} value={value} disabled={!isStorage && value === "storage"}>
                 {label}
               </option>
             ))}
@@ -299,20 +289,10 @@ export function LocationForm({
         <div className="flex items-center gap-3">
           <input
             id="isActive"
-            name="isActive"
+
             type="checkbox"
-            defaultChecked={location?.isActive ?? true}
-            value="true"
-            onChange={(e) => {
-              const hiddenInput = e.currentTarget
-                .closest("form")
-                ?.querySelector<HTMLInputElement>(
-                  'input[name="isActive"][type="hidden"]',
-                );
-              if (hiddenInput) {
-                hiddenInput.value = e.currentTarget.checked ? "true" : "false";
-              }
-            }}
+            checked={isActive}
+            onChange={(event) => setIsActive(event.target.checked)}
             className="h-5 w-5 rounded border-outline-variant/30 text-brand-navy focus:ring-2 focus:ring-brand-navy"
           />
           <label
@@ -324,7 +304,7 @@ export function LocationForm({
           <input
             type="hidden"
             name="isActive"
-            value={location?.isActive ?? true ? "true" : "false"}
+            value={isActive ? "true" : "false"}
           />
         </div>
       </div>

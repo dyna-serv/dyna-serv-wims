@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { notFound } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -13,6 +14,7 @@ export default async function BulkMaterialImportPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <PageBreadcrumb backHref="/enrollment?tab=items" backLabel="Items" currentLabel="Import Materials" />
       <div className="mb-6">
         <h1 className="font-heading font-extrabold text-headline-md text-on-surface">Import Materials</h1>
         <p className="mt-1 font-body text-body-md text-text-grey">Enroll a batch of master materials under one material-origin organization.</p>

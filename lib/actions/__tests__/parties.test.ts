@@ -182,6 +182,7 @@ function makeSelectChain(rows: unknown[]): any {
     from: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
+    for: vi.fn().mockReturnThis(),
     then: resolved.then.bind(resolved),
     catch: resolved.catch.bind(resolved),
     finally: resolved.finally.bind(resolved),
@@ -477,6 +478,47 @@ describe("updateParty — stale-edit conflict (R2.4, design.md §5 Edit/deactiva
   });
 });
 
+describe("organization enrollment transaction", () => {
+  it("rejects a customer without a classification before opening a transaction", async () => {
+    const mock = mockRlsDeps({});
+    const result = await createParty(authorizedResolver(), validPartyInput, mock.deps, {
+      roles: ["customer"], rbe: [], flowRelationships: [],
+    });
+    expect(result.ok).toBe(false);
+    expect(mock.conn.begin).not.toHaveBeenCalled();
+  });
+
+  it("rolls back the organization when a role write fails", async () => {
+    const insert = vi.fn()
+      .mockReturnValueOnce(makeInsertChain("party-1"))
+      .mockReturnValueOnce({ values: vi.fn().mockRejectedValue(new Error("role write failed")) });
+    const db = {
+      select: vi.fn().mockReturnValue(makeSelectChain([])),
+      insert,
+    };
+    const mock = mockRlsDeps(db);
+    await expect(createParty(authorizedResolver(), validPartyInput, mock.deps, {
+      roles: ["supplier"], rbe: [], flowRelationships: ["trading_supplier"],
+    })).rejects.toThrow("role write failed");
+    expect(mock.conn.rollback).toHaveBeenCalledOnce();
+    expect(mock.conn.commit).not.toHaveBeenCalled();
+  });
+
+  it("clears optional fields and advances the edit version", async () => {
+    const timestamp = "2024-06-01T12:00:00.000Z";
+    const update = makeUpdateChain();
+    const db = {
+      select: vi.fn()
+        .mockReturnValueOnce(makeSelectChain([{ id: "party-1", updated_at: new Date(timestamp) }]))
+        .mockReturnValueOnce(makeSelectChain([])),
+      update: vi.fn().mockReturnValue(update),
+    };
+    await updateParty(authorizedResolver(), "party-1", { ...validPartyInput, email: null },
+      timestamp, mockRlsDeps(db).deps);
+    expect(update.set).toHaveBeenCalledWith(expect.objectContaining({ email: null, updatedAt: expect.any(Date) }));
+  });
+});
+
 // ---------------------------------------------------------------------------
 // deactivateParty
 // ---------------------------------------------------------------------------
@@ -647,7 +689,7 @@ describe("removePartyRole — success (R1.4, design.md §5)", () => {
   it("returns { ok: true } when authorized and the role row exists", async () => {
     const db = {
       delete: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(undefined),
+        where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: "role-row-uuid-1" }]) }),
       }),
     };
 
@@ -827,5 +869,15 @@ describe("contactParty — success (R1.9, design.md §5a)", () => {
 
     expect(threw).toBe(false);
     expect(result).toBeDefined();
+  });
+});
+
+describe("deactivateParty — confirmation", () => {
+  it("does not report success when no record was updated", async () => {
+    const chain = makeUpdateChain();
+    chain.returning.mockResolvedValue([]);
+    const db = { update: vi.fn().mockReturnValue(chain) };
+    const result = await deactivateParty(authorizedResolver(), "missing", undefined, mockRlsDeps(db).deps);
+    expect(result).toEqual({ ok: false, error: "Not found" });
   });
 });

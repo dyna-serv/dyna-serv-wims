@@ -286,7 +286,8 @@ export async function updateItem(
       })
       .from(items)
       .where(eq(items.id, id))
-      .limit(1);
+      .limit(1)
+      .for("update");
 
     if (!currentRow) {
       return { ok: false, error: "Not found" } satisfies ActionResult;
@@ -346,41 +347,43 @@ export async function updateItem(
     if (policyChanged) {
       await tx.execute({ sql: "SELECT set_config('app.expiry_policy_reason', $1, true)", params: [data.expiryPolicyReason] });
     }
-    await db
+    const updated = await db
       .update(items)
       .set({
         code: data.code,
         name: data.name,
         barcode: data.barcode,
-        supplierItemCode: data.supplierItemCode ?? undefined,
-        customerItemCode: data.customerItemCode ?? undefined,
-        dsgcItemNumber: data.dsgcItemNumber ?? undefined,
-        description: data.description ?? undefined,
+        supplierItemCode: data.supplierItemCode ?? null,
+        customerItemCode: data.customerItemCode ?? null,
+        dsgcItemNumber: data.dsgcItemNumber ?? null,
+        description: data.description ?? null,
         itemType: data.itemType ?? undefined,
-        categoryId: data.categoryId ?? undefined,
-        defaultSupplierPartyId: data.defaultSupplierPartyId ?? undefined,
+        categoryId: data.categoryId ?? null,
+        defaultSupplierPartyId: data.defaultSupplierPartyId ?? null,
         uom: data.uom,
         currency: data.currency,
         spq: data.spq,
-        spqMeter: data.spqMeter ?? undefined,
-        lengthCm: data.lengthCm ?? undefined,
-        widthCm: data.widthCm ?? undefined,
-        heightCm: data.heightCm ?? undefined,
-        volumeCm3: data.volumeCm3 ?? undefined,
+        spqMeter: data.spqMeter ?? null,
+        lengthCm: data.lengthCm ?? null,
+        widthCm: data.widthCm ?? null,
+        heightCm: data.heightCm ?? null,
+        volumeCm3: data.volumeCm3 ?? null,
         volumeCbm: data.volumeCbm,
-        boxesPerPallet: data.boxesPerPallet ?? undefined,
-        weightKg: data.weightKg ?? undefined,
+        boxesPerPallet: data.boxesPerPallet ?? null,
+        weightKg: data.weightKg ?? null,
         minReorderLevel: data.minReorderLevel,
         isPerishable: data.isPerishable,
         expiryPolicy: data.expiryPolicy ?? "block_release",
         isActive: data.isActive ?? true,
-        buyingPrice: data.buyingPrice ?? undefined,
-        sellingPrice: data.sellingPrice ?? undefined,
-        vmiMovementCategory: data.vmiMovementCategory ?? undefined,
+        updatedAt: new Date(),
+        buyingPrice: data.buyingPrice ?? null,
+        sellingPrice: data.sellingPrice ?? null,
+        vmiMovementCategory: data.vmiMovementCategory ?? null,
       })
       .where(eq(items.id, id))
       .returning({ id: items.id });
 
+    if (!updated.length) return { ok: false, error: "Not found" } satisfies ActionResult;
     return { ok: true } satisfies ActionResult;
     });
   } catch (error) {
@@ -432,12 +435,13 @@ export async function deactivateItem(
       await deps.itemHasOperationalRecords(db, id);
     }
 
-    await db
+    const updated = await db
       .update(items)
-      .set({ isActive: false })
+      .set({ isActive: false, updatedAt: new Date() })
       .where(eq(items.id, id))
       .returning({ id: items.id });
 
+    if (updated.length === 0) return { ok: false, error: "Not found" } satisfies ActionSimpleResult;
     return { ok: true } satisfies ActionSimpleResult;
   });
 

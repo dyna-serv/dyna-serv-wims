@@ -69,6 +69,59 @@ async function checkPermission(
   return null;
 }
 
+export type PartyEnrollmentSelection = {
+  roles: readonly string[];
+  rbe: readonly string[];
+  flowRelationships: readonly string[];
+};
+
+function validEnrollment(selection: PartyEnrollmentSelection): boolean {
+  const roles = new Set(selection.roles);
+  return roles.size === selection.roles.length &&
+    [...roles].every((role) => validatePartyRoleValue(role).valid) &&
+    selection.rbe.length <= 3 && new Set(selection.rbe).size === selection.rbe.length &&
+    selection.rbe.every((value) => ["ee", "else", "etc"].includes(value)) &&
+    (roles.has("customer") ? selection.rbe.length > 0 : selection.rbe.length === 0) &&
+    new Set(selection.flowRelationships).size === selection.flowRelationships.length &&
+    selection.flowRelationships.every((value) =>
+      (value === "vmi_customer" || value === "trading_customer") ? roles.has("customer") :
+        value === "trading_supplier" && roles.has("supplier"));
+}
+
+async function saveEnrollment(db: DbLike, partyId: string, selection: PartyEnrollmentSelection) {
+  const roles = await db.select({ id: partyRoles.id, role: partyRoles.role })
+    .from(partyRoles).where(eq(partyRoles.partyId, partyId)) as Array<{ id: string; role: string }>;
+  const rbe = await db.select({ id: partyRbeClassifications.id, classification: partyRbeClassifications.classification })
+    .from(partyRbeClassifications).where(eq(partyRbeClassifications.partyId, partyId)) as Array<{ id: string; classification: string }>;
+  const flows = await db.select({ id: partyFlowRelationships.id, relationship: partyFlowRelationships.relationship, isActive: partyFlowRelationships.isActive })
+    .from(partyFlowRelationships).where(eq(partyFlowRelationships.partyId, partyId)) as Array<{ id: string; relationship: string; isActive: boolean }>;
+
+  for (const row of rbe) {
+    if (!selection.rbe.includes(row.classification)) {
+      await db.delete(partyRbeClassifications).where(and(eq(partyRbeClassifications.id, row.id), eq(partyRbeClassifications.partyId, partyId)));
+    }
+  }
+  for (const row of flows) {
+    if (!selection.flowRelationships.includes(row.relationship)) {
+      await db.delete(partyFlowRelationships).where(and(eq(partyFlowRelationships.id, row.id), eq(partyFlowRelationships.partyId, partyId)));
+    } else if (!row.isActive) {
+      await db.update(partyFlowRelationships).set({ isActive: true, updatedAt: new Date() })
+        .where(and(eq(partyFlowRelationships.id, row.id), eq(partyFlowRelationships.partyId, partyId)));
+    }
+  }
+  for (const row of roles) {
+    if (!selection.roles.includes(row.role)) {
+      await db.delete(partyRoles).where(and(eq(partyRoles.id, row.id), eq(partyRoles.partyId, partyId)));
+    }
+  }
+  const newRoles = selection.roles.filter((role) => !roles.some((row) => row.role === role));
+  const newRbe = selection.rbe.filter((value) => !rbe.some((row) => row.classification === value));
+  const newFlows = selection.flowRelationships.filter((value) => !flows.some((row) => row.relationship === value));
+  if (newRoles.length) await db.insert(partyRoles).values(newRoles.map((role) => ({ partyId, role })));
+  if (newRbe.length) await db.insert(partyRbeClassifications).values(newRbe.map((classification) => ({ partyId, classification })));
+  if (newFlows.length) await db.insert(partyFlowRelationships).values(newFlows.map((relationship) => ({ partyId, relationship })));
+}
+
 // ---------------------------------------------------------------------------
 // createParty
 // ---------------------------------------------------------------------------
@@ -81,9 +134,12 @@ export async function createParty(
   resolver: RequestAuthorizationResolver,
   input: unknown,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  enrollment?: PartyEnrollmentSelection,
 ): Promise<ActionCreateResult> {
   const denied = await checkPermission(resolver, "parties.manage");
   if (denied) return denied;
+
+  if (enrollment && !validEnrollment(enrollment)) return { ok: false, error: "Review the business roles, relationships and customer classifications." };
 
   const parsed = parsePartyInput(input);
   if (!parsed.success) {
@@ -134,6 +190,7 @@ export async function createParty(
       })
       .returning({ id: parties.id });
 
+    if (enrollment) await saveEnrollment(db, inserted.id, enrollment);
     return { ok: true, data: { id: inserted.id } } satisfies ActionCreateResult;
   });
 
@@ -158,9 +215,12 @@ export async function updateParty(
   input: unknown,
   submittedUpdatedAt: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  enrollment?: PartyEnrollmentSelection,
 ): Promise<ActionResult> {
   const denied = await checkPermission(resolver, "parties.manage");
   if (denied) return denied;
+
+  if (enrollment && !validEnrollment(enrollment)) return { ok: false, error: "Review the business roles, relationships and customer classifications." };
 
   const parsed = parsePartyInput(input);
   if (!parsed.success) {
@@ -181,7 +241,8 @@ export async function updateParty(
       .select({ id: parties.id, updated_at: parties.updatedAt })
       .from(parties)
       .where(eq(parties.id, id))
-      .limit(1);
+      .limit(1)
+      .for("update");
 
     if (!currentRow) {
       return { ok: false, error: "Not found" } satisfies ActionResult;
@@ -209,24 +270,27 @@ export async function updateParty(
       } satisfies ActionResult;
     }
 
-    await db
+    const updated = await db
       .update(parties)
       .set({
         code: data.code,
         name: data.name,
-        contactPerson: data.contactPerson ?? undefined,
-        email: data.email ?? undefined,
-        phone: data.phone ?? undefined,
-        taxId: data.taxId ?? undefined,
-        address1: data.address1 ?? undefined,
-        address2: data.address2 ?? undefined,
-        paymentTerms: data.paymentTerms ?? undefined,
-        notes: data.notes ?? undefined,
+        contactPerson: data.contactPerson ?? null,
+        email: data.email ?? null,
+        phone: data.phone ?? null,
+        taxId: data.taxId ?? null,
+        address1: data.address1 ?? null,
+        address2: data.address2 ?? null,
+        paymentTerms: data.paymentTerms ?? null,
+        notes: data.notes ?? null,
         isActive: data.isActive,
+        updatedAt: new Date(),
       })
       .where(eq(parties.id, id))
       .returning({ id: parties.id });
 
+    if (!updated.length) return { ok: false, error: "Not found" } satisfies ActionResult;
+    if (enrollment) await saveEnrollment(db, id, enrollment);
     return { ok: true } satisfies ActionResult;
   });
 
@@ -269,12 +333,13 @@ export async function deactivateParty(
       await deps.partyHasOperationalRecords(db, id);
     }
 
-    await db
+    const updated = await db
       .update(parties)
-      .set({ isActive: false })
+      .set({ isActive: false, updatedAt: new Date() })
       .where(eq(parties.id, id))
       .returning({ id: parties.id });
 
+    if (updated.length === 0) return { ok: false, error: "Not found" } satisfies ActionSimpleResult;
     return { ok: true } satisfies ActionSimpleResult;
   });
 
@@ -436,9 +501,11 @@ export async function removePartyRole(
 
     // Scope DELETE by both roleRowId AND partyId — prevents cross-party deletion
     // by a caller who supplies a roleRowId belonging to a different party.
-    await db
+    const removed = await db
       .delete(partyRoles)
-      .where(and(eq(partyRoles.id, roleRowId), eq(partyRoles.partyId, partyId)));
+      .where(and(eq(partyRoles.id, roleRowId), eq(partyRoles.partyId, partyId)))
+      .returning({ id: partyRoles.id });
+    if (removed.length === 0) return { ok: false, error: "Not found" } satisfies ActionSimpleResult;
 
     return { ok: true } satisfies ActionSimpleResult;
   });

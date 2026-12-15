@@ -2,6 +2,9 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { EnrollmentResultToast } from "@/components/ui/EnrollmentResultToast";
+import { Alert } from "@/components/ui/Alert";
+import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
 import type { SupplierPartyOption } from "@/lib/db/queries/items";
 import { importMaterialsAction, type BulkImportState } from "../_bulk-actions";
 
@@ -9,9 +12,10 @@ export function BulkMaterialImportForm({ organizations }: { organizations: Suppl
   const [state, action, pending] = useActionState<BulkImportState, FormData>(importMaterialsAction, {});
 
   return (
-    <form action={action} className="space-y-6" encType="multipart/form-data">
-      {state.error && <div role="alert" className="rounded-lg border border-brand-red/30 bg-brand-red/5 px-4 py-3 text-brand-red">{state.error}</div>}
-      {state.ok && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-800">{state.imported} material{state.imported === 1 ? "" : "s"} imported and enrolled.</div>}
+    <form action={action} className="space-y-6" encType="multipart/form-data" onReset={(event) => event.preventDefault()}>
+      <EnrollmentResultToast message={state.ok && state.imported ? `${state.imported} material${state.imported === 1 ? "" : "s"} imported.` : undefined} />
+      <EnrollmentFormFeedback error={state.error} pending={pending} />
+      {state.ok && <Alert variant="success" title={`${state.imported} material${state.imported === 1 ? "" : "s"} imported and enrolled`} />}
 
       <div>
         <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">Material-origin organization <span className="text-brand-red">*</span></label>

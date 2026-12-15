@@ -15,6 +15,7 @@
 //   - No location mutation may enter the offline queue (requirements.md R7.3, design.md §9)
 
 import { eq, and, ne, inArray } from "drizzle-orm";
+import { locationEditVersion } from "@/lib/enrollment/location-version";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import {
@@ -208,25 +209,27 @@ export async function updateLocation(
         id: locations.id,
         label: locations.label,
         zone: locations.zone,
-        created_at: locations.createdAt,
+        rack: locations.rack,
+        level: locations.level,
+        position: locations.position,
+        locationType: locations.locationType,
+        maxCbmCapacity: locations.maxCbmCapacity,
+        isActive: locations.isActive,
       })
       .from(locations)
       .where(eq(locations.id, id))
-      .limit(1);
+      .limit(1)
+      .for("update");
 
     if (!currentRow) {
       return { ok: false, error: "Not found" } satisfies ActionResult;
     }
 
-    const row = currentRow as { id: string; label: string | null; zone: string; created_at: Date };
+    const row = currentRow as Parameters<typeof locationEditVersion>[0] & { id: string; label: string | null };
     if (!["storage", "rcv", "hold"].includes(row.zone)) {
       return { ok: false, error: "Edit this location in Warehouse Layout." } satisfies ActionResult;
     }
-
-    // Stale-edit guard (created_at used as version token for locations)
-    const dbTimestamp = row.created_at.getTime();
-    const submittedTimestamp = new Date(submittedUpdatedAt).getTime();
-    if (dbTimestamp !== submittedTimestamp) {
+    if (locationEditVersion(row) !== submittedUpdatedAt) {
       return { ok: false, error: "Conflict" } satisfies ActionResult;
     }
 
@@ -249,7 +252,7 @@ export async function updateLocation(
       } satisfies ActionResult;
     }
 
-    await db
+    const updated = await db
       .update(locations)
       .set({
         zone: data.zone,
@@ -264,6 +267,7 @@ export async function updateLocation(
       .where(eq(locations.id, id))
       .returning({ id: locations.id });
 
+    if (!updated.length) return { ok: false, error: "Not found" } satisfies ActionResult;
     return { ok: true } satisfies ActionResult;
   });
 
@@ -411,12 +415,13 @@ export async function deactivateLocation(
       await deps.locationHasOperationalRecords(db, id);
     }
 
-    await db
+    const updated = await db
       .update(locations)
       .set({ isActive: false })
       .where(eq(locations.id, id))
       .returning({ id: locations.id });
 
+    if (updated.length === 0) return { ok: false, error: "Not found" } satisfies ActionSimpleResult;
     return { ok: true } satisfies ActionSimpleResult;
   });
 

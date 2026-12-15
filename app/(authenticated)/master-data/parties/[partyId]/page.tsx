@@ -5,6 +5,7 @@
 //   specs/06-party-and-item-enrollment/design.md §5, §5a, §5b
 
 import Link from "next/link";
+import { EnrollmentSavedNotice } from "@/components/ui/EnrollmentSavedNotice";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -16,6 +17,7 @@ import {
   DeactivatePartySection,
 } from "../_components/party-detail-actions";
 import { UrlTablePagination } from "@/components/ui/UrlTablePagination";
+import { PartyTransactionLedgerTable } from "@/components/tables/MasterDataDetailTables";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
@@ -25,7 +27,7 @@ const LEDGER_PAGE_SIZE = 20;
 
 interface PageProps {
   params: Promise<{ partyId: string }>;
-  searchParams: Promise<{ ledgerPage?: string }>;
+  searchParams: Promise<{ ledgerPage?: string; notice?: string }>;
 }
 
 export default async function PartyDetailPage({
@@ -33,7 +35,7 @@ export default async function PartyDetailPage({
   searchParams,
 }: PageProps) {
   const { partyId } = await params;
-  const { ledgerPage } = await searchParams;
+  const { ledgerPage, notice } = await searchParams;
 
   const resolver = await createPageResolver();
 
@@ -50,7 +52,7 @@ export default async function PartyDetailPage({
   }
 
   const [party, canManage] = await Promise.all([
-    getPartyWithRoles(db, partyId),
+    getPartyWithRoles(db, partyId, true),
     requirePermission(resolver, "parties.manage").then(
       (r) => r.kind === "authorized",
     ),
@@ -69,6 +71,7 @@ export default async function PartyDetailPage({
   const ledgerOffset = (currentLedgerPage - 1) * LEDGER_PAGE_SIZE;
 
   const canViewLedger = inventoryPerm.kind === "authorized";
+  let ledgerUnavailable = false;
   let ledger: Awaited<ReturnType<typeof getPartyTransactionLedger>> = { rows: [], total: 0 };
   if (canViewLedger) {
     try {
@@ -77,6 +80,7 @@ export default async function PartyDetailPage({
         offset: ledgerOffset,
       });
     } catch (error) {
+      ledgerUnavailable = true;
       console.error("Organization detail: transaction ledger unavailable", error);
     }
   }
@@ -88,11 +92,12 @@ export default async function PartyDetailPage({
 
   return (
     <div className="mx-auto max-w-container space-y-6">
+      <EnrollmentSavedNotice notice={notice} record="Organization" />
       <DetailPageHeader
         breadcrumb={<PageBreadcrumb backHref="/enrollment?tab=parties" backLabel="Organizations" currentLabel={party.name} />}
         title={party.name}
         subtitle={<span className="font-mono">{party.code}</span>}
-        actions={canManage ? <Link href={`/master-data/parties/${partyId}/edit`} className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-red">Edit</Link> : undefined}
+        actions={canManage ? <Link href={`/master-data/parties/${partyId}/edit`} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus:ring-2 focus:ring-brand-red">Edit</Link> : undefined}
         badges={party.isActive ? <span className="inline-flex items-center rounded-full bg-status-available/10 px-3 py-1 font-body text-sm text-status-available">Active</span> : <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-body text-sm text-status-neutral">Inactive</span>}
       />
 
@@ -262,63 +267,25 @@ export default async function PartyDetailPage({
           VMI owner.
         </p>
 
-        <div className="mt-4 overflow-x-auto">
-          {!canViewLedger ? (
-            <p className="py-8 text-center font-body text-body-md text-text-grey">
-              Transaction ledger access is not included for this role.
-            </p>
-          ) : ledger.rows.length === 0 ? (
-            <p className="py-8 text-center font-body text-body-md text-text-grey">
-              No transactions recorded yet.
-            </p>
-          ) : (
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Role
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Reference
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Type
-                  </th>
-                  <th className="px-4 py-3 text-right font-label text-label uppercase tracking-wider text-text-grey">
-                    Qty
-                  </th>
-                  <th className="px-4 py-3 text-left font-label text-label uppercase tracking-wider text-text-grey">
-                    Timestamp
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/30">
-                {ledger.rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-light-grey/50">
-                    <td className="px-4 py-3 font-label text-label text-on-surface capitalize">
-                      {row.partyRole.replace(/_/g, " ")}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-mono-md text-on-surface">
-                      {row.reference ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 font-body text-body-md text-on-surface capitalize">
-                      {row.movementType.replace(/_/g, " ")}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-mono-md text-on-surface">
-                      {row.quantity}
-                    </td>
-                    <td className="px-4 py-3 font-body text-body-md text-text-grey">
-                      {formatDateTime(row.createdAt, formatPreferences)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        {!canViewLedger ? (
+          <p className="py-8 text-center font-body text-body-md text-text-grey">
+            Transaction ledger access is not included for this role.
+          </p>
+        ) : ledgerUnavailable ? (
+          <p role="alert" className="py-8 text-center text-body-md text-text-grey">
+            The transaction ledger could not be loaded. Refresh the page to try again.
+          </p>
+        ) : (
+          <div className="mt-4">
+            <PartyTransactionLedgerTable
+              rows={ledger.rows.map((row) => ({ ...row, formattedCreatedAt: formatDateTime(row.createdAt, formatPreferences) }))}
+              total={ledger.total}
+            />
+          </div>
+        )}
 
         {/* Ledger pagination */}
-        {totalLedgerPages > 1 && (
+        {!ledgerUnavailable && totalLedgerPages > 1 && (
           <UrlTablePagination
             currentPage={currentLedgerPage}
             totalPages={totalLedgerPages}

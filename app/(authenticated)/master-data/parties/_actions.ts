@@ -14,9 +14,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
-import { db } from "@/lib/db/client";
-import { partyRoles } from "@/lib/db/schema/parties";
-import { eq } from "drizzle-orm";
+import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-messages";
 
 import {
   createParty,
@@ -25,8 +23,6 @@ import {
   addPartyRole,
   removePartyRole,
   contactParty,
-  setPartyRbeClassifications,
-  setPartyFlowRelationships,
 } from "@/lib/actions/parties";
 import type { ContactPartyEmailPayload } from "@/lib/actions/parties";
 import { validateRbeSelection } from "@/lib/enrollment/rbe";
@@ -58,6 +54,7 @@ function readEnrollmentRolesAndRbe(formData: FormData) {
     .map((role) => role.trim().toLowerCase());
   const rbe = validateRbeSelection(formData.getAll("rbe"), roles.includes("customer"));
   if (!rbe.valid) return { error: rbe.reason } as const;
+  if (roles.includes("customer") && !rbe.values.length) return { fieldErrors: { rbe: "Select at least one Customer PEZA / RBE classification." } } as const;
   const flowRelationships = formData
     .getAll("flowRelationships")
     .filter((value): value is string => typeof value === "string" && value.trim() !== "")
@@ -82,6 +79,7 @@ export async function createPartyAction(
 
   const enrollment = readEnrollmentRolesAndRbe(formData);
   if ("error" in enrollment) return { error: enrollment.error };
+  if ("fieldErrors" in enrollment) return { fieldErrors: enrollment.fieldErrors };
 
   const rawNotes = nullableString(formData.get("notes"));
   const formattedNotes = rawNotes;
@@ -100,29 +98,26 @@ export async function createPartyAction(
     isActive: formData.get("isActive") !== "false",
   };
 
-  const result = await createParty(resolver, input);
+  let result: Awaited<ReturnType<typeof createParty>>;
+  try {
+    result = await createParty(resolver, input, undefined, enrollment);
+  } catch (error) {
+    console.error("Organization creation failed", error);
+    return { error: enrollmentSaveFailure("organization") };
+  }
 
   if (!result.ok) {
     if ("fieldErrors" in result) {
       return { fieldErrors: result.fieldErrors };
     }
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   const partyId = result.data.id;
 
-  // Add selected roles (best-effort; roles can be added on the detail page)
-  for (const role of enrollment.roles) {
-    await addPartyRole(resolver, partyId, role);
-  }
-  const rbeResult = await setPartyRbeClassifications(resolver, partyId, enrollment.rbe);
-  if (!rbeResult.ok) return { error: rbeResult.error };
-  const relationshipResult = await setPartyFlowRelationships(resolver, partyId, enrollment.flowRelationships);
-  if (!relationshipResult.ok) return { error: relationshipResult.error };
-
   revalidatePath("/master-data/parties");
   revalidatePath("/enrollment");
-  redirect(`/master-data/parties/${partyId}`);
+  redirect(`/master-data/parties/${partyId}?notice=created`);
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +135,7 @@ export async function updatePartyAction(
 
   const enrollment = readEnrollmentRolesAndRbe(formData);
   if ("error" in enrollment) return { error: enrollment.error };
+  if ("fieldErrors" in enrollment) return { fieldErrors: enrollment.fieldErrors };
 
   const rawNotes = nullableString(formData.get("notes"));
   const formattedNotes = rawNotes;
@@ -160,11 +156,11 @@ export async function updatePartyAction(
 
   let result;
   try {
-    result = await updateParty(resolver, id, input, submittedUpdatedAt);
+    result = await updateParty(resolver, id, input, submittedUpdatedAt, undefined, enrollment);
   } catch (error) {
     console.error("Failed to update organization:", error);
     return {
-      error: "The organization could not be saved. Please try again. No changes were confirmed.",
+      error: enrollmentSaveFailure("organization"),
     };
   }
 
@@ -178,55 +174,13 @@ export async function updatePartyAction(
           "This record was updated by someone else after you opened the form. Please reload the page to see the latest version before editing.",
       };
     }
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
-
-  // Reconcile business roles across party_roles
-  const submittedRoles = enrollment.roles;
-
-  try {
-    const existingRoles = await db
-      .select({ id: partyRoles.id, role: partyRoles.role })
-      .from(partyRoles)
-      .where(eq(partyRoles.partyId, id));
-
-    const existingRoleValues = existingRoles.map((r) => r.role as string);
-
-    // Add newly checked roles
-    for (const newRole of submittedRoles) {
-      if (!existingRoleValues.includes(newRole)) {
-        await addPartyRole(resolver, id, newRole);
-      }
-    }
-
-    // Remove unchecked roles
-    for (const existing of existingRoles) {
-      if (!submittedRoles.includes(existing.role)) {
-        await removePartyRole(resolver, id, existing.id);
-      }
-    }
-  } catch (err) {
-    console.error("Failed to reconcile party roles on update:", err);
-  }
-
-  let rbeResult;
-  try {
-    rbeResult = await setPartyRbeClassifications(resolver, id, enrollment.rbe);
-  } catch (error) {
-    console.error("Failed to reconcile organization RBE classifications:", error);
-    return {
-      error: "The organization details were saved, but its role classifications could not be updated. Please retry.",
-    };
-  }
-  if (!rbeResult.ok) return { error: rbeResult.error };
-
-  const relationshipResult = await setPartyFlowRelationships(resolver, id, enrollment.flowRelationships);
-  if (!relationshipResult.ok) return { error: relationshipResult.error };
 
   revalidatePath("/master-data/parties");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/parties/${id}`);
-  redirect(`/master-data/parties/${id}`);
+  redirect(`/master-data/parties/${id}?notice=updated`);
 }
 
 // ---------------------------------------------------------------------------
@@ -237,19 +191,25 @@ export async function deactivatePartyAction(
   _prevState: PartyFormState,
   formData: FormData,
 ): Promise<PartyFormState> {
-  const resolver = await createPageResolver();
   const id = formData.get("id") as string;
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { error: "This record is no longer available. Return to Data Management and refresh the list." };
 
-  const result = await deactivateParty(resolver, id);
+  let result: Awaited<ReturnType<typeof deactivateParty>>;
+  try {
+    const resolver = await createPageResolver();
+    result = await deactivateParty(resolver, id);
+  } catch {
+    return { error: "The organization could not be deactivated. Check your connection and try again." };
+  }
 
   if (!result.ok) {
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   revalidatePath("/master-data/parties");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/parties/${id}`);
-  return { ok: true };
+  redirect(`/master-data/parties/${id}?notice=deactivated`);
 }
 
 // ---------------------------------------------------------------------------
@@ -260,18 +220,24 @@ export async function addPartyRoleAction(
   _prevState: PartyFormState,
   formData: FormData,
 ): Promise<PartyFormState> {
-  const resolver = await createPageResolver();
   const partyId = formData.get("partyId") as string;
   const role = formData.get("role") as string;
 
-  const result = await addPartyRole(resolver, partyId, role);
+  if (!partyId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(partyId)) return { error: "This organization is no longer available. Refresh Data Management." };
+  let result: Awaited<ReturnType<typeof addPartyRole>>;
+  try {
+    const resolver = await createPageResolver();
+    result = await addPartyRole(resolver, partyId, role);
+  } catch {
+    return { error: "The organization role could not be changed. Try again." };
+  }
 
   if (!result.ok) {
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   revalidatePath(`/master-data/parties/${partyId}`);
-  return { ok: true };
+  redirect(`/master-data/parties/${partyId}?notice=role-added`);
 }
 
 // ---------------------------------------------------------------------------
@@ -282,18 +248,24 @@ export async function removePartyRoleAction(
   _prevState: PartyFormState,
   formData: FormData,
 ): Promise<PartyFormState> {
-  const resolver = await createPageResolver();
   const partyId = formData.get("partyId") as string;
   const roleRowId = formData.get("roleRowId") as string;
 
-  const result = await removePartyRole(resolver, partyId, roleRowId);
+  if (!partyId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(partyId)) return { error: "This organization is no longer available. Refresh Data Management." };
+  let result: Awaited<ReturnType<typeof removePartyRole>>;
+  try {
+    const resolver = await createPageResolver();
+    result = await removePartyRole(resolver, partyId, roleRowId);
+  } catch {
+    return { error: "The organization role could not be changed. Try again." };
+  }
 
   if (!result.ok) {
-    return { error: result.error };
+    return { error: enrollmentResultMessage(result.error, "organization") };
   }
 
   revalidatePath(`/master-data/parties/${partyId}`);
-  return { ok: true };
+  redirect(`/master-data/parties/${partyId}?notice=role-removed`);
 }
 
 import { generateBrandedEmailHtml } from "@/lib/notifications/email-composer-templates";

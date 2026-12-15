@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 // Bulk location generator page — requires locations.manage (Administrator only).
 // Reached via a link from /enrollment's Locations tab (per page specs.md §8),
 // not its own registry nav entry — same pattern as /master-data/locations/new.
@@ -18,6 +19,7 @@ export default async function BulkGenerateLocationsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
+      <PageBreadcrumb backHref="/enrollment?tab=locations" backLabel="Locations" currentLabel="Bulk Generate Locations" />
       <div className="mb-6">
         <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
           Bulk Generate Locations

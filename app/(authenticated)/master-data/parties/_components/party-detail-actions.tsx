@@ -74,7 +74,7 @@ function RoleTag({
         </form>
       )}
       {state.error && (
-        <span className="sr-only" role="alert">
+        <span className="font-body text-body-sm text-brand-red" role="alert">
           {state.error}
         </span>
       )}

@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 // Item create page — requires items.manage.
 
 import { notFound } from "next/navigation";
@@ -30,6 +31,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <PageBreadcrumb backHref="/enrollment?tab=items" backLabel="Items" currentLabel="New Item" />
       <div className="mb-6">
         <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
           New Item Enrollment

@@ -245,6 +245,7 @@ export async function listParties(
 export async function getPartyWithRoles(
   db: DbLike,
   id: string,
+  requireComplete = false,
 ): Promise<PartyDetail | null> {
   const partyRows = await db
     .select({
@@ -284,7 +285,8 @@ export async function getPartyWithRoles(
       .from(partyRoles)
       .where(eq(partyRoles.partyId, id))
       .orderBy(partyRoles.role)) as PartyRoleRow[];
-  } catch {
+  } catch (error) {
+    if (requireComplete) throw error;
     // Role data is optional for rendering the organization identity.
   }
 
@@ -295,7 +297,8 @@ export async function getPartyWithRoles(
       .from(partyRbeClassifications)
       .where(eq(partyRbeClassifications.partyId, id))
       .orderBy(partyRbeClassifications.classification)) as Array<{ classification: string }>;
-  } catch {
+  } catch (error) {
+    if (requireComplete) throw error;
     // RBE classifications are optional for rendering the organization detail.
   }
 
@@ -311,7 +314,8 @@ export async function getPartyWithRoles(
       .from(partyFlowRelationships)
       .where(eq(partyFlowRelationships.partyId, id))
       .orderBy(partyFlowRelationships.relationship)) as PartyFlowRelationshipRow[];
-  } catch {
+  } catch (error) {
+    if (requireComplete) throw error;
     // Relationship data is optional during staggered deployment.
   }
 

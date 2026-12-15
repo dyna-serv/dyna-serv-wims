@@ -144,7 +144,8 @@ export function parseLocationInput(input: unknown): ParseResult<LocationInput> {
 
   // locationType — enum, defaults to 'storage'
   const locationType = raw["locationType"];
-  let resolvedLocationType: LocationInput["locationType"] = "storage";
+  let resolvedLocationType: LocationInput["locationType"] =
+    resolvedZone === "rcv" ? "receiving_bay" : resolvedZone === "hold" ? "inspection" : "storage";
   if (locationType !== undefined && locationType !== null) {
     if (
       typeof locationType !== "string" ||
@@ -157,6 +158,10 @@ export function parseLocationInput(input: unknown): ParseResult<LocationInput> {
     } else {
       resolvedLocationType = locationType as LocationInput["locationType"];
     }
+  }
+
+  if ((resolvedZone === "rcv" || resolvedZone === "hold") && resolvedLocationType === "storage") {
+    errors.push({ field: "locationType", message: "Choose a non-storage location type for RCV or Hold tracking." });
   }
 
   if (errors.length > 0) {

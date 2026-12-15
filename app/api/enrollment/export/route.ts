@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { parties, partyRoles, partyRbeClassifications, items, locations } from "@/lib/db/schema";
-import { asc } from "drizzle-orm";
+import { parties, partyRoles, partyRbeClassifications, partyFlowRelationships, items, locations } from "@/lib/db/schema";
+import { asc, eq } from "drizzle-orm";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 
 function csvCell(value: unknown): string {
-  const text = value instanceof Date ? value.toISOString() : String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  const raw = value instanceof Date ? value.toISOString() : String(value ?? "");
+  const text = typeof value === "string" && /^[\s]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 function toCsv(rows: Array<Record<string, unknown>>): string {
@@ -20,6 +21,9 @@ function toCsv(rows: Array<Record<string, unknown>>): string {
 
 export async function GET(request: Request) {
   const tab = new URL(request.url).searchParams.get("tab") ?? "parties";
+  if (!["parties", "items", "locations"].includes(tab)) {
+    return NextResponse.json({ error: "Unknown Data Management section." }, { status: 400 });
+  }
   const resolver = await createPageResolver();
   const capability = tab === "items" ? "items.read" : tab === "locations" ? "locations.read" : "parties.read";
   const permission = await requirePermission(resolver, capability);
@@ -55,6 +59,10 @@ export async function GET(request: Request) {
   } else {
     const partyRows = await db.select().from(parties).orderBy(asc(parties.code));
     const roleRows = await db.select({ partyId: partyRoles.partyId, role: partyRoles.role }).from(partyRoles);
+    const flowRows = await db.select({
+      partyId: partyFlowRelationships.partyId,
+      relationship: partyFlowRelationships.relationship,
+    }).from(partyFlowRelationships).where(eq(partyFlowRelationships.isActive, true));
     let rbeRows: Array<{ partyId: string; classification: string }>;
     try {
       rbeRows = await db
@@ -85,9 +93,11 @@ export async function GET(request: Request) {
     }
     const roles = new Map<string, string[]>();
     const rbes = new Map<string, string[]>();
+    const flows = new Map<string, string[]>();
     for (const row of roleRows) roles.set(row.partyId, [...(roles.get(row.partyId) ?? []), row.role]);
     for (const row of rbeRows) rbes.set(row.partyId, [...(rbes.get(row.partyId) ?? []), row.classification.toUpperCase()]);
-    rows = partyRows.map((row) => ({ ...row, roles: roles.get(row.id)?.join("|") ?? "", rbe_classifications: rbes.get(row.id)?.join("|") ?? "" })) as Array<Record<string, unknown>>;
+    for (const row of flowRows) flows.set(row.partyId, [...(flows.get(row.partyId) ?? []), row.relationship]);
+    rows = partyRows.map((row) => ({ ...row, roles: roles.get(row.id)?.join("|") ?? "", rbe_classifications: rbes.get(row.id)?.join("|") ?? "", operational_relationships: flows.get(row.id)?.join("|") ?? "" })) as Array<Record<string, unknown>>;
   }
   return new NextResponse(toCsv(rows), { status: 200, headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="data-management-${tab}.csv"`, "Cache-Control": "no-store" } });
 }
