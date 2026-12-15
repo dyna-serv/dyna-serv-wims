@@ -50,8 +50,13 @@ import {
   getDashboardDeliveryPerformance,
 } from "@/lib/db/queries/dashboard";
 import { getDashboardConfigurationForSession } from "@/lib/dashboard/queries";
+import { canUseDashboardWidget, getDashboardWidgetCapabilities } from "@/lib/dashboard/authorization";
+import { restrictDashboardWorkspace, upgradeDashboardWorkspace } from "@/lib/dashboard/workspace";
+import { getDashboardProductivity, type DashboardProductivity, type ProductivityWidgetKey } from "@/lib/dashboard/productivity";
+import type { WidgetKey } from "@/lib/dashboard/config";
+import { DASHBOARD_QUICK_LINK_CAPABILITIES, getDashboardQuickLinks } from "@/lib/dashboard/quick-links";
 import { DEFAULT_DASHBOARD_CONFIGURATION, WIDGET_FILTER_FIELDS, WIDGET_REGISTRY, type DashboardWidget } from "@/lib/dashboard/config";
-import { dashboardDateRangeStart, dashboardWidgetFilters, isDashboardFilterOptionValid, type DashboardFilterOptions, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
+import { dashboardDateRangeStart, dashboardWidgetFilters, isDashboardFilterOptionValid, type DashboardFilterOptions } from "@/lib/dashboard/filters";
 import type { DashboardWidgetData } from "@/components/dashboard/CustomizableDashboard";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDateLong, toIanaTimeZone, type FormatPreferences } from "@/lib/user-settings/format";
@@ -220,6 +225,12 @@ export default async function Home() {
     );
   }
 
+  const quickLinkPermissions = await Promise.all(DASHBOARD_QUICK_LINK_CAPABILITIES.map(async (capability) => ({
+    capability,
+    authorized: (await requirePermission(resolver, capability)).kind === "authorized",
+  })));
+  const quickLinks = getDashboardQuickLinks(quickLinkPermissions.filter((entry) => entry.authorized).map((entry) => entry.capability));
+
   // ─── Weekly/monthly outgoing trend ranges ──────────────────────────────
   // Weekly: last 7 days (inclusive of today). Monthly: month-to-date.
   const weekStart = dashboardDateRangeStart("7d", now, toIanaTimeZone(formatPreferences.timezone))!;
@@ -247,14 +258,61 @@ export default async function Home() {
     ),
   ]));
 
-  const configuredWidgets = dashboardConfigurationResult.data.configuration.widgets;
-  const capabilityAccess: Record<string, boolean> = {
-    "reporting.read": hasReportingAccess,
-    "receiving.view": hasReceivingAccess,
-    "pick_list.read": hasPickListAccess,
-  };
-  const authorizedConfiguredWidgets = configuredWidgets.filter((widget) => WIDGET_REGISTRY[widget.widgetKey].requiredCapabilities.every((capability) => capabilityAccess[capability] === true));
+  const widgetKeys = Object.keys(WIDGET_REGISTRY) as WidgetKey[];
+  const widgetCapabilities = getDashboardWidgetCapabilities(widgetKeys);
+  const widgetPermissionResults = await Promise.all(widgetCapabilities.map(async (capability) => ({
+    capability, allowed: (await requirePermission(resolver, capability)).kind === "authorized",
+  })));
+  const widgetGrants = new Set(widgetPermissionResults.filter((result) => result.allowed).map((result) => result.capability));
+  const allowedWidgetKeys = widgetKeys.filter((key) => canUseDashboardWidget(key, widgetGrants));
+  const dashboardWorkspace = restrictDashboardWorkspace(
+    dashboardConfigurationResult.data.workspace ?? upgradeDashboardWorkspace(dashboardConfigurationResult.data.configuration),
+    widgetGrants,
+  );
+  const dashboardConfiguration = dashboardWorkspace.layouts.find((layout) => layout.id === dashboardWorkspace.activeLayoutId)!.configuration;
+  const configuredWidgets = dashboardConfiguration.widgets;
+  const authorizedConfiguredWidgets = configuredWidgets;
+  const productivityKeys = new Set<ProductivityWidgetKey>([
+    "work-queue", "shift-summary", "actionable-alerts", "period-comparison",
+    "inventory-aging", "inspection-queue", "stock-count-progress",
+  ]);
+  const productivityPromise = (async (): Promise<Record<string, DashboardProductivity>> => {
+    const groups = new Map<string, {
+      period: "today" | "week";
+      range?: { from: string; to: string };
+      widgets: DashboardWidget[];
+    }>();
+    for (const widget of configuredWidgets) {
+      if (!productivityKeys.has(widget.widgetKey as ProductivityWidgetKey)) continue;
+      const period = widget.settings.period === "week" ? "week" : "today";
+      const range = widget.widgetKey === "shift-summary" && widget.settings.period === "custom"
+        ? { from: String(widget.settings.from ?? ""), to: String(widget.settings.to ?? "") }
+        : undefined;
+      const key = JSON.stringify([period, range]);
+      const group = groups.get(key) ?? { period, range, widgets: [] };
+      group.widgets.push(widget);
+      groups.set(key, group);
+    }
+    const pending = [...groups.values()];
+    const data: Record<string, DashboardProductivity> = {};
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(2, pending.length) }, async () => {
+      while (next < pending.length) {
+        const group = pending[next++];
+        const result = await withDashboardDataFallback(
+          getDashboardProductivity(resolver, group.period, now, group.range, group.widgets.map((widget) => widget.widgetKey)),
+          null as DashboardProductivity | null,
+        );
+        if (result.data) for (const widget of group.widgets) data[widget.instanceId] = result.data;
+      }
+    }));
+    return data;
+  })();
   const requestedFilterFields = new Set(authorizedConfiguredWidgets.flatMap((widget) => WIDGET_FILTER_FIELDS[widget.widgetKey] ?? []));
+  if (canCustomizeDashboard) {
+    requestedFilterFields.add("locationId");
+    requestedFilterFields.add("organizationId");
+  }
   const filterOptionsPromise = (async (): Promise<DashboardFilterOptions> => {
     const options: DashboardFilterOptions = { locations: [], organizations: [], canChooseLocation: false, canChooseOrganization: false, locationOptionsUnavailable: false, organizationOptionsUnavailable: false };
     const locationOptionsResult = requestedFilterFields.has("locationId")
@@ -563,8 +621,12 @@ export default async function Home() {
         recentActivity: recentWrrRowsResult.unavailable || recentPickListRowsResult.unavailable,
       }}
       dashboardFilterOptions={filterOptions}
+      quickLinks={quickLinks}
       dashboardWidgetData={filteredWidgetData}
-      dashboardConfiguration={dashboardConfigurationResult.data.configuration}
+      dashboardConfiguration={dashboardConfiguration}
+      dashboardWorkspace={dashboardWorkspace}
+      allowedWidgetKeys={allowedWidgetKeys}
+      productivityData={await productivityPromise}
       dashboardConfigurationUpdatedAt={dashboardConfigurationResult.data.updatedAt}
       canCustomizeDashboard={canCustomizeDashboard}
       dataUnavailable={countDataUnavailable || officeDataUnavailable}

@@ -39,6 +39,14 @@ const announcementSettingsSchema = z.object({
   text: z.string().max(2000).optional(),
 }).strict();
 
+const periodSettingsSchema = z.object({
+  period: z.enum(["today", "week", "custom"]).optional(),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+}).strict().refine((value) => value.period !== "custom" || Boolean(value.from && value.to && value.from <= value.to), {
+  message: "Choose a valid date range.",
+});
+
 const WIDGET_SETTINGS_SCHEMAS = {
   "stock-health": formatSettingsSchema,
   "receiving-volume": formatSettingsSchema,
@@ -55,6 +63,13 @@ const WIDGET_SETTINGS_SCHEMAS = {
   "recent-activity": recentActivitySettingsSchema,
   "quick-access": z.object({}).strict(),
   announcement: announcementSettingsSchema,
+  "work-queue": z.object({}).strict(),
+  "shift-summary": periodSettingsSchema,
+  "actionable-alerts": z.object({}).strict(),
+  "period-comparison": z.object({ period: z.enum(["today", "week"]).optional() }).strict(),
+  "inventory-aging": z.object({}).strict(),
+  "inspection-queue": z.object({}).strict(),
+  "stock-count-progress": z.object({}).strict(),
 } as const;
 
 export const WIDGET_REGISTRY = {
@@ -85,7 +100,7 @@ export const WIDGET_REGISTRY = {
     formats: ["kpi"] as const,
     legacyFormats: ["bar", "line"] as const,
     requiredCapabilities: ["pick_list.read"] as const,
-    defaultLayout: { x: 0, y: 28, w: 4, h: 3 },
+    defaultLayout: { x: 0, y: 28, w: 4, h: 6 },
     minSize: { w: 3, h: 2 },
     maxSize: { w: 12, h: 8 },
     settingsSchema: WIDGET_SETTINGS_SCHEMAS["outgoing-volume"],
@@ -154,7 +169,7 @@ export const WIDGET_REGISTRY = {
   "movement-trend": {
     key: "movement-trend",
     label: "Stock Movement Trend",
-    formats: ["bar", "line", "area"] as const,
+    formats: ["line", "bar", "area"] as const,
     requiredCapabilities: ["reporting.read"] as const,
     defaultLayout: { x: 0, y: 7, w: 8, h: 6 },
     minSize: { w: 5, h: 3 },
@@ -163,7 +178,7 @@ export const WIDGET_REGISTRY = {
   },
   "delivery-performance": {
     key: "delivery-performance",
-    label: "Delivery Performance & OTIF",
+    label: "Delivery Conformance",
     formats: ["line"] as const,
     requiredCapabilities: ["reporting.read"] as const,
     defaultLayout: { x: 0, y: 14, w: 12, h: 7 },
@@ -210,6 +225,50 @@ export const WIDGET_REGISTRY = {
     minSize: { w: 3, h: 2 },
     maxSize: { w: 12, h: 8 },
     settingsSchema: WIDGET_SETTINGS_SCHEMAS.announcement,
+  },
+  "work-queue": {
+    key: "work-queue", label: "My Work Queue", formats: ["list"] as const,
+    requiredCapabilities: [] as const,
+    anyCapabilities: ["fifo_override.approve", "inspection.perform", "receiving.view", "pick_list.read"] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 5 }, minSize: { w: 3, h: 3 }, maxSize: { w: 12, h: 12 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["work-queue"],
+  },
+  "shift-summary": {
+    key: "shift-summary", label: "Shift Summary", formats: ["kpi"] as const,
+    requiredCapabilities: [] as const, anyCapabilities: ["receiving.view", "pick_list.read"] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 4 }, minSize: { w: 3, h: 3 }, maxSize: { w: 12, h: 10 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["shift-summary"],
+  },
+  "actionable-alerts": {
+    key: "actionable-alerts", label: "Actionable Alerts", formats: ["list"] as const,
+    requiredCapabilities: [] as const,
+    alternativeCapabilityGroups: [["reporting.read", "inventory.read", "items.read", "pick_list.read"], ["receiving.view"], ["fifo_override.approve"]] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 5 }, minSize: { w: 3, h: 3 }, maxSize: { w: 12, h: 12 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["actionable-alerts"],
+  },
+  "period-comparison": {
+    key: "period-comparison", label: "Period Comparison", formats: ["bar"] as const,
+    requiredCapabilities: [] as const, anyCapabilities: ["receiving.view", "pick_list.read"] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 5 }, minSize: { w: 4, h: 4 }, maxSize: { w: 12, h: 12 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["period-comparison"],
+  },
+  "inventory-aging": {
+    key: "inventory-aging", label: "Inventory Aging", formats: ["bar"] as const,
+    requiredCapabilities: ["reporting.read", "inventory.read", "items.read"] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 5 }, minSize: { w: 4, h: 4 }, maxSize: { w: 12, h: 12 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["inventory-aging"],
+  },
+  "inspection-queue": {
+    key: "inspection-queue", label: "Inspection Queue", formats: ["list"] as const,
+    requiredCapabilities: ["inspection.perform"] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 5 }, minSize: { w: 3, h: 3 }, maxSize: { w: 12, h: 12 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["inspection-queue"],
+  },
+  "stock-count-progress": {
+    key: "stock-count-progress", label: "Stock Count Progress", formats: ["list"] as const,
+    requiredCapabilities: ["cycle_count.view"] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 5 }, minSize: { w: 3, h: 3 }, maxSize: { w: 12, h: 12 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["stock-count-progress"],
   },
 } as const;
 
@@ -285,7 +344,7 @@ export const DEFAULT_DASHBOARD_CONFIGURATION: DashboardConfiguration = {
     createDefaultWidget("stock-health", "Inventory Health & Operations", "stock-health-1"),
     createDefaultWidget("movement-trend", "Monthly Flow Movement", "movement-trend-1"),
     createDefaultWidget("location-occupancy", "Warehouse Occupancy", "location-occupancy-1"),
-    createDefaultWidget("delivery-performance", "Delivery Performance & OTIF", "delivery-performance-1"),
+    createDefaultWidget("delivery-performance", "Delivery Conformance", "delivery-performance-1"),
     createDefaultWidget("recent-activity", "Recent Activity", "recent-activity-1"),
     createDefaultWidget("outgoing-volume", "Monthly Outgoing", "outgoing-volume-1"),
     createDefaultWidget("weekly-outgoing-trend", "Weekly Outgoing Trend", "weekly-outgoing-trend-1"),
@@ -349,6 +408,20 @@ export function validateLayout(widgets: DashboardWidget[]): LayoutValidation {
   }
 
   return { ok: true };
+}
+
+/** Match cards starting on the selected row while preserving their widths. */
+export function matchDashboardRowHeights(
+  widgets: DashboardWidget[],
+  instanceId: string,
+): { ok: true; widgets: DashboardWidget[] } | { ok: false; reason: string } {
+  const selected = widgets.find((widget) => widget.instanceId === instanceId);
+  if (!selected) return { ok: false, reason: "unknown_widget" };
+  const next = widgets.map((widget) => widget.layout.y === selected.layout.y
+    ? { ...widget, layout: { ...widget.layout, h: selected.layout.h } }
+    : widget);
+  const validation = validateLayout(next);
+  return validation.ok ? { ok: true, widgets: next } : { ok: false, reason: validation.reason };
 }
 
 export function parseDashboardConfiguration(

@@ -53,26 +53,27 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
         </div>
 
         {/* Donut Chart with Center Metric */}
-        <div className="relative mt-2 flex min-h-44 w-full flex-1 items-center justify-center">
+        <div className="relative mt-2 flex h-56 min-h-56 w-full min-w-0 items-center justify-center">
           {data.length === 0 ? (
             <div className="flex h-full min-h-44 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center font-body text-sm text-text-grey">
               No live location capacity data is available.
             </div>
           ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={224}>
             {format === "bar" ? <BarChart data={chartData} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
               <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <Tooltip />
-              <Bar dataKey="chartValue" name="Allocated capacity" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
+              <Bar isAnimationActive={false} dataKey="chartValue" name="Allocated capacity" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
             </BarChart> : <PieChart>
               <Pie
+                isAnimationActive={false}
                 data={chartData}
                 cx="50%"
                 cy="50%"
-                innerRadius={50}
-                outerRadius={70}
+                innerRadius={62}
+                outerRadius={88}
                 paddingAngle={3}
                 dataKey="chartValue"
               >
@@ -116,6 +117,11 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
             </div>
           )}
         </div>
+        {data.length > 0 && (
+          <ul aria-label="Storage allocation by zone" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] leading-4 text-text-grey">
+            {data.map((zone) => <li key={zone.name} className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: zone.color }} />{zone.name} <span className="tabular-nums">{zone.cbmUsed.toLocaleString()} m³</span></li>)}
+          </ul>
+        )}
       </div>
 
     </div>

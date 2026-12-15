@@ -175,26 +175,26 @@ export async function getDashboardMonthlyFlow(filters: DashboardWidgetFilters = 
     const startDate = dashboardDateRangeStart(filters.dateRange, new Date(), filters.timeZone) ?? dashboardLast12MonthsStart(new Date(), filters.timeZone);
     const conditions = [];
     conditions.push(gte(inventoryTransactions.createdAt, startDate));
+    conditions.push(inArray(inventoryTransactions.movementType, ["receiving", "pick"]));
     if (filters.inventoryModel && filters.inventoryModel !== "all") conditions.push(eq(inventoryTransactions.flowType, filters.inventoryModel));
     if (filters.locationId) conditions.push(or(eq(inventoryTransactions.fromLocationId, filters.locationId), eq(inventoryTransactions.toLocationId, filters.locationId))!);
     if (filters.organizationId) conditions.push(eq(lots.ownerPartyId, filters.organizationId));
+    const monthBucket = sql`date_trunc('month', (${inventoryTransactions.createdAt} AT TIME ZONE 'UTC') AT TIME ZONE ${filters.timeZone ?? "UTC"})`;
     const rawMovements = await db
       .select({
-        monthStr: sql<string>`to_char(${inventoryTransactions.createdAt}, 'Mon')`,
-        monthNum: sql<number>`extract(month from ${inventoryTransactions.createdAt})::int`,
+        monthStr: sql<string>`to_char(${monthBucket}, 'Mon YYYY')`,
         flowType: inventoryTransactions.flowType,
-        inboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} IN ('receiving', 'putaway') then ${inventoryTransactions.qty} else 0 end), 0)::int`,
-        outboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} IN ('pick', 'transfer') then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+        inboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} = 'receiving' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+        outboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} = 'pick' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
       })
       .from(inventoryTransactions)
       .innerJoin(lots, eq(inventoryTransactions.lotId, lots.id))
       .where(conditions.length ? and(...conditions) : undefined)
       .groupBy(
-        sql`to_char(${inventoryTransactions.createdAt}, 'Mon')`,
-        sql`extract(month from ${inventoryTransactions.createdAt})`,
+        sql`1`,
         inventoryTransactions.flowType
       )
-      .orderBy(sql`extract(month from ${inventoryTransactions.createdAt})`);
+      .orderBy(sql`min(${inventoryTransactions.createdAt})`);
 
     const months = Array.from(new Set(rawMovements.map((row) => row.monthStr)));
     const flowResult: Record<string, MonthlyFlowDatum[]> = {
@@ -326,10 +326,11 @@ export async function getDashboardDeliveryPerformance(filters: DashboardWidgetFi
   miniMetrics: DeliveryPerformanceMiniMetrics;
 }> {
   try {
-    const monthBucket = sql`date_trunc('month', ${pickLists.createdAt})`;
+    const monthBucket = sql`date_trunc('month', (${pickLists.createdAt} AT TIME ZONE 'UTC') AT TIME ZONE ${filters.timeZone ?? "UTC"})`;
     const startDate = dashboardDateRangeStart(filters.dateRange, new Date(), filters.timeZone) ?? dashboardLast12MonthsStart(new Date(), filters.timeZone);
     const deliveryConditions = [];
     deliveryConditions.push(gte(pickLists.createdAt, startDate));
+    deliveryConditions.push(eq(pickLists.status, "dispatched"));
     if (filters.organizationId) deliveryConditions.push(eq(pickLists.customerPartyId, filters.organizationId));
     if (filters.inventoryModel && filters.inventoryModel !== "all") deliveryConditions.push(eq(pickLists.flowType, filters.inventoryModel));
     if (filters.locationId) deliveryConditions.push(sql`${pickLists.id} in (select ${pickListItems.pickListId} from ${pickListItems} where ${pickListItems.locationId} = ${filters.locationId})`);
@@ -337,43 +338,25 @@ export async function getDashboardDeliveryPerformance(filters: DashboardWidgetFi
       .select({
         monthStr: sql<string>`to_char(${monthBucket}, 'Mon YYYY')`,
         totalPicks: sql<number>`count(*)::int`,
-        completedPicks: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
+        conformingPicks: sql<number>`count(case when ${pickLists.deliveryReceiptStatus} = 'uploaded' or ${pickLists.deliveryReceiptPath} is not null then 1 end)::int`,
       })
       .from(pickLists)
       .where(deliveryConditions.length ? and(...deliveryConditions) : undefined)
-      .groupBy(monthBucket)
-      .orderBy(monthBucket);
+      .groupBy(sql`1`)
+      .orderBy(sql`min(${pickLists.createdAt})`);
 
     const chartData: DeliveryPerformanceDatum[] = rawDelivery.map((found) => {
-      const otif = found.totalPicks > 0 ? (found.completedPicks / found.totalPicks) * 100 : 0;
+      const conformance = found.totalPicks > 0 ? (found.conformingPicks / found.totalPicks) * 100 : 0;
       return {
         month: found.monthStr,
-        otifRate: Number(otif.toFixed(1)),
-        otdRate: Number(otif.toFixed(1)),
-        inFullRate: Number(otif.toFixed(1)),
+        conformanceRate: Number(conformance.toFixed(1)),
       };
     });
-
-    const [totalPicksRow] = await db
-      .select({
-        total: sql<number>`count(*)::int`,
-        dispatched: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
-      })
-      .from(pickLists)
-      .where(deliveryConditions.length ? and(...deliveryConditions) : undefined);
-
-    const firstAttemptDeliveryRatePct =
-      totalPicksRow && totalPicksRow.total > 0
-        ? Number(((totalPicksRow.dispatched / totalPicksRow.total) * 100).toFixed(1))
-        : 0.0;
 
     return {
       chartData,
       miniMetrics: {
-        avgLeadTimeHours: 0,
-        firstAttemptDeliveryRatePct,
-        freightDamageClaimsPct: 0,
-        slaTargetPct: 95.0,
+        slaTargetPct: 98.0,
       },
     };
   } catch (error) {

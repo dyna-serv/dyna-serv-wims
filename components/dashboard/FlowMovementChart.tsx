@@ -22,7 +22,7 @@ interface FlowMovementChartProps {
   title?: string;
 }
 
-export function FlowMovementChart({ initialData, format = "bar", title = "Monthly Flow Movement" }: FlowMovementChartProps) {
+export function FlowMovementChart({ initialData, format = "line", title = "Monthly Flow Movement" }: FlowMovementChartProps) {
   const [activeFlow, setActiveFlow] = useState<FlowTypeFilter>("all");
 
   const defaultDataset: Record<string, MonthlyFlowDatum[]> = {
@@ -94,35 +94,35 @@ export function FlowMovementChart({ initialData, format = "bar", title = "Monthl
       </div>
 
       {/* Recharts Grouped Bar Chart */}
-      <div className="mt-4 h-56 min-h-56 w-full flex-1">
+      <div className="mt-4 h-56 min-h-56 w-full min-w-0">
         {data.length === 0 ? (
           <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center font-body text-sm text-text-grey">
             No live movement data is available for this period.
           </div>
         ) : format === "line" ? (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={224}>
             <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
               <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <YAxis domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <Tooltip />
-              <Line type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="var(--color-brand-navy)" strokeWidth={2.5} dot={false} />
-              <Line type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="var(--color-primary)" strokeWidth={2.5} dot={false} />
+              <Line isAnimationActive={false} type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="var(--color-brand-navy)" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line isAnimationActive={false} type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="var(--color-primary)" strokeWidth={2.5} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         ) : format === "area" ? (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={224}>
             <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
               <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <YAxis domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-grey)", fontSize: 12, fontFamily: "Inter, Arial, sans-serif" }} />
               <Tooltip />
-              <Area type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="var(--color-brand-navy)" fill="var(--color-brand-navy)" fillOpacity={0.16} strokeWidth={2.5} />
-              <Area type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="var(--color-primary)" fill="var(--color-primary)" fillOpacity={0.14} strokeWidth={2.5} />
+              <Area isAnimationActive={false} type="monotone" dataKey="inbound" name="Inbound Receiving" stroke="var(--color-brand-navy)" fill="var(--color-brand-navy)" fillOpacity={0.16} strokeWidth={2.5} />
+              <Area isAnimationActive={false} type="monotone" dataKey="outbound" name="Outbound Dispatch" stroke="var(--color-primary)" fill="var(--color-primary)" fillOpacity={0.14} strokeWidth={2.5} />
             </AreaChart>
           </ResponsiveContainer>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={224}>
             <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
             <XAxis
@@ -178,8 +178,8 @@ export function FlowMovementChart({ initialData, format = "bar", title = "Monthl
                 return null;
               }}
             />
-            <Bar dataKey="inbound" name="Inbound Receiving" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} maxBarSize={32} />
-            <Bar dataKey="outbound" name="Outbound Dispatch" fill="var(--color-primary)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+            <Bar isAnimationActive={false} dataKey="inbound" name="Inbound Receiving" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+            <Bar isAnimationActive={false} dataKey="outbound" name="Outbound Dispatch" fill="var(--color-primary)" radius={[4, 4, 0, 0]} maxBarSize={32} />
             </BarChart>
           </ResponsiveContainer>
         )}

@@ -25,6 +25,10 @@ import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import type { DashboardConfiguration } from "@/lib/dashboard/config";
 import { CustomizableDashboard, type DashboardWidgetData } from "./CustomizableDashboard";
 import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
+import type { DashboardQuickLink } from "@/lib/dashboard/quick-links";
+import type { DashboardWorkspace } from "@/lib/dashboard/workspace";
+import type { WidgetKey } from "@/lib/dashboard/config";
+import type { DashboardProductivity } from "@/lib/dashboard/productivity";
 import { toast, Toaster } from "@/components/ui/boardui/Toast";
 
 export interface OperationsDashboardProps {
@@ -45,10 +49,14 @@ export interface OperationsDashboardProps {
   openWrrs?: number | null;
   openPickLists?: number | null;
   dashboardConfiguration?: DashboardConfiguration;
+  dashboardWorkspace?: DashboardWorkspace;
+  allowedWidgetKeys?: WidgetKey[];
+  productivityData?: Record<string, DashboardProductivity>;
   dashboardConfigurationUpdatedAt?: string | null;
   canCustomizeDashboard?: boolean;
   filterOptions?: DashboardFilterOptions;
   widgetData?: Record<string, DashboardWidgetData>;
+  quickLinks?: DashboardQuickLink[];
 }
 
 export function OperationsDashboard({
@@ -66,10 +74,14 @@ export function OperationsDashboard({
   openWrrs = null,
   openPickLists = null,
   dashboardConfiguration,
+  dashboardWorkspace,
+  allowedWidgetKeys,
+  productivityData,
   dashboardConfigurationUpdatedAt,
   canCustomizeDashboard = false,
   filterOptions,
   widgetData,
+  quickLinks,
 }: OperationsDashboardProps) {
   const router = useRouter();
   const { formatTime } = useFormatSettings();
@@ -139,10 +151,14 @@ export function OperationsDashboard({
         <Toaster />
         <CustomizableDashboard
           configuration={dashboardConfiguration}
+          workspace={dashboardWorkspace}
+          allowedWidgetKeys={allowedWidgetKeys}
+          productivityData={productivityData}
           updatedAt={dashboardConfigurationUpdatedAt ?? null}
           canCustomize={canCustomizeDashboard}
           filterOptions={filterOptions}
           widgetData={widgetData}
+          quickLinks={quickLinks}
           hasReceivingAccess={hasReceivingAccess}
           hasPickListAccess={hasPickListAccess}
           hasReportingAccess={hasReportingAccess}

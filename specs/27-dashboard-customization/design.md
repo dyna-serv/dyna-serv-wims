@@ -1,5 +1,7 @@
 # Dashboard Customization — Design
 
+The approved [daily productivity design](daily-productivity-amendment/design.md) extends the design below.
+
 Status: Approved
 Updated: 2026-12-10
 

@@ -3157,3 +3157,50 @@ The Product Owner directed "best industry practice" for three items left open du
   WIMS with ledger version `20261214163820`; live verification confirmed its
   `warehouse_layout_writer` owner, authenticated-only execute grant, and no
   change to the saved layout data/version.
+
+## 2026-12-15 — Dashboard daily productivity assessment
+
+- Reviewed Specs 27 and 30. Existing office customization covers widget sizing, per-widget filters, location occupancy, Quick Access and account density preferences.
+- Improved approved Quick Access using destination permission checks, compact office spacing and a Move to top layout action. Move to top changes ordering and does not create a persistent pin.
+- Drafted the proposed daily productivity amendment under `27-dashboard-customization/daily-productivity-amendment`. Named reusable views, multiple layouts, persistent pins, work queues, shift and period comparisons, new alerts and additional warehouse metrics await Technical Lead and Product/Operations Lead approval.
+- Preserve floor and portal behavior, owner-only configuration RLS, source permissions and online-only writes. No migration or new permission was introduced.
+- Verification on 2026-12-15: dashboard and quick-link tests passed 22/22. Typecheck and the clean production build passed. Repository lint passed with 110 warnings. The full unit run passed 3,761 tests and failed three in existing floor-button and receiving-message tests. These floor files were left unchanged.
+- The dashboard settings now use native labelled selects within the modal to avoid nested popover interaction issues. Compact spacing applies to both the office view and editor, and the designated drag handle is no longer cancelled by the grid's button selector.
+
+## Pending cross-track request: dashboard workspace persistence (2026-12-15)
+
+Spec 27 daily productivity amendment has Technical Lead and Product/Operations
+Lead approval confirmed collectively by the Product Owner in conversation.
+Request migration 0126 to add a nullable workspace JSONB column to the existing
+owner-scoped dashboard_configurations table. Preserve existing policies and v1
+widget compatibility. Database builder owns the migration and schema mapping.
+Independent real-Postgres RLS verification is required before deployment.
+Hosted deployment is outside this work.
+
+## 2026-12-15 — Daily warehouse productivity implementation
+
+- Product Owner confirmed both required sign-offs for the Spec 27 amendment.
+  The approved design uses copied personal templates, up to six layouts and 20
+  views, owner-scoped workspace persistence, revision-checked saves and Manila
+  calendar periods with Monday-start weeks and equal elapsed comparisons.
+- Added permission-scoped work queues, shift summaries, actionable alerts,
+  period comparisons, inventory aging, inspection queues and stock-count
+  progress. Existing occupancy, Quick Access and density preferences remain in
+  use. Personal layouts support pins, reusable filters and matching row heights.
+- Cross-track request for migration 0126 is implemented and independently
+  verified. PostgreSQL 19 replayed all 139 migrations with minimal Supabase
+  bootstrap stubs. Owner access and cross-owner denial passed. All 13 current
+  productivity SQL templates executed against the migrated schema with seeded
+  counts and authenticated RLS claims. Migration 0126 was applied to the linked
+  dyna-serv-wims project as `20261215100732`. The nullable JSONB column was
+  verified in the hosted schema.
+- Scope decisions preserve existing workflow permissions, online-only writes,
+  canonical stock quantities and floor/portal behavior. Overdue alerts use the
+  existing approval expiry. Root dashboard payloads exclude financial values.
+- Verification: 100 targeted dashboard tests passed across 20 files. Typecheck,
+  targeted ESLint and the final production build passed. Full repository lint
+  reported six errors in unrelated release scripts and password recovery UI.
+  The full unit suite ran with a D:-backed temporary directory because C: has no
+  free space. It passed 3,841 tests and failed three unrelated floor and receiving
+  assertions. Authenticated Playwright coverage requires disposable accounts and
+  was not run in this pass.

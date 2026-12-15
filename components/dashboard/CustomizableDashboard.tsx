@@ -19,9 +19,8 @@ import {
   Ellipsis,
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
-import { Modal, ModalBody, ModalFooter } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter } from "./DashboardModal";
 import { Dropdown, DropdownItem, DropdownPopover, DropdownTrigger } from "@/components/ui/boardui/Dropdown";
-import { Select, SelectItem } from "@/components/ui/boardui/Select";
 import { FlowMovementChart } from "./FlowMovementChart";
 import styles from "./CustomizableDashboard.module.css";
 import { DeliveryPerformanceChart } from "./DeliveryPerformanceChart";
@@ -40,15 +39,22 @@ import {
   DEFAULT_DASHBOARD_CONFIGURATION,
   WIDGET_REGISTRY,
   validateLayout,
+  matchDashboardRowHeights,
   type DashboardConfiguration,
   type DashboardWidget,
   type WidgetKey,
   WIDGET_FILTER_FIELDS,
 } from "@/lib/dashboard/config";
 import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
+import { canUseDashboardWidget } from "@/lib/dashboard/authorization";
+import { DashboardWorkspaceControls, type DashboardTemplate } from "./DashboardWorkspaceControls";
+import { ProductivityWidget } from "./ProductivityWidget";
+import type { DashboardProductivity } from "@/lib/dashboard/productivity";
+import { upgradeDashboardWorkspace, type DashboardSavedView, type DashboardWorkspace } from "@/lib/dashboard/workspace";
 import {
   resetDashboardConfiguration,
   saveDashboardConfiguration,
+  saveDashboardWorkspace,
 } from "@/lib/actions/dashboard";
 
 const DashboardGridEditor = dynamic(
@@ -69,6 +75,9 @@ export type DashboardWidgetData = {
 
 type Props = {
   configuration: DashboardConfiguration;
+  workspace?: DashboardWorkspace;
+  allowedWidgetKeys?: WidgetKey[];
+  productivityData?: Record<string, DashboardProductivity>;
   updatedAt: string | null;
   canCustomize: boolean;
   hasReceivingAccess: boolean;
@@ -92,6 +101,7 @@ type Props = {
   showEditButton?: boolean;
   filterOptions?: DashboardFilterOptions;
   widgetData?: Record<string, DashboardWidgetData>;
+  quickLinks?: { label: string; href: string }[];
 };
 
 function formatNumber(value: number): string {
@@ -103,10 +113,18 @@ function sumFlow(flowData: Record<string, MonthlyFlowDatum[]> | undefined, field
 }
 
 function updateOrder(widgets: DashboardWidget[]): DashboardWidget[] {
-  let nextRow = 0;
+  let x = 0;
+  let y = 0;
+  let rowHeight = 0;
   return widgets.map((widget) => {
-    const next = { ...widget, layout: { ...widget.layout, y: nextRow, x: 0 } };
-    nextRow += next.layout.h;
+    if (x + widget.layout.w > 12) {
+      y += rowHeight;
+      x = 0;
+      rowHeight = 0;
+    }
+    const next = { ...widget, layout: { ...widget.layout, x, y } };
+    x += widget.layout.w;
+    rowHeight = Math.max(rowHeight, widget.layout.h);
     return next;
   });
 }
@@ -116,7 +134,12 @@ function nextAvailableRow(widgets: DashboardWidget[]): number {
 }
 
 function widgetTitle(widget: DashboardWidget): string {
+  if (widget.widgetKey === "delivery-performance" && widget.displayTitle === "Delivery Performance & OTIF") return "Delivery Conformance";
   return widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label;
+}
+
+function widgetDataSettings(settings: Record<string, unknown>): string {
+  return JSON.stringify(Object.fromEntries(Object.entries(settings).filter(([key]) => key !== "format" && key !== "text")));
 }
 
 function unavailableDetail(label: string, hasAccess: boolean): string {
@@ -150,6 +173,7 @@ function WidgetSettings({
   const currentFormat = typeof widget.settings.format === "string" && (formats as readonly string[]).includes(widget.settings.format)
     ? widget.settings.format
     : formats[0];
+  const selectClass = "mt-1 block min-h-11 w-full rounded-lg border border-border bg-surface-white px-3 font-body text-[14px] leading-5 text-on-surface focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary";
 
   const choicesFor = (field: string, currentValue: string): Array<{ value: string; label: string }> => {
     if (field === "dateRange") return [
@@ -191,15 +215,33 @@ function WidgetSettings({
         />
       </label>
       {formats.length > 1 && (
-        <Select
-          label="Chart style"
-          aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} format`}
-          selectedKey={currentFormat}
-          onSelectionChange={(key) => onUpdateSetting("format", key?.toString() ?? "")}
-          surface="office"
-        >
-          {formats.map((format) => <SelectItem key={format} id={format}>{format[0].toUpperCase() + format.slice(1)}</SelectItem>)}
-        </Select>
+        <label className="font-body text-[14px] leading-5 text-on-surface">Chart style
+          <select className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} format`} value={currentFormat} onChange={(event) => onUpdateSetting("format", event.target.value)}>
+            {formats.map((format) => <option key={format} value={format}>{format[0].toUpperCase() + format.slice(1)}</option>)}
+          </select>
+        </label>
+      )}
+      {(widget.widgetKey === "shift-summary" || widget.widgetKey === "period-comparison") && (
+        <label className="font-body text-[14px] leading-5 text-on-surface">Period
+          <select className={selectClass} value={String(widget.settings.period ?? "today")} onChange={(event) => {
+            onChange((current) => ({ ...current, settings: event.target.value === "custom"
+              ? { period: "custom", from: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), to: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) }
+              : { period: event.target.value } }));
+          }}>
+            <option value="today">Today</option>
+            <option value="week">This week</option>
+            {widget.widgetKey === "shift-summary" && <option value="custom">Custom dates</option>}
+          </select>
+        </label>
+      )}
+      {widget.widgetKey === "shift-summary" && widget.settings.period === "custom" && (
+        <>
+          {(["from", "to"] as const).map((field) => <label key={field} className="font-body text-[14px] leading-5 text-on-surface">
+            {field === "from" ? "Start date" : "End date"}
+            <input type="date" className={selectClass} value={String(widget.settings[field] ?? "")} onChange={(event) => onUpdateSetting(field, event.target.value)} />
+          </label>)}
+          <p className="text-[14px] leading-5 text-text-grey sm:col-span-2">Choose up to 90 days in the warehouse timezone.</p>
+        </>
       )}
       {fields.map((field) => {
         const currentValue = typeof widget.settings[field] === "string" || typeof widget.settings[field] === "number"
@@ -208,23 +250,19 @@ function WidgetSettings({
         const choices = choicesFor(field, currentValue);
         const selectLabel = labelFor(field);
         return (
-          <Select
-            key={field}
-            label={selectLabel}
-            aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} ${selectLabel}`}
-            selectedKey={currentValue || "default"}
-            onSelectionChange={(key) => {
-              const value = key?.toString() === "default" ? "" : key?.toString() ?? "";
+          <label key={field} className="font-body text-[14px] leading-5 text-on-surface">{selectLabel}
+            <select className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} ${selectLabel}`} value={currentValue || "default"}
+              onChange={(event) => {
+              const value = event.target.value === "default" ? "" : event.target.value;
               onUpdateSetting(field, field === "recordLimit" && value ? Number(value) : value);
-            }}
-            surface="office"
-          >
-            <SelectItem id="default">All / default</SelectItem>
+            }}>
+            <option value="default">All / default</option>
             {currentValue && !choices.some((choice) => choice.value === currentValue) && (
-              <SelectItem id={currentValue}>Saved selection unavailable</SelectItem>
+              <option value={currentValue}>Saved selection unavailable</option>
             )}
-            {choices.map((choice) => <SelectItem key={choice.value} id={choice.value}>{choice.label}</SelectItem>)}
-          </Select>
+            {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+            </select>
+          </label>
         );
       })}
       {(fields.includes("organizationId") && filterOptions?.canChooseOrganization) && (
@@ -278,7 +316,9 @@ function WidgetContent({
   weeklyTrendData,
   monthlyOutgoingQty,
   widgetData,
-}: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "deliveryPerformance" | "unavailableWidgets" | "recentActivity" | "weeklyTrendData" | "monthlyOutgoingQty" | "widgetData"> & { widget: DashboardWidget }) {
+  quickLinks = [],
+  productivityData,
+}: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "deliveryPerformance" | "unavailableWidgets" | "recentActivity" | "weeklyTrendData" | "monthlyOutgoingQty" | "widgetData" | "quickLinks" | "productivityData"> & { widget: DashboardWidget }) {
   const instanceData = widgetData?.[widget.instanceId];
   const resolvedFlowData = instanceData?.flowData ?? flowData;
   const resolvedOccupancyData = instanceData?.occupancyData ?? occupancyData;
@@ -290,6 +330,14 @@ function WidgetContent({
     ? widget.settings.format
     : WIDGET_REGISTRY[widget.widgetKey].formats[0];
   switch (widget.widgetKey) {
+    case "work-queue":
+    case "shift-summary":
+    case "actionable-alerts":
+    case "period-comparison":
+    case "inventory-aging":
+    case "inspection-queue":
+    case "stock-count-progress":
+      return <ProductivityWidget widgetKey={widget.widgetKey} title={widgetTitle(widget)} data={productivityData?.[widget.instanceId]} period={String(widget.settings.period ?? "today")} />;
     case "stock-health":
       return hasReportingAccess && kpis ? format === "table" ? <table className="w-full border-collapse rounded-xl border border-border bg-surface-white text-left font-body text-[14px] leading-5"><caption className="px-4 py-3 text-left font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</caption><tbody>{[["Low stock", kpis.stockHealth.lowStockCount], ["Held lots", kpis.stockHealth.heldLotsCount], ["Inspection pass rate", `${kpis.stockHealth.qcPassRatePct}%`]].map(([label, value]) => <tr key={label} className="border-t border-border"><th scope="row" className="px-4 py-3 font-semibold text-on-surface">{label}</th><td className="px-4 py-3 text-right tabular-nums text-on-surface">{value}</td></tr>)}</tbody></table> : <KpiGrid data={kpis} title={widgetTitle(widget)} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Stock health data", hasReportingAccess)} />;
     case "receiving-volume":
@@ -317,7 +365,7 @@ function WidgetContent({
     case "recent-activity":
       return (instanceData ? instanceData.unavailable : unavailableWidgets?.recentActivity) ? <MetricWidget title={widgetTitle(widget)} value="—" detail={widgetUnavailableDetail("Recent activity", true, instanceData?.unavailableReason)} /> : <ActivityList title={widgetTitle(widget)} items={resolvedRecentActivity} empty="No recent warehouse activity was found." format={format} limit={Number(widget.settings.recordLimit ?? 10)} />;
     case "quick-access":
-      return <section className="space-y-3"><h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</h2><div className="grid gap-2 sm:grid-cols-2">{hasReceivingAccess && <Link className="rounded-lg border border-border p-3 font-body text-[14px] leading-5 text-brand-navy hover:bg-surface-light-grey" href="/receiving">Receiving / Incoming</Link>}{hasReportingAccess && <Link className="rounded-lg border border-border p-3 font-body text-[14px] leading-5 text-brand-navy hover:bg-surface-light-grey" href="/inventory">Master Inventory</Link>}{hasPickListAccess && <Link className="rounded-lg border border-border p-3 font-body text-[14px] leading-5 text-brand-navy hover:bg-surface-light-grey" href="/outgoing">Withdrawal / Outgoing</Link>}{hasReportingAccess && <Link className="rounded-lg border border-border p-3 font-body text-[14px] leading-5 text-brand-navy hover:bg-surface-light-grey" href="/reports">Reports & Analytics</Link>}</div></section>;
+      return <section className="flex h-full flex-col gap-3 rounded-xl border border-border bg-surface-white p-4"><h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</h2>{quickLinks.length ? <nav aria-label="Dashboard quick access" className="grid gap-2 sm:grid-cols-2">{quickLinks.map((link) => <Link key={link.href} className="flex min-h-11 items-center rounded-lg border border-border px-3 py-2 font-body text-[14px] leading-5 text-brand-navy hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-navy" href={link.href}>{link.label}</Link>)}</nav> : <p className="text-[14px] leading-5 text-text-grey">No shortcuts are available for your current access.</p>}</section>;
     case "announcement":
       return <section className="space-y-3"><h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</h2><p className="whitespace-pre-wrap font-body text-[14px] leading-5 text-on-surface">{typeof widget.settings.text === "string" && widget.settings.text.trim() ? widget.settings.text : "No announcement has been added."}</p></section>;
     default:
@@ -332,6 +380,9 @@ function ActivityList({ title, items, empty, format = "activity", limit = 10 }: 
 
 export function CustomizableDashboard({
   configuration,
+  workspace,
+  allowedWidgetKeys,
+  productivityData,
   updatedAt,
   canCustomize,
   hasReceivingAccess,
@@ -348,14 +399,21 @@ export function CustomizableDashboard({
   weeklyTrendData,
   monthlyOutgoingQty,
   widgetData,
+  quickLinks = [],
   editing,
   onEditingChange,
   showEditButton = true,
   filterOptions,
 }: Props) {
   const router = useRouter();
+  const initialWorkspace = useMemo(() => workspace ?? upgradeDashboardWorkspace(configuration), [workspace, configuration]);
   const [internalEditing, setInternalEditing] = useState(false);
   const [draft, setDraft] = useState(configuration);
+  const [workspaceDraft, setWorkspaceDraft] = useState(initialWorkspace);
+  const [savedWorkspace, setSavedWorkspace] = useState(initialWorkspace);
+  const [pendingLayout, setPendingLayout] = useState<string | null>(null);
+  const [pendingCreation, setPendingCreation] = useState<{ name: string; template: DashboardTemplate } | null>(null);
+  const [pendingRevision, setPendingRevision] = useState<string | null>(null);
   const [revision, setRevision] = useState(updatedAt);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -363,7 +421,15 @@ export function CustomizableDashboard({
   const [isSaving, setIsSaving] = useState(false);
   const [settingsWidgetId, setSettingsWidgetId] = useState<string | null>(null);
   const [widgetLibraryOpen, setWidgetLibraryOpen] = useState(false);
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(configuration), [draft, configuration]);
+  const mergedWorkspace = useMemo(() => ({
+    ...workspaceDraft,
+    layouts: workspaceDraft.layouts.map((layout) => {
+      if (layout.id !== workspaceDraft.activeLayoutId) return layout;
+      const ids = new Set(draft.widgets.map((widget) => widget.instanceId));
+      return { ...layout, configuration: draft, pinnedWidgetIds: layout.pinnedWidgetIds.filter((id) => ids.has(id)) };
+    }),
+  }), [workspaceDraft, draft]);
+  const dirty = useMemo(() => JSON.stringify(mergedWorkspace) !== JSON.stringify(savedWorkspace), [mergedWorkspace, savedWorkspace]);
   const isEditing = editing ?? internalEditing;
   const setEditing = (next: boolean) => {
     if (onEditingChange) onEditingChange(next);
@@ -371,23 +437,28 @@ export function CustomizableDashboard({
   };
 
   const availableWidgetKeys = useMemo(() => {
-    const capabilityAccess: Record<string, boolean> = {
-      "reporting.read": hasReportingAccess,
-      "receiving.view": hasReceivingAccess,
-      "pick_list.read": hasPickListAccess,
-    };
+    if (allowedWidgetKeys) return allowedWidgetKeys;
+    const grants = new Set([
+      ...(hasReportingAccess ? ["reporting.read"] : []),
+      ...(hasReceivingAccess ? ["receiving.view"] : []),
+      ...(hasPickListAccess ? ["pick_list.read"] : []),
+    ]);
     return (Object.keys(WIDGET_REGISTRY) as WidgetKey[]).filter((key) =>
-      WIDGET_REGISTRY[key].requiredCapabilities.every((capability) => capabilityAccess[capability] === true),
+      canUseDashboardWidget(key, grants),
     );
-  }, [hasPickListAccess, hasReceivingAccess, hasReportingAccess]);
+  }, [allowedWidgetKeys, hasPickListAccess, hasReceivingAccess, hasReportingAccess]);
 
   useEffect(() => {
-    if (!isEditing) {
-      setGridReady(false);
-      setDraft(configuration);
-      setRevision(updatedAt);
-    }
-  }, [configuration, isEditing, updatedAt]);
+    setWorkspaceDraft(initialWorkspace);
+    setSavedWorkspace(initialWorkspace);
+    setDraft(initialWorkspace.layouts.find((layout) => layout.id === initialWorkspace.activeLayoutId)!.configuration);
+    setRevision(updatedAt);
+    setPendingRevision((current) => current === updatedAt ? null : current);
+  }, [initialWorkspace, updatedAt]);
+
+  useEffect(() => {
+    if (!isEditing) setGridReady(false);
+  }, [isEditing]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -414,7 +485,7 @@ export function CustomizableDashboard({
   const reorder = (fromId: string, toId: string) => {
     if (fromId === toId) return;
     setDraft((current) => {
-      const widgets = [...current.widgets];
+      const widgets = [...current.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
       const fromIndex = widgets.findIndex((widget) => widget.instanceId === fromId);
       const toIndex = widgets.findIndex((widget) => widget.instanceId === toId);
       if (fromIndex < 0 || toIndex < 0) return current;
@@ -439,11 +510,12 @@ export function CustomizableDashboard({
     const definition = WIDGET_REGISTRY[widget.widgetKey];
     const nextHeight = Math.max(definition.minSize.h, Math.min(definition.maxSize.h, widget.layout.h + delta));
     const nextWidgets = draft.widgets.map((candidate) => candidate.instanceId === widget.instanceId ? { ...candidate, layout: { ...candidate.layout, h: nextHeight } } : candidate);
-    if (!validateLayout(nextWidgets).ok) {
+    const matched = matchDashboardRowHeights(nextWidgets, widget.instanceId);
+    if (!matched.ok) {
       setError("That height would overlap another widget. Try a shorter size or move the widget first.");
       return;
     }
-    setDraft((current) => ({ ...current, widgets: nextWidgets }));
+    setDraft((current) => ({ ...current, widgets: matched.widgets }));
     setError(null);
   };
 
@@ -470,6 +542,10 @@ export function CustomizableDashboard({
     setError(null);
     setIsSaving(true);
     try {
+      if (workspace) {
+        await persistWorkspace(mergedWorkspace);
+        return;
+      }
       const result = await saveDashboardConfiguration(draft, revision);
       if (!result.ok) {
         setError(result.error === "conflict" ? "This dashboard changed in another session. Refresh to review the current layout before saving." : "Dashboard changes could not be saved. Review the layout and try again.");
@@ -486,9 +562,109 @@ export function CustomizableDashboard({
     }
   };
 
+  const persistWorkspace = async (next: DashboardWorkspace): Promise<boolean> => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("Dashboard changes cannot be saved while you are offline. Reconnect and try again.");
+      return false;
+    }
+    setError(null);
+    setIsSaving(true);
+    try {
+      const result = await saveDashboardWorkspace(next, revision);
+      if (!result.ok) {
+        setError(result.error === "conflict" ? "This dashboard changed in another session. Refresh to review the current layout before saving." : "Dashboard changes could not be saved. Review your access and try again.");
+        return false;
+      }
+      setWorkspaceDraft(result.workspace);
+      setSavedWorkspace(result.workspace);
+      setDraft(result.workspace.layouts.find((layout) => layout.id === result.workspace.activeLayoutId)!.configuration);
+      setRevision(result.updatedAt);
+      setPendingRevision(result.updatedAt);
+      setMessage("Dashboard changes saved. The updated layout is now shown.");
+      setEditing(false);
+      router.refresh();
+      return true;
+    } catch {
+      setError("Dashboard changes could not be saved. Check your connection and try again.");
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const switchLayout = (id: string) => {
+    if (id === workspaceDraft.activeLayoutId) return;
+    if (dirty) { setPendingLayout(id); return; }
+    void persistWorkspace({ ...mergedWorkspace, activeLayoutId: id });
+  };
+
+  const buildLayout = (base: DashboardWorkspace, name: string, template: DashboardTemplate): DashboardWorkspace => {
+    const templateKeys: Record<DashboardTemplate, WidgetKey[]> = {
+      "Daily Operations": ["work-queue", "shift-summary", "movement-trend", "location-occupancy", "quick-access"],
+      Inventory: ["location-occupancy", "inventory-aging", "low-stock", "stock-count-progress"],
+      Review: ["inspection-queue", "actionable-alerts", "work-queue", "period-comparison"],
+    };
+    const keys = templateKeys[template].filter((key) => availableWidgetKeys.includes(key));
+    if (!keys.length) keys.push("quick-access");
+    const rowHeight = Math.max(6, ...keys.map((key) => WIDGET_REGISTRY[key].minSize.h));
+    const widgets = keys.map((key, index) => {
+      const definition = WIDGET_REGISTRY[key];
+      const lastUnpaired = keys.length % 2 === 1 && index === keys.length - 1;
+      const layout = { x: lastUnpaired ? 0 : (index % 2) * 6, y: Math.floor(index / 2) * rowHeight, w: lastUnpaired ? 12 : 6, h: rowHeight };
+      return { instanceId: crypto.randomUUID(), widgetKey: key, displayTitle: definition.label, layout, settings: {} };
+    });
+    const id = crypto.randomUUID();
+    const active = base.layouts.find((layout) => layout.id === base.activeLayoutId)!;
+    return {
+      ...base, activeLayoutId: id,
+      layouts: [...base.layouts, { id, name, configuration: { ...active.configuration, title: name, widgets }, pinnedWidgetIds: [] }],
+    };
+  };
+
+  const createLayout = (name: string, template: DashboardTemplate) => {
+    if (dirty) { setPendingCreation({ name, template }); return; }
+    const next = buildLayout(mergedWorkspace, name, template);
+    setWorkspaceDraft(next);
+    setDraft(next.layouts[next.layouts.length - 1].configuration);
+    setEditing(true);
+    setError(null);
+  };
+
+  const applyView = (view: DashboardSavedView) => {
+    const filters = view.filters;
+    if ((filters.locationId && (!filterOptions?.canChooseLocation || !filterOptions.locations.some((item) => item.id === filters.locationId))) ||
+        (filters.organizationId && (!filterOptions?.canChooseOrganization || !filterOptions.organizations.some((item) => item.id === filters.organizationId)))) {
+      setError("This view includes a filter outside your current access. Update the view before applying it.");
+      return;
+    }
+    setDraft((current) => ({ ...current, widgets: current.widgets.map((widget) => {
+      const supported = WIDGET_FILTER_FIELDS[widget.widgetKey] ?? [];
+      const settings = { ...widget.settings };
+      for (const key of ["dateRange", "locationId", "organizationId", "inventoryModel"] as const) {
+        if (supported.includes(key) && filters[key] !== undefined) settings[key] = filters[key];
+      }
+      return { ...widget, settings };
+    }) }));
+    setEditing(true);
+    setMessage("View applied to compatible widgets. Save changes to refresh their data.");
+  };
+
   const reset = async () => {
     if (isSaving) return;
     if (!window.confirm("Reset this dashboard to its default layout? Your saved presentation settings will be replaced.")) return;
+    if (workspace) {
+      const widgets = DEFAULT_DASHBOARD_CONFIGURATION.widgets.filter((widget) => availableWidgetKeys.includes(widget.widgetKey));
+      const resetConfig = {
+        ...DEFAULT_DASHBOARD_CONFIGURATION,
+        widgets: widgets.length ? widgets : [{
+          instanceId: "quick-access-fallback", widgetKey: "quick-access" as const, displayTitle: "Quick Access",
+          layout: { x: 0, y: 0, w: 6, h: 4 }, settings: {},
+        }],
+      };
+      await persistWorkspace({ ...mergedWorkspace, layouts: mergedWorkspace.layouts.map((layout) =>
+        layout.id === mergedWorkspace.activeLayoutId ? { ...layout, configuration: resetConfig, pinnedWidgetIds: [] } : layout) });
+      return;
+    }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setError("The dashboard cannot be reset while you are offline. Reconnect and try again.");
       return;
@@ -515,18 +691,28 @@ export function CustomizableDashboard({
 
   const cancel = () => {
     if (dirty && !window.confirm("Discard unsaved dashboard changes?")) return;
-    setDraft(configuration);
+    setWorkspaceDraft(savedWorkspace);
+    setDraft(savedWorkspace.layouts.find((layout) => layout.id === savedWorkspace.activeLayoutId)!.configuration);
     setEditing(false);
     setError(null);
   };
 
   const handleGridLayoutChange = (layout: GridLayout) => {
-    const nextWidgets = draft.widgets.map((widget) => {
+    let nextWidgets = draft.widgets.map((widget) => {
       const item = layout.find((candidate) => candidate.i === widget.instanceId);
       return item
         ? { ...widget, layout: { x: item.x, y: item.y, w: item.w, h: item.h } }
         : widget;
     });
+    const resized = nextWidgets.filter((widget) => draft.widgets.find((previous) => previous.instanceId === widget.instanceId)?.layout.h !== widget.layout.h);
+    if (resized.length === 1) {
+      const matched = matchDashboardRowHeights(nextWidgets, resized[0].instanceId);
+      if (!matched.ok) {
+        setError("Those card heights would overlap another row. Move the cards or choose a shorter height.");
+        return;
+      }
+      nextWidgets = matched.widgets;
+    }
     if (!validateLayout(nextWidgets).ok) {
       setError("Those widget positions overlap. Move or resize the cards and try again.");
       return;
@@ -538,11 +724,23 @@ export function CustomizableDashboard({
     setError(null);
   };
 
-  const widgetCards = [...draft.widgets]
-    .sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)
+  const pinnedIds = mergedWorkspace.layouts.find((layout) => layout.id === mergedWorkspace.activeLayoutId)?.pinnedWidgetIds ?? [];
+  const togglePin = (id: string) => {
+    setWorkspaceDraft({ ...mergedWorkspace, layouts: mergedWorkspace.layouts.map((layout) =>
+      layout.id === mergedWorkspace.activeLayoutId
+        ? { ...layout, pinnedWidgetIds: layout.pinnedWidgetIds.includes(id) ? layout.pinnedWidgetIds.filter((pin) => pin !== id) : [...layout.pinnedWidgetIds, id] }
+        : layout) });
+  };
+  const orderedWidgets = [...draft.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+  const displayWidgets = isEditing ? orderedWidgets : [
+    ...pinnedIds.flatMap((id) => orderedWidgets.filter((widget) => widget.instanceId === id)),
+    ...orderedWidgets.filter((widget) => !pinnedIds.includes(widget.instanceId)),
+  ];
+  const widgetCards = displayWidgets
     .map((widget) => (
       <div
         key={widget.instanceId}
+        id={`dashboard-widget-${widget.instanceId}`}
         className={`${styles.widget} min-w-0`}
         style={{
           "--grid-x": widget.layout.x + 1,
@@ -551,9 +749,9 @@ export function CustomizableDashboard({
           "--grid-h": widget.layout.h,
         } as CSSProperties}
       >
-        <div className="relative h-full min-w-0 rounded-xl">
+        <div className="relative flex h-full min-w-0 flex-col rounded-xl">
           {isEditing && (
-            <div className="mb-2 flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-border bg-surface-white px-2 py-1 shadow-elevation-1">
+            <div className="mb-2 flex min-h-12 min-w-0 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface-white px-2 py-1 shadow-elevation-1">
               <button type="button" className="dashboard-widget-drag-handle flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-text-grey hover:bg-background" aria-label={`Drag ${widgetTitle(widget)} to reposition`}>
                 <GripVertical size={18} aria-hidden="true" />
               </button>
@@ -566,16 +764,28 @@ export function CustomizableDashboard({
                   <Ellipsis size={18} aria-hidden="true" />
                 </DropdownTrigger>
                 <DropdownPopover aria-label={`${widgetTitle(widget)} options`} variant="compact" className="w-64">
-                  <DropdownItem onSelect={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index > 0) reorder(widget.instanceId, draft.widgets[index - 1].instanceId); }}>
+                  <DropdownItem onSelect={() => togglePin(widget.instanceId)}>
+                    {pinnedIds.includes(widget.instanceId) ? "Unpin widget" : "Pin widget"}
+                  </DropdownItem>
+                  <DropdownItem onSelect={() => { const first = orderedWidgets[0]; if (first) reorder(widget.instanceId, first.instanceId); }}>
+                    <ArrowUp size={16} aria-hidden="true" />Move to top
+                  </DropdownItem>
+                  <DropdownItem onSelect={() => { const index = orderedWidgets.findIndex((item) => item.instanceId === widget.instanceId); if (index > 0) reorder(widget.instanceId, orderedWidgets[index - 1].instanceId); }}>
                     <ArrowUp size={16} aria-hidden="true" />Move up
                   </DropdownItem>
-                  <DropdownItem onSelect={() => { const index = draft.widgets.findIndex((item) => item.instanceId === widget.instanceId); if (index >= 0 && index < draft.widgets.length - 1) reorder(widget.instanceId, draft.widgets[index + 1].instanceId); }}>
+                  <DropdownItem onSelect={() => { const index = orderedWidgets.findIndex((item) => item.instanceId === widget.instanceId); if (index >= 0 && index < orderedWidgets.length - 1) reorder(widget.instanceId, orderedWidgets[index + 1].instanceId); }}>
                     <ArrowDown size={16} aria-hidden="true" />Move down
                   </DropdownItem>
                   <DropdownItem onSelect={() => resize(widget, -1)}><span aria-hidden="true">−</span>Make narrower</DropdownItem>
                   <DropdownItem onSelect={() => resize(widget, 1)}><span aria-hidden="true">＋</span>Make wider</DropdownItem>
                   <DropdownItem onSelect={() => resizeHeight(widget, -1)}><ArrowUp size={16} aria-hidden="true" />Make shorter</DropdownItem>
                   <DropdownItem onSelect={() => resizeHeight(widget, 1)}><ArrowDown size={16} aria-hidden="true" />Make taller</DropdownItem>
+                  <DropdownItem onSelect={() => {
+                    const matched = matchDashboardRowHeights(draft.widgets, widget.instanceId);
+                    if (!matched.ok) { setError("Those card heights would overlap another row. Move the cards or choose a shorter height."); return; }
+                    setDraft((current) => ({ ...current, widgets: matched.widgets }));
+                    setError(null);
+                  }}>Match row heights</DropdownItem>
                   <DropdownItem onSelect={() => setDraft((current) => ({ ...current, widgets: [...current.widgets, { ...widget, instanceId: `${widget.widgetKey}-${Date.now()}`, layout: { ...widget.layout, y: nextAvailableRow(current.widgets), x: 0 } }] }))}>
                     <Copy size={16} aria-hidden="true" />Duplicate widget
                   </DropdownItem>
@@ -586,8 +796,11 @@ export function CustomizableDashboard({
               </Dropdown>
             </div>
           )}
-          <div className={isEditing ? styles.widgetContentEditing : undefined}>
-            <WidgetContent widget={widget} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} deliveryPerformance={deliveryPerformance} unavailableWidgets={unavailableWidgets} recentActivity={recentActivity} weeklyTrendData={weeklyTrendData} monthlyOutgoingQty={monthlyOutgoingQty} widgetData={widgetData} />
+          <div className={`${styles.widgetBody} ${isEditing ? styles.widgetContentEditing : ""}`} tabIndex={0} role="region" aria-label={`${widgetTitle(widget)} content`}>
+            {pendingRevision ? <p role="status" className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Layout saved. Refresh the dashboard if data does not appear.</p>
+              : isEditing && !configuration.widgets.some((saved) => saved.instanceId === widget.instanceId && widgetDataSettings(saved.settings) === widgetDataSettings(widget.settings))
+                ? <p className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Save changes to load this widget.</p>
+                : <WidgetContent widget={widget} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} deliveryPerformance={deliveryPerformance} unavailableWidgets={unavailableWidgets} recentActivity={recentActivity} weeklyTrendData={weeklyTrendData} monthlyOutgoingQty={monthlyOutgoingQty} widgetData={widgetData} quickLinks={quickLinks} productivityData={productivityData} />}
           </div>
         </div>
       </div>
@@ -595,7 +808,40 @@ export function CustomizableDashboard({
 
   const settingsWidget = draft.widgets.find((widget) => widget.instanceId === settingsWidgetId) ?? null;
 
-  return <div className="space-y-5 font-body text-[14px] leading-5">
+  return <div className={`${styles.dashboard} space-y-5 font-body text-[14px] leading-5`}>
+    {workspace && canCustomize && <DashboardWorkspaceControls
+      workspace={mergedWorkspace}
+      editing={isEditing}
+      filterOptions={filterOptions}
+      onSwitch={switchLayout}
+      onCreate={createLayout}
+      onChange={(next) => {
+        setWorkspaceDraft(next);
+        setDraft(next.layouts.find((layout) => layout.id === next.activeLayoutId)!.configuration);
+        setEditing(true);
+      }}
+      onApply={applyView}
+    />}
+    {!isEditing && pinnedIds.length > 0 && <nav aria-label="Pinned widgets" className="flex flex-wrap gap-2">
+      {pinnedIds.flatMap((id) => orderedWidgets.filter((widget) => widget.instanceId === id)).map((widget) =>
+        <a key={widget.instanceId} href={`#dashboard-widget-${widget.instanceId}`} className="flex min-h-11 items-center rounded-lg border border-border bg-surface-white px-3 text-[14px] font-semibold text-brand-navy">{widgetTitle(widget)}</a>)}
+    </nav>}
+    <Modal isOpen={pendingLayout !== null || pendingCreation !== null} onClose={() => { setPendingLayout(null); setPendingCreation(null); }} title="Switch dashboard layout" size="md">
+      <ModalBody><p className="font-body text-[14px] leading-5 text-on-surface">This layout has unsaved changes. Save or discard them before switching.</p></ModalBody>
+      <ModalFooter>
+        <Button size="sm" variant="outline" onClick={() => { setPendingLayout(null); setPendingCreation(null); }}>Cancel</Button>
+        <Button size="sm" variant="outline" disabled={isSaving || (!pendingCreation && !savedWorkspace.layouts.some((layout) => layout.id === pendingLayout))} onClick={async () => {
+          const next = pendingCreation ? buildLayout(savedWorkspace, pendingCreation.name, pendingCreation.template)
+            : pendingLayout ? { ...savedWorkspace, activeLayoutId: pendingLayout } : null;
+          if (next && await persistWorkspace(next)) { setPendingLayout(null); setPendingCreation(null); }
+        }}>Discard and switch</Button>
+        <Button size="sm" variant="primary" disabled={isSaving} onClick={async () => {
+          const next = pendingCreation ? buildLayout(mergedWorkspace, pendingCreation.name, pendingCreation.template)
+            : pendingLayout ? { ...mergedWorkspace, activeLayoutId: pendingLayout } : null;
+          if (next && await persistWorkspace(next)) { setPendingLayout(null); setPendingCreation(null); }
+        }}>Save and switch</Button>
+      </ModalFooter>
+    </Modal>
     {showEditButton && canCustomize && !isEditing && (
       <div className="flex justify-end">
         <Button size="sm" variant="outline" leftIcon={<Settings2 size={16} aria-hidden="true" />} onClick={() => { setMessage(null); setEditing(true); }}>

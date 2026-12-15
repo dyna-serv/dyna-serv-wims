@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DASHBOARD_CONFIGURATION, WIDGET_REGISTRY } from "@/lib/dashboard/config";
-import { getRequiredWidgetCapabilities, hasWidgetCapabilities } from "@/lib/dashboard/authorization";
+import { canUseDashboardWidget, getRequiredWidgetCapabilities, hasWidgetCapabilities } from "@/lib/dashboard/authorization";
 
 describe("dashboard widget authorization", () => {
+  it("requires a usable source for actionable alerts", () => {
+    expect(canUseDashboardWidget("actionable-alerts", new Set(["reporting.read"]))).toBe(false);
+    expect(canUseDashboardWidget("actionable-alerts", new Set(["reporting.read", "inventory.read"]))).toBe(false);
+    expect(canUseDashboardWidget("actionable-alerts", new Set(["reporting.read", "inventory.read", "items.read"]))).toBe(false);
+    expect(canUseDashboardWidget("actionable-alerts", new Set(["reporting.read", "inventory.read", "items.read", "pick_list.read"]))).toBe(true);
+    expect(canUseDashboardWidget("actionable-alerts", new Set(["receiving.view"]))).toBe(true);
+    expect(canUseDashboardWidget("actionable-alerts", new Set(["fifo_override.approve"]))).toBe(true);
+  });
+  it("R1/R7: requires one alternate source grant and every mandatory grant", () => {
+    expect(canUseDashboardWidget("work-queue", new Set())).toBe(false);
+    expect(canUseDashboardWidget("work-queue", new Set(["receiving.view"]))).toBe(true);
+    expect(canUseDashboardWidget("work-queue", new Set(["fifo_override.approve"]))).toBe(true);
+    expect(canUseDashboardWidget("inspection-queue", new Set(["inspection.perform"]))).toBe(true);
+    expect(canUseDashboardWidget("inspection-queue", new Set(["inspection.perform", "pick_list.read"]))).toBe(true);
+  });
   it("requires only the capabilities used by the selected widgets", () => {
     const configuration = {
       ...DEFAULT_DASHBOARD_CONFIGURATION,

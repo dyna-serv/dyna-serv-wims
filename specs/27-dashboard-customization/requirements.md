@@ -1,5 +1,7 @@
 # Dashboard Customization — Requirements
 
+The separately approved [daily productivity amendment](daily-productivity-amendment/requirements.md) extends the requirements below.
+
 Status: Approved
 Updated: 2026-12-10
 

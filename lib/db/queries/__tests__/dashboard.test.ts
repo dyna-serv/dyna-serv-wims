@@ -64,7 +64,7 @@ describe("Dashboard Query Layer", () => {
       inventoryModel: "trading",
     });
     const queryChain = database.select.mock.results[0].value;
-    const whereClause = queryChain.where.mock.calls.at(-2)?.[0];
+    const whereClause = queryChain.where.mock.calls.at(-1)?.[0];
     const compiled = new PgDialect().sqlToQuery(whereClause);
 
     expect(compiled.params).toContain("11111111-1111-4111-8111-111111111111");
@@ -117,9 +117,9 @@ describe("Dashboard Query Layer", () => {
     expect(perf).toBeDefined();
     expect(Array.isArray(perf.chartData)).toBe(true);
     expect(perf.miniMetrics).toBeDefined();
-    expect(perf.miniMetrics.slaTargetPct).toBe(95.0);
+    expect(perf.miniMetrics.slaTargetPct).toBe(98.0);
     if (perf.chartData.length > 0) {
-      expect(perf.chartData[0]).toHaveProperty("otifRate");
+      expect(perf.chartData[0]).toHaveProperty("conformanceRate");
     }
   });
 

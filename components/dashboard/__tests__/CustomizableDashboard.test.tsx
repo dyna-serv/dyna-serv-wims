@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { CustomizableDashboard } from "../CustomizableDashboard";
-import { DEFAULT_DASHBOARD_CONFIGURATION } from "@/lib/dashboard/config";
+import { DEFAULT_DASHBOARD_CONFIGURATION, type DashboardConfiguration } from "@/lib/dashboard/config";
 import type { DashboardKpiData } from "../types";
 import { saveDashboardConfiguration } from "@/lib/actions/dashboard";
 
@@ -70,6 +70,43 @@ function renderDashboard(
 }
 
 describe("CustomizableDashboard", () => {
+  it("renders only the server-provided quick links", () => {
+    const configuration = {
+      ...DEFAULT_DASHBOARD_CONFIGURATION,
+      widgets: [{ instanceId: "quick-1", widgetKey: "quick-access" as const, displayTitle: "Quick Access", layout: { x: 0, y: 0, w: 12, h: 5 }, settings: {} }],
+    };
+    render(<CustomizableDashboard configuration={configuration} updatedAt={null} canCustomize={false}
+      hasReceivingAccess hasPickListAccess hasReportingAccess openWrrs={0} openPickLists={0} recentActivity={[]}
+      quickLinks={[{ label: "Receiving", href: "/receiving" }, { label: "Approvals", href: "/approvals" }]} />);
+    expect(screen.getByRole("navigation", { name: "Dashboard quick access" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Receiving" })).toHaveAttribute("href", "/receiving");
+    expect(screen.getByRole("link", { name: "Approvals" })).toHaveAttribute("href", "/approvals");
+    expect(screen.queryByRole("link", { name: /outgoing/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /inventory/i })).not.toBeInTheDocument();
+  });
+
+  it("moves a widget to the top while retaining valid side-by-side sizes", async () => {
+    const user = userEvent.setup();
+    const configuration = {
+      ...DEFAULT_DASHBOARD_CONFIGURATION,
+      widgets: [
+        { instanceId: "first", widgetKey: "announcement" as const, displayTitle: "First", layout: { x: 0, y: 0, w: 6, h: 3 }, settings: {} },
+        { instanceId: "second", widgetKey: "announcement" as const, displayTitle: "Second", layout: { x: 6, y: 0, w: 6, h: 3 }, settings: {} },
+        { instanceId: "third", widgetKey: "announcement" as const, displayTitle: "Third", layout: { x: 0, y: 3, w: 6, h: 3 }, settings: {} },
+      ],
+    };
+    vi.mocked(saveDashboardConfiguration).mockResolvedValue({ ok: false, error: "unavailable" });
+    render(<CustomizableDashboard configuration={configuration} updatedAt={null} canCustomize
+      hasReceivingAccess hasPickListAccess hasReportingAccess openWrrs={0} openPickLists={0} recentActivity={[]} />);
+    await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
+    await user.click(screen.getByRole("button", { name: "More options for Third" }));
+    await user.click(screen.getByText("Move to top"));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    const saved = vi.mocked(saveDashboardConfiguration).mock.lastCall?.[0] as DashboardConfiguration | undefined;
+    expect(saved?.widgets.find((widget) => widget.instanceId === "third")?.layout).toEqual({ x: 0, y: 0, w: 6, h: 3 });
+    expect(saved?.widgets.find((widget) => widget.instanceId === "first")?.layout).toEqual({ x: 6, y: 0, w: 6, h: 3 });
+  });
+
   it("keeps the edit draft open and reports an error when the server rejects a save", async () => {
     const user = userEvent.setup();
     vi.mocked(saveDashboardConfiguration).mockResolvedValue({ ok: false, error: "unavailable" });
@@ -127,8 +164,7 @@ describe("CustomizableDashboard", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
     await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    await user.click(screen.getByLabelText("Monthly Flow Movement format"));
-    await user.click(screen.getByRole("option", { name: "Line" }));
+    fireEvent.change(screen.getByLabelText("Monthly Flow Movement format"), { target: { value: "line" } });
 
     expect(screen.getByTestId("flow-chart")).toHaveAttribute("data-format", "line");
   });
@@ -139,8 +175,8 @@ describe("CustomizableDashboard", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
     await user.click(screen.getByRole("button", { name: "Settings for Inventory Health & Operations" }));
-    await user.click(screen.getByLabelText("Inventory Health & Operations format"));
-    await user.click(screen.getByRole("option", { name: "Table" }));
+    fireEvent.change(screen.getByLabelText("Inventory Health & Operations format"), { target: { value: "table" } });
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Low stock" })).toBeInTheDocument();
@@ -162,8 +198,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Delivery Performance & OTIF" }));
-    fireEvent.change(screen.getByLabelText("Delivery Performance & OTIF title"), { target: { value: "Delivery Service" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Delivery Conformance" }));
+    fireEvent.change(screen.getByLabelText("Delivery Conformance title"), { target: { value: "Delivery Service" } });
 
     expect(screen.getByTestId("delivery-chart")).toHaveAttribute("data-title", "Delivery Service");
   });
@@ -179,8 +215,8 @@ describe("CustomizableDashboard", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
     await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    await user.click(screen.getByLabelText("Monthly Flow Movement Date range"));
-    await user.click(screen.getByRole("option", { name: "Last 90 days" }));
+    fireEvent.change(screen.getByLabelText("Monthly Flow Movement Date range"), { target: { value: "90d" } });
+    await user.click(screen.getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Dashboard changes saved.");

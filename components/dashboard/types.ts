@@ -47,15 +47,13 @@ export interface MonthlyFlowDatum {
 
 export interface DeliveryPerformanceDatum {
   month: string;
-  otifRate: number;
-  otdRate: number;
-  inFullRate: number;
+  conformanceRate: number;
 }
 
 export interface DeliveryPerformanceMiniMetrics {
-  avgLeadTimeHours: number;
-  firstAttemptDeliveryRatePct: number;
-  freightDamageClaimsPct: number;
+  avgLeadTimeHours?: number;
+  firstAttemptDeliveryRatePct?: number;
+  freightDamageClaimsPct?: number;
   slaTargetPct: number;
 }
 

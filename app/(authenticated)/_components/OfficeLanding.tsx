@@ -4,6 +4,7 @@ import React from "react";
 import { OperationsDashboard } from "@/components/dashboard/OperationsDashboard";
 import type { DashboardWidgetData } from "@/components/dashboard/CustomizableDashboard";
 import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
+import type { DashboardQuickLink } from "@/lib/dashboard/quick-links";
 import { WeeklyTrendChart, type WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
 
 import type {
@@ -14,6 +15,9 @@ import type {
   LocationOccupancyDatum,
 } from "@/components/dashboard/types";
 import type { DashboardConfiguration } from "@/lib/dashboard/config";
+import type { WidgetKey } from "@/lib/dashboard/config";
+import type { DashboardWorkspace } from "@/lib/dashboard/workspace";
+import type { DashboardProductivity } from "@/lib/dashboard/productivity";
 
 export type ItemPreviewRow = {
   itemId: string;
@@ -62,8 +66,12 @@ export function OfficeLanding({
   dashboardDeliveryPerformance,
   dashboardUnavailableWidgets,
   dashboardFilterOptions,
+  quickLinks,
   dashboardWidgetData,
   dashboardConfiguration,
+  dashboardWorkspace,
+  allowedWidgetKeys,
+  productivityData,
   dashboardConfigurationUpdatedAt,
   canCustomizeDashboard,
   dataUnavailable,
@@ -97,8 +105,12 @@ export function OfficeLanding({
   };
   dashboardUnavailableWidgets?: { deliveryPerformance?: boolean; recentActivity?: boolean; recentReceiving?: boolean; recentOutgoing?: boolean };
   dashboardFilterOptions?: DashboardFilterOptions;
+  quickLinks?: DashboardQuickLink[];
   dashboardWidgetData?: Record<string, DashboardWidgetData>;
   dashboardConfiguration?: DashboardConfiguration;
+  dashboardWorkspace?: DashboardWorkspace;
+  allowedWidgetKeys?: WidgetKey[];
+  productivityData?: Record<string, DashboardProductivity>;
   dashboardConfigurationUpdatedAt?: string | null;
   canCustomizeDashboard?: boolean;
   dataUnavailable?: boolean;
@@ -118,6 +130,7 @@ export function OfficeLanding({
         deliveryPerformance={dashboardDeliveryPerformance}
         unavailableWidgets={dashboardUnavailableWidgets}
         filterOptions={dashboardFilterOptions}
+        quickLinks={quickLinks}
         widgetData={dashboardWidgetData}
         recentActivity={recentActivity}
         weeklyTrendData={weeklyTrend}
@@ -128,6 +141,9 @@ export function OfficeLanding({
         openWrrs={_openWrrs}
         openPickLists={_openPickLists}
         dashboardConfiguration={dashboardConfiguration}
+        dashboardWorkspace={dashboardWorkspace}
+        allowedWidgetKeys={allowedWidgetKeys}
+        productivityData={productivityData}
         dashboardConfigurationUpdatedAt={dashboardConfigurationUpdatedAt}
         canCustomizeDashboard={canCustomizeDashboard}
       />

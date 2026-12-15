@@ -21,6 +21,7 @@ export const dashboardConfigurations = pgTable(
     title: varchar("title", { length: 120 }).notNull(),
     description: varchar("description", { length: 500 }),
     widgets: jsonb("widgets").$type<DashboardWidget[]>().notNull(),
+    workspace: jsonb("workspace"),
     schemaVersion: integer("schema_version").notNull().default(1),
     isCustomized: boolean("is_customized").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

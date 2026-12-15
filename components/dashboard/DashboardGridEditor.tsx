@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Responsive, useContainerWidth, type Layout, type ResponsiveLayouts } from "react-grid-layout";
 import { WIDGET_REGISTRY, type DashboardWidget } from "@/lib/dashboard/config";
 import styles from "./CustomizableDashboard.module.css";
@@ -84,6 +84,15 @@ export function tabletLayout(widgets: DashboardWidget[]): Layout {
 
 export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady }: Props) {
   const { width, containerRef, mounted } = useContainerWidth({ initialWidth: 1120 });
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    const updateDensity = () => setCompact(root.dataset.density === "compact");
+    updateDensity();
+    const observer = new MutationObserver(updateDensity);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-density"] });
+    return () => observer.disconnect();
+  }, []);
   // RGL cannot resolve a breakpoint at a zero-width container (common during
   // first paint and in layout-less test environments). Preserve the mobile
   // breakpoint until a real measurement is available.
@@ -120,9 +129,9 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
           breakpoints={BREAKPOINTS}
           cols={COLUMNS}
           rowHeight={56}
-          margin={[20, 20]}
+          margin={compact ? [12, 12] : [20, 20]}
           containerPadding={[0, 0]}
-          dragConfig={{ enabled: true, handle: ".dashboard-widget-drag-handle", cancel: "button,input,textarea,select,[data-grid-cancel]", enableUserSelectHack: false }}
+          dragConfig={{ enabled: true, handle: ".dashboard-widget-drag-handle", cancel: "input,textarea,select,[data-grid-cancel]", enableUserSelectHack: false }}
           resizeConfig={{ enabled: true, handles: ["se"], enableUserSelectHack: false }}
           onLayoutChange={(_layout, nextLayouts) => {
             if (nextLayouts.lg) onLayoutChange(nextLayouts.lg);

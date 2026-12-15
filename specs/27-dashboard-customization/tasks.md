@@ -1,5 +1,7 @@
 # Dashboard Customization — Tasks
 
+The [daily productivity tasks](daily-productivity-amendment/tasks.md) record the separately approved amendment.
+
 Status: Approved
 Updated: 2026-12-10
 

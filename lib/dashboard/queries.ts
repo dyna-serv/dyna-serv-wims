@@ -12,11 +12,13 @@ import {
   type DashboardConfiguration,
 } from "./config";
 import { toEffectiveDashboardConfiguration } from "./persistence";
+import { parseDashboardWorkspace, upgradeDashboardWorkspace, type DashboardWorkspace } from "./workspace";
 
 export type EffectiveDashboardConfiguration = {
   configuration: DashboardConfiguration;
   isCustomized: boolean;
   updatedAt: string | null;
+  workspace?: DashboardWorkspace;
 };
 
 export type DashboardConfigurationDbLike = PostgresJsDatabase<typeof schema>;
@@ -44,6 +46,7 @@ export async function getDashboardConfigurationForSession(
         title: dashboardConfigurations.title,
         description: dashboardConfigurations.description,
         widgets: dashboardConfigurations.widgets,
+        workspace: dashboardConfigurations.workspace,
         schemaVersion: dashboardConfigurations.schemaVersion,
         isCustomized: dashboardConfigurations.isCustomized,
         updatedAt: dashboardConfigurations.updatedAt,
@@ -59,10 +62,16 @@ export async function getDashboardConfigurationForSession(
   }
 
   const effective = toEffectiveDashboardConfiguration(result.value);
+  const parsedWorkspace = parseDashboardWorkspace(result.value.workspace);
+  const workspace = result.value.isCustomized && parsedWorkspace.success
+    ? parsedWorkspace.data
+    : upgradeDashboardWorkspace(effective.configuration);
+  const configuration = workspace.layouts.find((layout) => layout.id === workspace.activeLayoutId)!.configuration;
   return {
-    configuration: effective.configuration,
+    configuration,
     isCustomized: effective.isCustomized,
     updatedAt: asIsoString(effective.updatedAt),
+    workspace,
   };
 }
 
