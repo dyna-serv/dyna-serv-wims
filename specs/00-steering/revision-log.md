@@ -3237,3 +3237,20 @@ Hosted deployment is outside this work.
   free space. It passed 3,841 tests and failed three unrelated floor and receiving
   assertions. Authenticated Playwright coverage requires disposable accounts and
   was not run in this pass.
+
+## 2026-12-15 — Require pallet QR scan during receiving placement
+
+- Review found the pallet-mode receiving route bypassed the legacy carton/item
+  scanner and proceeded from manual pallet contents directly to destination
+  selection. The printed pallet QR was displayed but never scanned or checked.
+- Pallet-mode receiving now keeps manual item/lot carton counts (individual
+  carton labels remain unnecessary), then requires the exact staged Pallet ID
+  QR before location confirmation. The scan can use a handheld scanner or the
+  existing camera scanner; destination scanning by handheld and destination
+  search remain available. The commit action rejects missing or mismatched
+  pallet scans and stores successful verification in the received-pallet event.
+- Focused scanner and server-action tests pass 6/6; targeted ESLint passes.
+  Typecheck remains blocked by the missing `@radix-ui/react-dialog` dependency
+  and resulting implicit-any errors in the unrelated `DashboardModal.tsx`.
+  Real-Postgres and hands-on hardware checks remain pending; no production
+  database change was made.

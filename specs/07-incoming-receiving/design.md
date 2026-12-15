@@ -6,7 +6,7 @@ Previously updated: 2026-11-04 (Product Owner decision: carton destination is au
 
 ## Approved pallet handling-unit integration — 2026-12-15
 
-The cross-module receiving output contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md): one physical pallet QR resolves to its committed mixed-item/lot manifest and current location; digital carton rows preserve original pallet provenance; quantities and receiving transactions are committed atomically. Draft pallets remain unavailable stock.
+The cross-module receiving output contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md): one physical pallet QR resolves to its committed mixed-item/lot manifest and current location; digital carton rows preserve original pallet provenance; quantities and receiving transactions are committed atomically. Draft pallets remain unavailable stock. In pallet mode the floor sequence is: count and enter item/lot carton quantities (no individual carton QR is needed), print and apply the pallet's single QR, scan that pallet QR, then scan or choose its one destination. The placement transaction verifies the scanned value against the staged Pallet ID and records the verification with the received-pallet event.
 
 ## 1. Design intent
 

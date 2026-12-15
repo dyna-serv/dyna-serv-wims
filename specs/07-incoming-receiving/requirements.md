@@ -5,7 +5,7 @@ Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative
 
 ## Approved pallet handling-unit integration — 2026-12-15
 
-See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. Committed pallet manifests, original carton identities, location, WRR references, and balances must be immediately readable by Master Inventory and Location. Ordinary receiving does not require individual carton labels.
+See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. Committed pallet manifests, original carton identities, location, WRR references, and balances must be immediately readable by Master Inventory and Location. Ordinary receiving does not require individual carton labels. The floor placement step SHALL require scanning the staged pallet's own QR before scanning or choosing its destination; the server SHALL compare the scanned Pallet ID to the staged draft during the placement transaction. A missing or different pallet scan SHALL post no inventory.
 
 ## 1. Purpose and scope
 
