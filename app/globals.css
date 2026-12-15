@@ -1503,3 +1503,366 @@ html[data-theme="dark"] svg[data-brand-logo] {
   }
 }
 /* END BoardUI slice 4 — table + pagination */
+
+/* Dark appearance: readable foregrounds, with solid brand fills left intact. */
+html[data-theme="dark"] {
+  --color-text-primary: var(--dark-text);
+  --color-text-secondary: var(--dark-text-secondary);
+  --color-text-grey: var(--dark-text-muted);
+  --color-on-surface: var(--dark-text);
+  --color-heading: var(--dark-text);
+  --color-border: #455671;
+  --color-outline-variant: #455671;
+  --dark-text-muted: #a8b8cf;
+  --dark-border-strong: #71839c;
+  --dark-link: #a8c7ff;
+  --dark-focus: #a8c7ff;
+}
+
+html[data-theme="dark"] :is(.text-primary, .text-brand-navy, .text-secondary):not(.bg-primary):not(.bg-secondary) {
+  color: var(--dark-link);
+}
+
+html[data-theme="dark"] :is(.text-error, .text-status-held) {
+  color: #fda4af;
+}
+html[data-theme="dark"] :is(.text-status-success-strong, .text-success) {
+  color: #6ee7b7;
+}
+html[data-theme="dark"] :is(.text-status-warning-strong, .text-warning) {
+  color: #fcd34d;
+}
+
+/* Shared alerts and badges retain explicit labels and icons in every theme. */
+html[data-theme="dark"] [data-ui-tone="success"] {
+  --tone-bg: #12362e;
+  --tone-fg: #a7f3d0;
+  --tone-border: #34765e;
+}
+html[data-theme="dark"] [data-ui-tone="warning"] {
+  --tone-bg: #382b14;
+  --tone-fg: #fde68a;
+  --tone-border: #87682e;
+}
+html[data-theme="dark"] [data-ui-tone="error"] {
+  --tone-bg: #3c202b;
+  --tone-fg: #fecdd3;
+  --tone-border: #935064;
+}
+html[data-theme="dark"] [data-ui-tone="info"],
+html[data-theme="dark"] [data-ui-tone="primary"],
+html[data-theme="dark"] [data-ui-tone="secondary"] {
+  --tone-bg: #203354;
+  --tone-fg: #bfdbfe;
+  --tone-border: #48658e;
+}
+html[data-theme="dark"] [data-ui-tone] {
+  background-color: var(--tone-bg, var(--dark-surface)) !important;
+  color: var(--tone-fg, var(--dark-text)) !important;
+  border-color: var(--tone-border, var(--dark-border-strong)) !important;
+}
+html[data-theme="dark"] [role="alert"][data-ui-tone] :is(h4, svg, button, a) {
+  color: var(--tone-fg) !important;
+}
+
+/* Keep keyboard focus visible on dark surfaces, including outlined controls. */
+html[data-theme="dark"] :focus-visible {
+  outline: 2px solid var(--dark-focus) !important;
+  outline-offset: 2px;
+}
+html[data-theme="dark"] ::placeholder {
+  color: var(--dark-text-muted) !important;
+}
+
+/* Recharts defaults and inline series labels need the same surface contrast. */
+html[data-theme="dark"] .recharts-wrapper {
+  --chart-series-one: #93c5fd;
+  --chart-series-two: #6ee7b7;
+}
+:root {
+  --chart-series-one: #1e3a8a;
+  --chart-series-two: #047857;
+}
+.recharts-wrapper .recharts-cartesian-axis-tick-value {
+  fill: var(--color-text-secondary);
+}
+html[data-theme="dark"] .recharts-wrapper .recharts-cartesian-axis-tick-value {
+  fill: var(--dark-text-secondary) !important;
+}
+html[data-theme="dark"] .recharts-wrapper .recharts-cartesian-grid line {
+  stroke: var(--color-border) !important;
+}
+html[data-theme="dark"] .recharts-wrapper .recharts-legend-item-text,
+html[data-theme="dark"] .recharts-wrapper .recharts-default-tooltip,
+html[data-theme="dark"] .recharts-wrapper .recharts-default-tooltip * {
+  color: var(--dark-text) !important;
+}
+html[data-theme="dark"] .recharts-wrapper .recharts-default-tooltip {
+  background-color: var(--dark-surface-raised) !important;
+  border-color: var(--dark-border-strong) !important;
+}
+html[data-theme="dark"] .recharts-wrapper [stroke="var(--color-brand-navy)"],
+html[data-theme="dark"] .recharts-wrapper [stroke="#1e3a8a"],
+html[data-theme="dark"] .recharts-wrapper [stroke="#002060"] {
+  stroke: var(--chart-series-one);
+}
+html[data-theme="dark"] .recharts-wrapper [fill="var(--color-brand-navy)"],
+html[data-theme="dark"] .recharts-wrapper [fill="#1e3a8a"],
+html[data-theme="dark"] .recharts-wrapper [fill="#002060"] {
+  fill: var(--chart-series-one);
+}
+html[data-theme="dark"] .recharts-wrapper [stroke="var(--color-primary)"] {
+  stroke: var(--chart-series-two);
+}
+html[data-theme="dark"] .recharts-wrapper [fill="var(--color-primary)"] {
+  fill: var(--chart-series-two);
+}
+html[data-theme="dark"] .recharts-wrapper [stroke="#059669"] {
+  stroke: var(--chart-series-two);
+}
+html[data-theme="dark"] .recharts-wrapper [fill="#059669"] {
+  fill: var(--chart-series-two);
+}
+html[data-theme="dark"] .recharts-wrapper [stroke="#2563EB"] {
+  stroke: var(--chart-series-two);
+}
+html[data-theme="dark"] .recharts-wrapper [fill="#2563EB"] {
+  fill: var(--chart-series-two);
+}
+html[data-theme="dark"] .recharts-wrapper .recharts-label[fill="#D97706"] {
+  fill: #fcd34d;
+}
+
+/* Older feature panels use Tailwind's pale status fills directly. */
+html[data-theme="dark"] :is([class~="bg-red-50"], [class*="bg-red-50/"], [class~="bg-red-100"], [class*="bg-red-100/"], [class~="bg-rose-50"], [class*="bg-rose-50/"], [class~="bg-rose-100"], [class*="bg-rose-100/"]) {
+  --soft-status-bg: #3c202b;
+  --soft-status-fg: #fecdd3;
+}
+html[data-theme="dark"] :is([class~="bg-amber-50"], [class*="bg-amber-50/"], [class~="bg-amber-100"], [class*="bg-amber-100/"]) {
+  --soft-status-bg: #382b14;
+  --soft-status-fg: #fde68a;
+}
+html[data-theme="dark"] :is([class~="bg-emerald-50"], [class*="bg-emerald-50/"], [class~="bg-emerald-100"], [class*="bg-emerald-100/"], [class~="bg-green-50"], [class*="bg-green-50/"], [class~="bg-green-100"], [class*="bg-green-100/"]) {
+  --soft-status-bg: #12362e;
+  --soft-status-fg: #a7f3d0;
+}
+html[data-theme="dark"] :is([class~="bg-blue-50"], [class*="bg-blue-50/"], [class~="bg-blue-100"], [class*="bg-blue-100/"], [class~="bg-indigo-50"], [class*="bg-indigo-50/"], [class~="bg-indigo-100"], [class*="bg-indigo-100/"]) {
+  --soft-status-bg: #203354;
+  --soft-status-fg: #bfdbfe;
+}
+html[data-theme="dark"] :is([class~="bg-red-50"], [class*="bg-red-50/"], [class~="bg-red-100"], [class*="bg-red-100/"], [class~="bg-rose-50"], [class*="bg-rose-50/"], [class~="bg-rose-100"], [class*="bg-rose-100/"],
+  [class~="bg-amber-50"], [class*="bg-amber-50/"], [class~="bg-amber-100"], [class*="bg-amber-100/"], [class~="bg-emerald-50"], [class*="bg-emerald-50/"], [class~="bg-emerald-100"], [class*="bg-emerald-100/"],
+  [class~="bg-green-50"], [class*="bg-green-50/"], [class~="bg-green-100"], [class*="bg-green-100/"], [class~="bg-blue-50"], [class*="bg-blue-50/"], [class~="bg-blue-100"], [class*="bg-blue-100/"],
+  [class~="bg-indigo-50"], [class*="bg-indigo-50/"], [class~="bg-indigo-100"], [class*="bg-indigo-100/"]) {
+  background-color: var(--soft-status-bg) !important;
+  color: var(--soft-status-fg);
+}
+html[data-theme="dark"] :is([class~="bg-red-50"], [class*="bg-red-50/"], [class~="bg-red-100"], [class*="bg-red-100/"], [class~="bg-rose-50"], [class*="bg-rose-50/"], [class~="bg-rose-100"], [class*="bg-rose-100/"],
+  [class~="bg-amber-50"], [class*="bg-amber-50/"], [class~="bg-amber-100"], [class*="bg-amber-100/"], [class~="bg-emerald-50"], [class*="bg-emerald-50/"], [class~="bg-emerald-100"], [class*="bg-emerald-100/"],
+  [class~="bg-green-50"], [class*="bg-green-50/"], [class~="bg-green-100"], [class*="bg-green-100/"], [class~="bg-blue-50"], [class*="bg-blue-50/"], [class~="bg-blue-100"], [class*="bg-blue-100/"],
+  [class~="bg-indigo-50"], [class*="bg-indigo-50/"], [class~="bg-indigo-100"], [class*="bg-indigo-100/"])
+  :is([class*="text-red-"], [class*="text-rose-"], [class*="text-amber-"], [class*="text-emerald-"],
+      [class*="text-green-"], [class*="text-blue-"], [class*="text-indigo-"]) {
+  color: var(--soft-status-fg) !important;
+}
+html[data-theme="dark"] .bg-success.text-white {
+  background-color: #047857 !important;
+}
+/* Semantic text on unfilled surfaces, including inline workflow labels. */
+html[data-theme="dark"] :is(.text-red-600, .text-red-700, .text-red-800, .text-red-900, .text-red-950):not([class*="bg-"]) {
+  color: #fecdd3;
+}
+html[data-theme="dark"] :is(.text-rose-600, .text-rose-700, .text-rose-800, .text-rose-900, .text-rose-950):not([class*="bg-"]) {
+  color: #fecdd3;
+}
+html[data-theme="dark"] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950):not([class*="bg-"]) {
+  color: #fde68a;
+}
+html[data-theme="dark"] :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-emerald-950):not([class*="bg-"]) {
+  color: #a7f3d0;
+}
+html[data-theme="dark"] :is(.text-green-600, .text-green-700, .text-green-800, .text-green-900, .text-green-950):not([class*="bg-"]) {
+  color: #a7f3d0;
+}
+html[data-theme="dark"] :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-blue-950):not([class*="bg-"]) {
+  color: #bfdbfe;
+}
+html[data-theme="dark"] :is(.text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-900, .text-indigo-950):not([class*="bg-"]) {
+  color: #bfdbfe;
+}
+
+@media (prefers-contrast: more) {
+  html[data-theme="dark"] {
+    --dark-text-secondary: #e2e8f0;
+    --dark-text-muted: #cbd5e1;
+    --dark-border-strong: #b0bdd0;
+    --color-border: #8293ac;
+    --color-outline-variant: #8293ac;
+  }
+}
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+  [data-ui-tone] {
+    border: 1px solid CanvasText !important;
+  }
+}
+
+/* Paper previews and printed documents keep a light palette in every appearance. */
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) {
+  color-scheme: light;
+  background-color: #ffffff !important;
+  color: #33414f !important;
+  --color-text-primary: #33414f;
+  --color-text-secondary: #5a6787;
+  --color-text-grey: #5a6787;
+  --color-on-surface: #33414f;
+  --color-heading: #071a63;
+  --color-background: #f3f6fe;
+  --color-border: #dde4f7;
+  --color-outline-variant: #dde4f7;
+}
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(td, th) { color: #33414f; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.bg-white, .bg-surface, .bg-surface-white) { background-color: #ffffff !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-brand-navy, .text-heading) { color: #071a63 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-text-primary, .text-on-surface) { color: #33414f !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-text-secondary, .text-text-grey) { color: #5a6787 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-slate-400 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-slate-500 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-slate-600 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-slate-700 { color: #334155 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-slate-800 { color: #1e293b !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-slate-900 { color: #0f172a !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-slate-950 { color: #020617 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-slate-50"], [class*="bg-slate-50/"]) { background-color: #f8fafc !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-slate-100"], [class*="bg-slate-100/"]) { background-color: #f1f5f9 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-slate-200"], [class*="bg-slate-200/"]) { background-color: #e2e8f0 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-gray-400 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-gray-500 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-gray-600 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-gray-700 { color: #334155 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-gray-800 { color: #1e293b !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-gray-900 { color: #0f172a !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-gray-950 { color: #020617 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-gray-50"], [class*="bg-gray-50/"]) { background-color: #f8fafc !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-gray-100"], [class*="bg-gray-100/"]) { background-color: #f1f5f9 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-gray-200"], [class*="bg-gray-200/"]) { background-color: #e2e8f0 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-zinc-400 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-zinc-500 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-zinc-600 { color: #475569 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-zinc-700 { color: #334155 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-zinc-800 { color: #1e293b !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-zinc-900 { color: #0f172a !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .text-zinc-950 { color: #020617 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-zinc-50"], [class*="bg-zinc-50/"]) { background-color: #f8fafc !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-zinc-100"], [class*="bg-zinc-100/"]) { background-color: #f1f5f9 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class~="bg-zinc-200"], [class*="bg-zinc-200/"]) { background-color: #e2e8f0 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-red-600, .text-red-700, .text-red-800, .text-red-900, .text-red-950) { color: #991b1b !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-rose-600, .text-rose-700, .text-rose-800, .text-rose-900, .text-rose-950) { color: #9f1239 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950) { color: #92400e !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-emerald-950) { color: #065f46 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-green-600, .text-green-700, .text-green-800, .text-green-900, .text-green-950) { color: #166534 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-blue-950) { color: #1e40af !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-900, .text-indigo-950) { color: #3730a3 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is(.text-purple-600, .text-purple-700, .text-purple-800, .text-purple-900, .text-purple-950) { color: #6b21a8 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) :is([class*="border-slate-"], [class*="border-gray-"]) { border-color: #cbd5e1 !important; }
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) [data-ui-tone] {
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) [data-ui-tone] :is(h4, svg, button, a) {
+  color: #334155 !important;
+}
+
+/* Table cells and legacy panels use explicit light fills outside Tailwind's
+ * shared surface classes. Keep their foreground and background in one theme. */
+html[data-theme="dark"] {
+  --color-background: #111a2d;
+  --color-status-neutral: #a8b8cf;
+}
+html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) .bg-background {
+  background-color: #f3f6fe !important;
+}
+html[data-theme="dark"] [data-pdf-template-preview] :is(thead, th) {
+  background-color: #f3f6fe !important;
+  color: #33414f !important;
+}
+html[data-theme="dark"] [data-pdf-template-preview] :is(tbody, td) {
+  background-color: #ffffff !important;
+  color: #33414f !important;
+}
+html[data-theme="dark"] .bui-table :is(thead th, tfoot td, tfoot th) {
+  background-color: var(--dark-shell) !important;
+  color: var(--dark-text) !important;
+}
+html[data-theme="dark"] .bui-table [data-sticky="start"] {
+  background-color: var(--dark-surface) !important;
+}
+html[data-theme="dark"] .bui-table thead [data-sticky="start"] {
+  background-color: var(--dark-shell) !important;
+}
+html[data-theme="dark"] .bui-table tbody tr:hover [data-sticky="start"] {
+  background-color: var(--dark-surface-raised) !important;
+}
+html[data-theme="dark"] .bui-table {
+  background-color: var(--dark-surface);
+}
+html[data-theme="dark"] .bui-table tbody :is(td, th) {
+  background-color: var(--dark-surface);
+  color: var(--dark-text);
+}
+html[data-theme="dark"] .bui-table [data-sticky="start"] > .font-mono:not([class*="text-"]) {
+  color: var(--dark-text);
+}
+html[data-theme="dark"] .text-status-neutral {
+  color: #a8b8cf;
+}
+/* Tables have an intrinsic minimum width even when visually hidden. */
+table.sr-only {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+html[data-theme="dark"] .bui-table tbody tr:hover :is(td, th) {
+  background-color: var(--dark-surface-raised);
+}
+html[data-theme="dark"] :is([class~="bg-surface-light-grey/60"], [class~="bg-brand-navy/10"]):not([data-document-root] *) {
+  background-color: var(--dark-surface-raised) !important;
+}
+html[data-theme="dark"] :is([data-surface="office"], [data-surface="party"]) :is([class*="bg-gradient"], [class*="bg-linear"], [class*="bg-radial"], [class*="bg-conic"], [class*="backdrop-blur"]):not([data-document-root] *) {
+  background-color: var(--dark-surface) !important;
+}
+html[data-theme="dark"] :is(
+  [class*="bg-[#F8FAFF]"], [class*="bg-[#F9F9F6]"], [class*="bg-[#FDFDFD]"],
+  [class*="bg-[#EEF3FF]"], [class*="bg-[#F0F4FF]"], [class*="bg-[#F7F9FF]"],
+  [class*="bg-[#FFF9EB]"], [class*="bg-[#EBF3FE]"], [class*="bg-[#E8F8F0]"],
+  [class*="bg-[#FAFAFA]"], [class*="bg-[#F1F3F4]"], [class*="bg-[#F0FDF8]"],
+  [class*="bg-[#FEF6E7]"], [class*="bg-[#EEF2F8]"], [class*="bg-[#EDF2FF]"],
+  [class*="bg-[#E4ECFF]"], [class*="bg-[#DCE6FF]"]
+) {
+  background-color: var(--dark-surface-raised) !important;
+}
+html[data-theme="dark"] .bg-on-surface {
+  background-color: #334155 !important;
+}
+html[data-theme="dark"] [class*="bg-on-surface/"] {
+  background-color: rgb(0 0 0 / 65%) !important;
+}
+html[data-theme="dark"] :is(.text-brand-royal-blue, .text-brand-blue, .text-brand-blue-dark) {
+  color: var(--dark-link);
+}
+html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor-tab-bar"], [role="dialog"][aria-label="Navigation menu"])
+  :is([data-active="true"], [aria-current="page"]) {
+  color: #c5d7ff !important;
+  background-color: #203354 !important;
+}
+/* White labels on saturated controls need a sufficiently dark fill. */
+.bg-amber-600.text-white { background-color: #92400e !important; }
+.bg-amber-600.text-white:hover { background-color: #78350f !important; }
+.bg-emerald-500.text-white { background-color: #047857 !important; }
+.bg-emerald-500.text-white:hover { background-color: #065f46 !important; }
+.bg-rose-500.text-white { background-color: #be123c !important; }
+.bg-rose-500.text-white:hover { background-color: #9f1239 !important; }

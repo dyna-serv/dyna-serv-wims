@@ -130,7 +130,7 @@ export function FilterablePickListsTable({ rows, initialSearch = "" }: { rows: M
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex-1 min-w-[280px]">
+        <div className="relative min-w-0 flex-1">
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-grey" aria-hidden="true" />
           <input
             type="text"
@@ -419,7 +419,7 @@ export function FilterableARTable({ rows, initialSearch = "" }: { rows: MockARDo
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative flex-1 min-w-[280px]">
+        <div className="relative min-w-0 flex-1">
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-grey" aria-hidden="true" />
           <input
             type="text"

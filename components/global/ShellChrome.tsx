@@ -360,6 +360,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
           </span>
           <span
             data-testid="connectivity-indicator-mobile"
+            role="status"
             aria-label={statusLabel}
             className="ml-auto flex shrink-0 items-center"
           >
@@ -738,6 +739,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
 
       <div
         role="status"
+        aria-label="Workspace announcements"
         aria-live="polite"
         aria-atomic="true"
         className="sr-only"

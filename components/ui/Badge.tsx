@@ -56,6 +56,7 @@ export function Badge({
 }: BadgeProps) {
   return (
     <span
+      data-ui-tone={variant}
       className={`inline-flex items-center justify-center rounded-full font-label tracking-wide uppercase transition-colors select-none ${
         variantStyles[variant]
       } ${sizeStyles[size]} ${className}`}

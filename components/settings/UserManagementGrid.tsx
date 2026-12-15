@@ -414,6 +414,7 @@ export function UserManagementGrid({
 
           <select
             data-testid="team-status-filter"
+            aria-label="Filter by account status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-11 rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
@@ -453,7 +454,7 @@ export function UserManagementGrid({
                   </div>
                   <StatusBadge status={member.status} size="sm" />
                 </div>
-                <div className="flex flex-wrap gap-1.5" aria-label="Assigned roles">
+                <div role="group" className="flex flex-wrap gap-1.5" aria-label="Assigned roles">
                   {member.roleKeys.map((role) => (
                     <span key={role} className="rounded-lg border border-border bg-background px-2 py-1 font-label text-label-xs font-bold text-text-primary">
                       {roleLabel(role)}

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "@/components/ui/icons";
 
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "full";
@@ -9,7 +10,9 @@ export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  ariaLabel?: string;
   description?: string;
+  surface?: "office" | "floor";
   size?: ModalSize;
   closeOnBackdropClick?: boolean;
   closeOnEsc?: boolean;
@@ -30,7 +33,9 @@ export function Modal({
   isOpen,
   onClose,
   title,
+  ariaLabel = "Dialog",
   description,
+  surface,
   size = "md",
   closeOnBackdropClick = true,
   closeOnEsc = true,
@@ -38,113 +43,61 @@ export function Modal({
   children,
   className = "",
 }: ModalProps) {
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (closeOnEsc && e.key === "Escape") {
-        onClose();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    // Lock body scroll
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "unset";
-    };
-  }, [isOpen, closeOnEsc, onClose]);
-
-  if (!isOpen) return null;
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const surfaceAnchorRef = useRef<HTMLSpanElement | null>(null);
+  const [inheritedSurface, setInheritedSurface] = useState<"office" | "floor">("office");
+  const activeSurface = surface ?? inheritedSurface;
 
   return (
-    /* The modal rung of the slice 9 stacking ladder (app/globals.css,
-       "BoardUI slice 9"): above the app chrome, below the menu, tooltip and
-       toast layers, so a dropdown opened inside a modal is not trapped behind
-       it. */
-    <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-    >
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/60 transition-opacity animate-in fade-in duration-200"
-        aria-hidden="true"
-        onClick={() => {
-          if (closeOnBackdropClick) onClose();
-        }}
-      />
-
-      {/* Modal Dialog Content (Level 2 Elevation) */}
-      <div
-        ref={modalRef}
-        className={`relative w-full bg-surface rounded-2xl border border-border shadow-elevation-2 z-10 flex flex-col overflow-hidden animate-in zoom-in-95 duration-150 ${sizeStyles[size]} ${className}`}
-      >
-        {(title || showCloseButton) && (
-          <div className="flex items-start justify-between gap-4 p-6 pb-4 border-b border-border/70">
-            <div className="min-w-0">
-              {title && (
-                <h2 className="font-heading text-lg font-bold text-text-primary tracking-tight">
-                  {title}
-                </h2>
-              )}
-              {description && (
-                <p className="font-body text-xs text-text-secondary mt-1">
-                  {description}
-                </p>
+    <>
+    {isOpen && <span hidden ref={surfaceAnchorRef} />}
+    <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-(--z-modal) bg-slate-900/60 motion-safe:animate-in motion-safe:fade-in duration-200" />
+        <Dialog.Content
+          data-surface={activeSurface}
+          className={`fixed left-1/2 top-1/2 z-[calc(var(--z-modal)+1)] flex max-h-[90dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-elevation-2 motion-safe:animate-in motion-safe:zoom-in-95 duration-150 ${sizeStyles[size]} ${className}`}
+          {...(!description ? { "aria-describedby": undefined } : {})}
+          onOpenAutoFocus={() => {
+            const active = document.activeElement;
+            triggerRef.current = active instanceof HTMLElement ? active : null;
+            setInheritedSurface(surfaceAnchorRef.current?.closest('[data-surface="floor"], [data-page-surface="floor"]') ? "floor" : "office");
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (triggerRef.current?.isConnected) triggerRef.current.focus();
+          }}
+          onEscapeKeyDown={(event) => { if (!closeOnEsc) event.preventDefault(); }}
+          onPointerDownOutside={(event) => { if (!closeOnBackdropClick) event.preventDefault(); }}
+        >
+          {!title && <Dialog.Title className="sr-only">{ariaLabel}</Dialog.Title>}
+          {(title || description || showCloseButton) && (
+            <div className="flex items-start justify-between gap-4 border-b border-border/70 p-6 pb-4">
+              <div className="min-w-0">
+                {title && <Dialog.Title className="font-heading text-lg font-bold tracking-tight text-text-primary">{title}</Dialog.Title>}
+                {description && <Dialog.Description className={`mt-1 font-body text-text-secondary ${activeSurface === "floor" ? "text-body-md" : "text-sm"}`}>{description}</Dialog.Description>}
+              </div>
+              {showCloseButton && (
+                <Dialog.Close asChild>
+                  <button type="button" className={`flex shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-slate-100 hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${activeSurface === "floor" ? "min-h-14 min-w-14" : "min-h-11 min-w-11"}`} aria-label="Close modal">
+                    <X className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </Dialog.Close>
               )}
             </div>
-
-            {showCloseButton && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-slate-100 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            )}
-          </div>
-        )}
-
-        {children}
-      </div>
-    </div>
+          )}
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+    </>
   );
 }
 
-export function ModalBody({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`p-6 overflow-y-auto flex-1 font-body text-sm ${className}`}>
-      {children}
-    </div>
-  );
+export function ModalBody({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={`min-h-0 flex-1 overflow-y-auto p-6 font-body text-sm [[data-surface=floor]_&]:text-body-md ${className}`}>{children}</div>;
 }
 
-export function ModalFooter({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`flex flex-wrap items-center justify-end gap-3 p-4 sm:px-6 bg-slate-50/80 border-t border-border/70 mt-auto ${className}`}
-    >
-      {children}
-    </div>
-  );
+export function ModalFooter({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={`mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-border/70 bg-slate-50 p-4 sm:px-6 ${className}`}>{children}</div>;
 }
