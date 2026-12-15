@@ -1,166 +1,62 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  CartesianGrid,
-} from "recharts";
-import {
-  Warehouse,
-} from "@/components/ui/icons";
-import type { IntervalType, FlowSegment, MovementThroughputDatum, LocationOccupancyDatum } from "./types";
+import { useState } from "react";
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { MovementThroughputDatum } from "./types";
+import { useReportThroughputFormat } from "./ReportWorkspace";
 
-interface ThroughputSectionProps {
-  initialData?: MovementThroughputDatum[];
+export function ThroughputSection({ initialData }: { initialData?: MovementThroughputDatum[] }) {
+  const savedFormat = useReportThroughputFormat();
+  return <ThroughputChart key={savedFormat} initialData={initialData} initialFormat={savedFormat} />;
 }
 
-export function ThroughputSection({ initialData }: ThroughputSectionProps) {
-  const [interval, setInterval] = useState<IntervalType>("daily");
-
-  const chartData: MovementThroughputDatum[] = initialData || [];
-
-  const totalInbound = chartData.reduce((sum, d) => sum + d.inboundQty, 0);
-  const totalOutbound = chartData.reduce((sum, d) => sum + d.outboundQty, 0);
-  const netDelta = totalInbound - totalOutbound;
-
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-5">
-        {/* ── Movement Volume & Flow Throughput ─────────────────── */}
-        <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-heading text-title-md font-bold text-brand-navy flex items-center gap-2">
-                  <Warehouse size={18} className="text-brand-navy" />
-                  Movement Volume &amp; Flow Throughput
-                </h3>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
-                  REAL-TIME LEDGER
-                </span>
-              </div>
-              <p className="mt-0.5 font-body text-xs text-text-grey">
-                Inbound intake vs. outbound withdrawal quantities with inventory model distribution.
-              </p>
-            </div>
-
-            {/* Granularity Switcher */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl font-label text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setInterval("daily")}
-                className={`rounded-lg px-2.5 py-1 transition-all ${
-                  interval === "daily"
-                    ? "bg-white text-brand-navy font-bold"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => setInterval("weekly")}
-                className={`rounded-lg px-2.5 py-1 transition-all ${
-                  interval === "weekly"
-                    ? "bg-white text-brand-navy font-bold"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Weekly
-              </button>
-              <button
-                type="button"
-                onClick={() => setInterval("monthly")}
-                className={`rounded-lg px-2.5 py-1 transition-all ${
-                  interval === "monthly"
-                    ? "bg-white text-brand-navy font-bold"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Monthly
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Metrics Strip */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1.5 font-label font-semibold text-slate-800">
-                <span className="h-3 w-3 bg-[#002060]"></span>
-                <span>Inbound Receiving: <strong className="font-mono">{totalInbound.toLocaleString()}</strong></span>
-              </div>
-              <div className="flex items-center gap-1.5 font-label font-semibold text-slate-800">
-                <span className="h-3 w-3 bg-[#2563EB]"></span>
-                <span>Outbound Dispatch: <strong className="font-mono">{totalOutbound.toLocaleString()}</strong></span>
-              </div>
-            </div>
-
-            <div className="font-mono text-[11px] text-text-grey">
-              Net Flux:{" "}
-              <strong className={netDelta >= 0 ? "text-emerald-700" : "text-amber-700"}>
-                {netDelta >= 0 ? `+${netDelta.toLocaleString()}` : netDelta.toLocaleString()} units
-              </strong>
-            </div>
-          </div>
-
-          {/* BarChart Component */}
-          <div className="mt-4 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                <XAxis
-                  dataKey="label"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#64748B", fontSize: 11, fontWeight: 600 }}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#64748B", fontSize: 10, fontFamily: "monospace" }}
-                />
-                <Tooltip
-                  content={({ active, payload, label }) => {
-                    if (active && payload && payload.length) {
-                      return (
-                        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-elevation-2 font-body text-xs">
-                          <p className="font-bold text-brand-navy mb-1.5 border-b border-slate-100 pb-1">
-                            {label} Throughput
-                          </p>
-                          <div className="space-y-1">
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-600">Inbound Receipts:</span>
-                              <span className="font-mono font-bold text-brand-navy">
-                                {Number(payload[0]?.value).toLocaleString()}
-                              </span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-600">Outbound Dispatches:</span>
-                              <span className="font-mono font-bold text-blue-600">
-                                {Number(payload[1]?.value).toLocaleString()}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
-                <Bar dataKey="inboundQty" name="Inbound Receiving" fill="#002060" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="outboundQty" name="Outbound Dispatch" fill="#2563EB" radius={[4, 4, 0, 0]} maxBarSize={28} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+function ThroughputChart({ initialData, initialFormat }: { initialData?: MovementThroughputDatum[]; initialFormat: "line" | "bar" }) {
+  const [format, setFormat] = useState(initialFormat);
+  const data = initialData ?? [];
+  const inbound = data.reduce((sum, row) => sum + row.inboundQty, 0);
+  const outbound = data.reduce((sum, row) => sum + row.outboundQty, 0);
+  const useBars = format === "bar" || data.length === 1;
+  return <section className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+      <div className="min-w-0">
+        <h2 className="text-[16px] leading-5 font-semibold text-on-surface">Movement throughput</h2>
+        <p className="mt-1 text-[14px] leading-5 text-text-grey">Inbound receiving and outbound dispatch quantities</p>
+      </div>
+      <div className="flex gap-1 rounded-lg bg-surface-light-grey p-1" role="group" aria-label="Chart format">
+        {(["line", "bar"] as const).map((option) => <button key={option} type="button" aria-pressed={format === option} onClick={() => setFormat(option)} className={`min-h-10 rounded-md px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-primary ${format === option ? "bg-surface-white text-brand-navy shadow-xs" : "text-text-grey"}`}>{option === "line" ? "Line" : "Bar"}</button>)}
       </div>
     </div>
-  );
+    {initialData === undefined ? <p role="status" className="mt-4 rounded-lg bg-surface-light-grey p-4 text-[14px] text-text-grey">Movement data is unavailable. Refresh the page to try again.</p> : !data.length ? <p role="status" className="mt-4 rounded-lg bg-surface-light-grey p-4 text-[14px] text-text-grey">No movements match the selected period. Try another date range.</p> : <>
+      <dl className="mt-4 grid grid-cols-2 gap-3">
+        {([{ label: "Inbound receiving", value: inbound, color: "bg-brand-navy" }, { label: "Outbound dispatch", value: outbound, color: "bg-primary" }]).map((metric) => <div key={metric.label} className="min-w-0 rounded-lg bg-surface-light-grey px-3 py-2">
+          <dt className="flex items-center gap-2 text-[14px] text-text-grey"><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-sm ${metric.color}`} />{metric.label}</dt>
+          <dd className="mt-1 text-[22px] font-semibold tabular-nums text-on-surface">{metric.value.toLocaleString()}</dd>
+        </div>)}
+      </dl>
+      <div className="mt-4 min-w-0"><ResponsiveContainer width="100%" height={256}>
+        <ComposedChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
+          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} minTickGap={20} />
+          <YAxis axisLine={false} tickLine={false} width={50} tick={{ fontSize: 12, fill: "var(--color-text-grey)" }} />
+          <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 14 }} />
+          {useBars ? <>
+            <Bar isAnimationActive={false} dataKey="inboundQty" name="Inbound receiving" fill="var(--color-brand-navy)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+            <Bar isAnimationActive={false} dataKey="outboundQty" name="Outbound dispatch" fill="var(--color-primary)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+          </> : <>
+            <Line isAnimationActive={false} type="linear" dataKey="inboundQty" name="Inbound receiving" stroke="var(--color-brand-navy)" strokeWidth={2.5} dot={{ r: 3 }} />
+            <Line isAnimationActive={false} type="linear" dataKey="outboundQty" name="Outbound dispatch" stroke="var(--color-primary)" strokeWidth={2.5} dot={{ r: 3 }} />
+          </>}
+        </ComposedChart>
+      </ResponsiveContainer></div>
+      {data.length === 1 && format === "line" && <p className="text-[12px] text-text-grey">A single period is shown as columns.</p>}
+      <details className="mt-3 text-[14px] text-text-grey">
+        <summary className="cursor-pointer font-semibold text-brand-navy">View movement data</summary>
+        <div className="overflow-x-auto"><table className="mt-2 w-full text-left">
+          <caption className="sr-only">Movement throughput</caption>
+          <thead><tr><th scope="col">Period</th><th scope="col">Inbound</th><th scope="col">Outbound</th></tr></thead>
+          <tbody>{data.map((row) => <tr key={row.label} className="border-t border-border"><th scope="row" className="py-2">{row.label}</th><td>{row.inboundQty.toLocaleString()}</td><td>{row.outboundQty.toLocaleString()}</td></tr>)}</tbody>
+        </table></div>
+      </details>
+    </>}
+  </section>;
 }

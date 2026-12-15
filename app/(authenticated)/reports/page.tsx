@@ -28,6 +28,7 @@ import {
   getReportArchiveList,
 } from "@/lib/db/queries/reports";
 import { getDashboardHeatmapData } from "@/lib/db/queries/dashboard";
+import { reportRangeFromParams } from "@/lib/reports/filters";
 
 const REPORT_QUERY_TIMEOUT_MS = 8_000;
 
@@ -57,9 +58,10 @@ async function loadReport<T>(loader: () => Promise<T>): Promise<T | undefined> {
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ heatmapMonth?: string }>;
+  searchParams: Promise<{ heatmapMonth?: string; from?: string; to?: string; interval?: string; flow?: string }>;
 }) {
   const params = await searchParams;
+  const reportRange = reportRangeFromParams(params);
   const requestedMonthMatch = params.heatmapMonth?.match(/^(\d{4})-(\d{2})$/);
   const requestedMonth = requestedMonthMatch
     ? { year: Number(requestedMonthMatch[1]), month: Number(requestedMonthMatch[2]) }
@@ -70,6 +72,7 @@ export default async function ReportsPage({
   const resolver = await createPageResolver();
   const permResult = await requirePermission(resolver, "reporting.read");
   const financialPerm = await requirePermission(resolver, "reporting.financial_read");
+  const exportPerm = await requirePermission(resolver, "reporting.export");
   const canReadReports =
     permResult.kind === "authorized" || financialPerm.kind === "authorized";
 
@@ -103,16 +106,16 @@ export default async function ReportsPage({
     heatmap,
     documentTemplate,
   ] = await Promise.all([
-    loadReport(getReportsExecutiveKpis),
+    loadReport(() => getReportsExecutiveKpis(canReadFinancial)),
     canReadFinancial
       ? loadReport(getVmiBillingReconciliationReport)
       : Promise.resolve([]),
     canReadFinancial
       ? loadReport(getTradingMarginReport)
       : Promise.resolve(undefined),
-    loadReport(() => getThroughputReport("daily")),
-    loadReport(getDeliveryPerformanceReport),
-    loadReport(getReportArchiveList),
+    loadReport(() => getThroughputReport(reportRange.interval, reportRange)),
+    loadReport(() => getDeliveryPerformanceReport(reportRange)),
+    loadReport(() => getReportArchiveList(canReadFinancial)),
     loadReport(() => getDashboardHeatmapData(heatmapMonth)),
     getDocumentTemplate(db),
   ]);
@@ -129,6 +132,9 @@ export default async function ReportsPage({
         heatmap={heatmap}
         heatmapMonth={heatmapMonth}
         canReadFinancial={canReadFinancial}
+        canExport={exportPerm.kind === "authorized"}
+        reportRange={reportRange}
+        accountId={permResult.kind === "authorized" ? permResult.context.userId : financialPerm.kind === "authorized" ? financialPerm.context.userId : ""}
         documentTemplate={documentTemplate}
       />
     </div>

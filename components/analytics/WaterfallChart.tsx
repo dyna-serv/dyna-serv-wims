@@ -87,25 +87,28 @@ export function WaterfallChart({
   return (
     <div className="w-full rounded-xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
       {title && (
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
           <h3 className="font-heading text-headline-md font-semibold text-on-surface">
             {title}
           </h3>
-          <div className="flex items-center gap-4 text-xs font-medium text-text-grey">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-text-grey">
             <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm bg-brand-navy" /> Base Cost
+              <span className="h-3 w-3 rounded-sm bg-brand-navy" /> Base
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm bg-brand-royal-blue" /> Incurred
+              <span className="h-3 w-3 rounded-sm bg-brand-royal-blue" /> Addition
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-sm bg-status-available" /> Landed Total
+              <span className="h-3 w-3 rounded-sm bg-status-held" /> Subtraction
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-status-available" /> Total
             </span>
           </div>
         </div>
       )}
 
-      <div style={{ width: "100%", height }}>
+      {!data.length ? <p role="status" className="rounded-lg bg-surface-light-grey p-4 text-sm text-text-grey">No cost breakdown is available for this period.</p> : <div style={{ width: "100%", height }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={processedData} margin={{ top: 20, right: 20, left: 0, bottom: 20 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
@@ -158,7 +161,18 @@ export function WaterfallChart({
             </Bar>
           </BarChart>
         </ResponsiveContainer>
-      </div>
+      </div>}
+      {data.length > 0 && <details className="mt-3 border-t border-border pt-3 text-sm text-text-grey">
+        <summary className="cursor-pointer font-semibold text-brand-navy">View chart data</summary>
+        <table className="mt-3 w-full text-left">
+          <caption className="sr-only">{title ?? "Cost breakdown"}</caption>
+          <thead><tr><th scope="col">Category</th><th scope="col">Type</th><th scope="col" className="text-right">Amount</th></tr></thead>
+          <tbody>{processedData.map((item, index) => <tr key={index} className="border-t border-border">
+            <th scope="row" className="py-2 font-medium">{item.label}</th><td>{item.type}</td>
+            <td className="text-right tabular-nums">{currency}{(item.type === "total" ? item.displayTotal : item.rawVal).toLocaleString()}</td>
+          </tr>)}</tbody>
+        </table>
+      </details>}
     </div>
   );
 }

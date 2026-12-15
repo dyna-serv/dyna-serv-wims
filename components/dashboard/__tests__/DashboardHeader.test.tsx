@@ -25,4 +25,10 @@ describe("DashboardHeader layout", () => {
     expect(header?.innerHTML).toContain("text-[14px]");
     expect(header?.innerHTML).not.toContain("sm:text-");
   });
+
+  it("omits the legacy period switcher when widgets use their own filters", () => {
+    render(<DashboardHeader dateHorizon="30D MTD" onDateHorizonChange={vi.fn()} showDateHorizon={false} />);
+    expect(screen.queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+  });
 });

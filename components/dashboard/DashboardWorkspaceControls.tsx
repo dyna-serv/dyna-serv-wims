@@ -56,7 +56,7 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
     setDialog(null);
   };
   return (
-    <section aria-label="Dashboard workspace" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-white p-3">
+    <section aria-label="Dashboard workspace" className="flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-white p-3">
       <label className={labelClass}>Dashboard layout
         <select className={fieldClass} value={workspace.activeLayoutId} onChange={(event) => onSwitch(event.target.value)}>
           {workspace.layouts.map((layout) => <option key={layout.id} value={layout.id}>{layout.name}</option>)}

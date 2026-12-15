@@ -44,15 +44,15 @@ export async function getDeliveryConformanceKpi(
       COUNT(*) FILTER (WHERE pl.status = 'dispatched') AS total_dispatched,
       COUNT(*) FILTER (
         WHERE pl.status = 'dispatched'
-          AND (pl.delivery_receipt_status = 'approved' OR pl.delivery_receipt_path IS NOT NULL)
+          AND (pl.delivery_receipt_status = 'uploaded' OR pl.delivery_receipt_path IS NOT NULL)
       ) AS conforming_count,
       COUNT(*) FILTER (
         WHERE pl.status = 'dispatched'
-          AND (pl.delivery_receipt_status IS NULL OR pl.delivery_receipt_status != 'approved')
+          AND (pl.delivery_receipt_status IS NULL OR pl.delivery_receipt_status != 'uploaded')
           AND pl.delivery_receipt_path IS NULL
       ) AS pending_pod_count
     FROM pick_lists pl
-    WHERE pl.created_at >= ${startDate} AND pl.created_at <= ${endDate}
+    WHERE pl.created_at >= (${startDate}::timestamptz AT TIME ZONE 'UTC') AND pl.created_at <= (${endDate}::timestamptz AT TIME ZONE 'UTC')
       AND ${flowPredicate(sql`pl.flow_type`, flow)}
   `);
 
@@ -91,14 +91,14 @@ export async function getDeliveryConformanceTrend(
     conforming_count: string | number;
   }>(sql`
     SELECT
-      date_trunc(${period}, pl.created_at) AS period,
+      date_trunc(${period}, (pl.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Manila') AS period,
       COUNT(*) FILTER (WHERE pl.status = 'dispatched') AS total_dispatched,
       COUNT(*) FILTER (
         WHERE pl.status = 'dispatched'
-          AND (pl.delivery_receipt_status = 'approved' OR pl.delivery_receipt_path IS NOT NULL)
+          AND (pl.delivery_receipt_status = 'uploaded' OR pl.delivery_receipt_path IS NOT NULL)
       ) AS conforming_count
     FROM pick_lists pl
-    WHERE pl.created_at >= ${startDate} AND pl.created_at <= ${endDate}
+    WHERE pl.created_at >= (${startDate}::timestamptz AT TIME ZONE 'UTC') AND pl.created_at <= (${endDate}::timestamptz AT TIME ZONE 'UTC')
       AND ${flowPredicate(sql`pl.flow_type`, flow)}
     GROUP BY 1
     ORDER BY 1 ASC

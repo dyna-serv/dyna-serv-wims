@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // lib/db/queries/reports.ts
 //
 // Live analytics, financial settlement, and operational reporting queries
@@ -7,7 +6,6 @@
 import { sql, eq, desc, and, inArray, gte, lte, ne } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { lots } from "@/lib/db/schema/lots";
-import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { items, itemCategories } from "@/lib/db/schema/items";
 import { parties, partyRoles } from "@/lib/db/schema/parties";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
@@ -18,6 +16,8 @@ import { resolveManilaLedgerDate } from "@/lib/billing/vmi-manila-time";
 import { generatedDocuments } from "@/lib/db/schema/documents";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { locations } from "@/lib/db/schema/locations";
+import { reportRangeFromParams, reportRangeInstants, type ReportInterval, type ReportRange } from "@/lib/reports/filters";
+import { getDeliveryConformanceTrend } from "@/lib/analytics/queries/conformance";
 import type {
   VmiBillingRow,
   TradingMarginRow,
@@ -41,21 +41,19 @@ export interface ReportFilterParams {
 /**
  * 1. Executive Settlement & Financial Reporting KPIs
  */
-export async function getReportsExecutiveKpis(filters?: ReportFilterParams) {
+export async function getReportsExecutiveKpis(includeFinancial = false) {
   try {
     // Inventory Valuation
-    const [valRow] = await db
-      .select({
-        total: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}) * coalesce(${lots.unitCost}, ${items.buyingPrice}, 0) else 0 end), 0)`,
-      })
-      .from(lots)
-      .leftJoin(lotLocationBalances, eq(lots.id, lotLocationBalances.lotId))
-      .leftJoin(items, eq(lots.itemId, items.id));
+    const [valRow] = includeFinancial ? await db.execute<{ total: string }>(sql`
+      SELECT coalesce(sum(lit.qty_remaining * coalesce(l.unit_cost, i.buying_price, 0)), 0) AS total
+      FROM lot_inventory_totals lit JOIN lots l ON l.id = lit.lot_id
+      JOIN items i ON i.id = l.item_id WHERE lit.qty_remaining > 0
+    `) : [];
 
     // VMI Accrued Storage (from vmi_daily_balance_ledger)
     const reportToday = resolveManilaLedgerDate(new Date());
     const reportMonthStart = `${reportToday.slice(0, 7)}-01`;
-    const [vmiAccruedRow] = await db
+    const [vmiAccruedRow] = includeFinancial ? await db
       .select({
         accrued: sql<string>`coalesce(sum(${vmiDailyBalanceLedger.storageAmountUsd}), 0)`,
       })
@@ -63,10 +61,10 @@ export async function getReportsExecutiveKpis(filters?: ReportFilterParams) {
       .where(and(
         gte(vmiDailyBalanceLedger.ledgerDate, reportMonthStart),
         lte(vmiDailyBalanceLedger.ledgerDate, reportToday),
-      ));
+      )) : [];
 
     // Trading Gross Revenue & Margin Realized
-    const [tradingMarginAgg] = await db
+    const [tradingMarginAgg] = includeFinancial ? await db
       .select({
         grossRevenue: sql<string>`coalesce(sum(${tradingInvoiceLines.qty} * coalesce(${tradingInvoiceLines.sellPrice}, 0)), 0)`,
         cogs: sql<string>`coalesce(sum(${tradingInvoiceLines.qty} * ${tradingInvoiceLines.buyCost}), 0)`,
@@ -74,15 +72,7 @@ export async function getReportsExecutiveKpis(filters?: ReportFilterParams) {
       .from(tradingInvoiceLines)
       .innerJoin(pickListItems, eq(tradingInvoiceLines.pickListItemId, pickListItems.id))
       .innerJoin(pickLists, eq(pickListItems.pickListId, pickLists.id))
-      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched")));
-
-    // Delivery OTIF from pickLists
-    const [otifRow] = await db
-      .select({
-        total: sql<number>`count(*)::int`,
-        dispatched: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
-      })
-      .from(pickLists);
+      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched"))) : [];
 
     // Active lots count
     const [lotsRow] = await db
@@ -95,28 +85,20 @@ export async function getReportsExecutiveKpis(filters?: ReportFilterParams) {
     const rev = parseFloat(tradingMarginAgg?.grossRevenue || "0");
     const cogs = parseFloat(tradingMarginAgg?.cogs || "0");
     const marginPct = rev > 0 ? Number((((rev - cogs) / rev) * 100).toFixed(1)) : 0.0;
-    const otifRatePct = otifRow && otifRow.total > 0 ? Number(((otifRow.dispatched / otifRow.total) * 100).toFixed(1)) : 0.0;
 
     return {
-      valuationTotal: parseFloat(valRow?.total || "0"),
-      vmiAccruedStorage: parseFloat(vmiAccruedRow?.accrued || "0"),
-      tradingGrossRevenue: rev,
-      tradingMarginPct: marginPct,
-      tradingCogs: cogs,
-      otifRatePct,
+      ...(includeFinancial ? {
+        valuationTotal: parseFloat(valRow?.total || "0"),
+        vmiAccruedStorage: parseFloat(vmiAccruedRow?.accrued || "0"),
+        tradingGrossRevenue: rev,
+        tradingMarginPct: marginPct,
+        tradingCogs: cogs,
+      } : {}),
       activeLotsCount: lotsRow?.count ?? 0,
     };
   } catch (error) {
     console.error("Error fetching reports executive KPIs:", error);
-    return {
-      valuationTotal: 0,
-      vmiAccruedStorage: 0,
-      tradingGrossRevenue: 0,
-      tradingMarginPct: 0,
-      tradingCogs: 0,
-      otifRatePct: 0,
-      activeLotsCount: 0,
-    };
+    throw error;
   }
 }
 
@@ -330,21 +312,24 @@ export async function getTradingMarginReport(): Promise<{
 /**
  * 4. Movement Throughput Trends (Daily / Weekly / Monthly)
  */
-export async function getThroughputReport(interval: "daily" | "weekly" | "monthly" = "daily"): Promise<MovementThroughputDatum[]> {
+export async function getThroughputReport(interval: ReportInterval = "daily", range: ReportRange = reportRangeFromParams({})): Promise<MovementThroughputDatum[]> {
   try {
+    const { startDate, endDate } = reportRangeInstants(range);
+    const unit = interval === "weekly" ? "week" : interval === "monthly" ? "month" : "day";
+    const bucket = sql`date_trunc(${sql.raw(`'${unit}'`)}, (${inventoryTransactions.createdAt} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Manila')`;
     const rawTxns = await db
       .select({
-        label: sql<string>`to_char(${inventoryTransactions.createdAt}, 'Mon DD')`,
-        inboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} IN ('receiving', 'putaway') then ${inventoryTransactions.qty} else 0 end), 0)::int`,
-        outboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} IN ('pick', 'transfer') then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+        label: sql<string>`to_char(${bucket}, 'Mon DD, YYYY')`,
+        inboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} = 'receiving' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+        outboundQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} = 'pick' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
         vmiQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.flowType} = 'vmi' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
         tradingQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.flowType} = 'trading' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
         suppliesQty: sql<number>`coalesce(sum(case when ${inventoryTransactions.flowType} = 'supplies' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
       })
       .from(inventoryTransactions)
-      .groupBy(sql`to_char(${inventoryTransactions.createdAt}, 'Mon DD')`, sql`date_trunc('day', ${inventoryTransactions.createdAt})`)
-      .orderBy(sql`date_trunc('day', ${inventoryTransactions.createdAt})`)
-      .limit(30);
+      .where(and(sql`${inventoryTransactions.createdAt} >= (${startDate.toISOString()}::timestamptz AT TIME ZONE 'UTC') and ${inventoryTransactions.createdAt} <= (${endDate.toISOString()}::timestamptz AT TIME ZONE 'UTC') and ${inventoryTransactions.movementType} in ('receiving', 'pick')`, range.flow !== "all" ? eq(inventoryTransactions.flowType, range.flow) : undefined))
+      .groupBy(sql`1`)
+      .orderBy(sql`min(${inventoryTransactions.createdAt})`);
 
     if (rawTxns && rawTxns.length > 0) {
       return rawTxns.map((t) => ({
@@ -360,50 +345,26 @@ export async function getThroughputReport(interval: "daily" | "weekly" | "monthl
     return [];
   } catch (error) {
     console.error("Error fetching throughput report:", error);
-    return [];
+    throw error;
   }
 }
 
 /**
  * 5. Delivery Performance & SLA Report
  */
-export async function getDeliveryPerformanceReport(): Promise<DeliverySlaDatum[]> {
-  try {
-    const rawDelivery = await db
-      .select({
-        period: sql<string>`to_char(${pickLists.createdAt}, 'Mon YYYY')`,
-        monthNum: sql<number>`extract(month from ${pickLists.createdAt})::int`,
-        totalPicks: sql<number>`count(*)::int`,
-        completedPicks: sql<number>`count(case when ${pickLists.status} = 'dispatched' then 1 end)::int`,
-      })
-      .from(pickLists)
-      .groupBy(sql`to_char(${pickLists.createdAt}, 'Mon YYYY')`, sql`extract(month from ${pickLists.createdAt})`)
-      .orderBy(sql`extract(month from ${pickLists.createdAt})`);
-
-    if (rawDelivery && rawDelivery.length > 0) {
-      return rawDelivery.map((d) => {
-        const otif = d.totalPicks > 0 ? Number(((d.completedPicks / d.totalPicks) * 100).toFixed(1)) : 0;
-        return {
-          period: d.period,
-          otifRate: otif,
-          otdRate: Math.min(100, Number((otif + 1.2).toFixed(1))),
-          fillRate: Math.min(100, Number((otif + 0.8).toFixed(1))),
-          targetOtif: 95.0,
-        };
-      });
-    }
-
-    return [];
-  } catch (error) {
-    console.error("Error fetching delivery performance report:", error);
-    return [];
-  }
+export async function getDeliveryPerformanceReport(range: ReportRange = reportRangeFromParams({})): Promise<DeliverySlaDatum[]> {
+  const period = range.interval === "weekly" ? "week" : range.interval === "monthly" ? "month" : "day";
+  const rows = await getDeliveryConformanceTrend(reportRangeInstants(range), range.flow, period);
+  return rows.filter((row) => row.totalDispatched > 0).map((row) => ({
+    period: new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" }).format(new Date(row.period)),
+    conformanceRate: row.conformanceRate,
+  }));
 }
 
 /**
  * 6. Live Reports Archive & Generated Document Retrieval
  */
-export async function getReportArchiveList(): Promise<ReportArchiveItem[]> {
+export async function getReportArchiveList(includeFinancial = false): Promise<ReportArchiveItem[]> {
   try {
     const rawDocs = await db
       .select({
@@ -417,6 +378,7 @@ export async function getReportArchiveList(): Promise<ReportArchiveItem[]> {
       })
       .from(generatedDocuments)
       .leftJoin(userProfiles, eq(generatedDocuments.createdBy, userProfiles.id))
+      .where(includeFinancial ? undefined : inArray(generatedDocuments.documentType, ["pick_list", "acknowledgement_receipt"]))
       .orderBy(desc(generatedDocuments.createdAt))
       .limit(20);
 
@@ -439,8 +401,8 @@ export async function getReportArchiveList(): Promise<ReportArchiveItem[]> {
           generatedAt: doc.createdAt ? doc.createdAt.toISOString().replace("T", " ").slice(0, 16) : "",
           fileSizeFormatted: "—",
           format: "PDF",
-          status: "Ready",
-          downloadUrl: `/api/documents/${doc.id}/download`,
+          status: doc.status === "ready" ? "Ready" : doc.status === "failed" ? "Failed" : "Processing",
+          downloadUrl: doc.status === "ready" ? `/api/documents/${doc.id}/download` : undefined,
         };
       });
     }
@@ -448,7 +410,7 @@ export async function getReportArchiveList(): Promise<ReportArchiveItem[]> {
     return [];
   } catch (error) {
     console.error("Error fetching report archive:", error);
-    return [];
+    throw error;
   }
 }
 

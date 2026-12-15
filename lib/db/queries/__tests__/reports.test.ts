@@ -10,13 +10,13 @@ import {
 
 describe("Reports Query Layer", () => {
   it("getReportsExecutiveKpis returns executive KPIs and financial margins", async () => {
-    const kpis = await getReportsExecutiveKpis();
+    const kpis = await getReportsExecutiveKpis(true);
     expect(kpis).toBeDefined();
     expect(typeof kpis.valuationTotal).toBe("number");
     expect(typeof kpis.vmiAccruedStorage).toBe("number");
     expect(typeof kpis.tradingGrossRevenue).toBe("number");
     expect(typeof kpis.tradingMarginPct).toBe("number");
-    expect(typeof kpis.otifRatePct).toBe("number");
+    expect(typeof kpis.activeLotsCount).toBe("number");
   });
 
   it("getVmiBillingReconciliationReport returns billing rows with rates", async () => {
@@ -49,8 +49,7 @@ describe("Reports Query Layer", () => {
     const sla = await getDeliveryPerformanceReport();
     expect(Array.isArray(sla)).toBe(true);
     if (sla.length > 0) {
-      expect(sla[0]).toHaveProperty("otifRate");
-      expect(sla[0]).toHaveProperty("targetOtif");
+      expect(sla[0]).toHaveProperty("conformanceRate");
     }
   });
 

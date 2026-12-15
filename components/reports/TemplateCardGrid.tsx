@@ -5,16 +5,11 @@ import {
   FileText,
   Play,
   Clock,
-  CheckCircle2,
-  Share2,
-  Sparkles,
-  Layers,
-  ArrowRight,
-  FileSpreadsheet,
 } from "@/components/ui/icons";
 import type { PreBuiltTemplate, ReportFormat } from "./types";
 
 interface TemplateCardGridProps {
+  canReadFinancial?: boolean;
   onRunTemplate: (template: PreBuiltTemplate, format: ReportFormat) => void;
   onScheduleTemplate: (template: PreBuiltTemplate) => void;
 }
@@ -78,10 +73,13 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
 ];
 
 export function TemplateCardGrid({
+  canReadFinancial = false,
   onRunTemplate,
   onScheduleTemplate,
 }: TemplateCardGridProps) {
-  const templates: PreBuiltTemplate[] = DEFAULT_TEMPLATES;
+  const templates: PreBuiltTemplate[] = DEFAULT_TEMPLATES.filter((template) =>
+    canReadFinancial || (template.category !== "Financial" && template.category !== "Settlement"),
+  );
   const [selectedFormats, setSelectedFormats] = useState<Record<string, ReportFormat>>({
     "tpl-01": "PDF",
     "tpl-02": "PDF",
