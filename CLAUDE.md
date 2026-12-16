@@ -20,6 +20,7 @@ A hybrid warehouse inventory system: VMI (vendor-owned stock, CBM-based billing)
 | `specs/00-steering/tech.md` | Stack (Next.js 15 + Supabase + Vercel, locked as Option A), cross-cutting architecture principles |
 | `specs/00-steering/structure.md` | Naming (parties/items/locations, never suppliers/SKU/bins), repo layout |
 | `specs/00-steering/ui-ux-design-plan.md` | Colors, typography, mobile-first floor-priority rules — **read before any UI code**, no exceptions |
+| Apple Human Interface Guidelines | Standing reference for every redesign. Read the current guidance that applies to the target platform and surface; translate relevant principles to web patterns without replacing approved brand or workflow contracts. Record the topics reviewed in the feature design/review. |
 | `specs/00-steering/testing.md` | Vitest + Playwright, two-stage DB testing, floor/hardware simulation strategy |
 | `specs/00-steering/gantt-mapping.md` | What's actually approved vs. in-progress vs. not started, mapped to the delivery timeline |
 | `specs/00-steering/revision-log.md` | Every merge conflict and major decision, dated — check here before assuming something is settled |
@@ -37,6 +38,7 @@ A hybrid warehouse inventory system: VMI (vendor-owned stock, CBM-based billing)
 ## Working in this repo
 
 - For every user-facing message or state across the system—including success, error, validation, warning, loading, empty, unavailable, and offline—follow `specs/00-steering/error-message-writing-guide.md`. Apply the local `/ui-ux-pro-max` skill when designing, implementing, or reviewing UI feedback and state presentation. Success copy must describe only a confirmed outcome and give the next useful action where one exists.
+- For every UI redesign, consult the current Apple Human Interface Guidelines topics relevant to the target surface and platform, together with the approved feature spec, steering design plan, and `/ui-ux-pro-max` skill. For web UI, apply relevant principles using accessible web semantics; do not claim Apple-platform conformance or copy platform-only controls without a product need. Record the guidance reviewed.
 
 - New feature work always starts by reading that feature's `specs/NN-*/requirements.md` → `design.md` → `tasks.md`, in that order. If any of the three doesn't exist yet or isn't `Approved`, that's the actual next task — not the code.
 - Every `design.md` must cite which foundational specs (01-05) it depends on, and which tables from `01-core-data-model` it touches, by name — never redefine schema inline in a feature spec.

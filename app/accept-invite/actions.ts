@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 // Server Action backing the invitation-acceptance landing page.
 //
 // Traceability: specs/21-user-profile-and-settings/design.md §4.2
@@ -13,24 +15,23 @@
 // "Activation flow" requires the caller to hold `users.activate` (default
 // role `administrator`) — that is the ADMIN-triggered path for activating
 // SOMEONE ELSE. This action is a narrower, distinct self-service path: an
-// authenticated invited user completing their OWN acceptance. It does not
-// check `users.activate` (an invited user does not and should not hold
-// that capability); instead it independently re-verifies, inside this same
-// server-only action, that (a) the caller is authenticated via a
-// server-validated session, and (b) the row it mutates is the caller's own
-// `user_profiles.id` AND that row's current status is exactly `invited`
-// (never `active`/`inactive` — no re-activation path lives here). This
-// mirrors `02`'s own stated pattern of "a privileged function re-verifies
-// its own authorization inside its own transaction" while using a
-// self-scoped check appropriate to a self-service action rather than the
-// admin-scoped `users.activate` capability, which is the wrong tool for
-// "did I accept my own invite."
+// authenticated invitee completing initial setup. It does not check
+// `users.activate` (an invitee does not hold that capability); instead it
+// verifies the caller's server-authenticated identity and mutates only that
+// user's own profile. Setup is allowed for `invited` and already-admin-
+// activated `active` profiles only when `password_changed_at` is unset.
+// `inactive` profiles cannot use this action to reactivate. The conditional
+// profile update prevents replays and concurrent completion. Activation
+// remains administrator-owned.
 
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { displayNameSchema, changePasswordSchema } from "@/lib/user-settings/schemas";
 import { getEffectiveSecuritySettings } from "@/app/(authenticated)/settings/security/actions";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
+export type InvitationCompletionResult =
+  | { ok: true; status: "invited" | "active"; auditRecorded: boolean }
+  | { ok: false; error: string };
 
 /**
  * Persist a browser-established invite session into the SSR cookie jar.
@@ -73,7 +74,7 @@ export async function completeInvitationAcceptance(input: {
   confirmPassword: string;
   accessToken?: string;
   refreshToken?: string;
-}): Promise<ActionResult> {
+}): Promise<InvitationCompletionResult> {
   const nameParsed = displayNameSchema.safeParse({ displayName: input.displayName });
   if (!nameParsed.success) {
     return { ok: false, error: nameParsed.error.issues[0]?.message ?? "Invalid display name" };
@@ -112,16 +113,27 @@ export async function completeInvitationAcceptance(input: {
   if (error || !data.user) {
     return { ok: false, error: "Your invitation link has expired or is invalid. Ask your administrator to resend it." };
   }
+  if (!data.user.invited_at) {
+    return { ok: false, error: "Your invitation link has expired or is invalid. Ask your administrator to resend it." };
+  }
 
   const admin = createServiceRoleClient();
   const { data: profile, error: profileError } = await admin
     .from("user_profiles")
-    .select("id, status")
+    .select("id, status, password_changed_at")
     .eq("id", data.user.id)
     .maybeSingle();
 
-  if (profileError || !profile || profile.status !== "invited") {
+  if (profileError || !profile || profile.status === "inactive") {
     return { ok: false, error: "This invitation has already been used or is not valid." };
+  }
+
+  if (profile.status !== "invited" && profile.status !== "active") {
+    return { ok: false, error: "This invitation has already been used or is not valid." };
+  }
+
+  if (profile.password_changed_at) {
+    return { ok: false, error: "Your account setup is already complete. Sign in or ask your administrator for help." };
   }
 
   const { error: passwordError } = await supabase.auth.updateUser({
@@ -132,58 +144,77 @@ export async function completeInvitationAcceptance(input: {
     },
   });
   if (passwordError) {
-    return { ok: false, error: passwordError.message };
+    if (passwordError.status === 429) {
+      return { ok: false, error: "Too many password attempts. Wait a few minutes, then try again." };
+    }
+    return { ok: false, error: "Your password could not be saved. Check the requirements above and try again. If the problem continues, ask your administrator for help." };
   }
 
-  const { data: activatedProfile, error: profileUpdateError } = await admin
+  const now = new Date().toISOString();
+  const { data: completedProfile, error: profileUpdateError } = await admin
     .from("user_profiles")
     .update({
       display_name: nameParsed.data.displayName,
-      status: "active",
-      activated_at: new Date().toISOString(),
-      activated_by_user_id: data.user.id,
       // Accepting an invite sets the account's first password, so this is
       // where its Settings > Security expiry clock starts (migration 0083).
-      password_changed_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      password_changed_at: now,
+      updated_at: now,
     })
     .eq("id", data.user.id)
-    .eq("status", "invited")
-    .select("id")
+    .eq("status", profile.status)
+    .is("password_changed_at", null)
+    .select("id, status")
     .maybeSingle();
-  if (profileUpdateError || !activatedProfile) {
-    return { ok: false, error: "Your password was updated, but account activation could not be saved. Please try again." };
+  if (profileUpdateError || !completedProfile) {
+    return { ok: false, error: "Your password was updated, but account setup could not be saved. Please try again or contact your administrator." };
   }
 
-  await admin.from("rbac_security_events").insert({
-    event_type: "user_activated",
-    actor_user_id: data.user.id,
-    executor_type: "user",
-    target_type: "user_profiles",
-    target_id: data.user.id,
-    reason: "Self-service invitation acceptance & onboarding completion",
-  });
-
-  // Write to immutable audit_log
+  // Record a profile update. Activation and its security event remain owned
+  // by the administrator workflow in spec 02.
+  let auditRecorded = true;
   try {
-    await admin.from("audit_log").insert({
+    const now = new Date().toISOString();
+    const { data: assignments } = await admin
+      .from("user_roles")
+      .select("role_id")
+      .eq("user_id", data.user.id)
+      .is("revoked_at", null)
+      .lte("valid_from", now)
+      .or(`valid_until.is.null,valid_until.gt.${now}`);
+    const roleIds = [...new Set((assignments ?? []).map((assignment) => assignment.role_id))];
+    let actorRole = "invited_user";
+    if (roleIds.length) {
+      const { data: roleRows } = await admin
+        .from("roles")
+        .select("key")
+        .in("id", roleIds)
+        .eq("is_active", true);
+      actorRole = roleRows?.[0]?.key ?? actorRole;
+    }
+    const { error: auditError } = await admin.from("audit_log").insert({
       actor_user_id: data.user.id,
-      actor_role: "warehouse_staff",
-      action: "user_onboarded_and_activated",
+      actor_role: actorRole,
+      action: "profile_updated",
       audit_module: "rbac_admin",
       audit_severity: "info",
       entity_type: "user_profiles",
       entity_id: data.user.id,
       diff_data: {
-        status: { before: "invited", after: "active" },
         displayName: nameParsed.data.displayName,
         phone: input.phone || "—",
       },
-      correlation_id: `ONBOARD-${Date.now()}`,
+      correlation_id: randomUUID(),
     });
+    if (auditError) {
+      auditRecorded = false;
+      console.error("[auth-invite] profile audit insert failed", { code: auditError.code ?? "unknown" });
+    }
   } catch {
-    // ignore logging failure
+    // The profile is already saved; keep the confirmed setup result truthful
+    // and record the audit failure for operational follow-up.
+    auditRecorded = false;
+    console.error("[auth-invite] profile audit insert failed");
   }
 
-  return { ok: true };
+  return { ok: true, status: completedProfile.status, auditRecorded };
 }

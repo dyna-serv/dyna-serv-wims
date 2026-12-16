@@ -1,80 +1,71 @@
-// Invitation-acceptance landing page — the onboarding surface for invited team members.
-// Validates credentials, sets display name, contact phone, and activates account.
-
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PhoneInputField } from "@/components/global/PhoneInputField";
+import { AuthBrand } from "@/components/auth/AuthBrand";
+import { PasswordField } from "@/components/auth/PasswordField";
+import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
+import { getPublicPasswordRules } from "@/app/auth/actions";
 import { completeInvitationAcceptance, establishInvitationSession } from "./actions";
 import { createClient } from "@/lib/supabase/client";
-import {
-  Warehouse,
-  User,
-  Lock,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-} from "@/components/ui/icons";
-import { PhoneInputField } from "@/components/global/PhoneInputField";
 
 export default function AcceptInvitePage() {
   const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ displayName?: string; password?: string; confirmPassword?: string }>({});
   const [pending, setPending] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
-  const [completed, setCompleted] = useState(false);
+  const [completed, setCompleted] = useState<"pending" | "active" | null>(null);
+  const [auditWarning, setAuditWarning] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [passwordRules, setPasswordRules] = useState<{ minLength: number; requireSpecialChars: boolean } | null>(null);
+  const [passwordRulesChecked, setPasswordRulesChecked] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmationRef = useRef<HTMLInputElement>(null);
 
-  // Establish the invite session in the browser. Supabase implicit invite
-  // tokens live in the URL fragment and are therefore invisible to servers.
   useEffect(() => {
     const supabase = createClient();
     let active = true;
     async function establishInviteSession() {
       try {
         const params = new URLSearchParams(window.location.search);
-        const isDevelopmentPreview = process.env.NODE_ENV !== "production" && params.get("preview") === "1";
-        if (isDevelopmentPreview) {
+        if (process.env.NODE_ENV !== "production" && params.get("preview") === "1") {
           setPreviewMode(true);
           setDisplayName("Preview Operator");
           setAuthenticated(true);
           return;
         }
 
-        const linkError = params.get("error_description") || params.get("error");
-        if (linkError) throw new Error(linkError);
-
-        // PKCE invite links return `?code=...`. The browser client does not
-        // establish the session from that code until this explicit exchange.
+        if (params.get("error_description") || params.get("error")) {
+          throw new Error("The invitation link could not be opened.");
+        }
         const code = params.get("code");
         if (code) {
           const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
           if (exchangeError) throw exchangeError;
         }
-
         const tokenHash = params.get("token_hash");
-        const type = params.get("type");
-        if (tokenHash && (type === "invite" || type === "recovery")) {
-          const { error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+        const tokenType = params.get("type");
+        if (tokenType === "recovery") {
+          window.location.replace(`/password-recovery${window.location.search}${window.location.hash}`);
+          return;
+        }
+        if (tokenHash && (tokenType === "invite" || tokenType === "recovery")) {
+          const { error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: tokenType });
           if (verifyError) throw verifyError;
         }
 
-        // Implicit invite/recovery links return the session in the URL hash.
-        // The hash is not sent to the server, and relying only on the browser
-        // client's automatic URL detection is not reliable across deployed
-        // environments, so establish it explicitly.
-        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+        const hashParams = new URLSearchParams(window.location.hash.slice(1));
         const accessToken = hashParams.get("access_token");
         const refreshToken = hashParams.get("refresh_token");
         if (accessToken && refreshToken) {
-          const { error: sessionError } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
+          const { error: sessionError } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
           if (sessionError) throw sessionError;
         }
 
@@ -86,21 +77,19 @@ export default function AcceptInvitePage() {
         if (userError || !data.user) throw userError ?? new Error("No invitation session found.");
         if (!active) return;
 
-        // Invite/recovery links can establish the session in the browser from
-        // a URL fragment without immediately making the SSR cookie available
-        // to a Server Action. Bridge the current, already-authenticated
-        // session into the server cookie jar before allowing submission.
         const { data: sessionData } = await supabase.auth.getSession();
         if (sessionData.session) {
-          const bridgeResult = await establishInvitationSession({
+          const result = await establishInvitationSession({
             accessToken: sessionData.session.access_token,
             refreshToken: sessionData.session.refresh_token,
           });
-          if (!bridgeResult.ok) throw new Error(bridgeResult.error);
+          if (!result.ok) throw new Error(result.error);
         }
 
-        const name = data.user.user_metadata?.displayName || data.user.user_metadata?.display_name || data.user.user_metadata?.full_name || "";
+        const metadata = data.user.user_metadata;
+        const name = metadata?.displayName || metadata?.display_name || metadata?.full_name || "";
         if (name) setDisplayName(name);
+        setEmail(data.user.email ?? "");
         setAuthenticated(true);
         window.history.replaceState(null, "", "/accept-invite");
       } catch {
@@ -113,27 +102,40 @@ export default function AcceptInvitePage() {
     return () => { active = false; };
   }, []);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  useEffect(() => {
+    let active = true;
+    void getPublicPasswordRules().then((rules) => {
+      if (active) setPasswordRules(rules);
+    }).catch(() => {
+      // The submit action remains authoritative if guidance cannot load.
+    }).finally(() => {
+      if (active) setPasswordRulesChecked(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError(null);
-
-    if (newPassword !== confirmPassword) {
-      setError("Passwords do not match. Please re-enter.");
+    setFieldErrors({});
+    const nextErrors: { displayName?: string; password?: string; confirmPassword?: string } = {};
+    if (!displayName.trim()) nextErrors.displayName = "Enter your full name.";
+    if (!newPassword) nextErrors.password = "Enter a new password.";
+    if (!confirmPassword) nextErrors.confirmPassword = "Confirm your new password.";
+    else if (newPassword !== confirmPassword) nextErrors.confirmPassword = "Passwords do not match. Re-enter your password.";
+    if (Object.keys(nextErrors).length) {
+      setFieldErrors(nextErrors);
+      if (nextErrors.displayName) nameRef.current?.focus();
+      else if (nextErrors.password) passwordRef.current?.focus();
+      else confirmationRef.current?.focus();
       return;
     }
-
-    if (newPassword.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
     if (loadingInitial || !authenticated) {
-      setError("Your invitation session is not ready. Open the link from your invitation email again.");
+      setError("Your invitation is still being checked. Open the link from your invitation email again if this message remains.");
       return;
     }
-
     if (previewMode) {
-      setCompleted(true);
+      setCompleted("pending");
       return;
     }
 
@@ -150,14 +152,26 @@ export default function AcceptInvitePage() {
         refreshToken: sessionData.session?.refresh_token,
       });
       if (!result.ok) {
-        setError(result.error);
+        const message = result.error;
+        if (/password.*characters|password.*special|password policy/i.test(message)) setFieldErrors({ password: message });
+        else if (/display name|full name/i.test(message)) setFieldErrors({ displayName: message });
+        else setError(message);
         return;
       }
-      await supabase.auth.signOut();
-      setCompleted(true);
-      window.setTimeout(() => window.location.replace("/login?activated=1"), 1800);
+      // The server action confirms whether admin activation is already complete.
+      const state = "status" in result && result.status === "active" ? "active" : "pending";
+      setCompleted(state);
+      setAuditWarning("auditRecorded" in result && !result.auditRecorded);
+      if (!previewMode) {
+        try {
+          const { error: signOutError } = await supabase.auth.signOut();
+          if (signOutError) setError("Your setup was saved, but this invitation session could not be closed. Select Go to sign in, then use your new password.");
+        } catch {
+          setError("Your setup was saved, but this invitation session could not be closed. Select Go to sign in, then use your new password.");
+        }
+      }
     } catch {
-      setError("Account setup could not be completed. Please try again.");
+      setError("Account setup could not be completed. Check your connection and try again.");
     } finally {
       setPending(false);
     }
@@ -166,191 +180,65 @@ export default function AcceptInvitePage() {
   const passwordsMatch = Boolean(confirmPassword && newPassword === confirmPassword);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-4 sm:p-6">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-xl space-y-6">
-        {/* Brand & Welcome Header */}
-        <div className="flex flex-col items-center text-center space-y-2 border-b border-slate-100 pb-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-xs">
-            <Warehouse className="h-6 w-6" />
-          </div>
-          <div className="space-y-1 pt-1">
-            <span className="font-heading text-xs font-bold uppercase tracking-wider text-brand-navy">
-              Dyna-Serv WIMS
-            </span>
-            <h1 className="font-heading text-xl font-bold text-slate-900">
-              Welcome to the Warehouse Team
-            </h1>
-            <p className="font-body text-xs text-slate-500 max-w-sm">
-              Complete your account setup to activate your floor scanning and operations access.
-            </p>
-          </div>
-        </div>
+    <main data-surface="office" className="min-h-screen bg-background px-4 py-8 sm:px-6">
+      <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-5xl items-center justify-center py-4">
+        <section aria-labelledby="invite-title" className="w-full max-w-lg rounded-xl border border-border bg-surface-white p-6 shadow-sm sm:p-8">
+          <AuthBrand />
+          <header className="mb-6 text-center">
+            <h1 id="invite-title" className="font-heading text-headline-lg font-semibold text-heading">Set up your account</h1>
+            <p className="mt-2 font-body text-base leading-6 text-text-secondary">An administrator invited you to use Dyna-Serv WIMS. Add your profile details and choose a password.</p>
+          </header>
 
-        {/* Security & Access Banner */}
-        <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3.5 text-xs text-blue-900">
-          <ShieldCheck className="h-4 w-4 text-brand-royal-blue shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <span className="font-heading font-bold block">Pre-Assigned Role &amp; Access</span>
-            <p className="font-body text-blue-700 text-[11px]">
-              Your system capabilities and warehouse permissions were pre-configured by an administrator.
-            </p>
-          </div>
-        </div>
+          {loadingInitial ? <p role="status" className="mb-5 rounded-lg border border-border bg-background px-4 py-3 font-body text-sm text-text-primary">Checking your invitation link…</p> : null}
+          {error ? <p role="alert" className="mb-5 rounded-lg border border-error/40 bg-error/10 px-4 py-3 font-body text-sm text-error">{error}</p> : null}
+          {previewMode ? <p role="status" className="mb-5 rounded-lg border border-status-pending/40 bg-status-pending/10 px-4 py-3 font-body text-sm text-text-primary">Preview only. This form will not create or change an account.</p> : null}
 
-        {previewMode && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-900">
-            Development preview mode: this form is safe to use for visual testing and will not create or change an account.
-          </div>
-        )}
-
-        {/* Onboarding Form */}
-        <form onSubmit={handleSubmit} noValidate className="space-y-5">
-          {/* Section 1: Identity */}
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="accept-display-name"
-                className="block font-label text-xs font-bold text-slate-700 mb-1"
-              >
-                Full Legal Name <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  id="accept-display-name"
-                  data-testid="accept-display-name-input"
-                  type="text"
-                  required
-                  placeholder="e.g. Maria Santos"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-                />
+          {completed ? (
+            <div className="space-y-5" aria-live="polite">
+              <div role="status" className={`rounded-lg border px-4 py-4 ${auditWarning || completed === "pending" ? "border-status-pending/40 bg-status-pending/10" : "border-status-available/40 bg-status-available/10"}`}>
+                <h2 className="font-heading text-base font-semibold text-text-primary">{previewMode ? "Preview complete" : auditWarning ? "Setup saved; confirmation needs follow-up" : completed === "active" ? "Account setup complete" : "Setup details saved"}</h2>
+                <p className="mt-2 font-body text-sm leading-6 text-text-primary">{previewMode ? "No account changes were made." : auditWarning ? "Your password and profile details were saved, but we could not record the setup confirmation. Contact your administrator before continuing. You do not need to submit the form again." : completed === "active" ? "Your administrator has activated your access. You can now sign in." : "Your password and profile details were saved. An administrator must activate your access before you can sign in."}</p>
               </div>
-              <p className="font-body text-[11px] text-slate-400 mt-1">
-                Used for physical intake sign-offs, pick lists, and audit log stamps.
-              </p>
+              {!previewMode ? <a href={`/login?setup=${completed}`} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-base font-semibold text-surface-white hover:bg-brand-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Return to sign in</a> : null}
             </div>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate aria-busy={pending} className="space-y-5">
+              {email ? <p className="rounded-lg border border-border bg-background px-4 py-3 font-body text-sm text-text-primary"><span className="font-label font-semibold">Invited email</span><br /><span className="break-all">{email}</span></p> : null}
 
-            <div>
-              <label
-                htmlFor="accept-phone"
-                className="block font-label text-xs font-bold text-slate-700 mb-1"
-              >
-                Contact Phone Number (Optional)
-              </label>
-              <PhoneInputField
-                id="accept-phone"
-                value={phone}
-                onChange={(val) => setPhone(val)}
-                placeholder="e.g. 917 123 4567"
-              />
-            </div>
-          </div>
-
-          {/* Section 2: Security & Credentials */}
-          <div className="space-y-4 pt-1 border-t border-slate-100">
-            <div>
-              <label
-                htmlFor="accept-password"
-                className="block font-label text-xs font-bold text-slate-700 mb-1"
-              >
-                Create Account Password <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  id="accept-password"
-                  data-testid="accept-password-input"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  placeholder="At least 8 characters"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
-                />
+              <div className="space-y-1.5">
+                <label htmlFor="accept-display-name" className="font-label text-sm font-semibold text-text-primary">Full name <span aria-hidden="true">*</span></label>
+                <input ref={nameRef} id="accept-display-name" data-testid="accept-display-name-input" type="text" autoComplete="name" required maxLength={120} value={displayName} onChange={(event) => { setDisplayName(event.target.value); setFieldErrors((current) => ({ ...current, displayName: undefined })); }} aria-invalid={Boolean(fieldErrors.displayName) || undefined} aria-describedby={fieldErrors.displayName ? "accept-display-name-error" : "accept-display-name-help"} className="h-12 w-full rounded-lg border border-border bg-surface-white px-3.5 font-body text-base text-on-surface outline-hidden focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30" />
+                {fieldErrors.displayName ? <p id="accept-display-name-error" className="font-body text-sm text-error">{fieldErrors.displayName}</p> : <p id="accept-display-name-help" className="font-body text-sm text-text-secondary">This name appears on operational records and sign-offs.</p>}
               </div>
-            </div>
 
-            <div>
-              <label
-                htmlFor="accept-confirm-password"
-                className="block font-label text-xs font-bold text-slate-700 mb-1"
-              >
-                Confirm Password <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  id="accept-confirm-password"
-                  data-testid="accept-confirm-password-input"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  placeholder="Re-enter your password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className={`h-10 w-full rounded-xl border bg-white pl-9 pr-3.5 font-body text-sm text-slate-900 outline-hidden focus:ring-2 ${
-                    passwordsMatch
-                      ? "border-emerald-300 focus:border-emerald-500 focus:ring-emerald-100"
-                      : "border-slate-200 focus:border-brand-navy focus:ring-brand-navy/10"
-                  }`}
-                />
+              <div className="space-y-1.5">
+                <label htmlFor="accept-phone" className="font-label text-sm font-semibold text-text-primary">Contact phone <span className="font-body font-normal text-text-secondary">(optional)</span></label>
+                <PhoneInputField id="accept-phone" value={phone} onChange={setPhone} placeholder="917 123 4567" className="min-h-12 rounded-lg" inputClassName="h-12 text-base" />
               </div>
-              {passwordsMatch && (
-                <p className="font-body text-[11px] text-emerald-600 mt-1 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Passwords match
-                </p>
-              )}
-            </div>
-          </div>
 
-          {completed && (
-            <div
-              role="status"
-              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>{previewMode ? "Preview only: account setup was not saved." : "Your account is ready. Redirecting you to sign in…"}</span>
-            </div>
+              <div className="space-y-5 border-t border-border pt-5">
+                <div>
+                  <PasswordField inputRef={passwordRef} id="accept-password" testId="accept-password-input" label="New password" value={newPassword} onChange={(value) => { setNewPassword(value); setFieldErrors((current) => ({ ...current, password: undefined })); }} autoComplete="new-password" error={fieldErrors.password} describedBy="accept-password-help" />
+                  <div id="accept-password-help" className="mt-2"><PasswordRequirements rules={passwordRules} password={newPassword} checked={passwordRulesChecked} /></div>
+                </div>
+                <div>
+                  <div className="space-y-1.5">
+                    <PasswordField inputRef={confirmationRef} id="accept-confirm-password" testId="accept-confirm-password-input" label="Confirm password" value={confirmPassword} onChange={(value) => { setConfirmPassword(value); setFieldErrors((current) => ({ ...current, confirmPassword: undefined })); }} autoComplete="new-password" error={fieldErrors.confirmPassword} describedBy={passwordsMatch ? "accept-password-match" : undefined} />
+                    {passwordsMatch ? <p id="accept-password-match" role="status" className="font-body text-sm text-status-success-strong">Passwords match.</p> : null}
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" data-testid="accept-invite-submit" disabled={loadingInitial || !authenticated || pending || !displayName.trim() || !newPassword || !confirmPassword} className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-brand-navy px-5 font-label text-base font-semibold text-surface-white transition hover:bg-brand-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60">
+                {loadingInitial ? "Checking invitation…" : pending ? "Saving your setup…" : previewMode ? "Preview setup confirmation" : "Save account setup"}
+              </button>
+              {pending ? <p role="status" className="text-center font-body text-sm text-text-secondary">Saving your profile and password.</p> : null}
+            </form>
           )}
 
-          {error && !completed && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 rounded-xl bg-rose-50 p-3.5 text-xs font-medium text-rose-800 border border-rose-200"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            data-testid="accept-invite-submit"
-            disabled={loadingInitial || !authenticated || pending || completed || !displayName.trim() || !newPassword || !confirmPassword}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 transition-colors disabled:opacity-50"
-          >
-            {loadingInitial ? (
-              "Checking invitation..."
-            ) : pending ? (
-              "Activating Account..."
-            ) : (
-              <>
-                <span>{previewMode ? "Preview Completion State" : "Complete Onboarding & Enter WIMS"}</span>
-                <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="pt-2 text-center">
-          <p className="font-mono text-[11px] text-slate-400">
-            Dyna-Serv WIMS • Floor-First Warehouse Management
-          </p>
-        </div>
+          {!completed ? <p className="mt-7 border-t border-border pt-5 font-body text-sm leading-6 text-text-secondary">Your administrator has assigned your access. You cannot change your Organization or role here.</p> : null}
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

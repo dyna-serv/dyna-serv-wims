@@ -1,3 +1,4 @@
+import { safeAuthDestination } from "@/lib/auth/safe-auth-destination";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -8,7 +9,7 @@ export async function GET(request: Request) {
   const code = requestUrl.searchParams.get("code");
   const token_hash = requestUrl.searchParams.get("token_hash");
   const type = requestUrl.searchParams.get("type");
-  const next = requestUrl.searchParams.get("next") ?? "/accept-invite";
+  const next = safeAuthDestination(requestUrl.searchParams.get("next"), type);
 
   const supabase = await createClient();
 
