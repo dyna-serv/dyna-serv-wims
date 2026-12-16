@@ -39,7 +39,7 @@ export function FlowMovementChart({ initialData, format = "line", title = "Month
     <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 14 }} />
   </>;
 
-  return <section className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4 sm:p-5">
+  return <section className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
       <div className="min-w-0">
         <h2 className="text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
@@ -65,9 +65,9 @@ export function FlowMovementChart({ initialData, format = "line", title = "Month
         <p className="mt-1 text-[24px] font-semibold leading-8 tabular-nums text-brand-navy">{data.length ? number.format(value) : "—"}</p>
       </li>)}
     </ul>
-    <div className="mt-3 min-h-56 min-w-0 flex-1">
-      {!data.length ? <p role="status" className="flex min-h-56 items-center justify-center rounded-xl bg-surface-light-grey px-4 text-center text-[14px] text-text-grey">No live movement data is available for this period.</p> :
-        <ResponsiveContainer width="100%" height={224}>
+    <div className="mt-3 h-[clamp(9rem,24vh,14rem)] min-h-36 min-w-0 flex-1">
+      {!data.length ? <p role="status" className="flex h-full min-h-36 items-center justify-center rounded-lg bg-surface-light-grey px-4 text-center text-[14px] leading-5 text-text-grey">No live movement data is available for this period.</p> :
+        <ResponsiveContainer width="100%" height="100%">
           {displayFormat === "line" ? <LineChart data={data} margin={margin}>
             {axes}
             <Line isAnimationActive={false} type="linear" dataKey="inbound" name="Inbound Receiving" stroke="var(--color-brand-navy)" strokeWidth={2.5} dot={{ r: 3 }} />

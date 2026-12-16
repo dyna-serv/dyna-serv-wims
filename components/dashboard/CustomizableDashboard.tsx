@@ -138,6 +138,27 @@ function widgetTitle(widget: DashboardWidget): string {
   return widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label;
 }
 
+function compactViewRows(widgets: DashboardWidget[]): Map<string, number> {
+  const intervals = widgets
+    .map(({ layout: { y, h } }) => ({ start: y, end: y + h }))
+    .sort((a, b) => a.start - b.start);
+  const occupied: Array<{ start: number; end: number }> = [];
+  for (const interval of intervals) {
+    const previous = occupied.at(-1);
+    if (previous && interval.start <= previous.end) previous.end = Math.max(previous.end, interval.end);
+    else occupied.push({ ...interval });
+  }
+
+  const compactY = (y: number) => occupied.reduce((rows, interval) => {
+    if (interval.start >= y) return rows;
+    return rows + Math.max(0, Math.min(y, interval.end) - interval.start);
+  }, 0);
+
+  // Only empty full-width grid rows are removed. Saved widths, heights, row
+  // alignment and all edit-mode coordinates remain unchanged.
+  return new Map(widgets.map((widget) => [widget.instanceId, compactY(widget.layout.y)]));
+}
+
 function widgetDataSettings(settings: Record<string, unknown>): string {
   return JSON.stringify(Object.fromEntries(Object.entries(settings).filter(([key]) => key !== "format" && key !== "text")));
 }
@@ -288,10 +309,10 @@ function WidgetSettings({
 
 function MetricWidget({ title, value, detail, href, format = "kpi" }: { title: string; value: string; detail: string; href?: string; format?: string }) {
   if (format === "table") {
-    return <div className="overflow-x-auto rounded-xl border border-border bg-surface-white shadow-elevation-1"><table className="w-full border-collapse text-left font-body text-[14px] leading-5"><caption className="px-4 py-3 text-left font-body text-[16px] leading-5 font-semibold text-on-surface">{title}</caption><tbody><tr className="border-t border-border"><th scope="row" className="px-4 py-3 font-semibold text-on-surface">Value</th><td className="px-4 py-3 text-right tabular-nums text-on-surface">{value}</td></tr><tr className="border-t border-border"><th scope="row" className="px-4 py-3 font-semibold text-on-surface">Details</th><td className="px-4 py-3 text-right text-text-grey">{detail}</td></tr></tbody></table></div>;
+    return <div className="h-full overflow-x-auto rounded-xl border border-border bg-surface-white shadow-elevation-1"><table className="w-full border-collapse text-left font-body text-[14px] leading-5"><caption className="px-4 py-3 text-left font-body text-[16px] leading-5 font-semibold text-on-surface">{title}</caption><tbody><tr className="border-t border-border"><th scope="row" className="px-4 py-3 font-semibold text-on-surface">Value</th><td className="px-4 py-3 text-right tabular-nums text-on-surface">{value}</td></tr><tr className="border-t border-border"><th scope="row" className="px-4 py-3 font-semibold text-on-surface">Details</th><td className="px-4 py-3 text-right text-text-grey">{detail}</td></tr></tbody></table></div>;
   }
   const content = (
-    <div className="min-w-0 rounded-xl border border-border bg-surface-white p-5 shadow-elevation-1">
+    <div className="h-full min-w-0 rounded-xl border border-border bg-surface-white p-5 shadow-elevation-1">
       <p className="font-body text-[12px] leading-4 font-semibold uppercase tracking-wide text-text-grey">{title}</p>
       <p className="mt-2 font-body text-[24px] leading-7 font-semibold tabular-nums text-brand-navy">{value}</p>
       <p className="mt-2 font-body text-[14px] leading-5 text-text-grey">{detail}</p>
@@ -345,7 +366,7 @@ function WidgetContent({
     case "outgoing-volume":
       return instanceData?.unavailable ? <MetricWidget title={widgetTitle(widget)} value="—" detail={widgetUnavailableDetail("outgoing data", hasPickListAccess, instanceData.unavailableReason)} /> : hasPickListAccess && resolvedMonthlyOutgoingQty !== undefined ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(resolvedMonthlyOutgoingQty)} detail="Outgoing quantity for the selected range" href="/outgoing" /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Outgoing data", hasPickListAccess)} />;
     case "weekly-outgoing-trend":
-      return instanceData?.unavailable ? <MetricWidget title={widgetTitle(widget)} value="—" detail={widgetUnavailableDetail("weekly outgoing data", hasPickListAccess, instanceData.unavailableReason)} /> : hasPickListAccess && resolvedWeeklyTrendData ? <div className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4"><h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</h2><p className="mt-1 font-body text-[14px] leading-5 text-text-grey">Outgoing quantity and CBM for the selected range</p>{resolvedWeeklyTrendData.length ? <WeeklyTrendChart data={resolvedWeeklyTrendData} format={format === "bar" ? "bar" : "line"} /> : <p className="mt-4 rounded-lg bg-surface-light-grey px-3 py-4 font-body text-[14px] leading-5 text-text-grey">No weekly movement data is available for this view.</p>}</div> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Weekly outgoing data", hasPickListAccess)} />;
+      return instanceData?.unavailable ? <MetricWidget title={widgetTitle(widget)} value="—" detail={widgetUnavailableDetail("weekly outgoing data", hasPickListAccess, instanceData.unavailableReason)} /> : hasPickListAccess && resolvedWeeklyTrendData ? <div className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1"><h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</h2><p className="mt-1 font-body text-[14px] leading-5 text-text-grey">Outgoing quantity and CBM for the selected range</p>{resolvedWeeklyTrendData.length ? <WeeklyTrendChart data={resolvedWeeklyTrendData} format={format === "bar" ? "bar" : "line"} /> : <p className="mt-4 rounded-lg bg-surface-light-grey px-3 py-4 font-body text-[14px] leading-5 text-text-grey">No weekly movement data is available for this view.</p>}</div> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Weekly outgoing data", hasPickListAccess)} />;
     case "low-stock":
       return hasReportingAccess && kpis ? <MetricWidget title={widgetTitle(widget)} value={formatNumber(kpis.stockHealth.lowStockCount)} detail="Items at or below their reorder level" href="/inventory" format={format} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Low-stock data", hasReportingAccess)} />;
     case "location-occupancy":
@@ -725,6 +746,7 @@ export function CustomizableDashboard({
   };
 
   const pinnedIds = mergedWorkspace.layouts.find((layout) => layout.id === mergedWorkspace.activeLayoutId)?.pinnedWidgetIds ?? [];
+  const viewRowByWidget = isEditing ? null : compactViewRows(draft.widgets);
   const togglePin = (id: string) => {
     setWorkspaceDraft({ ...mergedWorkspace, layouts: mergedWorkspace.layouts.map((layout) =>
       layout.id === mergedWorkspace.activeLayoutId
@@ -744,7 +766,7 @@ export function CustomizableDashboard({
         className={`${styles.widget} min-w-0`}
         style={{
           "--grid-x": widget.layout.x + 1,
-          "--grid-y": widget.layout.y + 1,
+          "--grid-y": ((viewRowByWidget?.get(widget.instanceId) ?? widget.layout.y) + 1),
           "--grid-w": widget.layout.w,
           "--grid-h": widget.layout.h,
         } as CSSProperties}
@@ -796,7 +818,7 @@ export function CustomizableDashboard({
               </Dropdown>
             </div>
           )}
-          <div className={`${styles.widgetBody} ${isEditing ? styles.widgetContentEditing : ""}`} tabIndex={0} role="region" aria-label={`${widgetTitle(widget)} content`}>
+          <div className={`${styles.widgetBody} ${isEditing ? `${styles.widgetBodyEditing} ${styles.widgetContentEditing}` : ""}`} tabIndex={0} role="region" aria-label={`${widgetTitle(widget)} content`}>
             {pendingRevision ? <p role="status" className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Layout saved. Refresh the dashboard if data does not appear.</p>
               : isEditing && !configuration.widgets.some((saved) => saved.instanceId === widget.instanceId && widgetDataSettings(saved.settings) === widgetDataSettings(widget.settings))
                 ? <p className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Save changes to load this widget.</p>
