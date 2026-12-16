@@ -7,14 +7,14 @@
   html,
   body {
     width: 2in !important;
-    height: 2in !important;
+    height: auto !important;
     min-width: 2in !important;
     min-height: 2in !important;
     max-width: 2in !important;
-    max-height: 2in !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
 
   body * {
@@ -27,16 +27,17 @@
   }
 
   .pallet-label-print-root {
-    position: absolute !important;
-    inset: 0 auto auto 0 !important;
+    position: static !important;
+    inset: auto !important;
     box-sizing: border-box !important;
     width: 2in !important;
-    height: 2in !important;
+    height: auto !important;
     min-height: 2in !important;
+    max-height: none !important;
     max-width: 2in !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     background: #fff !important;
     font-size: 6pt !important;
     line-height: 1.1 !important;
@@ -62,6 +63,13 @@
     border: 0 !important;
     border-radius: 0 !important;
     text-align: center !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .pallet-label-print-card:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
 
   .pallet-label-print-brand {

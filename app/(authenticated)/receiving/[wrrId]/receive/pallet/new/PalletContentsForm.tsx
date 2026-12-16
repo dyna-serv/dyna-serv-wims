@@ -109,7 +109,7 @@ export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated
       </div>
 
       {error && <p role="alert" className="mt-5 rounded-lg border border-rose-300 bg-rose-50 p-3 font-body text-body-sm text-rose-900">{error}</p>}
-      <footer className="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="font-mono text-body-sm text-slate-600">{selectedCartons} cartons · {selectedCbm.toFixed(2)} CBM · {selectedUnits} units</p><button type="submit" disabled={!selected.length} className="min-h-11 rounded-lg bg-brand-navy px-5 font-label text-body-sm font-bold text-white shadow-sm hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save pallet contents</button></footer>
+      <footer className="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="font-mono text-body-sm text-slate-600">{selectedCartons} cartons · {selectedCbm.toFixed(2)} CBM · {selectedUnits} units</p><div className="flex flex-col gap-2 sm:flex-row"><button type="submit" name="nextAction" value="build_another" disabled={!selected.length} className="min-h-11 rounded-lg border border-brand-navy px-5 font-label text-body-sm font-bold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save &amp; build another pallet</button><button type="submit" disabled={!selected.length} className="min-h-11 rounded-lg bg-brand-navy px-5 font-label text-body-sm font-bold text-white shadow-sm hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save pallet contents</button></div></footer>
     </form>
   );
 }

@@ -56,6 +56,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600 print:hidden">Pallet QR · Step 3 of 4</p>
       <h1 className="mt-1 text-2xl font-bold print:hidden">Print and apply the label</h1>
       <p className="mt-4 text-sm font-semibold text-slate-600 print:hidden">Pallet labels · {labelDrafts.length}</p>
+      <p className="mt-1 text-sm text-slate-700 print:hidden">One QR label is shown for each pallet. Print them together or reprint the batch as needed.</p>
       <section className="mt-2 grid gap-3 sm:grid-cols-2 print:block">
         {labelDrafts.map((labelDraft) => {
           const labelRows = allRows.filter((row) => row.draftId === labelDraft.id);
@@ -72,10 +73,9 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
       </section>
       <div className="mx-auto mt-5 max-w-sm space-y-3 print:hidden">
         <p className="text-sm text-slate-700">{draft.status === "committed" ? "These pallet labels were placed. Reprinting keeps each identity." : "These pallet IDs and contents are saved. Print each label before placement."}</p>
-        <PrintPalletLabelButton />
+        <PrintPalletLabelButton labelCount={labelDrafts.length} />
         {draft.status === "staged" && <>
-          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&location=${encodeURIComponent(query.location ?? "")}`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Scan pallet QR and confirm placement</Link>
-          {(await requirePermission(resolver,"pallets.split")).kind === "authorized" && <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/split`} className="flex min-h-14 items-center justify-center rounded-lg border border-slate-400 px-4 text-base font-bold text-slate-900">Split into two Pallet IDs</Link>}
+          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&location=${encodeURIComponent(query.location ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Scan pallet QR and confirm placement</Link>
           <form action={releaseDraft}>
             <button type="submit" className="flex min-h-11 w-full items-center justify-center rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-800 hover:bg-rose-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500">Release draft and recount</button>
           </form>

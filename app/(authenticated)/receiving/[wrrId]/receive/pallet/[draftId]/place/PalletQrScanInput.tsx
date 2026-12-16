@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ReceivingCameraScanner } from "../../../_components/ReceivingCameraScanner";
 
-export function PalletQrScanInput({ palletId, initialValue = "" }: { palletId: string; initialValue?: string }) {
+export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1 }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number }) {
   const [value, setValue] = useState(initialValue);
   const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue));
   const verified = value.trim() === palletId;
@@ -16,7 +16,7 @@ export function PalletQrScanInput({ palletId, initialValue = "" }: { palletId: s
   return (
     <section aria-labelledby="pallet-qr-heading" className="space-y-2 rounded-xl border border-slate-300 bg-white p-4">
       <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block text-base font-semibold">
-        1. Scan this pallet QR
+        1. Scan this pallet QR{batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : ""}
       </label>
       <p id="pallet-qr-help" className="text-base text-slate-700">
         Scan the label printed in the previous step with a handheld scanner, use the camera, or enter its Pallet ID.
