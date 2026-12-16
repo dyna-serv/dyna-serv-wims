@@ -29,7 +29,7 @@ import { resolveReceivingDiscrepancy } from "@/lib/actions/receiving-discrepanci
 import { startReceiving, getCiplSignedUrl, cancelWrr } from "@/lib/actions/receiving";
 import { FlaskConical, ChevronRight } from "@/components/ui/icons";
 import { CiplDocumentLink, type SignedUrlResult } from "./_components/CiplDocumentLink";
-import { WrrDetailTabs } from "./_components/WrrDetailTabs";
+import { JumpToShipmentDetailsButton, WrrDetailTabs } from "./_components/WrrDetailTabs";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { boxesToPieces } from "@/lib/inventory/quantities";
@@ -181,6 +181,10 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
         title={wrr.wrrNumber}
         badges={<span className={`inline-flex items-center rounded-full px-3 py-1 font-body text-sm uppercase ${STATUS_CLASSES[wrr.status] ?? "bg-status-neutral/10 text-status-neutral"}`}>{STATUS_LABELS[wrr.status] ?? wrr.status.toUpperCase()}</span>}
       />
+
+      <div className="mt-3">
+        <JumpToShipmentDetailsButton />
+      </div>
 
       {/* WRR summary card — Level 1 office elevation */}
       <DetailCard className="mt-6">
@@ -399,7 +403,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
         shipmentDetailsContent={
           <div className="overflow-hidden rounded-xl bg-surface-white shadow-elevation-1">
             <div className="px-6 py-4">
-              <h2 className="font-heading font-semibold text-data-display text-on-surface">
+              <h2 id="incoming-shipment-details-heading" tabIndex={-1} className="scroll-mt-24 font-heading font-semibold text-data-display text-on-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy">
                 Incoming Shipment Details ({wrr.items.length})
               </h2>
             </div>

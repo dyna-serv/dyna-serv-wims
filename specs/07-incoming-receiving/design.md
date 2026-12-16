@@ -53,6 +53,33 @@ Receipt confirmation creates one or more `lots` plus one `lot_location_balances`
 
 ## 3. Route and shell integration
 
+### WRR detail navigation and line search amendment (2026-12-16)
+
+The WRR detail page exposes a clear “Incoming Shipment Details” jump control
+when the detail section is below the current viewport. Activating it selects
+the shipment-details tab if putaway routing is open, then scrolls the section
+heading into view and moves focus to the heading so keyboard and
+assistive-technology users receive the same navigation result. The heading is
+the target and retains a visible focus indicator. Smooth scrolling respects
+the user's reduced-motion preference.
+
+The incoming shipment table provides an inline, labeled search field with
+contextual suggestions drawn only from that WRR's already-authorized line
+data. Searchable identity includes the item code, customer/supplier item codes,
+lot/group identifiers, and relevant line text. Selecting a suggestion scrolls
+the matching line into view and briefly highlights it; it does not change the
+line or WRR. Typing narrows the suggestions; clearing the query restores the
+full suggestion set. Keyboard selection, clear, and empty-result behavior
+follow the shared autosuggest control contract. Scanner verification inputs
+remain exact-match and unchanged.
+
+Apple HIG review (2026-12-16): Search Fields and Searching informed immediate
+search, clearable input, scoped suggestions, and relevance; Accessibility and
+Focus and Selection informed labeled keyboard access, predictable focus, and
+a visible temporary match highlight. These principles are translated to the
+existing accessible web components and WIMS brand; no Apple-platform
+conformance is claimed.
+
 Provisional App Router surfaces:
 
 ```text

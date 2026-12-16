@@ -268,6 +268,24 @@ See [Organization-Owned Pre-Alerts and Mixed-Pallet Receiving](amendment-mixed-p
 
 **Sign-offs:** Product Owner — User, 2026-12-13 (“we approve”); second approval — collectively conveyed by User, 2026-12-13.
 
+## Approved 2026-12-16 amendment — WRR detail search and section jump
+
+Product Owner requested an authorized, contextual autosuggest search in
+Incoming Shipment Details, with selection scrolling to and highlighting the
+matching line, plus a jump control that returns to the details section. This
+additive detail-page interaction is specified in design.md §3. It does not
+change receiving, scanner verification, authorization, or line data.
+
+- [x] Add searchable line suggestions and selected-line scroll/highlight to
+  the WRR Incoming Shipment Details table.
+- [x] Add accessible jump-to-details navigation on the WRR detail page.
+- [x] Review implementation against the approved UI plan and the recorded
+  Apple HIG topics. Testing was not run in this pass.
+
+**Sign-offs:** Product Owner — User, explicit request in conversation,
+2026-12-16; second approval — System standing auto-sign-off convention,
+2026-12-16.
+
 ## Reconciled tasks — receiving line loop (2026-12-10)
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
