@@ -108,10 +108,9 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
         : WIDGET_REGISTRY[widget.widgetKey].minSize.h,
       maxH: WIDGET_REGISTRY[widget.widgetKey].maxSize.h,
     })),
-    // Keep a two-column tablet grid. Only desktop geometry is persisted, so
-    // pointer drag/resize stays disabled until the contract supports saving
-    // breakpoint-specific layouts.
-    md: tabletLayout(widgets),
+    // Match view mode with a single full-width tablet stack. Only desktop
+    // geometry is persisted, so the tablet layout never rewrites saved spans.
+    md: stackLayout(widgets, COLUMNS.md, false),
     sm: stackLayout(widgets, COLUMNS.sm, false),
   }), [widgets]);
 
@@ -128,8 +127,8 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
           layouts={layouts}
           breakpoints={BREAKPOINTS}
           cols={COLUMNS}
-          rowHeight={56}
-          margin={compact ? [12, 12] : [20, 20]}
+          rowHeight={48}
+          margin={compact ? [12, 12] : [16, 16]}
           containerPadding={[0, 0]}
           dragConfig={{ enabled: true, handle: ".dashboard-widget-drag-handle", cancel: "input,textarea,select,[data-grid-cancel]", enableUserSelectHack: false }}
           resizeConfig={{ enabled: true, handles: ["se"], enableUserSelectHack: false }}
@@ -140,7 +139,7 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
           {children}
         </Responsive>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-5" aria-hidden="true">
+        <div className="grid min-w-0 grid-cols-1 gap-4" aria-hidden="true">
           {widgets.map((widget) => <div key={widget.instanceId} className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" />)}
         </div>
       )}

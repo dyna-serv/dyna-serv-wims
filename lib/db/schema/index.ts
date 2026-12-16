@@ -37,3 +37,4 @@ export * from "./pallets";
 export * from "./dashboard";
 export * from "./receiving_loop";
 export * from "./mixed_pallet_receiving";
+export * from "./personal-reminders";

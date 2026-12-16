@@ -6,8 +6,9 @@
 .widgetGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Natural row sizing keeps the narrow single-column view content-led. */
   grid-auto-rows: max-content;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 :global(html[data-density="compact"]) .widgetGrid {
@@ -91,7 +92,7 @@
   .widgetGrid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     /* Match the editor's row geometry so adjacent saved spans align. */
-    grid-auto-rows: 56px;
+    grid-auto-rows: 48px;
   }
 
   .widget {

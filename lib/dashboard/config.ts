@@ -70,6 +70,8 @@ const WIDGET_SETTINGS_SCHEMAS = {
   "inventory-aging": z.object({}).strict(),
   "inspection-queue": z.object({}).strict(),
   "stock-count-progress": z.object({}).strict(),
+  "activity-calendar": formatSettingsSchema,
+  "personal-reminders": z.object({}).strict(),
 } as const;
 
 export const WIDGET_REGISTRY = {
@@ -269,6 +271,18 @@ export const WIDGET_REGISTRY = {
     requiredCapabilities: ["cycle_count.view"] as const,
     defaultLayout: { x: 0, y: 0, w: 6, h: 5 }, minSize: { w: 3, h: 3 }, maxSize: { w: 12, h: 12 },
     settingsSchema: WIDGET_SETTINGS_SCHEMAS["stock-count-progress"],
+  },
+  "activity-calendar": {
+    key: "activity-calendar", label: "Activity Calendar", formats: ["calendar"] as const,
+    requiredCapabilities: ["reporting.read"] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 6 }, minSize: { w: 6, h: 5 }, maxSize: { w: 12, h: 9 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["activity-calendar"],
+  },
+  "personal-reminders": {
+    key: "personal-reminders", label: "My Reminders", formats: ["list"] as const,
+    requiredCapabilities: [] as const,
+    defaultLayout: { x: 0, y: 0, w: 6, h: 6 }, minSize: { w: 4, h: 4 }, maxSize: { w: 12, h: 12 },
+    settingsSchema: WIDGET_SETTINGS_SCHEMAS["personal-reminders"],
   },
 } as const;
 

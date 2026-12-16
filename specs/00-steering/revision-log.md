@@ -3342,3 +3342,19 @@ Hosted deployment is outside this work.
 - Applied the local Impeccable refinement guidance and UI/UX Pro Max
   consistency and touch-target principles. No workflow, labels, permissions,
   or business behavior changed.
+
+## 2026-12-16 — Dashboard activity calendar and personal reminders
+
+- Implemented the approved Spec 27 amendment and dependent Specs 01/02/03
+  contracts: a lazily loaded historical Activity Calendar with Manila-day and
+  movement-category counts, plus owner-only online Personal Reminders.
+- Applied migration `0130_personal_reminders` to the active production
+  `dyna-serv-wims` Supabase project at the user's explicit direction. Confirmed
+  migration history, eight table columns, forced RLS, and four authenticated
+  owner-scoped policies. The independent disposable-Postgres behavior tests
+  remain outstanding because Docker is unavailable and no `TEST_DATABASE_URL`
+  was configured; the user explicitly directed proceeding to production.
+- Focused tests and dashboard-grid Playwright passed; scoped lint passed.
+  Typecheck remains blocked by the existing `PreferencesTab.test.tsx`
+  `ByRoleOptions.exact` error. The production build compiled but did not finish
+  type validation.

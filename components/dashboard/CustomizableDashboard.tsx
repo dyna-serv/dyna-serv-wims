@@ -63,6 +63,14 @@ const DashboardGridEditor = dynamic(
   () => import("./DashboardGridEditor").then((module) => module.DashboardGridEditor),
   { ssr: false, loading: () => <div className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" aria-label="Loading dashboard editor" /> },
 );
+const ActivityCalendarWidget = dynamic(
+  () => import("./ActivityCalendarWidget").then((module) => module.ActivityCalendarWidget),
+  { ssr: false, loading: () => <div className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" role="status">Loading Activity Calendar</div> },
+);
+const PersonalRemindersWidget = dynamic(
+  () => import("./PersonalRemindersWidget").then((module) => module.PersonalRemindersWidget),
+  { ssr: false, loading: () => <div className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" role="status">Loading your reminders</div> },
+);
 
 export type DashboardWidgetData = {
   flowData?: Record<string, MonthlyFlowDatum[]>;
@@ -361,6 +369,12 @@ function WidgetContent({
     case "inspection-queue":
     case "stock-count-progress":
       return <ProductivityWidget widgetKey={widget.widgetKey} title={widgetTitle(widget)} data={productivityData?.[widget.instanceId]} period={String(widget.settings.period ?? "today")} />;
+    case "activity-calendar":
+      return hasReportingAccess
+        ? <ActivityCalendarWidget title={widgetTitle(widget)} />
+        : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Activity Calendar", false)} />;
+    case "personal-reminders":
+      return <PersonalRemindersWidget title={widgetTitle(widget)} />;
     case "stock-health":
       return hasReportingAccess && kpis ? format === "table" ? <table className="w-full border-collapse rounded-xl border border-border bg-surface-white text-left font-body text-[14px] leading-5"><caption className="px-4 py-3 text-left font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</caption><tbody>{[["Low stock", kpis.stockHealth.lowStockCount], ["Held lots", kpis.stockHealth.heldLotsCount], ["Inspection pass rate", `${kpis.stockHealth.qcPassRatePct}%`]].map(([label, value]) => <tr key={label} className="border-t border-border"><th scope="row" className="px-4 py-3 font-semibold text-on-surface">{label}</th><td className="px-4 py-3 text-right tabular-nums text-on-surface">{value}</td></tr>)}</tbody></table> : <KpiGrid data={kpis} title={widgetTitle(widget) === "Inventory Health & Operations" ? undefined : widgetTitle(widget)} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Stock health data", hasReportingAccess)} />;
     case "receiving-volume":
@@ -832,7 +846,7 @@ export function CustomizableDashboard({
 
   const settingsWidget = draft.widgets.find((widget) => widget.instanceId === settingsWidgetId) ?? null;
 
-  return <div className={`${styles.dashboard} space-y-5 font-body text-[14px] leading-5`}>
+  return <div className={`${styles.dashboard} space-y-4 font-body text-[14px] leading-5`}>
     {workspace && canCustomize && <DashboardWorkspaceControls
       workspace={mergedWorkspace}
       editing={isEditing}
