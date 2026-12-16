@@ -3253,3 +3253,19 @@ Hosted deployment is outside this work.
 - Completed the shared search/select controls and call-site sweep. Documents
   now has one shared search/filter toolbar; the two remaining native selects
   are the dedicated date picker's month/year controls.
+
+## 2026-12-16 — Dashboard layout and chart review
+
+- Reviewed the approved Spec 27 dashboard and daily-productivity contracts,
+  the steering UI design plan, and the message-writing guide before this
+  visual refinement. No new widget data sources, permissions, or workflows
+  are introduced.
+- Reviewed Apple's current Human Interface Guidelines topics Layout, Charts,
+  Charting Data, and Typography. Applied their guidance to align related
+  content, remove accidental grid gaps, adapt card composition to available
+  space, use chart marks only for meaningful trends/comparisons, and retain
+  concise chart context and accessible data summaries. These principles are
+  translated to the existing accessible web patterns; no Apple-platform
+  conformance is claimed.
+- Applied the local Impeccable layout and craft-floor guidance and UI/UX Pro
+  Max checks for empty-state clarity, responsive behavior, chart accessibility,

@@ -21,11 +21,11 @@ export function LocationOccupancyChart({ initialData = [], format = "donut", tit
   // nearly empty warehouse never appears full.
   const slices = totalCapacity > 0 ? [
     { name: "Allocated", volume: totalUsed, color: "var(--color-brand-navy)" },
-    { name: "Available", volume: Math.max(0, totalCapacity - totalUsed), color: "#dce4ef" },
+    { name: "Available", volume: Math.max(0, totalCapacity - totalUsed), color: "var(--color-surface-light-grey)" },
   ].filter((slice) => slice.volume > 0) : [];
   const number = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-  return <section className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-surface-white p-4 shadow-elevation-1">
+  return <section className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
       <div className="min-w-0">
         <h2 className="text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
@@ -35,9 +35,9 @@ export function LocationOccupancyChart({ initialData = [], format = "donut", tit
         {number(totalUsed)} / {number(totalCapacity)} m³
       </span>
     </div>
-    {!initialData.length ? <p role="status" className="mt-4 flex min-h-40 items-center justify-center rounded-xl bg-surface-light-grey px-4 text-center text-[14px] text-text-grey">No live location capacity data is available.</p> :
-      format === "bar" ? <div className="mt-3 min-w-0">
-        {positive.length ? <ResponsiveContainer width="100%" height={224}>
+    {!initialData.length ? <p role="status" className="mt-4 flex min-h-36 flex-1 items-center justify-center rounded-lg bg-surface-light-grey px-4 text-center text-[14px] leading-5 text-text-grey">No live location capacity data is available.</p> :
+      format === "bar" ? <div className="mt-3 h-[clamp(9rem,24vh,14rem)] min-h-36 min-w-0 flex-1">
+        {positive.length ? <ResponsiveContainer width="100%" height="100%">
           <BarChart data={top} layout="vertical" margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid horizontal={false} stroke="var(--color-border)" />
             <XAxis type="number" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
@@ -46,24 +46,24 @@ export function LocationOccupancyChart({ initialData = [], format = "donut", tit
             <Bar isAnimationActive={false} dataKey="cbmUsed" fill="var(--color-primary)" radius={[0, 4, 4, 0]} maxBarSize={22} />
           </BarChart>
         </ResponsiveContainer> : <p className="py-8 text-center text-[14px] text-text-grey">No allocated volume in these zones.</p>}
-      </div> : <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="relative h-40 w-40 shrink-0">
+      </div> : <div className="mt-3 flex min-w-0 flex-1 flex-wrap items-center gap-4">
+        <div className="relative h-32 w-32 shrink-0">
           {slices.length ? <ResponsiveContainer width="100%" height="100%">
             <PieChart>
-              <Pie isAnimationActive={false} data={slices} dataKey="volume" nameKey="name" cx="50%" cy="50%" innerRadius={49} outerRadius={70}>
+              <Pie isAnimationActive={false} data={slices} dataKey="volume" nameKey="name" cx="50%" cy="50%" innerRadius={39} outerRadius={56}>
                 {slices.map((slice) => <Cell key={slice.name} fill={slice.color} />)}
               </Pie>
               <Tooltip formatter={(value, name) => [`${number(Number(value))} m³`, String(name)]} />
             </PieChart>
           </ResponsiveContainer> : <div className="absolute inset-4 rounded-full border-[18px] border-surface-light-grey" />}
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-[22px] font-semibold leading-7 tabular-nums text-brand-navy">{percentageLabel}</span>
+            <span className="text-[20px] font-semibold leading-6 tabular-nums text-brand-navy">{percentageLabel}</span>
             <span className="text-[12px] font-medium text-text-grey">Utilized</span>
           </div>
         </div>
         <div className="min-w-0 flex-1 basis-36">
-          <p className="mb-2 text-[12px] font-semibold text-text-grey">Largest zone allocations</p>
-          {top.length ? <ul aria-label="Largest zone allocations" className="space-y-2 text-[12px] leading-4 text-text-grey">
+          <p className="mb-2 text-[12px] font-semibold leading-4 text-text-grey">Largest zone allocations</p>
+          {top.length ? <ul aria-label="Largest zone allocations" className="space-y-1.5 text-[12px] leading-4 text-text-grey">
             {top.map((zone) => <li key={zone.name}>
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 break-words">{zone.name}</span>

@@ -15,14 +15,14 @@ export function WeeklyTrendChart({ data, format = "line" }: { data: WeeklyTrendD
     <YAxis yAxisId="cbm" orientation="right" axisLine={false} tickLine={false} tick={tick} width={48} />
     <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 14 }} />
   </>;
-  if (!data.length) return <p role="status" className="mt-4 rounded-lg bg-surface-light-grey p-4 text-[14px] text-text-grey">No weekly movement data is available for this view.</p>;
+  if (!data.length) return <p role="status" className="mt-4 flex min-h-36 flex-1 items-center justify-center rounded-lg bg-surface-light-grey px-4 py-3 text-center text-[14px] leading-5 text-text-grey">No weekly movement data is available for this view.</p>;
 
   return <div className="mt-3 min-w-0">
     <ul aria-label="Chart series" className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-text-grey">
       <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand-navy" />Outgoing quantity</li>
       <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-primary" />CBM</li>
     </ul>
-    <div className="h-56 min-w-0">
+    <div className="h-[clamp(9rem,24vh,14rem)] min-h-36 min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         {format === "bar" || data.length === 1 ? <BarChart data={data} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
           {axes}
