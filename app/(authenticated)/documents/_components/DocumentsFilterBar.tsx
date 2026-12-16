@@ -78,11 +78,14 @@ export function DocumentsFilterBar({
   // When records are present, DataTable owns the quick-search reset action.
   // Keep a reset here for the empty-result toolbar where DataTable is not rendered.
   const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
+  const desktopGrid = showOrganizationFilter
+    ? "xl:grid-cols-[minmax(260px,1fr)_minmax(320px,1.25fr)_minmax(230px,.9fr)_minmax(230px,.9fr)_auto]"
+    : "xl:grid-cols-[minmax(320px,1.3fr)_minmax(230px,.9fr)_minmax(230px,.9fr)_auto]";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={`grid w-full min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2 ${desktopGrid}`}>
       {showSearch && (
-        <div className="min-w-[180px] flex-1">
+        <div className="min-w-0 sm:col-span-2 xl:col-span-1">
           <FilterSearchInput
             aria-label="Search documents, references, lots, or organizations"
             placeholder="Search documents, references, lots, or organizations"
@@ -101,7 +104,7 @@ export function DocumentsFilterBar({
           a meaningful organization relationship and the user is not
           already restricted to one organization by RBAC. */}
       {showOrganizationFilter && (
-        <div className="min-w-[180px] flex-1 sm:flex-none">
+        <div className="min-w-0">
           <FilterSelect
             label="Organization"
             value={currentParty}
@@ -110,7 +113,7 @@ export function DocumentsFilterBar({
               { value: "", label: "All Organizations" },
               ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
             ]}
-            className="w-full sm:min-w-[220px]"
+            className="w-full sm:min-w-0"
           />
         </div>
       )}
@@ -120,20 +123,20 @@ export function DocumentsFilterBar({
         value={currentFrom}
         onChange={(e) => updateParam("from", e.target.value)}
         aria-label="Filter from date"
-        className="w-full sm:w-auto"
+        className="w-full sm:w-full sm:min-w-0"
       />
       <FilterDateInput
         label="To"
         value={currentTo}
         onChange={(e) => updateParam("to", e.target.value)}
         aria-label="Filter to date"
-        className="w-full sm:w-auto"
+        className="w-full sm:w-full sm:min-w-0"
       />
       {hasActiveFilters && (
         <button
           type="button"
           onClick={clearAllFilters}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-body text-sm font-semibold text-text-secondary hover:border-primary hover:text-text-primary transition-colors cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-body text-sm font-semibold text-text-secondary hover:border-primary hover:text-text-primary transition-colors cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:col-span-2 xl:col-span-1"
           title="Reset all filters"
         >
           <X size={14} />

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { MasterInventoryTable, type MasterInventoryRow } from "../MasterInventoryTable";
@@ -7,6 +7,15 @@ import { TransactionLedgerTable, type TransactionLedgerRow } from "../Transactio
 import { OrganizationsEnrollmentTable } from "../OrganizationsEnrollmentTable";
 import type { PartyListRow } from "@/lib/db/queries/parties";
 import { customFilterFns, DataTable } from "../DataTable";
+
+vi.mock("next/navigation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/navigation")>();
+  return {
+    ...actual,
+    usePathname: () => "/enrollment",
+    useRouter: () => ({ replace: vi.fn() }),
+  };
+});
 
 const mockInventoryData: MasterInventoryRow[] = [
   {

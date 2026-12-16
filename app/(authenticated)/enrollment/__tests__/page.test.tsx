@@ -74,6 +74,15 @@ describe("EnrollmentPage (app/(authenticated)/enrollment/page.tsx)", () => {
     expect(source).toContain("Locations");
   });
 
+  it("keeps search in the table header instead of rendering a second page-level search form", () => {
+    const source = pageSource();
+    expect(source).not.toContain('<form action="/enrollment"');
+    expect(source).not.toContain('id="enrollment-search"');
+    expect(source).toContain("OrganizationsEnrollmentTable data={rows} canManage={canManage} search={search}");
+    expect(source).toContain("ItemsEnrollmentTable data={rows} canManage={canManage} search={search}");
+    expect(source).toContain("LocationsEnrollmentTable data={rows} canManage={canManage} search={search}");
+  });
+
   // ── Real backend, not mock data ───────────────────────────────────────────
   it("wires real query functions for all three tabs, not mock data", () => {
     const source = pageSource();

@@ -128,6 +128,10 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
     const selectedKey = selectedOption?.key ?? null;
     const nativeInputRef = useRef<HTMLInputElement | null>(null);
     const [queryState, setQueryState] = useState<{ forValue: string; text: string | null } | null>(null);
+    const canClear = Boolean(
+      selectedValue ||
+      (queryState?.forValue === selectedValue && queryState.text),
+    );
     const inputValue = queryState?.forValue === selectedValue && queryState.text !== null
       ? queryState.text
       : selectedOption?.label ?? "";
@@ -223,7 +227,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
               }}
               className={fieldClass}
             />
-            {(selectedValue || inputValue) && !disabled ? (
+            {canClear && !disabled ? (
               <button
                 type="button"
                 aria-label="Clear selection"
