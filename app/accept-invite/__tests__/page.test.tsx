@@ -83,7 +83,7 @@ describe("invitation onboarding", () => {
   it("keeps setup disabled when the link has no authenticated session", async () => {
     getUser.mockResolvedValue({ data: { user: null }, error: null });
     render(<AcceptInvitePage />);
-    expect(await screen.findByText(/Open the invitation link from your email to set up your account/)).toBeInTheDocument();
+    expect(await screen.findByText(/The invitation link could not be opened/)).toBeInTheDocument();
     expect(screen.getByTestId("accept-invite-submit")).toBeDisabled();
   });
 

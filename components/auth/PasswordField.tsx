@@ -37,7 +37,7 @@ export function PasswordField({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className={`font-label font-semibold text-text-primary ${size === "large" ? "text-[clamp(18px,1.7vh,24px)]" : "text-sm"}`}>
+      <label htmlFor={id} className={`font-label font-semibold text-text-primary ${size === "large" ? "text-sm" : "text-sm"}`}>
         {label}{required ? <span aria-hidden="true"> *</span> : null}
       </label>
       <div className="relative">
@@ -54,7 +54,7 @@ export function PasswordField({
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={[describedBy, error ? `${id}-error` : undefined].filter(Boolean).join(" ") || undefined}
-          className={`${size === "large" ? "h-[clamp(64px,6.4vh,96px)] rounded-xl text-[clamp(18px,1.8vh,24px)]" : "h-12 rounded-lg text-base"} w-full border border-border bg-surface-white px-3.5 pr-14 font-body text-on-surface outline-hidden transition focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60`}
+          className="h-12 w-full rounded-lg border border-border bg-surface-white px-3 pr-14 font-body text-base text-on-surface outline-hidden transition focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <button
           type="button"
@@ -62,7 +62,7 @@ export function PasswordField({
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
           disabled={disabled}
-          className={`absolute inset-y-0 right-0 inline-flex min-h-11 min-w-11 items-center justify-center text-text-secondary transition hover:text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary disabled:opacity-50 ${size === "large" ? "rounded-r-xl" : "rounded-r-lg"}`}
+          className="absolute inset-y-0 right-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-r-lg text-text-secondary transition hover:text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary disabled:opacity-50"
         >
           {visible ? <EyeOffIcon /> : <EyeIcon />}
         </button>
