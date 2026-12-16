@@ -1922,14 +1922,7 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
  * Keep fixed chrome aligned to the scaled content while its surfaces still
  * span the viewport. Unlayered rules intentionally override layout utilities. */
 @media (min-width: 1024px) {
-  /* CSS zoom keeps the previous 75% view, while width compensation preserves
-   * full-width desktop layouts. Clip only document-level overflow; tables keep
-   * their own horizontal scroll regions inside the page. */
-  html:has(main[data-ui="shell-main"][data-surface="office"]),
-  html:has(main[data-ui="shell-main"][data-surface="party"]) {
-    overflow-x: clip;
-  }
-
+  /* The fixed header spans the viewport after its 75% scale. */
   header[data-ui="shell-header"][data-surface="office"],
   header[data-ui="shell-header"][data-surface="party"] {
     zoom: 0.75;
@@ -1973,7 +1966,7 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
   main[data-ui="shell-main"][data-surface="office"] > div,
   main[data-ui="shell-main"][data-surface="party"] > div {
     zoom: 0.75;
-    width: 133.333333%;
+    width: calc(100% / 0.75);
     max-width: none;
   }
 
