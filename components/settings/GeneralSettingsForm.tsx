@@ -660,13 +660,14 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
           title="Live preview"
           hint={`${draft.printTemplate.previewOrientation === "portrait" ? "8.5 × 11 in portrait" : "11 × 8.5 in landscape"} — sample data.`}
         >
-          <div className="flex justify-center overflow-x-auto rounded-lg border border-border bg-background p-4 sm:p-6">
+          <div role="region" aria-label="Document preview" tabIndex={0} className="flex justify-center overflow-x-auto rounded-lg border border-border bg-background p-4 sm:p-6 focus-visible:outline-2 focus-visible:outline-primary">
             <div
               data-pdf-template-preview
-              className={`rounded-md border border-border bg-surface p-6 shadow-elevation-1 transition-all duration-300 ${
+              data-document-root
+              className={`w-full min-w-0 rounded-md border border-border bg-surface p-4 shadow-elevation-1 sm:p-6 ${
                 draft.printTemplate.previewOrientation === "portrait"
-                  ? "w-full max-w-xl min-h-[500px]"
-                  : "w-full max-w-3xl min-h-[380px]"
+                  ? "aspect-[8.5/11] max-w-[36rem]"
+                  : "aspect-[11/8.5] max-w-3xl"
               }`}
             >
               <MasterDocumentHeader
@@ -711,7 +712,14 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
                 </div>
 
                 <div className="overflow-hidden border border-border">
-                  <table data-document-table className="w-full text-left text-[9px]">
+                  <table data-document-table className="w-full table-fixed text-left text-[9px]">
+                    <colgroup>
+                      <col className="w-[15%]" />
+                      <col className="w-[33%]" />
+                      <col className="w-[20%]" />
+                      <col className="w-[18%]" />
+                      <col className="w-[14%]" />
+                    </colgroup>
                     <thead className="bg-background text-[8px] font-bold uppercase tracking-wider text-text-primary">
                       <tr>
                         <th className="p-2">Item code</th>

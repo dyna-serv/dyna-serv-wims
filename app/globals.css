@@ -392,8 +392,54 @@
 /* The Settings document-template preview mirrors the generated PDF contract. */
 [data-pdf-template-preview],
 [data-pdf-template-preview] * {
-  font-size: 11pt !important;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+}
+[data-pdf-template-preview] {
+  font-size: 11pt !important;
+  container-type: inline-size;
+}
+[data-pdf-template-preview] [data-document-title-banner] {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+[data-pdf-template-preview] [data-document-title-banner][data-title-alignment="center"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-pdf-template-preview] [data-document-title-banner] > :first-child,
+[data-pdf-template-preview] [data-document-title-banner] > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-pdf-template-preview] [data-document-title-banner] > :last-child {
+  text-align: right;
+}
+[data-pdf-template-preview] [data-document-title-banner][data-title-alignment="center"] > :last-child {
+  text-align: center;
+}
+[data-pdf-template-preview] [data-document-table] th,
+[data-pdf-template-preview] [data-document-table] td {
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+[data-pdf-template-preview] [data-document-table] th:nth-child(4),
+[data-pdf-template-preview] [data-document-table] th:nth-child(5),
+[data-pdf-template-preview] [data-document-table] td:nth-child(4),
+[data-pdf-template-preview] [data-document-table] td:nth-child(5) {
+  white-space: nowrap;
+}
+[data-pdf-template-preview] .master-print-footer > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+[data-pdf-template-preview] .master-print-footer > div > div > p {
+  min-height: 2.6em;
+}
+@container (max-width: 400px) {
+  [data-pdf-template-preview] .master-print-footer > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /*
@@ -1336,6 +1382,11 @@ html[data-theme="dark"] svg[data-brand-logo] {
   filter: none !important;
   opacity: 1 !important;
   mix-blend-mode: normal !important;
+}
+
+/* Keep the original blue and red brand mark legible on dark shell surfaces. */
+html[data-theme="dark"] .brand-logo-badge {
+  background-color: #fff !important;
 }
 
 /* BoardUI slice 4 — table + pagination (2026-12-11).

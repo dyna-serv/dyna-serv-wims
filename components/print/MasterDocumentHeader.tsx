@@ -252,6 +252,8 @@ export function MasterDocumentHeader({
 
       {/* Document Title Banner */}
       <div
+        data-document-title-banner
+        data-title-alignment={titleAlignment}
         className={`mt-3 flex items-center border-t border-slate-200 pt-2 ${
           titleAlignment === "center"
             ? "flex-col justify-center text-center gap-0.5"

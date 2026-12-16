@@ -354,7 +354,9 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               <ChevronLeft size={22} />
             </button>
           )}
-          <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="h-8 w-8 shrink-0 object-contain" />
+          <span className="brand-logo-badge flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+            <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="h-8 w-8 object-contain" />
+          </span>
           <span className={`min-w-0 flex-1 wrap-break-word font-body font-semibold leading-[1.1] tracking-normal text-text-primary ${tier === "floor" ? "text-[10px]" : "text-sm"}`}>
             {pathname !== "/" ? pageTitle : "Dyna-Serv WIMS"}
           </span>
@@ -413,7 +415,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               aria-label="Dyna-Serv WIMS home"
               className="flex shrink-0 items-center gap-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
+              <span className="brand-logo-badge flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
                 <Image src="/logo-hd.png" alt="" width={32} height={32} priority />
               </span>
               <span className="font-heading text-[22px] leading-7 font-bold tracking-tight text-text-primary">
@@ -426,7 +428,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               aria-label="Dyna-Serv WIMS home"
               className="flex h-full w-full items-center justify-center focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
+              <span className="brand-logo-badge flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
                 <Image src="/logo-hd.png" alt="" width={28} height={28} priority />
               </span>
             </Link>

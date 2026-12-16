@@ -98,6 +98,12 @@ describe("app/globals.css font roles (decision D1)", () => {
     expect(css).toContain("[data-pdf-template-preview]");
   });
 
+  it("keeps the document base size on the preview sheet without forcing it on every child", () => {
+    const previewRoot = css.match(/\[data-pdf-template-preview\]\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(previewRoot).toMatch(/font-size:\s*11pt/);
+    expect(css).not.toMatch(/\[data-pdf-template-preview\]\s*\*\s*\{[^}]*font-size\s*:/s);
+  });
+
   it("still declares the four font-role tokens in @theme", () => {
     for (const role of ["heading", "body", "label", "mono"]) {
       expect(css).toMatch(new RegExp(`--font-${role}:`));
