@@ -4,19 +4,25 @@ Date: 2026-12-11
 Branch: `phase-1-carton-identity-inspection-cases`
 Scope: every ingestion path that turns an uploaded file into canonical data.
 
+## 2026-12-16 disposition
+
+The Product Owner retired the separate Opening Stock importer; opening
+balances use the UBoT data migration. The Path B findings below are retained as
+historical audit evidence and no longer describe active application code.
+
 ## 1. Inventory of ingestion paths
 
 | # | Path | Entry point | Parser | Formats | Writes |
 |---|---|---|---|---|---|
 | A | UBoT VMI opening migration | `app/api/migration/ubot/route.ts` → `lib/actions/data-migration.ts` | `lib/migration/ubot-vmi-adapter.ts` (SheetJS) | `.xlsx` only | parties, items, locations, lots, balances, transactions, VMI contract terms, recurring fees, inventory_units |
-| B | Opening Stock import | `lib/actions/inventory-migration.ts` (server actions, called direct from `OpeningStockImportModal`) | ExcelJS | `.xlsx`, `.xls`, `.csv` | wrr_documents, wrr_items, lots, balances, transactions |
 | C | CIPL receiving import | `uploadAndParseCiplDocument` in `lib/actions/receiving.ts` | `lib/parsers/cipl-parser.ts` (SheetJS + pdf-parse) | `.xlsx`, `.xls`, `.csv`, `.pdf` | draft WRR lines only (no direct inventory write) |
 | D | DRA release import | `parseDraDocumentAction` in `app/(authenticated)/inventory/_actions.ts` | `lib/parsers/dra-parser.ts` (SheetJS + pdf-parse) | `.xlsx`, `.xls`, `.csv`, `.pdf` | draft pick-list rows only |
 | E | Bulk material enrollment | `importMaterialsAction` in `app/(authenticated)/master-data/items/_bulk-actions.ts` | `lib/enrollment/material-import.ts` (SheetJS) | `.xlsx`, `.xls`, `.csv` | items |
 
-Paths C, D and E are in good shape. Path A is structurally sound but has
-correctness gaps. **Path B is broken and insecure and should be treated as the
-headline finding.**
+Paths C, D and E were in good shape at the time of this audit. Path A was
+structurally sound but had correctness gaps. Path B was broken and insecure;
+the Product Owner later chose to retire it rather than repair the duplicate
+opening-stock path.
 
 ---
 

@@ -3272,3 +3272,22 @@ Hosted deployment is outside this work.
 - Chromium checked shipment fields, date-picker bounds and inventory pills at
   375, 430, 768, 1024 and 1440 pixels using the real components with synthetic
   data. The date picker now opens above the field when needed.
+
+## 2026-12-16 — AI assistant provider and import review scope
+
+- Product/Operations and Technical/Security approved Specs 15 and 24
+  amendments for a role-scoped, read-only OpenRouter assistant and suggestion-
+  only AI import review. OpenRouter is server-only, configured for free-only
+  routing, ZDR and data-collection denial, with paid/provider fallback disabled.
+  Route-specific privacy and data-policy facts remain a production release gate;
+  `OPENROUTER_DATA_POLICY_APPROVED` stays false until verified.
+- Reports and dashboard use permission-scoped structured projections with
+  source/as-of citations. Import suggestions are stored as review metadata and
+  require explicit human accept/reject; deterministic validators and human
+  approval remain authoritative. Upstash supports direct and Vercel Marketplace
+  environment variable names.
+- The floating assistant is mounted in the authenticated shell and can be
+  dragged or repositioned by keyboard. Mobile/floor, role-scope, RLS, provider
+  policy, and real-Postgres verification remain pending on the feature branch.
+- The Product Owner retired the separate Opening Stock importer; UBoT migration
+  is the only opening-balance path.

@@ -8,7 +8,6 @@ vi.mock("@/components/global/FormatSettingsProvider", () => ({
 }));
 vi.mock("../LotQrViewer", () => ({ LotQrViewer: () => null }));
 vi.mock("../ItemDetailModal", () => ({ ItemDetailModal: () => null }));
-vi.mock("../OpeningStockImportModal", () => ({ OpeningStockImportModal: () => null }));
 vi.mock("@/components/tables/DataTable", () => ({
   DataTable: ({ columns, data }: {
     columns: { id?: string; cell: (info: { row: { original: GroupedItem } }) => React.ReactNode }[];

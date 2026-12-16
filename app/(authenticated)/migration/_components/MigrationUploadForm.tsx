@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Ban, Check, CheckCircle2, Circle, FileSpreadsheet, Loader2, LockKeyhole, Upload } from "@/components/ui/icons";
@@ -9,6 +11,7 @@ import { MIGRATION_RESOLUTION_CATEGORIES } from "@/lib/migration/exception-resol
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 import { getContextDefinition } from "@/lib/help/catalog";
+import { decideMigrationExplanation, getMigrationAiExplanations, suggestMigrationExceptionExplanations, type MigrationAiExplanation } from "@/lib/actions/import-ai-suggestions";
 
 type StageResult = MigrationResult;
 type WorkflowStep = { label: string; detail: string };
@@ -41,6 +44,8 @@ export function MigrationUploadForm() {
   const [previousBatchesError, setPreviousBatchesError] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({});
   const [resolutionCategories, setResolutionCategories] = useState<Record<string, string>>({});
+  const [aiExplanations, setAiExplanations] = useState<MigrationAiExplanation[]>([]);
+  const [aiReviewMessage, setAiReviewMessage] = useState("");
   const [isCommitted, setIsCommitted] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -82,6 +87,9 @@ export function MigrationUploadForm() {
       setReviewOnly(true);
       setResult({ ok: true, batchId: summary.batch.id, status: summary.batch.status, blockingIssues, warningIssues, sourceRows: summary.batch.sourceRows });
       setExceptions(summary.exceptions);
+      const aiReview = await getMigrationAiExplanations(batch.id);
+      setAiExplanations(aiReview.ok ? aiReview.suggestions : []);
+      setAiReviewMessage(aiReview.ok ? "" : aiReview.error);
       setResolutionNotes({});
       setResolutionCategories(Object.fromEntries(summary.exceptions.filter((exception) => exception.resolutionCategory).map((exception) => [exception.id, exception.resolutionCategory ?? ""])));
       setCommitMessage(null);
@@ -122,6 +130,8 @@ export function MigrationUploadForm() {
     formData.set("openingDate", "2026-10-09");
     startTransition(async () => {
       setReviewOnly(false);
+      setAiExplanations([]);
+      setAiReviewMessage("");
       setCommitMessage(null);
       try {
         const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -150,6 +160,36 @@ export function MigrationUploadForm() {
         setResult({ ok: false, error: error instanceof Error ? error.message : "The workbook could not be staged." });
       }
     });
+  }
+
+  async function requestAiMigrationReview() {
+    if (!result?.ok) return;
+    setAiReviewMessage("");
+    try {
+      const response = await suggestMigrationExceptionExplanations(result.batchId);
+      if (!response.ok) {
+        setAiReviewMessage(response.error);
+        return;
+      }
+      setAiExplanations((current) => [...current, ...response.suggestions]);
+      setAiReviewMessage(response.suggestions.length ? "AI explanations are ready. Review each explanation; accepting one does not resolve the issue." : "No supported AI explanation was returned. Continue with the review queue.");
+    } catch {
+      setAiReviewMessage("AI review is unavailable. Continue with the migration review queue.");
+    }
+  }
+
+  async function decideAiExplanation(suggestion: MigrationAiExplanation, decision: "accepted" | "rejected") {
+    try {
+      const response = await decideMigrationExplanation({ suggestionId: suggestion.id, decision });
+      if (!response.ok) {
+        setAiReviewMessage(response.error);
+        return;
+      }
+      setAiExplanations((current) => current.map((item) => item.id === suggestion.id ? { ...item, decisionStatus: decision } : item));
+      setAiReviewMessage(decision === "accepted" ? "Explanation marked helpful. This does not resolve the migration issue." : "Explanation rejected. The migration issue remains open for review.");
+    } catch {
+      setAiReviewMessage("The suggestion decision could not be saved. Try again.");
+    }
   }
 
   function commit() {
@@ -276,7 +316,7 @@ export function MigrationUploadForm() {
           <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${openBlocking > 0 ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>{openBlocking > 0 ? <AlertTriangle size={22} /> : <CheckCircle2 size={22} />}</span>
           <div className="min-w-0 flex-1"><p className="inline-flex items-center gap-1 font-label text-label font-bold uppercase text-brand-blue">Step 3 · Stage<BusinessTermHelp compact term="staging" content={getContextDefinition("migration", "staging")?.definition ?? "Staging prepares workbook records for review; it does not post opening stock."} /></p><h2 className="mt-1 font-heading text-title-md font-bold text-on-surface">{isCommitted ? "Opening seed confirmed" : openBlocking > 0 ? "Review before approval" : result.status === "approved" ? "Approved for confirmation" : "Ready for approval"}</h2><p className="mt-2 font-body text-body-md text-text-grey">{result.sourceRows} source rows {isCommitted ? "committed" : "staged"} · {openBlocking} blocking issue(s) open · {result.warningIssues} warning(s)</p><p className="mt-2 truncate font-mono text-mono-sm text-text-grey">Batch {result.batchId}</p></div>
         </div>
-        {exceptions.length > 0 && <div className="mt-6 border-t border-outline-variant/40 pt-6"><div className="flex items-center justify-between gap-3"><h3 className="font-heading text-title-sm font-bold text-on-surface">Review queue</h3><span className="rounded-full bg-warning/15 px-3 py-1 font-label text-label font-bold text-warning">{openBlocking} open blocking · {openWarnings} open warning(s)</span></div><div className="mt-4 max-h-152 space-y-3 overflow-y-auto pr-2">{exceptions.map((exception) => <div key={exception.id} className="rounded-xl border border-outline-variant/40 bg-surface-grey/40 p-4"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><p className="font-label text-label font-bold uppercase text-on-surface">{exception.severity} · {exception.code}</p><p className="mt-1 break-all font-body text-body-sm text-text-grey">{exception.message}</p></div><span className="shrink-0 font-label text-label text-text-grey">{exception.severity === "warning" ? "informational" : exception.resolutionStatus}</span></div>{exception.severity === "blocking" && exception.resolutionStatus === "open" && <p className="mt-3 rounded-lg bg-error/5 p-3 font-body text-body-sm text-error">Blocking error: fix this row in Excel and upload the workbook again. It cannot be approved here.</p>}{exception.severity === "warning" && exception.resolutionStatus === "open" && <div className="mt-3 space-y-2"><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><label className="sr-only" htmlFor={`resolution-category-${exception.id}`}>What should happen?</label><select id={`resolution-category-${exception.id}`} required value={resolutionCategories[exception.id] ?? ""} onChange={(event) => setResolutionCategories((current) => ({ ...current, [exception.id]: event.target.value }))} className="min-h-11 rounded-lg border border-outline px-3 font-body text-body-sm focus:outline-hidden focus:ring-2 focus:ring-brand-blue"><option value="">Choose what to do</option>{MIGRATION_RESOLUTION_CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}</select><label className="sr-only" htmlFor={`resolution-note-${exception.id}`}>Optional note</label><input id={`resolution-note-${exception.id}`} value={resolutionNotes[exception.id] ?? ""} onChange={(event) => setResolutionNotes((current) => ({ ...current, [exception.id]: event.target.value }))} placeholder="Optional note" className="min-h-11 rounded-lg border border-outline px-3 font-body text-body-sm focus:outline-hidden focus:ring-2 focus:ring-brand-blue" /><button type="button" onClick={() => resolve(exception.id)} disabled={isPending || !resolutionCategories[exception.id]} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-brand-blue px-4 font-label text-label font-bold text-brand-blue disabled:opacity-50">Accept warning</button></div>{resolutionCategories[exception.id] && <p className="font-body text-body-sm text-text-grey">{MIGRATION_RESOLUTION_CATEGORIES.find((category) => category.value === resolutionCategories[exception.id])?.effect ?? "The selected choice will be recorded with this migration."}</p>}</div>}</div>)}</div></div>}
+        {exceptions.length > 0 && <div className="mt-6 border-t border-outline-variant/40 pt-6"><div className="flex items-center justify-between gap-3"><h3 className="font-heading text-title-sm font-bold text-on-surface">Review queue</h3><span className="rounded-full bg-warning/15 px-3 py-1 font-label text-label font-bold text-warning">{openBlocking} open blocking · {openWarnings} open warning(s)</span></div><div className="mt-4 max-h-152 space-y-3 overflow-y-auto pr-2">{exceptions.map((exception) => <div key={exception.id} className="rounded-xl border border-outline-variant/40 bg-surface-grey/40 p-4"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><p className="font-label text-label font-bold uppercase text-on-surface">{exception.severity} · {exception.code}</p><p className="mt-1 break-all font-body text-body-sm text-text-grey">{exception.message}</p></div><span className="shrink-0 font-label text-label text-text-grey">{exception.severity === "warning" ? "informational" : exception.resolutionStatus}</span></div>{exception.severity === "blocking" && exception.resolutionStatus === "open" && <p className="mt-3 rounded-lg bg-error/5 p-3 font-body text-body-sm text-error">Blocking error: fix this row in Excel and upload the workbook again. It cannot be approved here.</p>}{exception.severity === "warning" && exception.resolutionStatus === "open" && <div className="mt-3 space-y-2"><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><label className="sr-only" htmlFor={`resolution-category-${exception.id}`}>What should happen?</label><SearchableSelect id={`resolution-category-${exception.id}`} required value={resolutionCategories[exception.id] ?? ""} onChange={(event) => setResolutionCategories((current) => ({ ...current, [exception.id]: event.target.value }))} className="min-h-11 rounded-lg border border-outline px-3 font-body text-body-sm focus:outline-hidden focus:ring-2 focus:ring-brand-blue"><option value="">Choose what to do</option>{MIGRATION_RESOLUTION_CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}</SearchableSelect><label className="sr-only" htmlFor={`resolution-note-${exception.id}`}>Optional note</label><input id={`resolution-note-${exception.id}`} value={resolutionNotes[exception.id] ?? ""} onChange={(event) => setResolutionNotes((current) => ({ ...current, [exception.id]: event.target.value }))} placeholder="Optional note" className="min-h-11 rounded-lg border border-outline px-3 font-body text-body-sm focus:outline-hidden focus:ring-2 focus:ring-brand-blue" /><button type="button" onClick={() => resolve(exception.id)} disabled={isPending || !resolutionCategories[exception.id]} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-brand-blue px-4 font-label text-label font-bold text-brand-blue disabled:opacity-50">Accept warning</button></div>{resolutionCategories[exception.id] && <p className="font-body text-body-sm text-text-grey">{MIGRATION_RESOLUTION_CATEGORIES.find((category) => category.value === resolutionCategories[exception.id])?.effect ?? "The selected choice will be recorded with this migration."}</p>}</div>}</div>)}</div></div>}
         {!isCommitted && <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-outline-variant/40 pt-6"><LockKeyhole size={18} className="text-text-grey" /><p className="font-body text-body-sm text-text-grey">{canApprove ? openWarnings > 0 ? `Approval will keep ${openWarnings} warning(s) and apply only the documented fallback choices.` : "Approval is required before the opening seed can be committed." : canCommit ? "The migration report is approved and ready to commit." : "Confirmation stays locked until the migration report is approved."}</p>{canApprove && <button type="button" onClick={approve} disabled={isPending} className="ml-auto inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-brand-blue px-5 font-label text-label font-bold text-brand-blue disabled:opacity-50">{isPending && <Loader2 size={18} className="animate-spin" />} Approve migration</button>}{canCommit && <div className="ml-auto inline-flex items-center gap-1"><button type="button" onClick={commit} disabled={isPending} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-success px-5 font-label text-label font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{isPending && <Loader2 size={18} className="animate-spin" />} Confirm opening seed</button><BusinessTermHelp compact term="opening stock" content={getContextDefinition("migration", "opening-stock")?.definition ?? "The initial on-hand quantity recorded for inventory that existed before WIMS began tracking its movements."} /></div>}</div>}
       </section>}
 

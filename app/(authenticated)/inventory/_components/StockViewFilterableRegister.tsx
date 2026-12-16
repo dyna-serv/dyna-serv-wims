@@ -2,10 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ChevronDown, Package, Layers, PackagePlus, Building2, Eye } from "@/components/ui/icons";
+import { ChevronDown, Package, Layers, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { LotQrViewer } from "./LotQrViewer";
-import { OpeningStockImportModal } from "./OpeningStockImportModal";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
@@ -73,7 +72,6 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
   const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [selectedItemForView, setSelectedItemForView] = useState<GroupedItem | null>(null);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const columns = useMemo<ColumnDef<GroupedItem, unknown>[]>(() => [
     // 1. Item Code (Priority Identifier)
@@ -425,15 +423,6 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         tableBreakpoint="md"
         stickyColumnIds={["itemCode"]}
         emptyMessage="No inventory items match the specified filters."
-        actions={
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand-navy px-3 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-all shadow-xs shrink-0"
-          >
-            <PackagePlus size={14} /> Import Opening Stock
-          </button>
-        }
         isRowExpanded={(row) => expandedItemId === row.original.itemId}
         renderRowSubComponent={({ row }) => {
           const item = row.original;
@@ -658,15 +647,6 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         groupedItem={selectedItemForView}
       />
 
-      {/* Opening Stock Import Modal */}
-      {isImportModalOpen && (
-        <OpeningStockImportModal
-          onClose={() => setIsImportModalOpen(false)}
-          onSuccess={() => {
-            window.location.reload();
-          }}
-        />
-      )}
     </div>
   );
 }

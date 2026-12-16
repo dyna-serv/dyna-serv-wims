@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useId, useState, type InputHTMLAttributes } from "react";
 import { Upload, AlertTriangle, Check } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
@@ -14,6 +16,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import type { ColumnDef } from "@tanstack/react-table";
 import { CiplItemPicker } from "./CiplItemPicker";
 import { refreshCiplItemOptions } from "@/lib/actions/cipl-item-options";
+import { decideImportItemSuggestion, suggestCiplItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
 
 export interface ImportedCiplLine {
   itemId: string;
@@ -136,6 +139,9 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     mawbMbl: "",
   });
   const [editedRows, setEditedRows] = useState<EditedRow[]>([]);
+  const [aiSuggestions, setAiSuggestions] = useState<ImportMatchSuggestion[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
   // The uploaded object's Storage path, carried to the WRR form so the created
   // document links back to the file it was parsed from instead of leaving the
   // object unreferenced in the private bucket.
@@ -288,6 +294,51 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     });
   }
 
+  async function requestAiMatches() {
+    const rows = editedRows.flatMap((row, index) => row.itemId ? [] : [{
+      sourceRow: index + 1,
+      itemCode: row.sourceItemCode,
+      customerItemCode: row.customerItemCode,
+      description: row.description,
+    }]);
+    if (!rows.length) {
+      setAiMessage("All CIPL rows already have a selected item. Review the selections before applying.");
+      return;
+    }
+    setAiBusy(true);
+    setAiMessage("");
+    try {
+      const response = await suggestCiplItemMatches(wrrId, rows);
+      if (!response.ok) {
+        setAiMessage(response.error);
+        return;
+      }
+      setAiSuggestions(response.suggestions);
+      setAiMessage(response.suggestions.length ? `AI returned ${response.suggestions.length} item suggestion(s). Review and accept each one you want to use.` : "AI did not find a supported item suggestion. Continue with manual item selection.");
+    } catch {
+      setAiMessage("AI suggestions are unavailable. Continue with manual item selection.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function decideAiMatch(suggestion: ImportMatchSuggestion, decision: "accepted" | "rejected") {
+    try {
+      const result = await decideImportItemSuggestion({ suggestionId: suggestion.id, decision });
+      if (!result.ok) {
+        setAiMessage(result.error);
+        return;
+      }
+      if (decision === "accepted" && result.candidateId === suggestion.candidateId) {
+        handleRowChange(suggestion.sourceRow - 1, "itemId", suggestion.candidateId);
+      }
+      setAiSuggestions((current) => current.filter((row) => row.id !== suggestion.id));
+      setAiMessage(decision === "accepted" ? "Suggestion accepted. Verify the item and document details before applying the CIPL lines." : "Suggestion rejected. Continue with manual item selection.");
+    } catch {
+      setAiMessage("The suggestion decision could not be saved. Try again or select the item manually.");
+    }
+  }
+
   // A source CIPL code is preserved as evidence, but it cannot stand in for
   // an enrolled organization-owned item on a WRR line.
   const rowsWithIdentity = editedRows.filter((r) => Boolean(r.itemId));
@@ -301,7 +352,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     { id: "item", header: "Item Code (Master Data)", accessorFn: (row) => row.itemCodeDisplay, cell: ({ row }) => <CiplItemPicker options={organizationItems} value={row.original.itemId} organizationId={vendorPartyId} sourceCode={row.original.itemCodeDisplay} rowNumber={row.original.rowIndex + 1} onChange={(value) => handleRowChange(row.original.rowIndex, "itemId", value)} /> },
     ...(["customerItemCode", "description", "mfgDate", "unitCbm"] as const).map((field) => ({ id: field, header: field === "customerItemCode" ? "Cust Part #" : field === "description" ? "Item Description" : field === "mfgDate" ? "MFD" : "Unit CBM", accessorFn: (row: ReviewRow) => row[field], cell: ({ row }: { row: { original: ReviewRow } }) => <input aria-label={field} value={row.original[field]} onChange={(event) => handleRowChange(row.original.rowIndex, field, event.target.value)} placeholder={field === "mfgDate" ? "YYYY-MM-DD" : field === "unitCbm" ? "CBM" : field === "description" ? "Description" : "Cust P/N"} className="min-h-11 w-full min-w-[7rem] rounded border border-outline-variant/50 px-2 py-1" /> })),
     { id: "quantity", header: "Qty on Doc", accessorFn: (row) => row.quantity, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.quantity} onChange={(event) => handleRowChange(row.original.rowIndex, "quantity", event.target.value)} aria-label={`Quantity on document for row ${row.original.rowIndex + 1}`} className="min-h-11 w-24 rounded border border-outline-variant/50 px-2 py-1 text-right" /> },
-    { id: "quantityUnit", header: "Counted In", accessorFn: (row) => row.quantityUnit, cell: ({ row }) => <select value={row.original.quantityUnit} onChange={(event) => handleRowChange(row.original.rowIndex, "quantityUnit", event.target.value)} aria-label={`Quantity unit for row ${row.original.rowIndex + 1}`} className="min-h-11 rounded border border-outline-variant/50 bg-surface-white px-2"><option value="units">Base units</option><option value="boxes">Cartons</option></select> },
+    { id: "quantityUnit", header: "Counted In", accessorFn: (row) => row.quantityUnit, cell: ({ row }) => <SearchableSelect value={row.original.quantityUnit} onChange={(event) => handleRowChange(row.original.rowIndex, "quantityUnit", event.target.value)} aria-label={`Quantity unit for row ${row.original.rowIndex + 1}`} className="min-h-11 rounded border border-outline-variant/50 bg-surface-white px-2"><option value="units">Base units</option><option value="boxes">Cartons</option></SearchableSelect> },
     { id: "spq", header: "SPQ", accessorFn: (row) => row.spq, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.spq} onChange={(event) => handleRowChange(row.original.rowIndex, "spq", event.target.value)} aria-label={`Units per carton for row ${row.original.rowIndex + 1}`} className="min-h-11 w-20 rounded border border-outline-variant/50 px-2 text-right" /> },
     { id: "resolved", header: "Resolves To", accessorFn: (row) => resolveQuantity(row).totalUnits ?? "Unresolved", cell: ({ row }) => { const { totalUnits, cartons } = resolveQuantity(row.original); return totalUnits === undefined ? <span className="text-amber-700">{row.original.quantityUnit === "boxes" ? "Enter a carton quantity and SPQ" : "Enter a whole base-unit quantity"}</span> : <span className="block min-w-[8rem] font-mono">{totalUnits.toLocaleString()} units<br /><small className="text-text-grey">{cartons !== undefined ? `${cartons.toLocaleString()} cartons` : "Not a whole carton count"}</small></span>; } },
     { id: "uom", header: "UOM", accessorFn: (row) => row.uom, cell: ({ row }) => <input value={row.original.uom} onChange={(event) => handleRowChange(row.original.rowIndex, "uom", event.target.value)} aria-label="Unit of measure" className="min-h-11 w-16 rounded border border-outline-variant/50 px-2 uppercase" /> },
@@ -448,6 +499,19 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                 </div>
               )}
 
+              <section className="rounded-lg border border-outline-variant/40 bg-surface-variant/20 p-3" aria-label="AI item suggestions">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><p className="font-label text-label-sm font-bold text-on-surface">AI item suggestions</p><p className="mt-1 font-body text-body-sm text-text-grey">Suggestions use this WRR’s authorized item catalog. Review each match before using it.</p></div>
+                  <button type="button" onClick={requestAiMatches} disabled={aiBusy || loading || editedRows.length === 0} className="min-h-11 rounded-lg border border-brand-navy px-4 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">{aiBusy ? "Reviewing rows…" : "Suggest item matches"}</button>
+                </div>
+                {aiMessage && <p role="status" className="mt-3 font-body text-body-sm text-on-surface">{aiMessage}</p>}
+                {aiSuggestions.length > 0 && <ul className="mt-3 space-y-2">{aiSuggestions.map((suggestion) => <li key={suggestion.id} className="rounded-md border border-outline-variant/40 bg-surface-white p-3">
+                  <p className="font-body text-body-sm text-on-surface">Row {suggestion.sourceRow}: <strong>{suggestion.candidateCode} · {suggestion.candidateName}</strong> ({suggestion.confidence} confidence)</p>
+                  <p className="mt-1 font-body text-body-sm text-text-grey">{suggestion.explanation}</p>
+                  <div className="mt-2 flex gap-2"><button type="button" onClick={() => void decideAiMatch(suggestion, "accepted")} className="min-h-11 rounded-md bg-brand-navy px-4 font-label text-label-sm font-semibold text-white">Accept suggestion</button><button type="button" onClick={() => void decideAiMatch(suggestion, "rejected")} className="min-h-11 rounded-md border border-outline-variant px-4 font-label text-label-sm font-semibold text-on-surface">Reject</button></div>
+                </li>)}</ul>}
+              </section>
+
               {unresolvedRows.length > 0 && (
                 <div role="status" className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 font-body text-body-xs text-amber-800">
                   {unresolvedRows.length} mapped line(s) have no resolved quantity yet. Set the quantity, how it is counted, and the units per carton on each, then apply the lines.
@@ -480,7 +544,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                       <div><p className="font-mono font-bold text-brand-navy">{item.itemCodeDisplay || "Extracted item"}</p><p className="text-xs text-text-grey">{item.matchConfidence === "high" ? `Auto-matched (${item.matchScore}%)` : item.itemId ? `Suggested (${item.matchScore}%)` : "Unmapped"}</p>{item.documentConflict && <p className="mt-1 text-xs text-amber-700">{item.documentConflict} Check the quantity before applying.</p>}</div>
                       <div className="grid gap-1 text-xs font-semibold text-text-grey"><span>Master item</span><CiplItemPicker options={organizationItems} value={item.itemId} organizationId={vendorPartyId} sourceCode={item.itemCodeDisplay} rowNumber={item.rowIndex + 1} onChange={(value) => handleRowChange(item.rowIndex, "itemId", value)} /></div>
                       {fieldInput("Customer part number", "customerItemCode", { placeholder: "Cust P/N" })}{fieldInput("Item description", "description", { placeholder: "Description" })}{fieldInput("Manufacture date", "mfgDate", { placeholder: "YYYY-MM-DD" })}{fieldInput("Unit CBM", "unitCbm", { placeholder: "CBM" })}
-                      <div className="grid grid-cols-2 gap-3">{fieldInput("Document quantity", "quantity", { type: "number", min: 1, step: 1 })}<label className="grid gap-1 text-xs font-semibold text-text-grey">Counted in<select value={item.quantityUnit} onChange={(event) => handleRowChange(item.rowIndex, "quantityUnit", event.target.value)} className="min-h-11 rounded-lg border border-outline-variant/50 bg-white px-3 text-sm"><option value="units">Base units</option><option value="boxes">Cartons</option></select></label>{fieldInput("Units per carton (SPQ)", "spq", { type: "number", min: 1, step: 1 })}</div>
+                      <div className="grid grid-cols-2 gap-3">{fieldInput("Document quantity", "quantity", { type: "number", min: 1, step: 1 })}<label className="grid gap-1 text-xs font-semibold text-text-grey">Counted in<SearchableSelect value={item.quantityUnit} onChange={(event) => handleRowChange(item.rowIndex, "quantityUnit", event.target.value)} className="min-h-11 rounded-lg border border-outline-variant/50 bg-white px-3 text-sm"><option value="units">Base units</option><option value="boxes">Cartons</option></SearchableSelect></label>{fieldInput("Units per carton (SPQ)", "spq", { type: "number", min: 1, step: 1 })}</div>
                       <p className="text-xs text-text-grey">{resolved.totalUnits === undefined ? "Quantity is unresolved. Check quantity and SPQ." : `${resolved.totalUnits.toLocaleString()} units${resolved.cartons !== undefined ? ` · ${resolved.cartons.toLocaleString()} cartons` : " · Not a whole carton count"}`}</p>
                       <div className="grid grid-cols-2 gap-3">{fieldInput("UOM", "uom")}</div>
                     </article>;

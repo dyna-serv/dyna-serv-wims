@@ -1,31 +1,40 @@
 # Data Migration & Import Pipeline — Remaining Work
 
-Date: 2026-12-11
+Date: 2026-12-16
 Source: `docs/audit-data-migration-pipeline.md` (full findings and evidence)
-Scope: the five file-ingestion paths — UBoT VMI migration, Opening Stock import,
-CIPL receiving import, DRA release import, bulk material enrollment.
+Scope: the four supported file-ingestion paths — UBoT VMI migration, CIPL
+receiving import, DRA release import, and bulk material enrollment.
+
+## Product Owner decision — 2026-12-16
+
+The separate Opening Stock importer is removed. Opening balances are handled
+through the approved UBoT data migration. Track 1 / R1–R9 below are retired;
+`OpeningStockImportModal`, `lib/actions/inventory-migration.ts`, and its mocked
+test file were deleted. Do not restore this parallel path. The historical
+findings remain in `docs/audit-data-migration-pipeline.md` as audit evidence.
 
 ## Governance gate
 
 `specs/24-data-migration-and-seeding/tasks.md` is **Approved**, and
 `specs/07-incoming-receiving/tasks.md` is **Approved**. The implementation gate
 in `CLAUDE.md` is satisfied for every item below — this is remediation of
-already-approved features, not new feature work. No item here requires a spec
-amendment except **R14**, which is a documentation correction.
+already-approved features, with the AI-assisted review contract approved in
+Specs 15 and 24. Remaining tasks below are implementation and verification of
+those approved contracts.
 
-Nothing in this list has been started. The audit changed no code.
+The remaining tracks are being addressed under the approved import and chatbot
+amendments.
 
 ---
 
-## Track 1 — Opening Stock import (blocking, do first)
+## Retired Track 1 — Opening Stock import
 
 `lib/actions/inventory-migration.ts`,
 `app/(authenticated)/inventory/_components/OpeningStockImportModal.tsx`
 
-This path is reachable from Inventory (`StockViewFilterableRegister.tsx:597`)
-and is non-functional. Decide its fate before touching anything else: it
-overlaps the UBoT migration (Track 2) substantially, so **deleting it is a
-legitimate and cheaper outcome**. The tasks below assume it is kept.
+Removed by Product Owner decision on 2026-12-16 because it was nonfunctional
+and duplicated the UBoT migration. The checklist below is retained only as
+historical audit detail and is not active work.
 
 | ID | Task | Agent | Done when |
 |---|---|---|---|
@@ -89,7 +98,7 @@ shared helpers rather than patching each twice.
 | R22 | Validate extension alongside declared MIME in `validateCiplFile`, per `specs/04-services-and-infrastructure/design.md` §10.3. The parser dispatches on extension while the gate checks only MIME, so the two can disagree. | `backend-builder` | A `.csv` declared as `application/pdf` is refused at the gate. |
 | R23 | Rewrite the rejection message — it reads "Only PDF, PNG, or JPEG files are accepted." directly above an allow-list that also permits xlsx, xls and csv. Follow `specs/00-steering/error-message-writing-guide.md`. | `frontend-builder` → `design-system-auditor` | The message names the formats actually accepted and gives the next useful action. |
 | R24 | Give image CIPLs (PNG/JPEG — accepted for storage, rejected by the parser) a warning-and-manual-entry path instead of a hard "Unsupported file format .png" error. | `backend-builder` + `frontend-builder` | A photographed CIPL stores successfully and directs the operator to manual entry. |
-| R25 | Add file-size and row-count limits to `importMaterialsAction` and `parseOpeningStockFile`; both are currently unbounded, while CIPL and DRA cap at 10 MB and the UBoT route at 50 MB. | `backend-builder` | An oversized upload is refused before it is buffered. |
+| R25 | Add file-size and row-count limits to `importMaterialsAction`; it is currently unbounded, while CIPL and DRA cap at 10 MB and the UBoT route at 50 MB. | `backend-builder` | An oversized upload is refused before it is buffered. |
 | R26 | Chunk the single unbounded `insert().values([...])` in `importMaterialsAction`, make its duplicate-code check case-insensitive, validate code length against the 100-character canonical limit, and wrap the transaction so a DB error returns a message instead of crashing the action. | `backend-builder` | A large material file imports; a too-long code is reported per row, not as an unhandled error. |
 
 ---
@@ -98,7 +107,7 @@ shared helpers rather than patching each twice.
 
 | ID | Task | Agent | Done when |
 |---|---|---|---|
-| R27 | Replace `xlsx@0.18.5`. It is the newest npm-published SheetJS and carries CVE-2023-30533 (prototype pollution, fixed 0.19.3) and CVE-2024-22363 (ReDoS, fixed 0.20.2); fixed builds ship only from `cdn.sheetjs.com`. Four of the five paths feed untrusted uploads into it. Either pin the CDN tarball or migrate to ExcelJS, which `inventory-migration.ts` already uses. | `build-doctor` | `npm audit` is clean for this package and all parser tests still pass. |
+| R27 | Replace `xlsx@0.18.5`. It is the newest npm-published SheetJS and carries CVE-2023-30533 (prototype pollution, fixed 0.19.3) and CVE-2024-22363 (ReDoS, fixed 0.20.2); fixed builds ship only from `cdn.sheetjs.com`. All four supported paths feed untrusted uploads into it. Either pin the CDN tarball or migrate to a maintained parser. | `build-doctor` | `npm audit` is clean for this package and all parser tests still pass. |
 | R28 | Add an end-to-end import journey to `e2e/` — the directory currently holds auth, RBAC and floor-UI specs only, with no import or migration coverage. | `test-writer` | At least the UBoT stage → approve → commit journey runs in Playwright. |
 | R29 | Run both migration paths through `db-migration-verifier` against real Postgres. Per `CLAUDE.md` this is required before sign-off on anything DB-touching; neither path has had it. | `db-migration-verifier` | A written verification result exists for each path. |
 
@@ -106,18 +115,14 @@ shared helpers rather than patching each twice.
 
 ## Suggested sequence
 
-1. **Decide Track 1's fate** (keep or delete). Everything else in Track 1 depends on that call.
-2. **R27** — the dependency swap touches every parser, so land it before the parser refactors.
-3. **R10** — silently corrupts billing rates today; cheap and self-contained.
-4. **R1–R5** — the security and correctness core of Track 1.
-5. **R11, R12** — stop bad workbooks reaching `approved`.
-6. **Track 3** as one refactor, then **Track 4**.
-7. **R9, R16, R17, R28, R29** — lock the behaviour in before closing out.
+1. **R27** — the dependency swap touches every parser, so land it before the parser refactors.
+2. **R10** — silently corrupts billing rates today; cheap and self-contained.
+3. **R11, R12** — stop bad workbooks reaching `approved`.
+4. **Track 3** as one refactor, then **Track 4**.
+5. **R16, R17, R28, R29** — lock the behaviour in before closing out.
 
 ## Open questions for the Product Owner
 
-- Is the Opening Stock import still wanted now that the UBoT migration covers
-  opening balances, or should it be removed? (Blocks all of Track 1.)
 - Should an image-only CIPL (phone photo) be a supported receiving input, or
   refused outright? (Decides R24.)
 - Is a non-UBoT migration profile expected? Several adapter assumptions are

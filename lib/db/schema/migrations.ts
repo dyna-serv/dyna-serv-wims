@@ -1,7 +1,8 @@
 // One-time workbook migration staging and provenance.
 // Canonical inventory remains in lots, lot_location_balances, and
 // inventory_transactions; these tables are not an alternate stock ledger.
-import { pgTable, uuid, varchar, text, date, timestamp, jsonb, integer, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, date, timestamp, jsonb, integer, index, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { flowTypeEnum } from "./enums";
 
 export const migrationBatches = pgTable("migration_batches", {
@@ -56,4 +57,36 @@ export const migrationExceptions = pgTable("migration_exceptions", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   batchStatusIdx: index("migration_exceptions_batch_status_idx").on(table.batchId, table.resolutionStatus),
+}));
+
+export const aiImportSuggestions = pgTable("ai_import_suggestions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  sourceType: varchar("source_type", { length: 30 }).notNull(),
+  sourceRecordId: varchar("source_record_id", { length: 255 }).notNull(),
+  batchId: uuid("batch_id").references(() => migrationBatches.id, { onDelete: "cascade" }),
+  sourceRowId: uuid("source_row_id").references(() => migrationSourceRows.id, { onDelete: "cascade" }),
+  sourceRowRef: jsonb("source_row_ref").$type<Record<string, unknown>>().notNull().default({}),
+  requestedByUserId: uuid("requested_by_user_id").notNull(),
+  suggestionType: varchar("suggestion_type", { length: 40 }).notNull(),
+  targetKey: varchar("target_key", { length: 255 }).notNull(),
+  candidateIds: jsonb("candidate_ids").$type<string[]>().notNull().default([]),
+  suggestedValue: jsonb("suggested_value").$type<unknown>().notNull(),
+  safeExplanation: varchar("safe_explanation", { length: 1200 }).notNull().default(""),
+  modelId: varchar("model_id", { length: 255 }).notNull(),
+  providerId: varchar("provider_id", { length: 100 }).notNull().default("openrouter"),
+  schemaVersion: varchar("schema_version", { length: 100 }).notNull(),
+  providerRequestId: varchar("provider_request_id", { length: 255 }),
+  decisionStatus: varchar("decision_status", { length: 20 }).notNull().default("pending"),
+  decidedByUserId: uuid("decided_by_user_id"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: varchar("decision_note", { length: 1200 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  sourceIdx: index("ai_import_suggestions_source_idx").on(table.sourceType, table.sourceRecordId, table.createdAt),
+  batchStatusIdx: index("ai_import_suggestions_batch_status_idx").on(table.batchId, table.decisionStatus, table.createdAt),
+  sourceRowIdx: index("ai_import_suggestions_source_row_idx").on(table.sourceRowId, table.createdAt),
+  typeCheck: check("ai_import_suggestions_type_check", sql`${table.suggestionType} IN ('sheet_mapping', 'column_mapping', 'exception_explanation', 'identity_match', 'field_value')`),
+  decisionCheck: check("ai_import_suggestions_decision_check", sql`${table.decisionStatus} IN ('pending', 'accepted', 'rejected')`),
+  decisionActorCheck: check("ai_import_suggestions_decision_actor_check", sql`(${table.decisionStatus} = 'pending' AND ${table.decidedByUserId} IS NULL AND ${table.decidedAt} IS NULL) OR (${table.decisionStatus} IN ('accepted', 'rejected') AND ${table.decidedByUserId} IS NOT NULL AND ${table.decidedAt} IS NOT NULL)`),
+  sourceCheck: check("ai_import_suggestions_source_check", sql`(${table.sourceType} = 'ubot_migration' AND ${table.batchId} IS NOT NULL) OR (${table.sourceType} <> 'ubot_migration' AND ${table.batchId} IS NULL)`),
 }));
