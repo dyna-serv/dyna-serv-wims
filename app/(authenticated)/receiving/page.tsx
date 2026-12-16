@@ -28,6 +28,7 @@ import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable
 import { PageContainer, PageHeader } from "@/components/ui/Page";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
+import { cancelWrr } from "@/lib/actions/receiving";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -70,7 +71,7 @@ const TABS: Array<{ key: TabKey; label: string; mobileLabel: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; status?: string; page?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; page?: string; cancelled?: string; cancelError?: string }>;
 }
 
 export default async function ReceivingListPage({ searchParams }: PageProps) {
@@ -78,6 +79,8 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
     tab: tabParam,
     status: statusFilter,
     page: pageParam,
+    cancelled: cancelledParam,
+    cancelError: cancelErrorParam,
   } = await searchParams;
 
   const activeTab: TabKey =
@@ -158,7 +161,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       </div>
 
       {activeTab === "receive" ? (
-        <ReceiveTab statusFilter={statusFilter} pageParam={pageParam} />
+        <ReceiveTab statusFilter={statusFilter} pageParam={pageParam} canCancel={canCreate} cancelled={cancelledParam === "1"} cancelError={cancelErrorParam === "1"} />
       ) : activeTab === "wrrs" ? (
         <WrrsTab statusFilter={statusFilter} pageParam={pageParam} canCreate={canCreate} />
       ) : (
@@ -179,9 +182,15 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
 async function ReceiveTab({
   statusFilter,
   pageParam,
+  canCancel,
+  cancelled,
+  cancelError,
 }: {
   statusFilter?: string;
   pageParam?: string;
+  canCancel: boolean;
+  cancelled: boolean;
+  cancelError: boolean;
 }) {
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
   const offset = (currentPage - 1) * QUEUE_PAGE_SIZE;
@@ -222,10 +231,20 @@ async function ReceiveTab({
     }
   }
 
+  async function handleCancel(formData: FormData) {
+    "use server";
+    const wrrId = String(formData.get("wrrId") ?? "");
+    const actionResolver = await createPageResolver();
+    const result = await cancelWrr(actionResolver, wrrId);
+    redirect(`/receiving?${result.ok ? "cancelled=1" : "cancelError=1"}`);
+  }
+
   return (
     <div className="mt-6 space-y-6">
       {/* Quick Jump Barcode / QR Scanner for floor intake */}
       <QuickJumpScanner action={handleQuickJump} />
+      {cancelled && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">The WRR was cancelled and removed from the active receiving queue.</p>}
+      {cancelError && <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">The WRR could not be cancelled. It may already have receiving activity. Refresh and review its status.</p>}
 
       {/* Top Telemetry Summary Pills */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -328,12 +347,24 @@ async function ReceiveTab({
                       {formatDate(row.createdAt, formatPreferences)}
                     </p>
                   </div>
-                  <Link
-                    href={`/receiving/${row.id}/receive`}
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
-                  >
-                    Begin Receiving →
-                  </Link>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Link
+                      href={`/receiving/${row.id}/receive`}
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
+                    >
+                      Begin Receiving →
+                    </Link>
+                    {canCancel && <details className="relative">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl border border-rose-300 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-50">Cancel</summary>
+                      <div className="absolute right-0 top-full z-20 mt-2 w-64 rounded-xl border border-rose-200 bg-white p-3 text-left shadow-lg">
+                        <p className="text-xs text-slate-700">Cancel this WRR? It will remain in audit history and leave the active queue.</p>
+                        <form action={handleCancel} className="mt-2">
+                          <input type="hidden" name="wrrId" value={row.id} />
+                          <button type="submit" className="min-h-10 w-full rounded-lg bg-rose-700 px-3 text-xs font-bold text-white hover:bg-rose-800">Confirm cancellation</button>
+                        </form>
+                      </div>
+                    </details>}
+                  </div>
                 </div>
               </article>
             ))

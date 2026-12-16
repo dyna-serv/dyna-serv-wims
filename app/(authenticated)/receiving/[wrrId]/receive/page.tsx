@@ -443,6 +443,7 @@ export default async function ReceiveFloorPage({
         <h2 id="continue-pallet-heading" className="font-heading text-body-lg font-bold text-brand-navy">Continue your next step</h2>
         <p className="mt-1 font-body text-body-sm text-text-grey">Open the pallet label, print it, then place the pallet.</p>
         <ul className="mt-3 space-y-2">{stagedPalletDrafts.map(draft=><li key={draft.id} className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-outline-variant/50 bg-surface-white px-4 py-3"><span className="min-w-0 break-all font-mono text-body-md font-bold text-on-surface">{draft.palletId}</span><Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} aria-label={`${draft.status==="committed"?"Reprint":"Continue with"} pallet ${draft.palletId}`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"><span>{draft.status==="committed"?"Reprint":"Continue"}</span><QrCode size={18} aria-hidden="true" /></Link></li>)}</ul>
+        {receivableLineCount > 0 && <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-primary px-4 text-sm font-bold text-primary hover:bg-primary/5">Build another pallet from remaining cartons</Link>}
       </section>}
       {isReceivable&&canStartReceiving.kind==="authorized"&&pendingPalletCount===0&&stagedPalletDrafts.some(draft=>draft.status==="committed")&&<form action={handleFinalizeMixed} className="mt-5 rounded-2xl border border-outline-variant/50 bg-surface-white p-4">
         <h2 className="font-heading text-body-lg font-bold">Reconcile WRR cartons</h2>
@@ -450,7 +451,7 @@ export default async function ReceiveFloorPage({
         <label className="mt-3 flex min-h-14 items-start gap-3 font-body text-body-md"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5"/><span>I reviewed the pallet totals and confirm the receipt count is final.</span></label>
         <button type="submit" className="mt-3 min-h-16 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
       </form>}
-      {receivableLineCount>0&&<Link href={`/receiving/${wrrId}/receive/pallet/new`} className={`mt-4 flex min-h-14 items-center justify-center rounded-xl px-5 py-3 font-heading text-body-md font-bold ${stagedPalletDrafts.length===0?"bg-primary text-surface-white":"border-2 border-primary bg-surface-white text-primary hover:bg-[#EEF3FF]"}`}>{stagedPalletDrafts.length===0?"Start first physical pallet":"Add another physical pallet"}</Link>}
+      {stagedPalletDrafts.length === 0 && receivableLineCount > 0 && <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-4 flex min-h-14 items-center justify-center rounded-xl bg-primary px-5 py-3 font-heading text-body-md font-bold text-surface-white">Start first physical pallet</Link>}
     </main>;
   }
 

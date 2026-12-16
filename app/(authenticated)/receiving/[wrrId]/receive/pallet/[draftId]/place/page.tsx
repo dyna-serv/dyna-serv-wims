@@ -151,10 +151,15 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   }
 
   const stepLabel = !destinationSelected ? "Location assignment · Step 2 of 4" : !palletVerified ? "Pallet QR · Step 3 of 4" : "Storage confirmation · Step 4 of 4";
+  const previousStepHref = !destinationSelected
+    ? `/receiving/${wrrId}/receive/pallet/${draftId}/label`
+    : `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}${destinationSelected ? `&location=${encodeURIComponent(query.location ?? "")}` : ""}`;
+  const previousStepLabel = !destinationSelected ? "Back to pallet label" : palletVerified ? "Back to QR verification" : "Back to location selection";
 
   return <main className="mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 pt-4 pb-6 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <ReceivingStepper current={currentStep} completed={completedSteps} />
+    <Link href={previousStepHref} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← {previousStepLabel}</Link>
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 text-2xl font-bold">{!destinationSelected ? "Choose the pallet location" : !palletVerified ? "Verify the pallet QR" : "Confirm pallet placement"}</h1>
     <p className="mt-2 text-sm text-slate-700">{!destinationSelected ? "Choose the Storage or Inspection location for this pallet. The location is checked again before inventory is posted." : !palletVerified ? "The location is saved. Scan the QR printed for this pallet to continue." : "Review the location and confirm that this labeled pallet and its cartons are physically present."}</p>
@@ -201,6 +206,5 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <button type="submit" name="flowAction" value="place" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">Confirm placement and post inventory</button>
       </section>}
     </form>
-    <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-3 flex min-h-11 items-center justify-center rounded-lg border border-primary bg-white px-4 text-sm font-bold text-primary hover:bg-primary/5">Create another pallet from remaining WRR cartons</Link>
   </main>;
 }

@@ -32,13 +32,6 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
     .where(inArray(receivingPalletDraftContents.draftId, draftIds));
   const labelDrafts = [draft, ...draftRows.filter((row) => row.id !== draft.id)];
   const rows = allRows.filter((row) => row.draftId === draft.id);
-  const allocatedByLine = new Map<string, number>();
-  allRows.forEach((row) => allocatedByLine.set(row.wrrItemId, (allocatedByLine.get(row.wrrItemId) ?? 0) + Number(row.cartonCount)));
-  const hasRemaining = wrr.items.some((line) => {
-    if (!line.itemId || line.committedAt || !line.spq || line.spq < 1) return false;
-    const expected = line.expectedCartonCount ?? line.expectedQty / line.spq;
-    return Number.isSafeInteger(expected) && expected > Math.max(Number(line.scannedQty ?? 0), allocatedByLine.get(line.id) ?? 0);
-  });
   if (!rows.length) notFound();
 
   async function releaseDraft() {
@@ -53,6 +46,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
     <main className="pallet-label-print-root mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 py-4 text-slate-950">
       <style>{`@page palletLabel { size: 2in 2in; margin: 0; }`}</style>
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="print:hidden mb-4" />
+      <Link href={`/receiving/${wrrId}/receive`} className="print:hidden inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← Back to receiving overview</Link>
       {query.released === "1" && <p role="status" className="print:hidden mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">The staged pallet was released. Its cartons are available for a new pallet.</p>}
       {query.releaseError && <p role="alert" className="print:hidden mb-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">The staged pallet could not be released. Refresh the page and try again.</p>}
       <div className="print:hidden"><ReceivingStepper current="qr" completed={["grouping"]} /></div>
@@ -79,7 +73,6 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
         {draft.status === "staged" && <>
           <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Scan destination and confirm placement</Link>
           {(await requirePermission(resolver,"pallets.split")).kind === "authorized" && <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/split`} className="flex min-h-14 items-center justify-center rounded-lg border border-slate-400 px-4 text-base font-bold text-slate-900">Split into two Pallet IDs</Link>}
-          {hasRemaining && <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="flex min-h-11 w-full items-center justify-center rounded-lg border border-primary px-4 text-sm font-bold text-primary hover:bg-primary/5">Add another physical pallet</Link>}
           <form action={releaseDraft}>
             <button type="submit" className="flex min-h-11 w-full items-center justify-center rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-800 hover:bg-rose-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500">Release draft and recount</button>
           </form>
