@@ -7,15 +7,17 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { items } from "@/lib/db/schema/items";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
+import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import { releaseReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { wrrItems } from "@/lib/db/schema/wrr";
+import { locations } from "@/lib/db/schema/locations";
 import { PrintPalletLabelButton } from "./PrintPalletLabelButton";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import "./PalletLabelPrint.css";
 
-export default async function ReceivingPalletLabelPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ released?: string; releaseError?: string; location?: string; requestId?: string }> }) {
+export default async function ReceivingPalletLabelPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ released?: string; releaseError?: string; location?: string; requestId?: string; batchTotal?: string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
   const resolver = await createPageResolver();
@@ -28,12 +30,14 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
   if (!draft) notFound();
   // Staged pallets must receive a destination before their Step 3 label is
   // opened. This keeps the visible sequence aligned with the actual workflow.
-  if (draft.status === "staged" && !query.location?.trim()) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place`);
+  const savedAllocations = await db.select({ locationLabel: locations.label }).from(receivingPalletDraftAllocations).innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId)).where(eq(receivingPalletDraftAllocations.draftId, draftId));
+  const locationSelected = Boolean(query.location?.trim()) || savedAllocations.length > 0;
+  if (draft.status === "staged" && !query.location?.trim() && savedAllocations.length === 0) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place`);
   const draftIds = draftRows.map((row) => row.id);
   const allRows = await db.select({ draftId: receivingPalletDraftContents.draftId, wrrItemId: receivingPalletDraftContents.wrrItemId, itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: wrrItems.unitCbm, uom: wrrItems.uom })
     .from(receivingPalletDraftContents).innerJoin(items, eq(items.id, receivingPalletDraftContents.itemId)).innerJoin(wrrItems, eq(wrrItems.id, receivingPalletDraftContents.wrrItemId))
     .where(inArray(receivingPalletDraftContents.draftId, draftIds));
-  const labelDrafts = [draft, ...draftRows.filter((row) => row.id !== draft.id)];
+  const labelDrafts = draft.status === "staged" ? draftRows.filter((row) => row.status === "staged") : [draft];
   const rows = allRows.filter((row) => row.draftId === draft.id);
   if (!rows.length) notFound();
 
@@ -49,10 +53,10 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
     <main className="pallet-label-print-root mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 py-4 text-slate-950">
       <style>{`@page palletLabel { size: 2in 2in; margin: 0; }`}</style>
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="print:hidden mb-4" />
-      {draft.status === "staged" && query.location ? <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}`} className="print:hidden inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← Back to location</Link> : <Link href={`/receiving/${wrrId}/receive`} className="print:hidden inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← Back to receiving overview</Link>}
+      {draft.status === "staged" && (query.location || savedAllocations.length > 0) ? <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${encodeURIComponent(query.batchTotal ?? "")}&edit=1`} className="print:hidden inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← Back to location allocations</Link> : <Link href={`/receiving/${wrrId}/receive`} className="print:hidden inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← Back to receiving overview</Link>}
       {query.released === "1" && <p role="status" className="print:hidden mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">The staged pallet was released. Its cartons are available for a new pallet.</p>}
       {query.releaseError && <p role="alert" className="print:hidden mb-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">The staged pallet could not be released. Refresh the page and try again.</p>}
-      <div className="print:hidden"><ReceivingStepper current="qr" completed={query.location ? ["grouping", "location"] : ["grouping"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}` }} /></div>
+      <div className="print:hidden"><ReceivingStepper current="qr" completed={locationSelected ? ["grouping", "location"] : ["grouping"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&edit=1` }} /></div>
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600 print:hidden">Pallet QR · Step 3 of 4</p>
       <h1 className="mt-1 text-2xl font-bold print:hidden">Print and apply the label</h1>
       <p className="mt-4 text-sm font-semibold text-slate-600 print:hidden">Pallet labels · {labelDrafts.length}</p>
@@ -75,7 +79,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
         <p className="text-sm text-slate-700">{draft.status === "committed" ? "These pallet labels were placed. Reprinting keeps each identity." : "These pallet IDs and contents are saved. Print each label before placement."}</p>
         <PrintPalletLabelButton labelCount={labelDrafts.length} />
         {draft.status === "staged" && <>
-          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&location=${encodeURIComponent(query.location ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Scan pallet QR and confirm placement</Link>
+          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&location=${encodeURIComponent(query.location ?? (savedAllocations.length === 1 ? savedAllocations[0]?.locationLabel ?? "" : "Multiple storage locations"))}&batchTotal=${labelDrafts.length}`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Scan pallet QR and confirm placement</Link>
           <form action={releaseDraft}>
             <button type="submit" className="flex min-h-11 w-full items-center justify-center rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-800 hover:bg-rose-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500">Release draft and recount</button>
           </form>

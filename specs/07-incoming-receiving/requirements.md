@@ -199,6 +199,24 @@ The Receiving page (`/receiving`) features 4 primary sub-tabs:
 
 ## 5. Acceptance criteria
 
+### Storage-only pallet location splits (approved 2026-12-17)
+
+- [ ] A physical pallet retains one Pallet ID and QR across all storage-only
+  location allocations; no child pallet or carton QR is generated.
+- [ ] Step 2 persists item/lot/carton/CBM/location allocations and requires
+  exact conservation before Step 3.
+- [ ] Step 3 renders exactly one QR label per original pallet, including when
+  the receiving batch contains multiple pallets.
+- [ ] Step 4 scans/verifies each original pallet QR and confirms every saved
+  location allocation with actual carton quantities.
+- [ ] A multi-location pallet does not claim multiple rack occupancy:
+  `pallets.location_id` is null and allocation records plus `inventory_units`
+  are authoritative destinations.
+- [ ] Master Inventory and Location surfaces expose the full distribution and
+  original-pallet trace without duplicate inventory quantities.
+- [ ] Unreliable carton identification produces a blocking identification issue
+  with a resolution path instead of creating another QR identity.
+
 - [ ] A staged WRR with CIPL reference and expected lines can be created, reviewed, and printed without affecting active inventory.
 - [ ] Floor scans match expected WRR lines, visibly track remaining quantities, and reject wrong/duplicate/over-quantity/unknown/flow-type-mismatch scans safely.
 - [ ] Unknown item handling routes to online authorized enrollment or an explicit exception; it never silently creates an item offline.
@@ -271,9 +289,9 @@ Evaluate expiry at receipt commit; block-policy expired cartons go to Inspection
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
 
-## Pending 2026-12-13 amendment
+## Superseded 2026-12-13 amendment
 
-The [Organization-Owned Pre-Alerts and Mixed-Pallet Receiving amendment](amendment-mixed-pallet-receiving.md) records later Product Owner direction for organization-owned item eligibility, retained CIPL lot/carton quantities, mixed pallet contents, and atomic pallet-level placement commits. It conflicts with the approved 2026-12-10 single-line commit and one-item/one-lot pallet assumptions. Treat that amendment as a proposed replacement only; it is not implementation-approved until its second sign-off is recorded and the affected tasks are reconciled.
+The [Organization-Owned Pre-Alerts and Mixed-Pallet Receiving amendment](amendment-mixed-pallet-receiving.md) supplied the pallet-scoped staging and commit baseline. Its storage-location behavior is superseded by the approved 2026-12-17 storage-only location-split amendment above, which retains one original pallet/QR and records each destination allocation without creating child pallets or carton QR codes.
 
 ## Reconciled amendments — receiving line loop, pallet scanning, and inspection grain (2026-12-10)
 

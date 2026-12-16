@@ -6,28 +6,33 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
+import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import { items } from "@/lib/db/schema/items";
 import { locations } from "@/lib/db/schema/locations";
 import { lots } from "@/lib/db/schema/lots";
 import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { pallets } from "@/lib/db/schema/pallets";
 import { wrrItems } from "@/lib/db/schema/wrr";
-import { commitReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
+import { commitReceivingPalletDraft, saveReceivingPalletDraftAllocations } from "@/lib/actions/receiving-pallet-drafts";
 import { type LocationOption } from "../../../_components/LocationCombobox";
 import { RefreshingDestinationPicker } from "./RefreshingDestinationPicker";
 import { PalletQrScanInput } from "./PalletQrScanInput";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper, type ReceivingStepId } from "@/components/receiving/ReceivingStepper";
+import { StorageAllocationEditor } from "./StorageAllocationEditor";
+import { AllocationVerificationFields } from "./AllocationVerificationFields";
 
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
-  location_unavailable: "That location is unavailable or cannot receive a pallet. Scan an active Storage or Inspection location.",
+  location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
   location_occupied: "That Storage location already has a pallet. Scan another active location.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
+  allocation_mismatch: "Every carton must be assigned exactly once. Review the storage allocations and retry.",
+  identification_issue: "The saved storage allocation could not be tied to the original pallet contents. Review the location and carton counts; no inventory was posted.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
   item_not_enrolled: "A pallet item is no longer active or enrolled to this Organization. Ask a supervisor to review Master Data.",
-  expiry_blocked: "This item cannot be stored under its expiry policy. Scan an Inspection location or ask a supervisor to review the item.",
+  expiry_blocked: "This item cannot be stored under its expiry policy. Ask a supervisor to review the item before placing it.",
   expiry_acknowledgement_required: "This storage placement needs an expiry review. Check the acknowledgement, enter a reason, then submit again. The review is tied to this pallet and destination.",
   pallet_scan_required: "Scan this pallet QR before confirming placement.",
   pallet_scan_mismatch: "That QR belongs to a different pallet. Scan the Pallet ID shown on this page.",
@@ -35,12 +40,11 @@ const messages: Record<string, string> = {
   commit_failed: "The Pallet ID was verified, but placement did not complete. Nothing was posted. Your scanned Pallet ID is kept so you can retry; if it fails again, ask a supervisor to check the receiving error log.",
 };
 
-export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; location?:string; scannedPalletId?:string; split?:string; batchTotal?:string }> }) {
+export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; location?:string; scannedPalletId?:string; split?:string; edit?:string; batchTotal?:string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "receiving.confirm")).kind !== "authorized") notFound();
-  const canSplit = (await requirePermission(resolver, "pallets.split")).kind === "authorized";
   const wrr = await getWrrDocument(db, wrrId);
   if (!wrr) notFound();
   const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
@@ -50,16 +54,21 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
     .orderBy(receivingPalletDrafts.createdAt);
-  const contents = await db.select({ itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: wrrItems.unitCbm, uom: wrrItems.uom })
+  const contents = await db.select({ id: receivingPalletDraftContents.id, wrrItemId: receivingPalletDraftContents.wrrItemId, itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: wrrItems.unitCbm, uom: wrrItems.uom })
     .from(receivingPalletDraftContents).innerJoin(items,eq(items.id,receivingPalletDraftContents.itemId)).innerJoin(wrrItems,eq(wrrItems.id,receivingPalletDraftContents.wrrItemId)).where(eq(receivingPalletDraftContents.draftId,draftId));
   if (!contents.length) notFound();
+  const savedAllocations = await db.select({ draftContentId: receivingPalletDraftAllocations.draftContentId, locationLabel: locations.label, cartonCount: receivingPalletDraftAllocations.cartonCount })
+    .from(receivingPalletDraftAllocations).innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId)).where(eq(receivingPalletDraftAllocations.draftId, draftId));
   const palletVerified = query.scannedPalletId === draft.palletId;
-  const destinationSelected = Boolean(query.location?.trim());
-  const currentStep: ReceivingStepId = !destinationSelected ? "location" : !palletVerified ? "qr" : "confirmation";
+  // A saved allocation set is the Step 2 workspace. The explicit edit flag is
+  // used by Back links so operators can revise those allocations before
+  // returning to the single-pallet QR step.
+  const editingAllocations = query.edit === "1" || savedAllocations.length === 0;
+  const destinationSelected = !editingAllocations && savedAllocations.length > 0;
+  const currentStep: ReceivingStepId = editingAllocations ? "location" : !palletVerified ? "qr" : "confirmation";
   const completedSteps: ReceivingStepId[] = ["grouping"];
   if (destinationSelected) completedSteps.push("location");
   if (palletVerified) completedSteps.push("qr");
-  const requiredPalletCbm = contents.reduce((total, row) => total + row.cartonCount * Number(row.unitCbm || 0), 0);
   let locationOptions: LocationOption[] = [];
   let locationOptionsUnavailable = false;
   try {
@@ -72,8 +81,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       occupiedCbm: sql<string>`COALESCE(SUM(CASE
         WHEN ${palletContents.id} IS NOT NULL THEN ${palletContents.cartonCount} * COALESCE(${wrrItems.unitCbm}, 0)
         ELSE ${pallets.cartonCount} * COALESCE(${wrrItems.unitCbm}, ${items.volumeCbm}, 0)
-      END), 0)::numeric`,
-      hasActivePallet: sql<boolean>`COALESCE(BOOL_OR(${pallets.id} IS NOT NULL), FALSE)`,
+      END), 0) + COALESCE((SELECT SUM(a.carton_count * a.unit_cbm) FROM public.pallet_location_allocations a WHERE a.location_id = ${locations.id}), 0)::numeric`,
     })
       .from(locations)
       .leftJoin(pallets, and(eq(pallets.locationId, locations.id), eq(pallets.status, "active")))
@@ -94,29 +102,19 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           remaining: Math.max(0, maximum - occupied),
         };
       })
-      .filter((candidate) => candidate.label && !candidate.hasActivePallet && candidate.remaining >= requiredPalletCbm)
+      .filter((candidate) => candidate.label && candidate.remaining > 0)
       .sort((a, b) => a.remaining - b.remaining);
-    const inspectionCandidates = await db.select({ id: locations.id, label: locations.label })
-      .from(locations)
-      .where(and(eq(locations.locationType, "inspection"), eq(locations.isActive, true)));
     locationOptions = [
       ...storageCandidates.map((candidate) => ({
         id: candidate.label!,
         label: candidate.label!,
-        detail: `Storage · this pallet needs ${requiredPalletCbm.toFixed(2)} CBM`,
+        detail: `Storage · ${candidate.remaining.toFixed(2)} CBM remaining`,
         capacity: {
           occupied: candidate.occupied,
           maximum: candidate.maximum,
           remaining: candidate.remaining,
         },
       })),
-      ...inspectionCandidates
-        .filter((candidate): candidate is { id: string; label: string } => Boolean(candidate.label))
-        .map((candidate) => ({
-          id: candidate.label,
-          label: candidate.label,
-          detail: "Inspection location",
-        })),
     ];
   } catch {
     locationOptionsUnavailable = true;
@@ -134,20 +132,28 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     const requestKey = String(formData.get("idempotencyKey") ?? "");
     const batchTotalParam = String(formData.get("batchTotal") ?? "");
     if (flowAction === "save_location") {
-      const eligible = locationOptions.some((option) => option.label.toLowerCase() === selectedLocation.toLowerCase());
-      if (!eligible) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=location_unavailable&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
-      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      let allocations: unknown[] = [];
+      try { allocations = JSON.parse(String(formData.get("allocations") ?? "[]")) as unknown[]; } catch { allocations = []; }
+      const result = await saveReceivingPalletDraftAllocations(actionResolver, { draftId, allocations: allocations as Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> });
+      if (!result.ok) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (flowAction === "verify_qr") {
       if (scannedPallet !== draft.palletId) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
+    const verifiedAllocationCount = Number(formData.get("verifiedAllocationCount") ?? 0);
+    const verifiedAllocations = Array.from({ length: Number.isInteger(verifiedAllocationCount) && verifiedAllocationCount > 0 ? verifiedAllocationCount : 0 }, (_, index) => ({
+      locationLabel: String(formData.get(`verifiedLocation-${index}`) ?? "").trim(),
+      cartonCount: Number(formData.get(`verifiedCartons-${index}`) ?? 0),
+    }));
     const input = {
       draftId,
       scannedPalletId: scannedPallet,
       locationLabel: selectedLocation,
       idempotencyKey: requestKey,
       presenceAttested: formData.get("presenceAttested") === "on",
+      verifiedAllocations,
       expiryAcknowledgement: formData.get("expiryAcknowledged") === "on" ? {
         acknowledged: true,
         reason: String(formData.get("expiryReason") ?? ""),
@@ -174,10 +180,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const batchSuffix = batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
   const stepLabel = !destinationSelected ? `Location assignment · Step 2 of 4${batchSuffix}` : !palletVerified ? `Pallet QR · Step 3 of 4${batchSuffix}` : `Storage confirmation · Step 4 of 4${batchSuffix}`;
   const groupingHref = `/receiving/${wrrId}/receive/pallet/new`;
-  const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}`;
+  const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}&edit=1`;
   const qrHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&location=${encodeURIComponent(query.location ?? "")}&batchTotal=${batchTotal}`;
-  const previousStepHref = !destinationSelected ? groupingHref : palletVerified ? qrHref : locationHref;
-  const previousStepLabel = !destinationSelected ? "Back to pallet grouping" : palletVerified ? "Back to QR verification" : "Back to location selection";
+  const previousStepHref = editingAllocations ? groupingHref : palletVerified ? qrHref : locationHref;
+  const previousStepLabel = editingAllocations ? "Back to pallet grouping" : palletVerified ? "Back to QR verification" : "Back to location allocations";
   const stepLinks = {
     grouping: groupingHref,
     ...(destinationSelected ? { location: locationHref } : {}),
@@ -189,10 +195,9 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     <Link href={previousStepHref} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← {previousStepLabel}</Link>
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
-    <h1 className="mt-1 text-2xl font-bold">{!destinationSelected ? "Choose the pallet location" : !palletVerified ? "Verify the pallet QR" : "Confirm pallet placement"}</h1>
-    <p className="mt-2 text-sm text-slate-700">{!destinationSelected ? "Choose the Storage or Inspection location for this pallet. The location is checked again before inventory is posted." : !palletVerified ? "The location is saved. Scan the QR printed for this pallet to continue." : "Review the location and confirm that this labeled pallet and its cartons are physically present."}</p>
+    <h1 className="mt-1 text-2xl font-bold">{editingAllocations ? "Choose the pallet locations" : !palletVerified ? "Verify the pallet QR" : "Confirm pallet placement"}</h1>
+    <p className="mt-2 text-sm text-slate-700">{editingAllocations ? "Distribute the cartons across active Storage locations. Each destination is checked again before inventory is posted." : !palletVerified ? "The storage allocations are saved. Scan the QR printed for this pallet to continue." : "Review each storage allocation and confirm that this labeled pallet and its cartons are physically present."}</p>
     {batchTotal > 1 && <p role="status" className="mt-3 rounded-lg border border-brand-navy/20 bg-brand-navy/5 p-3 text-sm font-semibold text-brand-navy">This receiving batch has {batchTotal} pallets. Scan and confirm pallet {batchOrdinal} of {batchTotal}; every pallet QR must be verified.</p>}
-    {query.split === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">The pallet was split into two Pallet IDs. Choose a location for each pallet below before continuing to QR verification.</p>}
     <section className="mt-4 rounded-xl border border-slate-300 bg-white p-3">
       <p className="font-mono text-lg font-bold">{draft.palletId}</p>
       <ul className="mt-2 divide-y divide-slate-200">{contents.map((row,index)=><li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="py-2 text-sm"><span className="font-semibold">{row.itemName}</span><span className="block text-slate-700">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</span></li>)}</ul>
@@ -204,16 +209,11 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     </section>}
     {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
     <form action={place} className="mt-4 space-y-3">
-      {!destinationSelected && <section aria-label="Location assignment" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
-        <h2 className="text-base font-bold">2. Choose pallet location</h2>
-        <label htmlFor="location-label" className="block text-sm font-semibold">Storage or Inspection location</label>
-        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage or Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue="" placeholder="Scan or search location" />}
-        <p id="location-help" className="text-sm text-slate-700">Suggestions are capacity-checked for this pallet. Availability is checked again when you confirm.</p>
+      {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <button type="submit" name="flowAction" value="save_location" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">Continue to pallet QR</button>
-        {canSplit && <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/split`} className="flex min-h-11 items-center justify-center rounded-lg border border-brand-navy px-4 py-2 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">Split cartons into two pallets</Link>}
-      </section>}
+        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} />}
+      </>}
 
       {destinationSelected && <section aria-label="Pallet destination" className="space-y-2 rounded-xl border border-slate-300 bg-white p-3">
         <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">2. Pallet location</h2><span className="font-mono text-sm text-emerald-700">{query.location}</span></div>
@@ -231,7 +231,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
 
       {palletVerified && <section aria-label="Placement confirmation" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
         <h2 className="text-base font-bold">{batchTotal > 1 ? `4. Confirm pallet ${batchOrdinal} of ${batchTotal}` : "4. Confirm placement"}</h2>
-        <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the selected location.</span></label>
+        <AllocationVerificationFields allocations={savedAllocations.map((row) => ({ locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} />
+        <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the assigned storage locations.</span></label>
         <details className="rounded-lg border border-slate-300 bg-white p-3">
           <summary className="min-h-9 cursor-pointer text-sm font-semibold">Expiry acknowledgement (if requested)</summary>
           {query.error === "expiry_acknowledgement_required" && <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{messages.expiry_acknowledgement_required}</p>}

@@ -1,6 +1,35 @@
 # Incoming Receiving — Design
 
 Status: Approved
+
+## Storage-only pallet location splits (approved 2026-12-17)
+
+The storage-only split model retains one physical pallet identity while making
+its digital destination allocations explicit. A new draft allocation relation
+is keyed by receiving pallet draft, WRR item/lot, and destination location and
+stores carton quantity and the unit-CBM snapshot. Its rows are persisted in
+Step 2 and are the only planned-location source; the existing location/capacity
+query remains the canonical candidate provider.
+
+At commit, allocation rows are validated under lock, conserved against the
+draft contents, and posted atomically. The server creates one `pallets` row and
+one Pallet ID/QR. `pallets.location_id` is set only when all allocations share
+one Storage location; it is null for a multi-location split. Each committed
+allocation creates its destination balance/transaction and one
+`inventory_units` row per carton, all carrying the same original pallet
+reference. No child pallet, carton QR, or second inventory ledger is created.
+
+The four-step UI is batch-aware: Step 2 shows an independent allocation editor
+for every staged original pallet and prevents continuation until all totals
+conserve; Step 3 shows one label card per original pallet; Step 4 requires the
+original QR and a location identification/quantity confirmation for every
+allocation before the atomic commit. Master Inventory and Location queries join
+through the allocation-bearing pallet/carton records so an original pallet QR
+reveals its complete distribution.
+
+If carton identity cannot be reliably tied to an allocation, the server returns
+an identification issue and leaves inventory unchanged. The UI must show the
+issue and a recovery action rather than inventing a child identity.
 Updated: 2026-12-11 (CIPL import runtime contract recorded in §5.1b, reconciling this document with the 2026-08-28 adoption; approval unchanged).
 Previously updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
 
@@ -727,9 +756,9 @@ Evaluate expiry at receipt commit; block-policy expired cartons go to Inspection
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
 
-## Pending 2026-12-13 design amendment
+## Superseded 2026-12-13 design amendment
 
-The [mixed-pallet receiving amendment](amendment-mixed-pallet-receiving.md) proposes pallet-scoped staging and commit with a pallet-to-content relation, retained CIPL expectations, and organization-owned item validation. It intentionally supersedes the whole-line commit design below if approved. Until then, the approved design below remains the baseline and implementation of the proposed changes is gated.
+The [mixed-pallet receiving amendment](amendment-mixed-pallet-receiving.md) supplied the pallet-scoped staging and commit baseline. Its storage-location behavior is superseded by the approved 2026-12-17 storage-only location-split amendment above: one original pallet/QR is retained while destination allocations are persisted separately.
 
 ## Reconciled design — receiving line loop and placement commit (2026-12-10)
 

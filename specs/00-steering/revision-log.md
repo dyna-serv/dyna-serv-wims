@@ -183,7 +183,7 @@ The authenticated root loading fallback then moved from a spinner-only state
 to a layout-shaped skeleton with `aria-busy` semantics. After ten seconds it
 shows a truthful connection/retry message and a 44px office recovery control.
 Focused loading-state tests pass 2 tests.
-
+                 
 `ShellStateView` then gained skeleton visuals and `aria-busy` semantics for
 transient session/route/retry/navigation progress states, including connection
 checks, synchronization, and pending sign-out. Terminal failure and access
@@ -3385,3 +3385,28 @@ Hosted deployment is outside this work.
   Typecheck remains blocked by the existing `PreferencesTab.test.tsx`
   `ByRoleOptions.exact` error. The production build compiled but did not finish
   type validation.
+
+## 2026-12-17 — Storage-only pallet location splits
+
+- Product Owner approved Option 2 for pallet receiving: retain one original
+  pallet identity and QR while digitally allocating its cartons across storage
+  locations. Child pallets and carton QR codes are not created.
+- The approved contract adds persisted pallet/item/lot/location allocation
+  records, conservation and identification-issue guards, batch-aware Steps 2–4,
+  and original-pallet tracing in Master Inventory and Location.
+- A multi-location pallet does not occupy multiple racks in the pallet master;
+  allocation records and carton inventory-unit rows are authoritative. Runtime
+  migration, RLS, transaction, and scanner verification remain implementation
+  work tracked in Spec 07.
+
+## 2026-12-17 — Storage-only pallet allocation persistence
+
+Migration `0132_storage_only_pallet_allocations.sql` adds the persisted Step 2
+draft allocation workspace and immutable committed `pallet_location_allocations`
+trace, with storage-location checks, one-row-per-destination uniqueness,
+actor-scoped RLS, and grants. Migration `0133_allow_multi_location_pallet_commit.sql`
+updates the receiving draft/commit guards so a multi-location pallet keeps one
+original pallet row with a null pallet position. The receiving transaction now
+locks and conserves allocations, posts balances/transactions/carton units per
+destination, and retains one pallet ID/QR. Independent real-Postgres/RLS and
+scanner verification remain required before deployment.

@@ -289,6 +289,35 @@ change receiving, scanner verification, authorization, or line data.
 
 ## Reconciled tasks — receiving line loop (2026-12-10)
 
+## Amendment 2026-12-17 — Storage-only pallet location splits
+
+See [Storage-only pallet location splits](amendment-storage-only-location-splits-2026-12-17.md).
+This amendment is approved for implementation; each runtime item still needs
+RED → GREEN → VERIFY evidence before it is checked off.
+
+- [ ] Add the persisted draft allocation relation, constraints, grants, and RLS
+  for pallet/item/lot/location/carton/CBM allocations.
+- [ ] Extend the pallet commit transaction to conserve allocations, retain one
+  pallet/QR, set single-vs-multi location state correctly, and post one
+  authoritative balance/transaction/unit set per allocation.
+- [ ] Build the Step 2 batch allocation workspace with add/remove destinations,
+  capacity checks, persisted assignments, and identification-issue handling.
+- [ ] Build the Step 3 one-label-per-original-pallet gallery and scoped print
+  action; never create child or carton QR identities.
+- [ ] Build Step 4 batch verification for every original pallet QR and each
+  location allocation, with idempotent retry behavior.
+- [ ] Update Master Inventory and Location tracing to show full distribution by
+  original pallet without duplicate quantities.
+- [ ] Add unit, real-Postgres/RLS, browser/scanner, and concurrency tests for
+  single-location and multi-location pallets.
+
+**Sign-offs for this amendment:**
+
+- [x] Storage-only location-split amendment approval — Product Owner: User,
+  explicit instruction in conversation, 2026-12-17.
+- [x] Storage-only location-split amendment approval — Second approver: System
+  standing auto-sign-off convention, 2026-12-17.
+
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - ~~[ ] Stale: line 43 "putaway is a post-commit handoff"~~ — superseded by placement-confirmation commit (see requirements reconciliation).
