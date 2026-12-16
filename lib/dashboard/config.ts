@@ -355,13 +355,21 @@ export const DEFAULT_DASHBOARD_CONFIGURATION: DashboardConfiguration = {
   description: null,
   schemaVersion: DASHBOARD_SCHEMA_VERSION,
   widgets: [
-    createDefaultWidget("stock-health", "Inventory Health & Operations", "stock-health-1"),
-    createDefaultWidget("movement-trend", "Monthly Flow Movement", "movement-trend-1"),
-    createDefaultWidget("location-occupancy", "Warehouse Occupancy", "location-occupancy-1"),
-    createDefaultWidget("delivery-performance", "Delivery Conformance", "delivery-performance-1"),
-    createDefaultWidget("recent-activity", "Recent Activity", "recent-activity-1"),
-    createDefaultWidget("outgoing-volume", "Monthly Outgoing", "outgoing-volume-1"),
-    createDefaultWidget("weekly-outgoing-trend", "Weekly Outgoing Trend", "weekly-outgoing-trend-1"),
+    createDefaultWidget("stock-health", "Inventory Health & Operations", "stock-health-1", { x: 0, y: 0, w: 12, h: 7 }),
+    createDefaultWidget("work-queue", "My Work Queue", "work-queue-1", { x: 0, y: 7, w: 6, h: 6 }),
+    createDefaultWidget("shift-summary", "Shift Summary", "shift-summary-1", { x: 6, y: 7, w: 6, h: 6 }),
+    createDefaultWidget("actionable-alerts", "Actionable Alerts", "actionable-alerts-1", { x: 0, y: 13, w: 4, h: 6 }),
+    createDefaultWidget("period-comparison", "Period Comparison", "period-comparison-1", { x: 4, y: 13, w: 4, h: 6 }),
+    createDefaultWidget("low-stock", "Low Stock Items", "low-stock-1", { x: 8, y: 13, w: 4, h: 6 }),
+    createDefaultWidget("activity-calendar", "Activity Calendar", "activity-calendar-1", { x: 0, y: 19, w: 6, h: 6 }),
+    createDefaultWidget("personal-reminders", "My Reminders", "personal-reminders-1", { x: 6, y: 19, w: 6, h: 6 }),
+    createDefaultWidget("movement-trend", "Monthly Flow Movement", "movement-trend-1", { x: 0, y: 25, w: 8, h: 7 }),
+    createDefaultWidget("location-occupancy", "Warehouse Occupancy", "location-occupancy-1", { x: 8, y: 25, w: 4, h: 7 }),
+    createDefaultWidget("quick-access", "Quick Access", "quick-access-1", { x: 0, y: 32, w: 6, h: 6 }),
+    createDefaultWidget("outgoing-volume", "Monthly Outgoing", "outgoing-volume-1", { x: 6, y: 32, w: 6, h: 6 }),
+    createDefaultWidget("weekly-outgoing-trend", "Weekly Outgoing Trend", "weekly-outgoing-trend-1", { x: 0, y: 38, w: 8, h: 6 }),
+    createDefaultWidget("delivery-performance", "Delivery Conformance", "delivery-performance-1", { x: 0, y: 44, w: 12, h: 6 }),
+    createDefaultWidget("recent-activity", "Recent Activity", "recent-activity-1", { x: 0, y: 50, w: 12, h: 5 }),
   ],
 };
 
@@ -369,12 +377,13 @@ function createDefaultWidget(
   widgetKey: WidgetKey,
   displayTitle: string,
   instanceId: string,
+  layout: DashboardLayout = WIDGET_REGISTRY[widgetKey].defaultLayout,
 ): DashboardWidget {
   return {
     instanceId,
     widgetKey,
     displayTitle,
-    layout: { ...WIDGET_REGISTRY[widgetKey].defaultLayout },
+    layout: { ...layout },
     settings: {},
   };
 }

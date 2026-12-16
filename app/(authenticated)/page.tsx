@@ -51,7 +51,7 @@ import {
 } from "@/lib/db/queries/dashboard";
 import { getDashboardConfigurationForSession } from "@/lib/dashboard/queries";
 import { canUseDashboardWidget, getDashboardWidgetCapabilities } from "@/lib/dashboard/authorization";
-import { restrictDashboardWorkspace, upgradeDashboardWorkspace } from "@/lib/dashboard/workspace";
+import { restrictDashboardWorkspace, upgradeDashboardTemplateLayouts, upgradeDashboardWorkspace } from "@/lib/dashboard/workspace";
 import { getDashboardProductivity, type DashboardProductivity, type ProductivityWidgetKey } from "@/lib/dashboard/productivity";
 import type { WidgetKey } from "@/lib/dashboard/config";
 import { DASHBOARD_QUICK_LINK_CAPABILITIES, getDashboardQuickLinks } from "@/lib/dashboard/quick-links";
@@ -249,8 +249,9 @@ export default async function Home() {
   })));
   const widgetGrants = new Set(widgetPermissionResults.filter((result) => result.allowed).map((result) => result.capability));
   const allowedWidgetKeys = widgetKeys.filter((key) => canUseDashboardWidget(key, widgetGrants));
+  const baseWorkspace = dashboardConfigurationResult.data.workspace ?? upgradeDashboardWorkspace(dashboardConfigurationResult.data.configuration);
   const dashboardWorkspace = restrictDashboardWorkspace(
-    dashboardConfigurationResult.data.workspace ?? upgradeDashboardWorkspace(dashboardConfigurationResult.data.configuration),
+    upgradeDashboardTemplateLayouts(baseWorkspace, widgetGrants),
     widgetGrants,
   );
   const dashboardConfiguration = dashboardWorkspace.layouts.find((layout) => layout.id === dashboardWorkspace.activeLayoutId)!.configuration;

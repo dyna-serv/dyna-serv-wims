@@ -6,9 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter } from "./DashboardModal";
 import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
-import type { DashboardSavedView, DashboardWorkspace } from "@/lib/dashboard/workspace";
-
-export type DashboardTemplate = "Daily Operations" | "Inventory" | "Review";
+import type { DashboardSavedView, DashboardTemplate, DashboardWorkspace } from "@/lib/dashboard/workspace";
 
 type Props = {
   workspace: DashboardWorkspace;

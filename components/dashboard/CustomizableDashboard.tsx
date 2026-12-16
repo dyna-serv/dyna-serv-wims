@@ -49,10 +49,17 @@ import {
 } from "@/lib/dashboard/config";
 import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
 import { canUseDashboardWidget } from "@/lib/dashboard/authorization";
-import { DashboardWorkspaceControls, type DashboardTemplate } from "./DashboardWorkspaceControls";
+import { DashboardWorkspaceControls } from "./DashboardWorkspaceControls";
 import { ProductivityWidget } from "./ProductivityWidget";
 import type { DashboardProductivity } from "@/lib/dashboard/productivity";
-import { upgradeDashboardWorkspace, type DashboardSavedView, type DashboardWorkspace } from "@/lib/dashboard/workspace";
+import {
+  DASHBOARD_TEMPLATE_VERSION,
+  DASHBOARD_TEMPLATE_WIDGETS,
+  upgradeDashboardWorkspace,
+  type DashboardSavedView,
+  type DashboardTemplate,
+  type DashboardWorkspace,
+} from "@/lib/dashboard/workspace";
 import {
   resetDashboardConfiguration,
   saveDashboardConfiguration,
@@ -636,12 +643,7 @@ export function CustomizableDashboard({
   };
 
   const buildLayout = (base: DashboardWorkspace, name: string, template: DashboardTemplate): DashboardWorkspace => {
-    const templateKeys: Record<DashboardTemplate, WidgetKey[]> = {
-      "Daily Operations": ["work-queue", "shift-summary", "movement-trend", "location-occupancy", "quick-access"],
-      Inventory: ["location-occupancy", "inventory-aging", "low-stock", "stock-count-progress"],
-      Review: ["inspection-queue", "actionable-alerts", "work-queue", "period-comparison"],
-    };
-    const keys = templateKeys[template].filter((key) => availableWidgetKeys.includes(key));
+    const keys = DASHBOARD_TEMPLATE_WIDGETS[template].filter((key) => availableWidgetKeys.includes(key));
     if (!keys.length) keys.push("quick-access");
     const rowHeight = Math.max(6, ...keys.map((key) => WIDGET_REGISTRY[key].minSize.h));
     const widgets = keys.map((key, index) => {
@@ -654,7 +656,7 @@ export function CustomizableDashboard({
     const active = base.layouts.find((layout) => layout.id === base.activeLayoutId)!;
     return {
       ...base, activeLayoutId: id,
-      layouts: [...base.layouts, { id, name, configuration: { ...active.configuration, title: name, widgets }, pinnedWidgetIds: [] }],
+      layouts: [...base.layouts, { id, name, templateVersion: DASHBOARD_TEMPLATE_VERSION, configuration: { ...active.configuration, title: name, widgets }, pinnedWidgetIds: [] }],
     };
   };
 

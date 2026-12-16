@@ -1,9 +1,32 @@
 import { z } from "zod";
 import {
+  WIDGET_REGISTRY,
   parseDashboardConfiguration,
+  type DashboardWidget,
+  type WidgetKey,
   type DashboardConfiguration,
 } from "./config";
 import { canUseDashboardWidget } from "./authorization";
+
+export type DashboardTemplate = "Daily Operations" | "Inventory" | "Review";
+export const DASHBOARD_TEMPLATE_VERSION = 2;
+
+/** Approved widget sets used by new layouts and additive template upgrades. */
+export const DASHBOARD_TEMPLATE_WIDGETS: Record<DashboardTemplate, readonly WidgetKey[]> = {
+  "Daily Operations": [
+    "stock-health", "work-queue", "shift-summary", "actionable-alerts", "activity-calendar",
+    "personal-reminders", "period-comparison", "low-stock", "movement-trend", "location-occupancy",
+    "outgoing-volume", "weekly-outgoing-trend", "delivery-performance", "recent-activity", "quick-access",
+  ],
+  Inventory: [
+    "stock-health", "location-occupancy", "inventory-aging", "low-stock", "stock-count-progress",
+    "movement-trend", "activity-calendar", "personal-reminders", "recent-activity", "quick-access",
+  ],
+  Review: [
+    "work-queue", "shift-summary", "actionable-alerts", "period-comparison", "inspection-queue",
+    "activity-calendar", "personal-reminders", "recent-activity", "quick-access",
+  ],
+};
 
 const id = z.string().trim().min(1).max(80);
 const name = z.string().trim().min(1).max(120);
@@ -25,10 +48,12 @@ const configurationSchema = z.unknown().transform((value, context): DashboardCon
 
 const workspaceSchema = z.object({
   version: z.literal(1),
+  templateVersion: z.number().int().min(1).max(DASHBOARD_TEMPLATE_VERSION).default(1),
   activeLayoutId: id,
   layouts: z.array(z.object({
     id,
     name,
+    templateVersion: z.number().int().min(1).max(DASHBOARD_TEMPLATE_VERSION).default(1),
     configuration: configurationSchema,
     pinnedWidgetIds: z.array(id).max(24),
   }).strict()).min(1).max(6),
@@ -61,12 +86,156 @@ export function parseDashboardWorkspace(input: unknown) {
 }
 
 export function upgradeDashboardWorkspace(configuration: DashboardConfiguration): DashboardWorkspace {
+  const isPriorDefault = isPriorDefaultDashboardConfiguration(configuration);
   return {
     version: 1,
+    templateVersion: 1,
     activeLayoutId: "daily-operations",
-    layouts: [{ id: "daily-operations", name: "Daily Operations", configuration, pinnedWidgetIds: [] }],
+    layouts: [{
+      id: "daily-operations",
+      name: "Daily Operations",
+      templateVersion: isPriorDefault ? 1 : DASHBOARD_TEMPLATE_VERSION,
+      configuration,
+      pinnedWidgetIds: [],
+    }],
     views: [],
   };
+}
+
+/**
+ * Upgrade only recognized old templates. Existing widgets, settings, layout
+ * coordinates, and pins are preserved; new widgets are appended below them.
+ * Versioning makes this additive merge idempotent on old saved workspaces.
+ */
+export function upgradeDashboardTemplateLayouts(
+  workspace: DashboardWorkspace,
+  grants: ReadonlySet<string>,
+): DashboardWorkspace {
+  const upgradedLayouts = workspace.layouts.map((layout) => {
+    if (layout.templateVersion >= DASHBOARD_TEMPLATE_VERSION) return layout;
+    const template = isDashboardTemplate(layout.name) ? layout.name : null;
+    if (!template) return layout;
+
+    const existingKeys = new Set(layout.configuration.widgets.map((widget) => widget.widgetKey));
+    const additions = DASHBOARD_TEMPLATE_WIDGETS[template].filter((key) =>
+      !existingKeys.has(key) && canUseDashboardWidget(key, grants),
+    );
+    if (!additions.length) return { ...layout, templateVersion: DASHBOARD_TEMPLATE_VERSION };
+
+    let nextY = layout.configuration.widgets.reduce(
+      (bottom, widget) => Math.max(bottom, widget.layout.y + widget.layout.h), 0,
+    );
+    const widgets = [...layout.configuration.widgets];
+    for (let index = 0; index < additions.length; index += 2) {
+      const rowKeys = additions.slice(index, index + 2);
+      const rowHeight = Math.max(...rowKeys.map((key) => WIDGET_REGISTRY[key].minSize.h));
+      rowKeys.forEach((key, column) => {
+        const definition = WIDGET_REGISTRY[key];
+        widgets.push({
+          instanceId: upgradedWidgetId(layout.id, key, widgets),
+          widgetKey: key,
+          displayTitle: definition.label,
+          layout: { x: column * 6, y: nextY, w: 6, h: rowHeight },
+          settings: {},
+        });
+      });
+      nextY += rowHeight;
+    }
+    return {
+      ...layout,
+      templateVersion: DASHBOARD_TEMPLATE_VERSION,
+      configuration: { ...layout.configuration, widgets },
+    };
+  });
+
+  let layouts = upgradedLayouts;
+  if (workspace.templateVersion < DASHBOARD_TEMPLATE_VERSION) {
+    for (const template of ["Daily Operations", "Inventory", "Review"] as const) {
+      if (layouts.length >= 6 || layouts.some((layout) => layout.name === template)) continue;
+      layouts = [...layouts, createTemplateLayout(template, workspace, grants, layouts)];
+    }
+  }
+
+  return {
+    ...workspace,
+    templateVersion: DASHBOARD_TEMPLATE_VERSION,
+    layouts,
+  };
+}
+
+function createTemplateLayout(
+  template: DashboardTemplate,
+  workspace: DashboardWorkspace,
+  grants: ReadonlySet<string>,
+  layouts: DashboardWorkspace["layouts"],
+): DashboardWorkspace["layouts"][number] {
+  const active = workspace.layouts.find((layout) => layout.id === workspace.activeLayoutId)!;
+  let keys = DASHBOARD_TEMPLATE_WIDGETS[template].filter((key) => canUseDashboardWidget(key, grants));
+  if (!keys.length && canUseDashboardWidget("quick-access", grants)) keys = ["quick-access"];
+  const widgets: DashboardWidget[] = [];
+  const rowHeight = Math.max(6, ...keys.map((key) => WIDGET_REGISTRY[key].minSize.h));
+  keys.forEach((key, index) => {
+    const definition = WIDGET_REGISTRY[key];
+    const x = index % 2 === 0 ? 0 : 6;
+    const y = Math.floor(index / 2) * rowHeight;
+    widgets.push({
+      instanceId: upgradedWidgetId(template.toLowerCase().replace(/ /g, "-"), key, widgets),
+      widgetKey: key,
+      displayTitle: definition.label,
+      layout: { x, y, w: 6, h: rowHeight },
+      settings: {},
+    });
+  });
+  const baseId = template.toLowerCase().replace(/ /g, "-");
+  let id = baseId;
+  let suffix = 2;
+  while (layouts.some((layout) => layout.id === id)) id = `${baseId}-${suffix++}`;
+  return {
+    id,
+    name: template,
+    templateVersion: DASHBOARD_TEMPLATE_VERSION,
+    configuration: {
+      ...active.configuration,
+      title: template,
+      widgets,
+    },
+    pinnedWidgetIds: [],
+  };
+}
+
+function isDashboardTemplate(name: string): name is DashboardTemplate {
+  return name === "Daily Operations" || name === "Inventory" || name === "Review";
+}
+
+function upgradedWidgetId(layoutId: string, widgetKey: WidgetKey, widgets: DashboardWidget[]): string {
+  const prefix = `template-${layoutId.replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 32)}-${widgetKey}`;
+  const existingIds = new Set(widgets.map((widget) => widget.instanceId));
+  let id = prefix.slice(0, 80);
+  let suffix = 2;
+  while (existingIds.has(id)) {
+    id = `${prefix.slice(0, 76)}-${suffix++}`;
+  }
+  return id;
+}
+
+function isPriorDefaultDashboardConfiguration(configuration: DashboardConfiguration): boolean {
+  const priorDefault = [
+    { instanceId: "stock-health-1", widgetKey: "stock-health", title: "Inventory Health & Operations", layout: { x: 0, y: 0, w: 12, h: 7 } },
+    { instanceId: "movement-trend-1", widgetKey: "movement-trend", title: "Monthly Flow Movement", layout: { x: 0, y: 7, w: 8, h: 6 } },
+    { instanceId: "location-occupancy-1", widgetKey: "location-occupancy", title: "Warehouse Occupancy", layout: { x: 8, y: 7, w: 4, h: 6 } },
+    { instanceId: "delivery-performance-1", widgetKey: "delivery-performance", title: "Delivery Conformance", layout: { x: 0, y: 13, w: 12, h: 7 } },
+    { instanceId: "recent-activity-1", widgetKey: "recent-activity", title: "Recent Activity", layout: { x: 0, y: 20, w: 12, h: 5 } },
+    { instanceId: "outgoing-volume-1", widgetKey: "outgoing-volume", title: "Monthly Outgoing", layout: { x: 0, y: 25, w: 4, h: 6 } },
+    { instanceId: "weekly-outgoing-trend-1", widgetKey: "weekly-outgoing-trend", title: "Weekly Outgoing Trend", layout: { x: 4, y: 25, w: 8, h: 6 } },
+  ] as const;
+  if (configuration.title !== "Operations Dashboard" || configuration.description !== null || configuration.widgets.length !== priorDefault.length) return false;
+  return priorDefault.every(({ instanceId, widgetKey, title, layout }) => {
+    const widget = configuration.widgets.find((entry) => entry.instanceId === instanceId);
+    return widget?.widgetKey === widgetKey && widget.displayTitle === title &&
+      Object.keys(widget.settings).length === 0 &&
+      widget.layout.x === layout.x && widget.layout.y === layout.y &&
+      widget.layout.w === layout.w && widget.layout.h === layout.h;
+  });
 }
 
 /** Remove revoked widgets and their pins before sending a workspace to the client. */

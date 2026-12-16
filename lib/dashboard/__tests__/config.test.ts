@@ -16,6 +16,22 @@ describe("dashboard configuration contract", () => {
     expect(validateLayout(DEFAULT_DASHBOARD_CONFIGURATION.widgets)).toEqual({ ok: true });
   });
 
+  it("surfaces operations, calendar, and reminders early in the default dashboard", () => {
+    const keys = DEFAULT_DASHBOARD_CONFIGURATION.widgets.map((widget) => widget.widgetKey);
+    expect(keys).toEqual(expect.arrayContaining([
+      "work-queue", "shift-summary", "actionable-alerts", "period-comparison",
+      "activity-calendar", "personal-reminders", "movement-trend",
+      "location-occupancy", "low-stock", "quick-access", "recent-activity",
+    ]));
+    expect(keys).not.toContain("inventory-aging");
+    expect(keys).not.toContain("inspection-queue");
+    expect(keys).not.toContain("stock-count-progress");
+    expect(DEFAULT_DASHBOARD_CONFIGURATION.widgets.find((widget) => widget.widgetKey === "activity-calendar")?.layout.y).toBeLessThanOrEqual(19);
+    expect(DEFAULT_DASHBOARD_CONFIGURATION.widgets.find((widget) => widget.widgetKey === "personal-reminders")?.layout.y).toBeLessThanOrEqual(19);
+    expect(Object.keys(WIDGET_REGISTRY)).not.toContain("hourly-throughput");
+    expect(Object.keys(WIDGET_REGISTRY)).not.toContain("order-pipeline");
+  });
+
   it("accepts a valid saved configuration and trims user text", () => {
     const parsed = parseDashboardConfiguration({
       title: "  Warehouse Overview  ",
