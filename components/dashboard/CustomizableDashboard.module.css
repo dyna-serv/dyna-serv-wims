@@ -3,6 +3,35 @@
   container-type: inline-size;
 }
 
+/* Widget copy and values use one compact 12px scale; controls keep their
+   existing 44px hit areas. Scoped semantic selectors leave chart geometry,
+   shell controls and unrelated dashboard workspace controls untouched. */
+.widgetBody :global(h1),
+.widgetBody :global(h2),
+.widgetBody :global(h3),
+.widgetBody :global(h4),
+.widgetBody :global(p),
+.widgetBody :global(span),
+.widgetBody :global(li),
+.widgetBody :global(td),
+.widgetBody :global(th),
+.widgetBody :global(caption),
+.widgetBody :global(summary),
+.widgetBody :global(label),
+.widgetBody :global(button),
+.widgetBody :global(a),
+.widgetBody :global(strong),
+.widgetBody :global(dd),
+.widgetBody :global(dt),
+.widgetBody :global(time),
+.widgetBody :global(input),
+.widgetBody :global(select),
+.widgetBody :global(textarea),
+.widgetBody :global(svg text) {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
 .widgetGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -34,7 +63,20 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  overflow: visible;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-grey) var(--color-surface-light-grey);
+}
+
+.widgetBody::-webkit-scrollbar {
+  width: 0.5rem;
+}
+
+.widgetBody::-webkit-scrollbar-thumb {
+  border: 2px solid var(--color-surface-light-grey);
+  border-radius: 999px;
+  background: var(--color-text-grey);
 }
 
 .widgetBodyEditing {

@@ -1,7 +1,6 @@
 "use client";
 
 
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import dynamic from "next/dynamic";
@@ -155,25 +154,68 @@ function widgetTitle(widget: DashboardWidget): string {
   return widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label;
 }
 
-function compactViewRows(widgets: DashboardWidget[]): Map<string, number> {
-  const intervals = widgets
-    .map(({ layout: { y, h } }) => ({ start: y, end: y + h }))
-    .sort((a, b) => a.start - b.start);
-  const occupied: Array<{ start: number; end: number }> = [];
-  for (const interval of intervals) {
-    const previous = occupied.at(-1);
-    if (previous && interval.start <= previous.end) previous.end = Math.max(previous.end, interval.end);
-    else occupied.push({ ...interval });
+const VIEW_MINIMUM_ROWS: Partial<Record<WidgetKey, number>> = {
+  "stock-health": 7,
+  "work-queue": 6,
+  "shift-summary": 6,
+  "actionable-alerts": 6,
+  "period-comparison": 6,
+  "low-stock": 6,
+  "activity-calendar": 8,
+  "personal-reminders": 8,
+  "movement-trend": 7,
+  "location-occupancy": 7,
+  "quick-access": 5,
+  "outgoing-volume": 5,
+  "weekly-outgoing-trend": 6,
+  "delivery-performance": 6,
+  "recent-activity": 5,
+};
+
+function viewLayout(widgets: DashboardWidget[]): Map<string, { x: number; y: number; w: number; h: number }> {
+  const groups = new Map<number, DashboardWidget[]>();
+  for (const widget of [...widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)) {
+    const group = groups.get(widget.layout.y) ?? [];
+    group.push(widget);
+    groups.set(widget.layout.y, group);
   }
 
-  const compactY = (y: number) => occupied.reduce((rows, interval) => {
-    if (interval.start >= y) return rows;
-    return rows + Math.max(0, Math.min(y, interval.end) - interval.start);
-  }, 0);
-
-  // Only empty full-width grid rows are removed. Saved widths, heights, row
-  // alignment and all edit-mode coordinates remain unchanged.
-  return new Map(widgets.map((widget) => [widget.instanceId, compactY(widget.layout.y)]));
+  const display = new Map<string, { x: number; y: number; w: number; h: number }>();
+  let nextRow = 0;
+  for (const group of groups.values()) {
+    // Cards that share a row get one height. Content-heavy widgets receive
+    // enough view-only rows to contain their calendar/chart; saved geometry
+    // remains untouched and is still used by the editor.
+    const height = Math.max(...group.map((widget) => Math.max(
+      widget.layout.h,
+      VIEW_MINIMUM_ROWS[widget.widgetKey] ?? WIDGET_REGISTRY[widget.widgetKey].minSize.h,
+    )));
+    const minimumWidths = group.map((widget) => WIDGET_REGISTRY[widget.widgetKey].minSize.w);
+    const minimumTotal = minimumWidths.reduce((sum, width) => sum + width, 0);
+    const totalOriginalWidth = group.reduce((sum, widget) => sum + widget.layout.w, 0);
+    const widths = minimumWidths.map((minimum, index) => Math.max(
+      minimum,
+      Math.floor((group[index].layout.w / totalOriginalWidth) * 12),
+    ));
+    let remaining = 12 - widths.reduce((sum, width) => sum + width, 0);
+    while (remaining > 0) {
+      const nextIndex = group
+        .map((widget, index) => ({ index, remainder: (widget.layout.w / totalOriginalWidth) * 12 - Math.floor((widget.layout.w / totalOriginalWidth) * 12) }))
+        .sort((a, b) => b.remainder - a.remainder || a.index - b.index)[0].index;
+      widths[nextIndex] += 1;
+      remaining -= 1;
+    }
+    // Valid saved layouts guarantee their peer minimum widths fit within the
+    // 12-column grid. Keep a safe fallback if old data predates that contract.
+    if (minimumTotal > 12) widths.splice(0, widths.length, ...group.map(() => Math.floor(12 / group.length)));
+    let nextColumn = 0;
+    for (const [index, widget] of group.entries()) {
+      display.set(widget.instanceId, { x: nextColumn, y: nextRow, w: widths[index], h: height });
+      nextColumn += widths[index];
+    }
+    nextRow += height;
+  }
+  return display;
 }
 
 function widgetDataSettings(settings: Record<string, unknown>): string {
@@ -254,14 +296,14 @@ function WidgetSettings({
       </label>
       {formats.length > 1 && (
         <label className="font-body text-[14px] leading-5 text-on-surface">Chart style
-          <SearchableSelect className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} format`} value={currentFormat} onChange={(event) => onUpdateSetting("format", event.target.value)}>
+          <select className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} format`} value={currentFormat} onChange={(event) => onUpdateSetting("format", event.target.value)}>
             {formats.map((format) => <option key={format} value={format}>{format[0].toUpperCase() + format.slice(1)}</option>)}
-          </SearchableSelect>
+          </select>
         </label>
       )}
       {(widget.widgetKey === "shift-summary" || widget.widgetKey === "period-comparison") && (
         <label className="font-body text-[14px] leading-5 text-on-surface">Period
-          <SearchableSelect className={selectClass} value={String(widget.settings.period ?? "today")} onChange={(event) => {
+          <select className={selectClass} value={String(widget.settings.period ?? "today")} onChange={(event) => {
             onChange((current) => ({ ...current, settings: event.target.value === "custom"
               ? { period: "custom", from: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), to: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) }
               : { period: event.target.value } }));
@@ -269,7 +311,7 @@ function WidgetSettings({
             <option value="today">Today</option>
             <option value="week">This week</option>
             {widget.widgetKey === "shift-summary" && <option value="custom">Custom dates</option>}
-          </SearchableSelect>
+          </select>
         </label>
       )}
       {widget.widgetKey === "shift-summary" && widget.settings.period === "custom" && (
@@ -289,7 +331,7 @@ function WidgetSettings({
         const selectLabel = labelFor(field);
         return (
           <label key={field} className="font-body text-[14px] leading-5 text-on-surface">{selectLabel}
-            <SearchableSelect className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} ${selectLabel}`} value={currentValue || "default"}
+            <select className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} ${selectLabel}`} value={currentValue || "default"}
               onChange={(event) => {
               const value = event.target.value === "default" ? "" : event.target.value;
               onUpdateSetting(field, field === "recordLimit" && value ? Number(value) : value);
@@ -299,7 +341,7 @@ function WidgetSettings({
               <option value={currentValue}>Saved selection unavailable</option>
             )}
             {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-            </SearchableSelect>
+            </select>
           </label>
         );
       })}
@@ -764,7 +806,7 @@ export function CustomizableDashboard({
   };
 
   const pinnedIds = mergedWorkspace.layouts.find((layout) => layout.id === mergedWorkspace.activeLayoutId)?.pinnedWidgetIds ?? [];
-  const viewRowByWidget = isEditing ? null : compactViewRows(draft.widgets);
+  const displayLayoutByWidget = isEditing ? null : viewLayout(draft.widgets);
   const togglePin = (id: string) => {
     setWorkspaceDraft({ ...mergedWorkspace, layouts: mergedWorkspace.layouts.map((layout) =>
       layout.id === mergedWorkspace.activeLayoutId
@@ -783,10 +825,10 @@ export function CustomizableDashboard({
         id={`dashboard-widget-${widget.instanceId}`}
         className={`${styles.widget} min-w-0`}
         style={{
-          "--grid-x": widget.layout.x + 1,
-          "--grid-y": ((viewRowByWidget?.get(widget.instanceId) ?? widget.layout.y) + 1),
-          "--grid-w": widget.layout.w,
-          "--grid-h": widget.layout.h,
+          "--grid-x": (displayLayoutByWidget?.get(widget.instanceId)?.x ?? widget.layout.x) + 1,
+          "--grid-y": ((displayLayoutByWidget?.get(widget.instanceId)?.y ?? widget.layout.y) + 1),
+          "--grid-w": displayLayoutByWidget?.get(widget.instanceId)?.w ?? widget.layout.w,
+          "--grid-h": displayLayoutByWidget?.get(widget.instanceId)?.h ?? widget.layout.h,
         } as CSSProperties}
       >
         <div className="relative flex h-full min-w-0 flex-col rounded-xl">
