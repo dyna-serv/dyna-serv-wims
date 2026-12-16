@@ -1,5 +1,8 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import React, { useState, useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -133,32 +136,14 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
         {/* Omni Search Box */}
         <div className="relative flex-1 min-w-[280px]">
-          <Search
-            size={18}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-grey"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
+          <AutosuggestSearchInput
+            aria-label="Search trading sales records"
             value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-            }}
+            onSearch={setSearchQuery}
+            suggestions={rows.slice(0, 20).map((row) => ({ id: row.id, label: row.orderNumber, description: [row.party, row.item, row.lot].filter(Boolean).join(" · ") }))}
             placeholder="Search by order #, customer, item code, lot #…"
-            className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
+            inputClassName="min-h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 px-3 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-grey hover:text-on-surface"
-              aria-label="Clear search"
-            >
-              <X size={16} />
-            </button>
-          )}
         </div>
 
         {/* Filters */}
@@ -166,7 +151,7 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
           {hasMarginView && (
             <div className="flex items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 py-1.5">
               <span className="font-label text-label-xs uppercase text-text-grey">Margin:</span>
-              <select
+              <SearchableSelect
                 value={marginFilter}
                 onChange={(e) => {
                   setMarginFilter(e.target.value);
@@ -177,7 +162,7 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
                 <option value="high_margin">High (&ge;30%)</option>
                 <option value="medium_margin">Medium (10–30%)</option>
                 <option value="low_margin">Low (&lt;10%)</option>
-              </select>
+              </SearchableSelect>
             </div>
           )}
 

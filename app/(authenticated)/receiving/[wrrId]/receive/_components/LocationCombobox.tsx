@@ -76,21 +76,31 @@ export function LocationCombobox({
       <input
         id={id}
         type="search"
+        role="combobox"
         value={query}
         required={required}
         pattern={name ? selectedLabelPattern : undefined}
         title={name ? "Scan or choose a location from the suggestions." : undefined}
         autoFocus={autoFocus}
         aria-describedby={ariaDescribedBy}
+        aria-label={ariaLabel}
+        aria-expanded={listVisible}
+        aria-controls={listVisible ? `${id}-suggestions` : undefined}
+        aria-activedescendant={listVisible && activeIndex >= 0 ? `${id}-option-${activeIndex}` : undefined}
+        aria-autocomplete="list"
         autoComplete="off"
         placeholder={placeholder}
         onFocus={() => {
           setIsFocused(true);
           setOpen(true);
+          setActiveIndex(-1);
+          setScanMessage("");
         }}
         onChange={(event) => {
           const nextQuery = event.target.value;
           setQuery(nextQuery);
+          setActiveIndex(-1);
+          setScanMessage("");
           const stillMatchesSelection =
             Boolean(selected) &&
             nextQuery.trim().toLocaleLowerCase() ===

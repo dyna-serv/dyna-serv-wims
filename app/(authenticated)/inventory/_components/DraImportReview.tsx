@@ -1,11 +1,14 @@
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "@/components/ui/icons";
 import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import type { DraParseOptions, DraParseResult, ParsedDraRow } from "@/lib/parsers/dra-parser";
 import { parseDraDocumentAction } from "../_actions";
+import { decideImportItemSuggestion, suggestDraItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
 
 type Model = "vmi" | "trading" | "supplies";
 type Source = {
@@ -222,15 +225,15 @@ export function DraImportReview(props: Props) {
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">Review spreadsheet columns</summary>
             <p className="mb-3">Map the columns present in your file. A location column is not required. Re-reading columns resets row corrections.</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label>Worksheet<select className={inputClass} value={options.sheetName ?? ""} disabled={busy} onChange={(e) => { setMappingDirty(true); void readDocument({ sheetName: e.target.value }); }}>
-                {result.spreadsheet.sheetNames.map((name) => <option key={name}>{name}</option>)}</select></label>
+              <label>Worksheet<SearchableSelect className={inputClass} value={options.sheetName ?? ""} disabled={busy} onChange={(e) => { setMappingDirty(true); void readDocument({ sheetName: e.target.value }); }}>
+                {result.spreadsheet.sheetNames.map((name) => <option key={name}>{name}</option>)}</SearchableSelect></label>
               <label>Header row<input type="number" min="1" max="10000" className={inputClass} value={(options.headerRowIndex ?? 0) + 1} disabled={busy}
                 onChange={(e) => { setOptions((current) => ({ ...current, headerRowIndex: Number(e.target.value) - 1 })); setMappingDirty(true); }} /></label>
               {(Object.keys(columnLabels) as Array<keyof typeof columnLabels>).map((key) => <label key={key}>{columnLabels[key]} column
-                <select className={inputClass} aria-label={`${columnLabels[key]} column`} value={options.columnMap?.[key] ?? ""} disabled={busy}
+                <SearchableSelect className={inputClass} aria-label={`${columnLabels[key]} column`} value={options.columnMap?.[key] ?? ""} disabled={busy}
                   onChange={(e) => { const index = e.target.value; setOptions((current) => ({ ...current, columnMap: { ...current.columnMap, [key]: index === "" ? undefined : Number(index) } })); setMappingDirty(true); }}>
                   <option value="">Not in file</option>{result.spreadsheet!.columns.map((column) => <option key={column.index} value={column.index}>{column.index + 1}: {column.label || "Unnamed column"}</option>)}
-                </select></label>)}
+                </SearchableSelect></label>)}
             </div>
             <button type="button" className={`${buttonClass} mt-3`} disabled={busy} onClick={() => void readDocument(options)}>Re-read columns</button>
             {mappingDirty && <p role="status" className="mt-2">Column mapping changed. Re-read columns before using these rows.</p>}
@@ -240,17 +243,23 @@ export function DraImportReview(props: Props) {
             {result.header.requestingOrganization && <p>Requesting Organization in document: <strong>{result.header.requestingOrganization}</strong></p>}
             {result.header.recipientOrganization && <p>Delivery to in document: <strong>{result.header.recipientOrganization}</strong></p>}
             <div className="grid gap-3 sm:grid-cols-2">
-              <label>Organization<select className={inputClass} value={organizationId} disabled={busy} onChange={(e) => changeOrganization(e.target.value)}>
-                <option value="">Select Organization</option>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
-              <label>Inventory Model<select className={inputClass} value={flowType} disabled={busy || !organizationId} onChange={(e) => { const model = e.target.value as Model; setFlowType(model); setCustomerPartyId(model === "vmi" || model === "supplies" ? organizationId : ""); setEndCustomerPartyId(""); }}>
-                <option value="">Select Inventory Model</option>{models.map((model) => <option key={model} value={model}>{model === "vmi" ? "VMI" : model === "trading" ? "Trading" : "Supplies"}</option>)}</select></label>
-              {(flowType === "vmi" || flowType === "trading") && <label>{flowType === "vmi" ? "End Customer" : "Trading Customer"}<select className={inputClass} value={flowType === "vmi" ? endCustomerPartyId : customerPartyId} disabled={busy}
+              <label>Organization<SearchableSelect className={inputClass} value={organizationId} disabled={busy} onChange={(e) => changeOrganization(e.target.value)}>
+                <option value="">Select Organization</option>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</SearchableSelect></label>
+              <label>Inventory Model<SearchableSelect className={inputClass} value={flowType} disabled={busy || !organizationId} onChange={(e) => { const model = e.target.value as Model; setFlowType(model); setCustomerPartyId(model === "vmi" || model === "supplies" ? organizationId : ""); setEndCustomerPartyId(""); }}>
+                <option value="">Select Inventory Model</option>{models.map((model) => <option key={model} value={model}>{model === "vmi" ? "VMI" : model === "trading" ? "Trading" : "Supplies"}</option>)}</SearchableSelect></label>
+              {(flowType === "vmi" || flowType === "trading") && <label>{flowType === "vmi" ? "End Customer" : "Trading Customer"}<SearchableSelect className={inputClass} value={flowType === "vmi" ? endCustomerPartyId : customerPartyId} disabled={busy}
                 onChange={(e) => flowType === "vmi" ? setEndCustomerPartyId(e.target.value) : setCustomerPartyId(e.target.value)}>
-                <option value="">Select recipient</option>{recipients.map((recipient) => <option key={recipient.id} value={recipient.id}>{recipient.code} · {recipient.name}</option>)}</select></label>}
+                <option value="">Select recipient</option>{recipients.map((recipient) => <option key={recipient.id} value={recipient.id}>{recipient.code} · {recipient.name}</option>)}</SearchableSelect></label>}
             </div>
             {headerConflict && <label className="flex min-h-11 items-center gap-3 rounded-lg border border-status-held/30 p-3"><input type="checkbox" checked={headerConfirmed} onChange={(e) => setHeaderConfirmed(e.target.checked)} />I reviewed the document requester and confirm the selected Organization owns this stock.</label>}
             {result.warnings.length > 0 && <div role="status" className="rounded-lg border border-status-held/30 p-3"><p className="font-semibold">Document needs review</p><ul className="mt-1 list-disc pl-5">{result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}
             {result.rows.length === 0 && <p role="status">No release rows were extracted. Review spreadsheet columns, or upload a searchable PDF, Excel, or CSV file with item codes and quantities.</p>}
+            <section className="rounded-lg border border-outline-variant/40 bg-surface-white p-3" aria-label="AI item suggestions">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">AI item suggestions</p><p className="mt-1 text-text-grey">Suggestions are limited to active stock for the selected Organization and Inventory Model. Review each one before using it.</p></div>
+                <button type="button" className={buttonClass} disabled={busy || aiBusy || !organizationId || !flowType} onClick={() => void requestAiMatches()}>{aiBusy ? "Reviewing rows…" : "Suggest item matches"}</button></div>
+              {aiMessage && <p role="status" className="mt-3">{aiMessage}</p>}
+              {aiSuggestions.length > 0 && <ul className="mt-3 space-y-2">{aiSuggestions.map((suggestion) => <li key={suggestion.id} className="rounded-lg border border-outline-variant/40 p-3"><p>Row {suggestion.sourceRow}: <strong>{suggestion.candidateCode} · {suggestion.candidateName}</strong> ({suggestion.confidence} confidence)</p><p className="mt-1 text-text-grey">{suggestion.explanation}</p><div className="mt-2 flex gap-2"><button type="button" className={buttonClass} onClick={() => void decideAiMatch(suggestion, "accepted")}>Accept suggestion</button><button type="button" className={buttonClass} onClick={() => void decideAiMatch(suggestion, "rejected")}>Reject</button></div></li>)}</ul>}
+            </section>
             <div className="space-y-3">{details.map(({ row, original, item, boxes, issue, originalMismatch }, index) => {
               const rowNumber = original?.sourceRow ?? index + 1;
               return <section key={index} aria-label={`DRA row ${rowNumber}`} className="rounded-lg border border-outline-variant/50 p-3">
@@ -258,10 +267,10 @@ export function DraImportReview(props: Props) {
                   <label className="flex min-h-11 items-center gap-2"><input type="checkbox" aria-label={`Exclude row ${rowNumber}`} checked={row.excluded} onChange={(e) => patchRow(index, { excluded: e.target.checked })} />Exclude this row</label></div>
                 {!row.excluded && <>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <label className="sm:col-span-2 lg:col-span-1">Enrolled item<select className={inputClass} aria-label={`Enrolled item for row ${rowNumber}`} value={row.itemId} onChange={(e) => patchRow(index, { itemId: e.target.value, corrected: false })}>
-                      <option value="">Select an enrolled item</option>{catalog.map((candidate) => <option key={candidate.itemId} value={candidate.itemId}>{(flowType === "vmi" ? candidate.supplierItemCode : candidate.dsgcItemNumber) || candidate.itemCode} · {candidate.itemName}</option>)}</select></label>
+                    <label className="sm:col-span-2 lg:col-span-1">Enrolled item<SearchableSelect className={inputClass} aria-label={`Enrolled item for row ${rowNumber}`} value={row.itemId} onChange={(e) => patchRow(index, { itemId: e.target.value, corrected: false })}>
+                      <option value="">Select an enrolled item</option>{catalog.map((candidate) => <option key={candidate.itemId} value={candidate.itemId}>{(flowType === "vmi" ? candidate.supplierItemCode : candidate.dsgcItemNumber) || candidate.itemCode} · {candidate.itemName}</option>)}</SearchableSelect></label>
                     <label>Requested quantity<input className={inputClass} aria-label={`Requested quantity for row ${rowNumber}`} type="number" min="1" step="1" value={row.quantity} onChange={(e) => patchRow(index, { quantity: e.target.value, corrected: false })} /></label>
-                    <label>Quantity unit<select className={inputClass} aria-label={`Quantity unit for row ${rowNumber}`} value={row.unit} onChange={(e) => patchRow(index, { unit: e.target.value as ReviewRow["unit"], corrected: false })}><option value="boxes">Boxes</option><option value="units">Base units</option></select></label>
+                    <label>Quantity unit<SearchableSelect className={inputClass} aria-label={`Quantity unit for row ${rowNumber}`} value={row.unit} onChange={(e) => patchRow(index, { unit: e.target.value as ReviewRow["unit"], corrected: false })}><option value="boxes">Boxes</option><option value="units">Base units</option></SearchableSelect></label>
                     <label>Customer item code (optional)<input className={inputClass} aria-label={`Customer item code for row ${rowNumber}`} maxLength={100} value={row.customerItemCode} onChange={(e) => patchRow(index, { customerItemCode: e.target.value })} /></label>
                   </div>
                   {item && <p className="mt-2">Enrolled SPQ: {item.spq} {item.uom} per box{positiveInteger(boxes) ? ` · Requested: ${boxes} boxes (${boxes * item.spq} ${item.uom})` : ""}</p>}

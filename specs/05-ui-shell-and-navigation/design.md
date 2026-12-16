@@ -332,6 +332,20 @@ All feature tables consume this shared contract:
 - **Shared Filter Bar**: Standard fields: Date range (`from`, `to`), Organization, Inventory Model, and item/entity search.
 - **Flow-Based Item Code Display**: `vmi` → `supplier_item_code`; `trading`/`supplies` → `dsgc_item_number`. The forbidden label `dsgc part number` is prohibited.
 
+### 8.1 Search, autosuggest, and selectable-option contract
+
+The Product Owner's 2026-12-16 request applies autosuggest to every user-facing search field and searchable suggestions to every value-selection dropdown. This extends the shared interaction contract; it does not authorize broader data visibility or change feature workflow ownership.
+
+- Search suggestions come from the active, authorized search scope. Table searches may suggest only server-authorized matches; entity searches may use the current authorized option set or an authorized asynchronous query. Selecting a suggestion applies that exact result or its search term without silently changing unrelated filters.
+- Search fields expose a visible label or accessible name, scope-revealing placeholder/helper text, an explicit clear action, and a suggestion surface with a concise result identity. Search updates as the user types where the underlying data source permits it. Suggestions are not stored as history by default.
+- Every value-selection dropdown exposes a query field when opened, narrows its existing options as text is entered, and presents the filtered options as suggestions. It preserves existing value IDs, form names, single/multi-select semantics, dependent-option behavior, and authorization checks. Multi-select filters remain checkable multi-select lists.
+- Use accessible web semantics for editable comboboxes: `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete`, listbox/option semantics, stable option IDs, and active-descendant state where applicable. Support Arrow Up/Down, Enter, Escape, Tab, pointer, and touch without trapping focus. Announce result count and empty/loading/unavailable states.
+- Searchable option controls must support long content and small screens without clipping the active option or covering the field's recovery action. Office targets remain at least 44×44px; floor controls follow the 56px default and 64px primary-action rule.
+- Keep exact scanner/QR/barcode validation fields scan-ready and exact-match. They are operational inputs, not predictive record searches. Dedicated date/time pickers and command/action menus keep their distinct selection semantics.
+- Preserve server-side query authorization and RLS. Suggestions may not expose records merely because their names match. Do not introduce recent-search persistence without an approved privacy decision.
+
+Apple Human Interface Guidelines reviewed 2026-12-16: Search Fields (clear affordance, scope, immediate search, contextual suggestions); Searching (suggestions, corrections, privacy of history); Text Fields (labels and combo boxes when text pairs with choices); Pickers (selection presentation depends on choice list and use). Apply these as accessible web patterns alongside the approved Dyna-Serv workflow and visual system; this is not a claim of Apple-platform conformance.
+
 ## 9. Shared state boundaries
 
 | State | Owner | Shell Responsibility |

@@ -136,6 +136,7 @@ export function Select<T extends object = object>({
   // Pressing the trigger while open closes the popover instead of reopening
   const allowOpenChange = useTriggerToggle(isOpen, triggerRef);
   const compact = variant === "compact";
+  const searchLabel = `${typeof label === "string" ? label : props["aria-label"] ?? "Options"} search`;
 
   return (
     <AriaSelect
@@ -188,7 +189,12 @@ export function Select<T extends object = object>({
             )}
           >
             <SelectStyleContext.Provider value={{ surface, variant }}>
-              <SelectList items={items}>{children}</SelectList>
+              <SelectList
+                items={items}
+                searchLabel={searchLabel}
+              >
+                {children}
+              </SelectList>
             </SelectStyleContext.Provider>
           </AriaPopover>
         </>
@@ -209,13 +215,36 @@ export function Select<T extends object = object>({
  */
 function SelectList<T extends object>({
   items,
+  searchLabel,
   children,
 }: {
   items?: Iterable<T>;
+  searchLabel: string;
   children: ReactNode;
 }) {
   const { surface } = useContext(SelectStyleContext);
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const filteredItems = items
+    ? Array.from(items).filter((item) => {
+        if (!normalizedQuery) return true;
+        const candidate = item as T & { textValue?: string; label?: string; name?: string; title?: string; id?: string };
+        const text = candidate.textValue ?? candidate.label ?? candidate.name ?? candidate.title ?? candidate.id ?? String(item);
+        return text.toLocaleLowerCase().includes(normalizedQuery);
+      })
+    : undefined;
+  const filteredChildren = normalizedQuery && !items
+    ? React.Children.toArray(children).filter((child) => {
+        if (!React.isValidElement<{ children?: ReactNode; textValue?: string }>(child)) return false;
+        const text = child.props.textValue ?? textFromNode(child.props.children);
+        return text.toLocaleLowerCase().includes(normalizedQuery);
+      })
+    : children;
+  const hasNoMatches = normalizedQuery && (
+    filteredItems ? filteredItems.length === 0 : React.Children.count(filteredChildren) === 0
+  );
   useLayoutEffect(() => {
     const list = listRef.current;
     const selected = list?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
@@ -226,19 +255,57 @@ function SelectList<T extends object>({
   }, []);
   return (
     <div className="relative flex min-h-0 flex-col">
+      <div className={`relative shrink-0 border-b border-border px-2 py-2 ${surface === "floor" ? "min-h-14" : "min-h-11"}`}>
+        <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-text-secondary" />
+        <input
+          ref={inputRef}
+          type="search"
+          aria-label={searchLabel}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
+            }
+          }}
+          placeholder="Search options…"
+          className={`w-full rounded-lg border border-outline-variant bg-surface-white pl-9 pr-10 font-body text-body-md text-on-surface placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-primary ${surface === "floor" ? "min-h-14 text-base" : "min-h-11"}`}
+        />
+        {query ? (
+          <button
+            type="button"
+            aria-label="Clear option search"
+            onClick={() => { setQuery(""); inputRef.current?.focus(); }}
+            className={`absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded-full text-text-secondary focus-visible:outline-2 focus-visible:outline-primary ${surface === "floor" ? "size-14" : "size-11"}`}
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        ) : null}
+      </div>
       <AriaListBox
         ref={listRef}
-        items={items}
+        items={filteredItems}
         className={joinClasses(
           MENU_ITEMS_CONTAINER,
           "min-h-0 overflow-y-auto overscroll-contain",
           surface === "floor" ? "max-h-[264px]" : "max-h-[208px]",
         )}
       >
-        {children}
+        {filteredChildren}
       </AriaListBox>
+      {hasNoMatches ? (
+        <p role="status" className="px-3 py-3 font-body text-body-sm text-text-secondary">No matching options.</p>
+      ) : null}
     </div>
   );
+}
+
+function textFromNode(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textFromNode).join(" ");
+  if (React.isValidElement<{ children?: ReactNode }>(node)) return textFromNode(node.props.children);
+  return "";
 }
 
 export interface SelectItemProps extends Omit<AriaListBoxItemProps, "children"> {

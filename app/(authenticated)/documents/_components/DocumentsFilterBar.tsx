@@ -11,25 +11,42 @@ export interface FilterPartyOption {
   code: string;
 }
 
+export function useDocumentsArchiveSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
+  const searchValue = searchParams.get("q") ?? "";
+  const onSearchValueChange = useCallback((value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value.trim()) params.set("q", value);
+    else params.delete("q");
+    params.delete("page");
+    startTransition(() => router.replace(`${pathname}?${params.toString()}`));
+  }, [pathname, router, searchParams]);
+
+  return { searchValue, onSearchValueChange };
+}
+
 interface DocumentsFilterBarProps {
   organizations: FilterPartyOption[];
   activeTab: string;
-  organizationLabel: string;
   showOrganizationFilter: boolean;
+  showSearch?: boolean;
 }
 
 export function DocumentsFilterBar({
   organizations,
   activeTab,
-  organizationLabel,
   showOrganizationFilter,
+  showSearch = false,
 }: DocumentsFilterBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const { searchValue: currentSearch, onSearchValueChange: updateSearch } = useDocumentsArchiveSearch();
 
-  const currentSearch = searchParams.get("q") ?? "";
   const currentParty = searchParams.get("partyId") ?? "";
   const currentFrom = searchParams.get("from") ?? "";
   const currentTo = searchParams.get("to") ?? "";
@@ -58,80 +75,71 @@ export function DocumentsFilterBar({
     });
   }, [activeTab, pathname, router]);
 
-  const hasActiveFilters = Boolean(
-    currentSearch || currentParty || currentFrom || currentTo,
-  );
+  // When records are present, DataTable owns the quick-search reset action.
+  // Keep a reset here for the empty-result toolbar where DataTable is not rendered.
+  const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
 
   return (
-    <div className="mb-4 space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-elevation-1">
-      <div className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_minmax(220px,auto)_minmax(200px,auto)_minmax(200px,auto)_auto] lg:items-center">
-        {/* Search input */}
-        <div className="relative min-w-0">
-          <label htmlFor="document-filter-search" className="sr-only">Search documents</label>
+    <div className="flex flex-wrap items-center gap-2">
+      {showSearch && (
+        <div className="min-w-[180px] flex-1">
           <FilterSearchInput
-            id="document-filter-search"
+            aria-label="Search documents, references, lots, or organizations"
             placeholder="Search documents, references, lots, or organizations"
             value={currentSearch}
-            onChange={(e) => updateParam("q", e.target.value)}
-            onClear={() => updateParam("q", null)}
+            onChange={(event) => updateSearch(event.target.value)}
+            onClear={() => updateSearch("")}
+            suggestions={organizations.slice(0, 20).map((organization) => ({
+              id: organization.id,
+              label: organization.name,
+              description: organization.code,
+            }))}
           />
         </div>
-
-        {/* Organization dropdown — only where the active document type has
-            a meaningful organization relationship and the user is not
-            already restricted to one organization by RBAC. */}
-        {showOrganizationFilter && (
-          <div className="w-full lg:w-auto">
-            <FilterSelect
-              label={organizationLabel}
-              value={currentParty}
-              onChange={(value) => updateParam("partyId", value)}
-              options={[
-                { value: "", label: "All Organizations" },
-                ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
-              ]}
-              className="w-full lg:min-w-[250px]"
-            />
-          </div>
-        )}
-
-        {/* Date Range Inputs & Reset Action */}
-        <div className="contents">
-          <div className="grid grid-cols-2 gap-3 lg:contents">
-            {/* From date */}
-            <FilterDateInput
-              label="From"
-              value={currentFrom}
-              onChange={(e) => updateParam("from", e.target.value)}
-              aria-label="Filter from date"
-              className="w-full"
-            />
-
-            {/* To date */}
-            <FilterDateInput
-              label="To"
-              value={currentTo}
-              onChange={(e) => updateParam("to", e.target.value)}
-              aria-label="Filter to date"
-              className="w-full"
-            />
-          </div>
-
-          {/* Reset button: aligned with dates on mobile, and at end on desktop */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-body text-sm font-semibold text-text-secondary hover:border-primary hover:text-text-primary transition-colors cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              title="Reset all filters"
-            >
-              <X size={14} />
-              <span>Reset</span>
-            </button>
-          )}
+      )}
+      {/* Organization dropdown — only where the active document type has
+          a meaningful organization relationship and the user is not
+          already restricted to one organization by RBAC. */}
+      {showOrganizationFilter && (
+        <div className="min-w-[180px] flex-1 sm:flex-none">
+          <FilterSelect
+            label="Organization"
+            value={currentParty}
+            onChange={(value) => updateParam("partyId", value)}
+            options={[
+              { value: "", label: "All Organizations" },
+              ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
+            ]}
+            className="w-full sm:min-w-[220px]"
+          />
         </div>
-      </div>
+      )}
 
+      <FilterDateInput
+        label="From"
+        value={currentFrom}
+        onChange={(e) => updateParam("from", e.target.value)}
+        aria-label="Filter from date"
+        className="w-full sm:w-auto"
+      />
+      <FilterDateInput
+        label="To"
+        value={currentTo}
+        onChange={(e) => updateParam("to", e.target.value)}
+        aria-label="Filter to date"
+        className="w-full sm:w-auto"
+      />
+      {hasActiveFilters && (
+        <button
+          type="button"
+          onClick={clearAllFilters}
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-body text-sm font-semibold text-text-secondary hover:border-primary hover:text-text-primary transition-colors cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          title="Reset all filters"
+        >
+          <X size={14} />
+          <span>Reset</span>
+        </button>
+      )}
     </div>
   );
 }

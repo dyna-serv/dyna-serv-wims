@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // Approval Queue — request detail, target snapshot, and approve/reject controls.
 //
 // Traceability:
@@ -680,7 +681,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                   <span aria-hidden="true" className="text-brand-red">*</span>
                   <span className="sr-only">(required)</span>
                 </label>
-                <select
+                <SearchableSelect
                   id="reject-reason-category"
                   name="reason_category"
                   required
@@ -695,7 +696,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Optional additional note */}

@@ -20,6 +20,32 @@ const assignedItem = {
 };
 
 describe("WrrLineItems mobile item selection", () => {
+  it("labels the item and date controls with their visible field names", () => {
+    render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
+
+    expect(screen.getByRole("combobox", { name: "DSGC Item Number" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manufacturing Date" }));
+    expect(screen.getByRole("dialog", { name: "Choose date" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Expiry Date" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Choose date" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the date popup inside the viewport near the right edge", () => {
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const left = this.getAttribute("role") === "dialog" ? 0 : window.innerWidth - 100;
+      const width = this.getAttribute("role") === "dialog" ? 352 : 100;
+      return { x: left, y: 0, left, top: 0, right: left + width, bottom: 40, width, height: 40, toJSON: () => ({}) };
+    });
+    try {
+      render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Manufacturing Date" }));
+      expect(screen.getByRole("dialog", { name: "Choose date" })).toHaveStyle({ left: "-260px" });
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
   it("shows an assigned material and applies its enrolled values", () => {
     render(
       <WrrLineItems

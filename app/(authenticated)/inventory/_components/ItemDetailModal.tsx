@@ -41,6 +41,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 import { getContextDefinition } from "@/lib/help/catalog";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 
 interface ItemDetailModalProps {
   isOpen: boolean;
@@ -704,16 +705,15 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
 
                       {/* Right: View Mode Toggle & Search */}
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="relative">
-                          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                          <input
-                            type="text"
-                            value={movementSearch}
-                            onChange={(e) => setMovementSearch(e.target.value)}
-                            placeholder="Search lot, doc #, operator..."
-                            className="h-8 w-48 rounded-xl border border-slate-200 bg-surface-white pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                          />
-                        </div>
+                        <AutosuggestSearchInput
+                          value={movementSearch}
+                          onSearch={setMovementSearch}
+                          suggestions={movementSuggestions}
+                          suggestionsLabel="Movement search suggestions"
+                          emptySuggestionsText="No movement references match this search."
+                          placeholder="Search lot, doc #, operator..."
+                          inputClassName="h-11 w-64 rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+                        />
 
                         <div className="flex rounded-xl border border-slate-200 bg-surface-white p-0.5 shadow-xs">
                           <button

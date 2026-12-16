@@ -186,17 +186,18 @@ export function OrganizationsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
+      enableGlobalSearch={false}
       stickyColumnIds={["code"]}
       title="Organizations Directory"
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
       icon={<Building2 size={18} />}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton
             data={data}
             filename="organizations_directory"
             sheetName="Organizations"
-            buttonLabel="Export Orgs"
+            buttonLabel="Export loaded rows"
             columns={[
               { header: "Code", key: "code" },
               { header: "Name", key: "name" },

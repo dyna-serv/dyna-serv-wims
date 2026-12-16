@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 // WRR line items — dynamic list of expected line inputs.
 //
 // Traceability:
@@ -246,11 +248,11 @@ export function WrrLineItems({
         return (
           <div
             key={index}
-            className="rounded-2xl border border-slate-200/80 bg-[#FAFAFA] p-5 shadow-xs space-y-4"
+            className="min-w-0 space-y-4 rounded-2xl border border-slate-200/80 bg-surface-light-grey/50 p-3 shadow-xs sm:p-4"
           >
             {/* Line Card Header */}
-            <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-navy font-mono text-xs font-bold text-surface-white">
                   {index + 1}
                 </span>
@@ -281,16 +283,17 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_expectedCartonCount`} value={line.cartonQty} />
             <input type="hidden" name={`line_${index}_disposition`} value="store" />
 
-            {/* Row 1: Item Identification (3 balanced columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+            {/* Let fields wrap according to the space inside the form card. */}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4">
               {/* Col 1: Item Code (Combobox) */}
               <div>
-                <label className="block font-label text-label text-text-grey">
+                <label htmlFor={`line-${index}-itemCode`} className="block font-label text-label text-text-grey">
                   {itemCodeLabel(flowType)} <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <div className="mt-1">
                   <ItemSearchCombobox
                     index={index}
+                    label={itemCodeLabel(flowType)}
                     flowType={flowType}
                     vendorPartyId={vendorPartyId}
                     availableItems={availableItems}
@@ -310,12 +313,13 @@ export function WrrLineItems({
                 <label htmlFor={`line-${index}-itemDescription`} className="block font-label text-label text-text-grey">
                   Item Description
                 </label>
-                <input
+                <textarea
                   id={`line-${index}-itemDescription`}
                   value={line.itemDescription}
                   readOnly
+                  rows={2}
                   placeholder="Auto-filled from item selection"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-slate-100/70 px-3 font-body text-body-md text-slate-700 placeholder:text-status-neutral truncate"
+                  className="mt-1 min-h-11 w-full resize-y rounded-lg border border-slate-200 bg-surface-light-grey px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral"
                 />
               </div>
 
@@ -336,19 +340,21 @@ export function WrrLineItems({
             </div>
 
             {/* Row 2: Expected lot and dates */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4">
               <div>
                 <label htmlFor={`line-${index}-lotNumber`} className="block font-label text-label text-text-grey">Expected Lot Number (CIPL)</label>
                 <input id={`line-${index}-lotNumber`} value={line.lotNumber} readOnly={isImported} onChange={(e) => updateLine(index, "lotNumber", e.target.value)} placeholder="Not supplied" className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-body text-body-md text-on-surface ${isImported ? "bg-slate-100" : "bg-surface-white"}`} />
-                <p className="mt-1 font-body text-[11px] text-text-grey">Expected lot only; it does not define pallet contents.</p>
+                <p className="mt-1 font-body text-body-sm text-text-grey">Expected lot only; it does not define pallet contents.</p>
               </div>
               {/* Col 1: Manufacturing Date */}
               <div>
-                <label htmlFor={`line-${index}-manufactureDate`} className="block font-label text-label text-text-grey">
+                <label id={`line-${index}-manufactureDate-label`} htmlFor={`line-${index}-manufactureDate`} className="block font-label text-label text-text-grey">
                   Manufacturing Date
                 </label>
                 <DatePickerField
                   id={`line-${index}-manufactureDate`}
+                  labelId={`line-${index}-manufactureDate-label`}
+                  fitViewport
                   name={`line_${index}_manufactureDate`}
                   value={line.manufactureDate}
                   onChange={(value) => updateLine(index, "manufactureDate", value)}
@@ -357,11 +363,13 @@ export function WrrLineItems({
 
               {/* Col 2: Expiry Date — mandatory for perishable items */}
               <div>
-                <label htmlFor={`line-${index}-expiryDate`} className="block font-label text-label text-text-grey">
+                <label id={`line-${index}-expiryDate-label`} htmlFor={`line-${index}-expiryDate`} className="block font-label text-label text-text-grey">
                   Expiry Date {isPerishable && <span aria-hidden="true" className="text-brand-red">*</span>}
                 </label>
                 <DatePickerField
                   id={`line-${index}-expiryDate`}
+                  labelId={`line-${index}-expiryDate-label`}
+                  fitViewport
                   name={`line_${index}_expiryDate`}
                   value={line.expiryDate}
                   required={isPerishable}
@@ -388,7 +396,7 @@ export function WrrLineItems({
             </div>
 
             {/* Row 3: Pre-alert quantities and packaging validation */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4">
               {/* Col 1: CIPL carton quantity, with total units derived from SPQ */}
               <div>
                 {selectedItem ? (
@@ -405,7 +413,7 @@ export function WrrLineItems({
                       className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface ${isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"}`}
                     />
                     <input type="hidden" name={`line_${index}_expectedQty`} value={line.expectedQty} />
-                    <p className="mt-1 font-body text-[11px] text-text-grey">
+                    <p className="mt-1 font-body text-body-sm text-text-grey">
                       {line.cartonQty
                         ? `${line.expectedQty} total units (${line.cartonQty} cartons × SPQ ${selectedItem.spq}).`
                         : `Total units are calculated from cartons × SPQ ${selectedItem.spq}.`}
@@ -427,7 +435,7 @@ export function WrrLineItems({
                       onChange={(e) => updateLine(index, "expectedQty", e.target.value)}
                       className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-mono text-mono-md text-on-surface"
                     />
-                    <p className="mt-1 font-body text-[11px] text-text-grey">
+                    <p className="mt-1 font-body text-body-sm text-text-grey">
                       Total base units from the CIPL/WRR.
                     </p>
                   </>
@@ -438,7 +446,7 @@ export function WrrLineItems({
               <div>
                 <label className="block font-label text-label text-text-grey">Expected Total Units</label>
                 <div aria-live="polite" className="mt-1 flex h-11 items-center rounded-lg border border-outline-variant/40 bg-surface-white px-3 font-mono text-mono-md text-on-surface">{line.expectedQty || "Resolve item and SPQ"}</div>
-                <p className="mt-1 font-body text-[11px] text-text-grey">
+                <p className="mt-1 font-body text-body-sm text-text-grey">
                   {selectedItem ? `${line.cartonQty || "0"} cartons × SPQ ${selectedItem.spq}.` : "Select an enrolled item to validate total units against SPQ."}
                 </p>
               </div>
@@ -463,7 +471,7 @@ export function WrrLineItems({
                     isImported ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
                   }`}
                 />
-                <p className="mt-1 font-body text-[11px] text-text-grey">
+                <p className="mt-1 font-body text-body-sm text-text-grey">
                   Cubic meter volume per carton
                 </p>
               </div>
@@ -474,9 +482,9 @@ export function WrrLineItems({
                   UOM <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <div className="relative mt-1">
-                  <select
+                  <SearchableSelect
                     id={`line-${index}-uom`}
-                    name={`line_${index}_uom`}
+                    name={line.itemId || isImported ? undefined : `line_${index}_uom`}
                     required
                     disabled={Boolean(line.itemId) || isImported}
                     value={line.uom}
@@ -492,11 +500,11 @@ export function WrrLineItems({
                     {STANDARD_UOM_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                   {(line.itemId || isImported) && <input type="hidden" name={`line_${index}_uom`} value={line.uom} />}
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-grey" aria-hidden="true" />
                 </div>
-                <p className="mt-1 font-body text-[11px] text-text-grey">
+                <p className="mt-1 font-body text-body-sm text-text-grey">
                   {line.itemId ? "Inherited from enrolled item" : "Standard unit of measure"}
                 </p>
               </div>

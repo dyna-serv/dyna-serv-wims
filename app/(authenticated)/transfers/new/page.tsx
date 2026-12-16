@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // Create Transfer — office request form.
 //
 // Traceability:
@@ -223,7 +224,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 </span>
                 <span className="sr-only">(required)</span>
               </label>
-              <select
+              <SearchableSelect
                 id="fromLocationId"
                 name="fromLocationId"
                 required
@@ -236,7 +237,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                     {loc.label} ({loc.locationType} · Zone {loc.zone})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* To Location ID — required */}
@@ -251,7 +252,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 </span>
                 <span className="sr-only">(required)</span>
               </label>
-              <select
+              <SearchableSelect
                 id="toLocationId"
                 name="toLocationId"
                 required
@@ -264,7 +265,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                     {loc.label} ({loc.locationType} · Zone {loc.zone})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* Inventory Model — required */}
@@ -279,7 +280,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 </span>
                 <span className="sr-only">(required)</span>
               </label>
-              <select
+              <SearchableSelect
                 id="flowType"
                 name="flowType"
                 required
@@ -290,7 +291,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
                 <option value="vmi">VMI</option>
                 <option value="trading">Trading</option>
                 <option value="supplies">Supplies</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* Reason — optional */}

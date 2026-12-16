@@ -1,18 +1,22 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { FileText, Eye, Download, Share2, Package } from "@/components/ui/icons";
 import type { WrrArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface WrrDocumentsTableProps {
   rows: WrrArchiveRow[];
+  filters?: ReactNode;
 }
 
-export function WrrDocumentsTable({ rows }: WrrDocumentsTableProps) {
+export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
+  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const handleShare = useCallback(async (r: WrrArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
@@ -84,9 +88,12 @@ export function WrrDocumentsTable({ rows }: WrrDocumentsTableProps) {
       <DataTable
         columns={columns}
         data={rows}
+        actions={filters}
+        searchValue={searchValue}
+        onSearchValueChange={onSearchValueChange}
         title="Warehouse Receiving Reports"
         subtitle="Confirmed receiving records and their generated documents."
-        enableGlobalSearch
+        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["wrrNumber"]}

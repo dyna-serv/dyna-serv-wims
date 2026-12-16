@@ -1,5 +1,8 @@
 "use client";
 
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useEffect, useMemo, useState } from "react";
 
 type CountLocation = {
@@ -82,68 +85,28 @@ export function LocationCountSelector({
           <label htmlFor="cycle-count-location-search" className="font-label text-label font-semibold text-text-grey">
             Find a location
           </label>
-          <div className="relative">
-            <input
-              id="cycle-count-location-search"
-              type="search"
-              role="combobox"
-              aria-expanded={searchFocused && suggestions.length > 0}
-              aria-controls="cycle-count-location-suggestions"
-              aria-autocomplete="list"
-              value={query}
-              onFocus={() => setSearchFocused(true)}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setSearchFocused(true);
-              }}
-              onBlur={() => window.setTimeout(() => setSearchFocused(false), 150)}
-              placeholder="Search location code or zone"
-              className="mt-2 h-12 w-full rounded-xl border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/20"
-            />
-            {searchFocused && suggestions.length > 0 && (
-              <div
-                id="cycle-count-location-suggestions"
-                role="listbox"
-                className="absolute z-20 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-outline-variant bg-surface-white p-1 shadow-elevation-2"
-              >
-                {suggestions.map((location) => (
-                  <button
-                    key={location.id}
-                    type="button"
-                    role="option"
-                    aria-selected={selectedId === location.id}
-                    disabled={numericValue(location.stockLineCount) === 0}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      if (numericValue(location.stockLineCount) === 0) return;
-                      setSelectedId(location.id);
-                      setQuery(location.label ?? location.id);
-                      setSearchFocused(false);
-                    }}
-                    className="flex w-full items-start justify-between gap-4 rounded-lg px-3 py-3 text-left hover:bg-surface-low focus:bg-surface-low focus:outline-hidden"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-mono text-body-sm font-bold text-on-surface">
-                        {location.label ?? location.id}
-                      </span>
-                      <span className="mt-1 block font-body text-body-xs text-text-grey">
-                        Zone {location.zone} · {location.stockLineCount} item/lot lines · {location.systemQty.toLocaleString()} units
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-label text-body-xs font-semibold text-brand-navy">
-                      {numericValue(location.stockLineCount) === 0
-                        ? "No stock"
-                        : location.activeSessionCount > 0 ? "In progress" : "Ready"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <AutosuggestSearchInput
+            id="cycle-count-location-search"
+            value={query}
+            suggestions={suggestions}
+            suggestionsLabel="Matching stocked locations"
+            emptySuggestionsText="No stocked locations match these filters. Try another location code, zone, or count state."
+            onSearch={(value) => {
+              setQuery(value);
+              setSelectedId("");
+            }}
+            onSuggestionSelect={(suggestion) => {
+              setSelectedId(suggestion.id);
+              setQuery(suggestion.label);
+            }}
+            placeholder="Search location code or zone"
+            containerClassName="mt-2"
+            inputClassName="h-12 w-full rounded-xl border border-outline-variant bg-surface-white pl-10 pr-10 font-body text-body-md text-on-surface outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/20"
+          />
         </div>
         <div>
           <label htmlFor="cycle-count-zone" className="font-label text-label font-semibold text-text-grey">Zone</label>
-          <select
+          <SearchableSelect
             id="cycle-count-zone"
             value={zone}
             onChange={(event) => setZone(event.target.value)}
@@ -151,11 +114,11 @@ export function LocationCountSelector({
           >
             <option value="all">All zones</option>
             {zones.map((value) => <option key={value} value={value}>Zone {value}</option>)}
-          </select>
+          </SearchableSelect>
         </div>
         <div>
           <label htmlFor="cycle-count-state" className="font-label text-label font-semibold text-text-grey">Count state</label>
-          <select
+          <SearchableSelect
             id="cycle-count-state"
             value={countState}
             onChange={(event) => setCountState(event.target.value as typeof countState)}
@@ -164,7 +127,7 @@ export function LocationCountSelector({
             <option value="ready">Ready to count</option>
             <option value="active">Count in progress</option>
             <option value="all">All locations</option>
-          </select>
+          </SearchableSelect>
         </div>
         <div className="flex items-end">
           <p className="w-full rounded-xl bg-surface-low px-3 py-3 font-body text-body-sm text-text-grey">Only locations with stock are shown.</p>

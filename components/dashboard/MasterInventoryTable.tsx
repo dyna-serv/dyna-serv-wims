@@ -14,7 +14,6 @@ import {
   type PaginationState,
 } from "@tanstack/react-table";
 import {
-  Search,
   Layers,
   FlaskConical,
   ClipboardList,
@@ -27,6 +26,7 @@ import {
 } from "@/components/ui/icons";
 import type { MasterInventoryItem, FlowTypeFilter } from "./types";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 
 interface MasterInventoryTableProps {
   initialData?: MasterInventoryItem[];
@@ -275,6 +275,20 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
     const start = pagination.pageIndex * pagination.pageSize;
     return filteredData.slice(start, start + pagination.pageSize);
   }, [filteredData, pagination.pageIndex, pagination.pageSize]);
+  const searchSuggestions = useMemo(() => {
+    const seen = new Set<string>();
+    return filteredData
+      .flatMap((item) => [item.itemCode, item.description, item.partyName])
+      .map((term) => String(term ?? "").trim())
+      .filter((term) => {
+        const normalized = term.toLocaleLowerCase();
+        if (!term || seen.has(normalized)) return false;
+        seen.add(normalized);
+        return true;
+      })
+      .slice(0, 8)
+      .map((term): SearchSuggestion => ({ id: term, label: term, description: "Inventory record" }));
+  }, [filteredData]);
 
   const flowPills: Array<{ key: FlowTypeFilter; label: string }> = [
     { key: "all", label: "All Items" },
@@ -326,15 +340,15 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
 
           {/* Search Bar */}
           <div className="relative min-w-0">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
+            <AutosuggestSearchInput
               placeholder="Search item, description, organization..."
+              aria-label="Search item, description, or organization"
               value={globalFilter}
-              onChange={(e) => {
-                setGlobalFilter(e.target.value);
+              onSearch={(nextValue) => {
+                setGlobalFilter(nextValue);
                 setPagination((prev) => ({ ...prev, pageIndex: 0 }));
               }}
+              suggestions={searchSuggestions}
               className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
             />
           </div>

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState } from "react";
 import {
   Truck,
@@ -247,7 +249,7 @@ export function LogisticsRateMatrixTable() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {/* Status Filter */}
-            <select
+            <SearchableSelect
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE");
@@ -258,7 +260,7 @@ export function LogisticsRateMatrixTable() {
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active Only</option>
               <option value="INACTIVE">Inactive Only</option>
-            </select>
+            </SearchableSelect>
 
             {/* Search Input */}
             <input
@@ -328,7 +330,7 @@ export function LogisticsRateMatrixTable() {
                           </span>
                         </td>
                         <td className="px-4 py-2">
-                          <select
+                          <SearchableSelect
                             value={editForm.defaultVehicle ?? entry.defaultVehicle}
                             onChange={(e) => setEditForm({ ...editForm, defaultVehicle: e.target.value as VehicleType })}
                             className="rounded border border-brand-navy bg-white px-2 py-1 font-label text-xs font-bold"
@@ -338,7 +340,7 @@ export function LogisticsRateMatrixTable() {
                                 {vt}
                               </option>
                             ))}
-                          </select>
+                          </SearchableSelect>
                         </td>
                         <td className="px-4 py-2 text-right">
                           <input
@@ -587,7 +589,7 @@ export function LogisticsRateMatrixTable() {
                 <label className="block font-label text-xs font-bold text-slate-700 mb-1">
                   Default Vehicle Class
                 </label>
-                <select
+                <SearchableSelect
                   value={newDefaultVehicle}
                   onChange={(e) => setNewDefaultVehicle(e.target.value as VehicleType)}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-body text-slate-900 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
@@ -597,7 +599,7 @@ export function LogisticsRateMatrixTable() {
                       {vt}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200/80 space-y-3">

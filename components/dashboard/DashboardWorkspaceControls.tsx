@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalFooter } from "./DashboardModal";
@@ -58,9 +60,9 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
   return (
     <section aria-label="Dashboard workspace" className="flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-white p-3">
       <label className={labelClass}>Dashboard layout
-        <select className={fieldClass} value={workspace.activeLayoutId} onChange={(event) => onSwitch(event.target.value)}>
+        <SearchableSelect className={fieldClass} value={workspace.activeLayoutId} onChange={(event) => onSwitch(event.target.value)}>
           {workspace.layouts.map((layout) => <option key={layout.id} value={layout.id}>{layout.name}</option>)}
-        </select>
+        </SearchableSelect>
       </label>
       <Button size="sm" variant="outline" disabled={workspace.layouts.length >= 6} onClick={() => open("layout")}>New layout</Button>
       {editing && <>
@@ -68,23 +70,23 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
         <Button size="sm" variant="destructive" disabled={workspace.layouts.length <= 1} onClick={() => open("delete")}>Delete layout</Button>
       </>}
       <label className={labelClass}>Apply saved view
-        <select className={fieldClass} value="" disabled={!workspace.views.length} onChange={(event) => {
+        <SearchableSelect className={fieldClass} value="" disabled={!workspace.views.length} onChange={(event) => {
           const view = workspace.views.find((item) => item.id === event.target.value);
           if (view) onApply(view);
         }}>
           <option value="">Choose a view</option>
           {workspace.views.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}
-        </select>
+        </SearchableSelect>
       </label>
       <Button size="sm" variant="outline" disabled={workspace.views.length >= 20} onClick={() => open("view")}>Save view</Button>
       {editing && workspace.views.length > 0 && (
         <label className={labelClass}>Remove saved view
-          <select className={fieldClass} value="" onChange={(event) => {
+          <SearchableSelect className={fieldClass} value="" onChange={(event) => {
             if (event.target.value) onChange({ ...workspace, views: workspace.views.filter((view) => view.id !== event.target.value) });
           }}>
             <option value="">Choose a view</option>
             {workspace.views.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
       )}
       <Modal isOpen={dialog !== null} onClose={() => setDialog(null)} title={dialog === "layout" ? "New dashboard layout" : dialog === "rename" ? "Rename layout" : dialog === "delete" ? "Delete layout" : "Save a filter view"} size="md">
@@ -95,34 +97,34 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
           </label>
           {dialog === "layout" ? (
             <label className={labelClass}>Starting layout
-              <select className={fieldClass} value={template} onChange={(event) => setTemplate(event.target.value as DashboardTemplate)}>
+              <SearchableSelect className={fieldClass} value={template} onChange={(event) => setTemplate(event.target.value as DashboardTemplate)}>
                 {(["Daily Operations", "Inventory", "Review"] as const).map((item) => <option key={item}>{item}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
           ) : dialog === "view" ? <>
             <label className={labelClass}>Date range
-              <select className={fieldClass} value={filters.dateRange ?? ""} onChange={(event) => setFilters({ ...filters, dateRange: event.target.value as DashboardSavedView["filters"]["dateRange"] || undefined })}>
+              <SearchableSelect className={fieldClass} value={filters.dateRange ?? ""} onChange={(event) => setFilters({ ...filters, dateRange: event.target.value as DashboardSavedView["filters"]["dateRange"] || undefined })}>
                 <option value="">All / default</option>
                 {[["today", "Today"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["90d", "Last 90 days"], ["month_to_date", "Month to date"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className={labelClass}>Inventory Model
-              <select className={fieldClass} value={filters.inventoryModel ?? ""} onChange={(event) => setFilters({ ...filters, inventoryModel: event.target.value as DashboardSavedView["filters"]["inventoryModel"] || undefined })}>
+              <SearchableSelect className={fieldClass} value={filters.inventoryModel ?? ""} onChange={(event) => setFilters({ ...filters, inventoryModel: event.target.value as DashboardSavedView["filters"]["inventoryModel"] || undefined })}>
                 <option value="">All / default</option>
                 {["vmi", "trading", "supplies"].map((value) => <option key={value} value={value}>{value === "vmi" ? "VMI" : value[0].toUpperCase() + value.slice(1)}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             {filterOptions?.canChooseLocation && <label className={labelClass}>Location
-              <select className={fieldClass} value={filters.locationId ?? ""} onChange={(event) => setFilters({ ...filters, locationId: event.target.value || undefined })}>
+              <SearchableSelect className={fieldClass} value={filters.locationId ?? ""} onChange={(event) => setFilters({ ...filters, locationId: event.target.value || undefined })}>
                 <option value="">All / default</option>
                 {filterOptions.locations.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
+              </SearchableSelect>
             </label>}
             {filterOptions?.canChooseOrganization && <label className={labelClass}>Organization
-              <select className={fieldClass} value={filters.organizationId ?? ""} onChange={(event) => setFilters({ ...filters, organizationId: event.target.value || undefined })}>
+              <SearchableSelect className={fieldClass} value={filters.organizationId ?? ""} onChange={(event) => setFilters({ ...filters, organizationId: event.target.value || undefined })}>
                 <option value="">All / default</option>
                 {filterOptions.organizations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
+              </SearchableSelect>
             </label>}
             <p className="font-body text-[14px] leading-5 text-text-grey">Saved filters apply to compatible widgets. Access is checked when data loads.</p>
           </> : null}

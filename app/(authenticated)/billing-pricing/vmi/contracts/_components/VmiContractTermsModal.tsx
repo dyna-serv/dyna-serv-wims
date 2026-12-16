@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useActionState, useState, useEffect } from "react";
 import { X, Save, AlertCircle } from "@/components/ui/icons";
 import { createVmiContractTermsAction } from "../_actions";
@@ -59,7 +61,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
             <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">
               VMI Organization <span className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="partyId"
               name="partyId"
               required
@@ -71,7 +73,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
                   {p.code} - {p.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -93,7 +95,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               <label htmlFor="billingCurrency" className="block font-label text-label font-bold text-on-surface">
                 Billing Currency
               </label>
-              <select
+              <SearchableSelect
                 id="billingCurrency"
                 name="billingCurrency"
                 defaultValue="USD"
@@ -101,7 +103,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               >
                 <option value="USD">USD ($)</option>
                 <option value="PHP">PHP (₱)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -155,7 +157,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               <label htmlFor="billingTiming" className="block font-label text-label font-bold text-on-surface">
                 Billing Timing
               </label>
-              <select
+              <SearchableSelect
                 id="billingTiming"
                 name="billingTiming"
                 defaultValue="beginning_of_day"
@@ -163,7 +165,7 @@ export function VmiContractTermsModal({ isOpen, onClose, parties }: Props) {
               >
                 <option value="beginning_of_day">Beginning of Day</option>
                 <option value="end_of_day">End of Day</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 

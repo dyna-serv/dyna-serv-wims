@@ -9,6 +9,8 @@ import {
   lookupEffectiveLogisticsRate,
 } from "@/lib/logistics/rate-matrix";
 import { TablePagination } from "@/components/ui/TablePagination";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export type LogisticsDrRow = {
   id: string;
@@ -63,6 +65,18 @@ export function LogisticsLedgerClientTable() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageIndex, setPageIndex] = useState<number>(0);
   const [pageSize, setPageSize] = useState<number>(10);
+  const searchSuggestions = Array.from(new Set(rows.flatMap((row) => [
+    row.drReference,
+    row.consignee,
+    row.vehicleType,
+    row.remarks,
+  ].map((value) => value.trim()).filter(Boolean))))
+    .slice(0, 100)
+    .map((label, index) => ({
+      id: `logistics-search-${index}`,
+      label,
+      description: "Delivery receipt, destination, vehicle, or remarks",
+    }));
 
   const handleSyncLiveBspRate = async () => {
     setIsSyncingFx(true);
@@ -244,15 +258,21 @@ export function LogisticsLedgerClientTable() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
+            <AutosuggestSearchInput
+              aria-label="Search delivery receipt logistics"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setPageIndex(0);
               }}
+              suggestions={searchSuggestions}
+              suggestionsLabel="Delivery receipt search suggestions"
+              onSuggestionSelect={(suggestion) => {
+                setSearchQuery(suggestion.label);
+                setPageIndex(0);
+              }}
               placeholder="Filter by DR, plant, vehicle…"
-              className="h-8 w-52 rounded-lg border border-outline-variant/40 bg-white px-2.5 font-body text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+              inputClassName="min-h-11 w-52 rounded-lg border border-outline-variant/40 bg-white pl-10 pr-10 font-body text-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
             />
             <span className="inline-flex items-center shrink-0 rounded-full bg-brand-navy/10 px-3 py-1 font-mono text-mono-xs font-bold text-brand-navy">
               Vehicle Rate Matrix Active
@@ -308,7 +328,7 @@ export function LogisticsLedgerClientTable() {
 
                       {/* Vehicle Type Dropdown with Auto-Rate */}
                       <td className="px-3 py-2">
-                        <select
+                        <SearchableSelect
                           value={editForm.vehicleType ?? "6-Wheeler Forward"}
                           onChange={(e) => handleVehicleChange(e.target.value as VehicleType)}
                           className="w-full rounded border border-brand-navy px-2 py-1 font-label text-xs font-bold text-brand-navy bg-surface-white"
@@ -318,7 +338,7 @@ export function LogisticsLedgerClientTable() {
                               {vt}
                             </option>
                           ))}
-                        </select>
+                        </SearchableSelect>
                       </td>
 
                       {/* Delivery Charge (PHP) */}

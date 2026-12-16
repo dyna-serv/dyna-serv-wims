@@ -1,5 +1,8 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import {
   flexRender,
@@ -401,19 +404,24 @@ export function UserManagementGrid({
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-[260px] flex-1 max-w-md">
-            <Input
+            <AutosuggestSearchInput
               data-testid="team-search-input"
               aria-label="Search team members by name, employee ID, email, or role"
               placeholder="Search by Name, Employee ID, Email, or Role..."
               value={globalFilter}
-              onChange={(e) => setGlobalFilter(e.target.value)}
-              leftIcon={<Search className="size-4" aria-hidden="true" />}
-              sizeVariant="sm"
+              onSearch={setGlobalFilter}
+              suggestions={members.slice(0, 20).map((member) => ({
+                id: member.id,
+                label: member.displayName,
+                description: [member.email, member.employeeId, ...member.roleKeys.map(roleLabel)].filter(Boolean).join(" · "),
+              }))}
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
             />
           </div>
 
-          <select
+          <SearchableSelect
             data-testid="team-status-filter"
+            aria-label="Filter by account status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-11 rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
@@ -423,7 +431,7 @@ export function UserManagementGrid({
             <option value="active">Active</option>
             <option value="invited">Invited</option>
             <option value="inactive">Suspended / inactive</option>
-          </select>
+          </SearchableSelect>
         </div>
 
         <DataTable

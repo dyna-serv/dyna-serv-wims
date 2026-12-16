@@ -20,6 +20,7 @@ import {
 import type { PartyFormState } from "../_actions";
 import type { PartyRoleRow } from "@/lib/db/queries/parties";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 const PARTY_ROLES = [
   { value: "supplier", label: "Supplier" },
@@ -110,7 +111,7 @@ function AddRoleForm({
         >
           Add Role
         </label>
-        <select
+        <SearchableSelect
           id="role-select"
           name="role"
           required
@@ -122,7 +123,7 @@ function AddRoleForm({
               {label}
             </option>
           ))}
-        </select>
+        </SearchableSelect>
       </div>
       <button
         type="submit"
@@ -439,7 +440,7 @@ function ContactPartyModal({
                     </label>
                    <span className="hidden font-body text-body-sm text-text-secondary sm:block">Choose a prepared operational message</span>
                   </div>
-                  <select
+                  <SearchableSelect
                     id="template-selector"
                     value={selectedTemplateId}
                     onChange={(e) => handleTemplateChange(e.target.value)}
@@ -450,7 +451,7 @@ function ContactPartyModal({
                         {tmpl.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 {/* Tab Switcher: Compose vs Live Preview */}

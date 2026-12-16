@@ -714,3 +714,36 @@ export async function lookupBarcodeOrQr(code: string): Promise<{
     return null;
   }
 }
+
+/** Small, permission-scoped suggestion set for the dashboard's manual exact-code lookup. */
+export async function searchBarcodeSuggestions(query: string): Promise<Array<{
+  id: string;
+  type: "item" | "location" | "lot";
+  label: string;
+  description: string;
+}>> {
+  const cleanQuery = query.trim().slice(0, 100);
+  if (cleanQuery.length < 2) return [];
+  const pattern = `%${cleanQuery.replace(/[\\%_]/g, "\\$&")}%`;
+  const [itemRows, locationRows, lotRows] = await Promise.all([
+    db.select({ id: items.id, code: items.code, name: items.name })
+      .from(items)
+      .where(or(ilike(items.code, pattern), ilike(items.name, pattern), ilike(items.barcode, pattern), ilike(items.dsgcItemNumber, pattern)))
+      .limit(4),
+    db.select({ id: locations.id, label: locations.label, zone: locations.zone })
+      .from(locations)
+      .where(ilike(locations.label, pattern))
+      .limit(3),
+    db.select({ id: lots.id, lotNumber: lots.lotNumber, itemCode: items.code, itemName: items.name })
+      .from(lots)
+      .innerJoin(items, eq(lots.itemId, items.id))
+      .where(or(ilike(lots.lotNumber, pattern), ilike(items.code, pattern), ilike(items.name, pattern)))
+      .limit(3),
+  ]);
+
+  return [
+    ...itemRows.map((row) => ({ id: `item:${row.id}`, type: "item" as const, label: row.code, description: `${row.name} · Item` })),
+    ...locationRows.flatMap((row) => row.label ? [{ id: `location:${row.id}`, type: "location" as const, label: row.label, description: `${row.zone} · Location` }] : []),
+    ...lotRows.map((row) => ({ id: `lot:${row.id}`, type: "lot" as const, label: row.lotNumber, description: `${row.itemCode} · ${row.itemName} · Lot` })),
+  ].slice(0, 8);
+}

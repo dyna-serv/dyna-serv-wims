@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useState } from "react";
 import Link from "next/link";
 import { Save, AlertCircle, Loader2 } from "@/components/ui/icons";
@@ -99,7 +101,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
           <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
             Organization (Customer / Principal) <span className="text-red-500">*</span>
           </label>
-          <select
+          <SearchableSelect
             name="partyId"
             required
             onChange={(e) => {
@@ -123,7 +125,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
                 {p.name} ({p.code})
               </option>
             ))}
-          </select>
+          </SearchableSelect>
           <p className="mt-1 font-body text-body-xs text-brand-navy">
             Selecting an organization inherits their business roles and default inventory model (VMI / Trading / Supplies).
           </p>
@@ -132,13 +134,13 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">Billing Frequency</label>
-            <select name="billingFrequency" defaultValue="monthly" className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm">
+            <SearchableSelect name="billingFrequency" defaultValue="monthly" className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm">
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
               <option value="daily">Daily</option>
               <option value="per_ar">Per AR</option>
               <option value="per_transaction">Per Transaction</option>
-            </select>
+            </SearchableSelect>
           </div>
           <div>
             <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
@@ -157,7 +159,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
             <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
               Contract Type
             </label>
-            <select
+            <SearchableSelect
               name="contractType"
               value={contractType}
               onChange={(e) => setContractType(e.target.value as "vmi_trading" | "vmi" | "trading")}
@@ -166,14 +168,14 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
               <option value="vmi_trading">VMI + Trading (Combined)</option>
               <option value="vmi">VMI Only</option>
               <option value="trading">Trading Only</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
             <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
               Billing Cycle <span className="text-red-500">*</span>
             </label>
-            <select
+            <SearchableSelect
               name="billingCycle"
               value={billingCycle}
               onChange={(e) => setBillingCycle(e.target.value)}
@@ -183,7 +185,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
               <option value="monthly_calendar">Monthly (1st – End of Month)</option>
               <option value="semi_monthly">Bi-Weekly / Semi-Monthly (1st–15th &amp; 16th–End)</option>
               <option value="milestone">Milestone / Transaction-Based</option>
-            </select>
+            </SearchableSelect>
           </div>
         </div>
 
@@ -218,27 +220,27 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
             <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
               Currency
             </label>
-            <select
+            <SearchableSelect
               name="currency"
               className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm font-mono"
             >
               <option value="USD">USD ($)</option>
               <option value="PHP">PHP (₱)</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
             <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
               Exchange Rate Policy
             </label>
-            <select
+            <SearchableSelect
               name="exchangeRatePolicy"
               className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm"
             >
               <option value="monthly_rate">Monthly Locked Rate</option>
               <option value="daily_bsp">Daily BSP Spot Rate</option>
               <option value="fixed_agreement">Fixed Agreement Rate</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
@@ -284,7 +286,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
               <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
                 Inventory Ownership
               </label>
-              <select
+              <SearchableSelect
                 name="vmiOwnership"
                 defaultValue="supplier_owned"
                 className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm"
@@ -292,14 +294,14 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
                 <option value="supplier_owned">Supplier Owned (VMI Standard)</option>
                 <option value="customer_owned">Customer Owned</option>
                 <option value="warehouse_owned">Warehouse Owned</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
               <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
                 Billing Trigger Event
               </label>
-              <select
+              <SearchableSelect
                 name="vmiBillingTrigger"
                 defaultValue="upon_consumption"
                 className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm"
@@ -309,7 +311,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
                 <option value="upon_dispatch">Upon Dispatch</option>
                 <option value="upon_customer_confirmation">Upon Customer Confirmation</option>
                 <option value="monthly_settlement">Monthly Settlement</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -613,7 +615,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
               <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
                 Markup Type
               </label>
-              <select
+              <SearchableSelect
                 name="markupType"
                 defaultValue="percentage"
                 className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm"
@@ -621,7 +623,7 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
                 <option value="percentage">Percentage Markup (%)</option>
                 <option value="fixed_amount">Fixed Amount per Unit ($)</option>
                 <option value="fixed_selling_price">Fixed Selling Price ($)</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>

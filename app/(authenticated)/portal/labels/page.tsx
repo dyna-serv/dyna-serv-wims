@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // `/portal/labels` — Party Portal: Supplier-initiated barcode pre-labeling.
 //
 // Traceability:
@@ -121,7 +122,7 @@ function LabelForm() {
           >
             Item
           </label>
-          <select
+          <SearchableSelect
             id="label-item"
             name="item"
             disabled
@@ -132,7 +133,7 @@ function LabelForm() {
                 {item.code} — {item.name}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         <div>

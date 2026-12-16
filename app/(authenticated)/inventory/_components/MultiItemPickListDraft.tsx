@@ -1,4 +1,6 @@
 "use client";
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { evaluateExpiry, type ExpiryPolicy, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
 
@@ -848,7 +850,7 @@ export function MultiItemPickListDraft({
     { id: "units", header: "Qty (Units)", accessorFn: (row) => row.requestedUnits ?? "—", cell: ({ row }) => <span className="block rounded-xl bg-slate-50 px-3 py-2.5 text-right font-mono text-sm font-semibold">{row.original.requestedUnits ?? "—"}</span> },
     { id: "allocation", header: "Location allocation", accessorFn: (row) => row.fifoAllocations.map(({ source, boxes }) => `${boxes} · ${source.locationLabel}`).join(", "), cell: ({ row }) => { const detail = row.original; const { line, item, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, totalAvailableBoxes, stockShortageBoxes, allocationShortageBoxes, requiresOverride, selectedSource, selectedAvailableBoxes } = detail; const allocationOpen = openAllocationLineIds.has(line.id); return <div className="grid min-w-[20rem] gap-2">
       <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines || !item} className="min-h-11 justify-self-start rounded-lg px-2 font-label text-xs font-bold text-brand-navy underline">{line.manualSplit ? "Use fixed location" : "Split quantities manually"}</button>
-      {!line.manualSplit ? <select aria-label="Fixed location" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm"><option value="">Select a fixed location</option>{item?.sources.map((source) => <option key={source.balanceId} value={source.balanceId}>{source.locationLabel} · {source.lotNumber} · {availableBoxesForSource(source)} boxes</option>)}</select> : <><button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={allocationOpen} disabled={!canEditLines || !item} className="min-h-11 justify-self-start rounded-lg px-2 font-label text-xs font-bold text-brand-navy underline">{allocationOpen ? "Hide details" : "Edit allocation"}</button>{allocationOpen && <AllocationRankPlan plan={allocationPlan} sources={item?.sources ?? []} allocations={line.manualAllocations} requestedBoxes={requestedBoxes} disabled={!canEditLines} onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)} onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)} />}</>}
+      {!line.manualSplit ? <SearchableSelect aria-label="Fixed location" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm"><option value="">Select a fixed location</option>{item?.sources.map((source) => <option key={source.balanceId} value={source.balanceId}>{source.locationLabel} · {source.lotNumber} · {availableBoxesForSource(source)} boxes</option>)}</SearchableSelect> : <><button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={allocationOpen} disabled={!canEditLines || !item} className="min-h-11 justify-self-start rounded-lg px-2 font-label text-xs font-bold text-brand-navy underline">{allocationOpen ? "Hide details" : "Edit allocation"}</button>{allocationOpen && <AllocationRankPlan plan={allocationPlan} sources={item?.sources ?? []} allocations={line.manualAllocations} requestedBoxes={requestedBoxes} disabled={!canEditLines} onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)} onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)} />}</>}
       <p className="text-xs text-slate-600">{fifoAllocations.length ? fifoAllocations.map(({ source, boxes }) => `${boxes} boxes · ${source.locationLabel} · Lot ${source.lotNumber}`).join("; ") : "No location allocated yet"}</p>
       {requestedBoxes !== null && <p className="text-xs text-slate-600">Requested {requestedBoxes} · Available {totalAvailableBoxes} · Allocated {allocatedBoxes} · Unallocated {allocationShortageBoxes}{stockShortageBoxes > 0 ? ` · Stock short ${stockShortageBoxes}` : ""}</p>}
       {requestedBoxes !== null && allocatedBoxes < requestedBoxes && <p role="alert" className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900">{!line.manualSplit && selectedSource && requestedBoxes > selectedAvailableBoxes ? `Selected location has ${selectedAvailableBoxes} boxes; ${totalAvailableBoxes} are available across FIFO/FEFO locations.` : requestedBoxes > totalAvailableBoxes ? `Short ${requestedBoxes - allocatedBoxes} boxes: ${requestedBoxes} requested, ${totalAvailableBoxes} available.` : `${requestedBoxes - allocatedBoxes} requested boxes still need a location.`}</p>}
@@ -1036,7 +1038,7 @@ export function MultiItemPickListDraft({
         <div className="grid min-w-0 max-w-full gap-4 md:grid-cols-2">
           <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
             Organization
-            <select
+            <SearchableSelect
               value={organizationId}
               onChange={(event) => handleOrganization(event.target.value)}
               className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
@@ -1047,7 +1049,7 @@ export function MultiItemPickListDraft({
                   {organization.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </label>
 
           <div className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
@@ -1093,7 +1095,7 @@ export function MultiItemPickListDraft({
           ) : (
             <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
               End Customer / Recipient
-              <select
+              <SearchableSelect
                 aria-label="End Customer / Recipient"
                 value={endCustomerPartyId}
                 onChange={(event) => setEndCustomerPartyId(event.target.value)}
@@ -1106,7 +1108,7 @@ export function MultiItemPickListDraft({
                 {endCustomers.map((party) => (
                   <option key={party.id} value={party.id}>{party.name} ({party.code})</option>
                 ))}
-              </select>
+              </SearchableSelect>
               <span className={`font-body text-[11px] font-normal ${flowType === "vmi" && !endCustomerPartyId ? "text-amber-700" : "text-slate-500"}`}>
                 {flowType === "vmi" && !endCustomerPartyId
                   ? endCustomers.length === 0
@@ -1120,7 +1122,7 @@ export function MultiItemPickListDraft({
           {flowType === "vmi" ? null : (
             <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
               {flowType === "supplies" ? "Internal Supplies Organization" : "Trading Customer / Recipient"}
-              <select
+              <SearchableSelect
                 value={customerPartyId}
                 onChange={(event) => {
                   const nextCustomerId = event.target.value;
@@ -1142,7 +1144,7 @@ export function MultiItemPickListDraft({
                     {customer.name} — {customer.relationship === "trading_customer" ? "Customer · Trading" : "Customer"}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
               <span className="font-body text-[11px] font-normal text-slate-500">
                 {flowType === "supplies"
                   ? "The Internal Supplies Organization is the consuming recipient."
@@ -1260,7 +1262,7 @@ export function MultiItemPickListDraft({
                         <div id={`allocation-editor-mobile-${line.id}`} className="grid gap-2 rounded-xl border border-brand-navy/15 bg-brand-navy/3 p-3 font-normal">
                           {!line.manualSplit ? (
                             <>
-                              <select aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
+                              <SearchableSelect aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
                                 <option value="">Select a fixed location</option>
                                 {item?.sources.map((source) => {
                                   const lotRank = allocationPlan?.lots.find((lot) => lot.lotId === source.lotId)?.rank;
@@ -1270,7 +1272,7 @@ export function MultiItemPickListDraft({
                                   </option>
                                   );
                                 })}
-                              </select>
+                              </SearchableSelect>
                               <div className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 font-body text-sm text-slate-700">
                                 {fifoAllocations.length > 0 ? fifoAllocations.map(({ source, boxes }) => (
                                   <div key={source.balanceId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

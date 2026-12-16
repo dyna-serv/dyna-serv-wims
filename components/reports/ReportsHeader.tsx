@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { ReportFlow, ReportInterval, ReportRange } from "@/lib/reports/filters";
@@ -89,8 +91,8 @@ export function ReportsHeader({ range, accountId, onApplyRange, canExport, canRe
       </div>
       <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">From<input type="date" required value={from} onChange={(event) => setFrom(event.target.value)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface" /></label>
       <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">To<input type="date" required value={to} onChange={(event) => setTo(event.target.value)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface" /></label>
-      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Group by<select value={interval} onChange={(event) => setInterval(event.target.value as ReportInterval)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="daily">Day</option><option value="weekly">Week</option><option value="monthly">Month</option></select></label>
-      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Inventory model<select value={flow} onChange={(event) => setFlow(event.target.value as ReportFlow)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="all">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option></select></label>
+      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Group by<SearchableSelect value={interval} onChange={(event) => setInterval(event.target.value as ReportInterval)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="daily">Day</option><option value="weekly">Week</option><option value="monthly">Month</option></SearchableSelect></label>
+      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Inventory model<SearchableSelect value={flow} onChange={(event) => setFlow(event.target.value as ReportFlow)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="all">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option></SearchableSelect></label>
       <Button type="submit" variant="outline">Apply filters</Button>
       {error && <p role="alert" className="w-full text-[14px] text-status-held">{error}</p>}
     </form>

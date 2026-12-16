@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState } from "react";
 import { ChevronDown } from "@/components/ui/icons";
 
@@ -68,7 +70,7 @@ export function SoaStatusSelect({
 
   return (
     <div className={`relative inline-flex items-center ${className}`}>
-      <select
+      <SearchableSelect
         value={currentStatus}
         onChange={handleChange}
         disabled={disabled}
@@ -80,7 +82,7 @@ export function SoaStatusSelect({
             {st}
           </option>
         ))}
-      </select>
+      </SearchableSelect>
       <ChevronDown
         size={size === "sm" ? 12 : 14}
         className="pointer-events-none absolute right-2.5 text-current opacity-70"

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import Link from "next/link";
 import { useActionState } from "react";
 import { X, CheckCircle, Calculator, FileCheck, AlertCircle } from "@/components/ui/icons";
@@ -176,11 +178,11 @@ export function PeriodCloseModal({
                 </div>
                 <div>
                   <label htmlFor="payment-type" className="block font-label text-label font-bold text-on-surface">Type</label>
-                  <select id="payment-type" name="type" defaultValue="payment" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md">
+                  <SearchableSelect id="payment-type" name="type" defaultValue="payment" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md">
                     <option value="payment">Payment</option>
                     <option value="credit_memo">Credit memo</option>
                     <option value="adjustment">Adjustment</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label htmlFor="payment-notes" className="block font-label text-label font-bold text-on-surface">Notes</label>
@@ -216,7 +218,7 @@ export function PeriodCloseModal({
               <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">
                 VMI Organization <span className="text-brand-red">*</span>
               </label>
-              <select
+              <SearchableSelect
                 id="partyId"
                 name="partyId"
                 required
@@ -228,7 +230,7 @@ export function PeriodCloseModal({
                     {p.code} - {p.name}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -236,7 +238,7 @@ export function PeriodCloseModal({
                 <label htmlFor="month" className="block font-label text-label font-bold text-on-surface">
                   Month
                 </label>
-                <select
+                <SearchableSelect
                   id="month"
                   name="month"
                   defaultValue={selectedMonth}
@@ -247,14 +249,14 @@ export function PeriodCloseModal({
                       {m}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label htmlFor="year" className="block font-label text-label font-bold text-on-surface">
                   Year
                 </label>
-                <select
+                <SearchableSelect
                   id="year"
                   name="year"
                   defaultValue={selectedYear}
@@ -265,7 +267,7 @@ export function PeriodCloseModal({
                       {y}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 

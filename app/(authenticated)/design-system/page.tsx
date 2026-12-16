@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState } from "react";
 import {
   Button,
@@ -574,6 +576,11 @@ export default function DesignSystemPage() {
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
                 onSearch={(val) => console.log("Searching:", val)}
+                suggestions={[
+                  { id: "demo-location", label: "LOC-A-01-04", description: "Warehouse location · Rack A · Level 1" },
+                  { id: "demo-item", label: "ITEM-1042", description: "Sample inventory item · Demonstration data" },
+                  { id: "demo-lot", label: "LOT-2026-018", description: "Sample lot number · Demonstration data" },
+                ]}
               />
 
               <Textarea

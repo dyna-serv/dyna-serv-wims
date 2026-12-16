@@ -7,6 +7,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "@/components/ui/icons";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export interface TablePaginationProps {
   // Option 1: 0-indexed TanStack style
@@ -87,23 +88,25 @@ export function TablePagination({
 
   return (
     <div
-      className={`mt-4 flex min-h-10 flex-col items-center justify-between gap-3 rounded-xl bg-background px-1 py-1 text-xs font-body text-slate-600 dark:bg-zinc-950/40 dark:text-zinc-400 sm:flex-row ${className}`}
+      className={`[&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-primary [&_button]:focus-visible:ring-offset-2 mt-4 flex min-h-10 flex-col items-center justify-between gap-3 rounded-xl bg-background px-1 py-1 text-xs [[data-surface=floor]_&]:text-body-md font-body text-slate-600 dark:bg-zinc-950/40 dark:text-zinc-400 sm:flex-row ${className}`}
     >
       {/* ── Left: Range Information & Page Size Selector ──────────────── */}
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-mono text-xs">
+        <span className="font-mono text-xs [[data-surface=floor]_&]:text-body-md">
           Showing <strong className="text-slate-900 dark:text-zinc-100">{startItem}</strong> to{" "}
           <strong className="text-slate-900 dark:text-zinc-100">{endItem}</strong> of{" "}
           <strong className="text-slate-900 dark:text-zinc-100">{totalItems}</strong> entries
         </span>
 
         {onPageSizeChange && (
-          <div className="flex items-center gap-1.5 font-label text-xs">
+          <div className="flex items-center gap-1.5 font-label text-xs [[data-surface=floor]_&]:text-body-md">
             <span className="text-text-grey hidden sm:inline">Per page:</span>
-            <select
+            <SearchableSelect
+              aria-label="Rows per page"
               value={pageSize}
-              onChange={(e) => {
-                const newSize = Number(e.target.value);
+              options={pageSizeOptions.map((option) => ({ value: String(option), label: `${option} rows` }))}
+              onValueChange={(value) => {
+                const newSize = Number(value);
                 onPageSizeChange(newSize);
                 if (is0Indexed) {
                   onPageChange(0);

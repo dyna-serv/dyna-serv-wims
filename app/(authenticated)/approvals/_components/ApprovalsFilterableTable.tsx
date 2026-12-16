@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState, useMemo, useTransition } from "react";
 import Link from "next/link";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
@@ -451,6 +453,11 @@ export function ApprovalsFilterableTable({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onClear={() => setSearchQuery("")}
+              suggestions={rows.slice(0, 20).map((request) => ({
+                id: request.id,
+                label: request.requestNumber,
+                description: [request.requesterDisplayName ?? request.requesterUserId, request.approvalType, getSnapshotItemLotRef(request.targetSnapshot), request.reason].filter(Boolean).join(" · "),
+              }))}
             />
           </div>
 
@@ -779,7 +786,7 @@ export function ApprovalsFilterableTable({
                       Disallow &amp; Reject Request
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <select
+                      <SearchableSelect
                         name="reason_category"
                         value={rejectCategory}
                         onChange={(e) => setRejectCategory(e.target.value)}
@@ -790,7 +797,7 @@ export function ApprovalsFilterableTable({
                             {c.label}
                           </option>
                         ))}
-                      </select>
+                      </SearchableSelect>
                       <input
                         type="text"
                         name="reason_note"
@@ -912,7 +919,7 @@ export function ApprovalsFilterableTable({
                 <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
                   Target Stock Item <span className="text-brand-red">*</span>
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={selectedItemId}
                   onChange={(e) => {
@@ -927,7 +934,7 @@ export function ApprovalsFilterableTable({
                       {item.code} — {item.name}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Select Specific Lot / Location */}
@@ -936,7 +943,7 @@ export function ApprovalsFilterableTable({
                   <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
                     Specific Target Lot &amp; Location <span className="text-brand-red">*</span>
                   </label>
-                  <select
+                  <SearchableSelect
                     required
                     value={selectedLotId}
                     onChange={(e) => setSelectedLotId(e.target.value)}
@@ -948,7 +955,7 @@ export function ApprovalsFilterableTable({
                         Lot: {lot.lotNumber} @ {lot.locationLabel} (Avail: {lot.qtyRemaining - lot.qtyCommitted} {lot.uom})
                       </option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
               )}
 
@@ -985,7 +992,7 @@ export function ApprovalsFilterableTable({
                 <label className="block font-label text-xs font-bold uppercase tracking-wider text-text-grey mb-1">
                   Deviation Category <span className="text-brand-red">*</span>
                 </label>
-                <select
+                <SearchableSelect
                   required
                   value={reasonCategory}
                   onChange={(e) => setReasonCategory(e.target.value)}
@@ -996,7 +1003,7 @@ export function ApprovalsFilterableTable({
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               {/* Optional Justification Note */}

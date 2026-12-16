@@ -4,8 +4,8 @@ test.describe("Authentication & Public Pages", () => {
   test("login page renders Dyna-Serv WIMS brand, inputs, and submit button", async ({ page }) => {
     await page.goto("/login");
 
-    // Current brand contract: logo alt text plus the legal company name.
-    await expect(page.locator('img[alt="Dyna-Serv"]')).toBeVisible();
+    // The adjacent company text names the brand, so the logo image is decorative.
+    await expect(page.locator('img[src*="logo-hd.png"]')).toBeVisible();
     await expect(page.getByText("DYNA-SERV GLOBAL CORPORATION")).toBeVisible();
     await expect(page.locator("h1")).toContainText(/Welcome/i);
 

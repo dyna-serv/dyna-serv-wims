@@ -12,6 +12,9 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { locationEditVersion } from "@/lib/enrollment/location-version";
 import type { LocationFormState } from "../_actions";
 import type { LocationDetail } from "@/lib/db/queries/locations";
 
@@ -140,7 +143,7 @@ export function LocationForm({
             Zone{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <select
+          <SearchableSelect
             id="zone"
             name="zone"
             required
@@ -155,7 +158,7 @@ export function LocationForm({
             {ZONES.map(({ value, label }) => (
               <option key={value} value={value}>{label}</option>
             ))}
-          </select>
+          </SearchableSelect>
           {fieldError("zone")}
         </div>
 
@@ -168,25 +171,22 @@ export function LocationForm({
             Location Type{" "}
             <span aria-hidden="true" className="text-brand-red">*</span>
           </label>
-          <select
+          <SearchableSelect
             id="locationType"
             name="locationType"
             value={locationType}
             onChange={(event) => {
-              const nextType = event.target.value;
-              setLocationType(nextType);
-              if (nextType !== "storage") {
-                setRack(""); setLevel(""); setPosition(""); setMaxCbmCapacity("");
-              }
+              setLocationType(event.target.value);
             }}
-            className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            {...ariaProps("locationType")}
           >
             {LOCATION_TYPES.map(({ value, label }) => (
-              <option key={value} value={value}>
+              <option key={value} value={value} disabled={!isStorage && value === "storage"}>
                 {label}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
           {fieldError("locationType")}
         </div>
 
@@ -199,7 +199,7 @@ export function LocationForm({
             Rack{" "}
             {isStorage && <span aria-hidden="true" className="text-brand-red">*</span>}
           </label>
-          <select
+          <SearchableSelect
             id="rack"
             name="rack"
             required={isStorage}
@@ -215,7 +215,7 @@ export function LocationForm({
           >
             <option value="">Select rack</option>
             {RACKS.map((value) => <option key={value} value={value}>Rack {value}</option>)}
-          </select>
+          </SearchableSelect>
           {fieldError("rack")}
         </div>
 
@@ -228,7 +228,7 @@ export function LocationForm({
             Level{" "}
             {isStorage && <span aria-hidden="true" className="text-brand-red">*</span>}
           </label>
-          <select
+          <SearchableSelect
             id="level"
             name="level"
             required={isStorage}
@@ -240,7 +240,7 @@ export function LocationForm({
           >
             <option value="">Select level</option>
             {LEVELS.map((value) => <option key={value} value={value}>Level {value}</option>)}
-          </select>
+          </SearchableSelect>
           {fieldError("level")}
         </div>
 
@@ -253,7 +253,7 @@ export function LocationForm({
             Position{" "}
             {isStorage && <span aria-hidden="true" className="text-brand-red">*</span>}
           </label>
-          <select
+          <SearchableSelect
             id="position"
             name="position"
             required={isStorage}
@@ -265,7 +265,7 @@ export function LocationForm({
           >
             <option value="">Select position</option>
             {positions.map((value) => <option key={value} value={value}>Position {value}</option>)}
-          </select>
+          </SearchableSelect>
           {fieldError("position")}
         </div>
 

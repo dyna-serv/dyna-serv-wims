@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useState } from "react";
 import type { SupplierPartyOption } from "@/lib/db/queries/items";
 
@@ -28,7 +30,7 @@ export function WrrHeaderFields({
     <>
       <label className="block font-label text-label text-text-grey">
         Organization
-        <select
+        <SearchableSelect
           name="vendorPartyId"
           value={vendorPartyId}
           onChange={(event) => setVendorPartyId(event.target.value)}
@@ -39,7 +41,7 @@ export function WrrHeaderFields({
               {vendor.code} — {vendor.name} ({vendor.relationship === "vmi_customer" ? "Customer · VMI" : vendor.relationship === "trading_customer" ? "Customer · Trading" : vendor.relationship === "internal_supplies" ? "Internal Supplies" : "Supplier · Trading"})
             </option>
           ))}
-        </select>
+        </SearchableSelect>
       </label>
       <label className="block font-label text-label text-text-grey">
         Inventory Model

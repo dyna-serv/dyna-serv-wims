@@ -12,6 +12,10 @@
 
 "use client";
 
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -642,12 +646,17 @@ export function SecuritySettingsView({
       >
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[240px] flex-1">
-            <Input
+            <AutosuggestSearchInput
               aria-label="Search the audit ledger"
               placeholder="Search by actor, action, target, or device"
               value={auditSearch}
-              onChange={(e) => setAuditSearch(e.target.value)}
-              leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
+              onSearch={setAuditSearch}
+              suggestions={events.slice(0, 20).map((event) => ({
+                id: event.id,
+                label: `${event.actor} · ${event.action}`,
+                description: [event.targetEntity, event.targetId, event.deviceContext].filter(Boolean).join(" · "),
+              }))}
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-body-md text-text-primary placeholder:text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             />
           </div>
           <Select

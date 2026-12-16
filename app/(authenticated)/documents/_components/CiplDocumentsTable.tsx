@@ -8,12 +8,15 @@ import type { CiplArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface CiplDocumentsTableProps {
   rows: CiplArchiveRow[];
+  filters?: ReactNode;
 }
 
-export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
+export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
+  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
 
   // `ciplFileUrl` holds a private Storage object path
@@ -92,11 +95,14 @@ export function CiplDocumentsTable({ rows }: CiplDocumentsTableProps) {
   return (
     <>
       <DataTable
+        actions={filters}
+        searchValue={searchValue}
+        onSearchValueChange={onSearchValueChange}
         columns={columns}
         data={rows}
         title="Supplier CI/PL Documents"
         subtitle="Uploaded commercial invoices and packing lists linked to receiving records."
-        enableGlobalSearch
+        enableGlobalSearch={false}
         initialPageSize={10}
         stickyColumnIds={["invoiceNumber"]}
         emptyMessage="No supplier CI/PL documents are available."

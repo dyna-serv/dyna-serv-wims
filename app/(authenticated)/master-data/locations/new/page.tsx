@@ -39,7 +39,6 @@ export default async function NewLocationPage() {
       <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
         <LocationForm
           action={createLocationAction}
-          suggestions={suggestions}
           cancelHref="/enrollment?tab=locations"
         />
       </div>

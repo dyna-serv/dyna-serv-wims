@@ -1,9 +1,12 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ExternalLink, MapPinned, Search, X } from "@/components/ui/icons";
+import { ExternalLink, MapPinned, X } from "@/components/ui/icons";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { operationalMapCells, type SavedWarehouseLayout } from "@/lib/db/queries/warehouse-layout";
 import {
@@ -208,39 +211,44 @@ export function LocationMapView({
         <div className="flex flex-wrap gap-2 font-label text-label">
           <label className="relative min-w-[220px] flex-1 lg:flex-none">
             <span className="sr-only">Search map</span>
-            <Search size={16} className="pointer-events-none absolute left-3 top-3 text-text-grey" aria-hidden="true" />
-            <input
+            <AutosuggestSearchInput
+              aria-label="Search warehouse map locations"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onSearch={setSearch}
+              suggestions={filteredRows.slice(0, 20).map((row) => ({
+                id: row.id,
+                label: row.label || `${row.zone} ${row.mapRack ?? row.rack ?? ""}`.trim(),
+                description: [row.itemCodes.slice(0, 3).join(", "), row.lotNumbers.slice(0, 2).join(", "), row.organizationNames.slice(0, 2).join(", ")].filter(Boolean).join(" · "),
+              }))}
               placeholder="Search label, item, lot, organization"
-              className="h-11 w-full rounded-xl border border-outline-variant bg-surface-white pl-9 pr-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
+              inputClassName="min-h-11 w-full rounded-xl border border-outline-variant bg-surface-white pl-9 pr-10 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </label>
           <label>
             <span className="sr-only">Filter by status</span>
-            <select
+            <SearchableSelect
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
               className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               <option value="all">All statuses</option>
               {Object.entries(STATUS_META).filter(([value]) => value !== "unavailable").map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <label>
             <span className="sr-only">Focus rack</span>
-            <select
+            <SearchableSelect
               value={rackFilter}
               onChange={(event) => setRackFilter(event.target.value)}
               className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               <option value="all">All racks</option>
               {rackLabels.map((rack) => <option key={rack} value={rack}>Rack {rack}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <label>
             <span className="sr-only">Filter by organization</span>
-            <select
+            <SearchableSelect
               value={organizationFilter}
               onChange={(event) => setOrganizationFilter(event.target.value)}
               className="h-11 max-w-[240px] rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -249,7 +257,7 @@ export function LocationMapView({
               {organizationOptions.map((organization) => (
                 <option key={organization} value={organization}>{organization}</option>
               ))}
-            </select>
+            </SearchableSelect>
           </label>
         </div>
       </div>
@@ -425,13 +433,13 @@ export function LocationMapView({
               </div>
               <label className="w-full max-w-sm text-sm font-semibold text-on-surface">
                 Rack
-                <select
+                <SearchableSelect
                   value={mobileRackCode}
                   onChange={(event) => setRackFilter(event.target.value)}
                   className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy"
                 >
                   {layout.racks.map((rack) => <option key={rack.rack} value={rack.rack}>{rack.name ?? `Rack ${rack.rack}`}</option>)}
-                </select>
+                </SearchableSelect>
               </label>
             </div>
             <div className="mt-3 grid max-h-96 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" role="group" aria-label={`${mobileRackCode} rack cells`}>

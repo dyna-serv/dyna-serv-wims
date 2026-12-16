@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useMemo, useState } from "react";
 import { AlertTriangle, ChevronRight, MapPin, PackageCheck, ShieldCheck } from "@/components/ui/icons";
 import { useOfflineStatus } from "@/lib/offline/provider";
@@ -67,10 +69,10 @@ export function PickListGenerator({ itemId, flowType, organizationId, strategy, 
         </label>
 
         <label className="grid content-start gap-2 font-label text-label font-bold text-on-surface">Source location
-          <select value={selectedBalanceId} onChange={(event) => setSelectedBalanceId(event.target.value)} className="h-12 w-full rounded border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface outline-hidden focus:ring-2 focus:ring-primary">
+          <SearchableSelect value={selectedBalanceId} onChange={(event) => setSelectedBalanceId(event.target.value)} className="h-12 w-full rounded border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface outline-hidden focus:ring-2 focus:ring-primary">
             <option value="">Select a location…</option>
             {pallets.map((pallet) => <option key={pallet.balanceId} value={pallet.balanceId}>{pallet.locationLabel} · Lot {pallet.lotNumber} · {pallet.availableQty} {uom}{pallet.priority === 1 ? ` · Recommended ${strategy}` : ""}</option>)}
-          </select>
+          </SearchableSelect>
           {selected && <span className="flex items-center gap-2 font-body text-body-sm font-normal text-text-grey"><MapPin size={16} aria-hidden="true" />{selected.locationLabel} has {selected.availableQty.toLocaleString()} {uom} available.</span>}
         </label>
       </div>

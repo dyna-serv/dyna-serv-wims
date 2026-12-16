@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -206,13 +207,13 @@ export function VmiBillingTable({
         {/* Global Stats and Search Bar */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px]">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
+            <AutosuggestSearchInput
+              aria-label="Search VMI clients"
               placeholder="Search VMI Client..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-9 w-full rounded-xl border border-border bg-surface pl-9 pr-3 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-hidden"
+              onSearch={setSearchTerm}
+              suggestions={data.slice(0, 20).map((row) => ({ id: row.clientCode, label: row.clientName, description: `${row.clientCode} · ${row.contactPerson}` }))}
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-hidden"
             />
           </div>
 

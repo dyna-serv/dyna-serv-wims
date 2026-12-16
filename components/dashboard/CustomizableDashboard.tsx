@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import dynamic from "next/dynamic";
@@ -216,14 +218,14 @@ function WidgetSettings({
       </label>
       {formats.length > 1 && (
         <label className="font-body text-[14px] leading-5 text-on-surface">Chart style
-          <select className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} format`} value={currentFormat} onChange={(event) => onUpdateSetting("format", event.target.value)}>
+          <SearchableSelect className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} format`} value={currentFormat} onChange={(event) => onUpdateSetting("format", event.target.value)}>
             {formats.map((format) => <option key={format} value={format}>{format[0].toUpperCase() + format.slice(1)}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
       )}
       {(widget.widgetKey === "shift-summary" || widget.widgetKey === "period-comparison") && (
         <label className="font-body text-[14px] leading-5 text-on-surface">Period
-          <select className={selectClass} value={String(widget.settings.period ?? "today")} onChange={(event) => {
+          <SearchableSelect className={selectClass} value={String(widget.settings.period ?? "today")} onChange={(event) => {
             onChange((current) => ({ ...current, settings: event.target.value === "custom"
               ? { period: "custom", from: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), to: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) }
               : { period: event.target.value } }));
@@ -231,7 +233,7 @@ function WidgetSettings({
             <option value="today">Today</option>
             <option value="week">This week</option>
             {widget.widgetKey === "shift-summary" && <option value="custom">Custom dates</option>}
-          </select>
+          </SearchableSelect>
         </label>
       )}
       {widget.widgetKey === "shift-summary" && widget.settings.period === "custom" && (
@@ -251,7 +253,7 @@ function WidgetSettings({
         const selectLabel = labelFor(field);
         return (
           <label key={field} className="font-body text-[14px] leading-5 text-on-surface">{selectLabel}
-            <select className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} ${selectLabel}`} value={currentValue || "default"}
+            <SearchableSelect className={selectClass} aria-label={`${widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label} ${selectLabel}`} value={currentValue || "default"}
               onChange={(event) => {
               const value = event.target.value === "default" ? "" : event.target.value;
               onUpdateSetting(field, field === "recordLimit" && value ? Number(value) : value);
@@ -261,7 +263,7 @@ function WidgetSettings({
               <option value={currentValue}>Saved selection unavailable</option>
             )}
             {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
         );
       })}

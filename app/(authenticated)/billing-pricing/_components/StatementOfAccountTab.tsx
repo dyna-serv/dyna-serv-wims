@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -144,7 +146,7 @@ export function StatementOfAccountTab({
           <label htmlFor="soa-party-select" className="font-label text-label font-bold text-text-grey">
             Organization
           </label>
-          <select
+          <SearchableSelect
             id="soa-party-select"
             value={selectedPartyId}
             onChange={(e) => handlePartyChange(e.target.value)}
@@ -156,7 +158,7 @@ export function StatementOfAccountTab({
                 {p.code} - {p.name}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
 
         {/* Status Filter */}
@@ -164,7 +166,7 @@ export function StatementOfAccountTab({
           <label htmlFor="soa-status-select" className="font-label text-label font-bold text-text-grey">
             Status
           </label>
-          <select
+          <SearchableSelect
             id="soa-status-select"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -175,7 +177,7 @@ export function StatementOfAccountTab({
             <option value="draft">Draft</option>
             <option value="closed">Closed</option>
             <option value="paid">Paid</option>
-          </select>
+          </SearchableSelect>
         </div>
 
         {/* Text Search */}

@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // WRR detail — review, action buttons, and item line table.
 //
 // Traceability:
@@ -376,7 +377,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
                 ) : canResolveDiscrepancy ? (
                   <form action={handleResolveDiscrepancy} className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                     <input type="hidden" name="discrepancyId" value={discrepancy.id} />
-                    <label className="font-label text-label font-bold text-text-grey">Resolution<select name="resolution" required defaultValue="" className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface"><option value="" disabled>Select resolution</option><option value="vendor_short_shipped">Vendor short-shipped</option><option value="backorder_expected">Backorder expected</option><option value="replacement_requested">Replacement requested</option><option value="credit_claim_filed">Credit / claim filed</option><option value="variance_accepted">Variance accepted</option><option value="other">Other</option></select></label>
+                    <label className="font-label text-label font-bold text-text-grey">Resolution<SearchableSelect name="resolution" required defaultValue="" className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface"><option value="" disabled>Select resolution</option><option value="vendor_short_shipped">Vendor short-shipped</option><option value="backorder_expected">Backorder expected</option><option value="replacement_requested">Replacement requested</option><option value="credit_claim_filed">Credit / claim filed</option><option value="variance_accepted">Variance accepted</option><option value="other">Other</option></SearchableSelect></label>
                     <label className="font-label text-label font-bold text-text-grey">Notes<span className="sr-only">Resolution notes</span><input name="notes" placeholder="Optional notes" className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface" /></label>
                     <button type="submit" className="h-11 rounded-lg bg-primary px-4 font-label text-label font-bold text-white">Resolve</button>
                   </form>

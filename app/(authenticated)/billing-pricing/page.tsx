@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // `/billing-pricing` — Billing & Pricing hub.
 //
 // Traceability:
@@ -278,7 +279,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                 <label htmlFor="partyId" className="font-label text-label font-bold text-text-grey">
                   Organization (Customer)
                 </label>
-                <select
+                <SearchableSelect
                   id="partyId"
                   name="partyId"
                   defaultValue={selectedPartyId}
@@ -289,7 +290,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                       {p.code} - {p.name}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             )}
 
@@ -297,7 +298,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
               <label htmlFor="month" className="font-label text-label font-bold text-text-grey">
                 Month
               </label>
-              <select
+              <SearchableSelect
                 id="month"
                 name="month"
                 defaultValue={selectedMonth}
@@ -308,14 +309,14 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                     {m}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="flex flex-col gap-1">
               <label htmlFor="year" className="font-label text-label font-bold text-text-grey">
                 Year
               </label>
-              <select
+              <SearchableSelect
                 id="year"
                 name="year"
                 defaultValue={selectedYear}
@@ -326,7 +327,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
                     {y}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <button

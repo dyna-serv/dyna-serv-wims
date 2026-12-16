@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import React, { useState } from "react";
 import {
   FileCheck,
@@ -340,7 +342,7 @@ export function InspectionResolutionForm({
                   <label htmlFor={`storage-location-${index}`} className="block font-label text-xs font-bold uppercase tracking-wider text-text-secondary">
                     Location {index + 1}
                   </label>
-                  <select
+                  <SearchableSelect
                     id={`storage-location-${index}`}
                     value={allocation.locationId}
                     required
@@ -351,7 +353,7 @@ export function InspectionResolutionForm({
                     {storageLocations.map((location) => (
                       <option key={location.id} value={location.id}>{location.label}</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <label htmlFor={`storage-qty-${index}`} className="block font-label text-xs font-bold uppercase tracking-wider text-text-secondary">

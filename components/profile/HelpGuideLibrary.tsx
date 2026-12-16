@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Search } from "@/components/ui/icons";
+import { BookOpen } from "@/components/ui/icons";
+import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import { useShellAuthorizationContext } from "@/components/global/AuthenticatedShellBoundary";
 import { PageGuideContent } from "@/components/help/PageGuideControl";
 import { filterVisibleHelpGuides } from "@/lib/help/visibility";
@@ -38,17 +39,20 @@ export function HelpGuideLibrary() {
         <label htmlFor="profile-help-guide-search" className="block font-label text-body-md font-semibold text-text-primary">
           Find a guide
         </label>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-          <input
-            id="profile-help-guide-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search pages, processes, or terms"
-            className="min-h-14 w-full rounded-xl border border-border bg-surface pl-10 pr-3 font-body text-body-md text-text-primary placeholder:text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-          />
-        </div>
+        <AutosuggestSearchInput
+          id="profile-help-guide-search"
+          aria-label="Search pages, processes, or terms"
+          value={query}
+          onSearch={setQuery}
+          suggestions={matchingGuides.map((guide) => ({
+            id: guide.id,
+            label: guide.title,
+            description: guide.purpose,
+          }))}
+          onSuggestionSelect={(suggestion) => setSelectedGuideId(suggestion.id)}
+          placeholder="Search pages, processes, or terms"
+          inputClassName="min-h-14 w-full rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-body-md text-text-primary placeholder:text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+        />
 
         <p className="font-body text-body-sm text-text-secondary" aria-live="polite">
           {matchingGuides.length} {matchingGuides.length === 1 ? "guide" : "guides"} available for your access.

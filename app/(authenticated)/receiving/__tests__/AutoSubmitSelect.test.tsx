@@ -22,7 +22,8 @@ describe("AutoSubmitSelect", () => {
       </form>,
     );
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "confirmed");
+    await user.click(screen.getByRole("button", { name: /show options/i }));
+    await user.click(await screen.findByRole("option", { name: "Confirmed" }));
 
     expect(handleSubmit).toHaveBeenCalledTimes(1);
   });

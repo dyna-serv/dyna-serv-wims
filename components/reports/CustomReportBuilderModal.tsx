@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import React, { useState, useMemo } from "react";
 import {
   X,
@@ -318,7 +320,7 @@ export function CustomReportBuilderModal({
                   <label className="font-label text-[11px] font-bold text-slate-700">
                     Category
                   </label>
-                  <select
+                  <SearchableSelect
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ReportCategory)}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
@@ -327,14 +329,14 @@ export function CustomReportBuilderModal({
                     <option value="Inventory">Inventory</option>
                     <option value="Operations">Operations</option>
                     <option value="Settlement">Settlement</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div>
                   <label className="font-label text-[11px] font-bold text-slate-700">
                     Time Horizon
                   </label>
-                  <select
+                  <SearchableSelect
                     value={horizon}
                     onChange={(e) => setHorizon(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
@@ -343,7 +345,7 @@ export function CustomReportBuilderModal({
                     <option value="Last 30 Days">Last 30 Days</option>
                     <option value="Current Quarter">Current Quarter</option>
                     <option value="Year-to-Date">Year-to-Date</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
 
@@ -351,13 +353,13 @@ export function CustomReportBuilderModal({
                 <label className="font-label text-[11px] font-bold text-slate-700">
                   Logistics Facility Scope
                 </label>
-                <select
+                <SearchableSelect
                   value={facilityZone}
                   onChange={(e) => setFacilityZone(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 font-label text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden"
                 >
                   <option value="All active locations">All active locations</option>
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 

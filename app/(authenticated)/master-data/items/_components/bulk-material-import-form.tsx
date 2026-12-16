@@ -1,44 +1,94 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
+import { Alert } from "@/components/ui/Alert";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { SupplierPartyOption } from "@/lib/db/queries/items";
-import { importMaterialsAction, type BulkImportState } from "../_bulk-actions";
+import { confirmMaterialsImport, previewMaterialsImport, type BulkImportPreview } from "../_bulk-actions";
+import { decideImportItemSuggestion, suggestBulkCategoryMappings, type BulkCategorySuggestion } from "@/lib/actions/import-ai-suggestions";
 
 export function BulkMaterialImportForm({ organizations }: { organizations: SupplierPartyOption[] }) {
-  const [state, action, pending] = useActionState<BulkImportState, FormData>(importMaterialsAction, {});
+  const [file, setFile] = useState<File | null>(null);
+  const [partyId, setPartyId] = useState("");
+  const [preview, setPreview] = useState<BulkImportPreview | null>(null);
+  const [choices, setChoices] = useState<Record<number, string>>({});
+  const [suggestions, setSuggestions] = useState<BulkCategorySuggestion[]>([]);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(0);
+  const [pending, startTransition] = useTransition();
 
-  return (
-    <form action={action} className="space-y-6" encType="multipart/form-data">
-      {state.error && <div role="alert" className="rounded-lg border border-brand-red/30 bg-brand-red/5 px-4 py-3 text-brand-red">{state.error}</div>}
-      {state.ok && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-800">{state.imported} material{state.imported === 1 ? "" : "s"} imported and enrolled.</div>}
+  function formData() {
+    const data = new FormData();
+    if (file) data.set("file", file);
+    data.set("partyId", partyId);
+    data.set("categoryChoices", JSON.stringify(choices));
+    return data;
+  }
+  function review() {
+    setError(""); setPreview(null); setChoices({}); setDone(0);
+    startTransition(async () => {
+      const result = await previewMaterialsImport(formData());
+      if (result.error) setError(result.error);
+      else if (result.preview) setPreview(result.preview);
+    });
+  }
+  function confirm() {
+    setError("");
+    startTransition(async () => {
+      const result = await confirmMaterialsImport(formData());
+      if (result.error) setError(result.error);
+      else { setDone(result.imported ?? 0); setPreview(null); }
+    });
+  }
+  function suggestCategories() {
+    if (!preview) return;
+    setError("");
+    startTransition(async () => {
+      const result = await suggestBulkCategoryMappings(preview.rows.slice(0, 15).map((row) => ({ sourceRow: row.rowNumber, currentCategory: row.category ?? "", description: row.name })));
+      if (!result.ok) setError(result.error);
+      else setSuggestions(result.suggestions);
+    });
+  }
+  function decideSuggestion(suggestion: BulkCategorySuggestion, decision: "accepted" | "rejected") {
+    setError("");
+    startTransition(async () => {
+      const result = await decideImportItemSuggestion({ suggestionId: suggestion.id, decision });
+      if (!result.ok) setError(result.error);
+      else {
+        if (decision === "accepted" && result.candidateId) setChoices((current) => ({ ...current, [suggestion.sourceRow]: result.candidateId! }));
+        setSuggestions((current) => current.filter((entry) => entry.id !== suggestion.id));
+      }
+    });
+  }
 
-      <div>
-        <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">Material-origin organization <span className="text-brand-red">*</span></label>
-        <select id="partyId" name="partyId" required defaultValue="" className="mt-1 block min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy">
-          <option value="">Select an organization…</option>
-          {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.code} — {organization.name} ({organization.relationship === "vmi_customer" ? "VMI Customer" : "Trading Supplier"})</option>)}
-        </select>
-        <p className="mt-1 text-sm text-text-grey">Only active VMI Customer and Trading Supplier relationships are available.</p>
-      </div>
-
-      <div className="rounded-lg border border-brand-blue/20 bg-brand-blue/5 px-4 py-3 text-sm text-brand-navy">
-        The Inventory Model is inherited automatically: VMI Customer → VMI; Trading Supplier → Trading. UOM will be set to <strong>piece</strong>.
-      </div>
-
-      <div>
-        <label htmlFor="file" className="block font-label text-label font-bold text-on-surface">Material CSV or Excel file <span className="text-brand-red">*</span></label>
-        <input id="file" name="file" type="file" required accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-3 text-sm" />
-        <p className="mt-1 text-sm text-text-grey">Required column: ITEM CODE. DESCRIPTION, dimensions, CBM, SPQ, and pallet data may be missing and will receive safe defaults.</p>
-      </div>
-
-      {state.warnings && state.warnings.length > 0 && <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"><p className="font-bold">Import warnings</p><ul className="mt-2 list-disc pl-5">{state.warnings.slice(0, 20).map((warning) => <li key={warning}>{warning}</li>)}</ul>{state.warnings.length > 20 && <p className="mt-2">Showing the first 20 warnings.</p>}</div>}
-
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={pending || organizations.length === 0} className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-blue px-5 font-label text-label font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Importing…" : "Validate and enroll materials"}</button>
-        <Link href="/enrollment?tab=items" className="inline-flex min-h-11 items-center justify-center rounded-full border border-brand-blue px-5 font-label text-label font-bold text-brand-blue">Cancel</Link>
-      </div>
-      {organizations.length === 0 && <p className="text-sm text-brand-red">No eligible organizations are available. Create an active VMI Customer or Trading Supplier relationship first.</p>}
-    </form>
-  );
+  return <div className="space-y-6">
+    {error && <Alert variant="error" title={error} />}
+    {done > 0 && <Alert variant="success" title={`${done} materials imported and enrolled`} />}
+    <div>
+      <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">Material-origin organization <span className="text-brand-red">*</span></label>
+      <SearchableSelect id="partyId" required value={partyId} onChange={(event) => { setPartyId(event.target.value); setPreview(null); }} className="mt-1 block min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md text-on-surface">
+        <option value="">Select an organization…</option>
+        {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.code} — {organization.name} ({organization.relationship === "vmi_customer" ? "VMI Customer" : "Trading Supplier"})</option>)}
+      </SearchableSelect>
+    </div>
+    <div className="rounded-lg border border-brand-blue/20 bg-brand-blue/5 px-4 py-3 text-sm text-brand-navy">Inventory model is inherited from the organization. UOM is set to piece.</div>
+    <div>
+      <label htmlFor="file" className="block font-label text-label font-bold text-on-surface">Material CSV or Excel file <span className="text-brand-red">*</span></label>
+      <input id="file" type="file" required accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setPreview(null); }} className="mt-1 block w-full rounded border border-outline-variant/40 bg-surface-white px-3 py-3 text-sm" />
+      <p className="mt-1 text-sm text-text-grey">Required column: ITEM CODE. Review every parsed row before enrollment.</p>
+    </div>
+    {!preview ? <button type="button" onClick={review} disabled={pending || !file || !partyId} className="min-h-11 rounded-full bg-brand-blue px-5 font-bold text-white disabled:opacity-50">{pending ? "Preparing review…" : "Prepare row review"}</button> : <>
+      <section className="space-y-3" aria-label="Parsed material rows">
+        <h2 className="font-bold">Review {preview.rows.length} parsed rows</h2>
+        <p className="text-sm">AI category suggestions cover the first 15 rows per request. Each suggestion must be accepted or rejected before it changes a row. Review all rows and confirm the batch.</p>
+        <button type="button" onClick={suggestCategories} disabled={pending} className="min-h-10 rounded-full border border-brand-blue px-4 font-bold text-brand-blue disabled:opacity-50">{pending ? "Getting suggestions…" : "Suggest categories for first 15 rows"}</button>
+        {suggestions.map((suggestion) => <div key={suggestion.id} className="flex flex-wrap items-center gap-2 rounded border p-3 text-sm"><span>Row {suggestion.sourceRow}: suggest <strong>{suggestion.candidateName}</strong> ({suggestion.confidence}) — {suggestion.explanation}</span><button type="button" onClick={() => decideSuggestion(suggestion, "accepted")} disabled={pending} className="min-h-9 rounded border px-3">Accept</button><button type="button" onClick={() => decideSuggestion(suggestion, "rejected")} disabled={pending} className="min-h-9 rounded border px-3">Reject</button></div>)}
+        {preview.warnings.length > 0 && <ul className="list-disc rounded border border-amber-300 bg-amber-50 p-4 pl-8 text-sm text-amber-900">{preview.warnings.map((warning) => <li key={`${warning.rowNumber}-${warning.message}`}>Row {warning.rowNumber}: {warning.message}</li>)}</ul>}
+        <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-sm"><thead><tr><th className="p-2">Row</th><th className="p-2">Code</th><th className="p-2">Description</th><th className="p-2">Category</th><th className="p-2">SPQ</th></tr></thead><tbody>{preview.rows.map((row) => <tr key={row.rowNumber} className="border-t"><td className="p-2">{row.rowNumber}</td><td className="p-2">{row.code}</td><td className="p-2">{row.name}</td><td className="p-2"><SearchableSelect aria-label={`Category for row ${row.rowNumber}`} value={choices[row.rowNumber] ?? preview.categories.find((category) => category.name.toLowerCase() === row.category?.trim().toLowerCase())?.id ?? ""} onChange={(event) => setChoices((current) => ({ ...current, [row.rowNumber]: event.target.value }))} className="min-h-11 rounded border px-2"><option value="">No category</option>{preview.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</SearchableSelect></td><td className="p-2">{row.spq}</td></tr>)}</tbody></table></div>
+      </section>
+      <div className="flex flex-wrap gap-3"><button type="button" onClick={confirm} disabled={pending} className="min-h-11 rounded-full bg-brand-blue px-5 font-bold text-white disabled:opacity-50">{pending ? "Revalidating and enrolling…" : "Confirm and enroll rows"}</button><button type="button" onClick={() => setPreview(null)} className="min-h-11 rounded-full border px-5">Choose another file</button></div>
+    </>}
+    <Link href="/enrollment?tab=items" className="inline-flex min-h-11 items-center rounded-full border border-brand-blue px-5 font-bold text-brand-blue">Cancel</Link>
+  </div>;
 }

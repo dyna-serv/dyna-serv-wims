@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { Sliders, Plus, Search, Filter } from "@/components/ui/icons";
@@ -115,7 +117,7 @@ export function ContractPricingRulesTable({ contractId, rules, currency }: Contr
 
         <div className="flex items-center gap-2">
           <Filter size={15} className="text-text-grey" />
-          <select
+          <SearchableSelect
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="h-10 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface focus:border-brand-navy focus:outline-hidden"
@@ -129,7 +131,7 @@ export function ContractPricingRulesTable({ contractId, rules, currency }: Contr
             <option value="loa">Compliance Fee (LOA / PEZA / Bond)</option>
             <option value="manpower">Manpower</option>
             <option value="trading">Trading</option>
-          </select>
+          </SearchableSelect>
         </div>
       </div>
 

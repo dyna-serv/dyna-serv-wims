@@ -63,7 +63,6 @@ export default async function EditLocationPage({ params }: PageProps) {
         <LocationForm
           action={updateLocationAction}
           location={location}
-          suggestions={suggestions}
           cancelHref={`/master-data/locations/${locationId}`}
         />
       </div>

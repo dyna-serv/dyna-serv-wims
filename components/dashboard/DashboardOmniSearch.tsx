@@ -3,9 +3,10 @@
 import { FormEvent, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, ScanLine, X } from "@/components/ui/icons";
 import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
-import { verifyBarcodeAction, type ScanVerificationResult } from "@/lib/actions/scanner";
+import { getBarcodeSuggestions, verifyBarcodeAction, type ScanVerificationResult } from "@/lib/actions/scanner";
 import { ItemLookupPanel } from "./ItemLookupPanel";
 import { FilterSearchInput } from "@/components/ui";
+import type { SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 
 export function DashboardOmniSearch() {
   const [value, setValue] = useState("");
@@ -14,6 +15,34 @@ export function DashboardOmniSearch() {
   const [result, setResult] = useState<ScanVerificationResult | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [lookupItemId, setLookupItemId] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsUnavailable, setSuggestionsUnavailable] = useState(false);
+
+  useEffect(() => {
+    const query = value.trim();
+    if (query.length < 2) {
+      setSuggestions([]);
+      setSuggestionsLoading(false);
+      setSuggestionsUnavailable(false);
+      return;
+    }
+    let active = true;
+    setSuggestionsLoading(true);
+    setSuggestionsUnavailable(false);
+    const timer = window.setTimeout(() => {
+      void getBarcodeSuggestions(query).then((result) => {
+        if (!active) return;
+        setSuggestions(result ?? []);
+        setSuggestionsUnavailable(result === null);
+        setSuggestionsLoading(false);
+      });
+    }, 220);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [value]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 639px)");
@@ -54,8 +83,14 @@ export function DashboardOmniSearch() {
           <FilterSearchInput
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            placeholder="Search item, lot, or location"
-            aria-label="Search item, lot, or location"
+            placeholder="Search item code, lot number, or location"
+            aria-label="Search item code, lot number, or location"
+            maxLength={100}
+            suggestions={suggestions}
+            suggestionsLoading={suggestionsLoading}
+            suggestionsUnavailable={suggestionsUnavailable}
+            onSuggestionSelect={(suggestion) => void verify(suggestion.label)}
+            suggestionsLabel="Warehouse lookup suggestions"
             onClear={() => { setValue(""); setResult(null); }}
           />
         </div>
@@ -115,6 +150,12 @@ export function DashboardOmniSearch() {
                       onChange={(event) => setValue(event.target.value)}
                       placeholder="Search item code or barcode"
                       aria-label="Search item code or barcode"
+                      maxLength={100}
+                      suggestions={suggestions}
+                      suggestionsLoading={suggestionsLoading}
+                      suggestionsUnavailable={suggestionsUnavailable}
+                      onSuggestionSelect={(suggestion) => void verify(suggestion.label)}
+                      suggestionsLabel="Item code suggestions"
                       onClear={() => { setValue(""); setResult(null); }}
                     />
                   </div>

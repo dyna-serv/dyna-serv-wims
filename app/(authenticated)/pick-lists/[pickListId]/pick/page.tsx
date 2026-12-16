@@ -149,49 +149,38 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
             </Link>
           </div>
         ) : (
-          <div className="mt-5">
-            <DataTable
-              columns={itemColumns}
-              data={items}
-              title="Committed pick list lines"
-              enableGlobalSearch={false}
-              enablePagination={false}
-              stickyColumnIds={["itemCode"]}
-              tableBreakpoint="md"
-              emptyMessage="No committed pick lines are available."
-            />
-          </div>
+          <section aria-label="Committed pick list lines" className="mt-5 space-y-3">
+            <h3 className="font-heading text-headline-sm font-bold text-on-surface">Committed pick lines</h3>
+            {items.map((item, index) => (
+              <article key={item.id} className="min-w-0 rounded-2xl border border-outline-variant bg-surface-white p-4 text-body-md text-on-surface">
+                <h4 className="wrap-break-word font-mono text-body-lg font-bold">{index + 1}. {item.itemCode}</h4>
+                {item.itemDescription && <p className="mt-1 wrap-break-word">{item.itemDescription}</p>}
+                <dl className="mt-3 space-y-2 border-t border-border pt-3">
+                  {[["Location", item.locationLabel], ["Lot", item.lotNumber], ["Boxes", item.numberOfBoxes], ["Units", item.qty], ["Manufactured", item.manufactureDate ?? "Not provided"], ["Expiry", item.expiryDate ?? "Not provided"]].map(([label, value]) => (
+                    <div key={label} className="flex min-w-0 flex-wrap gap-x-2"><dt className="font-semibold">{label}:</dt><dd className="min-w-0 wrap-break-word font-mono">{value}</dd></div>
+                  ))}
+                </dl>
+              </article>
+            ))}
+          </section>
         )}
 
-        <section className="mt-5 rounded-xl border border-outline-variant/30 bg-surface-white p-4" aria-labelledby="source-handling-unit-heading">
-          <h2 id="source-handling-unit-heading" className="font-heading text-headline-sm font-bold text-on-surface">Assigned source pallets and totes</h2>
-          <p className="mt-1 font-body text-body-md text-text-grey">Pick the reserved count from each listed source. Scan its pallet/tote QR when the cartons remain together; for cartons stored separately, scan the existing location label. Individual carton labels are not required.</p>
-          {sourceGroups.size === 0 ? (
-            <p className="mt-3 rounded-lg bg-surface-light-grey p-3 font-body text-body-sm text-text-grey">No reserved source cartons are linked to this pick list yet.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-outline-variant/30">
-              {[...sourceGroups.values()].map((group) => {
-                const line = items.find((item) => item.id === group.lineId);
-                return <li key={`${group.lineId}:${group.code}`} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0"><div><p className="font-mono font-semibold text-brand-navy">{group.code}</p><p className="mt-1 font-body text-body-md text-text-grey">{group.type} · {group.location} · {line?.itemCode ?? "Item"} · Lot {line?.lotNumber ?? "—"}</p></div><p className="font-mono text-body-md font-bold text-on-surface">{group.cartons} cartons</p></li>;
-              })}
-            </ul>
-          )}
-        </section>
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-status-pending/30 pt-4">
+        <div className="mt-5 border-t border-status-pending/30 pt-4">
           <form action={deletePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-             <button type="submit" className="inline-flex min-h-14 items-center justify-center rounded-xl border border-status-held/40 bg-surface-white px-4 font-label text-body-md font-bold text-status-held hover:bg-status-held/10 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Delete Pick List</button>
+            <button type="submit" className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border border-error bg-surface-white px-4 font-label text-body-md font-bold text-error focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">Delete Pick List</button>
           </form>
+        </div>
+      </section>
+      {items.length > 0 && <div className="sticky bottom-0 z-10 mt-4 border-t border-border bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <form action={approvePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" disabled={items.length === 0} className="inline-flex min-h-16 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]">
               <Truck className="h-5 w-5" aria-hidden="true" />
               Approve &amp; Move to Dispatch
             </button>
           </form>
-        </div>
-      </section>
+        </div>}
     </PageContainer>
   );
 }

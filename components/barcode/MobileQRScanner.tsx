@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // specs/18-barcode-integration FR-1, FR-2, FR-2.3, AC-1, AC-2, AC-4
 // Floor surface component — direct rear-camera stream with graceful fallback to any available camera.
 
@@ -343,59 +345,62 @@ export function MobileQRScanner({
 
       {/* Camera device switcher if multiple cameras available */}
       {cameras.length > 1 && (
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <label htmlFor="scanner-camera-select" className="font-label text-xs font-semibold text-text-grey flex items-center gap-1">
-            <Camera size={13} /> Camera source:
+        <div className="mb-3 flex flex-col gap-2">
+          <label htmlFor="scanner-camera-select" className="flex items-center gap-2 font-label text-body-md font-semibold text-on-surface">
+            <Camera size={20} aria-hidden="true" /> Camera source
           </label>
-          <select
+          <SearchableSelect
             id="scanner-camera-select"
             value={selectedCameraId ?? ""}
             onChange={(e) => setSelectedCameraId(e.target.value)}
-            className="rounded-lg border border-outline-variant/60 bg-surface-white px-2 py-1 font-body text-xs text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+            className="min-h-14 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             {cameras.map((cam, idx) => (
               <option key={cam.id} value={cam.id}>
                 {cam.label || `Camera ${idx + 1}`}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </div>
       )}
 
       {/* Relative container holding scanner element and overlay */}
       <div className="relative min-h-[280px] w-full overflow-hidden rounded-2xl bg-slate-900 shadow-elevation-2">
         {/* The scanner element is ALWAYS in the DOM so html5-qrcode can measure dimensions */}
-        <div id={elementId} className="w-full" />
+        <div id={elementId} className={errorMessage && !isLoading ? "absolute inset-0 invisible w-full" : "w-full"} />
 
         {/* Loading overlay */}
         {isLoading && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900/85 p-4 text-center text-white">
-            <RefreshCw className="h-7 w-7 animate-spin text-blue-400" />
-            <p className="mt-3 font-heading text-sm font-semibold">
+          <div role="status" aria-busy="true" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-surface-white p-4 text-center text-on-surface">
+            <div data-testid="camera-loading-skeleton" aria-hidden="true" className="mb-2 w-full max-w-48 space-y-2">
+              <Skeleton surface="floor" className="h-16 w-full motion-reduce:animate-none" />
+              <Skeleton surface="floor" className="h-3 w-3/4 motion-reduce:animate-none" />
+            </div>
+            <p className="font-heading text-body-md font-semibold">
               Connecting camera stream...
             </p>
-            <p className="mt-1 font-body text-xs text-slate-300">
-              Please grant camera permission in your browser if prompted.
+            <p className="font-body text-body-md">
+              Allow camera access in your browser if prompted.
             </p>
           </div>
         )}
 
         {/* Error overlay */}
         {errorMessage && !isLoading && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900/95 p-5 text-center text-white">
-            <AlertCircle className="h-8 w-8 text-rose-400" />
-            <p className="mt-2 font-heading text-sm font-bold text-rose-300">
-              Camera Access Required
+          <div role="alert" className="relative z-10 flex min-h-[280px] flex-col items-center justify-center bg-surface-white p-4 text-center text-on-surface">
+            <AlertCircle className="h-8 w-8 shrink-0 text-error" aria-hidden="true" />
+            <p className="mt-2 font-heading text-body-lg font-bold">
+              Camera unavailable
             </p>
-            <p className="mt-1 font-body text-xs text-slate-300 max-w-xs">
+            <p className="mt-1 max-w-xs font-body text-body-md">
               {errorMessage}
             </p>
             <button
               type="button"
               onClick={() => setRetryCount((c) => c + 1)}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-label text-xs font-bold text-white shadow-sm hover:bg-blue-500 active:scale-95 transition-all"
+              className="mt-3 inline-flex min-h-16 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 font-label text-body-md font-bold text-white active:bg-primary-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]"
             >
-              <RefreshCw size={14} /> Retry Camera
+              <RefreshCw size={20} aria-hidden="true" /> Retry camera
             </button>
           </div>
         )}

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useActionState } from "react";
 import { createVmiChargeLineAction, type VmiChargeLineState } from "../../_actions";
 
@@ -76,15 +78,15 @@ export function ChargeLineForm({
             <input type="hidden" name="periodId" value={periodId} />
             <div>
               <label htmlFor="charge-type" className="block font-label text-label font-bold text-on-surface">Charge type</label>
-              <select id="charge-type" name="chargeType" defaultValue="documentation" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
+              <SearchableSelect id="charge-type" name="chargeType" defaultValue="documentation" className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
                 <option value="documentation">Documentation</option><option value="delivery">Delivery</option><option value="cargo_transfer_fee">Cargo transfer fee</option><option value="rtv">RTV</option><option value="admin_fee">Admin fee</option><option value="insurance">Insurance</option><option value="other">Other</option>
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label htmlFor="charge-receipt" className="block font-label text-label font-bold text-on-surface">Acknowledgement receipt</label>
-              <select id="charge-receipt" name="acknowledgementReceiptId" required className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
+              <SearchableSelect id="charge-receipt" name="acknowledgementReceiptId" required className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-sm">
                 {receipts.map((receipt) => <option key={receipt.id} value={receipt.id}>{receipt.documentNumber}</option>)}
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label htmlFor="charge-date" className="block font-label text-label font-bold text-on-surface">Charge date</label>

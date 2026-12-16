@@ -7,10 +7,10 @@ import {
   Filter,
   X,
   Check,
-  Search,
   Calendar,
   AlertCircle,
 } from "@/components/ui/icons";
+import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 
 // Extend TanStack Table types with Dyna-Serv filterVariant metadata
 declare module "@tanstack/react-table" {
@@ -232,6 +232,13 @@ function TextFilterContent<TData extends RowData>({
   const [mode, setMode] = useState<"contains" | "startsWith" | "equals">(
     column.columnDef.meta?.textMode || "contains"
   );
+  const suggestions = useMemo<SearchSuggestion[]>(() => {
+    const values = Array.from(column.getFacetedUniqueValues().keys())
+      .filter((item) => typeof item === "string" || typeof item === "number")
+      .map((item) => String(item).trim())
+      .filter(Boolean);
+    return [...new Set(values)].slice(0, 8).map((item) => ({ id: item, label: item }));
+  }, [column]);
 
   const handleInputChange = (val: string) => {
     column.setFilterValue(val || undefined);
@@ -253,17 +260,18 @@ function TextFilterContent<TData extends RowData>({
           </button>
         ))}
       </div>
-      <div className="relative">
-        <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey" />
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => handleInputChange(e.target.value)}
-          placeholder={`Search ${filterLabel}…`}
-          className="h-8 w-full rounded-lg border border-slate-200 bg-surface-white pl-8 pr-2.5 text-xs text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
-          autoFocus
-        />
-      </div>
+      <AutosuggestSearchInput
+        value={value}
+        onSearch={handleInputChange}
+        onClear={() => handleInputChange("")}
+        suggestions={suggestions}
+        onSuggestionSelect={(suggestion) => handleInputChange(suggestion.label)}
+        aria-label={`Search ${filterLabel}`}
+        placeholder={`Search ${filterLabel}…`}
+        suggestionsLabel={`${filterLabel} suggestions`}
+        emptySuggestionsText={`No matching ${filterLabel.toLowerCase()} values.`}
+        inputClassName="h-11 min-h-11 w-full rounded-lg border border-slate-200 bg-surface-white pl-10 pr-10 text-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+      />
     </div>
   );
 }
@@ -437,15 +445,18 @@ function MultiSelectFilterContent<TData extends RowData>({
 
   return (
     <div className="space-y-2">
-      {options.length > 5 && (
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search items…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
-        />
-      )}
+      <AutosuggestSearchInput
+        value={search}
+        onSearch={setSearch}
+        onClear={() => setSearch("")}
+        suggestions={filteredOptions.map((option) => ({ id: String(option.value), label: String(option.label), description: option.count === undefined ? undefined : `${option.count} records` }))}
+        onSuggestionSelect={(suggestion) => toggleOption(suggestion.id)}
+        aria-label="Search filter options"
+        placeholder="Search items…"
+        suggestionsLabel="Filter value suggestions"
+        emptySuggestionsText="No matching filter values."
+        inputClassName="h-11 min-h-11 w-full rounded-md border border-slate-200 bg-slate-50/50 pl-10 pr-10 text-sm text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
+      />
       <div className="flex justify-between text-[10px] font-bold text-brand-navy">
         <button type="button" onClick={selectAll} className="hover:underline">
           Select All ({options.length})
@@ -542,15 +553,18 @@ function DependentMultiSelectFilterContent<TData extends RowData>({
         </div>
       )}
 
-      {options.length > 5 && (
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search subcategories…"
-          className="h-7 w-full rounded-md border border-slate-200 bg-slate-50/50 px-2 text-xs text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
-        />
-      )}
+      <AutosuggestSearchInput
+        value={search}
+        onSearch={setSearch}
+        onClear={() => setSearch("")}
+        suggestions={filteredOptions.map((option) => ({ id: String(option.value), label: String(option.label), description: option.count === undefined ? undefined : `${option.count} records` }))}
+        onSuggestionSelect={(suggestion) => toggleOption(suggestion.id)}
+        aria-label="Search subcategory filter options"
+        placeholder="Search subcategories…"
+        suggestionsLabel="Subcategory suggestions"
+        emptySuggestionsText="No matching subcategories."
+        inputClassName="h-11 min-h-11 w-full rounded-md border border-slate-200 bg-slate-50/50 pl-10 pr-10 text-sm text-on-surface placeholder:text-text-grey focus:bg-surface-white focus:outline-hidden"
+      />
 
       <div className="flex justify-between text-[10px] font-bold text-brand-navy">
         <button type="button" onClick={selectAll} className="hover:underline">

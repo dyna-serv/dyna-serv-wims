@@ -27,15 +27,16 @@ import {
   ArrowDown,
   Layers,
   RotateCcw,
-  Search,
-  X,
   Database,
   Filter,
   SlidersHorizontal,
 } from "@/components/ui/icons";
 import { ColumnFilter } from "./ColumnFilter";
+import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
+import { useOptionalUserPreferences } from "@/lib/user-settings/preferences";
+import { PERSONAL_PAGE_SIZES, resolvePersonalTable, type PersonalTableKey } from "@/lib/user-settings/table-preferences";
 
 // ── Built-in Standard TanStack Filter Functions ───────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -247,7 +248,35 @@ export function DataTable<TData>({
     }
   };
 
-  const hasActiveFilters = columnFilters.length > 0 || Boolean(globalFilter);
+  const hasActiveFilters = columnFilters.length > 0 || Boolean(!onSearchValueChange && visibleGlobalFilter);
+  const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
+    const query = visibleGlobalFilter.trim().toLocaleLowerCase();
+    const searchableColumns = table.getVisibleLeafColumns().filter((column) => column.getCanGlobalFilter());
+    const suggestions: SearchSuggestion[] = [];
+    const seen = new Set<string>();
+
+    for (const row of table.getPreFilteredRowModel().rows) {
+      const values = searchableColumns
+        .map((column) => row.getValue(column.id))
+        .filter((value): value is string | number => typeof value === "string" || typeof value === "number")
+        .map((value) => String(value).trim())
+        .filter(Boolean);
+      const match = values.find((value) => !query || value.toLocaleLowerCase().includes(query));
+      if (!match || seen.has(match.toLocaleLowerCase())) continue;
+      seen.add(match.toLocaleLowerCase());
+      suggestions.push({
+        id: `${row.id}-${suggestions.length}`,
+        label: match,
+        description: values.find((value) => value !== match),
+      });
+      if (suggestions.length === 6) break;
+    }
+    return suggestions;
+  }, [data, table, visibleGlobalFilter]);
+  const handleGlobalSearchChange = (value: string) => {
+    if (onSearchValueChange) onSearchValueChange(value);
+    else setGlobalFilter(value);
+  };
   const rows = unavailable ? [] : table.getRowModel().rows;
   const emptyReason = unavailable ? "unavailable" : data.length === 0 ? "no-data" : "no-match";
   const visibleEmptyMessage = unavailable
@@ -298,26 +327,18 @@ export function DataTable<TData>({
           <div className="flex flex-wrap items-center gap-2">
             {/* Global Omni-Search */}
             {enableGlobalSearch && (
-              <div className="relative min-w-[180px] sm:min-w-[220px] grow sm:grow-0">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey" />
-                <input
-                  type="text"
-                  value={globalFilter ?? ""}
-                  aria-label={searchLabel}
-                  onChange={(e) => setGlobalFilter(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-surface-white pl-8 pr-11 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
-                />
-                {globalFilter && (
-                  <button
-                    type="button"
-                    onClick={() => setGlobalFilter("")}
-                    className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-text-grey hover:text-on-surface focus-visible:outline-2 focus-visible:outline-brand-royal-blue"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
+              <AutosuggestSearchInput
+                value={visibleGlobalFilter}
+                onSearch={handleGlobalSearchChange}
+                onClear={() => handleGlobalSearchChange("")}
+                suggestions={searchSuggestions}
+                aria-label={searchLabel}
+                placeholder={searchPlaceholder}
+                suggestionsLabel={`${title ?? "Table"} search suggestions`}
+                emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
+                containerClassName="min-w-[180px] grow sm:min-w-[220px] sm:grow-0"
+                inputClassName="h-11 w-full rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+              />
             )}
 
             {/* Mobile Filter Sheet Trigger (Visible only on Mobile) */}

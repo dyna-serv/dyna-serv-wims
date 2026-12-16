@@ -18,6 +18,7 @@ import {
   ExternalLink,
 } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { OutgoingLedgerRow } from "@/lib/db/queries/withdrawals";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
@@ -402,7 +403,7 @@ export function OutgoingLedgerClientTable({
         const pickListId = row.original.pickListId ?? row.original.transactionId;
         const currentStatus = rowConformance[pickListId] ?? (row.original.deliveryReceiptPath ? "conforming" : "pending");
         return (
-          <select
+          <SearchableSelect
             value={currentStatus}
             onChange={(e) => {
               const val = e.target.value as "conforming" | "qty_mismatch" | "damaged" | "sla_breach" | "pending";
@@ -426,7 +427,7 @@ export function OutgoingLedgerClientTable({
             <option value="damaged">❌ Damaged / QC</option>
             <option value="sla_breach">⏰ Late / SLA</option>
             <option value="pending">⏳ Pending POD</option>
-          </select>
+          </SearchableSelect>
         );
       },
     },

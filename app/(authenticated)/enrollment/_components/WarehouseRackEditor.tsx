@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { archiveEmptyWarehouseRack, configureWarehouseLocationCapacity, createWarehouseRackLocation, linkExistingLocationToMap, mergeWarehouseLevels, restoreWarehouseLocationLayoutDefaults, saveWarehouseRack, saveWarehouseRackLayout, setUnassignedWarehouseCellDisabled, splitWarehouseLocation, type RackInput } from "@/lib/actions/warehouse-layout";
@@ -384,10 +386,10 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
       )}
       <div className="mt-4 flex flex-wrap items-end gap-2 rounded-lg border border-outline-variant bg-slate-50 p-3">
         <label className="text-sm font-medium text-on-surface">Unused rack cell
-          <select value={emptyCellId} onChange={(event) => setEmptyCellId(event.target.value)} disabled={isPending} className="mt-1 h-11 w-full min-w-56 rounded-lg border border-outline-variant bg-white px-3">
+          <SearchableSelect value={emptyCellId} onChange={(event) => setEmptyCellId(event.target.value)} disabled={isPending} className="mt-1 h-11 w-full min-w-56 rounded-lg border border-outline-variant bg-white px-3">
             <option value="">Choose an empty cell</option>
             {emptyCells.map((cell) => <option key={cell.id} value={cell.id!}>{cell.rack} · Level {cell.level} · Position {cell.position}{cell.isDisabled ? " · disabled" : ""}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
         <button type="button" disabled={isPending || !emptyCell} onClick={changeEmptyCell} className="min-h-11 rounded-lg border border-outline-variant bg-white px-4 font-semibold text-on-surface disabled:opacity-50">{emptyCell?.isDisabled ? "Enable cell" : "Disable cell"}</button>
       </div>
@@ -408,9 +410,9 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
             {numberField("Map length", "width", 0.1)}
             {numberField("Map height", "height", 0.1)}
             <label className="block text-sm font-medium text-on-surface">Map rotation
-              <select disabled={isPending} value={draft.rotationDegrees} onChange={(event) => update("rotationDegrees", Number(event.target.value) as RackInput["rotationDegrees"])} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
+              <SearchableSelect disabled={isPending} value={draft.rotationDegrees} onChange={(event) => update("rotationDegrees", Number(event.target.value) as RackInput["rotationDegrees"])} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
                 <option value={0}>0°</option><option value={90}>90°</option><option value={180}>180°</option><option value={270}>270°</option>
-              </select>
+              </SearchableSelect>
             </label>
           </div>
           <div className="mt-4 grid gap-4 rounded-lg border border-outline-variant bg-white p-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center">
@@ -622,16 +624,16 @@ function WarehouseMapLinker({ layout, rows }: { layout: SavedWarehouseLayout; ro
       <p className="mt-1 text-sm text-text-grey">Place an unmapped storage location on one empty rack cell. This changes the map link only.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium text-on-surface">Empty cell
-          <select required disabled={isPending} value={cellId} onChange={(event) => setCellId(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
+          <SearchableSelect required disabled={isPending} value={cellId} onChange={(event) => setCellId(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
             <option value="">Choose a cell</option>
             {unassignedCells.map((cell) => <option key={cell.id} value={cell.id ?? ""}>{cell.rack} · Level {cell.level} · Position {cell.position}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
         <label className="text-sm font-medium text-on-surface">Unmapped location
-          <select required disabled={isPending} value={locationId} onChange={(event) => setLocationId(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
+          <SearchableSelect required disabled={isPending} value={locationId} onChange={(event) => setLocationId(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
             <option value="">Choose a location</option>
             {unmappedLocations.map((row) => <option key={row.id} value={row.id}>{row.label ?? row.zone} · {row.totalUnits} pcs · {row.id.slice(0, 8)}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
       </div>
       {selectedLocation && selectedCell && (
@@ -648,10 +650,10 @@ function WarehouseMapLinker({ layout, rows }: { layout: SavedWarehouseLayout; ro
       <p className="mt-1 text-sm text-text-grey">An empty rack cell becomes a new location with its own ID and capacity.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium text-on-surface">Empty cell
-          <select required disabled={isPending} value={newCellId} onChange={(event) => setNewCellId(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
+          <SearchableSelect required disabled={isPending} value={newCellId} onChange={(event) => setNewCellId(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
             <option value="">Choose a cell</option>
             {unassignedCells.map((cell) => <option key={cell.id} value={cell.id!}>{cell.rack} · Level {cell.level} · Position {cell.position}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
         <label className="text-sm font-medium text-on-surface">Maximum CBM
           <input type="number" min="0.0001" max="999999.9999" step="0.0001" disabled={isPending} value={newMaxCbm} placeholder={inheritedCbm === null ? "Required unless defaults are set" : `Inherits ${inheritedCbm} m³`} onChange={(event) => setNewMaxCbm(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3 text-on-surface" />
@@ -742,10 +744,10 @@ function WarehouseMergeEditor({ layout, rows, selectedCells }: { layout: SavedWa
       </form>
       <div className="mt-5 border-t border-outline-variant pt-4">
         <label className="block text-sm font-medium text-on-surface">Active merged location
-          <select disabled={isPending} value={splitId} onChange={(event) => setSplitId(event.target.value)} className="mt-1 h-11 w-full max-w-md rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
+          <SearchableSelect disabled={isPending} value={splitId} onChange={(event) => setSplitId(event.target.value)} className="mt-1 h-11 w-full max-w-md rounded-lg border border-outline-variant bg-white px-3 text-on-surface">
             <option value="">Choose a merged location</option>
             {layout.merges.map((merge) => <option key={merge.locationId} value={merge.locationId}>{merge.label} · {merge.componentCount} components</option>)}
-          </select>
+          </SearchableSelect>
         </label>
         {selectedMerge && <p className="mt-2 text-sm text-text-grey">Splitting {selectedMerge.label} will reactivate its {selectedMerge.componentCount} original locations. It must be empty and have no active claims.</p>}
         <button type="button" disabled={isPending || !splitId} onClick={split} className="mt-3 min-h-11 rounded-lg border border-outline-variant bg-white px-4 font-semibold text-on-surface disabled:opacity-50">Split location</button>

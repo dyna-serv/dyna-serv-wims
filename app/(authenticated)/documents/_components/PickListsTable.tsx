@@ -8,12 +8,15 @@ import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModa
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface PickListsTableProps {
   rows: PickListArchiveRow[];
+  filters?: ReactNode;
 }
 
-export function PickListsTable({ rows }: PickListsTableProps) {
+export function PickListsTable({ rows, filters }: PickListsTableProps) {
+  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const [reprintTarget, setReprintTarget] = useState<{ id: string; number: string } | null>(null);
   const handleShare = useCallback(async (r: PickListArchiveRow) => {
@@ -69,11 +72,14 @@ export function PickListsTable({ rows }: PickListsTableProps) {
   return (
     <>
       <DataTable
+        actions={filters}
+        searchValue={searchValue}
+        onSearchValueChange={onSearchValueChange}
         columns={columns}
         data={rows}
         title="Pick Lists and Delivery Receipts"
         subtitle="Outbound work orders and their generated acknowledgement documents."
-        enableGlobalSearch
+        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["documentNumber"]}

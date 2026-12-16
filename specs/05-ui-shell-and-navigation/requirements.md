@@ -127,6 +127,11 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 3. The standard filter bar SHALL support exact `16-reporting-and-analytics` fields: date range (`from`, `to`), Organization, Inventory Model, and item/entity. Cross-entity search SHALL preserve RLS boundaries.
 4. Filtered and searched results SHALL be produced by authorized server queries; client-side filtering SHALL NOT replace canonical server access predicates.
 5. Shared item lists SHALL display `supplier_item_code` for `vmi` and `dsgc_item_number` for `trading` or `supplies`; `dsgc part number` is strictly prohibited.
+6. User-facing search fields SHALL provide contextual autosuggestions from the same authorized scope as the resulting search. Suggestions SHALL be keyboard and touch selectable, clearly identify their search scope, and retain a visible clear action.
+7. Every value-selection dropdown SHALL allow users to search/filter its available choices and present matching suggestions while preserving its single- or multi-selection contract. Action menus and dedicated date/time pickers are not value-selection dropdowns.
+8. Suggestions SHALL use only already-authorized rows or a server query that applies the existing capability and RLS scope. Client-side filtering SHALL NOT widen access or replace server authorization.
+9. Search suggestions SHALL communicate loading, no-match, unavailable, and offline states distinctly. Search terms and selected IDs/values SHALL not be persisted as search history without a separately approved privacy decision.
+10. Exact barcode/QR scanner inputs and scan-confirmation lookups SHALL retain their exact-match, scan-first workflow and SHALL NOT offer predictive record substitution.
 
 ### R11. General operational landing page (`/`)
 

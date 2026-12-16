@@ -18,6 +18,8 @@
 
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useMemo, useState } from "react";
 import {
   Building2,

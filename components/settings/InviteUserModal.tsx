@@ -9,6 +9,8 @@
 
 "use client";
 
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+
 import { useState, type FormEvent } from "react";
 import {
   inviteUserSchema,
@@ -115,7 +117,7 @@ export function InviteUserModal({
 
           <div className="flex flex-col gap-1">
             <label htmlFor="invite-role" className="font-label text-label text-text-primary">Role</label>
-            <select
+            <SearchableSelect
               id="invite-role"
               aria-label="Role"
               data-testid="invite-role-select"
@@ -128,7 +130,7 @@ export function InviteUserModal({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Conditional UI: fades in only for party_user (design.md §2.1
@@ -136,7 +138,7 @@ export function InviteUserModal({
           {requiresParty && (
             <div className="flex flex-col gap-1" data-testid="invite-party-field">
               <label htmlFor="invite-party" className="font-label text-label text-text-primary">Organization (Supplier / Customer)</label>
-              <select
+              <SearchableSelect
                 id="invite-party"
                 data-testid="invite-party-select"
                 value={partyId}
@@ -149,7 +151,7 @@ export function InviteUserModal({
                     {party.name}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
               {errors.partyId && (
                 <p role="alert" className="font-body text-body-sm text-error">
                   {errors.partyId}

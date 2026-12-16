@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // `/billing-pricing/contracts/[id]/rules/new` — Visual Pricing Rule Builder
 //
 // Allows administrators to build rules with WHEN [condition] THEN CHARGE [type] BASED ON [basis] AT [rate]
@@ -106,7 +107,7 @@ export default async function PricingRuleBuilderPage({ params }: PageProps) {
               <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
                 Delivery Type Condition
               </label>
-              <select
+              <SearchableSelect
                 name="conditionDeliveryType"
                 className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm"
               >
@@ -115,7 +116,7 @@ export default async function PricingRuleBuilderPage({ params }: PageProps) {
                 <option value="CO_LOAD">Co-load</option>
                 <option value="CUSTOMER_PICKUP">Customer Pickup</option>
                 <option value="WAREHOUSE_PICKUP">Warehouse Pickup</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -169,7 +170,7 @@ export default async function PricingRuleBuilderPage({ params }: PageProps) {
               <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
                 Charge Category
               </label>
-              <select
+              <SearchableSelect
                 name="chargeCategory"
                 className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm"
               >
@@ -182,7 +183,7 @@ export default async function PricingRuleBuilderPage({ params }: PageProps) {
                 <option value="manpower">Manpower</option>
                 <option value="other">Other Charges</option>
                 <option value="trading">Trading</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -211,7 +212,7 @@ export default async function PricingRuleBuilderPage({ params }: PageProps) {
               <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
                 Billing Basis
               </label>
-              <select
+              <SearchableSelect
                 name="billingBasis"
                 className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm"
               >
@@ -224,7 +225,7 @@ export default async function PricingRuleBuilderPage({ params }: PageProps) {
                 <option value="transaction">Per Transaction</option>
                 <option value="hour">Per Hour</option>
                 <option value="percentage">Percentage (%)</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -245,13 +246,13 @@ export default async function PricingRuleBuilderPage({ params }: PageProps) {
               <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
                 Currency
               </label>
-              <select
+              <SearchableSelect
                 name="currency"
                 className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm font-mono"
               >
                 <option value="USD">USD ($)</option>
                 <option value="PHP">PHP (₱)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
         </div>

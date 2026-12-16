@@ -13,9 +13,11 @@ import type { ReportArchiveRow } from "@/lib/db/queries/documents";
 import { DataTable } from "@/components/tables/DataTable";
 import { PdfPreviewModal } from "@/components/reports/PdfPreviewModal";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface ReportDocumentsTableProps {
   rows: ReportArchiveRow[];
+  filters?: ReactNode;
 }
 
 const CATEGORY_BADGES: Record<string, string> = {
@@ -25,7 +27,8 @@ const CATEGORY_BADGES: Record<string, string> = {
   Inventory: "bg-purple-50 text-purple-800 border border-purple-200",
 };
 
-export function ReportDocumentsTable({ rows }: ReportDocumentsTableProps) {
+export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProps) {
+  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
   const [selectedReport, setSelectedReport] = useState<ReportArchiveRow | null>(null);
   const handleShare = useCallback(async (row: ReportArchiveRow) => {
     if (typeof window !== "undefined") {
@@ -76,11 +79,14 @@ export function ReportDocumentsTable({ rows }: ReportDocumentsTableProps) {
   return (
     <>
       <DataTable
+        actions={filters}
+        searchValue={searchValue}
+        onSearchValueChange={onSearchValueChange}
         columns={columns}
         data={rows}
         title="Archived Reports"
         subtitle="Permanent archive of generated audit reports, statements, and operational snapshots."
-        enableGlobalSearch
+        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["reportName"]}

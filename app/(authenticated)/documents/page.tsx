@@ -146,11 +146,16 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
   const organizationOptions: FilterPartyOption[] = partiesResult.rows
     .filter((p) => allowedPartyRoles.has(p.roles?.[0] ?? "") || (p.roles ?? []).some((role) => allowedPartyRoles.has(role)))
     .filter((p) => scopedOrganizationIds.length === 0 || scopedOrganizationIds.includes(p.id))
-    .map((p) => ({
-    id: p.id,
-    name: p.name,
-    code: p.code,
-  }));
+    .map((p) => ({ id: p.id, name: p.name, code: p.code }));
+
+  const tableFilters = (
+    <DocumentsFilterBar
+      organizations={organizationOptions}
+      activeTab={activeTab}
+      showOrganizationFilter={organizationFilterVisible}
+      showSearch
+    />
+  );
 
   const tabLabelMap: Record<DocTab, string> = {
     wrr: "WRR (Receiving Report)",
@@ -227,29 +232,22 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
         })}
       </div>
 
-      {/* Unified Search & Filters */}
-      <DocumentsFilterBar
-        organizations={organizationOptions}
-        activeTab={activeTab}
-        organizationLabel={organizationFilterLabel}
-        showOrganizationFilter={organizationFilterVisible}
-      />
-
       {/* Tab Table Body */}
       <div>
-        {activeTab === "wrr" && <WrrDocumentsTable rows={wrrRows} />}
-        {activeTab === "cipl" && <CiplDocumentsTable rows={ciplRows} />}
-        {activeTab === "pick-lists" && <PickListsTable rows={pickListRows} />}
+        {activeTab === "wrr" && <WrrDocumentsTable rows={wrrRows} filters={tableFilters} />}
+        {activeTab === "cipl" && <CiplDocumentsTable rows={ciplRows} filters={tableFilters} />}
+        {activeTab === "pick-lists" && <PickListsTable rows={pickListRows} filters={tableFilters} />}
         {activeTab === "acknowledgement-receipts" && (
-          <AcknowledgementReceiptsTable rows={arRows} />
+          <AcknowledgementReceiptsTable rows={arRows} filters={tableFilters} />
         )}
         {activeTab === "soa" && (
           <StatementsOfAccountTable
             rows={soaRows}
             canReadFinancial={canReadFinancial}
+            filters={tableFilters}
           />
         )}
-        {activeTab === "reports" && <ReportDocumentsTable rows={reportRows} />}
+        {activeTab === "reports" && <ReportDocumentsTable rows={reportRows} filters={tableFilters} />}
       </div>
     </div>
   );

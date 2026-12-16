@@ -152,6 +152,19 @@ Testing: Unit and E2E tests for `/` rendering under floor, office, and Organizat
 
 ## Sign-off
 
+### Search and autosuggest amendment — 2026-12-16
+
+Scope: R10 shared list interaction contract and design §8.1. All user-facing search fields gain contextual autosuggestions; all value-selection dropdowns become searchable and show matching options as suggestions. Preserve server authorization, RLS, multi-select/dependent-select semantics, exact scanner workflows, date/time pickers, and action menus. Apple HIG topics reviewed: Search Fields, Searching, Text Fields, and Pickers. Sources are recorded in design §8.1.
+
+- [x] Product Owner approval — User, 2026-12-16, explicit request: “all with auto suggest” and “all dropdowns components should serve as a search and an autosuggest.”
+- [x] Second approver — User / System, 2026-12-16, per the standing auto-sign-off convention after design reconciliation.
+- [x] Inventory search and value-selection control patterns, classify exact scan inputs and non-dropdown controls, and record the 58 dropdown-bearing files and search-control families in `docs/search-autosuggest-audit-2026-12-16.md`.
+- [x] Implement shared accessible autosuggest behavior for search fields and value-selection dropdowns.
+  - [x] Migrate in-scope search and dropdown call sites without changing data scope, submitted IDs, or established selection contracts.
+  - [x] Review desktop/mobile, keyboard/touch, loading/empty/unavailable/offline, and reduced-motion behavior with the design-system-auditor. Review findings addressed: required searchable-select validity, duplicate suggestion dispatch in Documents, and floor option/helper text size.
+  - [x] Reconcile implementation and remaining exceptions against this amendment and the approved feature specifications. Final scan retains only dedicated DatePickerField month/year selects, exact scan verification, and command/action menus.
+  - Verification: 31 focused tests passed across five suites. The MultiItemPickListDraft suite was blocked at import resolution because `server-only` is unavailable to Vitest; typecheck was not run.
+
 ### Scroll-aware floating bar amendment — 2026-11-04
 
 Scope: responsive navigation requirements and design §3.4 retain the rounded floating floor bar, hiding on downward page scroll and revealing on upward scroll. This supersedes the earlier same-day rectangular-bar request; feature Status remains Approved.

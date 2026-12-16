@@ -11,9 +11,11 @@
 
 import { useActionState, useState, useEffect } from "react";
 import Link from "next/link";
-import { RefreshCw, Plus, Pencil, Check, X } from "@/components/ui/icons";
+import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { useFormDraft } from "@/lib/enrollment/use-form-draft";
+import { RefreshCw } from "@/components/ui/icons";
 import type { ItemFormState } from "../_actions";
-import { createCategoryAction, updateCategoryAction } from "../_actions";
 import type { ItemDetail, CategoryOption, SupplierPartyOption } from "@/lib/db/queries/items";
 
 const STANDARD_UOM_OPTIONS = [
@@ -329,7 +331,7 @@ export function ItemForm({
               Material Origin Organization{" "}
               <span aria-hidden="true" className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="defaultSupplierPartyId"
               name="defaultSupplierPartyId"
               value={selectedPartyId}
@@ -360,7 +362,7 @@ export function ItemForm({
                   {p.code} — {p.name} ({p.relationship === "trading_supplier" ? "Trading Supplier" : p.relationship === "vmi_customer" ? "VMI Customer" : "Needs relationship review"})
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
             {fieldError("defaultSupplierPartyId")}
           </div>
 
@@ -369,7 +371,7 @@ export function ItemForm({
             <label htmlFor="inventoryModel" className="block font-label text-label text-on-surface">
               Inventory Model (Inherited)
             </label>
-            <select
+            <SearchableSelect
               id="inventoryModel"
               value={inventoryModel}
               disabled
@@ -377,7 +379,7 @@ export function ItemForm({
             >
               <option value="">Select an Organization first</option>
               {inventoryModel && <option value={inventoryModel}>{INVENTORY_MODEL_LABELS[inventoryModel]}</option>}
-            </select>
+            </SearchableSelect>
             <input type="hidden" name="inventoryModel" value={inventoryModel} />
             {autoAssignedInfo && (
               <span className="mt-1.5 inline-block text-[11px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
@@ -386,91 +388,16 @@ export function ItemForm({
             )}
           </div>
 
-          {/* Category (Filtered based on Inventory Model) */}
+          {/* Category reference data */}
           <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="parentCategoryId" className="block font-label text-label text-on-surface font-bold">
-                Category
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategoryModal({
-                    mode: "add_category",
-                    name: "",
-                    flowType: inventoryModel || "",
-                    error: null,
-                  });
-                }}
-                className="text-xs font-bold text-brand-navy hover:underline flex items-center gap-1"
-              >
-                <Plus size={13} /> Add Category
-              </button>
-            </div>
-            <div className="flex items-center gap-1.5 mt-1">
-              <select
-                id="parentCategoryId"
-                value={parentCategoryId}
-                onChange={(e) => {
-                  if (e.target.value === "__NEW_CATEGORY__") {
-                    setCategoryModal({
-                      mode: "add_category",
-                      name: "",
-                      flowType: inventoryModel || "",
-                      error: null,
-                    });
-                    return;
-                  }
-                  setParentCategoryId(e.target.value);
-                  setSubcategoryId("");
-                }}
-                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-              >
-                <option value="">None (Select Category)</option>
-                {fgCategories.length > 0 && (
-                  <optgroup label="Finished Goods (FG) Categories">
-                    {fgCategories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {rawCategories.length > 0 && (
-                  <optgroup label="Raw Materials (RAW) Categories">
-                    {rawCategories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                <option value="__NEW_CATEGORY__" className="text-brand-navy font-bold">
-                  + Add New Category...
-                </option>
-              </select>
-              {parentCategoryId && (
-                <button
-                  type="button"
-                  title="Edit selected category"
-                  onClick={() => {
-                    const cat = localCategories.find((c) => c.id === parentCategoryId);
-                    if (cat) {
-                      setCategoryModal({
-                        mode: "edit_category",
-                        targetId: cat.id,
-                        name: cat.name,
-                        flowType: cat.flowType || "",
-                        error: null,
-                      });
-                    }
-                  }}
-                  className="h-10 w-10 shrink-0 flex items-center justify-center rounded border border-outline-variant/30 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors"
-                >
-                  <Pencil size={14} />
-                </button>
-              )}
-            </div>
+            <label htmlFor="parentCategoryId" className="block font-label text-label text-on-surface font-bold">Category</label>
+            <SearchableSelect id="parentCategoryId" value={parentCategoryId}
+              onChange={(event) => { setParentCategoryId(event.target.value); setSubcategoryId(""); }}
+              className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy">
+              <option value="">Select category</option>
+              {fgCategories.length > 0 && <optgroup label="Other categories">{fgCategories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}</optgroup>}
+              {rawCategories.length > 0 && <optgroup label="Raw materials">{rawCategories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}</optgroup>}
+            </SearchableSelect>
           </div>
 
           {/* FG or RAW Classification */}
@@ -480,7 +407,7 @@ export function ItemForm({
                 FG / RAW Classification <span aria-hidden="true" className="text-brand-red">*</span>
               </label>
             </div>
-            <select
+            <SearchableSelect
               id="vmiMovementCategory"
               name="vmiMovementCategory"
               value={movementCategory}
@@ -492,94 +419,18 @@ export function ItemForm({
               <option value="for_process">Work in Process (WIP)</option>
               <option value="reject">Rejects &amp; Scrap</option>
               <option value="re_inspect">Quality Hold / Re-Inspection</option>
-            </select>
+            </SearchableSelect>
           </div>
 
-          {/* Subcategory (Last in Hierarchy) */}
+          {/* Subcategory reference data */}
           <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="subcategoryId" className="block font-label text-label text-on-surface font-bold">
-                Subcategory <span className="text-xs font-semibold text-brand-navy bg-brand-navy/10 px-1.5 py-0.5 rounded">Last in Hierarchy</span>
-              </label>
-              {parentCategoryId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategoryModal({
-                      mode: "add_subcategory",
-                      name: "",
-                      flowType: inventoryModel || "",
-                      parentId: parentCategoryId,
-                      error: null,
-                    });
-                  }}
-                  className="text-xs font-bold text-brand-navy hover:underline flex items-center gap-1"
-                >
-                  <Plus size={13} /> Add Subcategory
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 mt-1">
-              <select
-                id="subcategoryId"
-                value={subcategoryId}
-                onChange={(e) => {
-                  if (e.target.value === "__NEW_SUBCATEGORY__") {
-                    setCategoryModal({
-                      mode: "add_subcategory",
-                      name: "",
-                      flowType: inventoryModel || "",
-                      parentId: parentCategoryId,
-                      error: null,
-                    });
-                    return;
-                  }
-                  setSubcategoryId(e.target.value);
-                }}
-                disabled={!parentCategoryId}
-                className="block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <option value="">
-                  {!parentCategoryId
-                    ? "Select a category first"
-                    : subcategoryOptions.length === 0
-                    ? "None (No subcategories configured)"
-                    : "None (Keep parent category)"}
-                </option>
-                {subcategoryOptions.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-                {parentCategoryId && (
-                  <option value="__NEW_SUBCATEGORY__" className="text-brand-navy font-bold">
-                    + Add New Subcategory...
-                  </option>
-                )}
-              </select>
-              {subcategoryId && (
-                <button
-                  type="button"
-                  title="Edit selected subcategory"
-                  onClick={() => {
-                    const cat = localCategories.find((c) => c.id === subcategoryId);
-                    if (cat) {
-                      setCategoryModal({
-                        mode: "edit_subcategory",
-                        targetId: cat.id,
-                        name: cat.name,
-                        flowType: cat.flowType || "",
-                        parentId: parentCategoryId,
-                        error: null,
-                      });
-                    }
-                  }}
-                  className="h-10 w-10 shrink-0 flex items-center justify-center rounded border border-outline-variant/30 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors"
-                >
-                  <Pencil size={14} />
-                </button>
-              )}
-            </div>
+            <label htmlFor="subcategoryId" className="block font-label text-label text-on-surface font-bold">Subcategory</label>
+            <SearchableSelect id="subcategoryId" value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)}
+              disabled={!parentCategoryId}
+              className="mt-1 block min-h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-60">
+              <option value="">{parentCategoryId ? "Keep parent category" : "Select a category first"}</option>
+              {subcategoryOptions.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+            </SearchableSelect>
           </div>
 
           {inventoryModel === "vmi" ? (
@@ -800,7 +651,7 @@ export function ItemForm({
                 {...ariaProps("uom")}
               />
             ) : (
-              <select
+              <SearchableSelect
                 id="uom"
                 name="uom"
                 value={uom}
@@ -820,7 +671,7 @@ export function ItemForm({
                   </option>
                 ))}
                 <option value="__custom__">+ Add Custom Measurement...</option>
-              </select>
+              </SearchableSelect>
             )}
             {fieldError("uom")}
           </div>
@@ -1113,10 +964,10 @@ export function ItemForm({
             <label htmlFor="currency" className="block font-label text-label text-on-surface">
               Currency
             </label>
-            <select
+            <SearchableSelect
               id="currency"
               name="currency"
-              defaultValue={item?.currency ?? "USD"}
+              {...draft.bind("currency", item?.currency ?? "USD")}
               className="mt-1 block w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               {CURRENCY_OPTIONS.map((c) => (
@@ -1124,7 +975,7 @@ export function ItemForm({
                   {c}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
@@ -1170,15 +1021,15 @@ export function ItemForm({
         <div className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
             <label htmlFor="expiryPolicy" className="block font-label text-label text-on-surface">After recorded expiry</label>
-            <select id="expiryPolicy" name="expiryPolicy" value={expiryPolicy} onChange={(event) => setExpiryPolicy(event.target.value as typeof expiryPolicy)} className={inputClass("expiryPolicy")} {...ariaProps("expiryPolicy")} aria-describedby="expiry-policy-help">
+            <SearchableSelect id="expiryPolicy" name="expiryPolicy" value={expiryPolicy} onChange={(event) => setExpiryPolicy(event.target.value as typeof expiryPolicy)} className={inputClass("expiryPolicy")} {...ariaProps("expiryPolicy")} aria-describedby="expiry-policy-help">
               <option value="block_release">Block release</option>
               <option value="allow_with_acknowledgement">Allow with acknowledgement</option>
-            </select>
+            </SearchableSelect>
             <p id="expiry-policy-help" className="mt-2 font-body text-body-sm text-text-grey">Applies when a lot has a recorded expiry date, including non-perishable materials. Allow with acknowledgement requires a warning review and reason at receiving, pick-list generation and dispatch. Inspection holds still apply.</p>
             {fieldError("expiryPolicy")}
             {isEdit && expiryPolicy !== (item.expiryPolicy ?? "block_release") && <div className="mt-3">
               <label htmlFor="expiryPolicyReason" className="block font-label text-label text-on-surface">Reason for changing expiry policy</label>
-              <textarea id="expiryPolicyReason" name="expiryPolicyReason" required maxLength={1000} rows={3} className={inputClass("expiryPolicyReason")} {...ariaProps("expiryPolicyReason")} />
+              <textarea id="expiryPolicyReason" name="expiryPolicyReason" {...draft.bind("expiryPolicyReason")} required maxLength={1000} rows={3} className={inputClass("expiryPolicyReason")} {...ariaProps("expiryPolicyReason")} />
               {fieldError("expiryPolicyReason")}
             </div>}
           </div>

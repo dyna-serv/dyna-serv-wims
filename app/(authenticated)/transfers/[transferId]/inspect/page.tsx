@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // Open / Resolve Inspection — transfer inspection case management.
 //
 // Traceability:
@@ -319,7 +320,7 @@ export default async function InspectTransferPage({
                 No lines available on this transfer.
               </p>
             ) : (
-              <select
+              <SearchableSelect
                 id="sourceRefId"
                 name="sourceRefId"
                 required
@@ -331,7 +332,7 @@ export default async function InspectTransferPage({
                     {line.id} — Lot: {line.lotId} / Item: {line.itemId}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             )}
           </div>
 
@@ -460,7 +461,7 @@ export default async function InspectTransferPage({
               </span>
               <span className="sr-only">(required)</span>
             </label>
-            <select
+            <SearchableSelect
               id="dispositionType"
               name="dispositionType"
               required
@@ -472,7 +473,7 @@ export default async function InspectTransferPage({
                   {d.label}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Quantity Affected */}

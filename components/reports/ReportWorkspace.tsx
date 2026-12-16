@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { GridLayout, useContainerWidth, type Layout } from "react-grid-layout";
 import { Button } from "@/components/ui/Button";
@@ -147,9 +149,9 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
     {editing ? <>
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-white p-4">
         <label className="flex flex-col gap-1 text-[14px] font-semibold text-on-surface">Selected panel
-          <select value={selected ?? ""} onChange={(event) => setSelected(event.target.value as ReportPanelKey)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 font-normal">
+          <SearchableSelect value={selected ?? ""} onChange={(event) => setSelected(event.target.value as ReportPanelKey)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 font-normal">
             {draftVisible.map((panel) => <option key={panel.key} value={panel.key}>{REPORT_PANELS[panel.key].label}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
         <Button size="sm" variant="outline" disabled={selectedIndex <= 0} onClick={() => move(-1)}>Move earlier</Button>
         <Button size="sm" variant="outline" disabled={selectedIndex < 0 || selectedIndex >= draftVisible.length - 1} onClick={() => move(1)}>Move later</Button>
@@ -158,17 +160,17 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
         <Button size="sm" variant="outline" disabled={selectedIndex < 0} onClick={() => changeSelected((p) => ({ ...p, h: p.h - 1 }))}>Shorter</Button>
         <Button size="sm" variant="outline" disabled={selectedIndex < 0} onClick={() => changeSelected((p) => ({ ...p, h: p.h + 1 }))}>Taller</Button>
         {selected === "throughput" && <label className="flex flex-col gap-1 text-[14px] font-semibold text-on-surface">Chart format
-          <select value={draftVisible[selectedIndex]?.format ?? "line"} onChange={(event) => {
+          <SearchableSelect value={draftVisible[selectedIndex]?.format ?? "line"} onChange={(event) => {
             const format = event.target.value === "bar" ? "bar" : "line";
             setDraft(draftVisible.map((panel) => panel.key === "throughput" ? { ...panel, format } : panel));
-          }} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 font-normal"><option value="line">Line</option><option value="bar">Bar</option></select>
+          }} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 font-normal"><option value="line">Line</option><option value="bar">Bar</option></SearchableSelect>
         </label>}
         <Button size="sm" variant="destructive" disabled={selectedIndex < 0 || draftVisible.length < 2} onClick={() => { const next = packReportPanels(draftVisible.filter((p) => p.key !== selected)); setDraft(next); setSelected(next[0]?.key ?? null); }}>Remove</Button>
         {remaining.length > 0 && <div className="flex items-end gap-2">
           <label className="flex flex-col gap-1 text-[14px] font-semibold text-on-surface">Add panel
-            <select value={remaining.includes(addKey as ReportPanelKey) ? addKey : ""} onChange={(event) => setAddKey(event.target.value as ReportPanelKey)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 font-normal">
+            <SearchableSelect value={remaining.includes(addKey as ReportPanelKey) ? addKey : ""} onChange={(event) => setAddKey(event.target.value as ReportPanelKey)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 font-normal">
               <option value="">Choose a panel</option>{remaining.map((key) => <option key={key} value={key}>{REPORT_PANELS[key].label}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <Button size="sm" variant="outline" disabled={!remaining.includes(addKey as ReportPanelKey)} onClick={() => {
             if (!remaining.includes(addKey as ReportPanelKey)) return;

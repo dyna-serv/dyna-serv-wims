@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // `/portal/inventory` — Party Portal: My Inventory (read-only).
 //
 // Traceability:
@@ -118,7 +119,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
             >
               Location
             </label>
-            <select
+            <SearchableSelect
               id="location-filter"
               name="location"
               defaultValue={filters.location ?? ""}
@@ -128,7 +129,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
               {[...new Set(rows.map((row) => row.location))].sort().map((location) => (
                 <option key={location} value={location}>{location}</option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
           <div className="flex flex-col gap-1">
             <label
@@ -137,7 +138,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
             >
               Item category
             </label>
-            <select
+            <SearchableSelect
               id="category-filter"
               name="category"
               defaultValue={filters.category ?? ""}
@@ -147,7 +148,7 @@ export default async function PortalInventoryPage({ searchParams }: PageProps) {
               {[...new Set(rows.map((row) => row.categoryName).filter((value): value is string => Boolean(value)))].sort().map((category) => (
                 <option key={category} value={category}>{category}</option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
           <button
             type="submit"

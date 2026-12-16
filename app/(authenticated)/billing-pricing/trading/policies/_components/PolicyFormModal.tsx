@@ -1,5 +1,7 @@
 "use client";
 
+
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useActionState, useState, useEffect } from "react";
 import { X, Save, AlertCircle } from "@/components/ui/icons";
 import { createTradingPolicyAction } from "../_actions";
@@ -82,7 +84,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
             <label htmlFor="partyId" className="block font-label text-label font-bold text-on-surface">
               Customer Organization <span className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="partyId"
               name="partyId"
               required
@@ -94,14 +96,14 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
                   {p.code} - {p.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
             <label htmlFor="itemId" className="block font-label text-label font-bold text-on-surface">
               Item <span className="text-brand-red">*</span>
             </label>
-            <select
+            <SearchableSelect
               id="itemId"
               name="itemId"
               required
@@ -113,7 +115,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
                   {i.code} - {i.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -136,7 +138,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               <label htmlFor="buyCurrency" className="block font-label text-label font-bold text-on-surface">
                 Buy Currency
               </label>
-              <select
+              <SearchableSelect
                 id="buyCurrency"
                 name="buyCurrency"
                 defaultValue="USD"
@@ -144,7 +146,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               >
                 <option value="USD">USD ($)</option>
                 <option value="PHP">PHP (₱)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 
@@ -153,7 +155,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               <label htmlFor="marginType" className="block font-label text-label font-bold text-on-surface">
                 Margin Type
               </label>
-              <select
+              <SearchableSelect
                 id="marginType"
                 name="marginType"
                 value={marginType}
@@ -162,7 +164,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               >
                 <option value="percentage">Percentage (%)</option>
                 <option value="fixed_amount">Fixed Amount ($/₱)</option>
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label htmlFor="marginValue" className="block font-label text-label font-bold text-on-surface">
@@ -204,7 +206,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               <label htmlFor="sellCurrency" className="block font-label text-label font-bold text-on-surface">
                 Sell Currency
               </label>
-              <select
+              <SearchableSelect
                 id="sellCurrency"
                 name="sellCurrency"
                 defaultValue="PHP"
@@ -212,7 +214,7 @@ export function PolicyFormModal({ isOpen, onClose, parties, items }: Props) {
               >
                 <option value="PHP">PHP (₱)</option>
                 <option value="USD">USD ($)</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
 

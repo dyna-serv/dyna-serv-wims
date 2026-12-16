@@ -1,22 +1,27 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Lock, FileText, Download, Share2, Eye } from "@/components/ui/icons";
 import type { StatementOfAccountArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface StatementsOfAccountTableProps {
   rows: StatementOfAccountArchiveRow[];
   canReadFinancial: boolean;
+  filters?: ReactNode;
 }
 
 export function StatementsOfAccountTable({
   rows,
   canReadFinancial,
+  filters,
 }: StatementsOfAccountTableProps) {
+  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const handleShare = useCallback(async (r: StatementOfAccountArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
@@ -77,11 +82,14 @@ export function StatementsOfAccountTable({
   return (
     <>
       <DataTable
+        actions={filters}
+        searchValue={searchValue}
+        onSearchValueChange={onSearchValueChange}
         columns={columns}
         data={rows}
         title="Statements of Account"
         subtitle="Financial statements for organizations with approved financial access."
-        enableGlobalSearch
+        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "periodStartDate", desc: true }]}
         stickyColumnIds={["periodNumber"]}

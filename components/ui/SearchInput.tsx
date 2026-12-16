@@ -1,13 +1,26 @@
+"use client";
+
 import React, { forwardRef, useState } from "react";
-import { Search, X } from "@/components/ui/icons";
+import type { InputHTMLAttributes } from "react";
+import { Search } from "@/components/ui/icons";
+import {
+  AutosuggestSearchInput,
+  type SearchSuggestion,
+} from "./AutosuggestSearchInput";
 
 export interface SearchInputProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "type"> {
   onSearch?: (value: string) => void;
   onClear?: () => void;
   shortcutHint?: string;
   sizeVariant?: "sm" | "md" | "lg";
   surface?: "office" | "floor";
+  suggestions?: readonly SearchSuggestion[];
+  onSuggestionSelect?: (suggestion: SearchSuggestion) => void;
+  suggestionsLoading?: boolean;
+  suggestionsUnavailable?: boolean;
+  suggestionsLabel?: string;
+  emptySuggestionsText?: string;
 }
 
 const sizeStyles = {
@@ -64,56 +77,27 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       : "bg-surface border-border text-text-primary placeholder:text-text-secondary/60 focus:border-primary focus:ring-primary/20";
 
     return (
-      <div className="relative flex items-center w-full">
-        <div
-          className={`absolute left-3 flex items-center pointer-events-none ${
-            isFloor ? "text-white/60" : "text-text-secondary"
-          }`}
-        >
-          <Search className={iconSizes[sizeVariant]} />
-        </div>
-
-        <input
-          ref={ref}
-          type="text"
-          value={currentVal}
-          onChange={handleChange}
-          placeholder={placeholder}
-          className={`w-full rounded-xl border font-body transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 ${
-            sizeStyles[sizeVariant]
-          } ${baseInputStyles} ${className}`}
-          {...props}
-        />
-
-        <div className="absolute right-2.5 flex items-center gap-1.5">
-          {currentVal ? (
-            <button
-              type="button"
-              onClick={handleClear}
-              className={`p-1 rounded-full transition-colors ${
-                isFloor
-                  ? "text-white/60 hover:text-white hover:bg-white/10"
-                  : "text-text-secondary hover:text-text-primary hover:bg-slate-100"
-              }`}
-              aria-label="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          ) : shortcutHint ? (
-            <kbd
-              className={`hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded border ${
-                isFloor
-                  ? "bg-white/10 border-white/20 text-white/70"
-                  : "bg-slate-50 border-slate-200 text-slate-500"
-              }`}
-            >
-              {shortcutHint}
-            </kbd>
-          ) : null}
-        </div>
-      </div>
+      <AutosuggestSearchInput
+        {...props}
+        inputRef={ref}
+        value={currentVal}
+        onChange={handleChange}
+        onClear={handleClear}
+        onSearch={onSearch}
+        placeholder={placeholder}
+        surface={surface}
+        searchIcon={<Search className={iconSizes[sizeVariant]} />}
+        clearLabel="Clear search"
+        containerClassName="w-full"
+        inputClassName={`w-full rounded-xl border font-body transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 ${sizeStyles[sizeVariant]} ${isFloor ? "min-h-14" : "min-h-11"} ${baseInputStyles} ${className}`}
+        endAdornment={!currentVal && shortcutHint ? (
+          <kbd className={`hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded border ${isFloor ? "bg-white/10 border-white/20 text-white/70" : "bg-slate-50 border-slate-200 text-slate-500"}`}>
+            {shortcutHint}
+          </kbd>
+        ) : undefined}
+      />
     );
-  }
+  },
 );
 
 SearchInput.displayName = "SearchInput";

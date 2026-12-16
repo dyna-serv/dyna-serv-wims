@@ -8,12 +8,15 @@ import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModa
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface AcknowledgementReceiptsTableProps {
   rows: AcknowledgementReceiptArchiveRow[];
+  filters?: ReactNode;
 }
 
-export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTableProps) {
+export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementReceiptsTableProps) {
+  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const [reprintTarget, setReprintTarget] = useState<{ id: string; number: string } | null>(null);
   const handleShare = useCallback(async (r: AcknowledgementReceiptArchiveRow) => {
@@ -76,11 +79,14 @@ export function AcknowledgementReceiptsTable({ rows }: AcknowledgementReceiptsTa
       </div>
 
       <DataTable
+        actions={filters}
+        searchValue={searchValue}
+        onSearchValueChange={onSearchValueChange}
         columns={columns}
         data={rows}
         title="Delivery Receipts and Acknowledgement Receipts"
         subtitle="Signed dispatch documents and proof-of-delivery records."
-        enableGlobalSearch
+        enableGlobalSearch={false}
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["documentNumber"]}

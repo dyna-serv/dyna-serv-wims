@@ -138,19 +138,21 @@ export function ItemsEnrollmentTable({
 
   return (
     <DataTable
+      personalTableKey="items"
       columns={columns}
       data={data}
+      enableGlobalSearch={false}
       stickyColumnIds={["code"]}
       title="Master Material Catalog"
       subtitle="Catalog of all active inventory materials, barcodes, and measurement specifications"
       icon={<Package size={18} />}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton
             data={data}
             filename="materials_catalog"
             sheetName="Materials"
-            buttonLabel="Export Material"
+            buttonLabel="Export loaded rows"
             columns={[
               { header: "Material Code", key: "code" },
               { header: "Description", key: "name" },

@@ -178,8 +178,10 @@ export function LocationsEnrollmentTable({
 
   return (
     <DataTable
+      personalTableKey="locations"
       columns={columns}
       data={data}
+      enableGlobalSearch={false}
       stickyColumnIds={["label"]}
       title="Warehouse Location Grid"
       subtitle="All locations, including those outside the saved map. Capacity reflects current stock."

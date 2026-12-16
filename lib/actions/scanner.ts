@@ -5,7 +5,7 @@
 // Server Action for handheld barcode/QR scanning verification against live database items, locations, and lots.
 
 import { createPageResolver } from "@/lib/auth/page-resolver";
-import { lookupBarcodeOrQr } from "@/lib/db/queries/dashboard";
+import { lookupBarcodeOrQr, searchBarcodeSuggestions } from "@/lib/db/queries/dashboard";
 
 export interface ScanVerificationResult {
   success: boolean;
@@ -50,5 +50,15 @@ export async function verifyBarcodeAction(code: string): Promise<ScanVerificatio
       success: false,
       message: "An error occurred during barcode verification.",
     };
+  }
+}
+
+export async function getBarcodeSuggestions(query: string) {
+  try {
+    await createPageResolver();
+    return await searchBarcodeSuggestions(query);
+  } catch (error) {
+    console.error("Barcode suggestion lookup error:", error);
+    return null;
   }
 }
