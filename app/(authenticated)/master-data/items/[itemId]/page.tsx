@@ -3,6 +3,7 @@
 // Traceability: specs/06-party-and-item-enrollment/design.md §6
 
 import Link from "next/link";
+import { EnrollmentSavedNotice } from "@/components/ui/EnrollmentSavedNotice";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -13,10 +14,12 @@ import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 interface PageProps {
   params: Promise<{ itemId: string }>;
+  searchParams: Promise<{ notice?: string }>;
 }
 
-export default async function ItemDetailPage({ params }: PageProps) {
+export default async function ItemDetailPage({ params, searchParams }: PageProps) {
   const { itemId } = await params;
+  const { notice } = await searchParams;
   const resolver = await createPageResolver();
 
   const readPerm = await requirePermission(resolver, "items.read");
@@ -35,6 +38,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto max-w-container">
+      <EnrollmentSavedNotice notice={notice} record="Material" />
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>

@@ -9,6 +9,7 @@ See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow
 
 - [ ] Verify receipt commit exposes the pallet QR, mixed manifest, original carton links, location, WRR, and balances to inventory/location reads.
 - [ ] Verify retries and partial failures cannot publish a partial pallet or double-post quantities.
+- [ ] Verify the placement UI accepts handheld and camera Pallet QR scans, rejects missing/wrong pallet IDs server-side, and records the successful pallet scan in the receipt event before posting inventory.
 
 ## Implementation gate
 

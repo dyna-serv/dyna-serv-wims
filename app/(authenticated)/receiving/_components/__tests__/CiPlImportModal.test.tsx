@@ -65,6 +65,9 @@ async function importRow(
 const applied = (onApply: ReturnType<typeof vi.fn>): ImportedCiplLine =>
   (onApply.mock.calls[0][1] as ImportedCiplLine[])[0];
 
+const firstItemPicker = () => screen.getAllByLabelText(/Master item for row 1/i)[0];
+const itemLabel = [item.code, item.name, item.supplierItemCode, item.customerItemCode].join(" · ");
+
 describe("CIPL import quantity reconciliation", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -137,7 +140,7 @@ describe("CIPL import quantity reconciliation", () => {
     });
 
     expect(screen.getByRole("button", { name: /Apply Lines to WRR Form/i })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Master item for row 1/i), { target: { value: item.id } });
+    fireEvent.change(firstItemPicker(), { target: { value: itemLabel } });
 
     await waitFor(() => expect(screen.getByText("80 units")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
@@ -183,7 +186,7 @@ describe("CIPL import match confidence", () => {
       itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
     });
 
-    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue(item.id);
+    expect(firstItemPicker()).toHaveValue(itemLabel);
     fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
     expect(applied(onApply)).toMatchObject({ itemId: item.id, sourceItemCode: "ITEM-101" });
   });
@@ -193,7 +196,7 @@ describe("CIPL import match confidence", () => {
       itemCode: "ITEM-1O1", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
     });
 
-    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
+    expect(firstItemPicker()).toHaveValue("");
     expect(screen.getAllByText(/Unmapped/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Apply Lines to WRR Form/i })).toBeDisabled();
   });
@@ -203,7 +206,7 @@ describe("CIPL import match confidence", () => {
       description: "Carrier tape", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
     });
 
-    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
+    expect(firstItemPicker()).toHaveValue("");
   });
 
   // evaluateItem returns 100 on its first exact hit without looking for a
@@ -216,6 +219,6 @@ describe("CIPL import match confidence", () => {
       { catalog: [item, twin] },
     );
 
-    expect(screen.getByLabelText(/Master item for row 1/i)).toHaveValue("");
+    expect(firstItemPicker()).toHaveValue("");
   });
 });

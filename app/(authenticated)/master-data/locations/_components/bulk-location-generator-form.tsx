@@ -104,6 +104,7 @@ export function BulkLocationGeneratorForm({
     const { created, skippedDuplicates } = state.result;
     return (
       <div>
+        <EnrollmentResultToast message={created.length ? `${created.length} location${created.length === 1 ? "" : "s"} created.` : undefined} />
         <div role="status" className="rounded border border-status-available/30 bg-status-available/5 px-4 py-3">
           <p className="font-body text-body-md text-on-surface">
             <strong>{created.length}</strong> location
@@ -146,15 +147,8 @@ export function BulkLocationGeneratorForm({
   }
 
   return (
-    <form action={formAction} noValidate>
-      {state.error && (
-        <div
-          role="alert"
-          className="mb-6 rounded border border-brand-red/30 bg-brand-red/5 px-4 py-3 font-body text-body-md text-brand-red"
-        >
-          {state.error}
-        </div>
-      )}
+    <form action={formAction} noValidate onReset={(event) => event.preventDefault()}>
+      <EnrollmentFormFeedback error={state.error} fieldErrors={state.fieldErrors} pending={isPending} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>

@@ -117,7 +117,7 @@ function isSummaryRow(row: unknown[]): boolean {
 export type CiplColumn =
   | "lineNo" | "itemCode" | "customerItemCode" | "description" | "lotNumber"
   | "mfgDate" | "expiryDate" | "cbm" | "spq" | "noOfPackages" | "expectedQty"
-  | "uom" | "disposition" | "remarks";
+  | "uom" | "remarks";
 
 /**
  * Resolves one header label to the field it supplies. Order is precedence:
@@ -140,7 +140,7 @@ function columnFor(label: string): CiplColumn | undefined {
 
   if (
     val.includes("customer item") || val.includes("cust item") || val.includes("cust p/n") ||
-    val.includes("cust pn") || val.includes("customer pn") || val.includes("client item") ||
+    val.includes("cust pn") || val.includes("customer pn") || val.includes("customer p/n") || val.includes("client item") ||
     val.includes("customer part") || val.includes("buyer item") || val.includes("buyer part") ||
     val.includes("drawing no") || val.includes("oem part") || val.includes("cust part #") ||
     val.includes("cust part no")
@@ -202,8 +202,6 @@ function columnFor(label: string): CiplColumn | undefined {
   ) return "expectedQty";
 
   if (val.includes("uom") || val.includes("unit of measure") || val === "unit" || val.includes("measurement") || val.includes("base unit")) return "uom";
-
-  if (val.includes("disp") || val.includes("disposition") || val === "status" || val.includes("route")) return "disposition";
 
   if (val.includes("remark") || val.includes("note") || val.includes("comment")) return "remarks";
 
@@ -400,22 +398,20 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
     headerRowIndex = bestHeaderRowIndex;
     Object.assign(colMap, bestColMap);
 
-    // An index column only stands in for the item code when the table has no
-    // real code column. The production CIPL heads its line numbers "Item" and
-    // its supplier codes "UBoT P/N"; reading the index as the item code put
-    // "1", "2", "3" in front of the operator as extracted part numbers.
-    if (colMap["itemCode"] === undefined && colMap["lineNo"] !== undefined) {
-      colMap["itemCode"] = colMap["lineNo"];
-    }
-    delete colMap["lineNo"];
-
     // Process data rows
     const startRow = headerRowIndex + 1;
     for (let r = startRow; r < rawRows.length; r++) {
       const row = rawRows[r];
       if (!row || row.length === 0) continue;
 
-      const itemCodeRaw = colMap["itemCode"] !== undefined ? row[colMap["itemCode"]] : undefined;
+      // Some files label their only code column "Item". Accept a textual
+      // code there, while keeping numeric line indexes out of item identity.
+      const itemColumnValue = colMap["lineNo"] !== undefined ? row[colMap["lineNo"]] : undefined;
+      const itemCodeRaw = colMap["itemCode"] !== undefined
+        ? row[colMap["itemCode"]]
+        : colMap["customerItemCode"] === undefined && /[a-z]/i.test(String(itemColumnValue ?? ""))
+          ? itemColumnValue
+          : undefined;
       const custItemCodeRaw = colMap["customerItemCode"] !== undefined ? row[colMap["customerItemCode"]] : undefined;
       const descRaw = colMap["description"] !== undefined ? row[colMap["description"]] : undefined;
       const qtyRaw = colMap["expectedQty"] !== undefined ? row[colMap["expectedQty"]] : undefined;
@@ -458,13 +454,9 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       const remarks = colMap["remarks"] !== undefined && row[colMap["remarks"]] ? String(row[colMap["remarks"]]).trim() : undefined;
       const description = descRaw ? String(descRaw).trim() : undefined;
 
-      let disposition: "store" | "inspect" = "store";
-      if (colMap["disposition"] !== undefined && row[colMap["disposition"]]) {
-        const dispVal = String(row[colMap["disposition"]]).toLowerCase();
-        if (dispVal.includes("inspect") || dispVal.includes("hold") || dispVal.includes("quarantine")) {
-          disposition = "inspect";
-        }
-      }
+      // Physical placement determines inspection at receipt. The pre-receiving
+      // default is Store regardless of any source disposition column.
+      const disposition = "store" as const;
 
       const mfgDate = colMap["mfgDate"] !== undefined ? isoDateFrom(row[colMap["mfgDate"]]) : undefined;
       const expiryDate = colMap["expiryDate"] !== undefined ? isoDateFrom(row[colMap["expiryDate"]]) : undefined;
@@ -538,16 +530,66 @@ async function parseCiplPdf(buffer: Buffer, fileName: string): Promise<CiplParse
       result.header.invoiceDate = dateMatch[1];
     }
 
-    const lineRegex = /([A-Z0-9_-]{3,25})\s+(?:(LOT-[A-Z0-9_-]+|[A-Z0-9_-]{4,15})\s+)?(\d+(?:\.\d+)?)\s*(BOX|PCS|CTN|KG|UNITS|PK)?/gi;
+    // Searchable PDFs often preserve table cells as tabs. Use their headers
+    // when available so descriptions and customer part numbers stay separate.
+    let pdfColumns: Partial<Record<CiplColumn, number>> | undefined;
+    for (const line of lines) {
+      const cells = line.split(/\t+| {2,}/).map((cell) => cell.trim());
+      const columns: Partial<Record<CiplColumn, number>> = {};
+      cells.forEach((cell, index) => {
+        const field = columnFor(cell);
+        if (field && columns[field] === undefined) columns[field] = index;
+      });
+      if ((columns.itemCode !== undefined || columns.customerItemCode !== undefined) &&
+          (columns.expectedQty !== undefined || columns.noOfPackages !== undefined)) {
+        pdfColumns = columns;
+        continue;
+      }
+      if (!pdfColumns || cells.length < 2 || isSummaryRow(cells)) continue;
+      const cell = (field: CiplColumn) => {
+        const index = pdfColumns?.[field];
+        return index === undefined ? "" : (cells[index] ?? "").trim();
+      };
+      const itemCode = cell("itemCode");
+      const customerItemCode = cell("customerItemCode");
+      const quantity = Number(cell("expectedQty").replace(/,/g, ""));
+      const packages = Number(cell("noOfPackages").replace(/,/g, ""));
+      const spq = Number(cell("spq").replace(/,/g, ""));
+      if ((!itemCode && !customerItemCode) || !(quantity > 0 || packages > 0)) continue;
+      result.rows.push({
+        itemCode: itemCode || undefined,
+        customerItemCode: customerItemCode || undefined,
+        description: cell("description") || undefined,
+        lotNumber: cell("lotNumber") || undefined,
+        mfgDate: cell("mfgDate") || undefined,
+        expiryDate: cell("expiryDate") || undefined,
+        expectedQty: quantity > 0 ? quantity : undefined,
+        packageCount: packages > 0 ? packages : undefined,
+        spq: spq > 0 ? spq : undefined,
+        uom: cell("uom").toUpperCase() || undefined,
+        remarks: cell("remarks") || undefined,
+        disposition: "store",
+      });
+    }
+    if (pdfColumns) {
+      result.warnings.push(result.rows.length
+        ? "Review every PDF item and quantity against the document before applying the import."
+        : "No line items could be read from the PDF table. Upload the original Excel/CSV file or enter the expected lines manually.");
+      return result;
+    }
+
+    // Accept only the explicit code / lot / quantity / unit form when a
+    // header is unavailable. Free-form descriptions and part numbers cannot
+    // safely be assigned to item identity columns without headers.
+    const lineRegex = /^([A-Z0-9_-]*[A-Z][A-Z0-9_-]*\d[A-Z0-9_-]*)\s+(LOT-[A-Z0-9_-]+)\s+(\d+(?:\.\d+)?)\s*(BOX|PCS|CTN|KG|UNITS|PK)$/i;
 
     for (const line of lines) {
       if (/invoice|packing|commercial|date|page|total|subtotal/i.test(line) && !/\d{2,}/.test(line)) {
         continue;
       }
 
-      let match: RegExpExecArray | null;
-      lineRegex.lastIndex = 0;
-      while ((match = lineRegex.exec(line)) !== null) {
+      const match = lineRegex.exec(line);
+      if (match) {
         const potentialItem = match[1];
         const potentialLot = match[2];
         const qtyStr = match[3];

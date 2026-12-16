@@ -20,7 +20,7 @@ export interface FloorActionButtonProps {
 }
 
 const base =
-  "flex w-full min-w-0 items-center justify-center gap-2 rounded-full px-4 text-center font-label text-body-md font-bold wrap-break-word transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-border disabled:text-text-primary";
+  "flex w-full min-w-0 items-center justify-center gap-2 rounded-control px-4 text-center font-label text-body-md font-bold wrap-break-word transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-border disabled:text-text-primary";
 
 const variants: Record<FloorActionVariant, string> = {
   primary: "min-h-16 bg-primary text-surface-white active:bg-primary-hover",

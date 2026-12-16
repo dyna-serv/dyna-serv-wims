@@ -14,6 +14,9 @@ import { uploadAndParseCiplDocument } from "@/lib/actions/receiving";
 import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
 import { DataTable } from "@/components/tables/DataTable";
 import type { ColumnDef } from "@tanstack/react-table";
+import { CiplItemPicker } from "./CiplItemPicker";
+import { refreshCiplItemOptions } from "@/lib/actions/cipl-item-options";
+import { decideImportItemSuggestion, suggestCiplItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
 
 export interface ImportedCiplLine {
   itemId: string;
@@ -37,6 +40,7 @@ type QuantityUnit = "boxes" | "units";
 
 interface EditedRow {
   itemId: string;
+  sourceItemCode: string;
   itemCodeDisplay: string;
   customerItemCode: string;
   description: string;
@@ -57,6 +61,13 @@ interface EditedRow {
   matchReason: string;
   matchConfidence: "high" | "medium" | "low" | "none";
   suggestedItems: { id: string; code: string; name: string; score: number; reason: string }[];
+}
+
+function distinctCustomerCode(item: WrrItemOption, sourceCode?: string): string {
+  const code = item.customerItemCode?.trim() ?? "";
+  const sameAs = [item.code, item.supplierItemCode, item.dsgcItemNumber, sourceCode]
+    .some((candidate) => candidate?.trim().toLowerCase() === code.toLowerCase());
+  return sameAs ? "" : code;
 }
 
 /**
@@ -92,6 +103,7 @@ interface CiPlImportModalProps {
   wrrId: string;
   vendorPartyId: string;
   itemOptions: WrrItemOption[];
+  onCatalogRefresh?: (items: WrrItemOption[]) => void;
   onClose: () => void;
   onApply: (
     header: CiplParseResult["header"],
@@ -105,9 +117,14 @@ interface CiPlImportModalProps {
   ) => void;
 }
 
-export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, onApply }: CiPlImportModalProps) {
-  const organizationItems = filterReceivingItemOptions(itemOptions, vendorPartyId);
+export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRefresh, onClose, onApply }: CiPlImportModalProps) {
+  const [refreshedItems, setRefreshedItems] = useState<WrrItemOption[] | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState("");
+  const organizationItems = filterReceivingItemOptions(refreshedItems ?? itemOptions, vendorPartyId);
+  const fieldId = useId();
   const [loading, setLoading] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [parseResult, setParseResult] = useState<CiplParseResult | null>(null);
   const [editedHeader, setEditedHeader] = useState<{
@@ -122,19 +139,49 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
     mawbMbl: "",
   });
   const [editedRows, setEditedRows] = useState<EditedRow[]>([]);
+  const [aiSuggestions, setAiSuggestions] = useState<ImportMatchSuggestion[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
   // The uploaded object's Storage path, carried to the WRR form so the created
   // document links back to the file it was parsed from instead of leaving the
   // object unreferenced in the private bucket.
   const [ciplFilePath, setCiplFilePath] = useState<string | null>(null);
 
+  async function refreshItems() {
+    setRefreshing(true);
+    setRefreshMessage("");
+    try {
+      const result = await refreshCiplItemOptions(vendorPartyId);
+      if (!result.ok) {
+        setRefreshMessage("The item catalog could not be refreshed. Check your access or connection and try again.");
+        return;
+      }
+      setRefreshedItems(result.items);
+      onCatalogRefresh?.(result.items);
+      setRefreshMessage("The organization’s item catalog was refreshed. Search for the enrolled item.");
+    } catch {
+      setRefreshMessage("The item catalog could not be refreshed. Check your connection and try again.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   async function handleFileSelect(selectedFile: File) {
     setLoading(true);
     setError(null);
+    setSelectedFileName(selectedFile.name);
 
     const formData = new FormData();
     formData.set("file", selectedFile);
 
-    const res = await uploadAndParseCiplDocument(wrrId, formData);
+    let res: Awaited<ReturnType<typeof uploadAndParseCiplDocument>>;
+    try {
+      res = await uploadAndParseCiplDocument(wrrId, formData);
+    } catch {
+      setError("The CIPL could not be processed. Check your connection and select the file again.");
+      setLoading(false);
+      return;
+    }
     setLoading(false);
 
     if (!res.ok || !res.parseResult) {
@@ -152,7 +199,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
     });
 
     // Map extracted rows to form lines using multi-tier fuzzy matching engine
-    const mapped = res.parseResult.rows.map((row) => {
+    const mapped: EditedRow[] = res.parseResult.rows.map((row) => {
       const matchRes = matchItemAgainstCatalog(
         {
           itemCode: row.itemCode,
@@ -189,9 +236,10 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
 
       return {
         itemId: autoPopulate && matchedItem ? matchedItem.id : "",
+        sourceItemCode: row.itemCode || "",
         itemCodeDisplay: row.itemCode || (matchedItem ? matchedItem.code : ""),
-        customerItemCode: row.customerItemCode || (matchedItem ? matchedItem.customerItemCode ?? "" : ""),
-        description: row.description || (matchedItem ? matchedItem.name : ""),
+        customerItemCode: row.customerItemCode || (autoPopulate && matchedItem ? distinctCustomerCode(matchedItem, row.itemCode) : ""),
+        description: row.description || (autoPopulate && matchedItem ? matchedItem.name : ""),
         lotNumber: row.lotNumber || "",
         mfgDate: row.mfgDate || "",
         expiryDate: row.expiryDate || "",
@@ -201,7 +249,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
         unitCbm: row.cbm ? String(row.cbm) : (matchedItem ? matchedItem.volumeCbm : "0.001"),
         uom: row.uom || (matchedItem ? matchedItem.uom : ""),
         remarks: row.remarks || "",
-        disposition: row.disposition || "store",
+        disposition: "store",
         documentConflict,
         matchScore: best ? best.score : 0,
         matchReason: best ? best.matchReason : "No catalog match found",
@@ -228,8 +276,8 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
           ...copy[index],
           itemId: value,
           itemCodeDisplay: item ? item.code : copy[index].itemCodeDisplay,
-          description: item ? item.name : copy[index].description,
-          customerItemCode: copy[index].customerItemCode || (item ? item.customerItemCode ?? "" : ""),
+          description: copy[index].description || (item ? item.name : ""),
+          customerItemCode: copy[index].customerItemCode || (item ? distinctCustomerCode(item, copy[index].sourceItemCode) : ""),
           unitCbm: item ? item.volumeCbm : copy[index].unitCbm,
           uom: copy[index].uom || (item ? item.uom : ""),
           // The enrolled pack size is authoritative — selecting an item adopts
@@ -244,6 +292,51 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
       }
       return copy;
     });
+  }
+
+  async function requestAiMatches() {
+    const rows = editedRows.flatMap((row, index) => row.itemId ? [] : [{
+      sourceRow: index + 1,
+      itemCode: row.sourceItemCode,
+      customerItemCode: row.customerItemCode,
+      description: row.description,
+    }]);
+    if (!rows.length) {
+      setAiMessage("All CIPL rows already have a selected item. Review the selections before applying.");
+      return;
+    }
+    setAiBusy(true);
+    setAiMessage("");
+    try {
+      const response = await suggestCiplItemMatches(wrrId, rows);
+      if (!response.ok) {
+        setAiMessage(response.error);
+        return;
+      }
+      setAiSuggestions(response.suggestions);
+      setAiMessage(response.suggestions.length ? `AI returned ${response.suggestions.length} item suggestion(s). Review and accept each one you want to use.` : "AI did not find a supported item suggestion. Continue with manual item selection.");
+    } catch {
+      setAiMessage("AI suggestions are unavailable. Continue with manual item selection.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function decideAiMatch(suggestion: ImportMatchSuggestion, decision: "accepted" | "rejected") {
+    try {
+      const result = await decideImportItemSuggestion({ suggestionId: suggestion.id, decision });
+      if (!result.ok) {
+        setAiMessage(result.error);
+        return;
+      }
+      if (decision === "accepted" && result.candidateId === suggestion.candidateId) {
+        handleRowChange(suggestion.sourceRow - 1, "itemId", suggestion.candidateId);
+      }
+      setAiSuggestions((current) => current.filter((row) => row.id !== suggestion.id));
+      setAiMessage(decision === "accepted" ? "Suggestion accepted. Verify the item and document details before applying the CIPL lines." : "Suggestion rejected. Continue with manual item selection.");
+    } catch {
+      setAiMessage("The suggestion decision could not be saved. Try again or select the item manually.");
+    }
   }
 
   // A source CIPL code is preserved as evidence, but it cannot stand in for
@@ -279,7 +372,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
         const { totalUnits, cartons } = resolveQuantity(r);
         return {
           itemId: r.itemId,
-          sourceItemCode: r.itemCodeDisplay,
+          sourceItemCode: r.sourceItemCode,
           customerItemCode: r.customerItemCode,
           description: r.description,
           lotNumber: r.lotNumber,
@@ -299,23 +392,14 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col rounded-xl bg-surface-white shadow-elevation-3">
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-outline-variant/30 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-navy/10 text-brand-navy">
-              <FileSpreadsheet className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-title-md font-bold text-on-surface">Import CIPL Document</h2>
-              <p className="font-body text-body-xs text-text-grey">Upload Excel (.xlsx, .xls, .csv) or PDF (.pdf) Commercial Invoice & Packing List</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-text-grey hover:bg-surface-variant">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Import CIPL Document"
+      description="Upload an Excel or PDF Commercial Invoice and Packing List."
+      size="xl"
+      className="max-h-[92dvh] max-w-6xl"
+    >
 
         {/* Modal Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -325,8 +409,8 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
               <h3 className="font-heading text-title-sm font-semibold text-on-surface">Choose CIPL File to Upload</h3>
               <p className="mt-1 font-body text-body-xs text-text-grey">Supports Excel (.xlsx, .xls, .csv) and PDF documents up to 10MB</p>
               
-              <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand-navy px-5 py-2.5 font-label text-label-md text-surface-white hover:opacity-90 transition-opacity">
-                {loading ? "Parsing Document..." : "Select File"}
+              <label className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand-navy px-5 py-2.5 font-label text-label-md text-surface-white hover:opacity-90 transition-opacity focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+                Select file
                 <input
                   type="file"
                   accept=".xlsx,.xls,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
@@ -339,8 +423,19 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
                 />
               </label>
 
+              {loading && (
+                <div role="status" aria-live="polite" aria-busy="true" className="mt-4 w-full max-w-sm space-y-2">
+                  <p className="font-body text-body-sm text-text-primary">Parsing {selectedFileName}…</p>
+                  <div aria-hidden="true" className="space-y-2">
+                    <Skeleton className="h-4 w-3/4 motion-reduce:animate-none" />
+                    <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+                    <Skeleton className="h-4 w-5/6 motion-reduce:animate-none" />
+                  </div>
+                </div>
+              )}
+
               {error && (
-                <div className="mt-4 flex items-center gap-2 rounded-lg bg-status-alert/10 p-3 text-status-alert font-body text-body-xs">
+                <div role="alert" className="mt-4 flex items-center gap-2 rounded-lg bg-status-alert/10 p-3 text-status-alert font-body text-body-xs">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -351,43 +446,47 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
               {/* Header metadata summary & edit cards */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-xl border border-brand-navy/10 bg-brand-navy/5 p-4">
                 <div>
-                  <label className="block font-label text-[10px] uppercase font-bold text-text-grey">Detected CIPL Ref:</label>
+                  <label htmlFor={`${fieldId}-cipl`} className="block font-label text-label-sm uppercase font-bold text-text-grey">Detected CIPL Ref:</label>
                   <input
+                    id={`${fieldId}-cipl`}
                     type="text"
                     value={editedHeader.ciplReference}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, ciplReference: e.target.value }))}
                     placeholder="Invoice #"
-                    className="mt-1 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-xs font-bold text-brand-navy"
+                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm font-bold text-brand-navy focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
                 <div>
-                  <label className="block font-label text-[10px] uppercase font-bold text-text-grey">Invoice Date:</label>
+                  <label htmlFor={`${fieldId}-date`} className="block font-label text-label-sm uppercase font-bold text-text-grey">Invoice Date:</label>
                   <input
+                    id={`${fieldId}-date`}
                     type="text"
                     value={editedHeader.invoiceDate}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, invoiceDate: e.target.value }))}
                     placeholder="YYYY-MM-DD"
-                    className="mt-1 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-xs text-on-surface"
+                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
                 <div>
-                  <label className="block font-label text-[10px] uppercase font-bold text-text-grey">Import Permit (IP #):</label>
+                  <label htmlFor={`${fieldId}-ip`} className="block font-label text-label-sm uppercase font-bold text-text-grey">Import Permit (IP #):</label>
                   <input
+                    id={`${fieldId}-ip`}
                     type="text"
                     value={editedHeader.ipNumber}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, ipNumber: e.target.value }))}
                     placeholder="IP Number"
-                    className="mt-1 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-xs text-on-surface"
+                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
                 <div>
-                  <label className="block font-label text-[10px] uppercase font-bold text-text-grey">MAWB / MBL #:</label>
+                  <label htmlFor={`${fieldId}-waybill`} className="block font-label text-label-sm uppercase font-bold text-text-grey">MAWB / MBL #:</label>
                   <input
+                    id={`${fieldId}-waybill`}
                     type="text"
                     value={editedHeader.mawbMbl}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, mawbMbl: e.target.value }))}
                     placeholder="Waybill / BL #"
-                    className="mt-1 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-xs text-on-surface"
+                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
               </div>
@@ -400,6 +499,19 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
                 </div>
               )}
 
+              <section className="rounded-lg border border-outline-variant/40 bg-surface-variant/20 p-3" aria-label="AI item suggestions">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><p className="font-label text-label-sm font-bold text-on-surface">AI item suggestions</p><p className="mt-1 font-body text-body-sm text-text-grey">Suggestions use this WRR’s authorized item catalog. Review each match before using it.</p></div>
+                  <button type="button" onClick={requestAiMatches} disabled={aiBusy || loading || editedRows.length === 0} className="min-h-11 rounded-lg border border-brand-navy px-4 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">{aiBusy ? "Reviewing rows…" : "Suggest item matches"}</button>
+                </div>
+                {aiMessage && <p role="status" className="mt-3 font-body text-body-sm text-on-surface">{aiMessage}</p>}
+                {aiSuggestions.length > 0 && <ul className="mt-3 space-y-2">{aiSuggestions.map((suggestion) => <li key={suggestion.id} className="rounded-md border border-outline-variant/40 bg-surface-white p-3">
+                  <p className="font-body text-body-sm text-on-surface">Row {suggestion.sourceRow}: <strong>{suggestion.candidateCode} · {suggestion.candidateName}</strong> ({suggestion.confidence} confidence)</p>
+                  <p className="mt-1 font-body text-body-sm text-text-grey">{suggestion.explanation}</p>
+                  <div className="mt-2 flex gap-2"><button type="button" onClick={() => void decideAiMatch(suggestion, "accepted")} className="min-h-11 rounded-md bg-brand-navy px-4 font-label text-label-sm font-semibold text-white">Accept suggestion</button><button type="button" onClick={() => void decideAiMatch(suggestion, "rejected")} className="min-h-11 rounded-md border border-outline-variant px-4 font-label text-label-sm font-semibold text-on-surface">Reject</button></div>
+                </li>)}</ul>}
+              </section>
+
               {unresolvedRows.length > 0 && (
                 <div role="status" className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 font-body text-body-xs text-amber-800">
                   {unresolvedRows.length} mapped line(s) have no resolved quantity yet. Set the quantity, how it is counted, and the units per carton on each, then apply the lines.
@@ -408,9 +520,13 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
 
               {/* Table preview */}
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                   <span className="text-[11px] text-text-grey font-mono">Review and confirm item code mappings</span>
+                  <button type="button" disabled={refreshing} onClick={refreshItems} className="min-h-11 rounded-lg border border-outline-variant/50 px-3 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">
+                    {refreshing ? "Refreshing items…" : "Refresh item catalog"}
+                  </button>
                 </div>
+                {refreshMessage && <p role="status" className="mb-3 text-body-sm text-on-surface">{refreshMessage}</p>}
                 <DataTable
                   columns={reviewColumns}
                   data={reviewData}
@@ -441,24 +557,24 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
 
         {/* Modal Footer */}
         {parseResult && (
-          <div className="flex items-center justify-between border-t border-outline-variant/30 px-6 py-4 bg-surface-variant/10">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 bg-surface-variant/10 px-6 py-4">
             <button
               onClick={() => {
                 setParseResult(null);
                 setCiplFilePath(null);
               }}
-              className="rounded-lg px-4 py-2 font-label text-label-sm text-text-grey hover:bg-surface-variant"
+              className="min-h-11 rounded-lg px-4 py-2 font-label text-label-sm text-text-grey hover:bg-surface-variant focus-visible:ring-2 focus-visible:ring-primary"
             >
               Upload Different File
             </button>
             <div className="flex items-center gap-3">
-              <button onClick={onClose} className="rounded-lg px-4 py-2 font-label text-label-sm text-text-grey hover:bg-surface-variant">
+              <button onClick={onClose} className="min-h-11 rounded-lg px-4 py-2 font-label text-label-sm text-text-grey hover:bg-surface-variant focus-visible:ring-2 focus-visible:ring-primary">
                 Cancel
               </button>
               <button
                 onClick={handleApply}
                 disabled={!canApply}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-navy px-5 py-2 font-label text-label-sm text-surface-white hover:opacity-90 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-navy px-5 py-2 font-label text-label-sm text-surface-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
               >
                 <Check className="h-4 w-4" />
                 Apply Lines to WRR Form
@@ -466,7 +582,6 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onClose, on
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

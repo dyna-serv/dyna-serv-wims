@@ -70,6 +70,9 @@ export function DraImportReview(props: Props) {
   const [options, setOptions] = useState<DraParseOptions>({});
   const [mappingDirty, setMappingDirty] = useState(false);
   const [headerConfirmed, setHeaderConfirmed] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
+  const [aiSuggestions, setAiSuggestions] = useState<ImportMatchSuggestion[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const organizations = useMemo(() => [...new Map(stock.filter((s) => s.organizationId).map((s) => [s.organizationId!, {
@@ -105,6 +108,8 @@ export function DraImportReview(props: Props) {
       if (!alive.current) return;
       if (response.parseResult) {
         const parsed = response.parseResult;
+        setAiSuggestions([]);
+        setAiMessage("");
         setResult(parsed);
         setHeaderConfirmed(false);
         setMappingDirty(false);
@@ -191,6 +196,56 @@ export function DraImportReview(props: Props) {
   const canApply = !busy && !error && !mappingDirty && Boolean(organizationId && flowType && models.includes(flowType))
     && recipientValid && (!headerConflict || headerConfirmed) && !conflictingReferences && included.length > 0 && included.every((d) => !d.issue);
   const patchRow = (index: number, patch: Partial<ReviewRow>) => setRows((current) => current.map((row, i) => i === index ? { ...row, ...patch } : row));
+
+  async function requestAiMatches() {
+    if (!organizationId || !flowType) {
+      setAiMessage("Select an Organization and Inventory Model before requesting item suggestions.");
+      return;
+    }
+    const unresolved = rows.flatMap((row, index) => {
+      const original = result?.rows[index];
+      if (row.excluded || row.itemId || !original) return [];
+      return [{ sourceRow: original.sourceRow ?? index + 1, itemCode: original.itemCode,
+        customerItemCode: original.customerItemCode, description: original.itemDescription }];
+    }).slice(0, 15);
+    if (!unresolved.length) {
+      setAiMessage("All included rows already have a selected item. Review the selections before continuing.");
+      return;
+    }
+    setAiBusy(true);
+    setAiMessage("");
+    try {
+      const response = await suggestDraItemMatches({ organizationId, flowType, rows: unresolved });
+      if (!response.ok) {
+        setAiMessage(response.error);
+        return;
+      }
+      setAiSuggestions(response.suggestions);
+      setAiMessage(response.suggestions.length ? `AI returned ${response.suggestions.length} item suggestion(s). Review and accept each one you want to use.` : "AI did not find a supported item suggestion. Continue with manual item selection.");
+    } catch {
+      setAiMessage("AI suggestions are unavailable. Continue with manual item selection.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function decideAiMatch(suggestion: ImportMatchSuggestion, decision: "accepted" | "rejected") {
+    try {
+      const response = await decideImportItemSuggestion({ suggestionId: suggestion.id, decision });
+      if (!response.ok) {
+        setAiMessage(response.error);
+        return;
+      }
+      if (decision === "accepted" && response.candidateId === suggestion.candidateId) {
+        const index = result?.rows.findIndex((row, rowIndex) => (row.sourceRow ?? rowIndex + 1) === suggestion.sourceRow) ?? -1;
+        if (index >= 0) patchRow(index, { itemId: suggestion.candidateId, corrected: false });
+      }
+      setAiSuggestions((current) => current.filter((row) => row.id !== suggestion.id));
+      setAiMessage(decision === "accepted" ? "Suggestion accepted. Verify the item and quantity before continuing." : "Suggestion rejected. Continue with manual item selection.");
+    } catch {
+      setAiMessage("The suggestion decision could not be saved. Try again or select the item manually.");
+    }
+  }
 
   function changeOrganization(value: string) {
     setOrganizationId(value); setHeaderConfirmed(false);

@@ -15,6 +15,7 @@ import { wrrItems } from "@/lib/db/schema/wrr";
 import { commitReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { type LocationOption } from "../../../_components/LocationCombobox";
 import { RefreshingDestinationPicker } from "./RefreshingDestinationPicker";
+import { PalletQrScanInput } from "./PalletQrScanInput";
 
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
@@ -25,6 +26,8 @@ const messages: Record<string, string> = {
   item_not_enrolled: "A pallet item is no longer active or enrolled to this Organization. Ask a supervisor to review Master Data.",
   expiry_blocked: "This item cannot be stored under its expiry policy. Scan an Inspection location or ask a supervisor to review the item.",
   expiry_acknowledgement_required: "This storage placement needs an expiry review. Check the acknowledgement, enter a reason, then submit again. The review is tied to this pallet and destination.",
+  pallet_scan_required: "Scan this pallet QR before confirming placement.",
+  pallet_scan_mismatch: "That QR belongs to a different pallet. Scan the Pallet ID shown on this page.",
   idempotency_conflict: "This placement request was already used for a different result. Refresh the WRR and review the pallet status.",
 };
 
@@ -107,6 +110,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     const actionResolver = await createPageResolver();
     const input = {
       draftId,
+      scannedPalletId: String(formData.get("scannedPalletId") ?? ""),
       locationLabel: String(formData.get("locationLabel") ?? ""),
       idempotencyKey: String(formData.get("idempotencyKey") ?? ""),
       presenceAttested: formData.get("presenceAttested") === "on",
@@ -124,17 +128,18 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
     <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/label`} className="inline-flex min-h-12 items-center text-base font-semibold text-sky-900">← Pallet label</Link>
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet placement · Step 3 of 3</p>
-    <h1 className="mt-1 text-2xl font-bold">Scan its destination</h1>
-    <p className="mt-2 text-base text-slate-700">Scan or search for one available Storage or Inspection location for this entire pallet. Inventory and carton identities are saved together after you confirm.</p>
+    <h1 className="mt-1 text-2xl font-bold">Scan pallet, then destination</h1>
+    <p className="mt-2 text-base text-slate-700">First scan the QR on this pallet label. Then scan or choose one available Storage or Inspection location. Inventory and carton identities are posted together after you confirm.</p>
     <section className="mt-5 rounded-xl border border-slate-300 bg-white p-4">
       <p className="font-mono text-lg font-bold">{draft.palletId}</p>
       <ul className="mt-3 divide-y divide-slate-200">{contents.map((row,index)=><li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="py-3 text-base"><span className="font-semibold">{row.itemName}</span><span className="block text-slate-700">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</span></li>)}</ul>
     </section>
     {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
     <form action={place} className="mt-5 space-y-4">
+      <PalletQrScanInput palletId={draft.palletId} />
       <label htmlFor="location-label" className="block text-base font-semibold">Storage or Inspection location</label>
       {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />}
-      <p id="location-help" className="text-sm text-slate-700">Search and choose a suggestion, or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>
+      <p id="location-help" className="text-sm text-slate-700">After the pallet QR is verified, search and choose a suggestion or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>
       <label className="flex min-h-12 items-start gap-3 text-base"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the scanned location.</span></label>
       <details className="rounded-lg border border-slate-300 bg-white p-3">
         <summary className="min-h-10 cursor-pointer text-base font-semibold">Expiry acknowledgement (if requested)</summary>

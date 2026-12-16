@@ -1,3 +1,4 @@
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { notFound } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -18,6 +19,7 @@ export default async function NewPartyPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-3xl">
+      <PageBreadcrumb backHref="/enrollment?tab=parties" backLabel="Organizations" currentLabel="New Organization" />
       <div className="mb-6">
         <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
           New Organization

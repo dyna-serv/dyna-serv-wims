@@ -657,7 +657,7 @@ export function DataTable<TData>({
                 className="min-h-stacked-row rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all space-y-3"
               >
                 {/* Mobile Card Header */}
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1 text-xs uppercase font-bold text-text-grey">
                       <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
@@ -674,7 +674,7 @@ export function DataTable<TData>({
                     </div>
                   </div>
                   {actionCell && (
-                    <div className="shrink-0">
+                    <div className="min-w-0 max-w-full">
                       {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
                     </div>
                   )}

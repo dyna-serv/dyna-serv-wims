@@ -465,7 +465,7 @@ describe("ShellChrome (design.md §4, requirements.md R5.1/R5.5)", () => {
   );
 
   it(
-    "renders a StatusRegion landmark for global shell status announcements (design.md §4 / R5.5 — currently missing from implementation)",
+    "renders a status region for global shell announcements",
     () => {
       render(
         <ShellChrome>
@@ -479,7 +479,7 @@ describe("ShellChrome (design.md §4, requirements.md R5.1/R5.5)", () => {
       // HTML role for a live-region status landmark is role="status".
       //
       // EXPECTED FAILURE: ShellChrome currently renders no status region.
-      expect(screen.getByRole("status")).toBeInTheDocument();
+      expect(screen.getByRole("status", { name: "Workspace announcements" })).toHaveAttribute("aria-live", "polite");
     },
   );
 });

@@ -461,7 +461,7 @@ export function UserManagementGrid({
                   </div>
                   <StatusBadge status={member.status} size="sm" />
                 </div>
-                <div className="flex flex-wrap gap-1.5" aria-label="Assigned roles">
+                <div role="group" className="flex flex-wrap gap-1.5" aria-label="Assigned roles">
                   {member.roleKeys.map((role) => (
                     <span key={role} className="rounded-lg border border-border bg-background px-2 py-1 font-label text-label-xs font-bold text-text-primary">
                       {roleLabel(role)}

@@ -16,6 +16,27 @@ No model provider integration, prompt templates, chat tables, retrieval adapter,
 - `06–13` approve the read-only source projections and routes for their owned data.
 - `14` may deliver operational AI-service alerts but does not make chatbot output authoritative.
 
+## Approved scope amendments
+
+- [x] OpenRouter is the initial server-side provider gateway with free-model
+  routing subject to a model/provider data-policy allowlist, shared quota
+  budget, no silent paid fallback, and server-only secrets. See
+  [amendment-openrouter-provider.md](amendment-openrouter-provider.md).
+- [x] The assistant is available contextually across authenticated staff and
+  party pages, and its persona presentation follows the current
+  server-resolved roles, effective grants, and page family. Permissions and tools are recalculated for every
+  request; persona never grants access.
+- [x] Reports, analytics, and dashboard use hybrid RAG: approved help/metric
+  knowledge retrieval plus fresh, narrowly typed structured projections under
+  current authorization and RLS. No global vector index over protected live
+  records.
+- [x] Import assistance is a separate suggestion-only service shared with
+  Spec 24; the chatbot tool registry gains no import acceptance, approval, or
+  commit tools.
+- [x] Interface guidance reviewed 2026-12-16: Apple HIG Sidebars, Popovers,
+  Accessibility; translated to accessible web patterns per the existing WIMS
+  shell and mobile-first floor design plan. No Apple conformance is claimed.
+
 ## 1. Resolve AI, privacy, and product policy
 
 Testing: product/security/privacy/design review; revision-log update.
@@ -90,12 +111,51 @@ Testing: Playwright; accessibility/responsive/manual QA.
 - [ ] Verify no approval, inventory, receiving, inspection, transfer, pricing, document, billing, or RBAC mutation can be performed through chat.
 - [ ] Run Vitest, real-Postgres, provider/integration, and Playwright tests; complete privacy, security, accessibility, and cost reviews.
 
+## Approved implementation amendment tasks
+
+See [amendment-openrouter-provider.md](amendment-openrouter-provider.md) for
+the approved contract. The implementation must also complete these additions:
+
+- [x] Add a shared assistant entry point to every authenticated staff/party
+  page family; preserve page workflow controls and scanner focus.
+- [x] Resolve persona from server role assignments plus page family; resolve
+  effective additive capabilities, party/flow scope, and allowed tools from the
+  current server session on every request; verify assignment revocation.
+- [x] Build the versioned, access-labeled knowledge corpus and retrieval
+  filters for approved help, report definitions, KPI definitions, and workflow
+  guidance.
+- [x] Build user-bound structured projections for dashboard/report live values;
+  do not reuse default-DB route loaders without proven user scope.
+- [x] Enforce `reporting.read`, `reporting.party_read`, and
+  `reporting.financial_read` at the retrieval boundary and omit disallowed
+  fields entirely.
+- [x] Integrate suggestion-only import assistance with Spec 24 and supported
+      UBoT, CIPL/DRA, and staged bulk-item paths. Opening Stock import is
+      removed; UBoT migration is the sole opening-balance path.
+- [x] Move the assistant launcher to a floating viewport control with
+      pointer/touch dragging, keyboard repositioning, viewport clamping, and
+      locally remembered placement.
+- [x] Add source-type and as-of citations for knowledge and live data; recheck
+  source authorization when opening links.
+- [ ] Verify mobile/floor scanner behavior, all role scopes, provider data
+  policy, quota exhaustion, prompt injection, and RAG source isolation.
+
 ## Sign-off
 
-- [x] Provider, privacy, retention, training/data-use, cost, and supported-role decisions are resolved.
+- [x] Initial provider direction and supported-role scope approved (OpenRouter free-only routing with ZDR/data-collection denial requested and no sensitive data before route verification). Route-specific provider, region, retention/training, support-access, and application-logging facts remain release gates in the 2026-12-16 amendment below.
 - [x] Retrieval adapters, fields, citations, source links, and feature ownership are approved.
 - [x] RBAC/RLS, prompt-injection, redaction, history, deletion, and audit controls pass review.
 - [x] Offline/Tier 2 and no-mutation boundaries are verified.
 - [x] Tests and manual QA pass for authorized, unauthorized, stale, offline, and provider-failure cases.
 - [x] Product/security/privacy approval — Name: Lauren Date: 2026-08-05
 - [x] Second approver approval — Name/Role: Lauren Date: 2026-08-05
+- [x] Approved scope amendment — Technical Lead: User/System; Product/Operations Lead: User/System; Date: 2026-12-16. See `amendment-openrouter-provider.md`.
+
+## First-use AI disclosure amendment — 2026-12-16
+
+- [ ] Reconcile the conflicting provider/privacy completion status and verify live route, eligible regions, retention/training/data-use, support access, and application logging before approving or publishing disclosure copy.
+- [ ] Require current-version acknowledgment before retrieval for a model response, provider payload construction, or provider request; fail closed for AI when document/hash/policy is missing or stale.
+- [ ] Implement the contextual disclosure and **Continue without the assistant** flow using approved published content only; keep all non-AI workflows usable and preserve scanner focus.
+- [ ] Add unit, server integration, RLS, and Playwright coverage for request suppression, stale/missing versions, failed writes, duplicate submissions, provider failure, and non-AI continuation.
+- [ ] Review current Apple HIG Generative AI, Privacy, Onboarding, and Accessibility guidance; apply Impeccable Operate, `ui-ux-pro-max`, the WIMS design system, and the error-message writing guide; record the translated web patterns.
+- [x] Product/Operations and Technical/Security scope sign-off — User confirmed collective sign-off in conversation, 2026-12-16; organization legal/content approval and verified provider facts remain release gates.

@@ -219,7 +219,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
               }}
               onBlur={(event) => {
                 setQueryState({ forValue: selectedValue, text: null });
-              onBlur?.(event as unknown as FocusEvent<HTMLSelectElement>);
+                onBlur?.(event as unknown as FocusEvent<HTMLSelectElement>);
               }}
               className={fieldClass}
             />

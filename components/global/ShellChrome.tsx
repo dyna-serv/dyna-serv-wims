@@ -32,6 +32,7 @@ import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { resolveHelpRoute } from "@/lib/help/resolver";
 import { filterVisibleHelpGuides } from "@/lib/help/visibility";
 import { PageGuideControl } from "@/components/help/PageGuideControl";
+import { AssistantLauncher } from "@/components/ai/AssistantLauncher";
 
 const CONNECTIVITY_LABEL: Record<
   ReturnType<typeof useConnectivityStatus>,
@@ -362,6 +363,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
           </span>
           <span
             data-testid="connectivity-indicator-mobile"
+            role="status"
             aria-label={statusLabel}
             className="ml-auto flex shrink-0 items-center"
           >
@@ -740,6 +742,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
 
       <div
         role="status"
+        aria-label="Workspace announcements"
         aria-live="polite"
         aria-atomic="true"
         className="sr-only"
@@ -765,6 +768,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         </div>
       </main>
       <IdleSessionTracker tier={tier} />
+      <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} />
     </>
   );
 }

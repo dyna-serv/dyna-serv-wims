@@ -14,7 +14,8 @@ export function Skeleton({
 
   return (
     <div
-      className={`animate-pulse rounded-lg ${
+      aria-hidden="true"
+      className={`motion-safe:animate-pulse rounded-lg ${
         isFloor ? "bg-surface-light-grey" : "bg-slate-200/80"
       } ${className}`}
       {...props}

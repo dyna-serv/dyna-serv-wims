@@ -10,85 +10,145 @@ import { db as defaultDb } from "@/lib/db/client";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { parties, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { itemCategories, items } from "@/lib/db/schema/items";
-import { parseMaterialImport } from "@/lib/enrollment/material-import";
+import { parseMaterialImport, type MaterialImportRow } from "@/lib/enrollment/material-import";
 
 const rlsDeps = { getAuthenticatedSession, pool: rlsPool };
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_ROWS = 1000;
+
+export type BulkImportPreview = {
+  partyId: string;
+  rows: MaterialImportRow[];
+  warnings: Array<{ rowNumber: number; message: string }>;
+  categories: Array<{ id: string; name: string }>;
+};
 
 export type BulkImportState = {
   ok?: boolean;
   error?: string;
   imported?: number;
   warnings?: string[];
+  preview?: BulkImportPreview;
 };
 
-export async function importMaterialsAction(
-  _previous: BulkImportState,
-  formData: FormData,
-): Promise<BulkImportState> {
-  const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "items.manage");
-  if (permission.kind !== "authorized") return { error: "You do not have permission to enroll materials." };
+type PreparedImport = { rows: MaterialImportRow[]; warnings: Array<{ rowNumber: number; message: string }>; categories: Array<{ id: string; name: string }> };
 
-  const partyId = String(formData.get("partyId") ?? "").trim();
-  const file = formData.get("file");
-  if (!partyId) return { error: "Select the material-origin organization first." };
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV or Excel file first." };
+async function prepareImport(partyId: string, file: unknown): Promise<{ ok: true; prepared: PreparedImport } | { ok: false; error: string }> {
+  if (!partyId) return { ok: false, error: "Select the material-origin organization first." };
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a CSV or Excel file first." };
+  if (!/\.(csv|xlsx|xls)$/i.test(file.name)) return { ok: false, error: "Choose a CSV or Excel (.xlsx or .xls) file." };
+  if (file.size > MAX_FILE_BYTES) return { ok: false, error: "The materials file exceeds 10 MB. Choose a smaller file and try again." };
 
   const parsed = parseMaterialImport(Buffer.from(await file.arrayBuffer()));
-  if (parsed.error) return { error: parsed.error };
-  if (parsed.rows.length === 0) return { error: "No material rows were found." };
+  if (parsed.error) return { ok: false, error: parsed.error };
+  if (parsed.rows.length === 0) return { ok: false, error: "No material rows were found." };
+  if (parsed.rows.length > MAX_ROWS) return { ok: false, error: `The file contains more than ${MAX_ROWS} material rows. Split it into smaller files and try again.` };
 
-  const result = await withRlsTransaction(rlsDeps, async (tx) => {
-    const db = tx.db as typeof defaultDb;
-    const originRows = await db.select({
-      id: parties.id,
-      isActive: parties.isActive,
-      relationship: partyFlowRelationships.relationship,
-    }).from(parties)
+  const checked = await withRlsTransaction(rlsDeps, async (tx) => {
+    const database = tx.db as typeof defaultDb;
+    const originRows = await database.select({ id: parties.id }).from(parties)
       .innerJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
-      .where(and(
-        eq(parties.id, partyId),
-        eq(parties.isActive, true),
-        eq(partyFlowRelationships.isActive, true),
-        sql`${partyFlowRelationships.relationship} IN ('vmi_customer', 'trading_supplier')`,
-      ));
+      .where(and(eq(parties.id, partyId), eq(parties.isActive, true), eq(partyFlowRelationships.isActive, true),
+        sql`${partyFlowRelationships.relationship} IN ('vmi_customer', 'trading_supplier')`));
     if (originRows.length !== 1) return { ok: false as const, error: "Choose an active organization with exactly one active VMI Customer or Trading Supplier relationship." };
 
-    const codes = parsed.rows.map((row) => row.code);
-    const duplicateCodes = [...new Set(codes.filter((code, index) => codes.indexOf(code) !== index))];
+    const normalizedCodes = parsed.rows.map((row) => row.code.trim().toLowerCase());
+    const duplicateCodes = [...new Set(normalizedCodes.filter((code, index) => normalizedCodes.indexOf(code) !== index))];
     if (duplicateCodes.length > 0) return { ok: false as const, error: `Duplicate item codes in the file: ${duplicateCodes.slice(0, 8).join(", ")}${duplicateCodes.length > 8 ? "…" : ""}.` };
-    const existing = await db.select({ code: items.code }).from(items).where(inArray(items.code, codes));
+    const existing = await database.select({ code: items.code }).from(items).where(inArray(sql<string>`lower(${items.code})`, normalizedCodes));
     if (existing.length > 0) return { ok: false as const, error: `These item codes already exist: ${existing.slice(0, 8).map((row) => row.code).join(", ")}${existing.length > 8 ? "…" : ""}.` };
-
-    const categoryRows = await db.select({ id: itemCategories.id, name: itemCategories.name }).from(itemCategories);
-    const categoryByName = new Map(categoryRows.map((category) => [category.name.trim().toLowerCase(), category.id]));
-    await db.insert(items).values(parsed.rows.map((row) => ({
-      code: row.code,
-      name: row.name,
-      description: row.description ?? undefined,
-      barcode: row.code,
-      itemType: "standard",
-      categoryId: row.category ? categoryByName.get(row.category.toLowerCase()) : undefined,
-      defaultSupplierPartyId: partyId,
-      uom: "piece",
-      currency: "USD",
-      spq: row.spq,
-      lengthCm: row.lengthCm ?? undefined,
-      widthCm: row.widthCm ?? undefined,
-      heightCm: row.heightCm ?? undefined,
-      volumeCm3: row.volumeCm3 ?? undefined,
-      volumeCbm: row.volumeCbm,
-      boxesPerPallet: row.boxesPerPallet ?? undefined,
-      minReorderLevel: 0,
-      isPerishable: false,
-      isActive: true,
-    })));
-    return { ok: true as const, imported: parsed.rows.length };
+    const categories = await database.select({ id: itemCategories.id, name: itemCategories.name }).from(itemCategories).orderBy(itemCategories.name).limit(500);
+    return { ok: true as const, categories };
   });
+  if (checked.kind === "unauthenticated") return { ok: false, error: "Your session is no longer authenticated." };
+  if (!checked.value.ok) return checked.value;
+  return { ok: true, prepared: { rows: parsed.rows, warnings: parsed.warnings, categories: checked.value.categories } };
+}
 
-  if (result.kind === "unauthenticated") return { error: "Your session is no longer authenticated." };
-  if (!result.value.ok) return { error: result.value.error };
-  revalidatePath("/enrollment");
-  revalidatePath("/master-data/items");
-  return { ok: true, imported: result.value.imported, warnings: parsed.warnings.map((warning) => `Row ${warning.rowNumber}: ${warning.message}`) };
+export async function previewMaterialsImport(formData: FormData): Promise<BulkImportState> {
+  try {
+    const permission = await requirePermission(await createPageResolver(), "items.manage");
+    if (permission.kind !== "authorized") return { error: "You do not have permission to enroll materials." };
+    const partyId = String(formData.get("partyId") ?? "").trim();
+    const prepared = await prepareImport(partyId, formData.get("file"));
+    if (!prepared.ok) return { error: prepared.error };
+    return { preview: { partyId, ...prepared.prepared } };
+  } catch {
+    return { error: "The materials file could not be reviewed. Check your connection and try again." };
+  }
+}
+
+function categoryChoices(value: unknown): Record<number, string> | null {
+  if (typeof value !== "string" || value.length > 64_000) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const choices: Record<number, string> = {};
+    for (const [key, id] of Object.entries(parsed)) {
+      const rowNumber = Number(key);
+      if (!Number.isSafeInteger(rowNumber) || rowNumber < 1 || typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+      choices[rowNumber] = id;
+    }
+    return choices;
+  } catch {
+    return null;
+  }
+}
+
+export async function confirmMaterialsImport(formData: FormData): Promise<BulkImportState> {
+  try {
+    const permission = await requirePermission(await createPageResolver(), "items.manage");
+    if (permission.kind !== "authorized") return { error: "You do not have permission to enroll materials." };
+    const partyId = String(formData.get("partyId") ?? "").trim();
+    const choices = categoryChoices(formData.get("categoryChoices"));
+    if (!choices) return { error: "The reviewed category selections are invalid. Review the rows and try again." };
+    const prepared = await prepareImport(partyId, formData.get("file"));
+    if (!prepared.ok) return { error: prepared.error };
+    const { rows, warnings, categories } = prepared.prepared;
+    const categoryById = new Map(categories.map((category) => [category.id, category]));
+    const categoryByName = new Map(categories.map((category) => [category.name.trim().toLowerCase(), category.id]));
+    const selectedByRow = new Map(Object.entries(choices).map(([row, id]) => [Number(row), categoryById.has(id) ? id : null]));
+    if ([...selectedByRow.values()].some((id) => id === null)) return { error: "A selected category is no longer available. Refresh the category list and review again." };
+    const values = rows.map((row) => ({
+      code: row.code.trim(), rowNumber: row.rowNumber,
+      categoryId: selectedByRow.get(row.rowNumber) ?? (row.category ? categoryByName.get(row.category.trim().toLowerCase()) : undefined),
+      row,
+    }));
+
+    const result = await withRlsTransaction(rlsDeps, async (tx) => {
+      const database = tx.db as typeof defaultDb;
+      const originRows = await database.select({ id: parties.id }).from(parties)
+        .innerJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
+        .where(and(eq(parties.id, partyId), eq(parties.isActive, true), eq(partyFlowRelationships.isActive, true),
+          sql`${partyFlowRelationships.relationship} IN ('vmi_customer', 'trading_supplier')`));
+      if (originRows.length !== 1) return { ok: false as const, error: "Choose an active organization with exactly one active VMI Customer or Trading Supplier relationship." };
+      const duplicateRows = await database.select({ code: items.code }).from(items).where(inArray(sql<string>`lower(${items.code})`, values.map((entry) => entry.code.toLowerCase())));
+      if (duplicateRows.length > 0) return { ok: false as const, error: `These item codes already exist: ${duplicateRows.slice(0, 8).map((row) => row.code).join(", ")}${duplicateRows.length > 8 ? "…" : ""}.` };
+      const categoryIds = [...new Set(values.flatMap((entry) => entry.categoryId ? [entry.categoryId] : []))];
+      if (categoryIds.length > 0) {
+        const validCategories = await database.select({ id: itemCategories.id }).from(itemCategories).where(inArray(itemCategories.id, categoryIds));
+        if (validCategories.length !== categoryIds.length) return { ok: false as const, error: "A selected category is no longer available. Refresh the category list and review again." };
+      }
+      for (let offset = 0; offset < values.length; offset += 100) {
+        const chunk = values.slice(offset, offset + 100);
+        await database.insert(items).values(chunk.map(({ row, code, categoryId }) => ({
+          code, name: row.name, description: row.description ?? undefined, barcode: code,
+          itemType: "standard", categoryId, defaultSupplierPartyId: partyId,
+          uom: "piece", currency: "USD", spq: row.spq,
+          lengthCm: row.lengthCm ?? undefined, widthCm: row.widthCm ?? undefined,
+          heightCm: row.heightCm ?? undefined, volumeCm3: row.volumeCm3 ?? undefined,
+          volumeCbm: row.volumeCbm, boxesPerPallet: row.boxesPerPallet ?? undefined,
+          minReorderLevel: 0, isPerishable: false, isActive: true,
+        })));
+      }
+      return { ok: true as const, imported: rows.length };
+    });
+    if (result.kind === "unauthenticated") return { error: "Your session is no longer authenticated." };
+    if (!result.value.ok) return { error: result.value.error };
+    revalidatePath("/enrollment");
+    revalidatePath("/master-data/items");
+    return { ok: true, imported: result.value.imported, warnings: warnings.map((warning) => `Row ${warning.rowNumber}: ${warning.message}`) };
+  } catch {
+    return { error: "The materials could not be imported. Check your connection and try again." };
+  }
 }

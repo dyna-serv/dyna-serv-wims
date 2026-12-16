@@ -99,6 +99,7 @@ export function Alert({
 
   return (
     <div
+      data-ui-tone={isFloor ? undefined : variant}
       role={isFloor && variant !== "error" ? "status" : "alert"}
       data-surface={isFloor ? "floor" : undefined}
       className={`relative flex items-start gap-3.5 p-4 ${isFloor ? "rounded-2xl" : "rounded-xl"} ${surfaceStyles} ${className}`}

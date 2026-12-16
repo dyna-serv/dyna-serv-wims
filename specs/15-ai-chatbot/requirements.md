@@ -107,3 +107,7 @@ These requirements close the gap between the chatbot's retrieval model and the t
 - Chat-history retention, deletion/export, audit, incident response, and support access policy.
 - Source citation format and acceptable answer freshness/as-of semantics.
 - Usage quotas, rate limits, budget alerts, and whether the assistant is enabled for party users in v1.
+
+## First-use AI disclosure amendment — 2026-12-16
+
+Before a user's first provider-bound request, the assistant SHALL identify itself as AI and display the currently approved disclosure for the configured route. The disclosure SHALL accurately identify the prompt, relevant conversation context, and permission-scoped records that may be sent; it SHALL state only verified provider, routing, region, retention, training/data-use, and application logging facts. The user SHALL have a clear **Continue without the assistant** action. No prompt, retrieval intended for the provider, or provider request may proceed without a server-confirmed acknowledgment for the current version. Missing content, stale version, failed acknowledgment, or unverified provider policy SHALL fail closed for AI while leaving non-AI workflows available. Existing read-only, scoped, online-only boundaries and scanner-focus behavior remain unchanged.

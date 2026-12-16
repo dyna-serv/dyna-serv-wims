@@ -234,6 +234,7 @@ describe("Toast — office only", () => {
       "components/reports/WarehouseReportsHub.tsx",
       "components/dashboard/OperationsDashboard.tsx",
       "components/ui/boardui/Toast.tsx",
+      "app/(authenticated)/master-data/layout.tsx",
     ]);
     const mounts: string[] = [];
     for (const dir of ["components", "app"]) {

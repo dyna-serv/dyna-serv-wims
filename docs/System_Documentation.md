@@ -230,7 +230,7 @@ The following table is the implementation-level contract for the main modules. T
 | Module | UI entry points | Server/query owners | Primary data dependencies | Validation and side effects |
 |---|---|---|---|---|
 | Receiving | `/receiving`, `/receiving/new`, `/receiving/[wrrId]`, `/receiving/[wrrId]/receive`, receipt/print/pre-alert subroutes | `lib/actions/receiving.ts`, `lib/receiving/*`, `lib/parsers/cipl-parser.ts` | `wrr_documents`, `wrr_items`, putaway allocations, scans, lots, balances, transactions | Item/lot/model match, positive quantities, expiry for perishable items, capacity, idempotent line commit, inspection/OS&D handling |
-| Inventory | `/inventory`, item detail, stock/pick/inspection tabs | `lib/db/queries/inventory.ts`, `lib/actions/inventory-migration.ts`, withdrawal actions | items, lots, balances, units, transactions, commitments | Available quantity, ownership/model scope, lot eligibility, exact-unit state, mobile card rendering |
+| Inventory | `/inventory`, item detail, stock/pick/inspection tabs | `lib/db/queries/inventory.ts`, withdrawal actions | items, lots, balances, units, transactions, commitments | Available quantity, ownership/model scope, lot eligibility, exact-unit state, mobile card rendering |
 | Picking | `/inventory?tab=pick-lists`, `/pick-lists`, `/pick-lists/[id]/pick` | `lib/actions/withdrawals.ts`, `lib/withdrawal/*`, `lib/fifo/index.ts`, `lib/parsers/dra-parser.ts` | pick lists/items, commitments, lots, locations, units, parties | SPQ multiple for Trading/VMI, FIFO/FEFO, override approval, reservation TTL, race-safe allocation |
 | Dispatch | `/outgoing`, `/pick-lists/[id]/dispatch`, receipt/print routes | `lib/actions/withdrawals.ts`, `lib/barcode/*`, receipt API | commitments, pick lists, units, transactions, generated documents | Pick completion, scan evidence, duplicate protection, locked transaction, priced receipt generation |
 | Migration | `/migration`, `/migration/success` | `lib/actions/data-migration.ts`, `lib/migration/*`, `/api/migration/ubot` | migration batches/source rows/exceptions, parties, items, locations, lots, units | Workbook profile/schema, reconciliation, exception resolution, approval, transactional commit, deferred carton resolution |
@@ -636,7 +636,7 @@ Server actions also exist under authenticated route `_actions.ts` files and `lib
 | UI primitives | `components/ui/` |
 | QR/scanner | `components/barcode/`, `lib/barcode/` |
 | Receiving domain | `app/(authenticated)/receiving/`, `lib/actions/receiving.ts`, `lib/receiving/` |
-| Inventory domain | `app/(authenticated)/inventory/`, `lib/db/queries/items.ts`, `lib/actions/inventory-migration.ts` |
+| Inventory domain | `app/(authenticated)/inventory/`, `lib/db/queries/items.ts`, `lib/actions/withdrawals.ts` |
 | Dispatch domain | `app/(authenticated)/pick-lists/`, `lib/actions/withdrawals.ts`, `lib/withdrawal/` |
 | Migration domain | `app/(authenticated)/migration/`, `lib/actions/data-migration.ts`, `lib/migration/` |
 | Reports/analytics | `app/(authenticated)/reports/`, `lib/analytics/`, `lib/billing/` |

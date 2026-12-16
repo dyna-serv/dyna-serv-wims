@@ -187,3 +187,7 @@ The chatbot is disabled when `OfflineStatus.connectivity !== 'online'` as define
 - When offline, the chat surface shows a distinct unavailable state — not a stale answer and not a loading spinner.
 - Cached conversation history (read-only display of past messages) may be shown offline only if explicitly approved, and must be labeled as a local cache that may not reflect current warehouse state.
 - On reconnect, a new request performs full authentication, authorization, retrieval, and freshness checks. No locally cached answer or conversation context mints authority for subsequent requests.
+
+## First-use disclosure amendment — 2026-12-16
+
+Before retrieval or provider-bound payload construction, resolve the current `ai_disclosure` through `policy_document_current_versions` and confirm a matching `user_policy_acceptances` event for the authenticated user and version. If there is no current published version, its content hash does not verify, policy configuration is unapproved, or the acknowledgment write fails, do not retrieve data for a model answer and do not call the provider. Present the contextual disclosure and **Continue without the assistant** route; that action leaves WIMS navigation and non-AI work unchanged. The approved version text is sourced from `policy_document_versions.content_markdown`; do not hard-code legal or provider claims in the UI. Preserve Tier 2 online-only behavior and never interrupt an active scanner loop.

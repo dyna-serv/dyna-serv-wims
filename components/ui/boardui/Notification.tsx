@@ -322,6 +322,7 @@ export function NotificationViewport({
 
   return createPortal(
     <div
+      role="region"
       aria-label={ariaLabel}
       className={cx(
         "pointer-events-none fixed z-(--z-toast) flex w-[min(400px,calc(100vw-2*var(--spacing-floor-padding)))] flex-col gap-3",

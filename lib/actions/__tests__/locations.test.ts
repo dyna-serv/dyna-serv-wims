@@ -89,6 +89,7 @@ import type {
   RequestAuthorizationResolver,
 } from "@/lib/rbac/session";
 import { createLocation, deactivateLocation, updateLocation } from "../locations";
+import { locationEditVersion } from "@/lib/enrollment/location-version";
 import { mockRlsDeps } from "@/lib/db/__tests__/helpers/mock-rls";
 
 // ---------------------------------------------------------------------------
@@ -160,6 +161,7 @@ function makeSelectChain(rows: unknown[]): any {
     from: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
+    for: vi.fn().mockReturnThis(),
     then: resolved.then.bind(resolved),
     catch: resolved.catch.bind(resolved),
     finally: resolved.finally.bind(resolved),
@@ -446,7 +448,6 @@ describe("updateLocation — stale-edit conflict (design.md §6a Edit/deactivate
 
 describe("updateLocation — label uniqueness re-check on rack/level/position change (R3.3, design.md §6a Edit/deactivate)", () => {
   it("returns { ok: false, fieldErrors: { label: '...' } } when updated rack/level/position resolves to a label already used by another location", async () => {
-    const currentTimestamp = "2024-06-01T12:00:00.000Z";
     // First select: the location being edited
     const currentRow = {
       id: "loc-1",
@@ -455,7 +456,9 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
       rack: "A",
       level: "1",
       position: "01",
-      created_at: new Date(currentTimestamp),
+      locationType: "storage",
+      maxCbmCapacity: "10.0000",
+      isActive: true,
     };
     // Second select (label uniqueness check): another location already uses B2-03
     const collidingRow = { id: "loc-other", label: "B2-03" };
@@ -472,7 +475,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
       authorizedResolver(),
       "loc-1",
       { ...validLocationInput, rack: "B", level: "2", position: "03" }, // new label B2-03
-      currentTimestamp,
+      locationEditVersion(currentRow),
       mockRlsDeps(db).deps,
     );
 
@@ -483,7 +486,6 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
   });
 
   it("returns { ok: true } when the updated rack/level/position resolves to a unique label", async () => {
-    const currentTimestamp = "2024-06-01T12:00:00.000Z";
     const currentRow = {
       id: "loc-1",
       label: "A1-01",
@@ -491,7 +493,9 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
       rack: "A",
       level: "1",
       position: "01",
-      created_at: new Date(currentTimestamp),
+      locationType: "storage",
+      maxCbmCapacity: "10.0000",
+      isActive: true,
     };
 
     const db = {
@@ -507,7 +511,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
       authorizedResolver(),
       "loc-1",
       { ...validLocationInput, rack: "B", level: "2", position: "05" },
-      currentTimestamp,
+      locationEditVersion(currentRow),
       mockRlsDeps(db).deps,
     );
 
@@ -575,5 +579,15 @@ describe("deactivateLocation — warn-not-block (R3.7, design.md §6a Edit/deact
     );
 
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("deactivateLocation — confirmation", () => {
+  it("does not report success when no record was updated", async () => {
+    const chain = makeUpdateChain();
+    chain.returning.mockResolvedValue([]);
+    const db = { update: vi.fn().mockReturnValue(chain) };
+    const result = await deactivateLocation(authorizedResolver(), "missing", undefined, mockRlsDeps(db).deps);
+    expect(result).toEqual({ ok: false, error: "Not found" });
   });
 });

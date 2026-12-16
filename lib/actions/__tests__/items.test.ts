@@ -145,6 +145,7 @@ function makeSelectChain(rows: unknown[]): any {
     from: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
+    for: vi.fn().mockReturnThis(),
     then: resolved.then.bind(resolved),
     catch: resolved.catch.bind(resolved),
     finally: resolved.finally.bind(resolved),
@@ -622,5 +623,15 @@ describe("deactivateItem — warn-not-block (R4.9, design.md §6 Item deactivati
     );
 
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("deactivateItem — confirmation", () => {
+  it("does not report success when no record was updated", async () => {
+    const chain = makeUpdateChain();
+    chain.returning.mockResolvedValue([]);
+    const db = { update: vi.fn().mockReturnValue(chain) };
+    const result = await deactivateItem(authorizedResolver(), "missing", undefined, mockRlsDeps(db).deps);
+    expect(result).toEqual({ ok: false, error: "Not found" });
   });
 });

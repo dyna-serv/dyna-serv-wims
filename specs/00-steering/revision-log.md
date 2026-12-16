@@ -3254,6 +3254,61 @@ Hosted deployment is outside this work.
   now has one shared search/filter toolbar; the two remaining native selects
   are the dedicated date picker's month/year controls.
 
+## 2026-12-15 — Require pallet QR scan during receiving placement
+
+- Review found the pallet-mode receiving route bypassed the legacy carton/item
+  scanner and proceeded from manual pallet contents directly to destination
+  selection. The printed pallet QR was displayed but never scanned or checked.
+- Pallet-mode receiving now keeps manual item/lot carton counts (individual
+  carton labels remain unnecessary), then requires the exact staged Pallet ID
+  QR before location confirmation. The scan can use a handheld scanner or the
+  existing camera scanner; destination scanning by handheld and destination
+  search remain available. The commit action rejects missing or mismatched
+  pallet scans and stores successful verification in the received-pallet event.
+- Focused scanner and server-action tests pass 6/6; targeted ESLint passes.
+  Typecheck remains blocked by the missing `@radix-ui/react-dialog` dependency
+  and resulting implicit-any errors in the unrelated `DashboardModal.tsx`.
+  Real-Postgres and hands-on hardware checks remain pending; no production
+  database change was made.
+
+## 2026-12-15 — Migrated item identifier reconciliation
+
+- Reconciled 19 item cross-references in the committed UBoT migration using
+  the explicit UBoT and customer part-number pairs in CIPL PR260030P.
+  Each match required the committed CODES identity and a matching description.
+- Preserved canonical item codes, IDs, barcodes, lots and inventory history.
+  The update and 19 audit entries committed together under correlation
+  `fedca9c1-6951-44ea-be61-1e3cc0d157cc`. The source SHA-256 was
+  `6ee9f4e663ff6f75ffe75f89d13d4e6f564e56fd88c5083fb87f13a0412970ba`.
+- The available CIPL did not establish identifiers for 533 records, and one
+  additional description differed. These records remain unchanged pending
+  source evidence. A repeat dry run planned zero changes.
+- The reconciliation script defaults to a read-only dry run and requires the
+  source hash and expected count for application.
+- Chromium checked shipment fields, date-picker bounds and inventory pills at
+  375, 430, 768, 1024 and 1440 pixels using the real components with synthetic
+  data. The date picker now opens above the field when needed.
+
+## 2026-12-16 — AI assistant provider and import review scope
+
+- Product/Operations and Technical/Security approved Specs 15 and 24
+  amendments for a role-scoped, read-only OpenRouter assistant and suggestion-
+  only AI import review. OpenRouter is server-only, configured for free-only
+  routing, ZDR and data-collection denial. Provider failover stays within the
+  selected free model and privacy-eligible endpoints; model or paid fallback is
+  disabled.
+  Route-specific privacy and data-policy facts remain a production release gate;
+  `OPENROUTER_DATA_POLICY_APPROVED` stays false until verified.
+- Reports and dashboard use permission-scoped structured projections with
+  source/as-of citations. Import suggestions are stored as review metadata and
+  require explicit human accept/reject; deterministic validators and human
+  approval remain authoritative. Upstash supports direct and Vercel Marketplace
+  environment variable names.
+- The floating assistant is mounted in the authenticated shell and can be
+  dragged or repositioned by keyboard. Mobile/floor, role-scope, RLS, provider
+  policy, and real-Postgres verification remain pending on the feature branch.
+- The Product Owner retired the separate Opening Stock importer; UBoT migration
+  is the only opening-balance path.
 ## 2026-12-16 — Dashboard layout and chart review
 
 - Reviewed the approved Spec 27 dashboard and daily-productivity contracts,
@@ -3269,3 +3324,21 @@ Hosted deployment is outside this work.
   conformance is claimed.
 - Applied the local Impeccable layout and craft-floor guidance and UI/UX Pro
   Max checks for empty-state clarity, responsive behavior, chart accessibility,
+  and consistent spacing. The screenshots' large whitespace came from empty
+  saved/default grid rows and widget frames that did not consistently fill
+  their allocated space; view rendering now compacts only unoccupied rows,
+  without changing saved layout coordinates or user-selected dimensions.
+
+## 2026-12-16 — Shared control corner radius
+
+- Product Owner selected the attached rounded-rectangle reference and asked
+  for buttons, fields, and related controls to share a restrained radius.
+  Updated Spec 05 and the steering UI/UX design plan to define a 12px
+  `radius-control`; card radii remain distinct and fixed-size indicators stay
+  circular.
+- Reviewed Apple's current Human Interface Guidelines topics Buttons, Text
+  Fields, and Layout. Used rounded-rectangle and consistent-control guidance
+  as accessible web design input; no Apple-platform conformance is claimed.
+- Applied the local Impeccable refinement guidance and UI/UX Pro Max
+  consistency and touch-target principles. No workflow, labels, permissions,
+  or business behavior changed.

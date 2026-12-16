@@ -61,6 +61,7 @@ interface WrrNewFormProps {
 
 export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormProps) {
   const router = useRouter();
+  const [catalogItems, setCatalogItems] = useState(itemOptions);
   const [flowType, setFlowType] = useState("");
   const [vendorPartyId, setVendorPartyId] = useState("");
   const [vendorSearch, setVendorSearch] = useState("");
@@ -114,9 +115,6 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
                 <h2 className="font-heading text-title-sm font-bold text-brand-navy">
                   Auto-Parse Commercial Invoice / Packing List
                 </h2>
-                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 font-label text-xs font-bold uppercase tracking-wider text-brand-navy">
-                  Fast Intake Option
-                </span>
               </div>
               <p className="mt-0.5 font-body text-body-xs text-text-grey">
                 Upload an Excel spreadsheet (.xlsx, .csv) or PDF/image to automatically extract lines, quantities, and invoice references.
@@ -160,7 +158,11 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
         <CiPlImportModal
           wrrId={wrrId}
           vendorPartyId={vendorPartyId}
-          itemOptions={itemOptions}
+          itemOptions={catalogItems}
+          onCatalogRefresh={(items) => setCatalogItems((previous) => [
+            ...previous.filter((item) => item.defaultSupplierPartyId !== vendorPartyId),
+            ...items,
+          ])}
           onClose={() => setShowImportModal(false)}
           onApply={(header, lines, ciplFilePath) => {
             if (header.ciplReference) {
@@ -378,7 +380,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
       </div>
 
       {/* Incoming Shipment Details section — clean matching card container */}
-      <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-xs space-y-4">
+      <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs sm:p-5 lg:p-6">
         <div className="border-b border-slate-100 pb-3">
           <h2 className="font-heading text-title-md font-bold text-on-surface">
             Incoming Shipment Details
@@ -391,7 +393,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
           <WrrLineItems
             flowType={flowType}
             vendorPartyId={vendorPartyId}
-            itemOptions={itemOptions}
+            itemOptions={catalogItems}
             importedLines={importedLines}
             onRefresh={() => router.refresh()}
           />

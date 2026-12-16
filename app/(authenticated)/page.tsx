@@ -73,8 +73,6 @@ function getTodayString(preferences: FormatPreferences): string {
   return formatDateLong(new Date(), preferences, { weekday: true });
 }
 
-const DASHBOARD_DATA_TIMEOUT_MS = 8000;
-
 type DashboardDataResult<T> = {
   data: T;
   unavailable: boolean;
@@ -82,20 +80,6 @@ type DashboardDataResult<T> = {
 
 function availableDashboardData<T>(data: T): DashboardDataResult<T> {
   return { data, unavailable: false };
-}
-
-function withDashboardDataTimeout<T>(request: Promise<T>): Promise<T> {
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(
-      () => reject(new Error("Dashboard data request timed out")),
-      DASHBOARD_DATA_TIMEOUT_MS,
-    );
-  });
-
-  return Promise.race([request, timeout]).finally(() => {
-    if (timeoutId) clearTimeout(timeoutId);
-  });
 }
 
 function withDashboardDataFallback<T>(request: Promise<T>, fallback: T): Promise<DashboardDataResult<T>> {
@@ -244,7 +228,7 @@ export default async function Home() {
   // with the shell's own authorization/notification reads.
   const [
     dashboardConfigurationResult,
-  ] = await withDashboardDataTimeout(Promise.all([
+  ] = await Promise.all([
     // Start the small personal-layout read with the first office data batch.
     // Keeping it here avoids an extra sequential database round trip before
     // the remaining dashboard queries can begin.
@@ -256,7 +240,7 @@ export default async function Home() {
         updatedAt: null,
       },
     ),
-  ]));
+  ]);
 
   const widgetKeys = Object.keys(WIDGET_REGISTRY) as WidgetKey[];
   const widgetCapabilities = getDashboardWidgetCapabilities(widgetKeys);
@@ -398,7 +382,7 @@ export default async function Home() {
       miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 },
     })),
   ]);
-  const [dashboardDataResults, filterOptions] = await withDashboardDataTimeout(Promise.all([dashboardDataResultsPromise, filterOptionsPromise]));
+  const [dashboardDataResults, filterOptions] = await Promise.all([dashboardDataResultsPromise, filterOptionsPromise]);
   const [
     weeklyTrendRowsResult,
     monthlyTrendRowsResult,

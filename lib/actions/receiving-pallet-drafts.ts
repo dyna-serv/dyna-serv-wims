@@ -42,7 +42,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "over_quantity" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "over_quantity" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
 
 function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0,32).split("");
@@ -171,14 +171,16 @@ export async function splitReceivingPalletDraft(
  * the transaction; a retry returns the saved result. */
 export async function commitReceivingPalletDraft(
   resolver: RequestAuthorizationResolver,
-  input: { draftId: string; locationLabel: string; idempotencyKey: string; presenceAttested: boolean; expiryAcknowledgement?: ExpiryAcknowledgementInput },
+  input: { draftId: string; scannedPalletId: string; locationLabel: string; idempotencyKey: string; presenceAttested: boolean; expiryAcknowledgement?: ExpiryAcknowledgementInput },
   rlsDeps: RlsTransactionDeps = deps,
 ): Promise<ReceivingPalletCommitResult> {
   const permission = await requirePermission(resolver, "receiving.confirm");
   if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
+  const scannedPalletId = typeof input?.scannedPalletId === "string" ? input.scannedPalletId.trim().slice(0, 100) : "";
   const locationLabel = typeof input?.locationLabel === "string" ? input.locationLabel.trim().slice(0, 100) : "";
   if (!/^[0-9a-f-]{36}$/i.test(input?.draftId ?? "") || !/^[0-9a-f-]{36}$/i.test(input?.idempotencyKey ?? "") || !locationLabel || input.presenceAttested !== true) return { ok: false, code: "invalid_input" };
+  if (!scannedPalletId) return { ok: false, code: "pallet_scan_required" };
   let quarantine = false;
   try {
     const result = await withRlsTransaction(rlsDeps, async (txRaw, session) => {
@@ -191,6 +193,7 @@ export async function commitReceivingPalletDraft(
         FROM public.receiving_pallet_drafts d JOIN public.wrr_documents w ON w.id=d.wrr_id
         WHERE d.id=$1 FOR UPDATE OF d,w`, [input.draftId]))[0];
       if (!draft) return { ok: false as const, code: "not_found" as const };
+      if (scannedPalletId !== String(draft.pallet_id)) return { ok: false as const, code: "pallet_scan_mismatch" as const };
       const previous = (await runRows(tx, "SELECT idempotency_key, result FROM public.receiving_pallet_commits WHERE draft_id=$1", [input.draftId]))[0];
       if (previous) {
         if (previous.idempotency_key !== input.idempotencyKey) return { ok: false as const, code: "idempotency_conflict" as const };
@@ -340,7 +343,7 @@ export async function commitReceivingPalletDraft(
           quarantine = true;
         }
       }
-      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, locationId:location.id, cartons:totalCartons }),session.userId]);
+      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationId:location.id, cartons:totalCartons }),session.userId]);
       const response = { palletId:String(draft.pallet_id), locationLabel:String(location.label), cartons:totalCartons, units, inspection };
       if (expiryLines.length && input.expiryAcknowledgement) {
         const lineIds=[...new Set(expiryLines.map(line=>line.wrrItemId))];

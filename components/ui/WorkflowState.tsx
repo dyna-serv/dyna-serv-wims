@@ -47,8 +47,11 @@ export function WorkflowState({
 }: WorkflowStateProps) {
   if (kind === "loading") {
     return (
-      <div data-testid={testId} role="status" aria-label={title} className={className}>
-        <SkeletonCard surface={surface} />
+      <div data-testid={testId} className={className}>
+        <span role="status" aria-label={title} className="sr-only">{title}</span>
+        <div aria-busy="true" aria-hidden="true">
+          <SkeletonCard surface={surface} />
+        </div>
       </div>
     );
   }

@@ -213,3 +213,25 @@ Testing: Playwright at 375px and 430px for each listed surface; design-system-au
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
+
+### Shared control shape amendment — 2026-12-16
+
+Scope: requirements §6.3, design §6.3, and the steering UI/UX design plan's
+shape guidance. The Product Owner selected the attached rounded-rectangle
+reference and requested one moderate radius across buttons, fields, search and
+filter controls, navigation actions, and text badges. The shared radius is
+12px; cards keep their separate radii, and fixed-size indicators and avatars
+remain circular.
+
+- [x] Review the rounded-rectangle reference and record the 12px control-radius
+  token in the steering plan and this feature's requirements/design.
+- [x] Review Apple HIG Buttons, Text Fields, and Layout; translate relevant
+  guidance to accessible web patterns without claiming Apple conformance.
+- [x] Product Owner approval — User, 2026-12-16 (explicit request in
+  conversation).
+- [x] Second approver — User / System, 2026-12-16, per the standing auto-sign-off
+  convention recorded in this file.
+- [x] Apply the shared radius to interactive controls and text badges; preserve
+  independent card and circular-indicator shapes.
+- [ ] Review representative floor and office screens at mobile and desktop
+  widths.

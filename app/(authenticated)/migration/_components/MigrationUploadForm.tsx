@@ -11,6 +11,7 @@ import { MIGRATION_RESOLUTION_CATEGORIES } from "@/lib/migration/exception-resol
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 import { getContextDefinition } from "@/lib/help/catalog";
+import { decideMigrationExplanation, getMigrationAiExplanations, suggestMigrationExceptionExplanations, type MigrationAiExplanation } from "@/lib/actions/import-ai-suggestions";
 
 type StageResult = MigrationResult;
 type WorkflowStep = { label: string; detail: string };
@@ -43,6 +44,8 @@ export function MigrationUploadForm() {
   const [previousBatchesError, setPreviousBatchesError] = useState<string | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({});
   const [resolutionCategories, setResolutionCategories] = useState<Record<string, string>>({});
+  const [aiExplanations, setAiExplanations] = useState<MigrationAiExplanation[]>([]);
+  const [aiReviewMessage, setAiReviewMessage] = useState("");
   const [isCommitted, setIsCommitted] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -84,6 +87,9 @@ export function MigrationUploadForm() {
       setReviewOnly(true);
       setResult({ ok: true, batchId: summary.batch.id, status: summary.batch.status, blockingIssues, warningIssues, sourceRows: summary.batch.sourceRows });
       setExceptions(summary.exceptions);
+      const aiReview = await getMigrationAiExplanations(batch.id);
+      setAiExplanations(aiReview.ok ? aiReview.suggestions : []);
+      setAiReviewMessage(aiReview.ok ? "" : aiReview.error);
       setResolutionNotes({});
       setResolutionCategories(Object.fromEntries(summary.exceptions.filter((exception) => exception.resolutionCategory).map((exception) => [exception.id, exception.resolutionCategory ?? ""])));
       setCommitMessage(null);
@@ -124,6 +130,8 @@ export function MigrationUploadForm() {
     formData.set("openingDate", "2026-10-09");
     startTransition(async () => {
       setReviewOnly(false);
+      setAiExplanations([]);
+      setAiReviewMessage("");
       setCommitMessage(null);
       try {
         const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -152,6 +160,36 @@ export function MigrationUploadForm() {
         setResult({ ok: false, error: error instanceof Error ? error.message : "The workbook could not be staged." });
       }
     });
+  }
+
+  async function requestAiMigrationReview() {
+    if (!result?.ok) return;
+    setAiReviewMessage("");
+    try {
+      const response = await suggestMigrationExceptionExplanations(result.batchId);
+      if (!response.ok) {
+        setAiReviewMessage(response.error);
+        return;
+      }
+      setAiExplanations((current) => [...current, ...response.suggestions]);
+      setAiReviewMessage(response.suggestions.length ? "AI explanations are ready. Review each explanation; accepting one does not resolve the issue." : "No supported AI explanation was returned. Continue with the review queue.");
+    } catch {
+      setAiReviewMessage("AI review is unavailable. Continue with the migration review queue.");
+    }
+  }
+
+  async function decideAiExplanation(suggestion: MigrationAiExplanation, decision: "accepted" | "rejected") {
+    try {
+      const response = await decideMigrationExplanation({ suggestionId: suggestion.id, decision });
+      if (!response.ok) {
+        setAiReviewMessage(response.error);
+        return;
+      }
+      setAiExplanations((current) => current.map((item) => item.id === suggestion.id ? { ...item, decisionStatus: decision } : item));
+      setAiReviewMessage(decision === "accepted" ? "Explanation marked helpful. This does not resolve the migration issue." : "Explanation rejected. The migration issue remains open for review.");
+    } catch {
+      setAiReviewMessage("The suggestion decision could not be saved. Try again.");
+    }
   }
 
   function commit() {

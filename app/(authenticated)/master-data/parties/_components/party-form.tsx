@@ -10,6 +10,8 @@
 
 import { useActionState, useState, useMemo } from "react";
 import Link from "next/link";
+import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
+import { useFormDraft } from "@/lib/enrollment/use-form-draft";
 import type { PartyFormState } from "../_actions";
 import type { PartyDetail } from "@/lib/db/queries/parties";
 import { computeNextPartyCode } from "@/lib/db/queries/parties";
@@ -49,8 +51,10 @@ interface PartyFormProps {
 
 export function PartyForm({ action, party, initialCode, existingCodes = [], cancelHref }: PartyFormProps) {
   const [state, formAction, isPending] = useActionState(action, {});
+  const draft = useFormDraft();
 
   const isEdit = !!party;
+  const [isActive, setIsActive] = useState(party?.isActive ?? true);
   // Selected business roles state - empty by default for new organizations
   const [selectedRoles, setSelectedRoles] = useState<string[]>(() => {
     if (party && party.roles.length > 0) {
@@ -90,6 +94,11 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
   const [codeValue, setCodeValue] = useState<string>(party?.code ?? initialCode ?? "");
 
   const handleRoleToggle = (roleVal: string, isChecked: boolean) => {
+    if (!isChecked) {
+      setSelectedFlowRelationships((current) => current.filter((relationship) =>
+        roleVal === "customer" ? !["vmi_customer", "trading_customer"].includes(relationship) :
+          roleVal === "supplier" ? relationship !== "trading_supplier" : true));
+    }
     if (roleVal === "customer" && !isChecked) {
       setSelectedRbe([]);
     }
@@ -114,7 +123,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
     ) : null;
 
   const inputClass = (name: string) =>
-    `mt-1 block h-10 w-full rounded-xl border ${
+    `mt-1 block min-h-11 w-full rounded-xl border ${
       state.fieldErrors?.[name]
         ? "border-brand-red"
         : "border-outline-variant/30"
@@ -140,14 +149,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       )}
 
       {/* Global error / conflict message */}
-      {state.error && (
-        <div
-          role="alert"
-          className="mb-6 rounded border border-brand-red/30 bg-brand-red/5 px-4 py-3 font-body text-body-md text-brand-red"
-        >
-          {state.error}
-        </div>
-      )}
+      <EnrollmentFormFeedback error={state.error} fieldErrors={state.fieldErrors} pending={isPending} />
 
       <div className="grid gap-5 md:grid-cols-2">
         {/* Business roles (available in both create and edit mode) */}
@@ -160,7 +162,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
               {PARTY_ROLES.map(({ value, label, description }) => (
                 <label
                   key={value}
-                  className="flex cursor-pointer items-center gap-2 font-body text-sm text-on-surface"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 font-body text-sm text-on-surface"
                 >
                   <input
                     type="checkbox"
@@ -217,7 +219,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
         {/* Customer RBE (Registered Business Enterprise) Classification */}
         {selectedRoles.includes("customer") && (
           <div className="md:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-            <fieldset>
+            <fieldset id="rbe" aria-describedby={state.fieldErrors?.rbe ? "rbe-error" : undefined}>
               <legend className="font-label text-label font-bold text-emerald-900 flex items-center gap-2">
                 <span>Customer PEZA / RBE Classification</span>
                 <span className="text-xs font-normal text-emerald-700">(Select applicable — max 3)</span>
@@ -226,7 +228,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
                 {RBE_OPTIONS.map(({ value, label }) => (
                   <label
                     key={value}
-                    className="flex cursor-pointer items-center gap-2 font-body text-body-sm text-emerald-950 font-medium"
+                    className="flex min-h-11 cursor-pointer items-center gap-2 font-body text-body-sm text-emerald-950 font-medium"
                   >
                     <input
                       type="checkbox"
@@ -250,6 +252,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
                   </label>
                 ))}
               </div>
+              {fieldError("rbe")}
             </fieldset>
           </div>
         )}
@@ -302,7 +305,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             type="text"
             required
             maxLength={255}
-            defaultValue={party?.name ?? ""}
+            {...draft.bind("name", party?.name ?? "")}
             placeholder="e.g. Acme Supplies Ltd."
             className={inputClass("name")}
             {...ariaProps("name")}
@@ -323,7 +326,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="contactPerson"
             type="text"
             maxLength={255}
-            defaultValue={party?.contactPerson ?? ""}
+            {...draft.bind("contactPerson", party?.contactPerson ?? "")}
             className={inputClass("contactPerson")}
             {...ariaProps("contactPerson")}
           />
@@ -343,7 +346,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="email"
             type="email"
             maxLength={255}
-            defaultValue={party?.email ?? ""}
+            {...draft.bind("email", party?.email ?? "")}
             placeholder="contact@example.com"
             className={inputClass("email")}
             {...ariaProps("email")}
@@ -380,9 +383,11 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="taxId"
             type="text"
             maxLength={50}
-            defaultValue={party?.taxId ?? ""}
+            {...draft.bind("taxId", party?.taxId ?? "")}
             className={inputClass("taxId")}
+            {...ariaProps("taxId")}
           />
+          {fieldError("taxId")}
         </div>
 
         {/* Address */}
@@ -397,7 +402,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             id="address1"
             name="address1"
             rows={2}
-            defaultValue={party?.address1 ?? ""}
+            {...draft.bind("address1", party?.address1 ?? "")}
             className={inputClass("address1")}
             {...ariaProps("address1")}
           />
@@ -415,7 +420,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             id="address2"
             name="address2"
             rows={2}
-            defaultValue={party?.address2 ?? ""}
+            {...draft.bind("address2", party?.address2 ?? "")}
             className={inputClass("address2")}
             {...ariaProps("address2")}
           />
@@ -434,7 +439,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="paymentTerms"
             type="text"
             maxLength={100}
-            defaultValue={party?.paymentTerms ?? ""}
+            {...draft.bind("paymentTerms", party?.paymentTerms ?? "")}
             placeholder="e.g. Net 30"
             className={inputClass("paymentTerms")}
             {...ariaProps("paymentTerms")}
@@ -454,7 +459,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             id="notes"
             name="notes"
             rows={3}
-            defaultValue={initialCleanNotes}
+            {...draft.bind("notes", initialCleanNotes)}
             className={inputClass("notes")}
           />
         </div>
@@ -463,21 +468,10 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
         <div className="flex items-center gap-3">
           <input
             id="isActive"
-            name="isActive"
+
             type="checkbox"
-            defaultChecked={party?.isActive ?? true}
-            value="true"
-            onChange={(e) => {
-              // Set hidden field to false when unchecked
-              const hiddenInput = e.currentTarget
-                .closest("form")
-                ?.querySelector<HTMLInputElement>(
-                  'input[name="isActive"][type="hidden"]',
-                );
-              if (hiddenInput) {
-                hiddenInput.value = e.currentTarget.checked ? "true" : "false";
-              }
-            }}
+            checked={isActive}
+            onChange={(event) => setIsActive(event.target.checked)}
             className="h-5 w-5 rounded-md border-slate-300 text-brand-navy focus:ring-2 focus:ring-brand-navy/20"
           />
           <label
@@ -489,7 +483,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
           <input
             type="hidden"
             name="isActive"
-            value={party?.isActive ?? true ? "true" : "false"}
+            value={isActive ? "true" : "false"}
           />
         </div>
       </div>
@@ -498,14 +492,14 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex h-10 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
+          className="flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-10 items-center justify-center rounded-xl bg-primary px-5 font-body text-sm font-semibold text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className="flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 font-body text-sm font-semibold text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
         >
           {isPending
             ? "Saving…"

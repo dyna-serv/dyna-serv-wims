@@ -17,6 +17,7 @@ interface ItemSearchComboboxProps {
   onInputValueChange?: (value: string) => void;
   onRefresh?: () => void;
   disabled?: boolean;
+  label?: string;
 }
 
 export function ItemSearchCombobox({
@@ -31,6 +32,7 @@ export function ItemSearchCombobox({
   onInputValueChange,
   onRefresh,
   disabled = false,
+  label = "Item code search",
 }: ItemSearchComboboxProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState(selectedItemCode || "");
@@ -77,11 +79,12 @@ export function ItemSearchCombobox({
         <div className="relative flex items-center">
           <Search className="absolute left-3 h-4 w-4 shrink-0 text-text-grey" />
           <input
+            id={`line-${index ?? 0}-itemCode`}
             type="text"
             disabled={disabled || !vendorPartyId}
             value={inputValue}
             role="combobox"
-            aria-label="Item code search"
+            aria-label={label}
             aria-expanded={isOpen}
             aria-controls={listId}
             onFocus={() => {
@@ -96,7 +99,7 @@ export function ItemSearchCombobox({
             placeholder={
               !vendorPartyId
                 ? "Select organization first"
-                : "Type item code (e.g. DSGC, ITM, 000)..."
+                : "Type item code or description"
             }
             className={`h-11 w-full rounded border pl-9 pr-8 font-body text-body-md transition-colors ${
               disabled || !vendorPartyId
