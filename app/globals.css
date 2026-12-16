@@ -930,48 +930,6 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
     max-width: 1280px;
   }
 
-  /* Keep office pages visually compact on full-size desktop displays, similar
-   * to a 75% browser zoom, while leaving the fixed shell geometry and all
-   * floor workflows at their approved sizes. The width compensation keeps
-   * the scaled content using the full space available beside the sidebar. */
-  @media (min-width: 1024px) {
-    main[data-surface="office"] > div,
-    main[data-surface="party"] > div {
-      zoom: 0.75;
-      width: 133.333333%;
-      max-width: none;
-    }
-
-    /* A 44px target needs 58.67px in the scaled layout to remain 44px on
-     * screen. Restrict this to actual controls and button-like links; inline
-     * text links and the separately rendered shell navigation stay unchanged. */
-    main[data-surface="office"] > div :is(
-      button,
-      [role="button"],
-      a[role="button"],
-      a.inline-flex,
-      a.flex,
-      input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
-      select,
-      textarea,
-      summary
-    ),
-    main[data-surface="party"] > div :is(
-      button,
-      [role="button"],
-      a[role="button"],
-      a.inline-flex,
-      a.flex,
-      input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
-      select,
-      textarea,
-      summary
-    ) {
-      min-width: 58.667px;
-      min-height: 58.667px;
-    }
-  }
-
   [data-ui="mega-card"] {
     border-radius: 24px;
     background: #ffffff;
