@@ -37,7 +37,7 @@ export function PasswordField({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className={`font-label font-semibold text-text-primary ${size === "large" ? "text-[clamp(18px,1.7vh,24px)]" : "text-sm"}`}>
+      <label htmlFor={id} className={`font-label font-semibold text-text-primary ${size === "large" ? "text-lg sm:text-2xl" : "text-sm"}`}>
         {label}{required ? <span aria-hidden="true"> *</span> : null}
       </label>
       <div className="relative">
@@ -54,7 +54,7 @@ export function PasswordField({
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={[describedBy, error ? `${id}-error` : undefined].filter(Boolean).join(" ") || undefined}
-          className={`${size === "large" ? "h-[clamp(64px,6.4vh,96px)] rounded-xl text-[clamp(18px,1.8vh,24px)]" : "h-12 rounded-lg text-base"} w-full border border-border bg-surface-white px-3.5 pr-14 font-body text-on-surface outline-hidden transition focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60`}
+          className={`${size === "large" ? "h-16 rounded-xl text-lg sm:h-24 sm:text-2xl" : "h-12 rounded-lg text-base"} w-full border border-border bg-surface-white px-3.5 pr-14 font-body text-on-surface outline-hidden transition focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60`}
         />
         <button
           type="button"
