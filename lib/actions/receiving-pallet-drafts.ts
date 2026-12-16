@@ -53,6 +53,7 @@ function stableUuid(seed: string): string {
 }
 
 export type SplitReceivingPalletResult = { ok:true; firstDraftId:string; secondDraftId:string; palletIds:[string,string]; replayed:boolean } | { ok:false; code:"forbidden"|"network_restricted"|"invalid_input"|"not_found"|"invalid_status"|"split_mismatch"|"split_failed" };
+export type ReleaseReceivingPalletDraftResult = { ok: true } | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "release_failed" };
 
 export type FinalizeMixedPalletWrrResult = {ok:true;replayed:boolean;lines:number;expectedCartons:number;receivedCartons:number;missingCartons:number}|{ok:false;code:"forbidden"|"network_restricted"|"invalid_input"|"not_found"|"invalid_status"|"pending_pallets"|"over_quantity"|"legacy_receiving_in_progress"|"finalize_failed"};
 
@@ -170,6 +171,38 @@ export async function splitReceivingPalletDraft(
   }catch(error){
     console.error("Receiving pallet split failed",{message:error instanceof Error?error.message:"unknown"});
     return {ok:false,code:"split_failed"};
+  }
+}
+
+/** Cancel one staged label without posting inventory. Its carton allocation is
+ * immediately available to the next pallet because active-allocation queries
+ * only include staged and committed drafts. Contents remain for audit history. */
+export async function releaseReceivingPalletDraft(
+  resolver: RequestAuthorizationResolver,
+  input: { draftId: string },
+  rlsDeps: RlsTransactionDeps = deps,
+): Promise<ReleaseReceivingPalletDraftResult> {
+  const permission = await requirePermission(resolver, "receiving.scan");
+  if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
+  if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
+  if (!/^[0-9a-f-]{36}$/i.test(input?.draftId ?? "")) return { ok: false, code: "invalid_input" };
+  try {
+    const result = await withRlsTransaction(rlsDeps, async (txRaw) => {
+      const tx = txRaw as Tx;
+      const draft = (await runRows(tx, `SELECT d.id, d.status, w.status AS wrr_status
+        FROM public.receiving_pallet_drafts d
+        JOIN public.wrr_documents w ON w.id = d.wrr_id
+        WHERE d.id = $1 FOR UPDATE OF d, w`, [input.draftId]))[0];
+      if (!draft) return { ok: false as const, code: "not_found" as const };
+      if (draft.wrr_status !== "receiving_in_progress" || draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
+      await runRows(tx, "UPDATE public.receiving_pallet_drafts SET status='cancelled', updated_at=now() WHERE id=$1 AND status='staged'", [input.draftId]);
+      return { ok: true as const };
+    });
+    if (result.kind === "unauthenticated") return { ok: false, code: "forbidden" };
+    return result.value;
+  } catch (error) {
+    console.error("Receiving pallet draft release failed", { draftId: input.draftId, message: error instanceof Error ? error.message : "unknown" });
+    return { ok: false, code: "release_failed" };
   }
 }
 

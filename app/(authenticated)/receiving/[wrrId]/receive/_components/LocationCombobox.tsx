@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export type LocationOption = {
   id: string;
@@ -43,6 +43,8 @@ export function LocationCombobox({
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [scanMessage, setScanMessage] = useState("");
+  const [openAbove, setOpenAbove] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Synchronize query when controlled value or options change
   useEffect(() => {
@@ -62,8 +64,25 @@ export function LocationCombobox({
     if (!normalized || (selected && normalized === selected.label.trim().toLowerCase())) {
       return sortedOptions.slice(0, 12);
     }
-    return sortedOptions.filter((option) => option.label.toLowerCase().includes(normalized));
+    return sortedOptions.filter((option) => [option.id, option.label, option.detail].filter(Boolean).join(" ").toLowerCase().includes(normalized));
   }, [sortedOptions, query, selected]);
+
+  useEffect(() => {
+    if (!open || !containerRef.current) return;
+    const updatePlacement = () => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const estimatedHeight = Math.min(288, Math.max(112, filtered.length * 64));
+      setOpenAbove(rect.bottom + estimatedHeight > window.innerHeight - 12 && rect.top > estimatedHeight + 12);
+    };
+    updatePlacement();
+    window.addEventListener("resize", updatePlacement);
+    window.addEventListener("scroll", updatePlacement, true);
+    return () => {
+      window.removeEventListener("resize", updatePlacement);
+      window.removeEventListener("scroll", updatePlacement, true);
+    };
+  }, [filtered.length, open]);
   const selectedLabelPattern = selected
     ? `^(?:${Array.from(selected.label, (character) =>
         "\\^$.*+?()[]{}|".includes(character) ? `\\${character}` : character,
@@ -94,7 +113,7 @@ export function LocationCombobox({
   }
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <input type="hidden" name={name} value={selectedValue} />
       <input
         id={id}
@@ -178,7 +197,7 @@ export function LocationCombobox({
         className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
       />
       {open && filtered.length > 0 && (
-        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3">
+        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute z-30 max-h-64 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${openAbove ? "bottom-full mb-1" : "mt-1"}`}>
           {filtered.map((option, index) => {
             const occupied = Number(option.capacity?.occupied) || 0;
             const maximum = Number(option.capacity?.maximum) || 0;
@@ -228,7 +247,7 @@ export function LocationCombobox({
         </ul>
       )}
       {open && query.trim() && filtered.length === 0 && (
-        <p role="status" className="absolute z-30 mt-1 w-full rounded-lg border border-outline-variant bg-surface-white px-3 py-3 font-body text-body-md text-on-surface shadow-elevation-3">No matching locations. Check the label or search again.</p>
+        <p role="status" className={`absolute z-30 w-full rounded-lg border border-outline-variant bg-surface-white px-3 py-3 font-body text-body-md text-on-surface shadow-elevation-3 ${openAbove ? "bottom-full mb-1" : "mt-1"}`}>No matching locations. Check the label or search again.</p>
       )}
       {scanMessage && <p role="status" className="mt-2 font-body text-body-md text-on-surface">{scanMessage}</p>}
     </div>
