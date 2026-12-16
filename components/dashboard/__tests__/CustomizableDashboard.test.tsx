@@ -131,7 +131,7 @@ describe("CustomizableDashboard", () => {
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Dashboard changes saved.");
+    expect(await screen.findByText("Dashboard changes saved. The updated layout is now shown.")).toBeInTheDocument();
     expect(screen.queryByText("Edit Mode")).not.toBeInTheDocument();
   });
 
@@ -219,7 +219,7 @@ describe("CustomizableDashboard", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Dashboard changes saved.");
+    expect(await screen.findByText("Dashboard changes saved. The updated layout is now shown.")).toBeInTheDocument();
     expect(vi.mocked(saveDashboardConfiguration)).toHaveBeenCalledWith(
       expect.objectContaining({
         widgets: expect.arrayContaining([

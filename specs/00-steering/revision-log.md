@@ -3344,10 +3344,17 @@ Hosted deployment is outside this work.
   conformance is claimed.
 - Applied the local Impeccable layout and craft-floor guidance and UI/UX Pro
   Max checks for empty-state clarity, responsive behavior, chart accessibility,
-  and consistent spacing. The screenshots' large whitespace came from empty
-  saved/default grid rows and widget frames that did not consistently fill
-  their allocated space; view rendering now compacts only unoccupied rows,
-  without changing saved layout coordinates or user-selected dimensions.
+  and consistent spacing. The screenshots' large whitespace and overlaps came
+  from sparse saved rows, mismatched peer heights, and overflowing widget
+  content. View rendering now packs rows, scales each row to the full 12-column
+  grid, equalizes peer heights, and contains widget overflow; saved geometry
+  and drag/resize behavior remain intact in the editor. Dashboard widget-card
+  text uses the requested compact 12px scale, with 44px control hit areas.
+- Restored native labelled selects in the widget settings panel so chart style,
+  period, and filter edits update the saved dashboard draft. Focused dashboard
+  tests pass (21/21), typecheck and `git diff --check` pass. Playwright could not
+  start because the isolated worktree's `node_modules` junction resolves Next.js
+  to the source workspace's absolute module path; no browser result is claimed.
 
 ## 2026-12-16 — Shared control corner radius
 
