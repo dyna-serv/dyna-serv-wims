@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody } from "@/components/ui/Modal";
 import { useConnectivityStatus } from "@/lib/shell/use-connectivity";
 import { useOfflineStatus } from "@/lib/offline/provider";
-import { assistantPageContextFromPath } from "@/lib/ai/auth/assistant-context";
+import { assistantPageContextFromPath } from "@/lib/ai/auth/assistant-page-context";
 import { usePathname } from "next/navigation";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
