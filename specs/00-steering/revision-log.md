@@ -3278,7 +3278,9 @@ Hosted deployment is outside this work.
 - Product/Operations and Technical/Security approved Specs 15 and 24
   amendments for a role-scoped, read-only OpenRouter assistant and suggestion-
   only AI import review. OpenRouter is server-only, configured for free-only
-  routing, ZDR and data-collection denial, with paid/provider fallback disabled.
+  routing, ZDR and data-collection denial. Provider failover stays within the
+  selected free model and privacy-eligible endpoints; model or paid fallback is
+  disabled.
   Route-specific privacy and data-policy facts remain a production release gate;
   `OPENROUTER_DATA_POLICY_APPROVED` stays false until verified.
 - Reports and dashboard use permission-scoped structured projections with

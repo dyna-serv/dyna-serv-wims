@@ -19,6 +19,7 @@ export type OpenRouterResult = {
 export class OpenRouterUnavailableError extends Error {
   constructor(
     readonly reason: "not_configured" | "budget_exhausted" | "request_rate_limited" | "provider_rate_limited" | "provider_unavailable" | "invalid_response",
+    readonly rateLimitSource?: "free_tier" | "provider_capacity" | "unknown",
   ) {
     super("AI assistance is temporarily unavailable. Continue with the manual review workflow.");
     this.name = "OpenRouterUnavailableError";
@@ -153,7 +154,10 @@ export async function callOpenRouter(input: {
         temperature: 0.2,
         stream: false,
         response_format: { type: "json_object" },
-        provider: { allow_fallbacks: false, data_collection: "deny", zdr: true },
+        // The configured model is always openrouter/free or an explicit :free
+        // ID. Provider failover can only serve that same free model and still
+        // must satisfy both privacy filters; it cannot switch to a paid model.
+        provider: { allow_fallbacks: true, data_collection: "deny", zdr: true },
         metadata: { purpose: input.purpose },
       }),
     });
@@ -168,7 +172,20 @@ export async function callOpenRouter(input: {
   if (!response.ok) {
     // Do not log provider response bodies: they may echo prompt or source data.
     console.error("[ai] OpenRouter request failed", { status: response.status, purpose: input.purpose });
-    if (response.status === 429) throw new OpenRouterUnavailableError("provider_rate_limited");
+    if (response.status === 429) {
+      let rateLimitSource: "free_tier" | "provider_capacity" | "unknown" = "unknown";
+      try {
+        const errorPayload = await response.clone().json() as {
+          error?: { metadata?: { limit_source?: unknown } };
+        };
+        const limitSource = errorPayload.error?.metadata?.limit_source;
+        if (limitSource === "openrouter_free_tier_per_minute") rateLimitSource = "free_tier";
+        if (limitSource === "upstream_provider_shared_pool") rateLimitSource = "provider_capacity";
+      } catch {
+        // Keep a safe generic rate-limit state when the provider body is invalid.
+      }
+      throw new OpenRouterUnavailableError("provider_rate_limited", rateLimitSource);
+    }
     throw new OpenRouterUnavailableError("provider_unavailable");
   }
   if (!payload || typeof payload !== "object") throw new OpenRouterUnavailableError("invalid_response");

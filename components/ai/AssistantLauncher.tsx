@@ -41,6 +41,12 @@ function describePosition(position: LauncherPosition): string {
 const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
 
 function chatErrorMessage(status: number, code: string | undefined): string {
+  if (code === "openrouter_free_quota") {
+    return "The OpenRouter free request limit has been reached. Wait for it to reset, then try again. An administrator can review the account’s OpenRouter usage.";
+  }
+  if (code === "free_provider_capacity") {
+    return "The free model provider is temporarily at capacity. Wait a few minutes, then try again.";
+  }
   if (code === "provider_rate_limited") {
     return "OpenRouter or its free model provider is rate limiting requests. Wait a few minutes, then try again. If this continues, ask an administrator to review OpenRouter’s usage limits.";
   }

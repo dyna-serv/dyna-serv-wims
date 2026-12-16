@@ -135,15 +135,19 @@ export async function POST(request: NextRequest) {
       const requestRateLimited = error.reason === "request_rate_limited";
       const providerRateLimited = error.reason === "provider_rate_limited";
       const notConfigured = error.reason === "not_configured";
+      const freeTierLimit = providerRateLimited && error.rateLimitSource === "free_tier";
+      const providerCapacityLimit = providerRateLimited && error.rateLimitSource === "provider_capacity";
       const rateLimited = quotaExhausted || requestRateLimited || providerRateLimited;
       const outcome = providerRateLimited ? "provider_rate_limited"
         : requestRateLimited ? "request_rate_limited"
           : quotaExhausted ? "rate_limited"
             : notConfigured ? "not_configured" : "provider_unavailable";
-      const code = providerRateLimited ? "provider_rate_limited"
-        : requestRateLimited ? "assistant_rate_limited"
-          : quotaExhausted ? "assistant_quota_exhausted"
-            : notConfigured ? "assistant_not_configured" : "assistant_unavailable";
+      const code = freeTierLimit ? "openrouter_free_quota"
+        : providerCapacityLimit ? "free_provider_capacity"
+          : providerRateLimited ? "provider_rate_limited"
+            : requestRateLimited ? "assistant_rate_limited"
+              : quotaExhausted ? "assistant_quota_exhausted"
+                : notConfigured ? "assistant_not_configured" : "assistant_unavailable";
       console.info("[ai/chat] request completed", {
         correlationId,
         outcome,
