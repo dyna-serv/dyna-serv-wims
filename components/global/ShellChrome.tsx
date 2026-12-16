@@ -329,8 +329,6 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <header
-        data-ui="shell-header"
-        data-surface={tier}
         className="print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 lg:h-[76px] lg:px-0 lg:gap-0"
       >
         {tier !== "floor" && (
@@ -753,8 +751,6 @@ export function ShellChrome({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         data-surface={tier}
-        data-ui="shell-main"
-        data-desktop-sidebar-state={isDesktopOpen ? "open" : "collapsed"}
         className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
           isDesktopOpen ? "lg:pl-[272px]" : "lg:pl-[72px]"
         } ${showFloorTabBar ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : "lg:pb-6"} ${

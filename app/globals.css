@@ -930,6 +930,48 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
     max-width: 1280px;
   }
 
+  /* Keep office pages visually compact on full-size desktop displays, similar
+   * to a 75% browser zoom, while leaving the fixed shell geometry and all
+   * floor workflows at their approved sizes. The width compensation keeps
+   * the scaled content using the full space available beside the sidebar. */
+  @media (min-width: 1024px) {
+    main[data-surface="office"] > div,
+    main[data-surface="party"] > div {
+      zoom: 0.75;
+      width: 133.333333%;
+      max-width: none;
+    }
+
+    /* A 44px target needs 58.67px in the scaled layout to remain 44px on
+     * screen. Restrict this to actual controls and button-like links; inline
+     * text links and the separately rendered shell navigation stay unchanged. */
+    main[data-surface="office"] > div :is(
+      button,
+      [role="button"],
+      a[role="button"],
+      a.inline-flex,
+      a.flex,
+      input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
+      select,
+      textarea,
+      summary
+    ),
+    main[data-surface="party"] > div :is(
+      button,
+      [role="button"],
+      a[role="button"],
+      a.inline-flex,
+      a.flex,
+      input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
+      select,
+      textarea,
+      summary
+    ) {
+      min-width: 58.667px;
+      min-height: 58.667px;
+    }
+  }
+
   [data-ui="mega-card"] {
     border-radius: 24px;
     background: #ffffff;
@@ -1917,89 +1959,3 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
 .bg-emerald-500.text-white:hover { background-color: #065f46 !important; }
 .bg-rose-500.text-white { background-color: #be123c !important; }
 .bg-rose-500.text-white:hover { background-color: #9f1239 !important; }
-
-/* Desktop office pages use the 75% compact view across content and shell.
- * Keep fixed chrome aligned to the scaled content while its surfaces still
- * span the viewport. Unlayered rules intentionally override layout utilities. */
-@media (min-width: 1024px) {
-  header[data-ui="shell-header"][data-surface="office"],
-  header[data-ui="shell-header"][data-surface="party"] {
-    zoom: 0.75;
-    width: 133.333333%;
-    right: auto;
-  }
-
-  nav[data-testid="desktop-sidebar"][data-surface="office"],
-  nav[data-testid="desktop-sidebar"][data-surface="party"] {
-    zoom: 0.75;
-    top: 76px;
-    bottom: auto;
-    height: calc(133.333333vh - 76px);
-  }
-
-  nav[data-testid="desktop-sidebar"][data-surface="office"][data-desktop-open="true"],
-  nav[data-testid="desktop-sidebar"][data-surface="party"][data-desktop-open="true"] {
-    width: 272px;
-  }
-
-  nav[data-testid="desktop-sidebar"][data-surface="office"][data-desktop-open="false"],
-  nav[data-testid="desktop-sidebar"][data-surface="party"][data-desktop-open="false"] {
-    width: 72px;
-  }
-
-  main[data-ui="shell-main"][data-surface="office"],
-  main[data-ui="shell-main"][data-surface="party"] {
-    padding-top: 57px;
-  }
-
-  main[data-ui="shell-main"][data-surface="office"][data-desktop-sidebar-state="open"],
-  main[data-ui="shell-main"][data-surface="party"][data-desktop-sidebar-state="open"] {
-    padding-left: 204px;
-  }
-
-  main[data-ui="shell-main"][data-surface="office"][data-desktop-sidebar-state="collapsed"],
-  main[data-ui="shell-main"][data-surface="party"][data-desktop-sidebar-state="collapsed"] {
-    padding-left: 54px;
-  }
-
-  main[data-ui="shell-main"][data-surface="office"] > div,
-  main[data-ui="shell-main"][data-surface="party"] > div {
-    zoom: 0.75;
-    width: 133.333333%;
-    max-width: none;
-  }
-
-  header[data-ui="shell-header"][data-surface="office"] :is(button, [role="button"], a[role="button"], a.inline-flex, a.flex),
-  header[data-ui="shell-header"][data-surface="party"] :is(button, [role="button"], a[role="button"], a.inline-flex, a.flex),
-  nav[data-testid="desktop-sidebar"][data-surface="office"] a[data-testid^="nav-entry-"],
-  nav[data-testid="desktop-sidebar"][data-surface="party"] a[data-testid^="nav-entry-"] {
-    min-width: 58.667px;
-    min-height: 58.667px;
-  }
-
-  main[data-ui="shell-main"][data-surface="office"] > div :is(
-    button,
-    [role="button"],
-    a[role="button"],
-    a.inline-flex,
-    a.flex,
-    input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
-    select,
-    textarea,
-    summary
-  ),
-  main[data-ui="shell-main"][data-surface="party"] > div :is(
-    button,
-    [role="button"],
-    a[role="button"],
-    a.inline-flex,
-    a.flex,
-    input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
-    select,
-    textarea,
-    summary
-  ) {
-    min-width: 58.667px;
-    min-height: 58.667px;
-  }
-}
