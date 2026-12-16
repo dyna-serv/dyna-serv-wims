@@ -18,7 +18,7 @@ export type OpenRouterResult = {
 
 export class OpenRouterUnavailableError extends Error {
   constructor(
-    readonly reason: "not_configured" | "budget_exhausted" | "provider_unavailable" | "invalid_response",
+    readonly reason: "not_configured" | "budget_exhausted" | "request_rate_limited" | "provider_rate_limited" | "provider_unavailable" | "invalid_response",
   ) {
     super("AI assistance is temporarily unavailable. Continue with the manual review workflow.");
     this.name = "OpenRouterUnavailableError";
@@ -27,7 +27,7 @@ export class OpenRouterUnavailableError extends Error {
 
 type LimitResult = { success: boolean };
 type LimiterLike = { limit: (key: string) => Promise<LimitResult> };
-let limiters: { perUserHour: LimiterLike; perUserDay: LimiterLike; globalDay: LimiterLike } | null | undefined;
+let limiters: { perUserHour: LimiterLike; perUserDay: LimiterLike; globalMinute: LimiterLike; globalDay: LimiterLike } | null | undefined;
 
 function localWindowLimiter(limit: number, windowMs: number): LimiterLike {
   const buckets = new Map<string, { count: number; expiresAt: number }>();
@@ -60,6 +60,7 @@ function getLimiters() {
     limiters = process.env.NODE_ENV === "development" ? {
       perUserHour: localWindowLimiter(20, 60 * 60 * 1000),
       perUserDay: localWindowLimiter(100, 24 * 60 * 60 * 1000),
+      globalMinute: localWindowLimiter(15, 60 * 1000),
       globalDay: localWindowLimiter(40, 24 * 60 * 60 * 1000),
     } : null;
     return limiters;
@@ -68,7 +69,8 @@ function getLimiters() {
   limiters = {
     perUserHour: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "1 h"), analytics: false, prefix: "wims:ai:user-hour" }),
     perUserDay: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(100, "1 d"), analytics: false, prefix: "wims:ai:user-day" }),
-    // Stay below OpenRouter's current free-variant shared 50-request daily cap.
+    // Stay below OpenRouter's free-tier 20 requests/minute and 50 requests/day caps.
+    globalMinute: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(15, "1 m"), analytics: false, prefix: "wims:ai:global-minute" }),
     globalDay: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(40, "1 d"), analytics: false, prefix: "wims:ai:global-day" }),
   };
   return limiters;
@@ -78,11 +80,13 @@ async function enforceBudget(userId: string): Promise<void> {
   const active = getLimiters();
   if (!active) throw new OpenRouterUnavailableError("not_configured");
   try {
-    const [hour, day, global] = await Promise.all([
+    const [hour, day, minute, global] = await Promise.all([
       active.perUserHour.limit(userId),
       active.perUserDay.limit(userId),
+      active.globalMinute.limit("all-users"),
       active.globalDay.limit("all-users"),
     ]);
+    if (!minute.success) throw new OpenRouterUnavailableError("request_rate_limited");
     if (!hour.success || !day.success || !global.success) {
       throw new OpenRouterUnavailableError("budget_exhausted");
     }
@@ -164,6 +168,7 @@ export async function callOpenRouter(input: {
   if (!response.ok) {
     // Do not log provider response bodies: they may echo prompt or source data.
     console.error("[ai] OpenRouter request failed", { status: response.status, purpose: input.purpose });
+    if (response.status === 429) throw new OpenRouterUnavailableError("provider_rate_limited");
     throw new OpenRouterUnavailableError("provider_unavailable");
   }
   if (!payload || typeof payload !== "object") throw new OpenRouterUnavailableError("invalid_response");

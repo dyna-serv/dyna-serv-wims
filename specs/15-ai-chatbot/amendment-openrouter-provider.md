@@ -16,9 +16,10 @@ particular model response format.
 - Pin an allowlist of suitable free model IDs or use the OpenRouter free router
   only after confirming its data-policy filtering and fallback behavior. Never
   silently route to a paid model.
-- Enforce per-user limits from Spec 15 and an additional shared global budget
-  below the current provider daily cap. Failed attempts count against the
-  provider allowance; report limit exhaustion as a retryable/unavailable state.
+- Enforce per-user limits from Spec 15 and shared global ceilings of 15 requests
+  per minute and 40 per day, below the provider's free-tier limits. Failed
+  provider attempts may count against the provider allowance; report rate
+  limits as a retryable state and do not retry automatically.
 - Set bounded timeouts, input/output token limits, concurrency limits, and
   response-schema validation. Do not blindly retry ambiguous provider requests.
 - Before production, verify the selected route's retention/training policy,

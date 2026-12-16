@@ -131,11 +131,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ answer: answer.data.answer, sources: selectedSources, status: answer.data.status });
   } catch (error) {
     if (error instanceof OpenRouterUnavailableError) {
-      const limited = error.reason === "budget_exhausted";
-      console.info("[ai/chat] request completed", { correlationId, outcome: limited ? "rate_limited" : "provider_unavailable", latencyMs: Date.now() - startedAt });
+      const quotaExhausted = error.reason === "budget_exhausted";
+      const requestRateLimited = error.reason === "request_rate_limited";
+      const providerRateLimited = error.reason === "provider_rate_limited";
+      const notConfigured = error.reason === "not_configured";
+      const rateLimited = quotaExhausted || requestRateLimited || providerRateLimited;
+      const outcome = providerRateLimited ? "provider_rate_limited"
+        : requestRateLimited ? "request_rate_limited"
+          : quotaExhausted ? "rate_limited"
+            : notConfigured ? "not_configured" : "provider_unavailable";
+      const code = providerRateLimited ? "provider_rate_limited"
+        : requestRateLimited ? "assistant_rate_limited"
+          : quotaExhausted ? "assistant_quota_exhausted"
+            : notConfigured ? "assistant_not_configured" : "assistant_unavailable";
+      console.info("[ai/chat] request completed", {
+        correlationId,
+        outcome,
+        latencyMs: Date.now() - startedAt,
+      });
       return NextResponse.json(
-        { error: limited ? "The assistant has reached its request limit. Try again later." : "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.", correlationId },
-        { status: limited ? 429 : 503 },
+        {
+          code,
+          correlationId,
+        },
+        { status: rateLimited ? 429 : 503 },
       );
     }
     console.error("[ai/chat] request failed", { correlationId, latencyMs: Date.now() - startedAt });

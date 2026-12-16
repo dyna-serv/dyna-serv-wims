@@ -40,6 +40,22 @@ function describePosition(position: LauncherPosition): string {
 
 const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
 
+function chatErrorMessage(status: number, code: string | undefined): string {
+  if (code === "provider_rate_limited") {
+    return "OpenRouter or its free model provider is rate limiting requests. Wait a few minutes, then try again. If this continues, ask an administrator to review OpenRouter’s usage limits.";
+  }
+  if (code === "assistant_rate_limited") {
+    return "The assistant is receiving requests too quickly. Wait about a minute, then try again.";
+  }
+  if (code === "assistant_quota_exhausted" || status === 429) {
+    return "The assistant has reached its request limit. Try again later.";
+  }
+  if (code === "assistant_not_configured") {
+    return "The assistant is not configured for this environment. Contact your administrator.";
+  }
+  return ERROR_COPY;
+}
+
 export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }) {
   const pathname = usePathname() ?? "/";
   const pageContext = assistantPageContextFromPath(pathname);
@@ -136,9 +152,9 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: trimmed, pageContext }),
       });
-      const result = await response.json() as { answer?: string; sources?: AnswerSource[]; error?: string };
+      const result = await response.json() as { answer?: string; sources?: AnswerSource[]; code?: string };
       if (!response.ok || typeof result.answer !== "string") {
-        setError(response.status === 429 ? "The assistant has reached its request limit. Try again later." : ERROR_COPY);
+        setError(chatErrorMessage(response.status, result.code));
         return;
       }
       setTurns((current) => [...current, { role: "assistant", content: result.answer!, sources: result.sources ?? [] }]);
