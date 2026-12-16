@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Download, Share2, CheckCircle2, Info, Paperclip } from "@/components/ui/icons";
 import type { AcknowledgementReceiptArchiveRow } from "@/lib/db/queries/documents";

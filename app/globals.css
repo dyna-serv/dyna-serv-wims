@@ -486,7 +486,7 @@
 /* Interactive buttons use the approved capsule shape at every size. */
 :is(button, [role="button"], a[role="button"]) {
   border-radius: 9999px !important;
-}}
+}
 [data-surface="floor"] .text-label-xs,
 [data-page-surface="floor"] .text-label-xs {
   font-size: 16px !important;

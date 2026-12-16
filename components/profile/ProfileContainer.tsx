@@ -97,7 +97,7 @@ export function ProfileContainer({
         surface="floor"
         collapsible
         title="Interface & Display Preferences"
-        description="Customize appearance, navigation, regional display, tables, notifications, and scanner preferences for your account."
+        description="Customize dark mode and table density for your account."
         icon={<Sliders className="h-5 w-5" aria-hidden="true" />}
         id="profile-section-preferences"
         testId="profile-section-preferences"

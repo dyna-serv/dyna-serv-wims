@@ -70,7 +70,11 @@ export function LocationCountSelector({
     [matchingLocations],
   );
   const selected = locations.find((location) => location.id === selectedId) ?? null;
-  const suggestions = matchingLocations.slice(0, 8);
+  const suggestions = filteredLocations.slice(0, 8).map((location) => ({
+    id: location.id,
+    label: location.label ?? location.id,
+    description: `Zone ${location.zone} · ${location.stockLineCount} item/lot lines · ${location.systemQty.toLocaleString()} units`,
+  }));
 
   useEffect(() => {
     if (selectedId && !filteredLocations.some((location) => location.id === selectedId)) {

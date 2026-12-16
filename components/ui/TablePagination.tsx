@@ -121,7 +121,7 @@ export function TablePagination({
                   {opt} rows
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
         )}
       </div>

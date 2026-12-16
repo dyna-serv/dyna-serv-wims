@@ -3,7 +3,7 @@
 // Real-time operations telemetry, inventory valuation, flow movement, and heatmap analytics
 // backing the Operations Dashboard (/dashboard).
 
-import { and, gte, inArray, lt, or, sql, eq } from "drizzle-orm";
+import { and, gte, inArray, lt, or, sql, eq, ilike } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";

@@ -11,6 +11,8 @@ import {
   Printer,
   Package,
   CheckCircle2,
+  Search,
+  X,
 } from "@/components/ui/icons";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { FilterSelect } from "@/components/ui/FilterSelect";

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Download,

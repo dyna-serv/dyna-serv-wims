@@ -35,8 +35,6 @@ import { ColumnFilter } from "./ColumnFilter";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
-import { useOptionalUserPreferences } from "@/lib/user-settings/preferences";
-import { PERSONAL_PAGE_SIZES, resolvePersonalTable, type PersonalTableKey } from "@/lib/user-settings/table-preferences";
 
 // ── Built-in Standard TanStack Filter Functions ───────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,6 +110,9 @@ export interface DataTableProps<TData> {
   enableGlobalSearch?: boolean;
   searchLabel?: string;
   searchPlaceholder?: string;
+  /** Controlled search state for server-backed tables. */
+  searchValue?: string;
+  onSearchValueChange?: (value: string) => void;
   enablePagination?: boolean;
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
@@ -149,6 +150,8 @@ export function DataTable<TData>({
   enableGlobalSearch = true,
   searchLabel = "Search records",
   searchPlaceholder = "Quick search records…",
+  searchValue,
+  onSearchValueChange,
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
@@ -170,6 +173,7 @@ export function DataTable<TData>({
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState<string>("");
+  const visibleGlobalFilter = searchValue ?? globalFilter;
   const [grouping, setGrouping] = useState<GroupingState>(initialGrouping);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -214,14 +218,14 @@ export function DataTable<TData>({
     state: {
       sorting,
       columnFilters,
-      globalFilter,
+      globalFilter: onSearchValueChange ? undefined : globalFilter,
       grouping,
       expanded,
       pagination: enablePagination ? pagination : undefined,
     },
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
-    onGlobalFilterChange: setGlobalFilter,
+    onGlobalFilterChange: onSearchValueChange ? undefined : setGlobalFilter,
     onGroupingChange: setGrouping,
     onExpandedChange: setExpanded,
     onPaginationChange: enablePagination ? setPagination : undefined,
@@ -288,7 +292,8 @@ export function DataTable<TData>({
 
   const clearAllFilters = () => {
     setColumnFilters([]);
-    setGlobalFilter("");
+    if (onSearchValueChange) onSearchValueChange("");
+    else setGlobalFilter("");
   };
 
   const filterableHeaders = table
@@ -379,7 +384,7 @@ export function DataTable<TData>({
                 onClick={clearAllFilters}
                 className="inline-flex h-11 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
               >
-                <RotateCcw size={11} /> Reset ({columnFilters.length + (globalFilter ? 1 : 0)})
+                <RotateCcw size={11} /> Reset ({columnFilters.length + (!onSearchValueChange && visibleGlobalFilter ? 1 : 0)})
               </button>
             )}
           </div>

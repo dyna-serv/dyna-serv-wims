@@ -178,7 +178,6 @@ export function LocationsEnrollmentTable({
 
   return (
     <DataTable
-      personalTableKey="locations"
       columns={columns}
       data={data}
       enableGlobalSearch={false}

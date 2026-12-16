@@ -12,6 +12,7 @@ import {
 } from "html5-qrcode";
 import { RefreshCw, AlertCircle, Camera, Check } from "@/components/ui/icons";
 import { useScannerSettings } from "./ScannerSettingsProvider";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 // R11 scoped exception: WAN:<uuid> is the only valid Code 128 payload.
 const WAN_UUID_PATTERN =

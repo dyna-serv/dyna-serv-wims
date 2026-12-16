@@ -159,6 +159,21 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
     }
     return true;
   });
+  const movementSuggestions = [...new Set(movements.flatMap((txn) => [
+    txn.transactionNumber,
+    txn.lotNumber,
+    txn.wrrNumber,
+    txn.pickListNumber,
+    txn.commercialInvoiceNo,
+    txn.arReferenceNo,
+    txn.fromLocationLabel,
+    txn.toLocationLabel,
+    txn.performedByUserName,
+  ]).filter((value): value is string => Boolean(value?.trim())))].slice(0, 40).map((value) => ({
+    id: value,
+    label: value,
+    description: "Movement record",
+  }));
 
   // Calculate filtered totals
   let filteredInPieces = 0;

@@ -138,7 +138,6 @@ export function ItemsEnrollmentTable({
 
   return (
     <DataTable
-      personalTableKey="items"
       columns={columns}
       data={data}
       enableGlobalSearch={false}
