@@ -22,7 +22,7 @@ export interface SearchableSelectOption {
   group?: string;
 }
 
-export interface SearchableSelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size" | "onChange" | "value" | "defaultValue" | "multiple"> {
+export interface SearchableSelectProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "onChange" | "value" | "defaultValue"> {
   label?: string;
   helperText?: string;
   error?: string;
@@ -218,7 +218,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
               }}
               onBlur={(event) => {
                 setQueryState({ forValue: selectedValue, text: null });
-                onBlur?.(event as unknown as React.FocusEvent<HTMLSelectElement>);
+                onBlur?.(event);
               }}
               className={fieldClass}
             />
