@@ -57,7 +57,6 @@ export function DashboardHeader({
 
   return (
     <header className="min-w-0 rounded-xl border border-border bg-surface p-3">
-      <h1 className="mb-3 font-heading text-page-title font-bold text-heading">Operations dashboard</h1>
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         {/* Global Toolbar Controls */}
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2">

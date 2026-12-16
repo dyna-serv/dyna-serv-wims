@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
+import type { ReactNode, SelectHTMLAttributes } from "react";
 import { CustomizableDashboard } from "../CustomizableDashboard";
 import { DEFAULT_DASHBOARD_CONFIGURATION } from "@/lib/dashboard/config";
 import { upgradeDashboardWorkspace } from "@/lib/dashboard/workspace";
@@ -12,6 +12,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/actions/dashboard", () => ({
   saveDashboardConfiguration: vi.fn(), resetDashboardConfiguration: vi.fn(),
   saveDashboardWorkspace: vi.fn(async () => ({ ok: false, error: "unavailable" })),
+}));
+// Native select behavior keeps this dashboard workflow test focused on saved
+// view application and persistence; SearchableSelect interaction is tested separately.
+vi.mock("@/components/ui/SearchableSelect", () => ({
+  SearchableSelect: ({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...props}>{children}</select>,
 }));
 vi.mock("../DashboardGridEditor", () => ({ DashboardGridEditor: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 
