@@ -476,16 +476,13 @@
 [data-surface="floor"] .rounded-3xl {
   border-radius: 16px !important;
 }
-/* Keep form controls on the shared rounded-rectangle token. */
-:is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea, [data-ui-tone]) {
+/* Share one restrained rounded-rectangle shape across every interactive
+ * control and text badge. Keep cards, dots, and avatars on their own shapes. */
+:is(button, [role="button"], [role="tab"], [role="combobox"], [role="searchbox"], [role="switch"], [role="option"], a[role="button"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea, [data-ui-tone]) {
   border-radius: var(--radius-control) !important;
 }
 :is(span, a)[class*="rounded-full"][class*="px-"] {
-  border-radius: 9999px !important;
-}
-/* Interactive buttons use the approved capsule shape at every size. */
-:is(button, [role="button"], a[role="button"]) {
-  border-radius: 9999px !important;
+  border-radius: var(--radius-control) !important;
 }
 [data-surface="floor"] .text-label-xs,
 [data-page-surface="floor"] .text-label-xs {
