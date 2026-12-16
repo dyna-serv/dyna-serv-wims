@@ -105,9 +105,9 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
         </g>
         <g transform="translate(74 36)">
           {blocks.map((block, index) => {
-            const column = index % 6;
-            const row = Math.floor(index / 6);
-            const x = column * 50 + (row % 2) * 8;
+            const column = index % 5;
+            const row = Math.floor(index / 5);
+            const x = column * 58 + (row % 2) * 8;
             const y = 100 - row * 31;
             const dimmed = selectedItem !== null && selectedItem !== block.itemCode;
             return <g key={`${block.itemCode}-${index}`} opacity={dimmed ? 0.18 : 1} className="transition-opacity motion-reduce:transition-none">

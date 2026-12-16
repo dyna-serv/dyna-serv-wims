@@ -44,10 +44,10 @@ export function PalletQrScanInput({ palletId, initialValue = "" }: { palletId: s
       />
       <p id="pallet-qr-status" role="status" aria-live="polite" className={`text-base font-semibold ${verified ? "text-emerald-800" : scanAttempted ? "text-rose-800" : "text-slate-700"}`}>
         {verified
-          ? "Pallet QR verified. Scan or choose its destination next."
+          ? "Pallet QR verified. Review placement and confirm next."
           : scanAttempted
             ? "This QR does not match the pallet shown above. Scan the correct pallet label."
-            : "The destination cannot be confirmed until this pallet QR is verified."}
+            : "The saved location cannot be confirmed until this pallet QR is verified."}
       </p>
       <ReceivingCameraScanner onScanSubmitted={acceptScan} />
     </section>

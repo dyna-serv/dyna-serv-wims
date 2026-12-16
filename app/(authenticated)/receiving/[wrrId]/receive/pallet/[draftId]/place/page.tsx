@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -18,7 +19,6 @@ import { PalletQrScanInput } from "./PalletQrScanInput";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper, type ReceivingStepId } from "@/components/receiving/ReceivingStepper";
-import { PalletVisualization } from "@/components/receiving/PalletVisualization";
 
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
@@ -50,10 +50,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   if (!contents.length) notFound();
   const palletVerified = query.scannedPalletId === draft.palletId;
   const destinationSelected = Boolean(query.location?.trim());
-  const currentStep: ReceivingStepId = !palletVerified ? "qr" : !destinationSelected ? "location" : "confirmation";
+  const currentStep: ReceivingStepId = !destinationSelected ? "location" : !palletVerified ? "qr" : "confirmation";
   const completedSteps: ReceivingStepId[] = ["grouping"];
-  if (palletVerified) completedSteps.push("qr");
   if (destinationSelected) completedSteps.push("location");
+  if (palletVerified) completedSteps.push("qr");
   const requiredPalletCbm = contents.reduce((total, row) => total + row.cartonCount * Number(row.unitCbm || 0), 0);
   let locationOptions: LocationOption[] = [];
   let locationOptionsUnavailable = false;
@@ -120,11 +120,24 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   async function place(formData: FormData) {
     "use server";
     const actionResolver = await createPageResolver();
+    const flowAction = String(formData.get("flowAction") ?? "place");
+    const selectedLocation = String(formData.get("locationLabel") ?? "").trim();
+    const scannedPallet = String(formData.get("scannedPalletId") ?? "").trim();
+    const requestKey = String(formData.get("idempotencyKey") ?? "");
+    if (flowAction === "save_location") {
+      const eligible = locationOptions.some((option) => option.label.toLowerCase() === selectedLocation.toLowerCase());
+      if (!eligible) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=location_unavailable&requestId=${encodeURIComponent(requestKey)}`);
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}`);
+    }
+    if (flowAction === "verify_qr") {
+      if (scannedPallet !== draft.palletId) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}&scannedPalletId=${encodeURIComponent(scannedPallet)}`);
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}&scannedPalletId=${encodeURIComponent(scannedPallet)}`);
+    }
     const input = {
       draftId,
-      scannedPalletId: String(formData.get("scannedPalletId") ?? ""),
-      locationLabel: String(formData.get("locationLabel") ?? ""),
-      idempotencyKey: String(formData.get("idempotencyKey") ?? ""),
+      scannedPalletId: scannedPallet,
+      locationLabel: selectedLocation,
+      idempotencyKey: requestKey,
       presenceAttested: formData.get("presenceAttested") === "on",
       expiryAcknowledgement: formData.get("expiryAcknowledged") === "on" ? {
         acknowledged: true,
@@ -137,37 +150,57 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&location=${encodeURIComponent(input.locationLabel)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
   }
 
-  return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-8 text-slate-950">
+  const stepLabel = !destinationSelected ? "Location assignment · Step 2 of 4" : !palletVerified ? "Pallet QR · Step 3 of 4" : "Storage confirmation · Step 4 of 4";
+
+  return <main className="mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 pt-4 pb-6 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <ReceivingStepper current={currentStep} completed={completedSteps} />
-    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Storage confirmation · Step 4 of 4</p>
-    <h1 className="mt-1 text-2xl font-bold">Scan pallet, then destination</h1>
-    <p className="mt-2 text-base text-slate-700">First scan the QR on this pallet label. Then scan or choose one available Storage or Inspection location. Inventory and carton identities are posted together after you confirm.</p>
-    <section className="mt-5 rounded-xl border border-slate-300 bg-white p-4">
+    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
+    <h1 className="mt-1 text-2xl font-bold">{!destinationSelected ? "Choose the pallet location" : !palletVerified ? "Verify the pallet QR" : "Confirm pallet placement"}</h1>
+    <p className="mt-2 text-sm text-slate-700">{!destinationSelected ? "Choose the Storage or Inspection location for this pallet. The location is checked again before inventory is posted." : !palletVerified ? "The location is saved. Scan the QR printed for this pallet to continue." : "Review the location and confirm that this labeled pallet and its cartons are physically present."}</p>
+    <section className="mt-4 rounded-xl border border-slate-300 bg-white p-3">
       <p className="font-mono text-lg font-bold">{draft.palletId}</p>
-      <ul className="mt-3 divide-y divide-slate-200">{contents.map((row,index)=><li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="py-3 text-base"><span className="font-semibold">{row.itemName}</span><span className="block text-slate-700">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</span></li>)}</ul>
+      <ul className="mt-2 divide-y divide-slate-200">{contents.map((row,index)=><li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="py-2 text-sm"><span className="font-semibold">{row.itemName}</span><span className="block text-slate-700">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</span></li>)}</ul>
     </section>
-    <div className="mt-5"><PalletVisualization rows={contents.map((row) => ({ itemCode: row.itemCode, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, spq: row.spq, unitCbm: row.unitCbm }))} label="Confirm this pallet" compact /></div>
     {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
-    <form action={place} className="mt-5 space-y-4">
-      <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} />
-      <section aria-label="Placement details" className="space-y-4 rounded-xl border border-slate-300 bg-white p-4">
-      <label htmlFor="location-label" className="block text-base font-semibold">Storage or Inspection location</label>
-      {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />}
-      <p id="location-help" className="text-sm text-slate-700">After the pallet QR is verified, search and choose a suggestion or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>
-      <label className="flex min-h-12 items-start gap-3 text-base"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the scanned location.</span></label>
-      <details className="rounded-lg border border-slate-300 bg-white p-3">
-        <summary className="min-h-10 cursor-pointer text-base font-semibold">Expiry acknowledgement (if requested)</summary>
-        {query.error === "expiry_acknowledgement_required" && <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-base text-amber-950">{messages.expiry_acknowledgement_required}</p>}
-        <label className="mt-3 flex gap-3 text-base"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" />I reviewed the expiry warning for this placement.</label>
-        <label htmlFor="expiry-reason" className="mt-3 block text-sm font-semibold">Reason</label>
-        <textarea id="expiry-reason" name="expiryReason" maxLength={1000} className="mt-1 min-h-20 w-full rounded-lg border border-slate-400 p-3 text-base" />
-        <p className="mt-2 text-sm text-slate-700">Only submit this acknowledgement if the system requests it for the scanned destination.</p>
-      </details>
-      <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
-      <input type="hidden" name="idempotencyKey" value={requestId} />
-      <button type="submit" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="min-h-14 w-full rounded-lg bg-brand-navy px-4 py-3 text-lg font-bold text-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-4 focus-visible:ring-brand-navy/30 disabled:cursor-not-allowed disabled:opacity-50">Confirm placement and post inventory</button>
-      </section>
+    <form action={place} className="mt-4 space-y-3">
+      {!destinationSelected && <section aria-label="Location assignment" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
+        <h2 className="text-base font-bold">2. Choose pallet location</h2>
+        <label htmlFor="location-label" className="block text-sm font-semibold">Storage or Inspection location</label>
+        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage or Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue="" placeholder="Scan or search location" />}
+        <p id="location-help" className="text-sm text-slate-700">Suggestions are capacity-checked for this pallet. Availability is checked again when you confirm.</p>
+        <input type="hidden" name="idempotencyKey" value={requestId} />
+        <button type="submit" name="flowAction" value="save_location" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">Continue to pallet QR</button>
+      </section>}
+
+      {destinationSelected && <section aria-label="Pallet destination" className="space-y-2 rounded-xl border border-slate-300 bg-white p-3">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">2. Pallet location</h2><span className="font-mono text-sm text-emerald-700">{query.location}</span></div>
+        <label htmlFor="location-label" className="block text-sm font-semibold">Change location if needed</label>
+        <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />
+      </section>}
+
+      {destinationSelected && <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} />}
+
+      {destinationSelected && !palletVerified && <>
+        <input type="hidden" name="idempotencyKey" value={requestId} />
+        <button type="submit" name="flowAction" value="verify_qr" className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90">Continue to confirmation</button>
+      </>}
+
+      {palletVerified && <section aria-label="Placement confirmation" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
+        <h2 className="text-base font-bold">4. Confirm placement</h2>
+        <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I confirm this labeled pallet and every listed carton are physically present at the selected location.</span></label>
+        <details className="rounded-lg border border-slate-300 bg-white p-3">
+          <summary className="min-h-9 cursor-pointer text-sm font-semibold">Expiry acknowledgement (if requested)</summary>
+          {query.error === "expiry_acknowledgement_required" && <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{messages.expiry_acknowledgement_required}</p>}
+          <label className="mt-2 flex gap-3 text-sm"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" />I reviewed the expiry warning for this placement.</label>
+          <label htmlFor="expiry-reason" className="mt-2 block text-sm font-semibold">Reason</label>
+          <textarea id="expiry-reason" name="expiryReason" maxLength={1000} className="mt-1 min-h-16 w-full rounded-lg border border-slate-400 p-2 text-sm" />
+        </details>
+        <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
+        <input type="hidden" name="idempotencyKey" value={requestId} />
+        <button type="submit" name="flowAction" value="place" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">Confirm placement and post inventory</button>
+      </section>}
     </form>
+    <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-3 flex min-h-11 items-center justify-center rounded-lg border border-primary bg-white px-4 text-sm font-bold text-primary hover:bg-primary/5">Create another pallet from remaining WRR cartons</Link>
   </main>;
 }
