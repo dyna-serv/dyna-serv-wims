@@ -366,7 +366,15 @@ export async function commitReceivingPalletDraft(
     const message = error instanceof Error ? error.message : "unknown";
     if (message === "receiving_expiry_blocked") return { ok:false, code:"expiry_blocked" };
     if (message.startsWith("receiving_expiry_acknowledgement_required:")) return { ok:false, code:"expiry_acknowledgement_required",reviewKey:message.slice("receiving_expiry_acknowledgement_required:".length) };
-    console.error("Receiving pallet placement failed", { message });
+    const databaseError = error as { code?: string; constraint?: string; detail?: string; cause?: { code?: string; constraint?: string; detail?: string } };
+    console.error("Receiving pallet placement failed", {
+      draftId: input.draftId,
+      requestId: input.idempotencyKey,
+      code: databaseError.code ?? databaseError.cause?.code,
+      constraint: databaseError.constraint ?? databaseError.cause?.constraint,
+      detail: databaseError.detail ?? databaseError.cause?.detail,
+      message,
+    });
     return { ok:false, code:"commit_failed" };
   }
 }

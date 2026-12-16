@@ -129,7 +129,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&location=${encodeURIComponent(input.locationLabel)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
   }
 
-  return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
+  return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-8 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet placement · Step 3 of 3</p>
     <h1 className="mt-1 text-2xl font-bold">Scan pallet, then destination</h1>
@@ -141,6 +141,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
     <form action={place} className="mt-5 space-y-4">
       <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} />
+      <section aria-label="Placement details" className="space-y-4 rounded-xl border border-slate-300 bg-white p-4">
       <label htmlFor="location-label" className="block text-base font-semibold">Storage or Inspection location</label>
       {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />}
       <p id="location-help" className="text-sm text-slate-700">After the pallet QR is verified, search and choose a suggestion or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>
@@ -155,7 +156,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </details>
       <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
       <input type="hidden" name="idempotencyKey" value={requestId} />
-      <button type="submit" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="fixed inset-x-0 bottom-0 z-10 min-h-16 border-t border-slate-300 px-5 pb-[env(safe-area-inset-bottom)] text-lg font-bold text-white [background:#174A6E] disabled:cursor-not-allowed disabled:opacity-50">Confirm placement and post inventory</button>
+      <button type="submit" disabled={locationOptionsUnavailable || locationOptions.length === 0} className="min-h-14 w-full rounded-lg bg-brand-navy px-4 py-3 text-lg font-bold text-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-4 focus-visible:ring-brand-navy/30 disabled:cursor-not-allowed disabled:opacity-50">Confirm placement and post inventory</button>
+      </section>
     </form>
   </main>;
 }

@@ -51,6 +51,7 @@ import {
   CheckCircle2,
   AlertCircle,
   CircleDot,
+  QrCode,
 } from "@/components/ui/icons";
 
 // ─── Error reason → plain language ──────────────────────────────────────────
@@ -470,7 +471,7 @@ export default async function ReceiveFloorPage({
       {stagedPalletDrafts.length>0&&<section aria-labelledby="continue-pallet-heading" className="mt-4 rounded-2xl border-2 border-primary/30 bg-surface-white p-4 sm:p-5">
         <h2 id="continue-pallet-heading" className="font-heading text-body-lg font-bold text-brand-navy">Continue your next step</h2>
         <p className="mt-1 font-body text-body-sm text-text-grey">Open the pallet label, print it, then place the pallet.</p>
-        <ul className="mt-3 space-y-2">{stagedPalletDrafts.map(draft=><li key={draft.id}><Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} className={`flex min-h-16 flex-col justify-center gap-1 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${draft.status==="staged"?"bg-primary text-surface-white shadow-elevation-1":"border border-outline-variant/50 bg-surface-white text-on-surface"}`}><span className="font-mono text-body-md font-bold">{draft.palletId}</span><span className="font-label text-body-md font-bold">{draft.status==="committed"?"Placed · reprint label":"Continue · print label and place"} →</span></Link></li>)}</ul>
+        <ul className="mt-3 space-y-2">{stagedPalletDrafts.map(draft=><li key={draft.id} className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-outline-variant/50 bg-surface-white px-4 py-3"><span className="min-w-0 break-all font-mono text-body-md font-bold text-on-surface">{draft.palletId}</span><Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} aria-label={`${draft.status==="committed"?"Reprint":"Continue with"} pallet ${draft.palletId}`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"><span>{draft.status==="committed"?"Reprint":"Continue"}</span><QrCode size={18} aria-hidden="true" /></Link></li>)}</ul>
       </section>}
       {isReceivable&&canStartReceiving.kind==="authorized"&&pendingPalletCount===0&&stagedPalletDrafts.some(draft=>draft.status==="committed")&&<form action={handleFinalizeMixed} className="mt-5 rounded-2xl border border-outline-variant/50 bg-surface-white p-4">
         <h2 className="font-heading text-body-lg font-bold">Reconcile WRR cartons</h2>

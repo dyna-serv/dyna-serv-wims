@@ -51,16 +51,19 @@ export function LocationCombobox({
     }
   }, [selectedValue, selected?.label, isFocused]);
 
+  const sortedOptions = useMemo(
+    () => [...options].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" })),
+    [options],
+  );
+
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     // If the input text matches the current selection exactly, show all options on focus
     if (!normalized || (selected && normalized === selected.label.trim().toLowerCase())) {
-      return options.slice(0, 12);
+      return sortedOptions.slice(0, 12);
     }
-    return options
-      .filter((option) => `${option.label} ${option.detail ?? ""}`.toLowerCase().includes(normalized))
-      .slice(0, 12);
-  }, [options, query, selected]);
+    return sortedOptions.filter((option) => option.label.toLowerCase().includes(normalized));
+  }, [sortedOptions, query, selected]);
   const selectedLabelPattern = selected
     ? `^(?:${Array.from(selected.label, (character) =>
         "\\^$.*+?()[]{}|".includes(character) ? `\\${character}` : character,

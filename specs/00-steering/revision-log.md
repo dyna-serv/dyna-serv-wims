@@ -1,4 +1,14 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-16 — Mixed pallet placement rejected valid rack zones
+
+The placement failure for pallet `DSGC-PLT-20261216-000002` at active Storage
+location `FS5-09` was traced to `mixed_pallet_placement_guard`: it accepted only
+the old zone values `storage`, `rcv`, and `hold`, while this location has zone
+`FS` and location type `storage`. Migration `0131` changes the mixed pallet
+guard to validate active Storage or Inspection location types and derives the
+`storage` marker used by the one-pallet-per-position index. The migration is
+prepared locally; production application and receipt verification remain open.
+
 ## 2026-12-15 — Pallet label stock size selected
 
 The Product Owner selected a 2 × 2 inch pallet label. Browser print output

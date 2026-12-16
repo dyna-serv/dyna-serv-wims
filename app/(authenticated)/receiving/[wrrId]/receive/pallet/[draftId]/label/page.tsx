@@ -46,7 +46,7 @@ export default async function ReceivingPalletLabelPage({ params }: { params: Pro
         <p className="text-base text-slate-700">{draft[0].status === "committed" ? "This pallet was placed and its inventory posting is confirmed. Reprinting keeps the same identity." : "This Pallet ID and its contents are saved. Reprinting keeps the same identity. Inventory has not been posted."}</p>
         <PrintPalletLabelButton />
         {draft[0].status === "staged" && <>
-          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place`} className="flex min-h-14 items-center justify-center rounded-lg px-4 text-base font-bold text-white [background:#174A6E]">Scan destination and confirm placement</Link>
+          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Scan destination and confirm placement</Link>
           {(await requirePermission(resolver,"pallets.split")).kind === "authorized" && <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/split`} className="flex min-h-14 items-center justify-center rounded-lg border border-slate-400 px-4 text-base font-bold text-slate-900">Split into two Pallet IDs</Link>}
         </>}
       </div>
