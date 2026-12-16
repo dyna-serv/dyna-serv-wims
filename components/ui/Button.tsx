@@ -107,10 +107,10 @@ const styles = sortCx({
    * 44px and the floor tier is a full 64px primary CTA.
    */
   size: {
-    sm: "h-11 px-4 gap-2 rounded-md text-body-sm",
-    md: "h-12 px-5 gap-2 rounded-lg text-body-md",
-    lg: "h-14 px-6 gap-2.5 rounded-xl text-body-md",
-    floor: "h-16 min-h-[64px] px-6 gap-3 rounded-xl text-body-lg",
+    sm: "h-11 px-4 gap-2 rounded-full text-body-sm",
+    md: "h-12 px-5 gap-2 rounded-full text-body-md",
+    lg: "h-14 px-6 gap-2.5 rounded-full text-body-md",
+    floor: "h-16 min-h-[64px] px-6 gap-3 rounded-full text-body-lg",
   },
 
   /** Icon sizes track the control height rather than BoardUI's 20/18/14px. */
