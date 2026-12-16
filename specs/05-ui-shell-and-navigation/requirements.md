@@ -75,7 +75,7 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 
 1. Authenticated feature routes SHALL render inside a shared shell layout unless the approved design explicitly declares a standalone surface.
 2. The shell layout SHALL enforce solid surfaces: Level 0 Cool Blue-Gray (`#F3F6FE`) base application background and Level 1 Solid White (`#FFFFFF`) cards/modals/panels with subtle shadow `0 1px 2px rgba(15, 23, 42, 0.08)`. Glassmorphism and backdrop blur are strictly prohibited.
-3. Shapes SHALL strictly use defined corner radii: `radius-sm` (4px), `radius-default` (8px), `radius-md` (12px), `radius-lg` (16px), and `radius-full` (9999px). Primary buttons use standard rounded corners.
+3. Buttons, text inputs, selects, textareas, search/filter controls, navigation actions, and text badges SHALL use a consistent fixed 12px rounded-rectangle radius. Circular indicators and avatars may use `radius-full`; cards retain their separately defined radii. Primary buttons SHALL not use capsule-shaped corners.
 4. The shell SHALL provide a page-header contract supporting title, optional context, optional breadcrumb/back action, and optional feature-owned primary action.
 5. The shell SHALL preserve the feature's content hierarchy and SHALL not impose a second competing primary action.
 6. Feature specifications SHALL be able to declare floor or office treatment without duplicating global shell markup.

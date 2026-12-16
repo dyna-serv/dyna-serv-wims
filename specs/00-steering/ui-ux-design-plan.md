@@ -296,9 +296,11 @@ Spacing: Base spacing unit is 8px. Floor page padding is 16px. Office page margi
 
 Shapes:
 
-radius-sm (4px): Small pills/tags, inner table cells
+radius-sm (4px): Inner table cells and compact decorative details
 
-radius-default (8px): Standard inputs
+radius-default (8px): Compact content surfaces
+
+radius-control (12px): Buttons, fields, dropdown triggers, search/filter controls, and text badges. Use the same fixed radius for consistent rounded rectangles.
 
 radius-md (12px): Larger form elements and dropdown menus
 
@@ -306,7 +308,7 @@ radius-lg (16px): Mobile floor task cards and sub-panels
 
 radius-xl (24px): The default for all primary dashboard Mega-Cards, modals, and the floating office sidebar to create the soft, modern look.
 
-radius-full (9999px): Primary buttons, active sidebar navigation items, floating top header, and status badges.
+radius-full (9999px): Circular indicators and avatars. Keep the floating top header's independently specified pill shape.
 
 Note: The retired diagonal-cut motif must not be reintroduced.
 10. Surfaces and ElevationGlassmorphism and backdrop blur are completely retired across the application. Use solid surfaces to create the modular Bento layers.LevelSurfaceShadowUse0Cool Blue-Gray (#F3F6FE)noneBase application background canvas1Solid White (#FFFFFF)0 4px 12px rgba(15, 23, 42, 0.05)Floating Sidebar, Top Header, Mega-Cards, ModalsFloor cards use Level 1 solid White surfaces and avoid translucent effects.
@@ -314,17 +316,17 @@ Note: The retired diagonal-cut motif must not be reintroduced.
 
 Buttons:
 
-Primary: Vibrant Blue (#0A2FAE), White text, Inter Bold, radius-full (pill-shaped). Minimum 64px height and full-width on floor screens.
+Primary: Vibrant Blue (#0A2FAE), White text, Inter Bold, radius-control (12px rounded rectangle). Minimum 64px height and full-width on floor screens.
 
 Destructive: Red (#EF4444).
 
-Navigation: Office uses a floating Level 1 Solid White sidebar. Active items use a radius-full (pill shape) background in Vibrant Blue at 10% opacity, with Deep Navy (#33414F) text. Inactive items use Slate (#64748B) text with no background.
+Navigation: Office uses a floating Level 1 Solid White sidebar. Active items use a radius-control background in Vibrant Blue at 10% opacity, with Deep Navy (#33414F) text. Inactive items use Slate (#64748B) text with no background.
 
-Status Badges: radius-full, Inter Bold uppercase, semantic colors (Emerald, Amber, Red), and icons on floor screens.
+Status Badges: radius-control, Inter Bold uppercase, semantic colors (Emerald, Amber, Red), and icons on floor screens.
 
 Tables: Office tables use Inter Bold uppercase headers and Regular for body copy. They must be housed within radius-xl Level 1 Mega-Cards with overflow-hidden. Floor workflows avoid dense tables entirely and use stacked radius-lg cards.
 
-Forms: Use Inter and a visible Vibrant Blue focus ring (radius-md). Minimize floor form fields; prefer scanning and single-tap selection.
+Forms: Use Inter, radius-control (12px) for fields, and a visible Vibrant Blue focus ring. Minimize floor form fields; prefer scanning and single-tap selection.
 
 Dashboard/KPI Cards: Rendered as modular radius-xl Level 1 Solid White floating cards on desktop. Floor screens do not use multi-tile KPI grids; show at most a single relevant large statistic within the task layout.
 12. Motion and Feedback

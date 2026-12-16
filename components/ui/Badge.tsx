@@ -57,7 +57,7 @@ export function Badge({
   return (
     <span
       data-ui-tone={variant}
-      className={`inline-flex items-center justify-center rounded-full font-label tracking-wide uppercase transition-colors select-none ${
+      className={`inline-flex items-center justify-center rounded-control font-label tracking-wide uppercase transition-colors select-none ${
         variantStyles[variant]
       } ${sizeStyles[size]} ${className}`}
       {...props}

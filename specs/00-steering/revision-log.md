@@ -3313,3 +3313,17 @@ Hosted deployment is outside this work.
   saved/default grid rows and widget frames that did not consistently fill
   their allocated space; view rendering now compacts only unoccupied rows,
   without changing saved layout coordinates or user-selected dimensions.
+
+## 2026-12-16 — Shared control corner radius
+
+- Product Owner selected the attached rounded-rectangle reference and asked
+  for buttons, fields, and related controls to share a restrained radius.
+  Updated Spec 05 and the steering UI/UX design plan to define a 12px
+  `radius-control`; card radii remain distinct and fixed-size indicators stay
+  circular.
+- Reviewed Apple's current Human Interface Guidelines topics Buttons, Text
+  Fields, and Layout. Used rounded-rectangle and consistent-control guidance
+  as accessible web design input; no Apple-platform conformance is claimed.
+- Applied the local Impeccable refinement guidance and UI/UX Pro Max
+  consistency and touch-target principles. No workflow, labels, permissions,
+  or business behavior changed.

@@ -288,13 +288,14 @@ Only two type families establish the entire application hierarchy:
 *Floor screens NEVER use text below 16px (`body-md` minimum). Font roles (decision D1, 2026-12-10): Inter for headings, body and labels; JetBrains Mono only for codes and identifiers.*
 
 ### 6.3 Shape and Radii Tokens
-- `radius-sm` (4px): Small pills, tags
-- `radius-default` (8px): Standard cards, buttons, inputs
+- `radius-sm` (4px): Inner table cells and compact details
+- `radius-default` (8px): Standard cards
 - `radius-md` (12px): Larger cards and modals
 - `radius-lg` (16px): Hero cards, feature panels
-- `radius-full` (9999px): Status badges, avatar circles
+- `radius-control` (12px): Buttons, fields, dropdown triggers, search/filter controls, navigation actions, and text badges
+- `radius-full` (9999px): Circular indicators and avatars
 
-*Primary buttons use standard rounded corners. The retired diagonal-cut motif must NOT be reintroduced.*
+*Interactive controls and text badges use the shared fixed 12px `radius-control` rounded-rectangle token. Primary buttons are not capsules. Circular indicators and avatars retain `radius-full`. The retired diagonal-cut motif must NOT be reintroduced.*
 
 ### 6.4 Surfaces and Elevation
 Glassmorphism and backdrop blur are completely retired across the application.
