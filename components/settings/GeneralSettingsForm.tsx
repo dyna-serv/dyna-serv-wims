@@ -188,7 +188,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
         void form.submit();
       }}
       data-user-settings-surface="office"
-      className={`${settingsScope.scope} min-w-0 max-w-4xl space-y-8`}
+      className={`${settingsScope.scope} mx-auto w-full min-w-0 max-w-4xl space-y-8`}
     >
       {!canEdit ? (
         <Alert

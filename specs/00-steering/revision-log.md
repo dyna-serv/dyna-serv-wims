@@ -1,4 +1,23 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+
+## 2026-12-17 — Settings layout centering and save area alignment
+
+- Centered General and Security settings within the content pane and aligned
+  their shared sticky save area to each form's width. Save feedback stays
+  together above the actions, and the action controls reflow for narrow and
+  medium widths.
+- Kept the approved Spec 21 secondary settings rail and made it remain visible
+  during desktop page scrolling, with its own scroll only when its contents
+  exceed the available viewport height.
+- Reviewed Apple's current HIG Layout, Text Fields, Sidebars, and Accessibility
+  topics alongside Spec 21 and the steering design plan. Applied adaptable
+  content widths, clear label/input grouping, consistent control placement,
+  and keyboard-operable navigation as web patterns. No Apple-platform
+  conformance is claimed.
+- The post-change local screenshot attempt could not connect because no app
+  server was listening on port 3000; source review and the read-only
+  design-system-auditor pass completed.
+
 ## 2026-12-17 — Development/staging Step 2 location load repaired
 
 The configured development/staging database lacked both receiving allocation

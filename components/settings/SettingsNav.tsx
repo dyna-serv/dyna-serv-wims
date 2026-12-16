@@ -81,7 +81,7 @@ export function SettingsNav() {
       aria-label="Settings"
       data-testid="settings-nav"
       data-user-settings-surface="office"
-      className={`${settingsScope.scope} min-w-0 shrink-0 border-b border-border md:w-64 md:border-b-0 md:border-r md:py-2`}
+      className={`${settingsScope.scope} min-w-0 shrink-0 border-b border-border md:sticky md:top-14 md:max-h-[calc(100dvh-56px)] md:self-start md:overflow-y-auto md:overscroll-contain md:w-64 md:border-b-0 md:border-r md:py-2 lg:top-[76px] lg:max-h-[calc(100dvh-76px)]`}
     >
       <div className="flex gap-6 overflow-x-auto px-1 md:flex-col md:gap-6 md:overflow-visible md:px-0 md:pr-4">
         {SETTINGS_NAV_GROUPS.map((group) => (

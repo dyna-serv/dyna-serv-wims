@@ -399,7 +399,7 @@ export function SecuritySettingsView({
   }
 
   return (
-    <div data-user-settings-surface="office" className={`${settingsScope.scope} min-w-0 max-w-5xl space-y-8`}>
+    <div data-user-settings-surface="office" className={`${settingsScope.scope} mx-auto w-full min-w-0 max-w-5xl space-y-8`}>
       <SettingsPageHeader
         title="Security"
         description="Where floor work may be performed from, how accounts authenticate, which devices are connected, and an immutable record of everything that changed."
