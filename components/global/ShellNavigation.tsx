@@ -737,6 +737,8 @@ export function ShellNavigation({
     <>
       <nav
         data-testid="desktop-sidebar"
+        data-surface={tier}
+        data-desktop-open={desktopOpen ? "true" : "false"}
         aria-label="Primary navigation"
         aria-hidden={false}
         className={cx(
