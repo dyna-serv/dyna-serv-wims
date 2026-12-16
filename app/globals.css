@@ -1384,6 +1384,11 @@ html[data-theme="dark"] svg[data-brand-logo] {
   mix-blend-mode: normal !important;
 }
 
+/* Keep the original blue and red brand mark legible on dark shell surfaces. */
+html[data-theme="dark"] .brand-logo-badge {
+  background-color: #fff !important;
+}
+
 /* BoardUI slice 4 — table + pagination (2026-12-11).
  *
  * Source of the rules below: the `globals` registry item,
