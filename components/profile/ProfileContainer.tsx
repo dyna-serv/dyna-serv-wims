@@ -64,6 +64,8 @@ export function ProfileContainer({
       {/* Account / Personal Identity Section */}
       <SettingsSection
         surface="floor"
+        collapsible
+        defaultOpen
         title="Account & Personal Identity"
         description="Personal contact details, employee badge, and assigned floor capabilities."
         icon={<User className="h-5 w-5" aria-hidden="true" />}
@@ -76,6 +78,7 @@ export function ProfileContainer({
       {/* Security & Authentication Section */}
       <SettingsSection
         surface="floor"
+        collapsible
         title="Security & Credentials"
         description="Password governance, Two-Factor Authentication (MFA), and active device sessions."
         icon={<Lock className="h-5 w-5" aria-hidden="true" />}
@@ -92,8 +95,9 @@ export function ProfileContainer({
       {/* Application Preferences Section */}
       <SettingsSection
         surface="floor"
+        collapsible
         title="Interface & Display Preferences"
-        description="Customize local visual theme and data grid table density."
+        description="Customize appearance, navigation, regional display, tables, notifications, and scanner preferences for your account."
         icon={<Sliders className="h-5 w-5" aria-hidden="true" />}
         id="profile-section-preferences"
         testId="profile-section-preferences"

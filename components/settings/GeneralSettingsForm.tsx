@@ -53,6 +53,7 @@ import { Switch } from "@/components/ui/Switch";
 import { Button } from "@/components/ui/Button";
 import { Text, Label } from "@/components/ui/Typography";
 import { Alert } from "@/components/ui/Alert";
+import { Modal, ModalBody } from "@/components/ui/Modal";
 import {
   SettingsPageHeader,
   SettingsSection,
@@ -111,10 +112,13 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
   });
 
   const { draft, update, errorFor } = form;
+  const hasFieldError = (...prefixes: string[]) =>
+    Object.keys(form.fieldErrors).some((path) => prefixes.some((prefix) => path.startsWith(prefix)));
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
   const [hapticTested, setHapticTested] = useState(false);
   const [audioTested, setAudioTested] = useState(false);
+  const [livePreviewOpen, setLivePreviewOpen] = useState(false);
 
   const timeZoneOptions = useTimeZoneOptions(draft.facility.timezone);
   const preview = formatSample({
@@ -202,6 +206,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
       {/* ── Facility & company identity ─────────────────────────── */}
       <SettingsSection
         title="Company & facility identity"
+        forceOpen={hasFieldError("facility.")}
         description="Your registered corporate details. These print on every WRR, pick list, acknowledgement receipt, and statement of account."
         icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
       >
@@ -267,6 +272,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
       {/* ── Localization ────────────────────────────────────────── */}
       <SettingsSection
         title="Dates, times & timezone"
+        forceOpen={hasFieldError("facility.")}
         description="How every timestamp in the application is written and which clock it is written in."
         icon={<Globe className="h-5 w-5" aria-hidden="true" />}
       >
@@ -308,6 +314,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
       {/* ── Scanner engine ──────────────────────────────────────── */}
       <SettingsSection
         title="Handheld scanner engine"
+        forceOpen={hasFieldError("scanner.")}
         description="The in-browser camera decoder used on the floor: capture behavior, which symbologies are decoded, and scan feedback."
         icon={<ScanLine className="h-5 w-5" aria-hidden="true" />}
       >
@@ -420,10 +427,11 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
       {/* ── Alerts ──────────────────────────────────────────────── */}
       <SettingsSection
         title="Notifications & floor alerts"
+        forceOpen={hasFieldError("alerts.")}
         description="When the system raises a low-stock or quarantine alert, and who hears about it. An item's own reorder level always wins when one is set."
         icon={<BellRing className="h-5 w-5" aria-hidden="true" />}
       >
-        <SettingsGroup title="Low-stock thresholds" hint="Used for any item without its own reorder level.">
+        <SettingsGroup title="Low-stock thresholds" hint="Used for any item without its own reorder level." forceOpen={hasFieldError("alerts.lowStockThreshold")}>
           <SettingsFieldGrid>
             <Input
               label="Unit threshold (pieces)"
@@ -451,7 +459,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
           </SettingsFieldGrid>
         </SettingsGroup>
 
-        <SettingsGroup title="Delivery">
+        <SettingsGroup title="Delivery" forceOpen={hasFieldError("alerts.subscriptionEmail")}>
           <div className="space-y-3">
             <Switch
               label="Email low-stock alerts"
@@ -489,6 +497,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
       {/* ── Document template ───────────────────────────────────── */}
       <SettingsSection
         title="Master document template"
+        forceOpen={hasFieldError("printTemplate.")}
         description="The shared masthead and footer behind every printable slip, WRR, pick list, and statement of account."
         icon={<Printer className="h-5 w-5" aria-hidden="true" />}
         actions={
@@ -516,7 +525,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
           </div>
         }
       >
-        <SettingsGroup title="Brand logo" hint="Shown at the top of every printed document.">
+        <SettingsGroup title="Brand logo" hint="Shown at the top of every printed document." forceOpen={hasFieldError("printTemplate.logoUrl")}>
           {logoError ? (
             <Alert variant="error" title="That logo could not be used" description={logoError} />
           ) : null}
@@ -578,7 +587,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
           />
         </SettingsGroup>
 
-        <SettingsGroup title="Header content">
+        <SettingsGroup title="Header content" forceOpen={hasFieldError("printTemplate.")}>
           <SettingsFieldGrid>
             <Input
               label="Corporate header title"
@@ -658,15 +667,32 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
           </div>
         </SettingsGroup>
 
-        <SettingsGroup
-          title="Live preview"
-          hint={`${draft.printTemplate.previewOrientation === "portrait" ? "8.5 × 11 in portrait" : "11 × 8.5 in landscape"} — sample data.`}
-        >
-          <div role="region" aria-label="Document preview" tabIndex={0} className="flex justify-center overflow-x-auto rounded-lg border border-border bg-background p-4 sm:p-6 focus-visible:outline-2 focus-visible:outline-primary">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-3">
+          <Text size="sm" variant="secondary">
+            {draft.printTemplate.previewOrientation === "portrait" ? "8.5 × 11 in portrait" : "11 × 8.5 in landscape"} — sample data.
+          </Text>
+          <Button type="button" variant="secondary" size="lg" onClick={() => setLivePreviewOpen(true)}>
+            Show live preview
+          </Button>
+        </div>
+          <Modal
+            isOpen={livePreviewOpen}
+            onClose={() => setLivePreviewOpen(false)}
+            title="Live document preview"
+            description={`${draft.printTemplate.previewOrientation === "portrait" ? "Portrait" : "Landscape"} sample using the current unsaved template settings.`}
+            size="full"
+            surface="office"
+            className="max-w-[min(95vw,1200px)]"
+          >
+            <ModalBody className="p-3 sm:p-6">
+          <Text size="sm" variant="secondary" className="mb-3">
+            On a smaller screen, scroll within the preview to review the full page.
+          </Text>
+          <div role="region" aria-label="Document preview" tabIndex={0} className="flex max-w-full justify-start overflow-auto rounded-lg border border-border bg-background p-3 focus-visible:outline-2 focus-visible:outline-primary sm:justify-center sm:p-6">
             <div
               data-pdf-template-preview
               data-document-root
-              className={`w-full min-w-0 rounded-md border border-border bg-surface p-4 shadow-elevation-1 sm:p-6 ${
+              className={`mx-auto w-full rounded-md border border-border bg-surface p-4 shadow-elevation-1 sm:p-6 ${draft.printTemplate.previewOrientation === "portrait" ? "min-w-[36rem] " : "min-w-[48rem] "} ${
                 draft.printTemplate.previewOrientation === "portrait"
                   ? "aspect-[8.5/11] max-w-[36rem]"
                   : "aspect-[11/8.5] max-w-3xl"
@@ -757,7 +783,8 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
               </div>
             </div>
           </div>
-        </SettingsGroup>
+            </ModalBody>
+          </Modal>
       </SettingsSection>
 
       {canEdit ? <SettingsSaveBar

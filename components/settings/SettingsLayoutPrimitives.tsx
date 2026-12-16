@@ -25,7 +25,7 @@ import { Card } from "@/components/ui/Card";
 import { GroupHeading, PageHeading, SectionHeading } from "@/components/ui/PageHeadings";
 import { Text } from "@/components/ui/Typography";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { Info } from "@/components/ui/icons";
+import { ChevronDown, Info } from "@/components/ui/icons";
 
 export function SettingsPageHeader({
   title,
@@ -59,6 +59,9 @@ export function SettingsSection({
   icon,
   actions,
   surface = "office",
+  collapsible = surface === "office",
+  forceOpen = false,
+  defaultOpen = false,
   children,
 }: {
   id?: string;
@@ -68,8 +71,38 @@ export function SettingsSection({
   icon?: ReactNode;
   actions?: ReactNode;
   surface?: "office" | "floor";
+  collapsible?: boolean;
+  forceOpen?: boolean;
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  if (collapsible) {
+    return (
+      <details
+        open={forceOpen || defaultOpen ? true : undefined}
+        id={id}
+        role={id ? "region" : undefined}
+        aria-labelledby={id ? `${id}-heading` : undefined}
+        data-testid={testId}
+        className="group min-w-0 overflow-hidden rounded-xl border border-border bg-surface text-text-primary"
+      >
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 active:scale-[0.97] active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 items-start gap-3">
+            {icon ? <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-background text-heading">{icon}</span> : null}
+            <span className="min-w-0">
+              <SectionHeading id={id ? `${id}-heading` : undefined}>{title}</SectionHeading>
+              {description ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-1">{description}</Text> : null}
+            </span>
+          </span>
+          <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div className="space-y-6 border-t border-border p-4 sm:p-6">
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+          {children}
+        </div>
+      </details>
+    );
+  }
   return (
     <Card
       role={id ? "region" : undefined}
@@ -111,25 +144,35 @@ export function SettingsGroup({
   title,
   hint,
   surface = "office",
+  collapsible = true,
+  defaultOpen = false,
+  forceOpen = false,
   children,
 }: {
   title: string;
   hint?: string;
   surface?: "office" | "floor";
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  forceOpen?: boolean;
   children: ReactNode;
 }) {
+  if (!collapsible) {
+    return (
+      <section className="space-y-3">
+        <div><GroupHeading>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</div>
+        {children}
+      </section>
+    );
+  }
   return (
-    <section className="space-y-3">
-      <div>
-        <GroupHeading>{title}</GroupHeading>
-        {hint ? (
-          <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">
-            {hint}
-          </Text>
-        ) : null}
-      </div>
-      {children}
-    </section>
+    <details open={forceOpen || defaultOpen ? true : undefined} className="group min-w-0 rounded-lg border border-border bg-surface">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0"><GroupHeading>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</span>
+        <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <div className="space-y-3 border-t border-border p-3">{children}</div>
+    </details>
   );
 }
 

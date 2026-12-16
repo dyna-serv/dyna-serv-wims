@@ -63,3 +63,15 @@ Sign-off:
   - Wire the `14-notifications-and-alerts` in-app feed to surface privilege-change notifications (role change, party-scope change, activation/suspension) to the affected user.
   - Verify notification text does not reveal the administrator's identity or other users' data.
   - Depends on `14-notifications-and-alerts` implementation being available.
+
+## Profile disclosures and settings review amendment — 2026-12-16
+
+Status: Approved amendment to Spec 21 requirements, design, and tasks.
+
+- [x] Product/Operations approval — User, “implement, we approve all,” 2026-12-16.
+- [x] Technical Lead sign-off — User's explicit approval of the complete amendment, 2026-12-16.
+- [x] Keep Profile Account, Security, and Preferences on the same page; make each a keyboard/touch accessible disclosure. Start Account expanded and the other two collapsed.
+- [x] Make Settings sections and logical subgroups collapsible; automatically reveal validation errors inside closed sections; preserve save feedback.
+- [x] Paginate Device sessions at five per page by default, with 5/10/20 choices; retain key mobile card details and disclose verbose metadata.
+- [x] Open the document template preview from one button in a responsive dialog; preserve paper proportions and contained narrow-screen scrolling.
+- [x] Review current Apple HIG Disclosure controls, Lists and tables, Layout, and Accessibility topics and document their accessible web translation.

@@ -31,10 +31,29 @@ The profile layout is a centered, card-based interface focused on the individual
             └── <DensityToggle> (Compact vs Standard padding)
 ```
 
-**Amendment (2026-08-08):** `05-ui-shell-and-navigation` design.md §3.3 states that shared routes (reachable by any authenticated user, including floor staff — `/profile` is registered as `surface: "shared"` in `lib/shell/registry.ts`) use floor-first layout and touch targets by default, and may only use the `lg` sidebar/office enhancement if the feature spec explicitly declares that exception. This section did not declare such an exception. `design-system-auditor` flagged the original implementation (glassmorphism card, `<Tabs>` navigation, 44px touch targets, hover-only states, 14px text, `text-grey` body copy) as a real violation of that rule. Per Product Owner decision, `/profile` is rebuilt to floor defaults: solid `surface-white` Level-2 cards (no `backdrop-blur`), stacked full-page sections instead of `<Tabs>` (tabs/side-by-side panels are named explicitly as an office-only pattern in `ui-ux-design-plan.md` §3), 56px minimum touch targets (`ui-ux-design-plan.md` §3), `active:` press feedback instead of `hover:` (§9), `on-surface` body text (§1.2), and no text below 16px (§2). The three logical groupings (Account/Security/Preferences) are preserved as clearly separated `<section>`s on one continuous scrollable page rather than as sequential full screens — the content within each section was judged not dense enough to require screen-by-screen sequencing. `/settings` (§1.2 below) is unaffected — it remains office-first, since `02-rbac-roles`/admin routes are not floor-reachable surfaces.
+**Amendment (2026-08-08; Profile disclosure update approved 2026-12-16):** `05-ui-shell-and-navigation` design.md §3.3 states that shared routes (reachable by any authenticated user, including floor staff — `/profile` is registered as `surface: "shared"` in `lib/shell/registry.ts`) use floor-first layout and touch targets by default, and may only use the `lg` sidebar/office enhancement if the feature spec explicitly declares that exception. This section did not declare such an exception. `design-system-auditor` flagged the original implementation (glassmorphism card, `<Tabs>` navigation, 44px touch targets, hover-only states, 14px text, `text-grey` body copy) as a real violation of that rule. Per Product Owner decision, `/profile` is rebuilt to floor defaults: solid `surface-white` Level-2 cards (no `backdrop-blur`), stacked full-page sections instead of `<Tabs>` (tabs/side-by-side panels are named explicitly as an office-only pattern in `ui-ux-design-plan.md` §3), 56px minimum touch targets (`ui-ux-design-plan.md` §3), `active:` press feedback instead of `hover:` (§9), `on-surface` body text (§1.2), and no text below 16px (§2). Account, Security, and Preferences remain on the same continuous page and are individually expandable disclosures, not sequential screens. Account is expanded by default; Security and Preferences start collapsed to reduce the initial page length while keeping the primary profile task visible. Each disclosure keeps its heading, concise description, and a 56px keyboard/touch target visible. This 2026-12-16 change replaces the earlier judgment that the three sections did not need collapsing. `/settings` (§1.2 below) remains office-first, since `02-rbac-roles`/admin routes are not floor-reachable surfaces.
 
 ### 1.2 Admin Settings Shell (`/settings`)
 The settings area requires deeper navigation to manage the warehouse system. It will employ a secondary left-rail navigation pattern inside the main app shell.
+
+Settings sections and their logical subgroups use keyboard-operable disclosures
+on the office surface. Section titles and short descriptions remain visible
+when collapsed. Sections begin collapsed to keep the form page scannable;
+section actions remain available after expanding their section. When validation
+fails, the section and subgroup containing the invalid field open so the inline
+correction is visible beside the field. Save status remains in the shared sticky
+save bar.
+
+Device sessions use the shared paginated table at five records per page by
+default, with 5/10/20 choices. The mobile card keeps operator, device, status,
+and its own disconnect action visible; verbose browser and network metadata is
+available through an inline disclosure.
+
+The document template preview is opened with a labeled button in a dialog on
+desktop and mobile. The preview preserves document page proportions instead of
+compressing to the viewport, and narrow screens can scroll within the preview
+region. Keep the selected orientation and current unsaved template values in
+the preview.
 
 **Visual Layout:**
 ```

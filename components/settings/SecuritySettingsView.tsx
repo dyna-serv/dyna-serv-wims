@@ -24,7 +24,6 @@ import {
   Smartphone,
   History,
   Download,
-  Search,
   Eye,
   Flame,
   X,
@@ -123,6 +122,8 @@ export function SecuritySettingsView({
     successMessage: "Security policy saved. It applies to the next protected request from every device.",
   });
   const { draft, update, errorFor } = form;
+  const hasFieldError = (...prefixes: string[]) =>
+    Object.keys(form.fieldErrors).some((path) => prefixes.some((prefix) => path.startsWith(prefix)));
   const { formatDateKey, formatDateTime } = useFormatSettings();
 
   const [sessions, setSessions] = useState(initialSessions);
@@ -422,6 +423,7 @@ export function SecuritySettingsView({
         {/* ── Network gating ───────────────────────────────────── */}
         <SettingsSection
           title="Network-gated floor access"
+          forceOpen={hasFieldError("network.")}
           description="Restricts receiving, picking, and stock mutations to the warehouse network. Enforced server-side on every floor action and on offline sync."
           icon={<Wifi className="h-5 w-5" aria-hidden="true" />}
         >
@@ -434,6 +436,7 @@ export function SecuritySettingsView({
 
           <SettingsGroup
             title="Allowed subnets"
+            forceOpen={hasFieldError("network.allowedIpRanges")}
             hint="IPv4 addresses or CIDR ranges. Loopback is always permitted so local development is never locked out."
           >
             <div className="flex flex-wrap gap-2">
@@ -497,6 +500,7 @@ export function SecuritySettingsView({
         {/* ── Authentication ───────────────────────────────────── */}
         <SettingsSection
           title="Authentication policy"
+          forceOpen={hasFieldError("authRules.")}
           description="Password rules are applied when anyone sets a password, and two-factor policy decides who must enrol."
           icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
         >
@@ -549,6 +553,7 @@ export function SecuritySettingsView({
         {/* ── Sessions ─────────────────────────────────────────── */}
         <SettingsSection
           title="Device sessions"
+          forceOpen={hasFieldError("sessionConfig.")}
           description="Idle limits sign people out automatically. The list below is live from the authentication store."
           icon={<Smartphone className="h-5 w-5" aria-hidden="true" />}
           actions={
@@ -605,8 +610,36 @@ export function SecuritySettingsView({
               data={sessions}
               showHeader={false}
               enableGlobalSearch={false}
-              enablePagination={false}
-              stickyColumnIds={["userName"]}
+              enablePagination
+              initialPageSize={5}
+              pageSizeOptions={[5, 10, 20]}
+              renderMobileCard={({ row }) => (
+                <article data-stacked-row className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-elevation-1">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="break-words font-label text-body-md font-semibold text-text-primary">{row.original.userName}</h4>
+                      <p className="font-mono text-body-sm text-text-secondary">{row.original.employeeId}</p>
+                    </div>
+                    <span className={row.original.status === "active" ? "inline-flex min-h-8 items-center rounded-full border border-success/30 bg-success/10 px-2.5 font-label text-body-sm font-semibold text-success" : "inline-flex min-h-8 items-center rounded-full border border-border bg-background px-2.5 font-label text-body-sm font-semibold text-text-secondary"}>
+                      {row.original.status === "active" ? "Active" : "Idle"}
+                    </span>
+                  </div>
+                  <p className="mt-3 font-body text-body-md text-text-primary">{row.original.deviceAlias}</p>
+                  <details className="mt-2 rounded-lg border border-border">
+                    <summary className="flex min-h-11 cursor-pointer items-center px-3 font-label text-body-sm font-semibold text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">Device, browser and network details</summary>
+                    <dl className="space-y-2 border-t border-border p-3 font-body text-body-sm">
+                      <div><dt className="font-semibold text-text-primary">Browser</dt><dd className="break-all text-text-secondary">{row.original.browserUserAgent}</dd></div>
+                      <div><dt className="font-semibold text-text-primary">Network</dt><dd className="break-all text-text-secondary">{row.original.ipAddress} · {row.original.connectedZone}</dd></div>
+                      <div><dt className="font-semibold text-text-primary">Last active</dt><dd className="text-text-secondary">{formatDateTime(row.original.lastActiveTime)}</dd></div>
+                    </dl>
+                  </details>
+                  <div className="mt-3 flex justify-end">
+                    <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => setConfirmSession(row.original)} disabled={busy === row.original.id}>
+                      {busy === row.original.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}Disconnect
+                    </Button>
+                  </div>
+                </article>
+              )}
               emptyMessage="No devices are connected right now."
             />
           </SettingsGroup>
