@@ -284,10 +284,10 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_disposition`} value="store" />
 
             {/* Let fields wrap according to the space inside the form card. */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4">
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
               {/* Col 1: Item Code (Combobox) */}
-              <div>
-                <label htmlFor={`line-${index}-itemCode`} className="block font-label text-label text-text-grey">
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-itemCode`} className="block min-h-6 font-label text-label text-text-grey">
                   {itemCodeLabel(flowType)} <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <div className="mt-1">
@@ -309,23 +309,23 @@ export function WrrLineItems({
               </div>
 
               {/* Col 2: Item Description (Auto-filled) */}
-              <div>
-                <label htmlFor={`line-${index}-itemDescription`} className="block font-label text-label text-text-grey">
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-itemDescription`} className="block min-h-6 font-label text-label text-text-grey">
                   Item Description
                 </label>
                 <textarea
                   id={`line-${index}-itemDescription`}
                   value={line.itemDescription}
                   readOnly
-                  rows={2}
+                  rows={1}
                   placeholder="Auto-filled from item selection"
-                  className="mt-1 min-h-11 w-full resize-y rounded-lg border border-slate-200 bg-surface-light-grey px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral"
+                  className="mt-1 h-11 min-h-11 w-full resize-none rounded-lg border border-slate-200 bg-surface-light-grey px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral"
                 />
               </div>
 
               {/* Col 3: Customer Item Code */}
-              <div>
-                <label htmlFor={`line-${index}-customerItemCode`} className="block font-label text-label text-text-grey">
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-customerItemCode`} className="block min-h-6 font-label text-label text-text-grey">
                   Customer Item Code
                 </label>
                 <input
@@ -339,16 +339,11 @@ export function WrrLineItems({
               </div>
             </div>
 
-            {/* Row 2: Expected lot and dates */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4">
-              <div>
-                <label htmlFor={`line-${index}-lotNumber`} className="block font-label text-label text-text-grey">Expected Lot Number (CIPL)</label>
-                <input id={`line-${index}-lotNumber`} value={line.lotNumber} readOnly={isImported} onChange={(e) => updateLine(index, "lotNumber", e.target.value)} placeholder="Not supplied" className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-body text-body-md text-on-surface ${isImported ? "bg-slate-100" : "bg-surface-white"}`} />
-                <p className="mt-1 font-body text-body-sm text-text-grey">Expected lot only; it does not define pallet contents.</p>
-              </div>
+            {/* Lot identity is captured during physical pallet receiving, not on the WRR header line. */}
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
               {/* Col 1: Manufacturing Date */}
-              <div>
-                <label id={`line-${index}-manufactureDate-label`} htmlFor={`line-${index}-manufactureDate`} className="block font-label text-label text-text-grey">
+              <div className="flex min-w-0 flex-col">
+                <label id={`line-${index}-manufactureDate-label`} htmlFor={`line-${index}-manufactureDate`} className="block min-h-6 font-label text-label text-text-grey">
                   Manufacturing Date
                 </label>
                 <DatePickerField
@@ -362,8 +357,8 @@ export function WrrLineItems({
               </div>
 
               {/* Col 2: Expiry Date — mandatory for perishable items */}
-              <div>
-                <label id={`line-${index}-expiryDate-label`} htmlFor={`line-${index}-expiryDate`} className="block font-label text-label text-text-grey">
+              <div className="flex min-w-0 flex-col">
+                <label id={`line-${index}-expiryDate-label`} htmlFor={`line-${index}-expiryDate`} className="block min-h-6 font-label text-label text-text-grey">
                   Expiry Date {isPerishable && <span aria-hidden="true" className="text-brand-red">*</span>}
                 </label>
                 <DatePickerField
@@ -375,12 +370,14 @@ export function WrrLineItems({
                   required={isPerishable}
                   onChange={(value) => updateLine(index, "expiryDate", value)}
                 />
-                {isPerishable && <p className="mt-1 text-xs text-status-warning">Required for perishable inventory.</p>}
+                <div className="mt-1 min-h-10">
+                  {isPerishable && <p className="font-body text-body-sm text-status-warning">Required for perishable inventory.</p>}
+                </div>
               </div>
 
               {/* Col 3: Remarks */}
-              <div>
-                <label htmlFor={`line-${index}-remarks`} className="block font-label text-label text-text-grey">
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-remarks`} className="block min-h-6 font-label text-label text-text-grey">
                   Remarks
                 </label>
                 <input
@@ -396,12 +393,12 @@ export function WrrLineItems({
             </div>
 
             {/* Row 3: Pre-alert quantities and packaging validation */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4">
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
               {/* Col 1: CIPL carton quantity, with total units derived from SPQ */}
               <div>
                 {selectedItem ? (
                   <>
-                    <label htmlFor={`line-${index}-cartonQty`} className="block font-label text-label text-text-grey">Expected Cartons / Packages (CIPL)</label>
+                    <label htmlFor={`line-${index}-cartonQty`} className="block min-h-6 font-label text-label text-text-grey">Expected Cartons / Packages (CIPL)</label>
                     <input
                       id={`line-${index}-cartonQty`}
                       type="number"
@@ -413,7 +410,7 @@ export function WrrLineItems({
                       className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface ${isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"}`}
                     />
                     <input type="hidden" name={`line_${index}_expectedQty`} value={line.expectedQty} />
-                    <p className="mt-1 font-body text-body-sm text-text-grey">
+                    <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
                       {line.cartonQty
                         ? `${line.expectedQty} total units (${line.cartonQty} cartons × SPQ ${selectedItem.spq}).`
                         : `Total units are calculated from cartons × SPQ ${selectedItem.spq}.`}
@@ -421,7 +418,7 @@ export function WrrLineItems({
                   </>
                 ) : (
                   <>
-                    <label htmlFor={`line-${index}-expectedQty`} className="block font-label text-label text-text-grey">
+                    <label htmlFor={`line-${index}-expectedQty`} className="block min-h-6 font-label text-label text-text-grey">
                       Expected Qty (Total Units) <span aria-hidden="true" className="text-brand-red">*</span>
                     </label>
                     <input
@@ -435,7 +432,7 @@ export function WrrLineItems({
                       onChange={(e) => updateLine(index, "expectedQty", e.target.value)}
                       className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-mono text-mono-md text-on-surface"
                     />
-                    <p className="mt-1 font-body text-body-sm text-text-grey">
+                    <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
                       Total base units from the CIPL/WRR.
                     </p>
                   </>
@@ -444,16 +441,16 @@ export function WrrLineItems({
 
               {/* Col 2: SPQ reconciliation only; labels are created per pallet at receiving. */}
               <div>
-                <label className="block font-label text-label text-text-grey">Expected Total Units</label>
+                <label className="block min-h-6 font-label text-label text-text-grey">Expected Total Units</label>
                 <div aria-live="polite" className="mt-1 flex h-11 items-center rounded-lg border border-outline-variant/40 bg-surface-white px-3 font-mono text-mono-md text-on-surface">{line.expectedQty || "Resolve item and SPQ"}</div>
-                <p className="mt-1 font-body text-body-sm text-text-grey">
+                <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
                   {selectedItem ? `${line.cartonQty || "0"} cartons × SPQ ${selectedItem.spq}.` : "Select an enrolled item to validate total units against SPQ."}
                 </p>
               </div>
 
               {/* Col 3: Unit CBM */}
               <div>
-                <label htmlFor={`line-${index}-unitCbm`} className="block font-label text-label text-text-grey">
+                <label htmlFor={`line-${index}-unitCbm`} className="block min-h-6 font-label text-label text-text-grey">
                   Unit CBM (Per Carton) <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <input
@@ -471,14 +468,14 @@ export function WrrLineItems({
                     isImported ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
                   }`}
                 />
-                <p className="mt-1 font-body text-body-sm text-text-grey">
+                <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
                   Cubic meter volume per carton
                 </p>
               </div>
 
               {/* Col 4: UOM */}
               <div>
-                <label htmlFor={`line-${index}-uom`} className="block font-label text-label text-text-grey">
+                <label htmlFor={`line-${index}-uom`} className="block min-h-6 font-label text-label text-text-grey">
                   UOM <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <div className="relative mt-1">

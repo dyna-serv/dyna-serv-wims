@@ -31,6 +31,13 @@ describe("WrrLineItems mobile item selection", () => {
     expect(screen.queryByRole("dialog", { name: "Choose date" })).not.toBeInTheDocument();
   });
 
+  it("keeps lot identity out of the WRR line form", () => {
+    render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
+
+    expect(screen.queryByText(/Expected Lot Number/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Expected Lot Number/i)).not.toBeInTheDocument();
+  });
+
   it("keeps the date popup inside the viewport near the right edge", () => {
     const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const left = this.getAttribute("role") === "dialog" ? 0 : window.innerWidth - 100;
