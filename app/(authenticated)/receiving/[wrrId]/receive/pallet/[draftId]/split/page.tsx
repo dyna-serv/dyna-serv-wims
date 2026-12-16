@@ -10,6 +10,7 @@ import { splitReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts
 import { SplitDraftForm } from "./SplitDraftForm";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 
 export default async function SplitReceivingPalletPage({params}:{params:Promise<{wrrId:string;draftId:string}>}){
   const {wrrId,draftId}=await params;
@@ -20,7 +21,7 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
   const draft=(await db.select({id:receivingPalletDrafts.id,palletId:receivingPalletDrafts.palletId,status:receivingPalletDrafts.status})
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id,draftId),eq(receivingPalletDrafts.wrrId,wrrId))).limit(1))[0];
   if(!draft||draft.status!=="staged") notFound();
-  const rows=await db.select({wrrItemId:receivingPalletDraftContents.wrrItemId,lotNumber:receivingPalletDraftContents.lotNumber,cartonCount:receivingPalletDraftContents.cartonCount,spq:receivingPalletDraftContents.spqSnapshot,item:items.name})
+  const rows=await db.select({wrrItemId:receivingPalletDraftContents.wrrItemId,lotNumber:receivingPalletDraftContents.lotNumber,cartonCount:receivingPalletDraftContents.cartonCount,spq:receivingPalletDraftContents.spqSnapshot,item:items.name,itemCode:items.code})
     .from(receivingPalletDraftContents).innerJoin(items,eq(items.id,receivingPalletDraftContents.itemId)).where(eq(receivingPalletDraftContents.draftId,draftId));
   if(!rows.length||rows.reduce((sum,row)=>sum+row.cartonCount,0)<2) notFound();
   const requestId=randomUUID();
@@ -35,6 +36,7 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
   }
   return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
+    <ReceivingStepper current="grouping" />
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet split · new labels</p>
     <h1 className="mt-1 text-2xl font-bold">Split {draft.palletId}</h1>
     <p className="mt-2 text-base text-slate-700">Use this when its contents need different destinations or more than one physical Pallet ID. The current label will be cancelled, and the carton counts must balance across both child pallets.</p>

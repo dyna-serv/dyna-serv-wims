@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { PalletVisualization, type PalletVisualizationRow } from "@/components/receiving/PalletVisualization";
 
-type Line = { id: string; itemId: string; itemCode: string; itemName: string; lot: string; spq: number; remainingCartons: number };
+type Line = { id: string; itemId: string; itemCode: string; itemName: string; lot: string; spq: number; remainingCartons: number; unitCbm?: number };
 
 export function PalletContentsForm({ lines, save, requestId }: { lines: Line[]; save: (data: FormData) => Promise<void>; requestId?: string }) {
   const [selected, setSelected] = useState<Array<{ wrrItemId: string; itemId: string; lotNumber: string; cartonCount: number }>>([]);
@@ -37,6 +38,10 @@ export function PalletContentsForm({ lines, save, requestId }: { lines: Line[]; 
       || line.lot.toLocaleLowerCase().includes(normalizedSearch);
   }).slice(0, 8);
   const showSuggestions = searchFocused && suggestions.length > 0;
+  const visualizationRows: PalletVisualizationRow[] = selected.map((entry) => {
+    const line = lines.find((candidate) => candidate.id === entry.wrrItemId)!;
+    return { itemCode: line.itemCode, itemName: line.itemName, lotNumber: entry.lotNumber, cartonCount: entry.cartonCount, quantity: entry.cartonCount * line.spq, spq: line.spq, unitCbm: line.unitCbm };
+  });
 
   return (
     <form action={save} className="space-y-4 pb-28" onSubmit={(event) => {
@@ -70,6 +75,7 @@ export function PalletContentsForm({ lines, save, requestId }: { lines: Line[]; 
         );
       })}
       </section>
+      {selected.length > 0 && <PalletVisualization rows={visualizationRows} label="Live pallet preview" />}
       {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       <input type="hidden" name="contents" value={JSON.stringify(selected)} />
       <input type="hidden" name="clientRequestId" defaultValue={requestId ?? ""} />

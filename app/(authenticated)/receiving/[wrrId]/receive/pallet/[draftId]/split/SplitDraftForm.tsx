@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { PalletDistributionPreview } from "@/components/receiving/PalletDistributionPreview";
 
-type Row={wrrItemId:string;lotNumber:string;item:string;cartonCount:number;spq:number};
+type Row={wrrItemId:string;lotNumber:string;item:string;itemCode?:string;cartonCount:number;spq:number};
 export function SplitDraftForm({rows,requestId,save}:{rows:Row[];requestId:string;save:(data:FormData)=>Promise<void>}){
   const defaults=rows.map(row=>Math.floor(row.cartonCount/2));
   const initialCounts: number[]=defaults.every(count=>count===0)&&defaults.length
@@ -10,6 +11,7 @@ export function SplitDraftForm({rows,requestId,save}:{rows:Row[];requestId:strin
     : defaults;
   const [counts,setCounts]=useState(initialCounts);
   const [error,setError]=useState("");
+  const sourceRows = rows.map((row) => ({ itemCode: row.itemCode ?? row.item, itemName: row.item, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.cartonCount * row.spq, spq: row.spq }));
   return <form action={save} className="space-y-4" onSubmit={event=>{
     const firstTotal=counts.reduce((sum,count)=>sum+count,0);
     const originalTotal=rows.reduce((sum,row)=>sum+row.cartonCount,0);
@@ -19,6 +21,7 @@ export function SplitDraftForm({rows,requestId,save}:{rows:Row[];requestId:strin
     const hidden=event.currentTarget.elements.namedItem("firstCartons") as HTMLInputElement|null;
     if(hidden) hidden.value=JSON.stringify(rows.map((row,index)=>({wrrItemId:row.wrrItemId,lotNumber:row.lotNumber,cartonCount:counts[index]})));
   }}>
+    <PalletDistributionPreview source={sourceRows} firstCartons={counts} />
     {rows.map((row,index)=><section key={`${row.wrrItemId}-${row.lotNumber}`} className="rounded-xl border border-slate-300 bg-white p-4">
       <h2 className="text-base font-semibold">{row.item} · Lot {row.lotNumber}</h2>
       <p className="mt-1 text-sm text-slate-700">{row.cartonCount} cartons total · {row.spq} units per carton</p>

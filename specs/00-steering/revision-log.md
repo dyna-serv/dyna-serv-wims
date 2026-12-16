@@ -1,4 +1,14 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-16 — Receiving visual workspace amendment
+
+The Product Owner and second approver approved the attached Receiving workflow
+visual enhancement. The four-step stepper and reusable SVG pallet visuals are a
+presentation layer over the existing grouping, label, placement, split, and
+reconciliation routes. The approved contract preserves one committed destination
+per pallet, uses the recorded child-pallet split workflow for different physical
+destinations, and keeps pallet QR verification plus inventory posting atomic at
+placement. See `specs/07-incoming-receiving/amendment-receiving-visual-workspace-2026-12-16.md`.
+
 ## 2026-12-16 — Mixed pallet placement rejected valid rack zones
 
 The placement failure for pallet `DSGC-PLT-20261216-000002` at active Storage

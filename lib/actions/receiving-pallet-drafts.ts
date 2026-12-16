@@ -104,7 +104,14 @@ export async function finalizeMixedPalletWrr(
     if(result.kind==="unauthenticated") return {ok:false,code:"forbidden"};
     return result.value;
   }catch(error){
-    console.error("Mixed-pallet WRR reconciliation failed",{message:error instanceof Error?error.message:"unknown"});
+    const databaseError = error as { code?: string; constraint?: string; detail?: string; cause?: { code?: string; constraint?: string; detail?: string } };
+    console.error("Mixed-pallet WRR reconciliation failed",{
+      wrrId: input.wrrId,
+      code: databaseError.code ?? databaseError.cause?.code,
+      constraint: databaseError.constraint ?? databaseError.cause?.constraint,
+      detail: databaseError.detail ?? databaseError.cause?.detail,
+      message:error instanceof Error?error.message:"unknown",
+    });
     return {ok:false,code:"finalize_failed"};
   }
 }

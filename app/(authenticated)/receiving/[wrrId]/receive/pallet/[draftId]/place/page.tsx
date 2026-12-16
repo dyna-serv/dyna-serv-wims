@@ -17,6 +17,8 @@ import { RefreshingDestinationPicker } from "./RefreshingDestinationPicker";
 import { PalletQrScanInput } from "./PalletQrScanInput";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { ReceivingStepper, type ReceivingStepId } from "@/components/receiving/ReceivingStepper";
+import { PalletVisualization } from "@/components/receiving/PalletVisualization";
 
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
@@ -46,6 +48,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const contents = await db.select({ itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: wrrItems.unitCbm, uom: wrrItems.uom })
     .from(receivingPalletDraftContents).innerJoin(items,eq(items.id,receivingPalletDraftContents.itemId)).innerJoin(wrrItems,eq(wrrItems.id,receivingPalletDraftContents.wrrItemId)).where(eq(receivingPalletDraftContents.draftId,draftId));
   if (!contents.length) notFound();
+  const palletVerified = query.scannedPalletId === draft.palletId;
+  const destinationSelected = Boolean(query.location?.trim());
+  const currentStep: ReceivingStepId = !palletVerified ? "qr" : !destinationSelected ? "location" : "confirmation";
+  const completedSteps: ReceivingStepId[] = ["grouping"];
+  if (palletVerified) completedSteps.push("qr");
+  if (destinationSelected) completedSteps.push("location");
   const requiredPalletCbm = contents.reduce((total, row) => total + row.cartonCount * Number(row.unitCbm || 0), 0);
   let locationOptions: LocationOption[] = [];
   let locationOptionsUnavailable = false;
@@ -131,13 +139,15 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
 
   return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-8 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
-    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet placement · Step 3 of 3</p>
+    <ReceivingStepper current={currentStep} completed={completedSteps} />
+    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Storage confirmation · Step 4 of 4</p>
     <h1 className="mt-1 text-2xl font-bold">Scan pallet, then destination</h1>
     <p className="mt-2 text-base text-slate-700">First scan the QR on this pallet label. Then scan or choose one available Storage or Inspection location. Inventory and carton identities are posted together after you confirm.</p>
     <section className="mt-5 rounded-xl border border-slate-300 bg-white p-4">
       <p className="font-mono text-lg font-bold">{draft.palletId}</p>
       <ul className="mt-3 divide-y divide-slate-200">{contents.map((row,index)=><li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="py-3 text-base"><span className="font-semibold">{row.itemName}</span><span className="block text-slate-700">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</span></li>)}</ul>
     </section>
+    <div className="mt-5"><PalletVisualization rows={contents.map((row) => ({ itemCode: row.itemCode, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, spq: row.spq, unitCbm: row.unitCbm }))} label="Confirm this pallet" compact /></div>
     {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
     <form action={place} className="mt-5 space-y-4">
       <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} />

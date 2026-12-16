@@ -44,6 +44,7 @@ import { PutawayLocationSelector } from "./_components/PutawayLocationSelector";
 import { ReceiveDiscrepancyClient } from "./_components/ReceiveDiscrepancyClient";
 import { OnlineOnlySubmitButton } from "@/components/floor/OnlineOnlySubmitButton";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import type { LotGroupInput } from "@/lib/receiving/commit-validation";
 import {
   ArrowDown,
@@ -53,39 +54,6 @@ import {
   CircleDot,
   QrCode,
 } from "@/components/ui/icons";
-
-// ─── Error reason → plain language ──────────────────────────────────────────
-
-// Kept as the canonical scan-error vocabulary for the floor feedback contract;
-// ReceiveDiscrepancyClient renders the shared presentation component.
-function getScanErrorMessage(reason: string): string {
-  switch (reason) {
-    case "forbidden":
-      return "You do not have permission to scan items.";
-    case "network_restricted":
-      return "Floor receiving is blocked because this device is outside the configured warehouse network. Connect to approved warehouse Wi-Fi and try again.";
-    case "not_found":
-      return "WRR document not found.";
-    case "invalid_status":
-      return "This WRR is not in receiving status. Return to the WRR and start receiving first.";
-    case "wrr_document_qr":
-      return "This QR identifies the WRR document, not a physical item. Go back to the WRR, print its Unit Labels, then scan one label per carton or item.";
-    case "no_match":
-      return "This label does not belong to this WRR. Return to the WRR that printed it, or print Unit Labels from the current WRR.";
-    case "over_quantity":
-      return "Already fully scanned — this item has already reached its expected quantity.";
-    case "duplicate":
-      return "Duplicate scan — this barcode has already been counted.";
-    case "unknown_item":
-      return "Unknown item — barcode is not registered in the system. Contact a supervisor to enroll this item.";
-    case "flow_type_mismatch":
-      return "This item does not belong to this WRR's inventory model — contact a supervisor.";
-    case "duplicate_unit_scan":
-      return "This exact label has already been scanned — if this carton is genuinely new, check for a duplicate printed label.";
-    default:
-      return `Scan rejected: ${reason}. Contact a supervisor if this persists.`;
-  }
-}
 
 function getCommitErrorMessage(reason: string): string {
   if (reason.includes("presence_attestation_required")) {
@@ -458,6 +426,7 @@ export default async function ReceiveFloorPage({
   if(isReceivable&&!hasLegacyReceiving){
     return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-2xl bg-[#F3F6FC] px-4 pt-5 pb-28 text-on-surface">
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
+      <ReceivingStepper current="grouping" completed={stagedPalletDrafts.some((draft) => draft.status === "committed") ? ["grouping", "location", "qr"] : []} />
       <div className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-white p-5">
         <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-primary">Physical pallet receiving</p>
         <h1 className="mt-1 font-heading text-headline-md font-extrabold">{wrr.wrrNumber}</h1>
@@ -466,7 +435,7 @@ export default async function ReceiveFloorPage({
       {palletPlaced&&<p role="status" className="mt-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md">Pallet {palletParam??""} was placed at {locationParam??"the scanned location"}. {cartonsParam??"0"} cartons were posted.</p>}
       {palletSplit&&<p role="status" className="mt-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md">The old label was cancelled. New Pallet IDs were issued: {firstPalletParam??""} and {secondPalletParam??""}. Scan and place both child pallets.</p>}
       {splitError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="network_restricted"?"Pallet splits are available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.":reasonParam==="split_mismatch"?"Each child pallet needs cartons, and the two child counts must equal the original contents. Review the split counts and retry.":"The staged pallet could not be split. Refresh the WRR and check whether the label was already cancelled."}</p>}
-      {reconcileError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="pending_pallets"?"Finish or split every staged pallet before reconciling the WRR.":reasonParam==="over_quantity"?"Received cartons exceed the WRR expectation. Review the pallet contents.":reasonParam==="legacy_receiving_in_progress"?"A line-based scan is still open. Complete it before reconciling physical pallets.":"The WRR could not be reconciled. Refresh the page and try again."}</p>}
+      {reconcileError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="pending_pallets"?"Finish or split every staged pallet before reconciling the WRR.":reasonParam==="over_quantity"?"Received cartons exceed the WRR expectation. Review the pallet contents before reconciling.":reasonParam==="legacy_receiving_in_progress"?"A line-based scan is still open. Complete it before reconciling physical pallets.":reasonParam==="network_restricted"?"Reconciliation is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.":reasonParam==="forbidden"?"You do not have permission to reconcile this WRR. Ask a supervisor to review your receiving access.":reasonParam==="invalid_input"?"The reconciliation confirmation was incomplete. Review the confirmation checkbox and retry.":reasonParam==="invalid_status"?"This WRR changed while you were working. Refresh the page and review its current status.":"The WRR could not be reconciled. No additional inventory was posted. Refresh the page and retry."}</p>}
       {receivableLineCount===0&&<p role="status" className="mt-4 rounded-xl border border-status-pending/40 bg-status-pending p-4 font-body text-body-md">No open WRR lines have an active enrolled item and carton quantity. Return to the WRR to review item enrollment and expected packaging.</p>}
       {stagedPalletDrafts.length>0&&<section aria-labelledby="continue-pallet-heading" className="mt-4 rounded-2xl border-2 border-primary/30 bg-surface-white p-4 sm:p-5">
         <h2 id="continue-pallet-heading" className="font-heading text-body-lg font-bold text-brand-navy">Continue your next step</h2>

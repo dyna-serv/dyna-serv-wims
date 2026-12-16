@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { saveReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { PalletContentsForm } from "./PalletContentsForm";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 
 export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string }> }) {
   const { wrrId } = await params;
@@ -25,7 +26,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     const expected = line.expectedCartonCount ?? (line.expectedQty / line.spq);
     const remainingCartons = Math.max(0, expected - line.scannedQty);
     if (!Number.isSafeInteger(remainingCartons) || remainingCartons < 1) continue;
-    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, remainingCartons });
+    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, remainingCartons, unitCbm: Number(line.unitCbm ?? 0) });
   }
   if (!lines.length) notFound();
 
@@ -43,7 +44,8 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   return (
     <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pb-24 pt-5 text-slate-950">
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
-      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet contents · Step 1 of 3</p>
+      <ReceivingStepper current="grouping" />
+      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet grouping · Step 1 of 4</p>
       <h1 className="mt-1 text-2xl font-bold">Build one pallet</h1>
       <p className="mt-2 text-base text-slate-700">Count the item and lot cartons physically on this pallet. You do not need to scan or label individual cartons. After printing its one Pallet QR, scan that QR and the destination before confirming placement.</p>
       {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : "The pallet contents could not be saved. Refresh the page and try again. No inventory was posted."}</p>}
