@@ -138,17 +138,6 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         })}
       </nav>
 
-      <form action="/enrollment" className="mt-4 flex flex-wrap items-end gap-2">
-        <input type="hidden" name="tab" value={activeTab} />
-        {viewParam && <input type="hidden" name="view" value={viewParam} />}
-        <div className="min-w-0 flex-1">
-          <label htmlFor="enrollment-search" className="block font-label text-label">Search {TABS.find((tab) => tab.key === activeTab)?.label}</label>
-          <input id="enrollment-search" name="search" defaultValue={search} className="mt-1 min-h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 text-on-surface focus-visible:ring-2 focus-visible:ring-primary" />
-        </div>
-        <button type="submit" className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-white">Search</button>
-        {search && <Link href={`/enrollment?tab=${activeTab}`} className="inline-flex min-h-11 items-center px-3 text-primary underline">Clear</Link>}
-      </form>
-
       {activeTab === "parties" ? (
         <PartiesTab
           resolver={resolver}
@@ -197,7 +186,7 @@ async function PartiesTab({
 
   return (
     <div className="mt-4">
-      <OrganizationsEnrollmentTable data={rows} canManage={canManage} />
+      <OrganizationsEnrollmentTable data={rows} canManage={canManage} search={search} />
       <EnrollmentPages tab="parties" page={currentPage} total={total} search={search} />
     </div>
   );
@@ -236,7 +225,7 @@ async function ItemsTab({
 
   return (
     <div className="mt-4">
-      <ItemsEnrollmentTable data={rows} canManage={canManage} />
+      <ItemsEnrollmentTable data={rows} canManage={canManage} search={search} />
       <EnrollmentPages tab="items" page={currentPage} total={total} search={search} />
     </div>
   );
@@ -332,7 +321,7 @@ async function LocationsTab({
     <div className="mt-4">
       <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} />
       <div className="mt-4">
-      <LocationsEnrollmentTable data={rows} canManage={canManage} />
+      <LocationsEnrollmentTable data={rows} canManage={canManage} search={search} />
       </div>
     </div>
   );

@@ -8,14 +8,18 @@ import { DataTable } from "./DataTable";
 import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
 export function ItemsEnrollmentTable({
   data,
   canManage = false,
+  search = "",
 }: {
   data: ItemListRow[];
   canManage?: boolean;
+  search?: string;
 }) {
+  const tableSearch = useEnrollmentTableSearch(search);
   const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<ItemListRow, unknown>[]>(() => [
     // 1. Item Code
@@ -140,7 +144,10 @@ export function ItemsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
-      enableGlobalSearch={false}
+      enableGlobalSearch
+      searchLabel="Search materials"
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["code"]}
       title="Master Material Catalog"
       subtitle="Catalog of all active inventory materials, barcodes, and measurement specifications"

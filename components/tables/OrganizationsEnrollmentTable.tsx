@@ -22,14 +22,18 @@ const ROLE_FILTER_OPTIONS = Object.entries(ROLE_BADGE_STYLES).map(([value, style
 
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
 export function OrganizationsEnrollmentTable({
   data,
   canManage = false,
+  search = "",
 }: {
   data: PartyListRow[];
   canManage?: boolean;
+  search?: string;
 }) {
+  const tableSearch = useEnrollmentTableSearch(search);
   const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<PartyListRow, unknown>[]>(() => [
     // 1. Organization Code
@@ -186,7 +190,10 @@ export function OrganizationsEnrollmentTable({
     <DataTable
       columns={columns}
       data={data}
-      enableGlobalSearch={false}
+      enableGlobalSearch
+      searchLabel="Search organizations"
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["code"]}
       title="Organizations Directory"
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
