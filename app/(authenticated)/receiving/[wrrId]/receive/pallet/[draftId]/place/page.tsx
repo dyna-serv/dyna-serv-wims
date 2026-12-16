@@ -151,14 +151,20 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   }
 
   const stepLabel = !destinationSelected ? "Location assignment · Step 2 of 4" : !palletVerified ? "Pallet QR · Step 3 of 4" : "Storage confirmation · Step 4 of 4";
-  const previousStepHref = !destinationSelected
-    ? `/receiving/${wrrId}/receive/pallet/${draftId}/label`
-    : `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}${destinationSelected ? `&location=${encodeURIComponent(query.location ?? "")}` : ""}`;
-  const previousStepLabel = !destinationSelected ? "Back to pallet label" : palletVerified ? "Back to QR verification" : "Back to location selection";
+  const groupingHref = `/receiving/${wrrId}/receive/pallet/new`;
+  const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}`;
+  const qrHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&location=${encodeURIComponent(query.location ?? "")}`;
+  const previousStepHref = !destinationSelected ? groupingHref : palletVerified ? qrHref : locationHref;
+  const previousStepLabel = !destinationSelected ? "Back to pallet grouping" : palletVerified ? "Back to QR verification" : "Back to location selection";
+  const stepLinks = {
+    grouping: groupingHref,
+    ...(destinationSelected ? { location: locationHref } : {}),
+    ...(palletVerified ? { qr: qrHref } : {}),
+  } satisfies Partial<Record<ReceivingStepId, string>>;
 
   return <main className="mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 pt-4 pb-6 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
-    <ReceivingStepper current={currentStep} completed={completedSteps} />
+    <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     <Link href={previousStepHref} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← {previousStepLabel}</Link>
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 text-2xl font-bold">{!destinationSelected ? "Choose the pallet location" : !palletVerified ? "Verify the pallet QR" : "Confirm pallet placement"}</h1>

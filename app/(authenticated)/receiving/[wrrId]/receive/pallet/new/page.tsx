@@ -50,7 +50,9 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     const clientRequestId = String(formData.get("clientRequestId") ?? "");
     const actionResolver = await createPageResolver();
     const result = await saveReceivingPalletDraft(actionResolver, { wrrId, clientRequestId, contents });
-    if (result.ok) redirect(`/receiving/${wrrId}/receive/pallet/${result.draftId}/label`);
+    // Location assignment is Step 2. Keep the newly staged pallet in that
+    // step before opening the QR label (Step 3).
+    if (result.ok) redirect(`/receiving/${wrrId}/receive/pallet/${result.draftId}/place`);
     redirect(`/receiving/${wrrId}/receive/pallet/new?error=${result.code}&requestId=${encodeURIComponent(clientRequestId)}`);
   }
 
@@ -60,7 +62,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
       <ReceivingStepper current="grouping" />
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet grouping · Step 1 of 4</p>
       <h1 className="mt-1 text-2xl font-bold">Build one pallet</h1>
-      <p className="mt-2 text-base text-slate-700">Count the item and lot cartons physically on this pallet. You do not need to scan or label individual cartons. After printing its one Pallet QR, scan that QR and the destination before confirming placement.</p>
+      <p className="mt-2 text-base text-slate-700">Count the item and lot cartons physically on this pallet. You do not need to scan or label individual cartons. After saving, choose the destination, print its one Pallet QR, then scan and confirm placement.</p>
       {released === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">The released pallet is no longer counted against the WRR. Its cartons are available for this new pallet.</p>}
       {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : "The pallet contents could not be saved. Refresh the page and try again. No inventory was posted."}</p>}
       <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} totalPalletsCreated={createdPalletRows.length} /></div>

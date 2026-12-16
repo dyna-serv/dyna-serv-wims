@@ -14,7 +14,9 @@ describe("PalletContentsForm allocation limits",()=>{
     fireEvent.change(search,{target:{value:"MAT-A"}});
     fireEvent.keyDown(search,{key:"ArrowDown"});
     expect(search).toHaveAttribute("aria-activedescendant");
+    expect(screen.getByRole("listbox")).toHaveClass("top-full");
     fireEvent.keyDown(search,{key:"Enter"});
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(submit).toBeEnabled();
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue(1);
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveAttribute("max", "9");

@@ -1926,3 +1926,14 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
 .bg-emerald-500.text-white:hover { background-color: #065f46 !important; }
 .bg-rose-500.text-white { background-color: #be123c !important; }
 .bg-rose-500.text-white:hover { background-color: #9f1239 !important; }
+
+/* Carton steppers use the explicit +/- controls; hide browser number spinners. */
+.receiving-carton-count {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.receiving-carton-count::-webkit-inner-spin-button,
+.receiving-carton-count::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
