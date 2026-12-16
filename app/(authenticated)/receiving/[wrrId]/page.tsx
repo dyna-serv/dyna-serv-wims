@@ -414,7 +414,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
                 </p>
               </div>
             ) : (<>
-              <ReceivingShipmentTable items={wrr.items} wrrNumber={wrr.wrrNumber} wrrStatus={wrr.status} />
+              <ReceivingShipmentTable items={wrr.items} wrrStatus={wrr.status} />
             </>)}
           </div>
         }

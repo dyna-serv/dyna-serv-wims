@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -16,26 +15,31 @@ import { commitReceivingPalletDraft } from "@/lib/actions/receiving-pallet-draft
 import { type LocationOption } from "../../../_components/LocationCombobox";
 import { RefreshingDestinationPicker } from "./RefreshingDestinationPicker";
 import { PalletQrScanInput } from "./PalletQrScanInput";
+import { getWrrDocument } from "@/lib/db/queries/receiving";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive a pallet. Scan an active Storage or Inspection location.",
   location_occupied: "That Storage location already has a pallet. Scan another active location.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
-  over_quantity: "This pallet would exceed the WRR cartons still available. Check the count or return to the WRR overview.",
+  over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
   item_not_enrolled: "A pallet item is no longer active or enrolled to this Organization. Ask a supervisor to review Master Data.",
   expiry_blocked: "This item cannot be stored under its expiry policy. Scan an Inspection location or ask a supervisor to review the item.",
   expiry_acknowledgement_required: "This storage placement needs an expiry review. Check the acknowledgement, enter a reason, then submit again. The review is tied to this pallet and destination.",
   pallet_scan_required: "Scan this pallet QR before confirming placement.",
   pallet_scan_mismatch: "That QR belongs to a different pallet. Scan the Pallet ID shown on this page.",
   idempotency_conflict: "This placement request was already used for a different result. Refresh the WRR and review the pallet status.",
+  commit_failed: "The Pallet ID was verified, but placement did not complete. Nothing was posted. Your scanned Pallet ID is kept so you can retry; if it fails again, ask a supervisor to check the receiving error log.",
 };
 
-export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; location?:string }> }) {
+export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; location?:string; scannedPalletId?:string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "receiving.confirm")).kind !== "authorized") notFound();
+  const wrr = await getWrrDocument(db, wrrId);
+  if (!wrr) notFound();
   const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id,draftId),eq(receivingPalletDrafts.wrrId,wrrId))).limit(1))[0];
   if (!draft || draft.status !== "staged") notFound();
@@ -122,11 +126,11 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     };
     const result = await commitReceivingPalletDraft(actionResolver,input);
     if (result.ok) redirect(`/receiving/${wrrId}/receive?result=pallet_placed&pallet=${encodeURIComponent(result.palletId)}&location=${encodeURIComponent(result.locationLabel)}&cartons=${result.cartons}`);
-    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&location=${encodeURIComponent(input.locationLabel)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
+    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&location=${encodeURIComponent(input.locationLabel)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
   }
 
   return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
-    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/label`} className="inline-flex min-h-12 items-center text-base font-semibold text-sky-900">← Pallet label</Link>
+    <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet placement · Step 3 of 3</p>
     <h1 className="mt-1 text-2xl font-bold">Scan pallet, then destination</h1>
     <p className="mt-2 text-base text-slate-700">First scan the QR on this pallet label. Then scan or choose one available Storage or Inspection location. Inventory and carton identities are posted together after you confirm.</p>
@@ -136,7 +140,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     </section>
     {query.error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>}
     <form action={place} className="mt-5 space-y-4">
-      <PalletQrScanInput palletId={draft.palletId} />
+      <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} />
       <label htmlFor="location-label" className="block text-base font-semibold">Storage or Inspection location</label>
       {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">No eligible Storage location has enough remaining capacity, and no active Inspection location is available. Ask a supervisor to review locations before placing this pallet.</p> : <RefreshingDestinationPicker id="location-label" name="locationLabel" options={locationOptions} defaultValue={query.location ?? ""} placeholder="Scan or search location" />}
       <p id="location-help" className="text-sm text-slate-700">After the pallet QR is verified, search and choose a suggestion or scan a location label with a handheld scanner and press Enter. Remaining CBM refreshes every 15 seconds; availability is checked again when you confirm.</p>

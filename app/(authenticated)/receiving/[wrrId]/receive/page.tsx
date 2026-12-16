@@ -43,10 +43,10 @@ import { OfflineReceivingScanForm } from "./_components/OfflineReceivingScanForm
 import { PutawayLocationSelector } from "./_components/PutawayLocationSelector";
 import { ReceiveDiscrepancyClient } from "./_components/ReceiveDiscrepancyClient";
 import { OnlineOnlySubmitButton } from "@/components/floor/OnlineOnlySubmitButton";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import type { LotGroupInput } from "@/lib/receiving/commit-validation";
 import {
   ArrowDown,
-  ArrowLeft,
   Check,
   CheckCircle2,
   AlertCircle,
@@ -447,12 +447,7 @@ export default async function ReceiveFloorPage({
                and Inspection postings, plus any Missing shortage records, are
                complete. This WRR is now confirmed.
             </p>
-            <Link
-              href={`/receiving/${wrrId}`}
-              className="mt-6 flex h-16 w-full items-center justify-center rounded bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
-            >
-              Back to WRR
-            </Link>
+            <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mt-6 mb-0" />
           </div>
         </div>
       </div>
@@ -461,7 +456,7 @@ export default async function ReceiveFloorPage({
 
   if(isReceivable&&!hasLegacyReceiving){
     return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-2xl bg-[#F3F6FC] px-4 pt-5 pb-28 text-on-surface">
-      <Link href={`/receiving/${wrrId}`} className="inline-flex min-h-14 items-center rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface">← Back to WRR</Link>
+      <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
       <div className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-white p-5">
         <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-primary">Physical pallet receiving</p>
         <h1 className="mt-1 font-heading text-headline-md font-extrabold">{wrr.wrrNumber}</h1>
@@ -472,17 +467,18 @@ export default async function ReceiveFloorPage({
       {splitError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="network_restricted"?"Pallet splits are available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.":reasonParam==="split_mismatch"?"Each child pallet needs cartons, and the two child counts must equal the original contents. Review the split counts and retry.":"The staged pallet could not be split. Refresh the WRR and check whether the label was already cancelled."}</p>}
       {reconcileError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="pending_pallets"?"Finish or split every staged pallet before reconciling the WRR.":reasonParam==="over_quantity"?"Received cartons exceed the WRR expectation. Review the pallet contents.":reasonParam==="legacy_receiving_in_progress"?"A line-based scan is still open. Complete it before reconciling physical pallets.":"The WRR could not be reconciled. Refresh the page and try again."}</p>}
       {receivableLineCount===0&&<p role="status" className="mt-4 rounded-xl border border-status-pending/40 bg-status-pending p-4 font-body text-body-md">No open WRR lines have an active enrolled item and carton quantity. Return to the WRR to review item enrollment and expected packaging.</p>}
-      {stagedPalletDrafts.length>0&&<section className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-white p-4">
-        <h2 className="font-heading text-body-lg font-bold">Pallet labels</h2>
-        <ul className="mt-2 space-y-2">{stagedPalletDrafts.map(draft=><li key={draft.id}><Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} className="flex min-h-14 items-center justify-between rounded-lg border border-outline-variant/50 px-3 font-label text-body-md font-bold"><span>{draft.palletId}</span><span>{draft.status==="committed"?"Placed · reprint":"Continue / reprint"} →</span></Link></li>)}</ul>
+      {stagedPalletDrafts.length>0&&<section aria-labelledby="continue-pallet-heading" className="mt-4 rounded-2xl border-2 border-primary/30 bg-surface-white p-4 sm:p-5">
+        <h2 id="continue-pallet-heading" className="font-heading text-body-lg font-bold text-brand-navy">Continue your next step</h2>
+        <p className="mt-1 font-body text-body-sm text-text-grey">Open the pallet label, print it, then place the pallet.</p>
+        <ul className="mt-3 space-y-2">{stagedPalletDrafts.map(draft=><li key={draft.id}><Link href={`/receiving/${wrrId}/receive/pallet/${draft.id}/label`} className={`flex min-h-16 flex-col justify-center gap-1 rounded-xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${draft.status==="staged"?"bg-primary text-surface-white shadow-elevation-1":"border border-outline-variant/50 bg-surface-white text-on-surface"}`}><span className="font-mono text-body-md font-bold">{draft.palletId}</span><span className="font-label text-body-md font-bold">{draft.status==="committed"?"Placed · reprint label":"Continue · print label and place"} →</span></Link></li>)}</ul>
       </section>}
-      {receivableLineCount>0&&<Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-4 flex min-h-16 items-center justify-center rounded-xl bg-primary px-5 py-3 font-heading text-body-lg font-bold text-surface-white">Count and label another physical pallet</Link>}
       {isReceivable&&canStartReceiving.kind==="authorized"&&pendingPalletCount===0&&stagedPalletDrafts.some(draft=>draft.status==="committed")&&<form action={handleFinalizeMixed} className="mt-5 rounded-2xl border border-outline-variant/50 bg-surface-white p-4">
         <h2 className="font-heading text-body-lg font-bold">Reconcile WRR cartons</h2>
         <p className="mt-2 font-body text-body-md">Compare posted pallet cartons with the WRR. Any shortage will be recorded as a receiving discrepancy.</p>
         <label className="mt-3 flex min-h-14 items-start gap-3 font-body text-body-md"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5"/><span>I reviewed the pallet totals and confirm the receipt count is final.</span></label>
         <button type="submit" className="mt-3 min-h-16 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
       </form>}
+      {receivableLineCount>0&&<Link href={`/receiving/${wrrId}/receive/pallet/new`} className={`mt-4 flex min-h-14 items-center justify-center rounded-xl px-5 py-3 font-heading text-body-md font-bold ${stagedPalletDrafts.length===0?"bg-primary text-surface-white":"border-2 border-primary bg-surface-white text-primary hover:bg-[#EEF3FF]"}`}>{stagedPalletDrafts.length===0?"Start first physical pallet":"Add another physical pallet"}</Link>}
     </main>;
   }
 
@@ -494,14 +490,7 @@ export default async function ReceiveFloorPage({
       {/* Top bar — compact, floor-appropriate */}
       <div className="border-b border-outline-variant/30 bg-surface-white px-4 py-3 shadow-xs">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <Link
-            href={`/receiving/${wrrId}`}
-            aria-label="Back to WRR"
-            className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-          >
-            <ArrowLeft size={20} aria-hidden="true" />
-            <span>Back to WRR</span>
-          </Link>
+          <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-0" />
           {/* WRR reference — Roboto Mono per §9 */}
           <span className="font-mono text-mono-lg text-text-grey">
             {wrr.wrrNumber}

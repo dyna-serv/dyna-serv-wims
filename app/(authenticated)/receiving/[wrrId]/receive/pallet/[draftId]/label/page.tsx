@@ -9,12 +9,16 @@ import { items } from "@/lib/db/schema/items";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { PrintPalletLabelButton } from "./PrintPalletLabelButton";
+import { getWrrDocument } from "@/lib/db/queries/receiving";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import "./PalletLabelPrint.css";
 
 export default async function ReceivingPalletLabelPage({ params }: { params: Promise<{ wrrId: string; draftId: string }> }) {
   const { wrrId, draftId } = await params;
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "receiving.scan")).kind !== "authorized") notFound();
+  const wrr = await getWrrDocument(db, wrrId);
+  if (!wrr) notFound();
   const draft = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, draftId), eq(receivingPalletDrafts.wrrId, wrrId))).limit(1);
   if (!draft[0] || draft[0].status === "cancelled") notFound();
@@ -26,7 +30,7 @@ export default async function ReceivingPalletLabelPage({ params }: { params: Pro
   return (
     <main className="pallet-label-print-root mx-auto min-h-screen max-w-xl bg-slate-50 px-4 py-6 text-slate-950">
       <style>{`@page palletLabel { size: 2in 2in; margin: 0; }`}</style>
-      <Link href={`/receiving/${wrrId}/receive`} className="inline-flex min-h-11 items-center text-base font-semibold text-sky-900 print:hidden">← WRR overview</Link>
+      <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="print:hidden mb-4" />
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600 print:hidden">Pallet label · Step 2 of 3</p>
       <h1 className="mt-1 text-2xl font-bold print:hidden">Print and apply the label</h1>
       <section className="pallet-label-print-card mx-auto mt-6 max-w-sm rounded-xl border-2 border-slate-900 bg-white p-5 text-center print:mt-0 print:max-w-none print:border-0">
@@ -45,7 +49,6 @@ export default async function ReceivingPalletLabelPage({ params }: { params: Pro
           <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place`} className="flex min-h-14 items-center justify-center rounded-lg px-4 text-base font-bold text-white [background:#174A6E]">Scan destination and confirm placement</Link>
           {(await requirePermission(resolver,"pallets.split")).kind === "authorized" && <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/split`} className="flex min-h-14 items-center justify-center rounded-lg border border-slate-400 px-4 text-base font-bold text-slate-900">Split into two Pallet IDs</Link>}
         </>}
-        <Link href={`/receiving/${wrrId}/receive`} className="flex min-h-14 items-center justify-center rounded-lg px-4 text-base font-bold text-white [background:#174A6E]">Return to WRR overview</Link>
       </div>
     </main>
   );

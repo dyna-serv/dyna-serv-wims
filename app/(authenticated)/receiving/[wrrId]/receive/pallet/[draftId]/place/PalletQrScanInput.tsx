@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ReceivingCameraScanner } from "../../../_components/ReceivingCameraScanner";
 
-export function PalletQrScanInput({ palletId }: { palletId: string }) {
-  const [value, setValue] = useState("");
-  const [scanAttempted, setScanAttempted] = useState(false);
+export function PalletQrScanInput({ palletId, initialValue = "" }: { palletId: string; initialValue?: string }) {
+  const [value, setValue] = useState(initialValue);
+  const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue));
   const verified = value.trim() === palletId;
 
   function acceptScan(scanned: string) {

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound,redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { and,eq } from "drizzle-orm";
@@ -9,11 +8,15 @@ import { items } from "@/lib/db/schema/items";
 import { receivingPalletDraftContents,receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { splitReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { SplitDraftForm } from "./SplitDraftForm";
+import { getWrrDocument } from "@/lib/db/queries/receiving";
+import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 
 export default async function SplitReceivingPalletPage({params}:{params:Promise<{wrrId:string;draftId:string}>}){
   const {wrrId,draftId}=await params;
   const resolver=await createPageResolver();
   if((await requirePermission(resolver,"pallets.split")).kind!=="authorized" || (await requirePermission(resolver,"receiving.confirm")).kind!=="authorized") notFound();
+  const wrr=await getWrrDocument(db,wrrId);
+  if(!wrr) notFound();
   const draft=(await db.select({id:receivingPalletDrafts.id,palletId:receivingPalletDrafts.palletId,status:receivingPalletDrafts.status})
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id,draftId),eq(receivingPalletDrafts.wrrId,wrrId))).limit(1))[0];
   if(!draft||draft.status!=="staged") notFound();
@@ -31,7 +34,7 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
     redirect(`/receiving/${wrrId}/receive?result=split_error&reason=${encodeURIComponent(result.code)}`);
   }
   return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
-    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/label`} className="inline-flex min-h-12 items-center text-base font-semibold text-sky-900">← Pallet label</Link>
+    <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Pallet split · new labels</p>
     <h1 className="mt-1 text-2xl font-bold">Split {draft.palletId}</h1>
     <p className="mt-2 text-base text-slate-700">Use this when its contents need different destinations or more than one physical Pallet ID. The current label will be cancelled, and the carton counts must balance across both child pallets.</p>

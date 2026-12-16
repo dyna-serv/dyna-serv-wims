@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { Bot, Send, Sparkles } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody } from "@/components/ui/Modal";
@@ -12,33 +13,8 @@ import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type AnswerSource = { title: string; href: string; sourceType: "help" | "report" | "record"; asOf?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; sources?: AnswerSource[] };
-type LauncherPosition = { left: number; top: number };
-const LAUNCHER_SIZE = 56;
-const EDGE_GAP = 8;
-const POSITION_STORAGE_KEY = "wims:assistant-launcher-position:v1";
-
-function clampLauncherPosition(position: LauncherPosition, safe: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }): LauncherPosition {
-  const desktop = window.innerWidth >= 1024;
-  const minLeft = desktop ? (safe.desktopSidebarOpen ? 280 : 80) : EDGE_GAP;
-  const maxLeft = Math.max(minLeft, window.innerWidth - LAUNCHER_SIZE - EDGE_GAP);
-  const minTop = safe.scanFlow ? EDGE_GAP : (desktop ? 84 : 64);
-  const bottomClearance = safe.floor && !desktop && !safe.scanFlow ? 128 : EDGE_GAP;
-  const maxTop = Math.max(minTop, window.innerHeight - LAUNCHER_SIZE - bottomClearance);
-  return {
-    left: Math.max(minLeft, Math.min(position.left, maxLeft)),
-    top: Math.max(minTop, Math.min(position.top, maxTop)),
-  };
-}
-
-function describePosition(position: LauncherPosition): string {
-  const horizontalMax = Math.max(1, window.innerWidth - LAUNCHER_SIZE - EDGE_GAP * 2);
-  const verticalMax = Math.max(1, window.innerHeight - LAUNCHER_SIZE - EDGE_GAP * 2);
-  const horizontal = Math.round(((position.left - EDGE_GAP) / horizontalMax) * 100);
-  const vertical = Math.round(((position.top - EDGE_GAP) / verticalMax) * 100);
-  return `Assistant button position: ${horizontal}% from the left, ${vertical}% from the top. Use Enter or Space to open it.`;
-}
-
 const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
+const launcherStyle = { right: "max(1rem, env(safe-area-inset-right))", bottom: "max(1rem, env(safe-area-inset-bottom))" };
 
 function chatErrorMessage(status: number, code: string | undefined): string {
   if (code === "openrouter_free_quota") {
@@ -62,7 +38,7 @@ function chatErrorMessage(status: number, code: string | undefined): string {
   return ERROR_COPY;
 }
 
-export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }) {
+export function AssistantLauncher(_props: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }) {
   const pathname = usePathname() ?? "/";
   const pageContext = assistantPageContextFromPath(pathname);
   const { formatDateTime } = useFormatSettings();
@@ -74,76 +50,9 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [position, setPosition] = useState<LauncherPosition>({ left: 0, top: 0 });
-  const [positionReady, setPositionReady] = useState(false);
-  const [moveAnnouncement, setMoveAnnouncement] = useState("");
-  const dragStart = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
-  const didDrag = useRef(false);
+  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    if (positionReady) return;
-    let saved: LauncherPosition | null = null;
-    try {
-      const value = JSON.parse(window.localStorage.getItem(POSITION_STORAGE_KEY) ?? "null") as Partial<LauncherPosition> | null;
-      if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) saved = { left: value.left!, top: value.top! };
-    } catch { /* Use the default position when storage is unavailable or malformed. */ }
-    const mobileFloorOffset = floor ? 128 : 24;
-    setPosition(clampLauncherPosition(saved ?? { left: window.innerWidth - LAUNCHER_SIZE - 24, top: window.innerHeight - LAUNCHER_SIZE - mobileFloorOffset }, { floor, scanFlow, desktopSidebarOpen }));
-    setPositionReady(true);
-  }, [floor, scanFlow, desktopSidebarOpen, positionReady]);
-
-  useEffect(() => {
-    if (positionReady) setPosition((current) => clampLauncherPosition(current, { floor, scanFlow, desktopSidebarOpen }));
-    const onResize = () => setPosition((current) => clampLauncherPosition(current, { floor, scanFlow, desktopSidebarOpen }));
-    window.addEventListener("resize", onResize);
-    window.visualViewport?.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("resize", onResize);
-      window.visualViewport?.removeEventListener("resize", onResize);
-    };
-  }, [floor, scanFlow, desktopSidebarOpen, positionReady]);
-
-  useEffect(() => {
-    if (!positionReady) return;
-    try { window.localStorage.setItem(POSITION_STORAGE_KEY, JSON.stringify(position)); } catch { /* Dragging still works for this page view. */ }
-  }, [position, positionReady]);
-
-  function startDrag(event: PointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0) return;
-    dragStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: position.left, top: position.top };
-    didDrag.current = false;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function moveDrag(event: PointerEvent<HTMLButtonElement>) {
-    const start = dragStart.current;
-    if (!start || start.pointerId !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) + Math.abs(dy) > 5) didDrag.current = true;
-    if (didDrag.current) setPosition(clampLauncherPosition({ left: start.left + dx, top: start.top + dy }, { floor, scanFlow, desktopSidebarOpen }));
-  }
-
-  function endDrag(event: PointerEvent<HTMLButtonElement>) {
-    if (dragStart.current?.pointerId === event.pointerId) dragStart.current = null;
-    if (didDrag.current) setMoveAnnouncement(describePosition(position));
-    if (didDrag.current) window.setTimeout(() => { didDrag.current = false; }, 0);
-  }
-
-  function moveWithKeyboard(event: KeyboardEvent<HTMLButtonElement>) {
-    const delta = event.shiftKey ? 64 : 20;
-    const offsets: Record<string, LauncherPosition> = {
-      ArrowLeft: { left: -delta, top: 0 }, ArrowRight: { left: delta, top: 0 },
-      ArrowUp: { left: 0, top: -delta }, ArrowDown: { left: 0, top: delta },
-    };
-    const offset = offsets[event.key];
-    if (!offset) return;
-    event.preventDefault();
-    const next = clampLauncherPosition({ left: position.left + offset.left, top: position.top + offset.top }, { floor, scanFlow, desktopSidebarOpen });
-    setPosition(next);
-    setMoveAnnouncement(describePosition(next));
-  }
-
+  useEffect(() => setMounted(true), []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = question.trim();
@@ -173,30 +82,24 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
 
   return (
     <>
-      <div className="print:hidden fixed z-[45]" style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
-        <button
-          type="button"
-          aria-label="Open AI assistant. Drag to move, or use arrow keys to reposition."
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-describedby="assistant-launcher-help"
-          title="Ask AI · drag to move · use arrow keys to reposition"
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onKeyDown={moveWithKeyboard}
-          onClick={(event) => {
-            if (didDrag.current) { didDrag.current = false; event.preventDefault(); return; }
-            setOpen(true);
-          }}
-          className="flex h-14 w-14 touch-none select-none items-center justify-center rounded-full border border-primary/20 bg-primary text-surface shadow-elevation-3 transition-colors hover:bg-primary/90 active:cursor-grabbing active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 cursor-grab"
-        >
-          <Sparkles size={23} aria-hidden="true" />
-        </button>
-        <span id="assistant-launcher-help" className="sr-only">Hold and drag to move. On a keyboard, use arrow keys to move 20 pixels or Shift plus an arrow key to move 64 pixels. The button stays clear of the header, sidebar, and floor navigation.</span>
-        <span className="sr-only" role="status" aria-live="polite">{moveAnnouncement}</span>
-      </div>
+      {mounted && createPortal(
+        <div className="print:hidden fixed z-[45]" style={launcherStyle}>
+          <button
+            type="button"
+            aria-label="Open WIMS assistant"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-describedby="assistant-launcher-help"
+            title="Open WIMS assistant"
+            onClick={() => setOpen(true)}
+            className="flex h-14 w-14 items-center justify-center rounded-full border border-primary/20 bg-primary text-surface shadow-elevation-3 transition-colors hover:bg-primary/90 active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            <Sparkles size={23} aria-hidden="true" />
+          </button>
+          <span id="assistant-launcher-help" className="sr-only">Open the WIMS assistant.</span>
+        </div>,
+        document.body,
+      )}
 
       <Modal
         isOpen={open}

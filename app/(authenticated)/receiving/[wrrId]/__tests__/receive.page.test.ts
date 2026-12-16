@@ -147,10 +147,10 @@ describe(
       },
     );
 
-    it("uses a direct floor back action instead of an office breadcrumb trail", () => {
+    it("uses the Receiving Queue breadcrumb throughout the floor workflow", () => {
       const source = pageSource();
-      expect(source).toContain('aria-label="Back to WRR"');
-      expect(source).not.toContain("PageBreadcrumb");
+      expect(source).toContain('backLabel="Receiving Queue"');
+      expect(source).toContain("PageBreadcrumb");
     });
 
     it("keeps the receiving floor action surface opaque and readable", () => {
