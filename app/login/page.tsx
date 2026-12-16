@@ -1,268 +1,137 @@
-// Login page — office surface (not floor).
-//
-// Traceability:
-// - specs/05-ui-shell-and-navigation/design.md §3 (unauthenticated entry:
-//   single sign-in/recovery boundary from 04-services-and-infrastructure)
-//   and §7 (server-validated session; never trust client-supplied identity).
-// - specs/00-steering/ui-ux-design-plan.md §9 (office button: 44px height,
-//   brand-navy primary button; form inputs: brand-navy focus ring).
-//
-// Uses createClient() from @/lib/supabase/client (the SSR browser client)
-// for the auth call only — the server session resolver remains authoritative
-// for the protected shell's session state.
-
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
-import Image from "next/image";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AuthBrand } from "@/components/auth/AuthBrand";
+import { safeInternalPath } from "@/lib/auth/safe-internal-path";
+import { PasswordField } from "@/components/auth/PasswordField";
 import { signInAction } from "./actions";
 import { createClient } from "@/lib/supabase/client";
-
-function ArchEyeIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 13C5 6.5 19 6.5 21 13" />
-      <circle cx="12" cy="13.5" r="3.5" />
-    </svg>
-  );
-}
-
-function ArchEyeOffIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 13C5 6.5 19 6.5 21 13" />
-      <circle cx="12" cy="13.5" r="3.5" />
-      <line x1="3" y1="3" x2="21" y2="21" strokeWidth="2" />
-    </svg>
-  );
-}
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: "pending" | "success"; message: string } | null>(null);
   const [pending, setPending] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
-  // Detect invite link tokens, hash parameters, or invited user sessions
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const setup = params.get("setup");
+    if (setup === "pending") setNotice({ kind: "pending", message: "Your setup details were saved. An administrator must activate your access before you can sign in." });
+    else if (setup === "active") setNotice({ kind: "success", message: "Your account setup is complete. Sign in to continue." });
 
-    // 1. Check URL query parameters (e.g. ?code=... or ?error=...)
-    const searchParams = new URLSearchParams(window.location.search);
-    if (searchParams.get("activated") === "1") {
-      setSuccess("Your account is ready. Sign in to continue.");
-    }
-    const code = searchParams.get("code");
-    const errParam = searchParams.get("error_description") || searchParams.get("error");
-    if (errParam) {
-      setError(errParam);
-    }
+    const queryError = params.get("error_description") || params.get("error");
+    if (queryError) setError("This account link could not be opened. Ask your administrator for a new invitation or request a new password reset.");
 
+    const code = params.get("code");
     if (code) {
-      window.location.replace(`/auth/callback?code=${encodeURIComponent(code)}&next=/accept-invite`);
+      const callback = new URL("/auth/callback", window.location.origin);
+      callback.searchParams.set("code", code);
+      callback.searchParams.set("next", params.get("type") === "recovery" ? "/password-recovery" : "/accept-invite");
+      window.location.replace(`${callback.pathname}${callback.search}`);
       return;
     }
 
-    // Supabase can deliver invitations as a query-string OTP instead of a
-    // PKCE code. Route it through the server callback so the invite session
-    // is written to the SSR cookie before onboarding renders.
-    const tokenHash = searchParams.get("token_hash");
-    const tokenType = searchParams.get("type");
-    if (tokenHash && tokenType === "invite") {
-      const callbackUrl = new URL("/auth/callback", window.location.origin);
-      callbackUrl.search = searchParams.toString();
-      callbackUrl.searchParams.set("next", "/accept-invite");
-      window.location.replace(`${callbackUrl.pathname}${callbackUrl.search}`);
+    const tokenHash = params.get("token_hash");
+    const tokenType = params.get("type");
+    if (tokenHash && (tokenType === "invite" || tokenType === "recovery")) {
+      const callback = new URL("/auth/callback", window.location.origin);
+      callback.search = params.toString();
+      callback.searchParams.set("next", tokenType === "recovery" ? "/password-recovery" : "/accept-invite");
+      window.location.replace(`${callback.pathname}${callback.search}`);
       return;
     }
 
-    // 2. Check URL hash parameters (e.g. #access_token=...&type=invite)
     const hash = window.location.hash;
     if (hash && (hash.includes("type=invite") || hash.includes("type=recovery") || hash.includes("access_token"))) {
-      window.location.replace(`/accept-invite${hash}`);
+      const type = new URLSearchParams(hash.slice(1)).get("type");
+      window.location.replace(`${type === "recovery" ? "/password-recovery" : "/accept-invite"}${hash}`);
       return;
     }
 
-    // 3. Check if active session is already present and in 'invited' state
+    // Keep valid existing invite-session routing. The server still decides authorization.
     try {
       const supabase = createClient();
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        if (session?.user) {
-          supabase
-            .from("user_profiles")
-            .select("status")
-            .eq("id", session.user.id)
-            .maybeSingle()
-            .then(({ data: profile }) => {
-              if (profile?.status === "invited") {
-                window.location.replace("/accept-invite");
-              }
-            });
-        }
+      void supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session?.user) return;
+        void supabase.from("user_profiles").select("status, password_changed_at").eq("id", session.user.id).maybeSingle().then(({ data: profile }) => {
+          if (profile?.status === "invited" && !profile.password_changed_at) window.location.replace("/accept-invite");
+        });
       });
     } catch {
-      // ignore
+      // Sign-in remains available if the browser session check is unavailable.
     }
   }, []);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError(null);
+    setFieldErrors({});
+    const nextErrors: { email?: string; password?: string } = {};
+    if (!email.trim()) nextErrors.email = "Enter your email address.";
+    else if (!emailRef.current?.validity.valid) nextErrors.email = "Enter an email address in the correct format.";
+    if (!password) nextErrors.password = "Enter your password.";
+    if (Object.keys(nextErrors).length) {
+      setFieldErrors(nextErrors);
+      if (nextErrors.email) emailRef.current?.focus();
+      else passwordRef.current?.focus();
+      return;
+    }
+
     setPending(true);
-
     try {
-      let timeoutId: ReturnType<typeof setTimeout> | undefined;
-      const result = await Promise.race([
-        signInAction({ email, password }),
-        new Promise<never>((_, reject) => {
-          timeoutId = setTimeout(() => reject(new Error("Sign-in timed out")), 20_000);
-        }),
-      ]).finally(() => {
-        if (timeoutId) clearTimeout(timeoutId);
-      });
-
+      const result = await signInAction({ email, password });
       if (!result.ok) {
         setError(result.error);
         setPending(false);
         return;
       }
-
-      // Go directly to the authenticated dashboard. Keep pending true so
-      // button shows feedback while the browser executes the navigation.
-      window.location.replace("/");
+      window.location.replace(safeInternalPath(new URLSearchParams(window.location.search).get("next")));
     } catch {
-      setError("An unexpected error occurred. Please try again.");
+      setError("Sign-in is unavailable right now. Try again shortly.");
       setPending(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#eef3fb] px-4 py-8 sm:px-6">
-      <div className="w-full max-w-md">
-        <section className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-[0_18px_45px_rgba(15,39,104,0.12)] sm:p-9">
-          <header className="mb-8 text-center">
-            <Image
-              src="/logo-hd.png"
-              alt="Dyna-Serv"
-              width={128}
-              height={128}
-              priority
-              className="mx-auto mb-5 h-20 w-auto object-contain"
-            />
-            <p className="font-label text-xs font-semibold uppercase tracking-[0.18em] text-brand-navy/65">
-              DYNA-SERV GLOBAL CORPORATION
-            </p>
-            <h1 className="mt-2 font-heading text-2xl font-semibold text-brand-navy">
-              Welcome
-            </h1>
-            <p className="mt-2 font-body text-sm text-slate-500">
-              Sign in to access warehouse operations.
-            </p>
-          </header>
+    <main data-surface="office" className="flex min-h-screen items-center justify-center bg-background px-4 py-8 sm:px-6">
+      <section aria-labelledby="login-title" className="w-full max-w-4xl rounded-3xl border border-border bg-surface-white p-6 shadow-[0_18px_45px_rgba(15,39,104,0.10)] sm:p-[clamp(40px,4.8vh,72px)]">
+        <AuthBrand variant="featured" />
+        <header className="mb-[clamp(24px,2.8vh,42px)] text-center">
+          <h1 id="login-title" className="font-heading text-[clamp(36px,3.2vh,48px)] font-semibold leading-tight text-heading">Welcome</h1>
+          <p className="mt-2 font-body text-[clamp(18px,2vh,28px)] leading-7 text-text-secondary sm:mt-3 sm:leading-9">Sign in to access warehouse operations.</p>
+        </header>
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-          {error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 font-body text-sm text-red-700"
-            >
-              {error}
+        <div className="mx-auto w-full max-w-3xl">
+          {notice ? <p role="status" className={`mb-5 rounded-lg border px-4 py-3 font-body text-base leading-6 text-text-primary ${notice.kind === "pending" ? "border-status-pending/40 bg-status-pending/10" : "border-status-available/40 bg-status-available/10"}`}>{notice.message}</p> : null}
+          {error ? <p role="alert" className="mb-5 rounded-lg border border-error/40 bg-error/10 px-4 py-3 font-body text-base leading-6 text-error">{error}</p> : null}
+
+          <form onSubmit={handleSubmit} noValidate aria-busy={pending} className="space-y-[clamp(24px,2.2vh,34px)]">
+            <div className="space-y-1.5">
+              <label htmlFor="login-email" className="font-label text-[clamp(18px,1.7vh,24px)] font-semibold text-text-primary">Email <span aria-hidden="true">*</span></label>
+              <input ref={emailRef} id="login-email" name="email" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: undefined })); }} aria-invalid={Boolean(fieldErrors.email) || undefined} aria-describedby={fieldErrors.email ? "login-email-error" : undefined} className="h-[clamp(64px,6.4vh,96px)] w-full rounded-xl border border-border bg-surface-white px-4 font-body text-[clamp(18px,1.8vh,24px)] text-on-surface outline-hidden focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30" />
+              {fieldErrors.email ? <p id="login-email-error" className="font-body text-base text-error">{fieldErrors.email}</p> : null}
             </div>
-          )}
 
-          {success && (
-            <div
-              role="status"
-              className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 font-body text-sm text-emerald-700"
-            >
-              {success}
+            <div className="space-y-2">
+              <PasswordField size="large" inputRef={passwordRef} id="login-password" label="Password" value={password} onChange={(value) => { setPassword(value); setFieldErrors((current) => ({ ...current, password: undefined })); }} autoComplete="current-password" error={fieldErrors.password} />
+              <div className="flex min-h-11 items-center justify-end">
+                <a href="/password-recovery" className="inline-flex min-h-11 items-center font-label text-[clamp(16px,1.4vh,20px)] font-semibold text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Forgot password?</a>
+              </div>
             </div>
-          )}
 
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="login-email"
-              className="font-label text-sm font-semibold text-slate-700"
-            >
-              Email
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-invalid={Boolean(error) || undefined}
-              className="h-12 rounded-lg border border-slate-300 bg-surface-white px-3.5 font-body text-base text-on-surface outline-hidden transition focus:border-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy/20"
-            />
-          </div>
+            <button type="submit" disabled={pending} className="inline-flex min-h-[clamp(64px,6.4vh,96px)] w-full items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-[clamp(18px,2vh,28px)] font-bold uppercase tracking-[0.06em] text-surface-white transition hover:bg-brand-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60">
+              {pending ? "Signing in…" : "Sign in"}
+            </button>
+            {pending ? <p role="status" className="text-center font-body text-base text-text-secondary">Checking your sign-in details.</p> : null}
+          </form>
 
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="login-password"
-              className="font-label text-sm font-semibold text-slate-700"
-            >
-              Password
-            </label>
-            <div className="relative">
-              <input
-                id="login-password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={Boolean(error) || undefined}
-                className="h-12 w-full rounded-lg border border-slate-300 bg-surface-white px-3.5 pr-12 font-body text-base text-on-surface outline-hidden transition focus:border-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy/20"
-              />
-              <button
-                type="button"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onClick={() => setShowPassword((visible) => !visible)}
-                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-on-surface/60 hover:text-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-              >
-                {showPassword ? <ArchEyeOffIcon size={18} /> : <ArchEyeIcon size={18} />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={pending}
-            className="mt-1 flex h-12 min-h-12 w-full items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-sm font-semibold uppercase tracking-[0.08em] text-surface-white transition hover:bg-brand-royal-blue focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {pending ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
-
-          <p className="mt-7 text-center font-body text-xs text-slate-500">
-            Authorized personnel only. Contact your administrator if you need access.
-          </p>
-        </section>
-      </div>
+          <p className="mt-[clamp(24px,2.6vh,40px)] border-t border-border pt-[clamp(16px,2vh,30px)] text-center font-body text-[clamp(16px,1.5vh,22px)] leading-7 text-text-secondary">Authorized personnel only. Ask your administrator for an invitation if you need access.</p>
+        </div>
+      </section>
     </main>
   );
 }

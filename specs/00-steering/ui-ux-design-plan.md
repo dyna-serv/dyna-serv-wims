@@ -1,6 +1,28 @@
 Dyna-Serv WIMS — Unified UI/UX & Visual Design System
 Status: Unified planning and design reference
 Sources combined: UI/UX Design Plan — Workflow-Aligned Application Experience + Brand Identity & Design System — Dyna-Serv
+
+## Apple Human Interface Guidelines — standing redesign reference
+
+For every future redesign, audit and apply the relevant current Apple Human
+Interface Guidelines (HIG) alongside this plan and the owning approved feature
+spec. Treat the HIG as a standing design reference, not as a reason to replace
+the established Dyna-Serv brand or approved workflow contracts. Select guidance
+that applies to the target surface and platform; for this web application,
+translate applicable principles into web patterns rather than copying
+Apple-platform-only components or claiming Apple platform conformance.
+
+Reference: [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/), including [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility/) and [Layout](https://developer.apple.com/design/human-interface-guidelines/layout/).
+
+At minimum, each redesign review must consider the relevant HIG guidance for
+accessibility, layout and adaptability, typography, color and contrast, inputs,
+controls, feedback, and navigation. Check that the result has clear reading and
+focus order; accessible labels and announcements; keyboard and touch operation;
+adequate target size and spacing; readable text and contrast; status cues that
+do not rely on color alone; responsive behavior at narrow and wide sizes; and
+familiar, predictable form controls. Record the HIG topics consulted and any
+platform-specific guidance intentionally not applicable in the feature's
+design/implementation review.
 1. Purpose and Source Hierarchy
 This document combines the workflow-focused UI/UX plan with the approved visual design system into one reference for designing Dyna-Serv WIMS.
 It defines:

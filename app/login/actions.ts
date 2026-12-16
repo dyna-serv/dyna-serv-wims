@@ -22,7 +22,15 @@ export async function signInAction(input: {
       password: input.password,
     });
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      if (error.status === 429) {
+        return { ok: false, error: "Too many sign-in attempts. Wait a few minutes, then try again." };
+      }
+      if (error.status && error.status >= 500) {
+        return { ok: false, error: "Sign-in is unavailable right now. Try again shortly." };
+      }
+      return { ok: false, error: "Unable to sign in. Check your email and password, then try again." };
+    }
 
     // Recovery for accounts saved by the old profile form. A base64 avatar
     // in user_metadata is copied into the JWT and can make the first
