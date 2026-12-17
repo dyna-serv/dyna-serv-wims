@@ -249,10 +249,10 @@ export function PutawayLocationSelector({
                 <label className="block font-label text-label font-bold text-on-surface">Cartons
                   <input type="number" min="1" max={Math.max(0, safeQuantity - lotGroups.reduce((sum, item, itemIndex) => itemIndex === index ? sum : sum + Math.max(0, Math.floor(Number(item.cartonCount) || 0)), 0))} step="1" value={group.cartonCount} onChange={(event) => updateLotGroupCartonCount(index, event.target.value)} className="mt-1 h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-mono-md text-on-surface focus:outline-hidden focus:ring-4 focus:ring-brand-navy" />
                 </label>
-                {lotGroups.length > 1 && <button type="button" onClick={() => removeLotGroup(index)} className="h-14 rounded-lg border border-status-held/40 px-3 font-label text-label font-bold text-status-held">Remove</button>}
+                {lotGroups.length > 1 && <button type="button" onClick={() => removeLotGroup(index)} className="min-h-11 rounded-lg border border-status-held/40 px-3 text-sm font-bold text-status-held">Remove</button>}
               </div>
             ))}
-            <button type="button" onClick={addLotGroup} disabled={!canAddLotGroup} className="min-h-14 rounded-lg border border-primary/30 bg-surface-white px-4 font-label text-label-xs font-bold text-primary disabled:cursor-not-allowed disabled:opacity-50">+ Add another lot group</button>
+            <button type="button" onClick={addLotGroup} disabled={!canAddLotGroup} className="min-h-12 rounded-lg border border-primary/30 bg-surface-white px-4 text-base font-bold text-primary disabled:cursor-not-allowed disabled:opacity-50">+ Add another lot group</button>
           </div>
           <p aria-live="polite" className="mt-3 font-body text-body-md text-text-grey">
             {lotGroupsTotal} / {safeQuantity} cartons grouped{lotGroupsRemaining > 0 ? ` · ${lotGroupsRemaining} remaining` : ""}.

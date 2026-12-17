@@ -49,7 +49,7 @@ export function ReceivingCameraScanner({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-surface-white font-heading font-semibold text-body-md text-brand-navy hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-surface-white px-4 text-base font-semibold text-brand-navy hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           <Camera size={16} className="text-brand-navy" aria-hidden="true" />
           <span>Open Camera Barcode / QR Scanner</span>
@@ -69,7 +69,7 @@ export function ReceivingCameraScanner({
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="inline-flex min-h-14 items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-label text-label-xs font-semibold text-slate-700 hover:bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             >
               <X size={13} />
               <span>Close Camera</span>

@@ -42,7 +42,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "identification_issue" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
@@ -221,15 +221,14 @@ export async function releaseReceivingPalletDraft(
  * the transaction; a retry returns the saved result. */
 export async function commitReceivingPalletDraft(
   resolver: RequestAuthorizationResolver,
-  input: { draftId: string; scannedPalletId: string; locationLabel: string; idempotencyKey: string; expiryAcknowledgement?: ExpiryAcknowledgementInput },
+  input: { draftId: string; scannedPalletId: string; idempotencyKey: string; expiryAcknowledgement?: ExpiryAcknowledgementInput },
   rlsDeps: RlsTransactionDeps = deps,
 ): Promise<ReceivingPalletCommitResult> {
   const permission = await requirePermission(resolver, "receiving.confirm");
   if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
   const scannedPalletId = typeof input?.scannedPalletId === "string" ? input.scannedPalletId.trim().slice(0, 100) : "";
-  const locationLabel = typeof input?.locationLabel === "string" ? input.locationLabel.trim().slice(0, 100) : "";
-  if (!/^[0-9a-f-]{36}$/i.test(input?.draftId ?? "") || !/^[0-9a-f-]{36}$/i.test(input?.idempotencyKey ?? "") || !locationLabel) return { ok: false, code: "invalid_input" };
+  if (!/^[0-9a-f-]{36}$/i.test(input?.draftId ?? "") || !/^[0-9a-f-]{36}$/i.test(input?.idempotencyKey ?? "")) return { ok: false, code: "invalid_input" };
   if (!scannedPalletId) return { ok: false, code: "pallet_scan_required" };
   const quarantine = false;
   try {
@@ -262,9 +261,7 @@ export async function commitReceivingPalletDraft(
       if (!savedAllocations.length) return { ok: false as const, code: "allocation_mismatch" as const };
       if (savedAllocations.some((a) => a.is_active !== true || a.location_type !== "storage")) return { ok: false as const, code: "location_unavailable" as const };
       const allocationLocations = [...new Map(savedAllocations.map((a) => [String(a.location_id), a])).values()];
-      const location = allocationLocations[0];
       const inspection = false;
-      if (allocationLocations.length === 1 && locationLabel && locationLabel.toLowerCase() !== String(location.label).toLowerCase()) return { ok: false as const, code: "identification_issue" as const };
       const contents = await runRows(tx, `SELECT c.id, c.wrr_item_id, c.item_id, c.lot_number, c.carton_count, c.quantity,
           c.spq_snapshot, wi.expected_qty, wi.expected_carton_count, wi.scanned_qty, wi.lot_number AS expected_lot,
           wi.manufacture_date, wi.expiry_date, wi.committed_at, COALESCE(wi.unit_cbm, i.volume_cbm) AS unit_cbm,
@@ -354,7 +351,7 @@ export async function commitReceivingPalletDraft(
       if (expiryLines.length && !validateExpiryAcknowledgement(input.expiryAcknowledgement, expiryLines, now)) throw new Error(`receiving_expiry_acknowledgement_required:${reviewKey}`);
 
       const pallet = (await runRows(tx, `INSERT INTO public.pallets (pallet_id,item_id,lot_number,lot_id,wrr_item_id,carton_count,external_reference,location_id)
-        VALUES ($1,NULL,NULL,NULL,NULL,$2,$3,$4) RETURNING id`, [draft.pallet_id,totalCartons,draft.external_reference,allocationLocations.length === 1 ? location.id : null]))[0];
+        VALUES ($1,NULL,NULL,NULL,NULL,$2,$3,$4) RETURNING id`, [draft.pallet_id,totalCartons,draft.external_reference,allocationLocations.length === 1 ? allocationLocations[0].location_id : null]))[0];
       if (!pallet) throw new Error("pallet_insert_failed");
       let palletPosition = 0;
       let units = 0;
@@ -392,8 +389,8 @@ export async function commitReceivingPalletDraft(
         }
         await runRows(tx, `INSERT INTO public.wrr_item_putaway_allocations (wrr_item_id,location_id,qty,created_by_user_id) VALUES ($1,$2,$3,$4) ON CONFLICT (wrr_item_id,location_id) DO UPDATE SET qty=public.wrr_item_putaway_allocations.qty+EXCLUDED.qty`, [lineId,entry.locationId,entry.cartonCount,session.userId]);
       }
-      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.id), cartons:totalCartons }),session.userId]);
-      const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? String(location.label) : "Multiple storage locations", cartons:totalCartons, units, inspection };
+      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons }),session.userId]);
+      const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? String(allocationLocations[0].label) : "Multiple storage locations", cartons:totalCartons, units, inspection };
       if (expiryLines.length && input.expiryAcknowledgement) {
         const lineIds=[...new Set(expiryLines.map(line=>line.wrrItemId))];
         for(const wrrItemId of lineIds){

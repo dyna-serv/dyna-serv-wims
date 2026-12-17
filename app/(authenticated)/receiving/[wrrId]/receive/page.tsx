@@ -441,15 +441,15 @@ export default async function ReceiveFloorPage({
       {receivableLineCount===0&&<p role="status" className="mt-4 rounded-xl border border-status-pending/40 bg-status-pending p-4 font-body text-body-md">No open WRR lines have an active enrolled item and carton quantity. Return to the WRR to review item enrollment and expected packaging.</p>}
       {stagedPalletDrafts.length>0&&<section aria-labelledby="continue-pallet-heading" className="mt-4 rounded-2xl border-2 border-primary/30 bg-surface-white p-4 sm:p-5">
         <h2 id="continue-pallet-heading" className="font-heading text-body-lg font-bold text-brand-navy">Next step</h2>
-        {(() => { const draft = stagedPalletDrafts.find((item) => item.status === "staged") ?? stagedPalletDrafts[0]; const isCommitted = draft.status === "committed"; const destination = isCommitted ? `/receiving/${wrrId}/receive/pallet/${draft.id}/label` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place?edit=1`; const actionLabel = isCommitted ? "Reprint pallet label" : "Continue to Step 2 · Location"; return <div className="mt-3 flex flex-col gap-3 rounded-xl border border-outline-variant/50 bg-surface-white p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-all font-mono text-body-md font-bold text-on-surface">{draft.palletId}</span><Link href={destination} aria-label={`${actionLabel} for pallet ${draft.palletId}`} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-label text-body-md font-bold text-surface-white shadow-elevation-1 hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"><span>{actionLabel}</span>{isCommitted ? <QrCode size={18} aria-hidden="true" /> : <span aria-hidden="true">→</span>}</Link></div>; })()}
+        {(() => { const draft = stagedPalletDrafts.find((item) => item.status === "staged") ?? stagedPalletDrafts[0]; const isCommitted = draft.status === "committed"; const destination = isCommitted ? `/receiving/${wrrId}/receive/pallet/${draft.id}/label` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place?edit=1`; const actionLabel = isCommitted ? "Reprint pallet label" : "Continue to Step 2 · Location"; return <div className="mt-3 flex flex-col gap-3 rounded-xl border border-outline-variant/50 bg-surface-white p-4 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 break-all font-mono text-body-md font-bold text-on-surface">{draft.palletId}</span><Link href={destination} aria-label={`${actionLabel} for pallet ${draft.palletId}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-base font-bold text-surface-white shadow-elevation-1 hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"><span>{actionLabel}</span>{isCommitted && <QrCode size={18} aria-hidden="true" />}</Link></div>; })()}
       </section>}
       {isReceivable&&canStartReceiving.kind==="authorized"&&pendingPalletCount===0&&stagedPalletDrafts.some(draft=>draft.status==="committed")&&<form action={handleFinalizeMixed} className="mt-5 rounded-2xl border border-outline-variant/50 bg-surface-white p-4">
         <h2 className="font-heading text-body-lg font-bold">Reconcile WRR cartons</h2>
         <p className="mt-2 font-body text-body-md">Compare posted pallet cartons with the WRR. Any shortage will be recorded as a receiving discrepancy.</p>
         <label className="mt-3 flex min-h-14 items-start gap-3 font-body text-body-md"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5"/><span>I reviewed the pallet totals and confirm the receipt count is final.</span></label>
-        <button type="submit" className="mt-3 min-h-16 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
+        <button type="submit" className="mt-3 min-h-12 w-full rounded-xl bg-primary px-4 text-base font-bold text-surface-white">Finish and reconcile receipt</button>
       </form>}
-      {stagedPalletDrafts.length === 0 && receivableLineCount > 0 && <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-4 flex min-h-14 items-center justify-center rounded-xl bg-primary px-5 py-3 font-heading text-body-md font-bold text-surface-white">Start first physical pallet</Link>}
+      {stagedPalletDrafts.length === 0 && receivableLineCount > 0 && <Link href={`/receiving/${wrrId}/receive/pallet/new`} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-bold text-surface-white">Start first physical pallet</Link>}
     </main>;
   }
 
@@ -483,7 +483,7 @@ export default async function ReceiveFloorPage({
               {stagedPalletDrafts.map((draft) => (
                 <li key={draft.id}>
                   <Link href={draft.status === "committed" ? `/receiving/${wrrId}/receive/pallet/${draft.id}/label` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place`} className="flex min-h-12 items-center justify-between rounded-lg border border-outline-variant/40 px-3 text-base font-semibold text-primary">
-                    <span>{draft.palletId}</span><span>{draft.status === "committed" ? "Placed · reprint label →" : "Staged · choose location →"}</span>
+                    <span>{draft.palletId}</span><span>{draft.status === "committed" ? "Placed · reprint label" : "Staged · choose location"}</span>
                   </Link>
                 </li>
               ))}
@@ -496,7 +496,7 @@ export default async function ReceiveFloorPage({
           <h2 className="font-heading text-body-lg font-bold text-on-surface">Reconcile WRR cartons</h2>
           <p className="mt-2 font-body text-body-md text-on-surface">Compare the cartons posted on all pallets with each WRR line. Any shortage will be recorded as a receiving discrepancy.</p>
           <label className="mt-3 flex min-h-12 items-start gap-3 font-body text-body-md text-on-surface"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5" /><span>I have reviewed the pallet totals and confirmed this receipt count is final.</span></label>
-          <button type="submit" className="mt-3 min-h-14 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
+          <button type="submit" className="mt-3 min-h-12 w-full rounded-xl bg-primary px-4 text-base font-bold text-surface-white">Finish and reconcile receipt</button>
         </form>}
           </>
         )}
@@ -552,7 +552,7 @@ export default async function ReceiveFloorPage({
                   </p>
                   <button
                     type="submit"
-                    className="flex min-h-16 w-full items-center justify-center rounded bg-primary px-5 py-3 font-heading text-body-lg font-bold text-surface-white focus:outline-hidden focus:ring-4 focus:ring-brand-navy motion-safe:active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-100"
+                    className="flex min-h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-surface-white focus:outline-hidden focus:ring-4 focus:ring-brand-navy motion-safe:active:scale-[0.98] motion-safe:transition-transform motion-safe:duration-100"
                   >
                     Start receiving
                   </button>
@@ -807,7 +807,7 @@ export default async function ReceiveFloorPage({
                 <div className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 border-t border-outline-variant/30 bg-surface-white p-3 sm:static sm:mx-0 sm:mb-0 sm:p-0 sm:border-0 sm:bg-transparent">
                   <OnlineOnlySubmitButton
                     type="submit"
-                    className="flex h-14 w-full items-center justify-center rounded-xl bg-primary font-heading font-bold text-title-md text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
+                    className="flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 text-base font-bold text-surface-white motion-safe:active:scale-[0.97] motion-safe:transition-transform motion-safe:duration-100 focus:outline-hidden focus:ring-4 focus:ring-primary/20 disabled:opacity-50 shadow-md cursor-pointer hover:bg-primary/90"
                   >
                     Confirm carton placement
                   </OnlineOnlySubmitButton>

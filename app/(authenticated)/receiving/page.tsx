@@ -354,7 +354,7 @@ async function ReceiveTab({
                   <div className="flex flex-wrap justify-end gap-2">
                     <Link
                       href={`/receiving/${row.id}/receive`}
-                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
+                      className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand-navy px-4 text-base font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
                     >
                       Begin Receiving
                     </Link>
@@ -364,7 +364,7 @@ async function ReceiveTab({
                         <p className="text-xs text-slate-700">Cancel this WRR? It will remain in audit history and leave the active queue.</p>
                         <form action={handleCancel} className="mt-2">
                           <input type="hidden" name="wrrId" value={row.id} />
-                          <button type="submit" className="min-h-10 w-full rounded-lg bg-rose-700 px-3 text-xs font-bold text-white hover:bg-rose-800">Confirm cancellation</button>
+                      <button type="submit" className="min-h-11 w-full rounded-lg bg-rose-700 px-3 text-sm font-bold text-white hover:bg-rose-800">Confirm cancellation</button>
                         </form>
                       </div>
                     </details>}

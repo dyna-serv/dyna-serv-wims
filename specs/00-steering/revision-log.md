@@ -3514,3 +3514,22 @@ Apple HIG Accessibility (perceivable content, contrast, labels) and Layout
 guidance on accessible image alternatives and not relying on color alone.
 References: https://developer.apple.com/design/human-interface-guidelines/accessibility/
 and https://developer.apple.com/design/human-interface-guidelines/layout/.
+
+## 2026-12-17 — Compact Receiving actions
+
+Removed directional arrow icons and glyphs from Receiving actions and navigation
+labels. Standardized prominent action controls to a 48px minimum height with
+consistent text sizing; compact secondary controls retain at least a 44px touch
+target. UI guidance reviewed: Apple HIG Buttons (consistent button heights,
+clear labels, and minimum hit regions) and `ui-ux-pro-max` guidance for clear,
+consistent interactive controls.
+Reference: https://developer.apple.com/design/human-interface-guidelines/buttons.
+
+## 2026-12-17 — Concise pallet verification and placement retry fix
+
+After QR verification, Step 4 now shows the pallet ordinal and Verified state
+with a larger saved-location summary; it removes repeated scan and success
+copy. Fixed pallet placement to use the saved allocation's location ID when
+creating the pallet and event, and removed a stale URL location-label comparison
+from commit validation. Saved Step 2 allocations remain authoritative, and the
+next staged pallet opens with an empty scan field.

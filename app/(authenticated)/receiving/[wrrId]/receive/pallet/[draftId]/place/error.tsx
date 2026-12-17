@@ -14,7 +14,7 @@ export default function ReceivingLocationStepError({ reset }: { error: Error & {
     <main data-surface="floor" className="mx-auto flex min-h-[50vh] w-full max-w-2xl flex-col items-center justify-center gap-4 p-floor-padding text-center" role="alert">
       <h1 className="font-heading text-headline-md font-bold text-heading">{step}</h1>
       <p className="font-body text-body-md text-text-secondary">This step could not load.</p>
-      <button type="button" onClick={reset} className="min-h-16 w-full rounded-full bg-primary px-6 font-label text-body-md font-bold text-surface-white active:bg-primary-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto">Retry Step</button>
+      <button type="button" onClick={reset} className="min-h-12 w-full rounded-lg bg-primary px-4 text-base font-bold text-surface-white active:bg-primary-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto">Retry Step</button>
     </main>
   );
 }

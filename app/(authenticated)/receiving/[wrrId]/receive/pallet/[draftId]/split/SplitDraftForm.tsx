@@ -33,7 +33,7 @@ export function SplitDraftForm({rows,requestId,save}:{rows:Row[];requestId:strin
     <input type="hidden" name="firstCartons" value="[]" />
     <input type="hidden" name="requestId" value={requestId} />
     <footer className="mt-5 flex justify-end border-t border-slate-200 pt-4">
-      <button type="submit" className="min-h-11 rounded-lg bg-brand-navy px-5 text-base font-bold text-white shadow-sm hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-4 focus-visible:ring-brand-navy/30">Split into two pallets</button>
+      <button type="submit" className="min-h-12 rounded-lg bg-brand-navy px-4 text-base font-bold text-white shadow-sm hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-4 focus-visible:ring-brand-navy/30">Split into two pallets</button>
     </footer>
   </form>;
 }

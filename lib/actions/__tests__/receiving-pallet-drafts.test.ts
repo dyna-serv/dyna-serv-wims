@@ -34,7 +34,6 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
     const result = await commitReceivingPalletDraft(resolver, {
       draftId: "22222222-2222-2222-2222-222222222222",
       scannedPalletId: "",
-      locationLabel: "A1-01",
       idempotencyKey: "33333333-3333-3333-3333-333333333333",
     }, deps);
 
@@ -58,7 +57,6 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
     const result = await commitReceivingPalletDraft(resolver, {
       draftId: "22222222-2222-2222-2222-222222222222",
       scannedPalletId: "PAL-WRONG",
-      locationLabel: "A1-01",
       idempotencyKey: "33333333-3333-3333-3333-333333333333",
     }, deps);
 

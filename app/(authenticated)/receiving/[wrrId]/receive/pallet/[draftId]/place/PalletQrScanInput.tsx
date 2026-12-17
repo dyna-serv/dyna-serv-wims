@@ -17,13 +17,20 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
 
   return (
     <section aria-labelledby="pallet-qr-heading" className="space-y-2 rounded-xl border border-slate-300 bg-white p-4">
-      <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block text-base font-semibold">
-        Verify this pallet QR{batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : ""}
-      </label>
-      <p id="pallet-qr-help" className="text-base text-slate-700">
-        Scan the QR label to verify this pallet.
-      </p>
-      {verified ? <input type="hidden" name="scannedPalletId" value={palletId} /> : <input
+      {verified ? <>
+        <h2 id="pallet-qr-heading" className="text-base font-bold text-emerald-800">
+          Pallet{batchTotal > 1 ? ` ${batchOrdinal} of ${batchTotal}` : ""} verified
+        </h2>
+        <input type="hidden" name="scannedPalletId" value={palletId} />
+        {locationSummary && <p className="text-base font-medium text-slate-700">{locationSummary}</p>}
+      </> : <>
+        <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block text-base font-semibold">
+          Pallet{batchTotal > 1 ? ` ${batchOrdinal} of ${batchTotal}` : ""}
+        </label>
+        <p id="pallet-qr-help" className="text-base text-slate-700">
+          Scan the QR label to verify this pallet.
+        </p>
+        <input
           id="scanned-pallet-id"
           ref={inputRef}
           name="scannedPalletId"
@@ -48,16 +55,14 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
           }}
           placeholder="Scan pallet QR"
           className="h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 font-mono text-base focus:border-sky-900 focus:outline-none focus:ring-4 focus:ring-sky-900/20"
-        />}
-      <p id="pallet-qr-status" role="status" aria-live="polite" className={`text-base font-semibold ${verified ? "text-emerald-800" : scanAttempted ? "text-rose-800" : "text-slate-700"}`}>
-        {verified
-          ? "Pallet QR verified. Review placement and confirm next."
-          : scanAttempted
+        />
+        <p id="pallet-qr-status" role="status" aria-live="polite" className={`text-base font-semibold ${scanAttempted ? "text-rose-800" : "text-slate-700"}`}>
+          {scanAttempted
             ? "This QR does not match the pallet shown above. Scan the correct pallet label."
             : "Waiting for this pallet's QR scan."}
-      </p>
-      {verified && locationSummary && <p className="text-xs text-slate-600">{locationSummary}</p>}
-      {!verified && <ReceivingCameraScanner onScanSubmitted={acceptScan} />}
+        </p>
+        <ReceivingCameraScanner onScanSubmitted={acceptScan} />
+      </>}
     </section>
   );
 }

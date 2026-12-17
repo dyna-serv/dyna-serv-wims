@@ -71,13 +71,13 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
         <LocationCombobox id={`allocation-location-${index}`} options={optionsForRow(index)} value={row.locationLabel} onChange={(locationLabel) => update(index, { locationLabel })} placeholder="Search storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}`} compact />
         <label className="sr-only" htmlFor={`allocation-count-${index}`}>Cartons at location</label>
         <input id={`allocation-count-${index}`} type="number" min={0} max={Math.max(0, content.cartonCount - ((totals.get(content.id) ?? 0) - (Number(row.cartonCount) || 0)))} value={row.cartonCount} onChange={(event) => updateCartonCount(index, Number(event.target.value))} className="h-14 min-w-0 rounded-lg border border-slate-300 px-3 text-center font-mono" />
-        <button type="button" onClick={() => remove(index)} className="h-14 min-w-11 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" aria-label={`Remove allocation ${index + 1}`}>×</button>
+        <button type="button" onClick={() => remove(index)} className="min-h-11 min-w-11 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" aria-label={`Remove allocation ${index + 1}`}>×</button>
       </div>)}</div>
-      <button type="button" onClick={() => add(content.id)} className="mt-2 min-h-10 rounded-lg border border-brand-navy px-3 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">+ Add another location</button>
+      <button type="button" onClick={() => add(content.id)} className="mt-2 min-h-11 rounded-lg border border-brand-navy px-3 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">+ Add another location</button>
     </div>)}
     <input type="hidden" name="allocations" value={JSON.stringify(rows)} />
     {!complete && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Assign every carton exactly once. The Continue button stays unavailable until each line is conserved.</p>}
   </section>
-  <button type="submit" disabled={!complete} className="min-h-14 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
+  <button type="submit" disabled={!complete} className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
   </>;
 }

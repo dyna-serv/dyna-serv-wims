@@ -28,7 +28,6 @@ const messages: Record<string, string> = {
   location_occupied: "That Storage location already has a pallet. Scan another active location.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
   allocation_mismatch: "Every carton must be assigned exactly once. Review the storage allocations and retry.",
-  identification_issue: "The saved storage allocation could not be tied to the original pallet contents. Review the location and carton counts; no inventory was posted.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
   item_not_enrolled: "A pallet item is no longer active or enrolled to this Organization. Ask a supervisor to review Master Data.",
   expiry_blocked: "This item cannot be stored under its expiry policy. Ask a supervisor to review the item before placing it.",
@@ -39,7 +38,7 @@ const messages: Record<string, string> = {
   commit_failed: "The Pallet ID was verified, but placement did not complete. Nothing was posted. Your scanned Pallet ID is kept so you can retry; if it fails again, ask a supervisor to check the receiving error log.",
 };
 
-export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; location?:string; scannedPalletId?:string; split?:string; edit?:string; batchTotal?:string }> }) {
+export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; scannedPalletId?:string; split?:string; edit?:string; batchTotal?:string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
   const resolver = await createPageResolver();
@@ -147,7 +146,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     "use server";
     const actionResolver = await createPageResolver();
     const flowAction = String(formData.get("flowAction") ?? "place");
-    const selectedLocation = String(formData.get("locationLabel") ?? "").trim();
     const scannedPallet = String(formData.get("scannedPalletId") ?? "").trim();
     const requestKey = String(formData.get("idempotencyKey") ?? "");
     const batchTotalParam = String(formData.get("batchTotal") ?? "");
@@ -165,13 +163,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       redirect(`/receiving/${wrrId}/receive/pallet/${stagedDrafts[0].id}/label?requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (flowAction === "verify_qr") {
-      if (scannedPallet !== draft.palletId) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
-      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&location=${encodeURIComponent(selectedLocation)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      if (scannedPallet !== draft.palletId) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     const input = {
       draftId,
       scannedPalletId: scannedPallet,
-      locationLabel: selectedLocation,
       idempotencyKey: requestKey,
       expiryAcknowledgement: formData.get("expiryAcknowledged") === "on" ? {
         acknowledged: true,
@@ -193,7 +190,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       }
       redirect(`/receiving/${wrrId}/receive?result=pallet_placed&pallet=${encodeURIComponent(result.palletId)}&location=${encodeURIComponent(result.locationLabel)}&cartons=${result.cartons}`);
     }
-    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&location=${encodeURIComponent(input.locationLabel)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}&batchTotal=${encodeURIComponent(batchTotalParam)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
+    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}&batchTotal=${encodeURIComponent(batchTotalParam)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
   }
 
   const batchSuffix = batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
@@ -220,7 +217,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   return <main className="mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 pt-4 pb-6 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
-    {!editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
+    {!editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
     {editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{editingAllocations ? stepLabel : `Confirmation · Step 4 of 4${batchSuffix}`}</p>
     <h1 className="mt-1 text-2xl font-bold">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
@@ -243,7 +240,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {destinationSelected && <>
-        <input type="hidden" name="locationLabel" value={query.location ?? (savedAllocations.length === 1 ? savedAllocations[0]?.locationLabel ?? "" : "Multiple storage locations")} />
         <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} locationSummary={locationSummary} />
       </>}
 

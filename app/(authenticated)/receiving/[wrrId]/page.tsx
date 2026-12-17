@@ -27,7 +27,7 @@ import { getWrrDocument, getWrrPutawayAllocations } from "@/lib/db/queries/recei
 import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 import { resolveReceivingDiscrepancy } from "@/lib/actions/receiving-discrepancies";
 import { startReceiving, getCiplSignedUrl, cancelWrr } from "@/lib/actions/receiving";
-import { FlaskConical, ChevronRight } from "@/components/ui/icons";
+import { FlaskConical } from "@/components/ui/icons";
 import { CiplDocumentLink, type SignedUrlResult } from "./_components/CiplDocumentLink";
 import { JumpToShipmentDetailsButton, WrrDetailTabs } from "./_components/WrrDetailTabs";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
@@ -327,10 +327,9 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
 
           <Link
             href="/inventory?tab=inspection"
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2.5 font-label text-label font-bold text-white shadow-xs hover:bg-amber-700 transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-amber-600 px-4 text-base font-bold text-white shadow-xs hover:bg-amber-700 transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500"
           >
             <span>Open Inspection Queue</span>
-            <ChevronRight size={16} />
           </Link>
         </div>
       )}
