@@ -27,7 +27,9 @@ must be read with `requirements.md`, `design.md`, and `tasks.md`.
 - Step 2 shows one allocation editor for the current pallet and a compact
   Pending/Completed list for the batch. Opening a Pending pallet saves the
   current complete allocation first. Completed staged allocations include an
-  Edit action; editing one opens only that pallet's allocation card.
+  Edit action; editing one opens only that pallet's allocation card. Pending
+  also includes saved allocations that are invalid or conflict with an active
+  or staged pallet reservation, so they can be corrected before Step 3.
 - Step 3 renders and prints exactly one QR label for each original pallet.
 - Step 4 verifies each original Pallet ID and confirms each saved location
   allocation separately using location identification and actual carton

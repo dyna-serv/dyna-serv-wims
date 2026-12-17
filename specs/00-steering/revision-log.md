@@ -3564,6 +3564,8 @@ Step 2 now shows one active pallet allocation card. Other staged pallets show
 Pending or Completed status; Completed allocations can be opened with Edit.
 Storage locations assigned to another staged pallet are unavailable in
 suggestions and rejected on save, preventing two pallets from reserving one
-position before either is committed. UI guidance reviewed: Apple HIG Layout
-(visual hierarchy and progressive disclosure) and `ui-ux-pro-max` progress and
-form-feedback guidance.
+position before either is committed. Existing invalid or conflicting saved
+allocations now appear as Pending instead of Completed, and the Step 2 error
+state directs staff to the location choices already on screen. UI guidance
+reviewed: Apple HIG Layout (visual hierarchy and progressive disclosure) and
+`ui-ux-pro-max` progress and form-feedback guidance.

@@ -24,9 +24,10 @@ currently selected staged pallet and a compact status list for the other
 pallets. Pending pallets can be opened after the current allocation is saved;
 completed staged allocations remain editable through an Edit action. A
 Storage location reserved by another staged pallet is unavailable, and the
-server rechecks this when saving. Step 2 prevents continuation until every
-pallet has conserved allocations; Step 3 shows one label card per original
-pallet; Step 4 requires the
+server rechecks this when saving. Pending status includes saved allocations
+that are invalid or conflict with an active/staged reservation. Step 2 prevents
+continuation until every pallet has valid, conserved allocations; Step 3 shows
+one label card per original pallet; Step 4 requires the
 original QR before a Continue action commits the current pallet. Step 4 shows
 Pending, Verified, and Completed states and clears the scanner after a
 successful verification so the next pallet starts with an empty scanner. It
