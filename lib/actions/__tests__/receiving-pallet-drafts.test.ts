@@ -36,7 +36,6 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
       scannedPalletId: "",
       locationLabel: "A1-01",
       idempotencyKey: "33333333-3333-3333-3333-333333333333",
-      presenceAttested: true,
     }, deps);
 
     expect(result).toEqual({ ok: false, code: "pallet_scan_required" });
@@ -61,7 +60,6 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
       scannedPalletId: "PAL-WRONG",
       locationLabel: "A1-01",
       idempotencyKey: "33333333-3333-3333-3333-333333333333",
-      presenceAttested: true,
     }, deps);
 
     expect(result).toEqual({ ok: false, code: "pallet_scan_mismatch" });

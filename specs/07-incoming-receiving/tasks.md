@@ -304,8 +304,10 @@ RED → GREEN → VERIFY evidence before it is checked off.
   capacity checks, persisted assignments, and identification-issue handling.
 - [x] Build the Step 3 one-label-per-original-pallet gallery and scoped print
   action; never create child or carton QR identities.
-- [x] Build Step 4 batch verification for every original pallet QR and each
-  location allocation, with idempotent retry behavior.
+- [x] Build Step 4 original-pallet QR verification and atomic/idempotent commit.
+  The separate location identification/count checks were superseded by the
+  approved Step 4 scan-and-continue amendment below; server-side allocation
+  validation remains required.
 - [x] Update Master Inventory and Location tracing to show full distribution by
   original pallet without duplicate quantities.
 - [ ] Add unit, real-Postgres/RLS, browser/scanner, and concurrency tests for
@@ -317,6 +319,22 @@ RED → GREEN → VERIFY evidence before it is checked off.
   explicit instruction in conversation, 2026-12-17.
 - [x] Storage-only location-split amendment approval — Second approver: System
   standing auto-sign-off convention, 2026-12-17.
+
+## Amendment 2026-12-17 — Step 4 scan and continue
+
+See [Step 4 pallet scan and continue](amendment-step4-scan-and-continue-2026-12-17.md).
+
+- [x] Clear the pallet QR input after a matching server verification and show
+  Verified status.
+- [x] Remove routine location recount and presence-attestation inputs while
+  preserving server-side allocation, capacity, expiry, atomicity, and
+  idempotency checks.
+- [x] Commit on Continue and open the next pending pallet with a fresh scanner.
+- [ ] Verify the complete scan → verified → continue loop in browser/scanner QA.
+- [x] Product Owner approval — User, explicit request in conversation,
+  2026-12-17.
+- [x] Second specification approval — System standing auto-sign-off
+  convention, 2026-12-17.
 
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 

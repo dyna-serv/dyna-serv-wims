@@ -22,10 +22,17 @@ reference. No child pallet, carton QR, or second inventory ledger is created.
 The four-step UI is batch-aware: Step 2 shows an independent allocation editor
 for every staged original pallet and prevents continuation until all totals
 conserve; Step 3 shows one label card per original pallet; Step 4 requires the
-original QR and a location identification/quantity confirmation for every
-allocation before the atomic commit. Master Inventory and Location queries join
-through the allocation-bearing pallet/carton records so an original pallet QR
-reveals its complete distribution.
+original QR before a Continue action commits the current pallet. Step 4 shows
+Pending, Verified, and Completed states and clears the scanner after a
+successful verification so the next pallet starts with an empty scanner. It
+does not repeat location scans, allocation counts, or a general presence
+attestation. The server still validates persisted allocations and all commit
+invariants. Expiry acknowledgement remains an exception-only prompt when the
+approved policy requires it. See
+[`amendment-step4-scan-and-continue-2026-12-17.md`](amendment-step4-scan-and-continue-2026-12-17.md).
+Master Inventory and Location queries join through the allocation-bearing
+pallet/carton records so an original pallet QR reveals its complete
+distribution.
 
 If carton identity cannot be reliably tied to an allocation, the server returns
 an identification issue and leaves inventory unchanged. The UI must show the

@@ -1,5 +1,16 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-17 — Step 4 pallet scan and continue
+
+The Product Owner simplified Step 4 to Pallet ID scan verification followed
+by an explicit Continue action. The scanner clears after a matching server
+verification; batch rows show Pending, Verified, and Completed as pallets
+advance. Routine location recount and general presence-attestation inputs are
+removed. Saved Step 2 allocations, destination/capacity checks, expiry policy,
+authorization, atomic posting, and idempotency remain enforced. The approved
+specification amendment is
+[`specs/07-incoming-receiving/amendment-step4-scan-and-continue-2026-12-17.md`](../07-incoming-receiving/amendment-step4-scan-and-continue-2026-12-17.md).
+
 ## 2026-12-17 — Receiving location search and live capacity feedback
 
 Step 2's location picker filters suggestions as the user types, keeps the

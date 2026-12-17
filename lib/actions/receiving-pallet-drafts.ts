@@ -221,7 +221,7 @@ export async function releaseReceivingPalletDraft(
  * the transaction; a retry returns the saved result. */
 export async function commitReceivingPalletDraft(
   resolver: RequestAuthorizationResolver,
-  input: { draftId: string; scannedPalletId: string; locationLabel: string; idempotencyKey: string; presenceAttested: boolean; verifiedAllocations?: Array<{ locationLabel: string; cartonCount: number }>; expiryAcknowledgement?: ExpiryAcknowledgementInput },
+  input: { draftId: string; scannedPalletId: string; locationLabel: string; idempotencyKey: string; expiryAcknowledgement?: ExpiryAcknowledgementInput },
   rlsDeps: RlsTransactionDeps = deps,
 ): Promise<ReceivingPalletCommitResult> {
   const permission = await requirePermission(resolver, "receiving.confirm");
@@ -229,7 +229,7 @@ export async function commitReceivingPalletDraft(
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
   const scannedPalletId = typeof input?.scannedPalletId === "string" ? input.scannedPalletId.trim().slice(0, 100) : "";
   const locationLabel = typeof input?.locationLabel === "string" ? input.locationLabel.trim().slice(0, 100) : "";
-  if (!/^[0-9a-f-]{36}$/i.test(input?.draftId ?? "") || !/^[0-9a-f-]{36}$/i.test(input?.idempotencyKey ?? "") || !locationLabel || input.presenceAttested !== true) return { ok: false, code: "invalid_input" };
+  if (!/^[0-9a-f-]{36}$/i.test(input?.draftId ?? "") || !/^[0-9a-f-]{36}$/i.test(input?.idempotencyKey ?? "") || !locationLabel) return { ok: false, code: "invalid_input" };
   if (!scannedPalletId) return { ok: false, code: "pallet_scan_required" };
   const quarantine = false;
   try {
@@ -265,14 +265,6 @@ export async function commitReceivingPalletDraft(
       const location = allocationLocations[0];
       const inspection = false;
       if (allocationLocations.length === 1 && locationLabel && locationLabel.toLowerCase() !== String(location.label).toLowerCase()) return { ok: false as const, code: "identification_issue" as const };
-      const expectedVerification = new Map<string, number>();
-      for (const allocation of savedAllocations) expectedVerification.set(String(allocation.label).toLowerCase(), (expectedVerification.get(String(allocation.label).toLowerCase()) ?? 0) + Number(allocation.carton_count));
-      const actualVerification = new Map<string, number>();
-      for (const verification of input.verifiedAllocations ?? []) {
-        if (!verification.locationLabel || !Number.isSafeInteger(verification.cartonCount) || verification.cartonCount <= 0) return { ok: false as const, code: "identification_issue" as const };
-        actualVerification.set(verification.locationLabel.toLowerCase(), (actualVerification.get(verification.locationLabel.toLowerCase()) ?? 0) + verification.cartonCount);
-      }
-      if (expectedVerification.size !== actualVerification.size || [...expectedVerification].some(([label, count]) => actualVerification.get(label) !== count)) return { ok: false as const, code: "identification_issue" as const };
       const contents = await runRows(tx, `SELECT c.id, c.wrr_item_id, c.item_id, c.lot_number, c.carton_count, c.quantity,
           c.spq_snapshot, wi.expected_qty, wi.expected_carton_count, wi.scanned_qty, wi.lot_number AS expected_lot,
           wi.manufacture_date, wi.expiry_date, wi.committed_at, COALESCE(wi.unit_cbm, i.volume_cbm) AS unit_cbm,

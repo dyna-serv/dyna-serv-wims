@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ReceivingCameraScanner } from "../../../_components/ReceivingCameraScanner";
 
 export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1 }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number }) {
-  const [value, setValue] = useState(initialValue);
-  const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue));
-  const verified = value.trim() === palletId;
+  const verified = initialValue.trim() === palletId;
+  const [value, setValue] = useState("");
+  const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue) && !verified);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   function acceptScan(scanned: string) {
     setValue(scanned.trim());
     setScanAttempted(true);
+    window.setTimeout(() => inputRef.current?.form?.requestSubmit(), 0);
   }
 
   return (
@@ -21,35 +23,40 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
       <p id="pallet-qr-help" className="text-base text-slate-700">
         Scan the QR label to verify this pallet.
       </p>
-      <input
-        id="scanned-pallet-id"
-        name="scannedPalletId"
-        type="text"
-        autoFocus
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        required
-        value={value}
-        aria-describedby="pallet-qr-help pallet-qr-status"
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            setScanAttempted(true);
-          }
-        }}
-        placeholder="Scan pallet QR"
-        className="h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 font-mono text-base focus:border-sky-900 focus:outline-none focus:ring-4 focus:ring-sky-900/20"
-      />
+      {verified ? <input type="hidden" name="scannedPalletId" value={palletId} /> : <input
+          id="scanned-pallet-id"
+          ref={inputRef}
+          name="scannedPalletId"
+          type="text"
+          autoFocus
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          required
+          value={value}
+          aria-describedby="pallet-qr-help pallet-qr-status"
+          onChange={(event) => {
+            setValue(event.target.value);
+            setScanAttempted(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              setScanAttempted(true);
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder="Scan pallet QR"
+          className="h-14 w-full rounded-lg border-2 border-slate-400 bg-white px-3 font-mono text-base focus:border-sky-900 focus:outline-none focus:ring-4 focus:ring-sky-900/20"
+        />}
       <p id="pallet-qr-status" role="status" aria-live="polite" className={`text-base font-semibold ${verified ? "text-emerald-800" : scanAttempted ? "text-rose-800" : "text-slate-700"}`}>
         {verified
-          ? "Pallet QR verified. Review placement and confirm next."
+          ? "Pallet QR verified. Continue to confirm this pallet."
           : scanAttempted
             ? "This QR does not match the pallet shown above. Scan the correct pallet label."
-            : "The saved location cannot be confirmed until this pallet QR is verified."}
+            : "Waiting for this pallet's QR scan."}
       </p>
-      <ReceivingCameraScanner onScanSubmitted={acceptScan} />
+      {!verified && <ReceivingCameraScanner onScanSubmitted={acceptScan} />}
     </section>
   );
 }

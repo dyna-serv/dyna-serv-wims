@@ -7,6 +7,8 @@ Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative
 
 See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. Committed pallet manifests, original carton identities, location, WRR references, and balances must be immediately readable by Master Inventory and Location. Ordinary receiving does not require individual carton labels. The floor placement step SHALL require scanning the staged pallet's own QR before scanning or choosing its destination; the server SHALL compare the scanned Pallet ID to the staged draft during the placement transaction. A missing or different pallet scan SHALL post no inventory.
 
+Step 4's simplified scan-and-continue contract is approved in [`amendment-step4-scan-and-continue-2026-12-17.md`](amendment-step4-scan-and-continue-2026-12-17.md). Saved Step 2 allocations remain subject to server validation at commit; Step 4 no longer repeats location recount or general presence-attestation inputs.
+
 ## 1. Purpose and scope
 
 Incoming Receiving governs the inbound lifecycle from an external CIPL/packing-list reference through WRR staging, physical arrival, barcode reconciliation, inbound inspection, receipt confirmation, inventory posting, putaway handoff, and the incoming ledger.
