@@ -1,5 +1,17 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-17 — Receiving location search and live capacity feedback
+
+Step 2's location picker filters suggestions as the user types, keeps the
+suggestion list scrollable, and displays remaining CBM with a progress bar in
+each location choice and for the selected location. Capacity projections
+update as carton counts and destinations change, including saved allocations
+for other staged pallets in the same WRR. Keyboard selection, visible focus,
+accessible combobox/listbox semantics, and text labels accompany color-coded
+capacity status. Reviewed Apple HIG Accessibility, Layout, Inputs, and Controls
+alongside the approved Receiving design and UI/UX plan; applied these as
+accessible web patterns without claiming Apple-platform conformance.
+
 ## 2026-12-17 — Settings layout centering and save area alignment
 
 - Centered General and Security settings within the content pane and aligned

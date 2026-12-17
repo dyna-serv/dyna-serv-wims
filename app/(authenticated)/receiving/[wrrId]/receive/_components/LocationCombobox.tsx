@@ -60,8 +60,7 @@ export function LocationCombobox({
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    // If the input text matches the current selection exactly, show all options on focus
-    if (!normalized || (selected && normalized === selected.label.trim().toLowerCase())) {
+    if (!normalized) {
       return sortedOptions.slice(0, 12);
     }
     return sortedOptions.filter((option) => [option.id, option.label, option.detail].filter(Boolean).join(" ").toLowerCase().includes(normalized));
@@ -180,6 +179,16 @@ export function LocationCombobox({
         }}
         className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
       />
+      {selected?.capacity && (() => {
+        const occupied = Number(selected.capacity.occupied) || 0;
+        const maximum = Number(selected.capacity.maximum) || 0;
+        const remaining = Math.max(0, Number(selected.capacity.remaining ?? maximum - occupied) || 0);
+        const ratio = maximum > 0 ? Math.min(1, Math.max(0, occupied / maximum)) : 0;
+        return <div className="mt-2" aria-label={`Storage availability at ${selected.label}`}>
+          <div className="mb-1 flex justify-between gap-2 text-sm font-medium text-on-surface"><span>Storage availability</span><span>{remaining.toFixed(2)} / {maximum.toFixed(2)} CBM free</span></div>
+          {maximum > 0 && <div className="h-2 overflow-hidden rounded-full bg-outline-variant/30" role="progressbar" aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={Math.min(maximum, occupied)} aria-label={`${occupied.toFixed(2)} of ${maximum.toFixed(2)} CBM occupied`}><div className={`h-full rounded-full ${ratio >= 0.9 ? "bg-status-held" : ratio >= 0.75 ? "bg-status-pending" : "bg-status-available"}`} style={{ width: `${ratio * 100}%` }} /></div>}
+        </div>;
+      })()}
       {open && filtered.length > 0 && (
         <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute inset-x-0 top-full z-30 mt-1 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : "max-h-64"}`}>
           {filtered.map((option, index) => {
@@ -208,15 +217,15 @@ export function LocationCombobox({
                 >
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
                   {!compact && option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
-                  {!compact && option.capacity && (
-                    <span className="mt-2 block">
-                      <span className="mb-1 flex flex-wrap justify-between gap-x-2 font-label text-body-md text-on-surface">
-                        <span>Remaining</span>
+                  {option.capacity && (
+                    <span className={compact ? "mt-1 block" : "mt-2 block"}>
+                      <span className={`mb-1 flex flex-wrap justify-between gap-x-2 font-label text-on-surface ${compact ? "text-label-xs" : "text-body-md"}`}>
+                        <span>{compact ? "Available" : "Remaining"}</span>
                         <span>{remaining.toFixed(2)} / {maximum.toFixed(2)} CBM</span>
                       </span>
                       <span className="sr-only">{occupied.toFixed(2)} CBM occupied</span>
                       {hasValidCap && (
-                        <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-outline-variant/30">
+                        <span aria-hidden="true" className={`block overflow-hidden rounded-full bg-outline-variant/30 ${compact ? "h-1.5" : "h-2"}`}>
                           <span
                             className={`block h-full rounded-full ${ratio >= 0.9 ? "bg-status-held" : ratio >= 0.75 ? "bg-status-pending" : "bg-status-available"}`}
                             style={{ width: `${pct}%` }}

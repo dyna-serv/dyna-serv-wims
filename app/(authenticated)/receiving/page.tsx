@@ -356,7 +356,7 @@ async function ReceiveTab({
                       href={`/receiving/${row.id}/receive`}
                       className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-xs font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
                     >
-                      Begin Receiving →
+                      Begin Receiving
                     </Link>
                     {canCancel && <details className="relative">
                       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl border border-rose-300 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-50">Cancel</summary>

@@ -83,7 +83,17 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       occupiedCbm: sql<string>`COALESCE(SUM(CASE
         WHEN ${palletContents.id} IS NOT NULL THEN ${palletContents.cartonCount} * COALESCE(${wrrItems.unitCbm}, 0)
         ELSE ${pallets.cartonCount} * COALESCE(${wrrItems.unitCbm}, ${items.volumeCbm}, 0)
-      END), 0) + COALESCE((SELECT SUM(a.carton_count * a.unit_cbm) FROM public.pallet_location_allocations a WHERE a.location_id = ${locations.id}), 0)::numeric`,
+      END), 0)
+      + COALESCE((SELECT SUM(a.carton_count * a.unit_cbm)
+        FROM public.pallet_location_allocations a
+        WHERE a.location_id = ${locations.id}), 0)::numeric
+      + COALESCE((SELECT SUM(da.carton_count * da.unit_cbm)
+        FROM public.receiving_pallet_draft_allocations da
+        INNER JOIN public.receiving_pallet_drafts dd ON dd.id = da.draft_id
+        WHERE da.location_id = ${locations.id}
+          AND dd.wrr_id = ${wrrId}
+          AND dd.status = 'staged'
+          AND dd.id <> ${draftId}), 0)::numeric`,
     })
       .from(locations)
       .leftJoin(pallets, and(eq(pallets.locationId, locations.id), eq(pallets.status, "active")))
@@ -202,6 +212,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     {!editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
+    {editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 text-2xl font-bold">{editingAllocations ? "Choose location" : !palletVerified ? "Pallet QR" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <p role="status" className="mt-3 rounded-lg border border-brand-navy/20 bg-brand-navy/5 p-3 text-sm font-semibold text-brand-navy">This receiving batch has {batchTotal} pallets. Scan and confirm pallet {batchOrdinal} of {batchTotal}; every pallet QR must be verified.</p>}
@@ -214,7 +225,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((id) => id !== draftId) ? "Continue to next pallet · Step 2" : "Continue to Step 3 · Pallet QR"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} previousStepHref={previousStepHref} previousStepLabel={previousStepLabel} />}
+        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((id) => id !== draftId) ? "Continue to next pallet · Step 2" : "Continue to Step 3 · Pallet QR"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} />}
       </>}
 
       {destinationSelected && <section aria-label="Pallet destination" className="space-y-2 rounded-xl border border-slate-300 bg-white p-3">
