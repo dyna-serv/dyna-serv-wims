@@ -1,4 +1,4 @@
-// Thermal-label print helpers shared by the QR and unit-label surfaces.
+// Thermal-label print helper shared by pallet and lot QR label surfaces.
 // The second animation frame gives react-qr-code time to commit its SVG before
 // Chromium snapshots the print document.
 export function scheduleThermalPrint(): void {

@@ -141,11 +141,11 @@ export async function GET(
   const nonNullPickList = pickList;
   const isPricedFlow = nonNullPickList.flowType === "trading" || nonNullPickList.flowType === "vmi";
   const headings = isPricedFlow
-    ? ["NO.", "QTY", "SPQ", "BOXES", "ITEM CODE", "CUST PN", "DESCRIPTION", "LOT", "MFG DATE", "EXPIRY DATE", "LOCATION", "UNIT PRICE", "LINE TOTAL", "REMARKS"]
-    : ["NO.", "QTY", "SPQ", "NO. OF BOXES", "ITEM CODE", "CUST PN", "ITEM DESCRIPTION", "LOT NUMBER", "MFG DATE", "EXPIRY DATE", "PO NUMBER", "INVOICE NO.", "REMARKS", "LOCATION"];
+    ? ["NO.", "QTY", "SPQ", "BOXES", "CUSTOMER PART NO.", "ITEM CODE", "DESCRIPTION", "LOT", "MFG DATE", "EXPIRY DATE", "LOCATION", "UNIT PRICE", "LINE TOTAL", "REMARKS"]
+    : ["NO.", "QTY", "SPQ", "NO. OF BOXES", "CUSTOMER PART NO.", "ITEM CODE", "ITEM DESCRIPTION", "LOT NUMBER", "MFG DATE", "EXPIRY DATE", "PO NUMBER", "INVOICE NO.", "REMARKS", "LOCATION"];
   const widths = isPricedFlow
-    ? [34, 38, 32, 42, 64, 50, 90, 58, 45, 45, 75, 60, 70, 73.89]
-    : [34, 42, 38, 54, 74, 56, 96, 62, 45, 45, 54, 60, 60, 65.89];
+    ? [34, 38, 32, 42, 50, 64, 90, 58, 45, 45, 75, 60, 70, 73.89]
+    : [34, 42, 38, 54, 56, 74, 96, 62, 45, 45, 54, 60, 60, 65.89];
 
   // Helper to draw standard document header & table header
   function renderDocumentHeader(page: PDFPage, pageNum: number, totalPages: number): number {
@@ -218,14 +218,14 @@ export async function GET(
       const values = isPricedFlow
         ? [
             String(globalIndex + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
-            line.numberOfBoxes.toLocaleString(), line.itemCode, line.customerItemCode ?? "—",
+            line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
             line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", line.locationLabel,
             line.unitPrice == null ? "—" : Number(line.unitPrice).toFixed(4),
             lineTotal == null ? "—" : lineTotal.toFixed(2), "—",
           ]
         : [
             String(globalIndex + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
-            line.numberOfBoxes.toLocaleString(), line.itemCode, line.customerItemCode ?? "—",
+            line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
             line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", "—", "—", "—", line.locationLabel,
           ];
       values.forEach((value, column) => {
@@ -238,7 +238,7 @@ export async function GET(
           ROW_HEIGHT,
           column === 4 ? bold : regular,
           RECEIPT_FONT_SIZE,
-          column < 4 || column === 5 ? "center" : "left"
+          column < 4 ? "center" : "left"
         );
         x += widths[column];
       });

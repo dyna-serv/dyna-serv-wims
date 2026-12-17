@@ -1,5 +1,7 @@
 # Amendment — Organization-Owned Pre-Alerts and Mixed-Pallet Receiving
 
+**Current identity and placement follow the 2026-12-17 pallet-only receiving contract in `requirements.md`.** Preserve mixed item/lot pallet contents and atomic location allocations; use the Pallet ID placement flow.
+
 Status: **Approved 2026-12-13 — Product Owner and second approval conveyed collectively by User. Implementation authorized subject to the dependent schema/RLS and verification tasks below.**
 Owner: Product Owner (business decisions), implementation lead (design and delivery)
 Affects: `07-incoming-receiving`, `23-carton-level-traceability`, `06-party-and-item-enrollment`, `01-core-data-model`, `18-barcode-integration`, and the receiving/CIPL runtime.

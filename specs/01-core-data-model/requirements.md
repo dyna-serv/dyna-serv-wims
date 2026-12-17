@@ -1,6 +1,15 @@
 # Core Data Model — Requirements
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Approved amendment — pallet-only physical identity (2026-12-17)
+
+The Product Owner's approved pallet-only contract supersedes requirements for generating, assigning, displaying, or scanning a unique physical carton identity. New physical identity is one immutable ID-only QR per pallet. Item, item-scoped lot, location, quantity, receiving provenance, and pallet lineage remain separately traceable. Existing `inventory_units` and historical carton records may remain for compatibility and audit; they do not authorize new carton labels or scans. `lot_location_balances` remains authoritative for quantities. Keep carton totals as quantities, not physical identities.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Depends on: specs/00-steering/ (product.md, tech.md, structure.md)
 
@@ -104,7 +113,7 @@ The `01` canonical `lot_history_export` read-model contract refreshes daily, ret
    - Each balance row MUST store `qty_received`, `qty_remaining`, and `qty_committed`, enforce non-negative quantities, and enforce `qty_committed <= qty_remaining`.
    - `qty_available` MUST be derived as `qty_remaining - qty_committed` and MUST NOT be stored.
    - A batch-received WRR line MAY distribute one lot across multiple locations. `wrr_item_putaway_allocations` is a pre-commit plan, not a second inventory ledger; only its successful receipt commit creates authoritative `lot_location_balances` and immutable receiving transactions.
-   - Every received physical box SHALL have one stable `inventory_units.unit_id`, a 1-based source-line box index, and its exact current `location_id`. Reprinting the same WRR box label MUST retain the same identity. Outbound commitment reserves exact carton rows before picking. One assigned-carton QR scan confirms one line's full reserved carton set as an operator attestation and transitions that set to `selected`; it does not claim that every carton was scanned. Authoritative quantities remain exclusively in `lot_location_balances`.
+   - **Superseded 2026-12-17:** new receiving and outbound operations SHALL use aggregate item/lot/location quantities and Pallet ID provenance. `inventory_units` identities and lifecycle rows remain historical compatibility data only. New pick reservations are represented by pallet quantity allocations and commitment lines; authoritative quantities remain in `lot_location_balances`.
 
 15. **Durable Outbound Reservation**:
    - Stage 1 commitment MUST create `inventory_commitments` and `inventory_commitment_lines` linked to the committed `pick_list` and exact lot/location balance rows.
@@ -197,10 +206,10 @@ The `01` canonical `lot_history_export` read-model contract refreshes daily, ret
 For every `wrr_items` line, `expected_qty` is the authoritative total base-unit
 quantity from the WRR/CIPL. The complete-carton QR count is derived at runtime
 as `expected_qty / items.spq`; no expected-carton value is persisted on the WRR.
-The total must divide evenly by the enrolled item's SPQ before QR generation or
-receipt confirmation. `scanned_qty` is the accepted physical carton scan count.
-Inventory balances and transaction quantities are posted as base units; physical
-carton identities and QR labels remain one per carton.
+The total must divide evenly by the enrolled item's SPQ before pallet manifest
+confirmation. `scanned_qty` is retained as legacy historical data; new
+receiving quantities are recorded on item/lot pallet manifests. Inventory
+balances and transaction quantities are posted as base units.
 
 Material Enrollment may select an active Organization with either the
 `trading_supplier` or `vmi_customer` relationship and derive the Material's

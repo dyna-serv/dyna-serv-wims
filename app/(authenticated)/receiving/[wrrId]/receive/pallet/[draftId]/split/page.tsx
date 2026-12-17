@@ -24,7 +24,8 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
   if(!draft||draft.status!=="staged") notFound();
   const rows=await db.select({wrrItemId:receivingPalletDraftContents.wrrItemId,lotNumber:receivingPalletDraftContents.lotNumber,cartonCount:receivingPalletDraftContents.cartonCount,spq:receivingPalletDraftContents.spqSnapshot,item:items.name,itemCode:items.code})
     .from(receivingPalletDraftContents).innerJoin(items,eq(items.id,receivingPalletDraftContents.itemId)).where(eq(receivingPalletDraftContents.draftId,draftId));
-  if(!rows.length||rows.reduce((sum,row)=>sum+row.cartonCount,0)<2) notFound();
+  const wrrRows = rows.filter((row): row is typeof row & { wrrItemId: string } => row.wrrItemId !== null);
+  if(!rows.length||wrrRows.length !== rows.length||rows.reduce((sum,row)=>sum+row.cartonCount,0)<2) notFound();
   const requestId=randomUUID();
   async function save(formData:FormData){
     "use server";
@@ -33,7 +34,7 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
     try{firstCartons=JSON.parse(String(formData.get("firstCartons")??"[]"));}catch{redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/split`);}
     const result=await splitReceivingPalletDraft(actionResolver,{draftId,requestId:String(formData.get("requestId")??""),firstCartons});
     if(result.ok) redirect(`/receiving/${wrrId}/receive/pallet/${result.firstDraftId}/place?split=1`);
-    redirect(`/receiving/${wrrId}/receive?result=split_error&reason=${encodeURIComponent(result.code)}`);
+    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/split?error=${encodeURIComponent(result.code)}`);
   }
   return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
@@ -42,6 +43,6 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Location assignment · split pallets</p>
     <h1 className="mt-1 text-2xl font-bold">Split {draft.palletId}</h1>
     <p className="mt-2 text-sm text-slate-700">Use this when contents need different destinations or more than one physical Pallet ID. Each child label will receive its own Location assignment in Step 2, then its QR verification and confirmation.</p>
-    <div className="mt-5"><SplitDraftForm rows={rows} requestId={requestId} save={save}/></div>
+    <div className="mt-5"><SplitDraftForm rows={wrrRows} requestId={requestId} save={save}/></div>
   </main>;
 }

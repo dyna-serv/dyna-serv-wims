@@ -5,6 +5,7 @@ import { items } from "./items";
 import { pallets } from "./pallets";
 import { lots } from "./lots";
 import { userProfiles } from "./rbac";
+import { migrationBatches, migrationSourceRows } from "./migrations";
 
 export const receivingPalletDrafts = pgTable("receiving_pallet_drafts", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -28,7 +29,9 @@ export const receivingPalletDrafts = pgTable("receiving_pallet_drafts", {
 export const receivingPalletDraftContents = pgTable("receiving_pallet_draft_contents", {
   id: uuid("id").primaryKey().defaultRandom(),
   draftId: uuid("draft_id").references(() => receivingPalletDrafts.id).notNull(),
-  wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id).notNull(),
+  wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id),
+  migrationBatchId: uuid("migration_batch_id").references(() => migrationBatches.id),
+  migrationSourceRowId: uuid("migration_source_row_id").references(() => migrationSourceRows.id),
   itemId: uuid("item_id").references(() => items.id).notNull(),
   lotNumber: varchar("lot_number", { length: 100 }).notNull(),
   cartonCount: integer("carton_count").notNull(),
@@ -43,7 +46,9 @@ export const receivingPalletDraftContents = pgTable("receiving_pallet_draft_cont
 export const palletContents = pgTable("pallet_contents", {
   id: uuid("id").primaryKey().defaultRandom(),
   palletId: uuid("pallet_id").references(() => pallets.id).notNull(),
-  wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id).notNull(),
+  wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id),
+  migrationBatchId: uuid("migration_batch_id").references(() => migrationBatches.id),
+  migrationSourceRowId: uuid("migration_source_row_id").references(() => migrationSourceRows.id),
   itemId: uuid("item_id").references(() => items.id).notNull(),
   lotId: uuid("lot_id").references(() => lots.id).notNull(),
   cartonCount: integer("carton_count").notNull(),
@@ -53,6 +58,7 @@ export const palletContents = pgTable("pallet_contents", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
   uniqueLineLot: unique("pallet_contents_pallet_line_lot_unique").on(table.palletId, table.wrrItemId, table.lotId),
+  provenanceRequired: check("pallet_contents_provenance_required", sql`(${table.wrrItemId} IS NOT NULL AND ${table.migrationBatchId} IS NULL AND ${table.migrationSourceRowId} IS NULL) OR (${table.wrrItemId} IS NULL AND ${table.migrationBatchId} IS NOT NULL AND ${table.migrationSourceRowId} IS NOT NULL)`),
 }));
 
 export const receivingPalletCommits = pgTable("receiving_pallet_commits", {

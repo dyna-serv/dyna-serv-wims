@@ -1,6 +1,16 @@
 # One-Time Data Migration and Simulation Seeding - Tasks
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Superseding amendment — pallet-only turnover identity (2026-12-17)
+
+- [x] Product Owner approved import-then-palletize turnover with no generated carton QR — User, 2026-12-17.
+- [x] Second approval — System standing approval convention, 2026-12-17.
+- [x] Remove aggregate-derived carton identity generation from migration tooling and success screens; preserve imported source metadata.
+- [x] Implement the separate post-import palletization preview and atomic commit: mixed Pallet ID per storage position, item/lot/source-row manifest, no duplicate inventory movement, staged-until-confirmed lot state.
+- [ ] Validate migration 0135 against real PostgreSQL, RLS, concurrency, retry/idempotency, and the occupied-location/quantity-conservation edge cases before applying it.
 
 No migration schema, importer, route, server action, or application code may be
 implemented until `requirements.md`, `design.md`, and this file are Approved

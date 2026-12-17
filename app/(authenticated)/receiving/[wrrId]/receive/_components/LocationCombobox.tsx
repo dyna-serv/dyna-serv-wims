@@ -105,7 +105,7 @@ export function LocationCombobox({
         value={query}
         required={required}
         pattern={name ? selectedLabelPattern : undefined}
-        title={name ? "Scan or choose a location from the suggestions." : undefined}
+        title={name ? "Search for a location or choose one from the suggestions." : undefined}
         autoFocus={autoFocus}
         aria-describedby={ariaDescribedBy}
         aria-label={ariaLabel}
@@ -170,7 +170,7 @@ export function LocationCombobox({
             // Barcode scanners commonly append Enter. Keep it from submitting
             // the form when a scanned label does not match a destination.
             event.preventDefault();
-            setScanMessage("Location not found. Scan an active location or choose a suggestion.");
+            setScanMessage("Location not found. Choose an active location from the suggestions.");
           }
         }}
         onBlur={() => {

@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -16,15 +16,16 @@ import { locations } from "@/lib/db/schema/locations";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
-import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { pallets } from "@/lib/db/schema/pallets";
+import { palletContents, palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { palletLocationAllocations } from "@/lib/db/schema/pallet_allocations";
 import { vmiContractTerms, vmiRecurringFeeLines } from "@/lib/db/schema/vmi_billing";
-import { migrationBatches, migrationExceptions, migrationSourceRows } from "@/lib/db/schema/migrations";
+import { migrationBatches, migrationExceptions, migrationSourceRows, migrationPalletizationCommits } from "@/lib/db/schema/migrations";
 import { parseUbotVmiWorkbook, ubotPartyRole } from "@/lib/migration/ubot-vmi-adapter";
 import { selectEffectiveUbotRates } from "@/lib/migration/rate-selection";
 import { migrationVolumeCbm } from "@/lib/migration/volume";
 import { isMigrationResolutionCategory, type MigrationResolutionCategory } from "@/lib/migration/exception-resolution";
 import type { UbotMigrationDraft } from "@/lib/migration/types";
-import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 
 const defaultRlsDeps = { getAuthenticatedSession, pool: rlsPool };
 const SOURCE_BUCKET = "migration-source-files";
@@ -66,6 +67,21 @@ export type MigrationBatchListResult =
   | { ok: true; batches: MigrationBatchListItem[] }
   | { ok: false; error: string };
 
+export type MigrationPalletizationRow = {
+  lotId: string;
+  sourceRowNumber: number | null;
+  itemCode: string;
+  lotNumber: string;
+  locationLabel: string;
+  cartons: number;
+  quantity: number;
+  spq: number;
+};
+
+export type MigrationPalletizationPlanResult =
+  | { ok: true; rows: MigrationPalletizationRow[]; palletIds: string[]; complete: boolean; blockedReason?: string }
+  | { ok: false; error: string };
+
 export type MigratedLotQrLabel = {
   lotId: string;
   lotNumber: string;
@@ -75,22 +91,6 @@ export type MigratedLotQrLabel = {
 export type MigratedLotQrLabelResult =
   | { ok: true; labels: MigratedLotQrLabel[] }
   | { ok: false; error: string };
-
-export type MigrationCartonResolution = { lotId: string; cartonCount: number };
-
-export type MigrationCartonQrLabel = {
-  unitId: string;
-  cartonId: string;
-  lotNumber: string;
-  itemCode: string;
-};
-
-export type MigrationPendingCartonLot = {
-  lotId: string;
-  lotNumber: string;
-  itemCode: string;
-  quantity: number;
-};
 
 async function canManageMigration() {
   const resolver = await createPageResolver();
@@ -135,81 +135,6 @@ export async function getMigratedLotQrLabels(batchId: string): Promise<MigratedL
   } catch (error) {
     console.error("[data-migration] migrated lot QR labels failed", error);
     return { ok: false, error: "Migrated lot labels are temporarily unavailable." };
-  }
-}
-
-export async function getMigrationCartonQrLabels(batchId: string): Promise<{ ok: true; labels: MigrationCartonQrLabel[] } | { ok: false; error: string }> {
-  const access = await canManageMigration();
-  if (!access) return { ok: false, error: "You do not have permission to print migration carton labels." };
-  try {
-    const rows = await defaultDb
-      .select({ unitId: inventoryUnits.unitId, cartonId: inventoryUnits.cartonId, lotNumber: lots.lotNumber, itemCode: items.code })
-      .from(inventoryUnits)
-      .innerJoin(lots, eq(inventoryUnits.lotId, lots.id))
-      .innerJoin(items, eq(lots.itemId, items.id))
-      .where(eq(inventoryUnits.migrationBatchId, batchId))
-      .orderBy(lots.lotNumber, inventoryUnits.unitIndex);
-    return { ok: true, labels: rows };
-  } catch (error) {
-    console.error("[data-migration] migration carton QR labels failed", error);
-    return { ok: false, error: "Migration carton labels are temporarily unavailable." };
-  }
-}
-
-export async function getPendingMigrationCartonLots(batchId: string): Promise<{ ok: true; lots: MigrationPendingCartonLot[] } | { ok: false; error: string }> {
-  const access = await canManageMigration();
-  if (!access) return { ok: false, error: "You do not have permission to resolve migration cartons." };
-  try {
-    const rows = await defaultDb
-      .select({ lotId: lots.id, lotNumber: lots.lotNumber, itemCode: items.code, quantity: lotLocationBalances.qtyReceived })
-      .from(lots)
-      .innerJoin(items, eq(lots.itemId, items.id))
-      .innerJoin(lotLocationBalances, eq(lotLocationBalances.lotId, lots.id))
-      .where(and(eq(lots.migrationBatchId, batchId), eq(lots.cartonTraceStatus, "pending")))
-      .orderBy(lots.lotNumber);
-    return { ok: true, lots: rows.map((row) => ({ ...row, quantity: Number(row.quantity) })) };
-  } catch (error) {
-    console.error("[data-migration] pending migration cartons failed", error);
-    return { ok: false, error: "Pending migration cartons are temporarily unavailable." };
-  }
-}
-
-export async function resolveMigrationCartons(batchId: string, resolutions: MigrationCartonResolution[]): Promise<{ ok: true; created: number } | { ok: false; error: string }> {
-  try {
-    const access = await canManageMigration();
-    if (!access) return { ok: false, error: "You do not have permission to resolve migration cartons." };
-    if (resolutions.length === 0) return { ok: false, error: "Enter at least one carton count." };
-
-    const result = await withRlsTransaction(defaultRlsDeps, async (tx, session) => {
-      const db = tx.db as typeof defaultDb;
-      const [batch] = await db.select({ id: migrationBatches.id, status: migrationBatches.status }).from(migrationBatches).where(eq(migrationBatches.id, batchId)).limit(1);
-      if (!batch || batch.status !== "committed") return { ok: false as const, error: "Only committed migration batches can have cartons resolved." };
-      let created = 0;
-      for (const resolution of resolutions) {
-        if (!/^[0-9a-f-]{36}$/i.test(resolution.lotId) || !Number.isInteger(resolution.cartonCount) || resolution.cartonCount < 1) return { ok: false as const, error: "Carton counts must be positive whole numbers." };
-        const [lot] = await db.select({ id: lots.id, cartonTraceStatus: lots.cartonTraceStatus }).from(lots).where(and(eq(lots.id, resolution.lotId), eq(lots.migrationBatchId, batchId))).limit(1);
-        if (!lot) return { ok: false as const, error: "A migration lot could not be found." };
-        const existing = await db.select({ unitId: inventoryUnits.unitId }).from(inventoryUnits).where(and(eq(inventoryUnits.lotId, lot.id), eq(inventoryUnits.migrationBatchId, batchId))).limit(1);
-        if (existing.length > 0) return { ok: false as const, error: "This lot already has generated carton identities." };
-        const [balance] = await db.select({ locationId: lotLocationBalances.locationId }).from(lotLocationBalances).where(eq(lotLocationBalances.lotId, lot.id)).limit(1);
-        if (!balance) return { ok: false as const, error: "A location balance could not be found for this lot." };
-        await db.insert(inventoryUnits).values(Array.from({ length: resolution.cartonCount }, (_, unitOffset) => {
-          const unitId = randomUUID();
-          return { unitId, cartonId: cartonIdFromUnitId(unitId), unitIndex: unitOffset + 1, wrrItemId: null, migrationBatchId: batchId, lotId: lot.id, locationId: balance.locationId, status: "available" as const };
-        }));
-        await db.update(lots).set({ cartonTraceStatus: "active", updatedAt: new Date() }).where(eq(lots.id, lot.id));
-        created += resolution.cartonCount;
-      }
-      return { ok: true as const, created };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, error: "Your session is no longer authenticated." };
-    if (!result.value.ok) return result.value;
-    revalidatePath("/migration/success");
-    revalidatePath("/inventory");
-    return result.value;
-  } catch (error) {
-    console.error("[data-migration] migration carton resolution failed", error);
-    return { ok: false, error: `The carton resolution could not be saved: ${errorMessage(error)}` };
   }
 }
 
@@ -337,6 +262,150 @@ export async function getMigrationSummary(batchId: string): Promise<MigrationSum
   return result.value;
 }
 
+/** Returns aggregate opening-balance rows for the separate turnover pallet step. */
+export async function getMigrationPalletizationPlan(batchId: string): Promise<MigrationPalletizationPlanResult> {
+  const access = await canManageMigration();
+  if (!access) return { ok: false, error: "You do not have permission to view turnover palletization." };
+  if (!/^[0-9a-f-]{36}$/i.test(batchId)) return { ok: false, error: "Invalid migration batch." };
+  const result = await withRlsTransaction(defaultRlsDeps, async (tx) => {
+    const db = tx.db as typeof defaultDb;
+    const [batch] = await db.select({ status: migrationBatches.status }).from(migrationBatches).where(eq(migrationBatches.id, batchId)).limit(1);
+    if (!batch || batch.status !== "committed") return { ok: false as const, error: "Only a committed opening-balance batch can be palletized." };
+    const [commit] = await db.select({ palletIds: migrationPalletizationCommits.palletIds }).from(migrationPalletizationCommits)
+      .where(eq(migrationPalletizationCommits.batchId, batchId)).limit(1);
+    if (commit) return { ok: true as const, rows: [] as MigrationPalletizationRow[], palletIds: commit.palletIds, complete: true };
+    const stockRows = await db.select({ lotId: lots.id, migrationSourceRowId: lots.migrationSourceRowId, sourceRowNumber: migrationSourceRows.sourceRowNumber,
+      lotNumber: lots.lotNumber, itemCode: items.code,
+      locationLabel: locations.label, quantity: lotLocationBalances.qtyRemaining,
+      qtyReceived: lotLocationBalances.qtyReceived, qtyCommitted: lotLocationBalances.qtyCommitted,
+      spq: lots.spqSnapshot, lotStatus: lots.status, locationType: locations.locationType, locationActive: locations.isActive,
+    }).from(lots).innerJoin(items, eq(items.id, lots.itemId)).innerJoin(lotLocationBalances, eq(lotLocationBalances.lotId, lots.id))
+      .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
+      .leftJoin(migrationSourceRows, eq(migrationSourceRows.id, lots.migrationSourceRowId))
+      .where(eq(lots.migrationBatchId, batchId)).orderBy(locations.label, items.code, lots.lotNumber);
+    if (!stockRows.length) return { ok: false as const, error: "This batch has no opening balances to palletize." };
+    const rows = stockRows.map((row) => {
+      const quantity = Number(row.quantity);
+      const spq = Number(row.spq);
+      return { lotId: row.lotId, sourceRowNumber: row.sourceRowNumber, itemCode: row.itemCode, lotNumber: row.lotNumber, locationLabel: row.locationLabel ?? "",
+        cartons: Number.isSafeInteger(quantity / spq) ? quantity / spq : 0, quantity, spq };
+    });
+    const invalidQuantity = rows.some((row) => row.cartons < 1 || row.quantity !== row.cartons * row.spq);
+    const invalidState = stockRows.some((row) => Number(row.quantity) !== Number(row.qtyReceived) || Number(row.qtyCommitted) !== 0
+      || !["staged", "available"].includes(String(row.lotStatus)) || row.locationType !== "storage" || row.locationActive !== true
+      || row.migrationSourceRowId == null || row.sourceRowNumber == null || !row.locationLabel?.trim());
+    return { ok: true as const, rows, palletIds: [] as string[], complete: false,
+      ...(invalidQuantity ? { blockedReason: "One or more imported balances are not exact whole cartons at the saved SPQ. Correct the source workbook and re-import before palletizing." } : {}),
+      ...(!invalidQuantity && invalidState ? { blockedReason: "Opening stock has changed since import or includes a non-storage location. Reconcile it before creating turnover pallets." } : {}) };
+  });
+  if (result.kind === "unauthenticated") return { ok: false, error: "Your session is no longer authenticated." };
+  return result.value;
+}
+
+/** Atomically assigns every untouched migrated storage balance to one Pallet ID per occupied position. */
+export async function commitMigrationPalletization(batchId: string, clientRequestId: string, physicalContentsConfirmed: boolean): Promise<{ ok: true; palletIds: string[] } | { ok: false; error: string }> {
+  const access = await canManageMigration();
+  if (!access) return { ok: false, error: "You do not have permission to create turnover pallets." };
+  if (!/^[0-9a-f-]{36}$/i.test(batchId) || !/^[0-9a-f-]{36}$/i.test(clientRequestId) || physicalContentsConfirmed !== true) return { ok: false, error: "Verify the physical pallet contents before confirming this build." };
+  try {
+    const result = await withRlsTransaction(defaultRlsDeps, async (tx, session) => {
+      const db = tx.db as typeof defaultDb;
+      const [batch] = await db.select({ id: migrationBatches.id, status: migrationBatches.status }).from(migrationBatches)
+        .where(eq(migrationBatches.id, batchId)).limit(1).for("update", { noWait: true });
+      if (!batch || batch.status !== "committed") return { ok: false as const, error: "Only a committed opening-balance batch can be palletized." };
+      const [existing] = await db.select({ palletIds: migrationPalletizationCommits.palletIds }).from(migrationPalletizationCommits)
+        .where(eq(migrationPalletizationCommits.batchId, batchId)).limit(1);
+      if (existing) return { ok: true as const, palletIds: existing.palletIds };
+      const stockRows = await db.select({ lotId: lots.id, migrationSourceRowId: lots.migrationSourceRowId,
+        sourceRowNumber: migrationSourceRows.sourceRowNumber, itemId: lots.itemId, lotNumber: lots.lotNumber,
+        lotStatus: lots.status, spq: lots.spqSnapshot, ownerPartyId: lots.ownerPartyId,
+        itemCode: items.code, locationId: locations.id, locationLabel: locations.label,
+        locationType: locations.locationType, locationActive: locations.isActive,
+        quantity: lotLocationBalances.qtyRemaining, qtyReceived: lotLocationBalances.qtyReceived,
+        qtyCommitted: lotLocationBalances.qtyCommitted,
+      }).from(lots).innerJoin(items, eq(items.id, lots.itemId)).innerJoin(lotLocationBalances, eq(lotLocationBalances.lotId, lots.id))
+        .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
+        .leftJoin(migrationSourceRows, eq(migrationSourceRows.id, lots.migrationSourceRowId))
+        .where(eq(lots.migrationBatchId, batchId))
+        .orderBy(locations.label, items.code, lots.lotNumber)
+        .for("update", { of: [lots, lotLocationBalances], noWait: true });
+      if (!stockRows.length) return { ok: false as const, error: "This batch has no opening balances to palletize." };
+      if (stockRows.some((row) => Number(row.quantity) !== Number(row.qtyReceived) || Number(row.qtyCommitted) !== 0
+          || !["staged", "available"].includes(String(row.lotStatus)) || row.locationType !== "storage" || row.locationActive !== true
+          || Number(row.spq) < 1 || !Number.isSafeInteger(Number(row.quantity) / Number(row.spq))
+          || row.migrationSourceRowId == null || row.sourceRowNumber == null)) {
+        return { ok: false as const, error: "Opening stock has changed, lacks a source-row link, has a non-storage location, or does not match whole cartons at the saved SPQ. Reconcile before palletizing." };
+      }
+      const byLocation = new Map<string, typeof stockRows>();
+      for (const row of stockRows) {
+        const group = byLocation.get(row.locationId) ?? [];
+        group.push(row);
+        byLocation.set(row.locationId, group);
+      }
+      const locationIds = [...byLocation.keys()];
+      const occupied = await db.select({ locationId: pallets.locationId }).from(pallets)
+        .where(and(inArray(pallets.locationId, locationIds), eq(pallets.status, "active")));
+      if (occupied.length) return { ok: false as const, error: "At least one imported storage position already has an active pallet. Reconcile the physical rack before continuing." };
+      if (!db.execute) return { ok: false as const, error: "Pallet ID creation is temporarily unavailable." };
+      const palletIds: string[] = [];
+      for (const [locationId, contents] of byLocation) {
+        const issuedRows = await db.execute(sql`SELECT public.issue_pallet_id() AS pallet_id`) as Array<{ pallet_id?: string }>;
+        const palletId = issuedRows[0]?.pallet_id;
+        if (!palletId) throw new Error("pallet_id_unavailable");
+        const cartons = contents.reduce((sum, row) => sum + Number(row.quantity) / Number(row.spq), 0);
+        const [pallet] = await db.insert(pallets).values({ palletId, handlingUnitType: "pallet", cartonCount: cartons,
+          status: "active", locationId, migrationBatchId: batchId }).returning({ id: pallets.id });
+        if (!pallet) throw new Error("pallet_insert_failed");
+        for (const row of contents) {
+          const sourceRowId = row.migrationSourceRowId;
+          if (!sourceRowId) throw new Error("migration_source_row_missing");
+          const [content] = await db.insert(palletContents).values({ palletId: pallet.id, wrrItemId: null, migrationBatchId: batchId,
+            migrationSourceRowId: sourceRowId, itemId: row.itemId, lotId: row.lotId,
+            cartonCount: Number(row.quantity) / Number(row.spq), quantity: Number(row.quantity), spqSnapshot: Number(row.spq) }).returning({ id: palletContents.id });
+          if (!content?.id) throw new Error("pallet_content_insert_failed");
+          await db.insert(palletLocationAllocations).values({
+            draftAllocationId: null,
+            draftId: null,
+            palletUuid: pallet.id,
+            palletContentId: content.id,
+            wrrItemId: null,
+            migrationBatchId: batchId,
+            migrationSourceRowId: sourceRowId,
+            itemId: row.itemId,
+            itemCode: row.itemCode,
+            lotId: row.lotId,
+            lotNumber: row.lotNumber,
+            locationId,
+            cartonCount: Number(row.quantity) / Number(row.spq),
+            quantity: Number(row.quantity),
+            spqSnapshot: Number(row.spq),
+            unitCbm: null,
+            committedByUserId: session.userId,
+          });
+          await db.update(lots).set({ status: "available", updatedAt: new Date() }).where(eq(lots.id, row.lotId));
+        }
+        await db.insert(palletEvents).values({ palletId: pallet.id, eventType: "turnover_palletized",
+          eventData: { batchId, palletId, locationId, contents: contents.map((row) => ({ itemCode: row.itemCode, lotId: row.lotId, lotNumber: row.lotNumber, quantity: Number(row.quantity), cartons: Number(row.quantity) / Number(row.spq), sourceRowId: row.migrationSourceRowId, sourceRowNumber: row.sourceRowNumber })) }, actorUserId: session.userId });
+        palletIds.push(palletId);
+      }
+      const resultJson = { batchId, palletIds, locationCount: palletIds.length, contentLineCount: stockRows.length };
+      await db.insert(migrationPalletizationCommits).values({ batchId, clientRequestId, palletIds,
+        result: resultJson, committedByUserId: session.userId });
+      return { ok: true as const, palletIds };
+    });
+    if (result.kind === "unauthenticated") return { ok: false, error: "Your session is no longer authenticated." };
+    if (!result.value.ok) return result.value;
+    revalidatePath("/migration/success");
+    revalidatePath("/inventory");
+    return result.value;
+  } catch (error) {
+    console.error("[data-migration] turnover palletization failed", error);
+    const message = errorMessage(error);
+    if (message.includes("pallets_one_active_per_location_unique")) return { ok: false, error: "A storage position was occupied by another pallet before this save. Refresh the preview and reconcile the rack." };
+    return { ok: false, error: `Turnover palletization was not saved: ${message}` };
+  }
+}
+
 export async function listMigrationBatches(): Promise<MigrationBatchListResult> {
   try {
     const access = await canManageMigration();
@@ -454,11 +523,14 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
     const openExceptions = await db.select({ id: migrationExceptions.id }).from(migrationExceptions).where(and(eq(migrationExceptions.batchId, batchId), eq(migrationExceptions.resolutionStatus, "open"), eq(migrationExceptions.severity, "blocking"))).limit(1);
     if (openExceptions.length > 0) return { ok: false as const, error: "Resolve all blocking migration exceptions before committing." };
 
-    const rows = await db.select({ phase: migrationSourceRows.phase, normalizedData: migrationSourceRows.normalizedData }).from(migrationSourceRows).where(eq(migrationSourceRows.batchId, batchId));
+      const rows = await db.select({ id: migrationSourceRows.id, sourceRowNumber: migrationSourceRows.sourceRowNumber,
+        phase: migrationSourceRows.phase, normalizedData: migrationSourceRows.normalizedData })
+        .from(migrationSourceRows).where(eq(migrationSourceRows.batchId, batchId));
     const draftParties = rowsByPhase<UbotMigrationDraft["parties"][number]>(rows, "parties");
     const draftItems = rowsByPhase<UbotMigrationDraft["items"][number]>(rows, "items");
     const draftLocations = rowsByPhase<UbotMigrationDraft["locations"][number]>(rows, "locations");
     const draftBalances = rowsByPhase<UbotMigrationDraft["openingBalances"][number]>(rows, "opening_balances");
+    const openingSourceRowIds = new Map(rows.filter((row) => row.phase === "opening_balances").map((row) => [row.sourceRowNumber, row.id]));
     const draftRates = rowsByPhase<UbotMigrationDraft["rates"][number]>(rows, "rates");
 
     // Older staged batches were created before the synthetic RCV location was
@@ -621,25 +693,11 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
       const ownerPartyId = partyIds.get(balance.ownerPartyName);
       if (!itemId || !locationId || !ownerPartyId) throw new Error(`Migration mapping disappeared for ${balance.itemCode}/${balance.lotNumber}.`);
       const lotId = randomUUID();
-      const cartonCount = Number.isInteger(balance.boxes) && (balance.boxes ?? 0) > 0 ? balance.boxes! : null;
-      await db.insert(lots).values({ id: lotId, lotNumber: balance.lotNumber, itemId, flowType: "vmi", ownerPartyId, migrationBatchId: batchId, status: "available", cartonTraceStatus: cartonCount ? "active" : "pending", spqSnapshot: itemSpqById.get(itemId) ?? 1 });
+      const migrationSourceRowId = openingSourceRowIds.get(balance.sourceRow);
+      if (!migrationSourceRowId) throw new Error(`Migration source row ${balance.sourceRow} is missing for ${balance.itemCode}/${balance.lotNumber}.`);
+      await db.insert(lots).values({ id: lotId, lotNumber: balance.lotNumber, itemId, flowType: "vmi", ownerPartyId, migrationBatchId: batchId, migrationSourceRowId, status: "staged", spqSnapshot: itemSpqById.get(itemId) ?? 1 });
       await db.insert(lotLocationBalances).values({ lotId, locationId, qtyReceived: balance.quantity, qtyRemaining: balance.quantity, qtyCommitted: 0, version: 1 });
       await db.insert(inventoryTransactions).values({ transactionNumber: `MIG-${batchId.slice(0, 8)}-${String(index + 1).padStart(5, "0")}`, lotId, itemId, movementType: "inventory_reconciliation", toLocationId: locationId, qty: balance.quantity, flowType: "vmi", performedByUserId: session.userId });
-      if (cartonCount) {
-        await db.insert(inventoryUnits).values(Array.from({ length: cartonCount }, (_, unitOffset) => {
-          const unitId = randomUUID();
-          return {
-            unitId,
-            cartonId: cartonIdFromUnitId(unitId),
-            unitIndex: unitOffset + 1,
-            wrrItemId: null,
-            migrationBatchId: batchId,
-            lotId,
-            locationId,
-            status: "available" as const,
-          };
-        }));
-      }
       committedRows += 1;
     }
     await db.update(migrationBatches).set({ status: "committed", approvedByUserId: session.userId, committedAt: new Date(), updatedAt: new Date() }).where(eq(migrationBatches.id, batchId));

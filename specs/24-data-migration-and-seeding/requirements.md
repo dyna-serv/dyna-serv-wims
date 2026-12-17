@@ -1,6 +1,17 @@
 # One-Time Data Migration and Simulation Seeding - Requirements
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Approved amendment — pallet-only turnover identity (2026-12-17)
+
+Data migration may import aggregate item/lot/location/carton quantities and historical identifiers as legacy audit data. It SHALL NOT fabricate per-carton QR identities from aggregate counts. Turnover palletization is a separate reviewed step that groups migrated quantities by physical pallet/rack, creates one unique Pallet ID per physical pallet, and records item/lot quantities and location. Migration source rows remain traceable to resulting pallet contents.
+
+Imported opening-balance lots SHALL remain staged and unavailable to pallet-based picking until turnover palletization is confirmed. The approved turnover plan groups all imported item/lot balances for one active storage position into one mixed pallet, preserving each source row as a separate item/lot content row. The operator SHALL confirm the physical count and rack assignment before one Pallet ID is issued for each occupied position. Palletization SHALL create no additional stock movement or quantity; the content total must equal the unchanged opening balance exactly.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 
 ## Confirmed Initial Migration Decisions
 

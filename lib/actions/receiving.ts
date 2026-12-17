@@ -30,11 +30,10 @@ import { receivingSimulationMode } from "@/lib/receiving/simulation-mode";
 import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/security/actions";
 import { emitQuarantineAlert } from "@/lib/notifications/quarantine";
 import { validateCreateWrr } from "@/lib/receiving/wrr-schema";
-import { matchScan } from "@/lib/receiving/scan-matcher";
 import type { WrrLine } from "@/lib/receiving/scan-matcher";
 import { validateLineCommit, validateLotGroups } from "@/lib/receiving/commit-validation";
 import type { CommitLocation, LotGroupInput } from "@/lib/receiving/commit-validation";
-import { wrrDocuments, wrrItems, wrrItemUnitScans, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
+import { wrrDocuments, wrrItems, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
 import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { items as itemCatalog } from "@/lib/db/schema/items";
@@ -43,12 +42,9 @@ import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { locations } from "@/lib/db/schema/locations";
 import { inspectionCases } from "@/lib/db/schema/transfers";
-import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
 import { evaluateExpiry, expiryReviewKey, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
-import { deriveWrrUnitId } from "@/lib/barcode/wrr-unit";
-import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
@@ -894,36 +890,8 @@ export async function getCiplSignedUrl(
 // recordScan
 // ---------------------------------------------------------------------------
 
-// Cheaply peeks at whether `barcode` parses as a wrr_item_unit JSON payload
-// (Spec 18 §2.2), returning its wrr_item_id when so. Deliberately narrow/
-// duplicated from scan-matcher.ts's own parsing rather than exported from
-// there: matchScan stays a pure function with no DB access, while this
-// action is the one place that needs to know *whether to query at all*
-// before calling it — an ordinary (non-JSON) barcode must never trigger a
-// wrr_item_unit_scans lookup.
-function peekWrrItemUnitId(barcode: string): string | null {
-  const trimmed = barcode.trim();
-  if (!trimmed.startsWith("{")) return null;
-  try {
-    const parsed = JSON.parse(trimmed) as { type?: unknown; wrr_item_id?: unknown };
-    if (parsed?.type === "wrr_item_unit" && typeof parsed?.wrr_item_id === "string") {
-      return parsed.wrr_item_id;
-    }
-  } catch {
-    // Not valid JSON — not a wrr_item_unit payload.
-  }
-  return null;
-}
-
 /**
- * Records one line-identifying barcode scan against a receiving_in_progress WRR.
- * For Store lines, one valid QR confirms the line's remaining declared cartons;
- * Inspect lines continue to advance one carton at a time.
- * Requires receiving.scan capability.
- * Returns remainingQty and disposition on success.
- *
- * This action performs the WRR-document-QR check, line matching, scanned-quantity
- * update, and any per-unit duplicate-label write in one transaction.
+ * Retired compatibility adapter for the former item/carton scan flow.
  */
 export async function recordScan(
   resolver: RequestAuthorizationResolver,
@@ -932,129 +900,13 @@ export async function recordScan(
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
   expectedWrrItemId?: string,
 ): Promise<RecordScanResult> {
-  // 1. Authorization
-  const perm = await requirePermission(resolver, "receiving.scan");
-  if (perm.kind !== "authorized") {
-    return { ok: false, reason: "forbidden" };
-  }
-  if (!receivingSimulationMode()) {
-    const network = await verifyFloorNetworkAccess();
-    if (!network.allowed) return { ok: false, reason: "network_restricted" };
-  }
-  const userId = perm.context.userId;
-
-  const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
-    const db = tx.db as DbLike;
-
-    // Serialize legacy scans with pallet-draft creation and reconciliation.
-    await tx.execute({ sql: "SELECT id FROM public.wrr_documents WHERE id = $1 FOR UPDATE", params: [wrrId] });
-    const physicalDraft = await tx.execute({
-      sql: "SELECT 1 FROM public.receiving_pallet_drafts WHERE wrr_id = $1 AND status IN ('staged','committed') LIMIT 1",
-      params: [wrrId],
-    });
-    const physicalRows = Array.isArray(physicalDraft) ? physicalDraft : (physicalDraft as { rows?: unknown } | null)?.rows;
-    if (Array.isArray(physicalRows) && physicalRows.length > 0) {
-      return { ok: false, reason: "physical_pallet_receiving_active" } satisfies RecordScanResult;
-    }
-
-    // 2. Fetch WRR with items
-    const doc = await fetchWrrForAction(db, wrrId);
-    if (doc === null) {
-      return { ok: false, reason: "not_found" } satisfies RecordScanResult;
-    }
-
-    // 3. Status guard
-    if (doc.status !== "receiving_in_progress") {
-      return { ok: false, reason: "invalid_status" } satisfies RecordScanResult;
-    }
-
-    // The QR printed in the WRR header contains the document number. It is a
-    // document identifier, not a physical unit label, so reject it with an
-    // actionable explanation instead of the misleading "unknown item" state.
-    if (barcode.trim() === doc.wrrNumber) {
-      return { ok: false, reason: "wrr_document_qr" } satisfies RecordScanResult;
-    }
-
-    // 3a. Per-unit duplicate detection (Spec 18 §2.2): only when the barcode
-    // itself parses as a wrr_item_unit payload do we even query
-    // wrr_item_unit_scans — an ordinary barcode never triggers this lookup.
-    let alreadyScannedUnitIds: Set<string> | undefined;
-    const peekedWrrItemId = peekWrrItemUnitId(barcode);
-    if (peekedWrrItemId !== null) {
-      const unitScanRows = (await db
-        .select({ unitId: wrrItemUnitScans.unitId })
-        .from(wrrItemUnitScans)
-        .where(eq(wrrItemUnitScans.wrrItemId, peekedWrrItemId))) as Array<{ unitId: string }>;
-      alreadyScannedUnitIds = new Set(unitScanRows.map((row) => row.unitId));
-    }
-
-    // 4. Match barcode against expected lines
-    const matchResult = matchScan(barcode, doc.items, doc.flowType, alreadyScannedUnitIds);
-    if (!matchResult.matched) {
-      return { ok: false, reason: matchResult.reason } satisfies RecordScanResult;
-    }
-
-    const line = matchResult.line;
-    if (expectedWrrItemId && line.id !== expectedWrrItemId) {
-      return { ok: false, reason: "stale_scan" } satisfies RecordScanResult;
-    }
-    if (!line.itemId) return { ok: false, reason: "unknown_item" } satisfies RecordScanResult;
-    const eligibleItem = await db
-      .select({ isActive: itemCatalog.isActive, ownerPartyId: itemCatalog.defaultSupplierPartyId })
-      .from(itemCatalog)
-      .where(eq(itemCatalog.id, line.itemId))
-      .limit(1);
-    if (!eligibleItem[0]?.isActive || eligibleItem[0].ownerPartyId !== doc.vendorPartyId) {
-      return { ok: false, reason: "unknown_item" } satisfies RecordScanResult;
-    }
-
-    // 5. Advance the matched line. Store-line scans consume the remaining
-    // declared cartons; inspection scans retain their one-carton behavior.
-    const claimedRows = await db
-      .update(wrrItems)
-      .set({ scannedQty: line.scannedQty + matchResult.scanQty })
-      .where(and(
-        eq(wrrItems.id, line.id),
-        eq(wrrItems.scannedQty, line.scannedQty),
-        eq(wrrItems.wrrId, wrrId),
-      ))
-      .returning({ id: wrrItems.id });
-    if (Array.isArray(claimedRows) && claimedRows.length !== 1) {
-      return { ok: false, reason: "stale_scan" } satisfies RecordScanResult;
-    }
-
-    // 5a. Persist the per-unit scan record for a successful wrr_item_unit
-    // match, in the same transaction as the scannedQty increment above —
-    // both succeed or both roll back together.
-    if (matchResult.unitIds) {
-      await db.insert(wrrItemUnitScans).values(matchResult.unitIds.map((unitId) => ({
-        wrrItemId: line.id,
-        unitId,
-        scannedByUserId: userId,
-      })));
-    } else if (matchResult.unitId) {
-      await db.insert(wrrItemUnitScans).values({
-        wrrItemId: line.id,
-        unitId: matchResult.unitId,
-        scannedByUserId: userId,
-      });
-    }
-
-    // 6. Return success
-    return {
-      ok: true,
-      remainingQty: matchResult.remainingQty,
-      disposition: line.disposition,
-    } satisfies RecordScanResult;
-  });
-
-  if (rlsResult.kind === "unauthenticated") {
-    return { ok: false, reason: "forbidden" };
-  }
-  return rlsResult.value;
+  // Legacy item/carton scanning is closed. Operators enter the pallet-first
+  // route at /receiving/[wrrId]/receive/pallet/new. Keep this adapter so stale
+  // offline envelopes receive an explicit safe rejection.
+  void resolver; void wrrId; void barcode; void rlsDeps; void expectedWrrItemId;
+  return { ok: false, reason: "pallet_receiving_required" };
 }
 
-// ---------------------------------------------------------------------------
 // startReceiving
 // ---------------------------------------------------------------------------
 
@@ -1170,9 +1022,8 @@ async function reevaluateWrrCompletion(
  * against an already-committed line observes the prior success rather than
  * re-posting inventory.
  *
- * Also posts one durable `inventory_units` row per physical box (derived,
- * stable id via `deriveWrrUnitId`) so later outbound picking can select
- * exact registered boxes rather than only an aggregate quantity.
+ * Physical identity is recorded only at pallet level. Carton quantities stay
+ * aggregate by item, lot, and location; no carton rows or IDs are created.
  *
  * Requires receiving.confirm capability.
  */
@@ -1242,7 +1093,7 @@ export async function commitWrrLine(
         return { ok: false, errors: ["The WRR line must be matched to an enrolled item before receiving."] } satisfies CommitWrrLineResult;
       }
       const [catalogItem] = await tx
-        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, scanMode: itemCatalog.scanMode, isActive: itemCatalog.isActive, ownerPartyId: itemCatalog.defaultSupplierPartyId })
+        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, isActive: itemCatalog.isActive, ownerPartyId: itemCatalog.defaultSupplierPartyId })
         .from(itemCatalog)
         .where(eq(itemCatalog.id, line.itemId))
         .limit(1);
@@ -1492,7 +1343,7 @@ export async function commitWrrLine(
             cartonCount: group.cartonCount,
             quantity: group.quantity,
             destination: group.destination,
-            scanMode: catalogItem.scanMode,
+            scanMode: "pallet",
             createdBy: userId,
           })),
         ).returning({ id: receivingLotGroups.id });
@@ -1614,41 +1465,6 @@ export async function commitWrrLine(
             qtyRemaining: boxesToPieces(allocation.qty, spq),
             qtyCommitted: 0,
           })));
-        }
-
-        const committedUnitPlacements = requestedUnitLocations && requestedUnitLocations.length === cartonCount
-          ? requestedUnitLocations.flatMap((locationId, index) => {
-              if (!locationId) return [];
-              const group = groupForUnit(index);
-              return group ? [{ locationId, groupIndex: suppliedLotGroups.indexOf(group), unitIndex: index + 1 }] : [];
-            })
-          : (isBatch
-            ? committedAllocations.flatMap((allocation) =>
-                Array.from({ length: allocation.qty }, () => ({ locationId: allocation.locationId, groupIndex: suppliedLotGroups.findIndex((group) => group.destination === destinationForLocation(allocation.locationId)), unitIndex: 0 })),
-              )
-            : Array.from({ length: cartonCount }, (_, index) => ({ locationId: targetLocationIds[0], groupIndex: suppliedLotGroups.findIndex((group) => group.destination !== "missing"), unitIndex: index + 1 })));
-        let nextImplicitUnitIndex = 1;
-        const normalizedUnitPlacements = committedUnitPlacements.map((placement) => ({
-          ...placement,
-          unitIndex: placement.unitIndex || nextImplicitUnitIndex++,
-        }));
-
-        if (normalizedUnitPlacements.length > 0) {
-          await tx.insert(inventoryUnits).values(
-            normalizedUnitPlacements.map(({ locationId, groupIndex, unitIndex }) => {
-              const unitId = deriveWrrUnitId(line.id, unitIndex);
-              const isInspectLocation = locationsById.get(locationId)?.locationType === "inspection";
-              return {
-                unitId,
-                cartonId: cartonIdFromUnitId(unitId),
-                unitIndex,
-                wrrItemId: line.id,
-                lotId: lotIdByGroup.get(groupIndex)!,
-                locationId,
-                status: isInspectLocation ? "quarantined" : "available",
-              };
-            }),
-          );
         }
 
         if (groupedLocationAllocations.length > 0) {

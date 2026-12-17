@@ -1,5 +1,7 @@
 # Amendment — Receiving Line Loop (Per-Line Process, Commit, and Edge Cases)
 
+**Superseded for current physical verification by the 2026-12-17 pallet-only placement contract in `requirements.md`.** Retained as decision history; per-unit scan steps are not current workflow.
+
 Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; depends on the pallet and scan-per-pallet drafts in `23`, which are not yet approved. Each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `07-incoming-receiving` (receive screen, placement, commit), `23-carton-level-traceability` (pallet and carton identity), `06-party-and-item-enrollment` (unknown-item hold), `11-transfer-and-inspection` (inspection cases), `03-offline-mode-and-client-storage` (online-only commit), `26-stock-count-and-reconciliation` (position checks)

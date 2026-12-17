@@ -134,6 +134,9 @@ export function admitOfflineOperation(input: {
   payload: unknown;
   createdAt?: number;
 }): OfflineAdmissionResult {
+  if (input.actionType === "receiving_scan_observation" || input.actionType === "pick_list_scan_observation") {
+    return { ok: false, code: "offline_scan_workflow_retired" };
+  }
   const policy = Object.prototype.hasOwnProperty.call(OFFLINE_POLICIES, input.actionType)
     ? OFFLINE_POLICIES[input.actionType as OfflineOperationType] : undefined;
   if (!policy || input.version !== undefined && input.version !== policy.version) {

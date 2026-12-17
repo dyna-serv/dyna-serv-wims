@@ -1,3 +1,8 @@
+> **Superseded for all new work on 2026-12-17:** Historical proposal retained
+> for decision history only. Any clause requiring digital or physical per-
+> carton identities or carton scans is inactive. Current pallet-only contracts
+> are in the owning feature requirements and the 2026-12-17 amendment.
+
 # Approved Amendment — Pallet-Based Inventory and End-to-End Handling Units
 
 Status: **Approved 2026-12-15 — Product Owner and second approval conveyed collectively by User.**

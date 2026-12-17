@@ -1,3 +1,8 @@
+> **Superseded for all new work on 2026-12-17:** Historical proposal retained
+> for decision history only. Inspection sampling and breakout use aggregate
+> item/lot quantities and pallet lineage; do not issue per-carton physical IDs
+> or labels.
+
 # Amendment — Inspection Cases, Sampling, and Holds
 
 Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**

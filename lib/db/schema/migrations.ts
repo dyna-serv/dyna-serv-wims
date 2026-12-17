@@ -59,6 +59,16 @@ export const migrationExceptions = pgTable("migration_exceptions", {
   batchStatusIdx: index("migration_exceptions_batch_status_idx").on(table.batchId, table.resolutionStatus),
 }));
 
+export const migrationPalletizationCommits = pgTable("migration_palletization_commits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  batchId: uuid("batch_id").references(() => migrationBatches.id).notNull().unique(),
+  clientRequestId: uuid("client_request_id").notNull().unique(),
+  palletIds: jsonb("pallet_ids").$type<string[]>().notNull(),
+  result: jsonb("result").$type<Record<string, unknown>>().notNull(),
+  committedByUserId: uuid("committed_by_user_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const aiImportSuggestions = pgTable("ai_import_suggestions", {
   id: uuid("id").primaryKey().defaultRandom(),
   sourceType: varchar("source_type", { length: 30 }).notNull(),

@@ -1,6 +1,17 @@
 # One-Time Data Migration and Simulation Seeding - Design
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Approved amendment — pallet-only turnover identity (2026-12-17)
+
+The import flow never creates physical carton IDs or labels. After import review/commit, a distinct palletization workflow assigns one Pallet ID to each confirmed physical pallet and links the pallet to the exact migrated item/lot/location quantities. Existing legacy carton IDs may be retained as source metadata but are not treated as active warehouse scan targets.
+
+Imported lots remain `staged` until this step completes. The turnover workspace groups the committed opening-balance rows by storage location, showing every item and lot separately with its source-row reference, carton count, SPQ, and base-unit quantity. The administrator verifies the physical rack contents and confirms once; the server then creates one mixed Pallet ID per occupied location, adds pallet-content rows with the exact migration batch/source-row provenance, records append-only pallet events, and changes the imported lots to `available` in the same transaction. It does not change lot-location balances or write a second inventory transaction. A location already occupied by an active pallet, a changed balance, a non-storage location, or a quantity that is not a whole SPQ carton blocks the whole operation for reconciliation.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 
 ## Confirmed Initial Profile Decisions
 

@@ -11,6 +11,7 @@ import { pickLists } from "@/lib/db/schema/pick_lists";
 import { getStorageClient } from "@/lib/supabase/storage";
 import {
   completeExactPick,
+  cancelPickList as cancelPickListTransaction,
   reportLocationShortage,
   updateCommittedPickListLineItems,
   type UpdateCommittedPickListLine,
@@ -82,8 +83,9 @@ export async function approvePickList(formData: FormData) {
   revalidatePath("/pick-lists");
   revalidatePath("/outgoing");
   revalidatePath(`/pick-lists/${pickListId}/pick`);
+  revalidatePath(`/pick-lists/${pickListId}/pick-work`);
   revalidatePath(`/pick-lists/${pickListId}/dispatch`);
-  redirect("/outgoing");
+  redirect(`/pick-lists/${pickListId}/pick-work`);
 }
 
 export async function updateQueuedPickListLineItems(formData: FormData) {
@@ -144,12 +146,9 @@ export async function reportPickListShortage(formData: FormData) {
 
 export async function deletePickList(formData: FormData) {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "pick_list.execute");
-  if (permission.kind !== "authorized") redirect("/pick-lists?error=forbidden");
   const pickListId = String(formData.get("pickListId") ?? "");
-  if (pickListId) {
-    await db.update(pickLists).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(pickLists.id, pickListId));
-  }
+  const result = await cancelPickListTransaction(resolver, pickListId, String(formData.get("reason") ?? ""));
+  if (!result.ok) redirect(`/pick-lists/${pickListId}/pick?error=${encodeURIComponent(result.errors[0] ?? "cancel_failed")}`);
   revalidatePath("/pick-lists");
   revalidatePath("/inventory");
   redirect("/pick-lists?deleted=success");

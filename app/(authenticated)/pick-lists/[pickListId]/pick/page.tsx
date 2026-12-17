@@ -2,26 +2,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { ArrowLeft, FileText, ShieldCheck, Truck } from "@/components/ui/icons";
-import { DataTable } from "@/components/tables/DataTable";
-import type { ColumnDef } from "@tanstack/react-table";
 import { PageContainer } from "@/components/ui/Page";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
-import { getPickList, getPickListItems, getPickUnitSelections } from "@/lib/db/queries/withdrawals";
+import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { approvePickList, deletePickList } from "../../_actions";
-
-const itemColumns: ColumnDef<import("@/lib/db/queries/withdrawals").PickListItemRow>[] = [
-  { accessorKey: "itemCode", header: "Item code", cell: ({ getValue }) => <span className="font-mono font-bold">{String(getValue())}</span> },
-  { accessorKey: "itemDescription", header: "Description", cell: ({ getValue }) => <span className="block max-w-[18rem] truncate">{String(getValue() ?? "—")}</span> },
-  { accessorKey: "lotNumber", header: "Lot" },
-  { accessorKey: "manufactureDate", header: "Mfg. date", cell: ({ getValue }) => String(getValue() ?? "—") },
-  { accessorKey: "expiryDate", header: "Expiry date", cell: ({ getValue }) => String(getValue() ?? "—") },
-  { accessorKey: "locationLabel", header: "Location", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{String(getValue())}</span> },
-  { accessorKey: "numberOfBoxes", header: "Boxes", meta: { align: "right" } },
-  { accessorKey: "qty", header: "Units", meta: { align: "right" } },
-];
 
 type PageProps = {
   params: Promise<{ pickListId: string }>;
@@ -43,38 +30,30 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
 
   const pickList = await getPickList(db, pickListId);
   if (!pickList) notFound();
+  if (pickList.deletedAt) redirect("/pick-lists");
   if (pickList.status === "picked") redirect(`/pick-lists/${pickListId}/dispatch`);
   if (pickList.status === "dispatched") redirect("/outgoing");
   if (pickList.status !== "allocated") notFound();
+  if (pickList.approvedAt) redirect(`/pick-lists/${pickListId}/pick-work`);
 
-  const [items, partyRows, reservedUnits] = await Promise.all([
+  const [items, partyRows] = await Promise.all([
     getPickListItems(db, pickListId),
     db
       .select({ name: parties.name })
       .from(parties)
       .where(eq(parties.id, pickList.endCustomerPartyId))
       .limit(1),
-    getPickUnitSelections(db, pickListId),
   ]);
   const partyName = partyRows[0]?.name ?? "Unknown recipient";
   const totalBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
   const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
-  const sourceGroups = new Map<string, { code: string; type: string; location: string; lineId: string; cartons: number }>();
-  for (const unit of reservedUnits.filter((entry) => entry.status === "reserved")) {
-    if (!unit.pickListItemId) continue;
-    const code = unit.handlingUnitCode ?? unit.locationLabel ?? "Unlabeled location";
-    const key = `${unit.pickListItemId}:${unit.handlingUnitCode ? `hu:${unit.handlingUnitCode}` : `location:${unit.locationId}`}`;
-    const group = sourceGroups.get(key);
-    if (group) group.cartons += 1;
-    else sourceGroups.set(key, {
-      code,
-      type: unit.handlingUnitCode ? (unit.handlingUnitType ?? "pallet") : "Location · no separate QR",
-      location: unit.locationLabel ?? "Unlabeled location",
-      lineId: unit.pickListItemId,
-      cartons: 1,
-    });
-  }
-
+  const demandGroups = [...items.reduce((groups, item) => {
+    const key = `${item.itemId}|${item.customerItemCode ?? ""}|${item.itemCode}`;
+    const group = groups.get(key) ?? { key, customerItemCode: item.customerItemCode, itemCode: item.itemCode, description: item.itemDescription, rows: [] as typeof items };
+    group.rows.push(item);
+    groups.set(key, group);
+    return groups;
+  }, new Map<string, { key: string; customerItemCode: string | null; itemCode: string; description: string | null; rows: typeof items }>()).values()];
   return (
     <PageContainer surface="floor" className="pb-10">
       <header className="mt-2 flex flex-wrap items-start justify-between gap-4 border-b border-outline-variant/30 pb-5">
@@ -110,7 +89,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           <div>
             <h2 id="approval-heading" className="font-heading text-headline-md font-bold text-on-surface">Pick List Approval Gate</h2>
             <p className="mt-2 max-w-3xl font-body text-body-md text-text-grey">
-              Review the committed lines and the physical picking instructions. Approving this list moves it from To Pick to Dispatch; scanning is not available until that transition is complete.
+              Review the committed FIFO allocations. Approval opens the quantity checklist for picking; QR scanning is reserved for outbound pallet verification at dispatch.
             </p>
           </div>
         </div>
@@ -122,7 +101,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           </div>
           <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
             <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Committed lines</p>
-            <p className="mt-1 font-mono text-mono-md font-bold text-brand-navy">{items.length}</p>
+            <p className="mt-1 font-mono text-mono-md font-bold text-brand-navy">{demandGroups.length}</p>
           </div>
           <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
             <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Boxes / units</p>
@@ -151,15 +130,14 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
         ) : (
           <section aria-label="Committed pick list lines" className="mt-5 space-y-3">
             <h3 className="font-heading text-headline-sm font-bold text-on-surface">Committed pick lines</h3>
-            {items.map((item, index) => (
-              <article key={item.id} className="min-w-0 rounded-2xl border border-outline-variant bg-surface-white p-4 text-body-md text-on-surface">
-                <h4 className="wrap-break-word font-mono text-body-lg font-bold">{index + 1}. {item.itemCode}</h4>
-                {item.itemDescription && <p className="mt-1 wrap-break-word">{item.itemDescription}</p>}
-                <dl className="mt-3 space-y-2 border-t border-border pt-3">
-                  {[["Location", item.locationLabel], ["Lot", item.lotNumber], ["Boxes", item.numberOfBoxes], ["Units", item.qty], ["Manufactured", item.manufactureDate ?? "Not provided"], ["Expiry", item.expiryDate ?? "Not provided"]].map(([label, value]) => (
-                    <div key={label} className="flex min-w-0 flex-wrap gap-x-2"><dt className="font-semibold">{label}:</dt><dd className="min-w-0 wrap-break-word font-mono">{value}</dd></div>
-                  ))}
-                </dl>
+            {demandGroups.map((group, index) => (
+              <article key={group.key} className="min-w-0 rounded-2xl border border-outline-variant bg-surface-white p-4 text-body-md text-on-surface">
+                <div className="grid gap-2 sm:grid-cols-2"><div><p className="text-label-xs font-bold uppercase tracking-wide text-text-secondary">Customer Part Number</p><h4 className="wrap-break-word font-mono text-body-lg font-bold">{index + 1}. {group.customerItemCode || "Not mapped"}</h4></div><div><p className="text-label-xs font-bold uppercase tracking-wide text-text-secondary">Item Code</p><p className="wrap-break-word font-mono text-body-lg font-bold">{group.itemCode}</p></div></div>
+                {group.description && <p className="mt-2 wrap-break-word">{group.description}</p>}
+                <p className="mt-2 font-semibold">Demand: {group.rows.reduce((sum, row) => sum + row.numberOfBoxes, 0)} cartons · {group.rows.reduce((sum, row) => sum + row.qty, 0)} units</p>
+                <ol className="mt-3 space-y-2 border-t border-border pt-3" aria-label={`FIFO lots and locations for ${group.customerItemCode ?? group.itemCode}`}>
+                  {group.rows.map((row, rowIndex) => <li key={row.id} className="rounded-lg bg-surface-light-grey p-3"><p className="font-semibold">FIFO {rowIndex + 1} · Lot {row.lotNumber} · Location {row.locationLabel}</p><p className="mt-1 text-text-grey">{row.numberOfBoxes} cartons · {row.qty} units{row.expiryDate ? ` · Expires ${row.expiryDate}` : ""}</p></li>)}
+                </ol>
               </article>
             ))}
           </section>
@@ -168,7 +146,9 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
         <div className="mt-5 border-t border-status-pending/30 pt-4">
           <form action={deletePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border border-error bg-surface-white px-4 font-label text-body-md font-bold text-error focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">Delete Pick List</button>
+            <p className="mb-2 text-body-sm text-text-grey">Cancel releases reservations and keeps an audit record. Lists with physical picks need supervisor disposition.</p>
+            <label className="mb-3 block text-label font-semibold">Reason for cancellation<input name="reason" required maxLength={1000} className="mt-1 min-h-12 w-full rounded-lg border border-outline-variant bg-surface-white px-3 text-body-md" /></label>
+            <button type="submit" className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border border-error bg-surface-white px-4 font-label text-body-md font-bold text-error focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">Cancel Pick List and Release Reservations</button>
           </form>
         </div>
       </section>
@@ -177,7 +157,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
             <input type="hidden" name="pickListId" value={pickListId} />
             <button type="submit" className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]">
               <Truck className="h-5 w-5" aria-hidden="true" />
-              Approve &amp; Move to Dispatch
+              Approve &amp; Start Pick Checklist
             </button>
           </form>
         </div>}

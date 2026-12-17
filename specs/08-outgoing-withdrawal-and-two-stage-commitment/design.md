@@ -1,11 +1,13 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Design
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
 Updated: 2026-11-04 (DRA import runtime contract; approval unchanged)
 
 ## Approved pallet-based handling-unit amendment — 2026-12-15
 
-The amended allocation, physical pick, staging, and dispatch contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Keep existing commercial lines, pricing, FIFO/FEFO, commitment rows, quantity authority, and final dispatch transaction. Add source handling-unit allocation and outbound-unit manifest verification to that same authority. For pallet-mode stock, a unit QR confirms the registered manifest; a representative carton QR does not stand in for unverified cartons. Legacy carton scan behavior remains available.
+The current amended allocation, physical pick, staging, and dispatch contract is Pallet ID only. Keep existing commercial lines, pricing, FIFO/FEFO, commitment rows, quantity authority, and final dispatch transaction. Add source-pallet quantity allocations and outbound Pallet ID manifest verification to that same authority. Dispatch scans the Pallet ID and attests item/lot quantities against its frozen manifest. No physical carton QR or legacy carton scan path is available to current operators.
 
 ## 1. Design intent
 
@@ -63,7 +65,8 @@ app/(authenticated)/
                                  #   implemented; see the note below.
   pick-lists/
     [pickListId]/page.tsx       # committed pick-list detail
-    [pickListId]/pick/page.tsx  # floor pick execution
+    [pickListId]/pick/page.tsx  # approval/review (existing route)
+    [pickListId]/pick-work/page.tsx  # pallet source picking (new execution route)
     [pickListId]/dispatch/page.tsx # floor direct dispatch confirmation
 ```
 
@@ -103,9 +106,11 @@ The review retains unresolved rows and permits explicit exclusion. A unique exac
 
 Review quantities explicitly use boxes or base units. Enrolled SPQ controls conversion to whole boxes. Document SPQ/box/unit discrepancies require an explicit correction acknowledgement. Duplicate demand for the same item/reference is combined, and all repeated demand for an item consumes availability cumulatively. The existing allocator supplies FIFO/FEFO rank → lot → location suggestions. A shortage keeps the full requested demand and the partial suggested allocation visible; it cannot create a committable partial release.
 
-Applying review replaces draft rows only after confirmation when entered work exists. It neither reserves inventory nor writes a pick list. The operator reviews or edits lot/location quantities in the normal draft, and the normal Stage 1 command revalidates scope, stock, FIFO/FEFO, and concurrent reservations before committing. This import implementation changes no dispatch scan or carton-identity behavior.
+Applying review replaces draft rows only after confirmation when entered work exists. It neither reserves inventory nor writes a pick list. The operator reviews or edits lot/location quantities in the normal draft, and the normal Stage 1 command revalidates scope, stock, FIFO/FEFO, and concurrent reservations before committing. Physical carton IDs are not part of the current dispatch contract; outbound Pallet ID scanning and frozen-manifest quantity attestation are specified below.
 
-## 4. State and ownership model
+> **Historical state diagram, superseded 2026-12-17:** The following success-path diagram shows one QR per carton. Current dispatch scans outbound Pallet IDs and attests aggregate item/lot quantities from frozen manifests.
+
+## 4. State and ownership model — historical diagram followed by current amendment
 
 ```text
 Pick-list generation input from Master Inventory
@@ -132,7 +137,7 @@ picked / dispatch_ready
     │
 ```
 
-**Pick-list status values (reconciled 2026-12-10).** `pick_lists.status` is `allocated | picked | dispatched | cancelled`, matching `01`'s `pick_list_status` enum and `10`'s pick-list status set. `cancelled` was added by `supabase/migrations/0076_material_expiry_policy.sql` for expiry recovery only: it is permitted only while an allocated or picked list holds a reserved lot now blocked by expiry, and it releases that list's commitment in the same transaction (`01` design, "Canonical approved additive expiry model"). It is not a manual cancellation feature; manual cancellation remains out of v1 per the "Option C" decision in `revision-log.md`. The diagram above shows the success path only.
+**Pick-list status values (reconciled 2026-12-10; cancellation scope amended 2026-12-17).** `pick_lists.status` is `allocated | picked | dispatched | cancelled`, matching `01`'s `pick_list_status` enum and `10`'s pick-list status set. The older expiry-only cancellation limitation is superseded by the approved full CRUD amendment below: cancellation is allowed through a reasoned, audited release before dispatch; when physical picks exist, a safe supervisor disposition is required.
 
 Ownership boundaries:
 
@@ -180,19 +185,35 @@ Within one authoritative transaction it:
 
 It does not decrement on-hand inventory or insert the final `pick` transaction. A duplicate idempotency key returns the existing committed result. A stale selection/plan returns a conflict requiring fresh allocation.
 
-## 7. Physical pick confirmation and Stage 2 dispatch scan/transaction
+## 7. Physical pick confirmation and Stage 2 dispatch transaction
 
-Pick-list generation creates an `allocated` list in the **To Pick** queue. An authorized reviewer reviews the committed line and assigned-carton manifest, then uses **Review & Approve** before warehouse picking begins. This explicit, non-scan command transitions only that list to `picked`; it neither decrements inventory nor changes the reservation. The list then moves to the **To Dispatch** queue. The warehouseman picks from each line's listed location and uses one QR from that line's assigned carton set to confirm it in Dispatch. No QR scan occurs in To Pick.
+Pick-list generation creates an `allocated` list in the **To Pick** queue. An
+authorized reviewer reviews Customer Part Number, adjacent Item Code,
+description, and the committed FIFO/FEFO lot/location allocations. **Review &
+Approve** moves the list into the quantity-picking workflow without decrementing
+inventory or changing reservations.
 
-The Dispatch view presents the committed location tasks. One QR from a line's preassigned carton set identifies that exact `pick_list_items` line and confirms the full set as an operator attestation that the cartons were gathered from the listed location. To Pick approval is non-scanning and occurs before warehouse picking; the Dispatch line scan occurs afterward. Stage 1 already reserves exactly `number_of_boxes` existing `inventory_units` rows for each line. The line scan locks that exact set, validates every row's item/lot/location association through the line and `reserved` state, records the representative scanned carton, and transitions the full set to `selected` as line-confirmed. It does not claim that every carton was scanned and it cannot assign unreserved cartons. Unassigned, wrong-line, wrong-location, duplicate, and unavailable carton QR values fail safely. When a lot is split across locations, each committed location line has a separate assignment set and requires its own scan. Local scan observations may be stored as Tier 1 only after `03` approval; they are not final inventory outcomes.
+The pick checklist groups source allocations by storage location and shows
+source Pallet ID, lot, location, cartons, and units. The mapped warehouse route
+is a proximity estimate and checklist only; the picker can complete stops in
+any order. Each submitted count is saved by the server and its progress is
+announced. No source identity or location scan is required.
 
-After every committed line has one accepted identifying scan, the floor user or supervisor can submit the final dispatch command. The command receives the pick-list ID and server-recorded line states; browser-supplied line identifiers do not choose the scan target or establish quantity. It reuses the accepted dispatch evidence and does not request a second scan.
+When all demanded quantities are picked, staff assign picked quantities to one
+or more outbound pallets. The same source allocation can be divided across
+outbound pallets, while item/lot rows are grouped into a separate frozen
+manifest per outbound Pallet ID. Each manifest prints an ID-only Pallet QR on
+2 × 2 inch media. Dispatch scans each outbound Pallet ID, then records observed
+cartons, units, and condition per item-scoped lot. Recounts append evidence and
+an unresolved difference blocks dispatch.
 
-**`dispatch` disposition.** The final dispatch command rechecks:
+**`dispatch` disposition.** The final transaction rechecks:
 
 - current actor/capability/scope;
 - pick-list status and commitment ownership;
-- accepted dispatch-scan, item/barcode/lot/location identity;
+- every source allocation was picked and assigned exactly once in aggregate;
+- every outbound Pallet ID belongs to this pick list and has a frozen verified manifest;
+- physical observation count, item, lot, carton, unit, and condition match each manifest;
 - quantities and any approved partial/exception rule;
 - current lot status, selected lot/location balance, and reservation state;
 - required pricing/document snapshot availability.
@@ -295,7 +316,9 @@ selection.
 
 `createPickList` (or its successor) repeats all checks inside the commitment transaction: active Organization, exact relationship, user/RLS scope, model-compatible item/lot/location/stock context, concurrency version, and current allocation. Failure leaves no commitment, pick list, or document snapshot. Legacy generic customer rows are read-compatible but fail new-write validation with a remediation error. This contract also applies to imported DRA values, stale browser state, URL parameters, and direct action calls.
 
-## 14. Approved amendment — reserve cartons and confirm one line per dispatch scan (2026-11-04)
+> **Historical model, superseded 2026-12-17:** The following exact-carton reservation and carton-scan procedure is retained for audit history. Current operations reserve pallet-backed item/lot/location quantities, record picking manually, and scan only outbound Pallet IDs against frozen aggregate manifests.
+
+## 14. Approved amendment — reserve cartons and confirm one line per dispatch scan (historical; superseded 2026-12-17)
 
 The To Pick review/approval route is non-scanning. After reviewing the
 committed lines and carton assignments, an authorized user approves the list
@@ -367,3 +390,26 @@ Decision recorded 2026-12-10 (Product Owner, in conversation).
 - **Proof level.** Stop records store `proof_level` (`count` or `carton`), resolved from the item's scan mode and any customer override at pick-list creation. `count` stops record pallet ID, position, and count taken. `carton` stops record one breakout event and carton label per carton.
 - **Short counts.** A `short` stop records the missing quantity. The alternate-pallet proposal is a `09` approval request with the stop, the missing quantity, and the candidate pallets. On approval, the alternate pallet's cartons are reserved to the stop in the same transaction as the release of any unusable reservation. On rejection, the line stays open with the shortfall visible.
 - **No dispatch with a shortfall.** Final dispatch rejects any line whose stops do not sum to the line quantity.
+
+## Approved design — pallet-only pick/dispatch, CRUD, and pause (2026-12-17)
+
+The latest source of truth is the customer item code demand line with separate item-scoped FIFO/FEFO lot, location, and source Pallet ID allocation rows. No current workflow may create, print, expose, accept, or request a physical carton ID/QR. Historical carton rows are retained only where required for existing audit and compatibility; aggregate quantities remain authoritative in `lot_location_balances` and pallet quantity/location allocation records.
+
+The canonical floor handoff is Review & Approve → Pick checklist → Resolve exceptions → Build outbound pallets → Verify and dispatch. The approved route opens the pick checklist after approval. Picking has no QR scan requirement: each checklist stop shows Customer Part Number, adjacent Item Code, description, FIFO lot, stored location name/code, source Pallet ID for traceability, and planned carton quantity. The operator records the observed carton count and condition. A short/damage/mismatch blocks dispatch and preserves the unresolved demand. Alternate candidates follow FIFO/FEFO; Spec 09 approval reserves the exact approved replacement once, atomically releasing any invalid reservation. Rejected requests keep the line open.
+
+The map-based pick route groups reservations by location and suggests a visit order using mapped location positions. This is a proximity estimate because the saved map has rack geometry rather than a walkable-aisle graph. It is an advisory checklist, never a required sequence. Pickers may complete any stop; each stop becomes complete only after its quantity is saved by the server. Unmapped locations remain listed in a fallback section and do not block completion solely because map coordinates are missing.
+
+Dispatch is the only pallet QR scan stage. Each outbound pallet has an ID-only Pallet QR tied to its frozen item/lot manifest. After scanning the outbound Pallet ID, the operator records physical item/lot quantities and condition; discrepancies block dispatch until resolved. There is no location QR scan.
+
+Outbound staging may combine allocation rows from different source pallets and locations into mixed-item/lot outbound pallets. The manifest freezes each row back to its customer item code, lot, source location/Pallet ID, count, and units. The operator scans each outbound Pallet ID and attests the observed item/lot quantities row by row. The system compares those observations with the frozen manifest; missing/extra/damaged results remain blocked and auditable. Each outbound label is 2 × 2 inches and contains only the Pallet ID. Reprints use the same ID. Final dispatch revalidates all rows and commits exact quantity decrements, commitment releases, inventory transactions, pallet events, priced document data, and list status once in one transaction.
+
+CRUD is constrained by workflow state. A draft/allocated list may be revised with optimistic version checks and atomic reservation reconciliation. Once picking begins, edits require a superseding revision or an authorized cancellation/disposition that accounts for physically moved stock. Cancelled records and outbound IDs are tombstoned, never reused or hard-deleted. A staged manifest may be revised or voided before final dispatch, with each revision recorded and the live manifest shown on its existing Pallet ID. A dispatched record is immutable; corrections append linked compensating transactions.
+
+Pause is a persisted lifecycle state for approved pick work and pre-commit dispatch. It records the actor, time, reason, phase, and progress, disables further mutation, and retains reservations until resume or cancellation per the Product Owner's 2026-12-17 decision. Resume revalidates the current permission, reserved quantities and versions, expiry eligibility, source pallet content/location, short/damage resolution, outbound manifest, and physical attestations. If any check fails, keep the record paused and route it to the named exception. The final dispatch transaction cannot be paused after commit.
+
+The mobile floor layout uses a single-column sequence and clear stop cards; all key steps remain available without camera access using the scanner/manual entry path. Use explicit labels and descriptions, predictable focus order and return focus after errors, live status/error announcements, contrast and text/icons beyond color, no horizontal scrolling, 44 × 44 CSS pixel minimum control hit areas, and the existing 64-pixel primary CTA. Record review of Apple's HIG Layout, Accessibility, VoiceOver, Buttons, Text Fields, and Writing topics. Translate the guidance to accessible web patterns without claiming native Apple conformance.
+
+### Amendment sign-off
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.

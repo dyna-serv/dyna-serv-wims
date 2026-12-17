@@ -13,8 +13,8 @@ type Step = {
 
 const steps: Step[] = [
   { id: "grouping", label: "Pallet grouping", description: "Count contents" },
+  { id: "qr", label: "Pallet QR", description: "Print and scan identity" },
   { id: "location", label: "Location", description: "Choose destination" },
-  { id: "qr", label: "Pallet QR", description: "Print identity" },
   { id: "confirmation", label: "Confirmation", description: "Post placement" },
 ];
 

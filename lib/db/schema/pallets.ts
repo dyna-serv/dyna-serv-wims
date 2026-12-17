@@ -6,6 +6,7 @@ import { items } from "./items";
 import { lots } from "./lots";
 import { wrrItems } from "./wrr";
 import { locations } from "./locations";
+import { migrationBatches } from "./migrations";
 
 export const palletStatuses = ["active", "released", "consumed"] as const;
 export type PalletStatus = (typeof palletStatuses)[number];
@@ -22,6 +23,7 @@ export const pallets = pgTable("pallets", {
   lotNumber: varchar("lot_number", { length: 100 }),
   lotId: uuid("lot_id").references(() => lots.id),
   wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id), // optional provenance
+  migrationBatchId: uuid("migration_batch_id").references(() => migrationBatches.id), // post-import turnover provenance
   cartonCount: integer("carton_count").notNull(),
   status: text("status").$type<PalletStatus>().notNull().default("active"),
   parentPalletId: uuid("parent_pallet_id").references((): AnyPgColumn => pallets.id, { onDelete: "restrict" }),

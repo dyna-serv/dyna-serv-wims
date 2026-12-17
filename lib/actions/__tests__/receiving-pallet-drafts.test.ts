@@ -35,6 +35,8 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
       draftId: "22222222-2222-2222-2222-222222222222",
       scannedPalletId: "",
       idempotencyKey: "33333333-3333-3333-3333-333333333333",
+      placementConfirmed: true,
+      verifiedAllocations: [],
     }, deps);
 
     expect(result).toEqual({ ok: false, code: "pallet_scan_required" });
@@ -58,6 +60,8 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
       draftId: "22222222-2222-2222-2222-222222222222",
       scannedPalletId: "PAL-WRONG",
       idempotencyKey: "33333333-3333-3333-3333-333333333333",
+      placementConfirmed: true,
+      verifiedAllocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationId: "66666666-6666-6666-6666-666666666666", locationLabel: "A-01", cartonCount: 1 }],
     }, deps);
 
     expect(result).toEqual({ ok: false, code: "pallet_scan_mismatch" });

@@ -3,15 +3,27 @@
 Status: Approved
 Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
 
+## Current pallet-only contract — 2026-12-17
+
+One Pallet ID identifies each physical pallet. The operator builds its item,
+lot, and carton-quantity manifest, prints and applies the ID-only label, then
+scans that Pallet ID before choosing Storage locations. The operator may assign
+an item/lot quantity to one location or split that quantity across locations;
+the same pallet ID and original manifest remain the traceable source. There
+are no physical carton IDs or location labels to scan. Inventory is posted
+atomically only after the scan, destination allocation, and placement
+confirmation succeed. This section supersedes earlier per-unit scan and
+location-scan instructions below.
+
 ## Approved pallet handling-unit integration — 2026-12-15
 
-See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. Committed pallet manifests, original carton identities, location, WRR references, and balances must be immediately readable by Master Inventory and Location. Ordinary receiving does not require individual carton labels. The floor placement step SHALL require scanning the staged pallet's own QR before scanning or choosing its destination; the server SHALL compare the scanned Pallet ID to the staged draft during the placement transaction. A missing or different pallet scan SHALL post no inventory.
+See [`../23-carton-level-traceability/requirements.md`](../23-carton-level-traceability/requirements.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. The operator prints and applies the staged label, scans that Pallet ID, then assigns each item/lot quantity across one or more active Storage locations from live availability. The server SHALL compare the Pallet ID and every destination/count allocation to the staged draft during placement. A missing or different pallet scan SHALL post no inventory.
 
 Step 4's simplified scan-and-continue contract is approved in [`amendment-step4-scan-and-continue-2026-12-17.md`](amendment-step4-scan-and-continue-2026-12-17.md). Saved Step 2 allocations remain subject to server validation at commit; Step 4 no longer repeats location recount or general presence-attestation inputs.
 
 ## 1. Purpose and scope
 
-Incoming Receiving governs the inbound lifecycle from an external CIPL/packing-list reference through WRR staging, physical arrival, barcode reconciliation, inbound inspection, receipt confirmation, inventory posting, putaway handoff, and the incoming ledger.
+Incoming Receiving governs the inbound lifecycle from a CIPL/packing-list reference through WRR staging, pallet building, storage location selection, Pallet ID verification, receipt confirmation, inventory posting, and the incoming ledger.
 
 The central safety rule is that staged expected stock is not active inventory. A WRR becomes an authoritative inbound transaction only after the approved physical checks and confirmation command succeed.
 
@@ -21,14 +33,14 @@ Across all user-facing receiving screens, tabs, forms, and headers:
 - **Inventory Model** replaces Flow Type.
 - **Organization Portal** replaces Party Portal.
 - **Inspection** replaces Daily Inspection.
-- Receiving Sub-tabs: **Work Queue**, **Receive** (scan flow), **WRRs** (staged & barcode reprint), **Incoming Ledger**.
+- Receiving Sub-tabs: **Work Queue**, **Receive** (pallet placement), **WRRs**, **Incoming Ledger**.
 
 *(Note: `parties` and `flow_type` remain canonical database identifiers.)*
 
 ## 2. Actors and workflow surfaces
 
 - **Back-office receiving/operations user** — encodes CIPL data into a staged WRR, attaches reference documents, sets per-line dispositions, reviews discrepancies, and prints WRRs.
-- **Warehouse staff** — uses the WRR at the `receiving_bay`, scans cartons, records inbound observations, and confirms or escalates receipt.
+- **Warehouse staff** — uses the WRR to build each pallet, select a storage location, scan its Pallet ID, and confirm or escalate receipt.
 - **Supervisor** — reviews exceptions, non-conformance, and overrides dispositions where authorized.
 - **Administrator** — manages master data and system configuration.
 
@@ -81,7 +93,9 @@ The Receiving page (`/receiving`) features 4 primary sub-tabs:
 4. Starting receiving SHALL transition the WRR to `receiving_in_progress` through an authorized server command and SHALL be safe to retry.
 5. The floor flow SHALL clearly show the WRR being received, expected lines, scanned quantities, remaining quantities, and exceptions.
 
-### R2a. Batch carton placement — authoritative destination model (Product Owner decision, adopted 2026-11-04; supersedes the 2026-08-24 line-level Store/Hold wording)
+> **Superseded by the pallet-only amendment dated 2026-12-17:** The former batch-per-carton requirements below are retained as decision history only. Current receiving quantities are item/lot manifest rows on one physical pallet. Do not create carton identities, carton QR labels, per-carton scan ceilings, per-carton destination slots, or `inventory_units` rows for new receipts. Pallet ID scan precedes Storage allocation; one item/lot quantity may be split across multiple Storage locations; post once after placement confirmation.
+
+### R2a. Batch carton placement — historical destination model (adopted 2026-11-04; superseded 2026-12-17)
 
 **History**: a 2026-08-20 Product Owner decision temporarily narrowed `07`'s commit grain from whole-line to individual physical unit (former R3.8-R3.13, implemented and real-Postgres-verified 2026-08-21). A separate branch (`fix-it-felix`) subsequently proposed reverting to a whole-line, batch-placement model instead; the two were merged together on 2026-08-24 as a genuine unresolved contradiction (§5a Item 3). The Product Owner has since resolved that contradiction: **this batch model is authoritative; the per-unit model is retired.** The per-unit implementation (`commitStoreUnit`, `commitInspectLine`, and the per-unit idempotency-key machinery) has been deleted from the codebase; `commitWrrLine` (`lib/actions/receiving.ts`) is now the one authoritative commit function for both dispositions.
 
@@ -94,7 +108,7 @@ The Receiving page (`/receiving`) features 4 primary sub-tabs:
 7. The location type selected for each carton determines its inventory status: storage is available, inspection is quarantined and opens an inbound inspection case, and Missing creates no inventory.
 8. Each line's carton-placement commit is an explicit, idempotent, per-line server command; a retried or duplicate commit request returns the original authoritative result rather than posting inventory a second time.
 
-### R3. Barcode reconciliation
+### R3. Barcode reconciliation — historical carton scan model (superseded 2026-12-17)
 
 1. Each carton scan SHALL be matched against the WRR's expected item/line and the approved barcode/item identity mapping.
 2. The system SHALL track scanned cartons versus expected cartons per WRR line and SHALL display the expected total base-unit quantity separately. It SHALL prevent silent over-receipt.
@@ -316,3 +330,10 @@ Sources: `00-steering/receiving-lot-groups-and-location-customisation-amendment.
 - Lines that cannot be placed stay open; partial placement is never saved as stock (R-RL-10).
 - Corrections to a committed line go through a controlled amendment (R-RL-7).
 - Lot numbers are entered fresh per line; reuse is allowed but re-entered (R-RL-8).
+
+## Approved amendment — pallet-only physical identity (2026-12-17)
+
+For new receiving workflows, the physical handling identity is one ID-only QR per pallet. Receiving SHALL record item/lot/carton quantities through the approved receiving manifest; it SHALL not generate, require, accept, or print per-carton identity or labels. The Pallet ID QR is printed, applied, scanned for placement, and resolves to the live pallet manifest/location. Existing carton rows and historical scan data may remain for audit and migration compatibility, but are not new operator identity or proof requirements.
+
+- Product Owner: User, approved in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.

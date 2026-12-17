@@ -101,13 +101,9 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       primary: "The selected stock is no longer available for this Organization and location.",
       next: "Refresh inventory, select the current FIFO location, and try again.",
     },
-    carton_traceability_incomplete: {
-      primary: "There are not enough registered carton labels for this allocation.",
-      next: "Ask a supervisor to reconcile carton labels for the selected lot and location, then refresh and retry.",
-    },
-    carton_traceability_conflict: {
-      primary: "The carton allocation changed before this pick list was committed.",
-      next: "Refresh the inventory and review the current FIFO/FEFO carton availability.",
+    pallet_traceability_incomplete: {
+      primary: "The stock is not fully linked to active Pallet IDs and storage locations.",
+      next: "Reconcile the pallet contents and location quantities, then refresh and retry.",
     },
     quantity_must_match_spq: {
       primary: "The requested quantity must make complete boxes.",
