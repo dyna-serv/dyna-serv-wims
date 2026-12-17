@@ -3533,3 +3533,27 @@ copy. Fixed pallet placement to use the saved allocation's location ID when
 creating the pallet and event, and removed a stale URL location-label comparison
 from commit validation. Saved Step 2 allocations remain authoritative, and the
 next staged pallet opens with an empty scan field.
+
+The receiving location picker now marks occupied Storage positions unavailable,
+and both allocation save and placement commit recheck occupancy. A concurrent
+one-pallet-per-position conflict returns an actionable location error instead
+of a generic placement failure.
+
+## 2026-12-17 — Consistent Receiving step actions
+
+Receiving forward-step buttons now share the primary color and use only the
+destination label format “Proceed to Step N,” without extra step descriptions.
+
+## 2026-12-17 — Compact on-screen pallet QR cards
+
+Reduced the Step 3 pallet QR card padding, QR size, and contents typography to
+fit more labels in the on-screen view. Print CSS keeps the established label
+dimensions and QR size. UI guidance reviewed: Apple HIG Layout and
+`ui-ux-pro-max` guidance for scannable content hierarchy and compact spacing.
+
+## 2026-12-17 — Thermal pallet label pagination
+
+Matched print page dimensions to the configured 50 × 50 mm thermal stock and
+kept each pallet label together on one page, with a small print-safe inset.
+UI guidance reviewed: Apple HIG Layout and `ui-ux-pro-max` layout guidance for
+predictable sizing and avoiding clipped content across output sizes.

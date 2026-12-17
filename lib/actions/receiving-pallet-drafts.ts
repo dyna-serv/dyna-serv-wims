@@ -52,7 +52,7 @@ export type ReceivingPalletAllocationInput = {
 
 export type SaveReceivingPalletAllocationsResult =
   | { ok: true; allocations: Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "allocation_mismatch" | "location_unavailable" | "capacity_exceeded" | "save_failed" };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "save_failed" };
 
 function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0,32).split("");
@@ -261,6 +261,10 @@ export async function commitReceivingPalletDraft(
       if (!savedAllocations.length) return { ok: false as const, code: "allocation_mismatch" as const };
       if (savedAllocations.some((a) => a.is_active !== true || a.location_type !== "storage")) return { ok: false as const, code: "location_unavailable" as const };
       const allocationLocations = [...new Map(savedAllocations.map((a) => [String(a.location_id), a])).values()];
+      for (const destination of allocationLocations) {
+        const occupiedPallet = await runRows(tx, "SELECT id FROM public.pallets WHERE location_id=$1 AND status='active' FOR UPDATE", [destination.location_id]);
+        if (occupiedPallet.length) return { ok: false as const, code: "location_occupied" as const };
+      }
       const inspection = false;
       const contents = await runRows(tx, `SELECT c.id, c.wrr_item_id, c.item_id, c.lot_number, c.carton_count, c.quantity,
           c.spq_snapshot, wi.expected_qty, wi.expected_carton_count, wi.scanned_qty, wi.lot_number AS expected_lot,
@@ -413,6 +417,10 @@ export async function commitReceivingPalletDraft(
     if (message === "receiving_expiry_blocked") return { ok:false, code:"expiry_blocked" };
     if (message.startsWith("receiving_expiry_acknowledgement_required:")) return { ok:false, code:"expiry_acknowledgement_required",reviewKey:message.slice("receiving_expiry_acknowledgement_required:".length) };
     const databaseError = error as { code?: string; constraint?: string; detail?: string; cause?: { code?: string; constraint?: string; detail?: string } };
+    if ((databaseError.code ?? databaseError.cause?.code) === "23505"
+      && (databaseError.constraint ?? databaseError.cause?.constraint) === "pallets_one_active_per_location_unique") {
+      return { ok: false, code: "location_occupied" };
+    }
     console.error("Receiving pallet placement failed", {
       draftId: input.draftId,
       requestId: input.idempotencyKey,
@@ -611,6 +619,8 @@ export async function saveReceivingPalletDraftAllocations(
         const location = (await runRows(tx, `SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE lower(btrim(label))=lower(btrim($1)) FOR UPDATE`, [allocation.locationLabel.trim()]))[0];
         if (!location || location.is_active !== true || location.location_type !== "storage") return { ok: false as const, code: "location_unavailable" as const };
         const locationId = String(location.id);
+        const occupiedPallet = await runRows(tx, "SELECT id FROM public.pallets WHERE location_id=$1 AND status='active' FOR UPDATE", [locationId]);
+        if (occupiedPallet.length) return { ok: false as const, code: "location_occupied" as const };
         const destinationKey = `${String(content.id)}|${locationId}`;
         const existing = normalisedByKey.get(destinationKey);
         normalisedByKey.set(destinationKey, existing

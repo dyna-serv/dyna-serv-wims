@@ -6,7 +6,7 @@ import { LocationCombobox, type LocationOption } from "../../../_components/Loca
 type Content = { id: string; itemName: string; lotNumber: string; cartonCount: number; quantity: number; uom: string | null; unitCbm: number };
 type Allocation = { draftContentId: string; locationLabel: string; cartonCount: number };
 
-export function StorageAllocationEditor({ contents, options, initialAllocations = [], nextStepLabel = "Continue to Step 3 · Pallet QR", batchPallets = [], currentDraftId }: { contents: Content[]; options: LocationOption[]; initialAllocations?: Allocation[]; nextStepLabel?: string; batchPallets?: Array<{ id: string; palletId: string; completed: boolean }>; currentDraftId: string }) {
+export function StorageAllocationEditor({ contents, options, initialAllocations = [], nextStepLabel = "Proceed to Step 3", batchPallets = [], currentDraftId }: { contents: Content[]; options: LocationOption[]; initialAllocations?: Allocation[]; nextStepLabel?: string; batchPallets?: Array<{ id: string; palletId: string; completed: boolean }>; currentDraftId: string }) {
   const first = useMemo(() => contents.flatMap((content) => {
     const saved = initialAllocations.filter((allocation) => allocation.draftContentId === content.id);
     return saved.length ? saved : [{ draftContentId: content.id, locationLabel: "", cartonCount: content.cartonCount }];
@@ -78,6 +78,6 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
     <input type="hidden" name="allocations" value={JSON.stringify(rows)} />
     {!complete && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Assign every carton exactly once. The Continue button stays unavailable until each line is conserved.</p>}
   </section>
-  <button type="submit" disabled={!complete} className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
+  <button type="submit" disabled={!complete} className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
   </>;
 }

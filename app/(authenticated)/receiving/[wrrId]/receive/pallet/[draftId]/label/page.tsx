@@ -56,7 +56,6 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
 
   return (
     <main className="pallet-label-print-root mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 py-4 text-slate-950">
-      <style>{`@page palletLabel { size: 2in 2in; margin: 0; }`}</style>
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="print:hidden mb-4" />
       {draft.status === "staged" && (query.location || savedAllocations.length > 0) ? <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${encodeURIComponent(query.batchTotal ?? "")}&edit=1`} className="print:hidden inline-flex min-h-11 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">Back to location allocations</Link> : <Link href={`/receiving/${wrrId}/receive`} className="print:hidden inline-flex min-h-11 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">Back to receiving overview</Link>}
       {query.released === "1" && <p role="status" className="print:hidden mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">The staged pallet was released. Its cartons are available for a new pallet.</p>}
@@ -69,13 +68,13 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
       <section className="mt-2 grid gap-3 sm:grid-cols-2 print:block">
         {labelDrafts.map((labelDraft) => {
           const labelRows = allRows.filter((row) => row.draftId === labelDraft.id);
-          return <article key={labelDraft.id} className="pallet-label-print-card rounded-xl border-2 border-slate-900 bg-white p-4 text-center print:mt-0 print:max-w-none print:border-0">
-            <p className="pallet-label-print-brand text-sm font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
-            <div className="pallet-label-print-qr mx-auto my-3 flex w-fit items-center justify-center bg-white p-2"><QRCode value={labelDraft.palletId} size={176} level="M" /></div>
-            <p className="pallet-label-print-id break-all font-mono text-lg font-bold">{labelDraft.palletId}</p>
-            <div className="pallet-label-print-contents mt-3 border-t border-slate-300 pt-2 text-left">
-              <p className="pallet-label-print-contents-heading text-sm font-semibold">Contents</p>
-              {labelRows.map((row, index) => <div key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-1 text-sm">
+          return <article key={labelDraft.id} className="pallet-label-print-card rounded-xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
+            <p className="pallet-label-print-brand text-xs font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
+            <div className="pallet-label-print-qr mx-auto my-2 flex w-fit items-center justify-center bg-white p-1"><QRCode value={labelDraft.palletId} size={144} level="M" /></div>
+            <p className="pallet-label-print-id break-all font-mono text-base font-bold">{labelDraft.palletId}</p>
+            <div className="pallet-label-print-contents mt-2 border-t border-slate-300 pt-2 text-left">
+              <p className="pallet-label-print-contents-heading text-xs font-semibold">Contents</p>
+              {labelRows.map((row, index) => <div key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-1 text-xs">
                 <p>{row.itemName} · Lot {row.lotNumber}</p>
                 <p>{row.cartonCount} cartons · {row.quantity} {row.uom}</p>
               </div>)}
@@ -87,7 +86,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
         <p className="text-sm text-slate-700">{draft.status === "committed" ? "These pallet labels were placed. Reprinting keeps each identity." : "These pallet IDs and contents are saved. Print each label before placement."}</p>
         <PrintPalletLabelButton labelCount={labelDrafts.length} />
         {draft.status === "staged" && <>
-          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-12 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Continue to Step 4 · Confirmation</Link>
+          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-12 items-center justify-center rounded-lg bg-primary px-4 text-base font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Proceed to Step 4</Link>
           <form action={releaseDraft}>
             <button type="submit" className="flex min-h-11 w-full items-center justify-center rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-800 hover:bg-rose-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500">Release draft and recount</button>
           </form>

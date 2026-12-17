@@ -18,6 +18,9 @@ must be read with `requirements.md`, `design.md`, and `tasks.md`.
   allocation records the original draft/pallet, item code, lot number, carton
   quantity, unit CBM snapshot, and destination. Allocation totals must equal
   the pallet contents before Step 3 can continue.
+- Storage locations occupied by another active pallet are unavailable for a
+  new pallet assignment. Step 2 reflects this state, and Step 4 rechecks it
+  before inventory is posted.
 - Step 3 renders and prints exactly one QR label for each original pallet.
 - Step 4 verifies each original Pallet ID and confirms each saved location
   allocation separately using location identification and actual carton

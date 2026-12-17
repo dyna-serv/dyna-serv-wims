@@ -46,11 +46,10 @@ The cross-module receiving output contract is in [`../23-carton-level-traceabili
 
 ### Concise receiving step transitions (2026-12-17)
 
-After pallet grouping, the receiving queue identifies the next action as
-“Continue to Step 2 · Location” for the next staged pallet, with one primary
-button shown at a time. The location workspace keeps the four-step indicator,
-uses a short step title, and labels forward actions with their destination
-step. Allocation fields and confirmation checks remain visible where the
+After pallet grouping, the receiving queue identifies the next action with one
+primary button shown at a time. Forward actions use the concise label
+“Proceed to Step N” and the same primary color at each step. The location
+workspace keeps the four-step indicator and a short step title. Allocation fields and confirmation checks remain visible where the
 approved workflow requires them; explanatory copy is kept brief. Step 2 omits
 the batch progress banner and duplicate pallet summary card; item, lot, and
 carton counts remain in the location allocation editor. Location choices use
