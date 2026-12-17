@@ -34,11 +34,12 @@ export function SettingsSaveBar({
   saveLabel?: string;
 }) {
   const saving = status.kind === "saving";
+  const hasStatus = status.kind !== "idle" || isDirty;
 
   return (
-    <div className="sticky bottom-0 z-20 -mx-4 mt-2 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur-xs md:-mx-8 md:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2" aria-live="polite">
+    <div className="sticky bottom-0 z-20 mt-2 border-t border-border bg-surface py-3">
+      <div className="flex flex-col gap-3">
+        <div className={`flex min-w-0 items-center gap-2 ${hasStatus ? "min-h-11" : "min-h-0"}`} aria-live="polite">
           {status.kind === "saved" && (
             <>
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
@@ -70,27 +71,31 @@ export function SettingsSaveBar({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:w-auto xl:grid-cols-[repeat(3,14rem)] xl:justify-end">
+          <div className="relative h-12 w-full xl:w-56">
             <Button
               type="button"
-              variant="ghost"
+              size="md"
+              variant="secondary"
               onClick={onResetDefaults}
               disabled={saving || isDefault}
+              className="h-12 w-full pr-16 xl:w-56"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Reset to defaults
             </Button>
-            <SettingsFieldTooltip
-              label="Reset to defaults"
-              content="Replace every field on this tab with its built-in default. Save to apply the defaults."
-            />
+            <span className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center">
+              <SettingsFieldTooltip
+                label="Reset to defaults"
+                content="Replace every field on this tab with its built-in default. Save to apply the defaults."
+              />
+            </span>
           </div>
-          <Button type="button" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty}>
+          <Button type="button" size="md" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty} className="h-12 w-full xl:w-56">
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             Discard changes
           </Button>
-          <Button type="submit" variant="primary" onClick={onSave} disabled={saving || !isDirty}>
+          <Button type="submit" size="md" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="h-12 w-full sm:col-span-2 xl:col-span-1 xl:w-56">
             <Save className="h-4 w-4" aria-hidden="true" />
             {saving ? "Saving…" : saveLabel}
           </Button>

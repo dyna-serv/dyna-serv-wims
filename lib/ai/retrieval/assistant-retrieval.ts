@@ -59,6 +59,7 @@ const RLS_DEPS = { getAuthenticatedSession, pool: rlsPool };
 function mapPageKey(value?: AssistantAnalyticsInput["pageKey"]): AssistantPageKey | undefined {
   if (!value) return undefined;
   if (value === "billing_pricing") return "billing";
+  if (value === "imports") return "master_data";
   if (value === "enrollment") return "master_data";
   if (value === "pick_lists" || value === "transfers" || value === "inspection" || value === "outgoing" || value === "documents" || value === "settings" || value === "profile" || value === "other") return "general";
   return value as AssistantPageKey;

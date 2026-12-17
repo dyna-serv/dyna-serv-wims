@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Bot, Send, Sparkles } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
@@ -10,11 +10,33 @@ import { useOfflineStatus } from "@/lib/offline/provider";
 import { assistantPageContextFromPath } from "@/lib/ai/auth/assistant-page-context";
 import { usePathname } from "next/navigation";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { assistantWorkModeDetails, ASSISTANT_WORK_MODES, defaultAssistantWorkMode, type AssistantWorkMode } from "@/lib/ai/work-modes";
 
 type AnswerSource = { title: string; href: string; sourceType: "help" | "report" | "record"; asOf?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; sources?: AnswerSource[] };
 const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
-const launcherStyle = { right: "max(1rem, env(safe-area-inset-right))", bottom: "max(1rem, env(safe-area-inset-bottom))" };
+const LAUNCHER_SIZE = 56;
+const EDGE_GAP = 8;
+const POSITION_STORAGE_KEY = "wims:assistant-launcher-position:v1";
+
+type LauncherPosition = { left: number; top: number };
+
+function clampLauncherPosition(position: LauncherPosition, safe: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }): LauncherPosition {
+  const desktop = window.innerWidth >= 1024;
+  const minLeft = desktop ? (safe.desktopSidebarOpen ? 280 : 80) : EDGE_GAP;
+  const maxLeft = Math.max(minLeft, window.innerWidth - LAUNCHER_SIZE - EDGE_GAP);
+  const minTop = safe.scanFlow ? EDGE_GAP : desktop ? 84 : 64;
+  const bottomClearance = safe.floor && !desktop && !safe.scanFlow ? 128 : EDGE_GAP;
+  const maxTop = Math.max(minTop, window.innerHeight - LAUNCHER_SIZE - bottomClearance);
+  return {
+    left: Math.max(minLeft, Math.min(position.left, maxLeft)),
+    top: Math.max(minTop, Math.min(position.top, maxTop)),
+  };
+}
+
+function positionAnnouncement(position: LauncherPosition): string {
+  return `Assistant button moved to ${Math.round(position.left)} pixels from the left and ${Math.round(position.top)} pixels from the top.`;
+}
 
 function chatErrorMessage(status: number, code: string | undefined): string {
   if (code === "openrouter_free_quota") {
@@ -38,7 +60,7 @@ function chatErrorMessage(status: number, code: string | undefined): string {
   return ERROR_COPY;
 }
 
-export function AssistantLauncher(_props: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }) {
+export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }) {
   const pathname = usePathname() ?? "/";
   const pageContext = assistantPageContextFromPath(pathname);
   const { formatDateTime } = useFormatSettings();
@@ -51,8 +73,83 @@ export function AssistantLauncher(_props: { floor: boolean; scanFlow: boolean; d
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [workMode, setWorkMode] = useState<AssistantWorkMode>(() => defaultAssistantWorkMode(pageContext));
+  const [position, setPosition] = useState<LauncherPosition>({ left: 0, top: 0 });
+  const [positionReady, setPositionReady] = useState(false);
+  const [moveAnnouncement, setMoveAnnouncement] = useState("");
+  const dragStart = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
+  const didDrag = useRef(false);
+  const modeChosen = useRef(false);
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (!positionReady) {
+      let saved: LauncherPosition | null = null;
+      try {
+        const value = JSON.parse(window.localStorage.getItem(POSITION_STORAGE_KEY) ?? "null") as Partial<LauncherPosition> | null;
+        if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) saved = { left: value.left!, top: value.top! };
+      } catch { /* Use the default placement when storage is unavailable or malformed. */ }
+      const bottomOffset = floor ? 136 : 24;
+      setPosition(clampLauncherPosition(saved ?? { left: window.innerWidth - LAUNCHER_SIZE - 24, top: window.innerHeight - LAUNCHER_SIZE - bottomOffset }, { floor, scanFlow, desktopSidebarOpen }));
+      setPositionReady(true);
+    }
+  }, [floor, scanFlow, desktopSidebarOpen, positionReady]);
+
+  useEffect(() => {
+    if (positionReady) setPosition((current) => clampLauncherPosition(current, { floor, scanFlow, desktopSidebarOpen }));
+    const onResize = () => setPosition((current) => clampLauncherPosition(current, { floor, scanFlow, desktopSidebarOpen }));
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
+  }, [floor, scanFlow, desktopSidebarOpen, positionReady]);
+
+  useEffect(() => {
+    if (!positionReady) return;
+    try { window.localStorage.setItem(POSITION_STORAGE_KEY, JSON.stringify(position)); } catch { /* Dragging still works for this page view. */ }
+  }, [position, positionReady]);
+
+  useEffect(() => {
+    if (!modeChosen.current && turns.length === 0) setWorkMode(defaultAssistantWorkMode(pageContext));
+  }, [pageContext, turns.length]);
+
+  function startDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0 || !positionReady) return;
+    dragStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: position.left, top: position.top };
+    didDrag.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: PointerEvent<HTMLButtonElement>) {
+    const start = dragStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) didDrag.current = true;
+    if (didDrag.current) setPosition(clampLauncherPosition({ left: start.left + dx, top: start.top + dy }, { floor, scanFlow, desktopSidebarOpen }));
+  }
+
+  function endDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (dragStart.current?.pointerId === event.pointerId) dragStart.current = null;
+    if (didDrag.current) setMoveAnnouncement(positionAnnouncement(position));
+    if (didDrag.current) window.setTimeout(() => { didDrag.current = false; }, 0);
+  }
+
+  function moveWithKeyboard(event: KeyboardEvent<HTMLButtonElement>) {
+    const delta = event.shiftKey ? 64 : 20;
+    const offsets: Record<string, LauncherPosition> = {
+      ArrowLeft: { left: -delta, top: 0 }, ArrowRight: { left: delta, top: 0 },
+      ArrowUp: { left: 0, top: -delta }, ArrowDown: { left: 0, top: delta },
+    };
+    const offset = offsets[event.key];
+    if (!offset) return;
+    event.preventDefault();
+    const next = clampLauncherPosition({ left: position.left + offset.left, top: position.top + offset.top }, { floor, scanFlow, desktopSidebarOpen });
+    setPosition(next);
+    setMoveAnnouncement(positionAnnouncement(next));
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = question.trim();
@@ -65,7 +162,7 @@ export function AssistantLauncher(_props: { floor: boolean; scanFlow: boolean; d
       const response = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: trimmed, pageContext }),
+        body: JSON.stringify({ question: trimmed, pageContext, workMode }),
       });
       const result = await response.json() as { answer?: string; sources?: AnswerSource[]; code?: string };
       if (!response.ok || typeof result.answer !== "string") {
@@ -83,20 +180,29 @@ export function AssistantLauncher(_props: { floor: boolean; scanFlow: boolean; d
   return (
     <>
       {mounted && createPortal(
-        <div className="print:hidden fixed z-[45]" style={launcherStyle}>
+        <div className="print:hidden fixed z-[45]" style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
           <button
             type="button"
-            aria-label="Open WIMS assistant"
+            aria-label="Open WIMS assistant. Drag to move, or use arrow keys to reposition."
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-describedby="assistant-launcher-help"
-            title="Open WIMS assistant"
-            onClick={() => setOpen(true)}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-primary/20 bg-primary text-surface shadow-elevation-3 transition-colors hover:bg-primary/90 active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            title="Open WIMS assistant; drag or use arrow keys to move"
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onKeyDown={moveWithKeyboard}
+            onClick={(event) => {
+              if (didDrag.current) { didDrag.current = false; event.preventDefault(); return; }
+              setOpen(true);
+            }}
+            className="flex h-14 w-14 touch-none items-center justify-center rounded-full border border-primary/20 bg-primary text-surface shadow-elevation-3 transition-colors hover:bg-primary/90 active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <Sparkles size={23} aria-hidden="true" />
           </button>
           <span id="assistant-launcher-help" className="sr-only">Open the WIMS assistant.</span>
+          <span className="sr-only" aria-live="polite">{moveAnnouncement}</span>
         </div>,
         document.body,
       )}
@@ -112,6 +218,24 @@ export function AssistantLauncher(_props: { floor: boolean; scanFlow: boolean; d
         className="!inset-0 !left-0 !top-0 !h-dvh !max-h-dvh !w-full !max-w-none !translate-x-0 !translate-y-0 !rounded-none md:!inset-y-6 md:!left-auto md:!right-6 md:!top-6 md:!h-[calc(100dvh-3rem)] md:!max-h-[calc(100dvh-3rem)] md:!w-[min(32rem,calc(100vw-3rem))] md:!translate-x-0 md:!translate-y-0 md:!rounded-2xl"
       >
         <ModalBody className="flex flex-col gap-4 p-4 md:p-6">
+          <div className="shrink-0 border-b border-border pb-3">
+            <label htmlFor="assistant-work-mode" className="font-label text-body-md font-semibold text-text-primary">Choose an assistant focus</label>
+            <select
+              id="assistant-work-mode"
+              value={workMode}
+              onChange={(event) => {
+                if (ASSISTANT_WORK_MODES.some((mode) => mode.id === event.target.value)) {
+                  modeChosen.current = true;
+                  setWorkMode(event.target.value as AssistantWorkMode);
+                }
+              }}
+              aria-describedby="assistant-work-mode-description"
+              className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-md text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {ASSISTANT_WORK_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+            </select>
+            <p id="assistant-work-mode-description" className="mt-1 text-body-sm text-text-secondary">{assistantWorkModeDetails(workMode).description} Your access stays based on your WIMS role.</p>
+          </div>
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" aria-live="polite" aria-relevant="additions text">
             {turns.length === 0 && (
               <div className="rounded-xl border border-border bg-background p-4 text-body-md text-text-primary">

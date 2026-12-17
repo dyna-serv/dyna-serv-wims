@@ -26,6 +26,7 @@ import { GroupHeading, PageHeading, SectionHeading } from "@/components/ui/PageH
 import { Text } from "@/components/ui/Typography";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ChevronDown, Info } from "@/components/ui/icons";
+import styles from "./SettingsLayoutPrimitives.module.css";
 
 export function SettingsPageHeader({
   title,
@@ -86,11 +87,11 @@ export function SettingsSection({
         data-testid={testId}
         className="group min-w-0 overflow-hidden rounded-xl border border-border bg-surface text-text-primary"
       >
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 active:scale-[0.97] active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3 active:scale-[0.97] active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-start gap-3">
             {icon ? <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-background text-heading">{icon}</span> : null}
             <span className="min-w-0">
-              <SectionHeading id={id ? `${id}-heading` : undefined}>{title}</SectionHeading>
+              <SectionHeading id={id ? `${id}-heading` : undefined} step="group-title" className={surface === "office" ? styles.sectionHeading : undefined}>{title}</SectionHeading>
               {description ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-1">{description}</Text> : null}
             </span>
           </span>
@@ -125,7 +126,7 @@ export function SettingsSection({
             </span>
           ) : null}
           <div className="min-w-0">
-            <SectionHeading id={id ? `${id}-heading` : undefined}>{title}</SectionHeading>
+            <SectionHeading id={id ? `${id}-heading` : undefined} step={surface === "office" ? "group-title" : undefined} className={surface === "office" ? styles.sectionHeading : undefined}>{title}</SectionHeading>
             {description ? (
               <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-1">
                 {description}
@@ -160,18 +161,18 @@ export function SettingsGroup({
   if (!collapsible) {
     return (
       <section className="space-y-3">
-        <div><GroupHeading>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</div>
+        <div><GroupHeading step={surface === "office" ? "subgroup-title" : undefined} className={surface === "office" ? styles.nestedHeading : undefined}>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</div>
         {children}
       </section>
     );
   }
   return (
-    <details open={forceOpen || defaultOpen ? true : undefined} className="group min-w-0 rounded-lg border border-border bg-surface">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0"><GroupHeading>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</span>
+    <details open={forceOpen || defaultOpen ? true : undefined} className="group min-w-0 rounded-xl border border-border bg-surface">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0"><GroupHeading step="subgroup-title" className={styles.nestedHeading}>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</span>
         <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
-      <div className="space-y-3 border-t border-border p-3">{children}</div>
+      <div className="space-y-4 border-t border-border p-4">{children}</div>
     </details>
   );
 }

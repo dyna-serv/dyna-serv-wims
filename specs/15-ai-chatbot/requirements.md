@@ -9,7 +9,7 @@ This feature provides an authenticated, conversational assistant for explaining 
 
 The assistant is advisory only. It SHALL NOT approve work, allocate or move inventory, alter receiving or inspection results, change Trading prices, create or issue documents, manage RBAC, close billing, or write audit facts. Any consequential action remains in the owning feature and requires its normal server-side authorization and confirmation flow.
 
-The v1 scope is text chat with bounded, read-only retrieval from approved application queries. Voice, autonomous agents, external web search, unrestricted SQL, model training on customer data, marketing use, and background outreach are out of scope.
+The v1 scope is text chat with bounded, read-only retrieval from approved application queries. Selectable work modes may focus answers on inventory/receiving, imports/UBoT migration review, reports/analytics, WIMS guidance, or troubleshooting. These modes are presentation preferences only; they are not autonomous agents and do not change tools, authorization, or workflow state. Voice, autonomous agents, external web search, unrestricted SQL, model training on customer data, marketing use, and background outreach are out of scope.
 
 ## 2. Aligned principles and boundaries
 
@@ -38,6 +38,7 @@ The v1 scope is text chat with bounded, read-only retrieval from approved applic
 2. Retrieval SHALL use approved server-side tools/query functions that enforce capability, resource, party scope, `flow_type`, and RLS.
 3. A user SHALL receive the same safe not-found/forbidden behavior as the underlying application when a referenced resource is outside scope.
 4. The model SHALL not infer or broaden authority from conversation text, prior messages, role names, or user-supplied IDs.
+5. A user-selected work mode SHALL affect only answer focus and style. It SHALL NOT grant tools, data access, authority, or workflow actions; server-resolved role grants and scopes remain controlling.
 5. Authorization changes and revocation SHALL take effect for subsequent retrieval requests; cached conversation context SHALL not grant access.
 
 ### R2. Grounded answers

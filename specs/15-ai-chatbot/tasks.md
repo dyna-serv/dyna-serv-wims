@@ -159,3 +159,22 @@ the approved contract. The implementation must also complete these additions:
 - [ ] Add unit, server integration, RLS, and Playwright coverage for request suppression, stale/missing versions, failed writes, duplicate submissions, provider failure, and non-AI continuation.
 - [ ] Review current Apple HIG Generative AI, Privacy, Onboarding, and Accessibility guidance; apply Impeccable Operate, `ui-ux-pro-max`, the WIMS design system, and the error-message writing guide; record the translated web patterns.
 - [x] Product/Operations and Technical/Security scope sign-off — User confirmed collective sign-off in conversation, 2026-12-16; organization legal/content approval and verified provider facts remain release gates.
+
+## Selectable work modes amendment — 2026-12-17
+
+- [x] Add Inventory & Receiving Helper, Imports & UBoT Migration Reviewer,
+      Reports & Analytics Analyst, Admin & WIMS Guide, and Troubleshooting
+      Guide as user-selectable
+      work modes with page-family defaults.
+- [x] Keep mode selection presentation-only; the same current server-resolved
+      role persona, capabilities, RLS scope, evidence, tool allowlist, and
+      read-only behavior apply to every mode.
+- [x] Restore the floating draggable launcher with pointer/touch movement,
+      keyboard arrows, viewport clamping, and locally remembered placement.
+- [x] Record interface guidance reviewed: Apple HIG Accessibility, Layout, and
+      Controls; translated to labeled native controls, keyboard/touch
+      alternatives, viewport-safe placement, and screen-reader announcements.
+- [x] Product/Operations sign-off — User requested five task-focused
+      personalities, including Troubleshooting Guide, 2026-12-17.
+- [x] Technical/Security sign-off — System; modes do not add access or actions,
+      2026-12-17.

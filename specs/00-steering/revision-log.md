@@ -1,4 +1,23 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+
+## 2026-12-17 — Settings layout centering and save area alignment
+
+- Centered General and Security settings within the content pane and aligned
+  their shared sticky save area to each form's width. Save feedback stays
+  together above the actions, and the action controls reflow for narrow and
+  medium widths.
+- Kept the approved Spec 21 secondary settings rail and made it remain visible
+  during desktop page scrolling, with its own scroll only when its contents
+  exceed the available viewport height.
+- Reviewed Apple's current HIG Layout, Text Fields, Sidebars, and Accessibility
+  topics alongside Spec 21 and the steering design plan. Applied adaptable
+  content widths, clear label/input grouping, consistent control placement,
+  and keyboard-operable navigation as web patterns. No Apple-platform
+  conformance is claimed.
+- The post-change local screenshot attempt could not connect because no app
+  server was listening on port 3000; source review and the read-only
+  design-system-auditor pass completed.
+
 ## 2026-12-17 — Development/staging Step 2 location load repaired
 
 The configured development/staging database lacked both receiving allocation
@@ -14,6 +33,26 @@ The Step 2 UI now saves each staged pallet's locations in sequence and opens
 the pallet-label step only after every pallet's carton totals are allocated.
 Direct Step 3 access returns to the next pallet needing locations. Typecheck
 passed; browser/scanner verification remains open.
+
+## 2026-12-17 — Role-aware assistant work modes
+
+The Product Owner requested five task-focused assistant personalities:
+Inventory & Receiving Helper, Imports & UBoT Migration Reviewer, Reports &
+Analytics Analyst, Admin & WIMS Guide, and Troubleshooting Guide. They are
+selectable presentation modes, not autonomous agents. They do not change current role-derived persona,
+capabilities, sources, tools, party/flow scope, or the read-only boundary.
+Page family supplies a sensible default. The assistant launcher is draggable
+with pointer/touch and keyboard support, viewport clamping, and locally saved
+placement. See `specs/15-ai-chatbot/design.md` and
+`specs/15-ai-chatbot/tasks.md`.
+
+Runtime check: Vercel logged one successful chat request on the `v1` Preview
+deployment (`/api/ai/chat`, 2026-12-17 14:25 Manila) using a free model. The
+Production log query returned no chat requests in its retained last-30-minute
+window. This confirms Preview can answer; it does not confirm Production is
+using the same deployment or OpenRouter key. A 429 from an older request
+remains attributable to OpenRouter, but its exact free-quota versus provider
+capacity cause was not recorded in that deployment log.
 
 ## 2026-12-16 — Receiving visual workspace amendment
 

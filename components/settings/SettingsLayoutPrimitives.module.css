@@ -1,0 +1,18 @@
+/* Office Settings keeps h2/h3 semantics while using a compact local type
+   scale that does not change headings across the rest of the application. */
+.sectionHeading {
+  --settings-heading-size: calc(16px * var(--personal-text-scale, 1));
+  --settings-heading-leading: calc(22px * var(--personal-text-scale, 1));
+}
+
+.nestedHeading {
+  --settings-heading-size: calc(14px * var(--personal-text-scale, 1));
+  --settings-heading-leading: calc(20px * var(--personal-text-scale, 1));
+}
+
+:global(main[data-surface="office"]) :global(h2).sectionHeading,
+:global(main[data-surface="office"]) :global(h3).nestedHeading {
+  font-size: var(--settings-heading-size) !important;
+  line-height: var(--settings-heading-leading) !important;
+  letter-spacing: normal !important;
+}
