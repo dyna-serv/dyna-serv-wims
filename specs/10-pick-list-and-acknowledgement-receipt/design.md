@@ -148,8 +148,9 @@ The pick-list form/detail/print view is a read-only snapshot. Its operational li
 | Party code | `parties.code` snapshot | |
 | Delivery to / address | `parties.name`, `address_1`, and `address_2` snapshot | Organization master data; no pick-list entry field |
 | Flow type | `pick_lists.flow_type` | Displayed as: VMI / Trading / Supplies |
-| *Per line:* item code | `pick_list_items.item_code` | mono role; first/most-prominent column |
-| *Per line:* item name | `pick_list_items.item_description` snapshot | |
+| *Per line:* customer part number | Customer item code captured for the recipient on the pick-list snapshot | mono role; first/primary identifier column |
+| *Per line:* item code | `pick_list_items.item_code` | mono role; immediately after Customer Part Number |
+| *Per line:* item name | `pick_list_items.item_description` snapshot | Follows both identifiers |
 | *Per line:* lot number | `pick_list_items.lot_number` | mono role |
 | *Per line:* location code | `pick_list_items.location_label` | mono role |
 | *Per line:* qty to pick | `pick_list_items.qty` | mono role |
@@ -177,8 +178,9 @@ The pick-list form/detail/print view is a read-only snapshot. Its operational li
 | Party code | `parties.code` snapshot | |
 | Delivery address | `parties.address_1` + `parties.address_2` snapshot (concatenated) | Shown if applicable (VMI/Trading with delivery) |
 | Flow type | `pick_lists.flow_type` | VMI / Trading / Supplies |
-| *Per line:* item code | `pick_list_items.item_code` snapshot | mono role |
-| *Per line:* item name | `pick_list_items.item_description` snapshot | |
+| *Per line:* customer part number | Customer item code captured for the recipient on the pick-list snapshot | mono role; first/primary line identifier |
+| *Per line:* item code | `pick_list_items.item_code` snapshot | mono role; immediately after Customer Part Number |
+| *Per line:* item name | `pick_list_items.item_description` snapshot | Follows both identifiers |
 | *Per line:* lot number | `pick_list_items.lot_number` | mono role |
 | *Per line:* qty dispatched | actual dispatched qty from Stage 2 execution | |
 | *Per line:* UOM | `items.uom` snapshot | |

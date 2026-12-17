@@ -167,8 +167,8 @@ export default async function DeliveryReceiptPage({
               <thead>
                 <tr className="bg-slate-100 text-[10px]">
                   <th className="border border-slate-300 px-2 py-1.5 text-center uppercase font-bold tracking-wider text-slate-700 w-8">#</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Customer Part Number</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Item Code</th>
-                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Cust PN</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Description</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Lot Number</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Mfg Date</th>
@@ -184,8 +184,8 @@ export default async function DeliveryReceiptPage({
                 {lines.map((line, index) => (
                   <tr key={line.id} className="hover:bg-slate-50">
                     <td className="border border-slate-300 px-2 py-1.5 text-center font-bold text-slate-500">{index + 1}</td>
-                    <td className="border border-slate-300 px-2 py-1.5 font-bold text-slate-900">{line.itemCode}</td>
-                    <td className="border border-slate-300 px-2 py-1.5 text-slate-600">{line.customerItemCode ?? "—"}</td>
+                    <td className="border border-slate-300 px-2 py-1.5 font-bold text-slate-900">{line.customerItemCode ?? "—"}</td>
+                    <td className="border border-slate-300 px-2 py-1.5 text-slate-600">{line.itemCode}</td>
                     <td className="border border-slate-300 px-2 py-1.5 text-slate-800 max-w-[220px] truncate">{line.itemDescription ?? "—"}</td>
                     <td className="border border-slate-300 px-2 py-1.5 font-bold text-slate-900">{line.lotNumber}</td>
                     <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{line.manufactureDate ?? "—"}</td>
