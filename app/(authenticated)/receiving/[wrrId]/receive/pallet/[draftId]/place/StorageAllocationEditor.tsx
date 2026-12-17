@@ -60,7 +60,8 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
   }
   function add(contentId: string) { setRows((current) => [...current, { draftContentId: contentId, locationLabel: "", cartonCount: 0 }]); }
   function remove(index: number) { setRows((current) => current.length > 1 ? current.filter((_, rowIndex) => rowIndex !== index) : current); }
-  return <section aria-label="Storage allocations" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
+  return <>
+  <section aria-label="Storage allocations" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
     <div><h2 className="text-base font-bold">2. Distribute cartons across storage locations</h2><p className="mt-1 text-sm text-slate-700">Keep one pallet QR. Assign every carton to a storage location; totals must match before continuing.</p></div>
     <input type="hidden" name="flowAction" value="save_location" />
     {batchPallets.length > 1 && <section aria-label="Pallet location status" className="space-y-2 rounded-lg border border-slate-200 p-3"><h3 className="font-semibold">Pallets in this batch</h3><ul className="space-y-2">{batchPallets.map((pallet) => <li key={pallet.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"><span className="min-w-0 break-all font-mono text-sm font-bold">{pallet.palletId}</span>{pallet.completed ? <span className="shrink-0 font-semibold text-emerald-700">Completed</span> : pallet.id === currentDraftId ? <span className="shrink-0 font-semibold text-amber-800">Pending</span> : <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 shrink-0 rounded-lg border border-brand-navy px-4 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and open pending pallet ${pallet.palletId}`}>Pending</button>}</li>)}</ul></section>}
@@ -76,6 +77,7 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
     </div>)}
     <input type="hidden" name="allocations" value={JSON.stringify(rows)} />
     {!complete && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Assign every carton exactly once. The Continue button stays unavailable until each line is conserved.</p>}
-    <button type="submit" disabled={!complete} className="min-h-14 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
-  </section>;
+  </section>
+  <button type="submit" disabled={!complete} className="min-h-14 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
+  </>;
 }

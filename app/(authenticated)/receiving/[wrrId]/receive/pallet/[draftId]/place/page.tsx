@@ -63,6 +63,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   if (!contents.length) notFound();
   const savedAllocations = await db.select({ draftContentId: receivingPalletDraftAllocations.draftContentId, locationLabel: locations.label, cartonCount: receivingPalletDraftAllocations.cartonCount })
     .from(receivingPalletDraftAllocations).innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId)).where(eq(receivingPalletDraftAllocations.draftId, draftId));
+  const locationCartonTotals = new Map<string, number>();
+  for (const allocation of savedAllocations) {
+    const label = allocation.locationLabel ?? "Storage location";
+    locationCartonTotals.set(label, (locationCartonTotals.get(label) ?? 0) + allocation.cartonCount);
+  }
+  const locationSummary = [...locationCartonTotals].map(([label, cartons]) => `${label} · ${cartons} ${cartons === 1 ? "carton" : "cartons"}`).join(" · ");
   const palletVerified = query.scannedPalletId === draft.palletId;
   // A saved allocation set is the Step 2 workspace. The explicit edit flag is
   // used by Back links so operators can revise those allocations before
@@ -238,7 +244,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
 
       {destinationSelected && <>
         <input type="hidden" name="locationLabel" value={query.location ?? (savedAllocations.length === 1 ? savedAllocations[0]?.locationLabel ?? "" : "Multiple storage locations")} />
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} />
+        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} locationSummary={locationSummary} />
       </>}
 
       {destinationSelected && !palletVerified && <>
@@ -247,9 +253,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <input type="hidden" name="flowAction" value="verify_qr" />
       </>}
 
-      {palletVerified && <section aria-label="Placement confirmation" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
-        <h2 className="text-base font-bold">{batchTotal > 1 ? `4. Confirm pallet ${batchOrdinal} of ${batchTotal}` : "4. Confirm placement"}</h2>
-        <p className="text-sm text-slate-700">Pallet QR verified. Continue to post this pallet&apos;s saved locations and cartons.</p>
+      {palletVerified && <div className="space-y-3">
         {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
           <label className="flex min-h-11 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
           <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
@@ -259,7 +263,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
         <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90">{batchTotal > 1 && batchOrdinal < batchTotal ? "Continue to next pallet" : "Confirm placement"}</button>
-      </section>}
+      </div>}
     </form>
   </main>;
 }

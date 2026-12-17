@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ReceivingCameraScanner } from "../../../_components/ReceivingCameraScanner";
 
-export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1 }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number }) {
+export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1, locationSummary = "" }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number; locationSummary?: string }) {
   const verified = initialValue.trim() === palletId;
   const [value, setValue] = useState("");
   const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue) && !verified);
@@ -51,11 +51,12 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
         />}
       <p id="pallet-qr-status" role="status" aria-live="polite" className={`text-base font-semibold ${verified ? "text-emerald-800" : scanAttempted ? "text-rose-800" : "text-slate-700"}`}>
         {verified
-          ? "Pallet QR verified. Continue to confirm this pallet."
+          ? "Pallet QR verified. Review placement and confirm next."
           : scanAttempted
             ? "This QR does not match the pallet shown above. Scan the correct pallet label."
             : "Waiting for this pallet's QR scan."}
       </p>
+      {verified && locationSummary && <p className="text-xs text-slate-600">{locationSummary}</p>}
       {!verified && <ReceivingCameraScanner onScanSubmitted={acceptScan} />}
     </section>
   );
