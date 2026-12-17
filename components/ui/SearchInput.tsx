@@ -89,7 +89,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         searchIcon={<Search className={iconSizes[sizeVariant]} />}
         clearLabel="Clear search"
         containerClassName="w-full"
-        inputClassName={`w-full rounded-xl border font-body transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 ${sizeStyles[sizeVariant]} ${isFloor ? "min-h-14" : "min-h-11"} ${baseInputStyles} ${className}`}
+        inputClassName={`w-full rounded-xl border pl-10 pr-10 font-body transition-all duration-150 outline-hidden focus:ring-2 disabled:opacity-50 ${sizeStyles[sizeVariant]} ${isFloor ? "min-h-14" : "min-h-11"} ${baseInputStyles} ${className}`}
         endAdornment={!currentVal && shortcutHint ? (
           <kbd className={`hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded border ${isFloor ? "bg-white/10 border-white/20 text-white/70" : "bg-slate-50 border-slate-200 text-slate-500"}`}>
             {shortcutHint}

@@ -213,7 +213,7 @@ export function VmiBillingTable({
               value={searchTerm}
               onSearch={setSearchTerm}
               suggestions={data.slice(0, 20).map((row) => ({ id: row.clientCode, label: row.clientName, description: `${row.clientCode} · ${row.contactPerson}` }))}
-              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-hidden"
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-xs text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-hidden"
             />
           </div>
 

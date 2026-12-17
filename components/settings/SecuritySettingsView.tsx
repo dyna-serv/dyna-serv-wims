@@ -690,7 +690,7 @@ export function SecuritySettingsView({
                 label: `${event.actor} · ${event.action}`,
                 description: [event.targetEntity, event.targetId, event.deviceContext].filter(Boolean).join(" · "),
               }))}
-              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-body-md text-text-primary placeholder:text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-body-md text-text-primary placeholder:text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             />
           </div>
           <Select
