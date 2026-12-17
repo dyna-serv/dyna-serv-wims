@@ -7,7 +7,7 @@ export default function ReceivingLocationStepError({ reset }: { error: Error & {
   const step = searchParams.get("scannedPalletId")
     ? "Step 4 of 4 · Confirmation"
     : searchParams.get("location") && searchParams.get("edit") !== "1"
-      ? "Step 3 of 4 · Pallet QR"
+      ? "Step 4 of 4 · Confirmation"
       : "Step 2 of 4 · Location";
 
   return (

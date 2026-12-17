@@ -16,7 +16,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
   return (
     <section aria-labelledby="pallet-qr-heading" className="space-y-2 rounded-xl border border-slate-300 bg-white p-4">
       <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block text-base font-semibold">
-        1. Scan this pallet QR{batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : ""}
+        Verify this pallet QR{batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : ""}
       </label>
       <p id="pallet-qr-help" className="text-base text-slate-700">
         Scan the label printed in the previous step with a handheld scanner, use the camera, or enter its Pallet ID.
