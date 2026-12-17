@@ -3578,3 +3578,14 @@ Pending pallet or Step 3. The forward button label is based on other pallets
 that still need locations. Staged allocations may share a Storage location
 when combined CBM remains within capacity; active pallet occupancy remains a
 block. This supersedes the staged-location reservation rule recorded above.
+
+The Step 4 commit handler now reads PostgreSQL's `constraint_name` field as
+well as wrapped `constraint` values. An occupied-position uniqueness failure
+therefore returns the location-conflict state and lets the operator edit the
+Step 2 allocation instead of seeing the generic placement failure.
+
+Follow-up: Step 2 reserves a position for a staged pallet with one destination,
+preventing a later one-pallet-per-position commit conflict. Multi-location
+staged pallets can share locations with other multi-location pallets subject
+to combined CBM capacity, consistent with their null `pallets.location_id` at
+commit.

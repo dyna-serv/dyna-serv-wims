@@ -23,6 +23,29 @@ async function runRows(tx: Tx, sql: string, params: unknown[] = []): Promise<Row
   return rows(await tx.execute(query(sql, params)));
 }
 
+function postgresErrorDetails(error: unknown): { code?: string; constraint?: string; detail?: string; message?: string } {
+  const chain: Array<Record<string, unknown>> = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
+    const entry = current as Record<string, unknown>;
+    chain.push(entry);
+    current = entry.cause;
+  }
+  const deepestFirst = chain.reverse();
+  const firstString = (keys: string[]) => {
+    for (const entry of deepestFirst) {
+      for (const key of keys) if (typeof entry[key] === "string") return entry[key] as string;
+    }
+    return undefined;
+  };
+  return {
+    code: firstString(["code"]),
+    constraint: firstString(["constraint_name", "constraint"]),
+    detail: firstString(["detail"]),
+    message: firstString(["message"]),
+  };
+}
+
 function rows(result: unknown): Row[] {
   if (Array.isArray(result)) return result as Row[];
   const value = (result as { rows?: unknown } | null)?.rows;
@@ -419,18 +442,18 @@ export async function commitReceivingPalletDraft(
     const message = error instanceof Error ? error.message : "unknown";
     if (message === "receiving_expiry_blocked") return { ok:false, code:"expiry_blocked" };
     if (message.startsWith("receiving_expiry_acknowledgement_required:")) return { ok:false, code:"expiry_acknowledgement_required",reviewKey:message.slice("receiving_expiry_acknowledgement_required:".length) };
-    const databaseError = error as { code?: string; constraint?: string; detail?: string; cause?: { code?: string; constraint?: string; detail?: string } };
-    if ((databaseError.code ?? databaseError.cause?.code) === "23505"
-      && (databaseError.constraint ?? databaseError.cause?.constraint) === "pallets_one_active_per_location_unique") {
+    const databaseError = postgresErrorDetails(error);
+    if (databaseError.code === "23505"
+      && databaseError.constraint === "pallets_one_active_per_location_unique") {
       return { ok: false, code: "location_occupied" };
     }
     console.error("Receiving pallet placement failed", {
       draftId: input.draftId,
       requestId: input.idempotencyKey,
-      code: databaseError.code ?? databaseError.cause?.code,
-      constraint: databaseError.constraint ?? databaseError.cause?.constraint,
-      detail: databaseError.detail ?? databaseError.cause?.detail,
-      message,
+      code: databaseError.code,
+      constraint: databaseError.constraint,
+      detail: databaseError.detail,
+      message: databaseError.message ?? message,
     });
     return { ok:false, code:"commit_failed" };
   }
@@ -632,6 +655,20 @@ export async function saveReceivingPalletDraftAllocations(
       }
       const normalised = [...normalisedByKey.values()];
       if (contents.some((content) => totals.get(String(content.id)) !== Number(content.carton_count))) return { ok: false as const, code: "allocation_mismatch" as const };
+      const assignedLocations = new Set(normalised.map((allocation) => allocation.locationId));
+      for (const locationId of assignedLocations) {
+        const otherSingleLocationPallet = await runRows(tx, `SELECT 1
+          FROM public.receiving_pallet_draft_allocations other_allocation
+          INNER JOIN public.receiving_pallet_drafts other_draft ON other_draft.id=other_allocation.draft_id
+          WHERE other_allocation.location_id=$1
+            AND other_draft.status='staged'
+            AND other_draft.id<>$2
+            AND (SELECT COUNT(DISTINCT other_location.location_id)
+              FROM public.receiving_pallet_draft_allocations other_location
+              WHERE other_location.draft_id=other_draft.id)=1
+          LIMIT 1`, [locationId, input.draftId]);
+        if (otherSingleLocationPallet.length) return { ok: false as const, code: "location_occupied" as const };
+      }
       const byLocation = new Map<string, number>();
       for (const allocation of normalised) {
         const cbm = Number(allocation.content.unit_cbm ?? 0) * allocation.cartonCount;

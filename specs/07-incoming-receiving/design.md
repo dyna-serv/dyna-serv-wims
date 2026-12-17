@@ -23,11 +23,13 @@ The four-step UI is batch-aware: Step 2 shows one allocation editor for the
 currently selected staged pallet and a compact status list for the other
 pallets. Pending pallets can be opened after the current allocation is saved;
 completed staged allocations remain editable through an Edit action. A
-Storage location occupied by another active pallet is unavailable; staged
-allocations contribute to live CBM usage but do not block the location by
-themselves. Pending status includes saved allocations that are incomplete or
-conflict with an active pallet. Step 2 prevents continuation until every
-pallet has valid, conserved allocations; Step 3 shows
+Storage location occupied by another active pallet is unavailable; a staged
+single-location pallet reserves its position, while multi-location pallets
+can share positions with each other subject to combined CBM capacity. Pending
+status includes saved allocations that are
+incomplete or conflict with an active pallet or another staged
+single-location pallet. Step 2 prevents continuation until every pallet has
+valid, conserved allocations; Step 3 shows
 one label card per original pallet; Step 4 requires the
 original QR before a Continue action commits the current pallet. Step 4 shows
 Pending, Verified, and Completed states and clears the scanner after a
@@ -40,6 +42,10 @@ approved policy requires it. See
 Master Inventory and Location queries join through the allocation-bearing
 pallet/carton records so an original pallet QR reveals its complete
 distribution.
+
+If the final database position constraint detects an occupied Storage
+location during commit, Step 4 reports a location conflict and offers a path
+back to Step 2 to change the saved allocation.
 
 After Step 2 saves a pallet, batch routing excludes that saved pallet from the
 pending queue. It opens another Pending pallet when one remains; otherwise it

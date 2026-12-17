@@ -25,7 +25,7 @@ import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pall
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
-  location_occupied: "That Storage location already has an active pallet. Choose another available location.",
+  location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
   allocation_mismatch: "Every carton must be assigned exactly once. Review the storage allocations and retry.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
@@ -88,6 +88,19 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       label: locations.label,
       maxCbmCapacity: locations.maxCbmCapacity,
       activePalletCount: sql<number>`COUNT(DISTINCT ${pallets.id})::int`,
+      stagedSinglePalletCount: sql<number>`COALESCE((
+        SELECT COUNT(*)::int
+        FROM (
+          SELECT da.draft_id
+          FROM public.receiving_pallet_draft_allocations da
+          INNER JOIN public.receiving_pallet_drafts dd ON dd.id = da.draft_id
+          WHERE da.location_id = ${locations.id}
+            AND dd.status = 'staged'
+            AND dd.id <> ${draftId}
+          GROUP BY da.draft_id
+          HAVING COUNT(DISTINCT da.location_id) = 1
+        ) single_location_drafts
+      ), 0)`,
       occupiedCbm: sql<string>`COALESCE(SUM(CASE
         WHEN ${palletContents.id} IS NOT NULL THEN ${palletContents.cartonCount} * COALESCE(${wrrItems.unitCbm}, 0)
         ELSE ${pallets.cartonCount} * COALESCE(${wrrItems.unitCbm}, ${items.volumeCbm}, 0)
@@ -119,7 +132,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           maximum,
           occupied,
           remaining: Math.max(0, maximum - occupied),
-          locationOccupied: Number(candidate.activePalletCount) > 0,
+          locationOccupied: Number(candidate.activePalletCount) > 0 || Number(candidate.stagedSinglePalletCount) > 0,
+          reservedByStagedPallet: Number(candidate.stagedSinglePalletCount) > 0,
         };
       })
       .filter((candidate) => candidate.label && candidate.remaining > 0)
@@ -128,7 +142,9 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       ...storageCandidates.map((candidate) => ({
         id: candidate.label!,
         label: candidate.label!,
-        detail: candidate.locationOccupied ? "Storage · occupied by an active pallet" : `Storage · ${candidate.remaining.toFixed(2)} CBM remaining`,
+        detail: candidate.locationOccupied
+          ? candidate.reservedByStagedPallet ? "Storage · assigned to another single-location pallet" : "Storage · occupied by an active pallet"
+          : `Storage · ${candidate.remaining.toFixed(2)} CBM remaining`,
         disabled: candidate.locationOccupied,
         capacity: {
           occupied: candidate.occupied,

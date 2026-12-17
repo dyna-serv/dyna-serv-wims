@@ -33,6 +33,17 @@ export async function getPalletDraftsNeedingLocations(wrrId: string): Promise<st
                 FROM public.pallets p
                 WHERE p.location_id = a.location_id AND p.status = 'active'
               )
+              OR EXISTS (
+                SELECT 1
+                FROM public.receiving_pallet_draft_allocations other_allocation
+                INNER JOIN public.receiving_pallet_drafts other_draft ON other_draft.id = other_allocation.draft_id
+                WHERE other_allocation.location_id = a.location_id
+                  AND other_draft.status = 'staged'
+                  AND other_draft.id <> d.id
+                  AND (SELECT COUNT(DISTINCT other_location.location_id)
+                    FROM public.receiving_pallet_draft_allocations other_location
+                    WHERE other_location.draft_id = other_draft.id) = 1
+              )
             )
         )
       )

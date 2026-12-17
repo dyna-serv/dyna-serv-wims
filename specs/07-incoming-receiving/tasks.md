@@ -307,7 +307,8 @@ RED → GREEN → VERIFY evidence before it is checked off.
 - [x] After saving the current allocation, route to another Pending pallet or
   Step 3; do not include the just-saved pallet in the pending handoff.
 - [x] Include other staged allocations in live CBM availability and enforce
-  the combined capacity when saving or committing a pallet.
+  the combined capacity when saving or committing a pallet; reserve positions
+  assigned to another staged single-location pallet before Step 3.
 - [x] Build the Step 3 one-label-per-original-pallet gallery and scoped print
   action; never create child or carton QR identities.
 - [x] Build Step 4 original-pallet QR verification and atomic/idempotent commit.
