@@ -27,9 +27,6 @@ import { alias } from "drizzle-orm/pg-core";
 import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { exactCartonCount } from "@/lib/inventory/quantities";
 import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
-import { inventoryTransactions } from "@/lib/db/schema/transactions";
-import { lots } from "@/lib/db/schema/lots";
-import { userProfiles } from "@/lib/db/schema/rbac";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.
