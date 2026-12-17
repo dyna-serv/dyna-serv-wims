@@ -33,6 +33,6 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
     </div>)}
     <input type="hidden" name="allocations" value={JSON.stringify(rows)} />
     {!complete && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Assign every carton exactly once. The Continue button stays unavailable until each line is conserved.</p>}
-    <button type="submit" name="flowAction" value="save_location" disabled={!complete} className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">Continue to pallet QR</button>
+    <button type="submit" name="flowAction" value="save_location" disabled={!complete} className="min-h-16 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50">Continue to Step 3 · Pallet QR</button>
   </section>;
 }

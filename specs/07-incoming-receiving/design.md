@@ -37,6 +37,20 @@ Previously updated: 2026-11-04 (Product Owner decision: carton destination is au
 
 The cross-module receiving output contract is in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md): one physical pallet QR resolves to its committed mixed-item/lot manifest and current location; digital carton rows preserve original pallet provenance; quantities and receiving transactions are committed atomically. Draft pallets remain unavailable stock. In pallet mode the floor sequence is: count and enter item/lot carton quantities (no individual carton QR is needed), print and apply the pallet's single QR, scan that pallet QR, then scan or choose its one destination. The placement transaction verifies the scanned value against the staged Pallet ID and records the verification with the received-pallet event.
 
+### Concise receiving step transitions (2026-12-17)
+
+After pallet grouping, the receiving queue identifies the next action as
+“Continue to Step 2 · Location.” The location workspace keeps the four-step
+indicator, uses a short step title, and labels forward actions with their
+destination step. Allocation fields and confirmation checks remain visible
+where the approved workflow requires them; explanatory copy is kept brief.
+
+Apple HIG review (2026-12-17): Feedback informed visible, contextual status and
+clear next actions; Accessibility informed concise, predictable controls and
+textual step labels so progress is not conveyed by color alone. The existing
+mobile web targets and WIMS visual system remain in use; Apple platform-only
+patterns do not apply.
+
 ## 1. Design intent
 
 Incoming Receiving is a two-surface workflow:

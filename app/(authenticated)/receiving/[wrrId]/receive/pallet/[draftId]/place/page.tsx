@@ -195,8 +195,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     <Link href={previousStepHref} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← {previousStepLabel}</Link>
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
-    <h1 className="mt-1 text-2xl font-bold">{editingAllocations ? "Choose the pallet locations" : !palletVerified ? "Verify the pallet QR" : "Confirm pallet placement"}</h1>
-    <p className="mt-2 text-sm text-slate-700">{editingAllocations ? "Distribute the cartons across active Storage locations. Each destination is checked again before inventory is posted." : !palletVerified ? "The storage allocations are saved. Scan the QR printed for this pallet to continue." : "Review each storage allocation and confirm that this labeled pallet and its cartons are physically present."}</p>
+    <h1 className="mt-1 text-2xl font-bold">{editingAllocations ? "Choose location" : !palletVerified ? "Pallet QR" : "Confirm placement"}</h1>
     {batchTotal > 1 && <p role="status" className="mt-3 rounded-lg border border-brand-navy/20 bg-brand-navy/5 p-3 text-sm font-semibold text-brand-navy">This receiving batch has {batchTotal} pallets. Scan and confirm pallet {batchOrdinal} of {batchTotal}; every pallet QR must be verified.</p>}
     <section className="mt-4 rounded-xl border border-slate-300 bg-white p-3">
       <p className="font-mono text-lg font-bold">{draft.palletId}</p>
@@ -226,7 +225,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       {destinationSelected && !palletVerified && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <button type="submit" name="flowAction" value="verify_qr" className="min-h-12 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90">Continue to confirmation</button>
+        <button type="submit" name="flowAction" value="verify_qr" className="min-h-16 w-full rounded-lg bg-brand-navy px-4 py-2 text-base font-bold text-white hover:bg-brand-navy/90">Continue to Step 4 · Confirmation</button>
       </>}
 
       {palletVerified && <section aria-label="Placement confirmation" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
