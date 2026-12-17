@@ -75,7 +75,10 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
             <p className="pallet-label-print-id break-all font-mono text-lg font-bold">{labelDraft.palletId}</p>
             <div className="pallet-label-print-contents mt-3 border-t border-slate-300 pt-2 text-left">
               <p className="pallet-label-print-contents-heading text-sm font-semibold">Contents</p>
-              {labelRows.map((row, index) => <p key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-1 text-sm">{row.itemName} · Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</p>)}
+              {labelRows.map((row, index) => <div key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-1 text-sm">
+                <p>{row.itemName} · Lot {row.lotNumber}</p>
+                <p>{row.cartonCount} cartons · {row.quantity} {row.uom}</p>
+              </div>)}
             </div>
           </article>;
         })}

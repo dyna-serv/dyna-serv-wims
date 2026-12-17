@@ -183,16 +183,6 @@ export function LocationCombobox({
         }}
         className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
       />
-      {selected?.capacity && (() => {
-        const occupied = Number(selected.capacity.occupied) || 0;
-        const maximum = Number(selected.capacity.maximum) || 0;
-        const remaining = Math.max(0, Number(selected.capacity.remaining ?? maximum - occupied) || 0);
-        const ratio = maximum > 0 ? Math.min(1, Math.max(0, occupied / maximum)) : 0;
-        return <div className="mt-2" aria-label={`Storage availability at ${selected.label}`}>
-          <div className="mb-1 flex justify-between gap-2 text-sm font-medium text-on-surface"><span>Storage availability</span><span>{remaining.toFixed(2)} / {maximum.toFixed(2)} CBM free</span></div>
-          {maximum > 0 && <div className="h-2 overflow-hidden rounded-full bg-outline-variant/30" role="progressbar" aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={Math.min(maximum, occupied)} aria-label={`${occupied.toFixed(2)} of ${maximum.toFixed(2)} CBM occupied`}><div className={`h-full rounded-full ${ratio >= 0.9 ? "bg-status-held" : ratio >= 0.75 ? "bg-status-pending" : "bg-status-available"}`} style={{ width: `${ratio * 100}%` }} /></div>}
-        </div>;
-      })()}
       {open && filtered.length > 0 && (
         <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute left-0 top-full z-30 mt-1 w-[min(32rem,calc(100vw-2rem))] min-w-full max-w-[calc(100vw-2rem)] overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : "max-h-64"}`}>
           {filtered.map((option, index) => {

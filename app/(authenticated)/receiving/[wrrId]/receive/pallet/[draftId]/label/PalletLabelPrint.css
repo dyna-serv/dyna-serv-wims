@@ -64,12 +64,10 @@
     border-radius: 0 !important;
     text-align: center !important;
     break-after: page !important;
-    page-break-after: always !important;
   }
 
   .pallet-label-print-card:last-child {
     break-after: auto !important;
-    page-break-after: auto !important;
   }
 
   .pallet-label-print-brand {
@@ -121,5 +119,9 @@
     overflow-wrap: anywhere !important;
     font-size: 5pt !important;
     line-height: 1.05 !important;
+  }
+
+  .pallet-label-print-content-row > p {
+    margin: 0 !important;
   }
 }
