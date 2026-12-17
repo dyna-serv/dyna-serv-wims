@@ -3557,3 +3557,13 @@ Matched print page dimensions to the configured 50 × 50 mm thermal stock and
 kept each pallet label together on one page, with a small print-safe inset.
 UI guidance reviewed: Apple HIG Layout and `ui-ux-pro-max` layout guidance for
 predictable sizing and avoiding clipped content across output sizes.
+
+## 2026-12-17 — Receiving allocation navigation and location reservations
+
+Step 2 now shows one active pallet allocation card. Other staged pallets show
+Pending or Completed status; Completed allocations can be opened with Edit.
+Storage locations assigned to another staged pallet are unavailable in
+suggestions and rejected on save, preventing two pallets from reserving one
+position before either is committed. UI guidance reviewed: Apple HIG Layout
+(visual hierarchy and progressive disclosure) and `ui-ux-pro-max` progress and
+form-feedback guidance.

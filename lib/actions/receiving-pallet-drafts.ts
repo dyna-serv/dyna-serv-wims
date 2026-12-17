@@ -621,6 +621,12 @@ export async function saveReceivingPalletDraftAllocations(
         const locationId = String(location.id);
         const occupiedPallet = await runRows(tx, "SELECT id FROM public.pallets WHERE location_id=$1 AND status='active' FOR UPDATE", [locationId]);
         if (occupiedPallet.length) return { ok: false as const, code: "location_occupied" as const };
+        const allocatedToAnotherPallet = await runRows(tx, `SELECT da.draft_id AS id
+          FROM public.receiving_pallet_draft_allocations da
+          INNER JOIN public.receiving_pallet_drafts other ON other.id=da.draft_id
+          WHERE da.location_id=$1 AND other.status='staged' AND other.id<>$2
+          LIMIT 1`, [locationId, input.draftId]);
+        if (allocatedToAnotherPallet.length) return { ok: false as const, code: "location_occupied" as const };
         const destinationKey = `${String(content.id)}|${locationId}`;
         const existing = normalisedByKey.get(destinationKey);
         normalisedByKey.set(destinationKey, existing

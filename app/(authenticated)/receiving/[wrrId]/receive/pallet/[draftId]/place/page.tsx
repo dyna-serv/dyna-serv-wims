@@ -25,7 +25,7 @@ import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pall
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
-  location_occupied: "That Storage location already has a pallet. Choose another available location.",
+  location_occupied: "That Storage location is already assigned to another pallet. Choose another available location.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
   allocation_mismatch: "Every carton must be assigned exactly once. Review the storage allocations and retry.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
@@ -88,6 +88,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       label: locations.label,
       maxCbmCapacity: locations.maxCbmCapacity,
       activePalletCount: sql<number>`COUNT(DISTINCT ${pallets.id})::int`,
+      stagedPalletCount: sql<number>`COALESCE((SELECT COUNT(DISTINCT da.draft_id)::int
+        FROM public.receiving_pallet_draft_allocations da
+        INNER JOIN public.receiving_pallet_drafts dd ON dd.id = da.draft_id
+        WHERE da.location_id = ${locations.id}
+          AND dd.status = 'staged'
+          AND dd.id <> ${draftId}), 0)`,
       occupiedCbm: sql<string>`COALESCE(SUM(CASE
         WHEN ${palletContents.id} IS NOT NULL THEN ${palletContents.cartonCount} * COALESCE(${wrrItems.unitCbm}, 0)
         ELSE ${pallets.cartonCount} * COALESCE(${wrrItems.unitCbm}, ${items.volumeCbm}, 0)
@@ -99,7 +105,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         FROM public.receiving_pallet_draft_allocations da
         INNER JOIN public.receiving_pallet_drafts dd ON dd.id = da.draft_id
         WHERE da.location_id = ${locations.id}
-          AND dd.wrr_id = ${wrrId}
           AND dd.status = 'staged'
           AND dd.id <> ${draftId}), 0)::numeric`,
     })
@@ -120,7 +125,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           maximum,
           occupied,
           remaining: Math.max(0, maximum - occupied),
-          locationOccupied: Number(candidate.activePalletCount) > 0,
+          locationOccupied: Number(candidate.activePalletCount) > 0 || Number(candidate.stagedPalletCount) > 0,
         };
       })
       .filter((candidate) => candidate.label && candidate.remaining > 0)

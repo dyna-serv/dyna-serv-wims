@@ -302,6 +302,10 @@ RED → GREEN → VERIFY evidence before it is checked off.
   authoritative balance/transaction/unit set per allocation.
 - [x] Build the Step 2 batch allocation workspace with add/remove destinations,
   capacity checks, persisted assignments, and identification-issue handling.
+- [x] Keep one active pallet allocation card visible; allow Pending navigation
+  and editing Completed staged allocations from the compact batch status list.
+- [x] Reserve Storage positions assigned to other staged pallets in the picker
+  and recheck reservations when saving allocations.
 - [x] Build the Step 3 one-label-per-original-pallet gallery and scoped print
   action; never create child or carton QR identities.
 - [x] Build Step 4 original-pallet QR verification and atomic/idempotent commit.

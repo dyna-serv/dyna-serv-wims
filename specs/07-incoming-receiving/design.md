@@ -19,9 +19,14 @@ allocation creates its destination balance/transaction and one
 `inventory_units` row per carton, all carrying the same original pallet
 reference. No child pallet, carton QR, or second inventory ledger is created.
 
-The four-step UI is batch-aware: Step 2 shows an independent allocation editor
-for every staged original pallet and prevents continuation until all totals
-conserve; Step 3 shows one label card per original pallet; Step 4 requires the
+The four-step UI is batch-aware: Step 2 shows one allocation editor for the
+currently selected staged pallet and a compact status list for the other
+pallets. Pending pallets can be opened after the current allocation is saved;
+completed staged allocations remain editable through an Edit action. A
+Storage location reserved by another staged pallet is unavailable, and the
+server rechecks this when saving. Step 2 prevents continuation until every
+pallet has conserved allocations; Step 3 shows one label card per original
+pallet; Step 4 requires the
 original QR before a Continue action commits the current pallet. Step 4 shows
 Pending, Verified, and Completed states and clears the scanner after a
 successful verification so the next pallet starts with an empty scanner. It
@@ -56,8 +61,8 @@ carton counts remain in the location allocation editor. Location choices use
 a searchable combobox with three visible results and a scrollable suggestion
 list; typing filters all eligible locations by their label.
 The batch list uses Completed and Pending states. Selecting another Pending
-pallet submits the current complete allocation form first, persists it, then
-opens the selected pallet's Step 2 editor.
+pallet or editing a Completed pallet submits the current complete allocation
+form first, persists it, then opens only the selected pallet's Step 2 editor.
 Step 2 keeps Back and its save-and-continue action together at the top of the
 allocation workspace, so returning from Step 3 leaves a clear path forward.
 For each item/lot, carton counts are conserved across location rows: each row's
