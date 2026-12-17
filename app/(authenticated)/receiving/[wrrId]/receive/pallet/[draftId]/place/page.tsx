@@ -229,7 +229,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
       <h2 className="text-base font-bold">Pallets in this receiving batch</h2>
       <ul className="mt-2 space-y-2">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
-        <span className="min-w-0 break-all font-mono text-sm font-bold">{pallet.palletId}</span>
+        <span className="min-w-0">
+          <span className="block break-all font-mono text-sm font-bold">{pallet.palletId}</span>
+          {pallet.id === draftId && <span className="mt-0.5 block text-xs text-slate-600">{contents.length} product/lot {contents.length === 1 ? "line" : "lines"} · {contents.reduce((total, row) => total + row.cartonCount, 0)} cartons</span>}
+        </span>
         <span className={`shrink-0 text-sm font-semibold ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
       </li>)}</ul>
     </section>}

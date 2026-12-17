@@ -19,7 +19,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
         Verify this pallet QR{batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : ""}
       </label>
       <p id="pallet-qr-help" className="text-base text-slate-700">
-        Scan the label printed in the previous step with a handheld scanner, use the camera, or enter its Pallet ID.
+        Scan the QR label to verify this pallet.
       </p>
       <input
         id="scanned-pallet-id"
