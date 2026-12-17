@@ -14,12 +14,13 @@
 //   specs/04-services-and-infrastructure/design.md §10 (Supabase Storage
 //     design — `cipl-documents` bucket, object path convention)
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { SupplierPartyOption, WrrItemOption } from "@/lib/db/queries/items";
 import { WrrLineItems, type ImportedWrrLine } from "./wrr-line-items";
+import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { CiPlImportModal } from "../../_components/CiPlImportModal";
 import { ChevronDown, ExternalLink, FileSpreadsheet, PlusCircle, Search } from "@/components/ui/icons";
 import { useOfflineStatus } from "@/lib/offline/provider";
@@ -62,6 +63,16 @@ interface WrrNewFormProps {
 export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormProps) {
   const router = useRouter();
   const [catalogItems, setCatalogItems] = useState(itemOptions);
+  const shipmentDetailsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [shipmentLineSuggestions, setShipmentLineSuggestions] = useState<SearchSuggestion[]>([]);
+  const [jumpToShipmentLine, setJumpToShipmentLine] = useState<((id: string) => void) | null>(null);
+  const handleLineNavigationReady = useCallback(
+    (suggestions: SearchSuggestion[], jump: (id: string) => void) => {
+      setShipmentLineSuggestions(suggestions);
+      setJumpToShipmentLine(() => jump);
+    },
+    [],
+  );
   const [flowType, setFlowType] = useState("");
   const [vendorPartyId, setVendorPartyId] = useState("");
   const [vendorSearch, setVendorSearch] = useState("");
@@ -382,12 +393,33 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
       {/* Incoming Shipment Details section — clean matching card container */}
       <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs sm:p-5 lg:p-6">
         <div className="border-b border-slate-100 pb-3">
-          <h2 className="font-heading text-title-md font-bold text-on-surface">
-            Incoming Shipment Details
-          </h2>
-          <p className="mt-1 font-body text-body-sm text-text-grey">
-            At least one line is required. Specify the item, expected quantity, unit CBM, and UOM. Lot numbers are assigned during receiving.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2
+                ref={shipmentDetailsHeadingRef}
+                tabIndex={-1}
+                className="font-heading text-title-md font-bold text-on-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy"
+              >
+                Incoming Shipment Details
+              </h2>
+              <p className="mt-1 font-body text-body-sm text-text-grey">
+                At least one line is required. Specify the item, expected quantity, unit CBM, and UOM. Lot numbers are assigned during receiving.
+              </p>
+            </div>
+            {shipmentLineSuggestions.length > 0 && (
+              <AutosuggestSearchInput
+                aria-label="Find selected shipment line"
+                placeholder="Search selected item lines"
+                suggestions={shipmentLineSuggestions}
+                suggestionsLabel="Selected shipment lines"
+                emptySuggestionsText="No selected item lines match."
+                onSuggestionSelect={(suggestion) => jumpToShipmentLine?.(suggestion.id)}
+                surface="floor"
+                inputClassName="h-14 w-full rounded-xl border border-outline-variant bg-surface-white pl-10 pr-10 font-body text-base text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
+                containerClassName="w-full sm:max-w-sm"
+              />
+            )}
+          </div>
         </div>
         <div>
           <WrrLineItems
@@ -396,12 +428,30 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
             itemOptions={catalogItems}
             importedLines={importedLines}
             onRefresh={() => router.refresh()}
+            onLineNavigationReady={handleLineNavigationReady}
           />
         </div>
       </div>
 
       {/* Form actions */}
       <div className="flex flex-wrap items-center gap-3 pt-2">
+        <button
+          type="button"
+          onClick={() => {
+            const heading = shipmentDetailsHeadingRef.current;
+            if (!heading) return;
+            heading.focus({ preventScroll: true });
+            heading.scrollIntoView({
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "auto"
+                : "smooth",
+              block: "start",
+            });
+          }}
+          className="inline-flex min-h-14 items-center rounded-lg border border-outline-variant bg-surface-white px-4 font-body text-body-md font-bold text-brand-navy active:scale-[0.98] hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+        >
+          Jump to Incoming Shipment Details
+        </button>
         <CreateWrrSubmitButton offline={offline} disabled={vendorParties.length === 0} />
         <Link
           href="/receiving"

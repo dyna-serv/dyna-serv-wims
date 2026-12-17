@@ -14,13 +14,14 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // form inputs named `line_N_fieldName`. A hidden `lineCount` input tells the
 // server action how many lines to parse. The disposition is submitted as `store`.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "@/components/ui/icons";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import { exactCartonCount } from "@/lib/inventory/quantities";
 import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
 import { DatePickerField } from "@/components/ui/DatePickerField";
 import { ItemSearchCombobox } from "./ItemSearchCombobox";
+import type { SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 
 export interface ImportedWrrLine {
   itemId: string;
@@ -88,12 +89,14 @@ export function WrrLineItems({
   itemOptions,
   importedLines,
   onRefresh,
+  onLineNavigationReady,
 }: {
   flowType: string;
   vendorPartyId: string;
   itemOptions: WrrItemOption[];
   importedLines?: ImportedWrrLine[];
   onRefresh?: () => void;
+  onLineNavigationReady?: (suggestions: SearchSuggestion[], jump: (id: string) => void) => void;
 }) {
   const [lines, setLines] = useState<LineState[]>([{ ...EMPTY_LINE }]);
   const codeFor = useCallback((item: WrrItemOption): string => {
@@ -174,6 +177,30 @@ export function WrrLineItems({
 
   const availableItems = filterReceivingItemOptions(itemOptions, vendorPartyId);
 
+  const lineSuggestions = useMemo<SearchSuggestion[]>(
+    () => lines.flatMap((line, index) => {
+      if (!line.itemId) return [];
+      return [{
+        id: `line-${index}`,
+        label: `Line ${index + 1} · ${line.itemCode || "Selected item"}`,
+        description: line.itemDescription,
+      }];
+    }),
+    [lines],
+  );
+  const jumpToLine = useCallback((id: string) => {
+    const target = document.querySelector<HTMLElement>(`[data-wrr-line="${id}"]`);
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "center",
+    });
+    target.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    onLineNavigationReady?.(lineSuggestions, jumpToLine);
+  }, [lineSuggestions, onLineNavigationReady, jumpToLine]);
+
   function chooseItem(index: number, itemId: string) {
     const item = availableItems.find((candidate) => candidate.id === itemId);
     if (!item) return;
@@ -248,7 +275,9 @@ export function WrrLineItems({
         return (
           <div
             key={index}
-            className="min-w-0 space-y-4 rounded-2xl border border-slate-200/80 bg-surface-light-grey/50 p-3 shadow-xs sm:p-4"
+            data-wrr-line={`line-${index}`}
+            tabIndex={-1}
+            className="min-w-0 space-y-4 rounded-2xl border border-slate-200/80 bg-surface-light-grey/50 p-3 shadow-xs focus:outline-2 focus:outline-offset-2 focus:outline-brand-navy sm:p-4"
           >
             {/* Line Card Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
