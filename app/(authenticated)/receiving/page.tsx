@@ -20,7 +20,7 @@ import { ClipboardList, Plus, Truck, Warehouse } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { listWrrDocuments, findWrrDocumentByNumber } from "@/lib/db/queries/receiving";
+import { listWrrDocuments, findWrrDocumentByNumber, listIncomingLedger, type IncomingLedgerFilters } from "@/lib/db/queries/receiving";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
 import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
@@ -71,7 +71,7 @@ const TABS: Array<{ key: TabKey; label: string; mobileLabel: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; status?: string; page?: string; cancelled?: string; cancelError?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; page?: string; cancelled?: string; cancelError?: string; q?: string; from?: string; to?: string; flow?: string }>;
 }
 
 export default async function ReceivingListPage({ searchParams }: PageProps) {
@@ -81,6 +81,10 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
     page: pageParam,
     cancelled: cancelledParam,
     cancelError: cancelErrorParam,
+    q,
+    from,
+    to,
+    flow,
   } = await searchParams;
 
   const activeTab: TabKey =
@@ -165,7 +169,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       ) : activeTab === "wrrs" ? (
         <WrrsTab statusFilter={statusFilter} pageParam={pageParam} canCreate={canCreate} />
       ) : (
-        <LedgerTab />
+        <LedgerTab filters={{ q, from, to, flow: flow as IncomingLedgerFilters["flow"] }} page={pageParam} />
       )}
     </PageContainer>
   );
@@ -438,31 +442,50 @@ async function WrrsTab({
 }
 
 // ─── Incoming Ledger tab ──────────────────────────────────────────────────────
-//
-// Confirmed-only view, no status filter shown (always confirmed per task
-// spec). The authoritative incoming ledger view is over inventory_transactions
-// (requirements.md R9.1); this queries wrr_documents as a proxy pending full
-// inventory_transactions integration (unchanged from the former standalone
-// incoming-ledger/page.tsx).
 
-async function LedgerTab() {
-  // Always confirmed — ledger shows only committed receipts.
-  // Powered by TanStack DataTable with client-side sorting, pagination, search, and Google Sheets filters.
-  let rows: WrrDocumentRow[];
+async function LedgerTab({ filters, page }: { filters: IncomingLedgerFilters; page?: string }) {
+  const requestedPage = page && /^\d+$/.test(page) ? Math.max(1, Math.min(Number(page), 100_000)) : 1;
+  const offset = (requestedPage - 1) * 100;
+  let result: Awaited<ReturnType<typeof listIncomingLedger>>;
   try {
-    ({ rows } = await listWrrDocuments(db, {
-      limit: 500,
-      offset: 0,
-      status: "confirmed",
-    }));
+    result = await listIncomingLedger(db, { ...filters, limit: 100, offset });
   } catch (error) {
     console.error("[receiving] ledger data failed", error);
     return <ReceivingDataError />;
   }
 
+  if (!result) {
+    return <p role="alert" className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">Enter a valid date range and inventory model, then try again.</p>;
+  }
+
   return (
     <div className="mt-6">
-      <WrrLedgerFilterableTable rows={rows} />
+      <form action="/receiving" method="get" className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-outline-variant/30 bg-surface-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <input type="hidden" name="tab" value="ledger" />
+        <label className="grid gap-1 text-sm font-medium text-on-surface">Search item, WRR, CIPL, lot, or organization
+          <input name="q" defaultValue={filters.q} maxLength={100} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
+        </label>
+        <label className="grid gap-1 text-sm font-medium text-on-surface">From
+          <input type="date" name="from" defaultValue={filters.from} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
+        </label>
+        <label className="grid gap-1 text-sm font-medium text-on-surface">To
+          <input type="date" name="to" defaultValue={filters.to} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
+        </label>
+        <label className="grid gap-1 text-sm font-medium text-on-surface">Inventory model
+          <select name="flow" defaultValue={filters.flow ?? ""} className="h-11 rounded-lg border border-outline-variant/50 bg-surface-white px-3">
+            <option value="">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option>
+          </select>
+        </label>
+        <button type="submit" className="h-11 self-end rounded-lg bg-brand-navy px-4 font-semibold text-surface-white">Filter ledger</button>
+      </form>
+      <WrrLedgerFilterableTable rows={result.rows} total={result.total} />
+      {result.total > 100 && <nav aria-label="Incoming ledger pages" className="mt-4 flex items-center justify-between">
+        <span className="text-sm text-text-grey">Page {requestedPage} of {Math.max(1, Math.ceil(result.total / 100))}</span>
+        <div className="flex gap-2">
+          {requestedPage > 1 && <Link className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant/50 bg-surface-white px-4 font-medium" href={{ pathname: "/receiving", query: { tab: "ledger", q: filters.q, from: filters.from, to: filters.to, flow: filters.flow, page: String(requestedPage - 1) } }}>Previous</Link>}
+          {offset + result.rows.length < result.total && <Link className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant/50 bg-surface-white px-4 font-medium" href={{ pathname: "/receiving", query: { tab: "ledger", q: filters.q, from: filters.from, to: filters.to, flow: filters.flow, page: String(requestedPage + 1) } }}>Next</Link>}
+        </div>
+      </nav>}
     </div>
   );
 }

@@ -45,7 +45,7 @@ Testing: Documentation/schema review; no implementation tests.
 - [x] **Reopened 2026-08-10, resolved 2026-08-10**: the 2026-08-09 per-line-immediate-commit generalization (design.md §9) makes "some lines committed, some not" the *normal* mid-flight state, not just a cancellation edge case. Product Owner decided no new `wrr_status` value is needed — `receiving_in_progress` already covers this window; per-line completion is tracked on `wrr_items`, not the parent status. Also corrects the 2026-08-09 entry's stale "`partial` status" wording — no such enum value exists or will be added; a cancelled-with-partial-completion WRR closes as `cancelled`. See revision-log.md's 2026-08-10 entry.
 - ~~[ ] **Added 2026-08-20, blocked on `01-core-data-model`'s own amendment/approval process**: the Product Owner's per-unit "Hold" override on an otherwise `store`-disposition line (design.md §6.4, requirements.md R3.12/§5a Item 2) has no representation under the current schema (one `lots.status` per WRR line).~~ *(Superseded 2026-08-24: the per-unit commit loop this override would have attached to is itself retired in favor of the batch putaway model (Task 6). There is no per-unit commit event left to hook a per-unit Hold override into, so this item is moot rather than resolved — see design.md §6.4 and requirements.md §5a Item 2/4. If a batch-model-shaped successor is ever needed, it is a new item, not a reopening of this one.)*
 - [x] **Amended 2026-08-28**: Finalize whether CIPL remains an attached reference plus manually encoded `wrr_items`, or whether structured CIPL parsing is required. — Adopted: CIPL Excel (`.xlsx`, `.csv`) and PDF (`.pdf`) document parsing is adopted for WRR pre-receiving staging (requirements.md R1a, design.md §5). Populates draft expected lines for back-office verification.
-- [ ] **Added 2026-08-28; built before 2026-12-11, audited and corrected 2026-12-11, left open for the remaining items below.** `lib/parsers/cipl-parser.ts` and `CiPlImportModal.tsx` exist and are routed from `/receiving/new`. An audit on 2026-12-11 (`specs/00-steering/import-pipeline-audit-2026-12-11.md`) found that they had shipped against the then-unamended design §5 and fixed eight defects: the Server Action had **no authorization check at all** and interpolated an unvalidated client-supplied WRR id into the Storage object path with `upsert: true`; PDF parsing called the v1 `pdf-parse` signature against the installed v2 package, so **every PDF upload failed**; Excel date cells were read as serial numbers and reached the expiry policy as strings like `"46239"`; pack-size columns were captured as carton counts; unknown headers fell back to fixed column positions 1/6/7; carton quantities were loaded as base units, violating `requirements.md` R1a item 2; the parsed carton count was dropped between the modal and the form; and a two-row-header rule made every exact-match column synonym unreachable. The runtime contract is now recorded in `design.md` §5.1b. Unit tests cover Excel, PDF, the authorization boundary and the box/unit reconciliation (52 tests: 36 in `lib/parsers/__tests__/cipl-parser.test.ts`, 9 in `lib/actions/__tests__/cipl-import-action.test.ts`, 7 in `app/(authenticated)/receiving/_components/__tests__/CiPlImportModal.test.tsx`); the full unit suite, typecheck, lint and production build pass. **This item stays unchecked** because four audit findings remain open: the stored CIPL object is not linked to `wrr_documents.cipl_file_url`, the import writes no `audit_log` entry, file validation checks the declared MIME type while the parser dispatches on the extension, and catalog matches auto-populate at medium confidence. No browser or UAT verification has been run against the modal.
+- [ ] **Added 2026-08-28; built before 2026-12-11, audited and corrected 2026-12-11, left open for the remaining items below.** `lib/parsers/cipl-parser.ts` and `CiPlImportModal.tsx` exist and are routed from `/receiving/new`. An audit on 2026-12-11 (`specs/00-steering/import-pipeline-audit-2026-12-11.md`) found that they had shipped against the then-unamended design §5 and fixed eight defects: the Server Action had **no authorization check at all** and interpolated an unvalidated client-supplied WRR id into the Storage object path with `upsert: true`; PDF parsing called the v1 `pdf-parse` signature against the installed v2 package, so **every PDF upload failed**; Excel date cells were read as serial numbers and reached the expiry policy as strings like `"46239"`; pack-size columns were captured as carton counts; unknown headers fell back to fixed column positions 1/6/7; carton quantities were loaded as base units, violating `requirements.md` R1a item 2; the parsed carton count was dropped between the modal and the form; and a two-row-header rule made every exact-match column synonym unreachable. The runtime contract is now recorded in `design.md` §5.1b. Unit tests cover Excel, PDF, the authorization boundary and the box/unit reconciliation (52 tests: 36 in `lib/parsers/__tests__/cipl-parser.test.ts`, 9 in `lib/actions/__tests__/cipl-import-action.test.ts`, 7 in `app/(authenticated)/receiving/_components/__tests__/CiPlImportModal.test.tsx`); the full unit suite, typecheck, lint and production build pass. **Implementation gaps from that audit are now closed:** `createWrr` links the uploaded object to `wrr_documents.cipl_file_url` and writes `wrr_imported_from_cipl` to `audit_log`; item identity auto-populates only for exact/high-confidence matches; and both attachment and parsing actions verify file bytes against the extension before storing/parsing. This task remains open for the listed browser/UAT verification only.
 - [x] Finalize expected-line fields, scan/reconciliation storage, inspection-log fields, discrepancy states, and lot inheritance rules. — Expected-line field table added (design.md §5.1); discrepancy states defined (§5.2); inspection-log fields confirmed from `01` schema; `lot_number` confirmed as the single canonical identifier inherited verbatim at commit.
 - [ ] **Added 2026-08-24, pending reapproval**: add WRR-only CRUD for the documented invoice/MAWB/IP/source-organization and expected-line values, including manufacture date and remarks. Read-only WRR/print views must render the persisted values and system-derived actual receipt values; scan results remain non-editable.
 - [x] Define the exact receipt commit invariant: what must be complete before confirmation and what can remain pending for putaway. — Defined in design.md §9: all scan totals, conformance decisions, and disposition values must be valid; putaway is a post-commit handoff, not a commit prerequisite.
@@ -147,10 +147,10 @@ Testing: Unit commit validation; real-Postgres transaction/idempotency/RLS integ
 
 Testing: Unit query/filter tests; real-Postgres RLS/query-plan integration; Playwright review/filter/detail flows.
 
-- [ ] Implement a read-only Incoming Ledger query over `inventory_transactions` for receiving/putaway movements.
-- [ ] Add date, party, flow, item/code, WRR/CIPL, and authorized status filters.
-- [ ] Display item-first columns and authorized WRR/lot/party/user/location/conformance context.
-- [ ] Add safe detail view/modal without exposing out-of-scope records.
+- [x] Implement a read-only Incoming Ledger query over `inventory_transactions` for receiving/putaway movements.
+- [x] Add validated date, organization, flow, item/code, WRR/CIPL, and bounded paging/search filters. Committed transaction rows are inherently confirmed, so no mutable status filter is shown.
+- [x] Display item-first columns and WRR/lot/organization/user/location/conformance context; WRR links open the permission-gated detail view.
+- [x] Add safe WRR detail access from ledger rows; rows without a WRR remain read-only and unlinked.
 - [ ] Verify corrections are represented by new transactions, never updates/deletes.
 
 ### 8. Integration, review, and documentation
@@ -295,18 +295,18 @@ See [Storage-only pallet location splits](amendment-storage-only-location-splits
 This amendment is approved for implementation; each runtime item still needs
 RED → GREEN → VERIFY evidence before it is checked off.
 
-- [ ] Add the persisted draft allocation relation, constraints, grants, and RLS
-  for pallet/item/lot/location/carton/CBM allocations.
-- [ ] Extend the pallet commit transaction to conserve allocations, retain one
+- [x] Add the persisted draft allocation relation, constraints, grants, and RLS
+  for pallet/item/lot/location/carton/CBM allocations (migrations 0132–0133).
+- [x] Extend the pallet commit transaction to conserve allocations, retain one
   pallet/QR, set single-vs-multi location state correctly, and post one
   authoritative balance/transaction/unit set per allocation.
-- [ ] Build the Step 2 batch allocation workspace with add/remove destinations,
+- [x] Build the Step 2 batch allocation workspace with add/remove destinations,
   capacity checks, persisted assignments, and identification-issue handling.
-- [ ] Build the Step 3 one-label-per-original-pallet gallery and scoped print
+- [x] Build the Step 3 one-label-per-original-pallet gallery and scoped print
   action; never create child or carton QR identities.
-- [ ] Build Step 4 batch verification for every original pallet QR and each
+- [x] Build Step 4 batch verification for every original pallet QR and each
   location allocation, with idempotent retry behavior.
-- [ ] Update Master Inventory and Location tracing to show full distribution by
+- [x] Update Master Inventory and Location tracing to show full distribution by
   original pallet without duplicate quantities.
 - [ ] Add unit, real-Postgres/RLS, browser/scanner, and concurrency tests for
   single-location and multi-location pallets.

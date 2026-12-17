@@ -13,6 +13,7 @@ export type PalletVisualizationRow = {
 };
 
 const itemColors = ["#2F6BFF", "#E47A3B", "#22A06B", "#9B59B6", "#D94F70", "#C49A24"];
+const cartonColor = "#D8B487";
 
 function colorForItem(itemCode: string) {
   let hash = 0;
@@ -29,8 +30,9 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
   const isRepresentative = totalCartons > (compact ? 12 : 24);
   const colors = useMemo(() => {
     const result = new Map<string, string>();
+    const isMixedPallet = new Set(rows.map((row) => row.itemCode)).size > 1;
     rows.forEach((row) => {
-      if (!result.has(row.itemCode)) result.set(row.itemCode, colorForItem(row.itemCode));
+      if (!result.has(row.itemCode)) result.set(row.itemCode, isMixedPallet ? colorForItem(row.itemCode) : cartonColor);
     });
     return result;
   }, [rows]);
@@ -64,9 +66,12 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
       allocations.sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)));
       for (let index = 0; index < allocations.length && remaining > 0; index += 1, remaining -= 1) counts[allocations[index].index] += 1;
     }
-    const result: Array<{ itemCode: string; color: string; index: number }> = [];
+    const result: Array<{ itemCode: string; color: string; index: number; column: number; row: number }> = [];
     rows.forEach((row, rowIndex) => {
-      for (let index = 0; index < counts[rowIndex]; index += 1) result.push({ itemCode: row.itemCode, color: colors.get(row.itemCode) ?? itemColors[0], index });
+      for (let index = 0; index < counts[rowIndex]; index += 1) {
+        const palletIndex = result.length;
+        result.push({ itemCode: row.itemCode, color: colors.get(row.itemCode) ?? cartonColor, index, column: palletIndex % 6, row: Math.floor(palletIndex / 6) });
+      }
     });
     return result;
   }, [compact, colors, rows, totalCartons]);
@@ -85,38 +90,37 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
         </dl>
       </div>
 
-      <svg viewBox="0 0 420 210" role="img" aria-label={`${label}: ${totalCartons} cartons, ${totalUnits} units`} className={`mt-3 w-full ${compact ? "max-h-36" : "max-h-52"}`}>
+      <svg viewBox="0 0 420 260" role="img" aria-label={`${label}: ${totalCartons} cartons, ${totalUnits} units`} className={`mt-3 w-full ${compact ? "max-h-36" : "max-h-64"}`}>
         <title>{`${label}: ${totalCartons} cartons, ${totalUnits} units`}</title>
         <defs>
-          <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#D7A56A" /><stop offset="1" stopColor="#956236" /></linearGradient>
+          <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#B98A5C" /><stop offset="1" stopColor="#875D39" /></linearGradient>
           <filter id={`${gradientId}-shadow`} x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="4" /></filter>
         </defs>
-        <ellipse cx="212" cy="198" rx="158" ry="11" fill="#18243D" opacity="0.14" filter={`url(#${gradientId}-shadow)`} />
-        <polygon points="52,170 205,190 368,158 214,140" fill={`url(#${gradientId})`} stroke="#8A5B35" strokeWidth="1.5" />
-        <g opacity="0.38" stroke="#6E4729" strokeWidth="2">
-          <path d="M86 164 238 183M124 157 276 177M162 149 314 169M202 143 350 163" />
-        </g>
-        <polygon points="52,170 52,184 205,204 205,190" fill="#704520" />
-        <polygon points="205,190 368,158 368,172 205,204" fill="#986331" />
-        <g fill="#704520" opacity="0.9">
-          <polygon points="92,176 122,180 122,194 92,190" />
-          <polygon points="180,188 210,192 210,206 180,202" />
-          <polygon points="278,174 308,168 308,182 278,188" />
-        </g>
-        <g transform="translate(74 36)">
-          {blocks.map((block, index) => {
-            const column = index % 5;
-            const row = Math.floor(index / 5);
-            const x = column * 58 + (row % 2) * 8;
-            const y = 100 - row * 31;
+        <ellipse cx="216" cy="237" rx="188" ry="15" fill="#18243D" opacity="0.11" filter={`url(#${gradientId}-shadow)`} />
+        {/* Wooden pallet deck, feet, and bottom runner. */}
+        <polygon points="27,194 382,194 410,178 55,178" fill="#B78A5B" stroke="#8A633E" strokeWidth="1.4" />
+        <g opacity="0.45" stroke="#76512F" strokeWidth="2"><path d="M78 191 106 176M144 194 172 178M212 194 240 178M281 194 309 178M347 194 375 178" /></g>
+        <polygon points="27,194 382,194 382,210 27,210" fill="#986F47" />
+        <polygon points="382,194 410,178 410,194 382,210" fill="#765333" />
+        <g fill="#795635"><rect x="51" y="210" width="35" height="19" /><rect x="190" y="210" width="35" height="19" /><rect x="329" y="210" width="35" height="19" /></g>
+        <rect x="27" y="229" width="355" height="10" fill="#9E764D" />
+        <polygon points="382,229 410,213 410,223 382,239" fill="#765333" />
+        <g>
+          {blocks.slice().sort((a, b) => b.row - a.row || a.column - b.column).map((block) => {
+            const x = 34 + block.column * 56;
+            const y = 190 - block.row * 40;
+            const width = 50;
+            const height = 40;
+            const depth = 18;
             const dimmed = selectedItem !== null && selectedItem !== block.itemCode;
-            return <g key={`${block.itemCode}-${index}`} opacity={dimmed ? 0.18 : 1} className="transition-opacity motion-reduce:transition-none">
-              <polygon points={`${x},${y} ${x + 31},${y - 7} ${x + 43},${y} ${x + 12},${y + 8}`} fill={block.color} stroke="#7A5A45" strokeWidth="0.9" />
-              <polygon points={`${x},${y} ${x + 12},${y + 8} ${x + 12},${y + 32} ${x},${y + 24}`} fill={block.color} opacity="0.86" stroke="#7A5A45" strokeWidth="0.9" />
-              <polygon points={`${x + 12},${y + 8} ${x + 43},${y} ${x + 43},${y + 24} ${x + 12},${y + 32}`} fill={block.color} opacity="0.68" stroke="#7A5A45" strokeWidth="0.9" />
-              <path d={`M${x + 11},${y + 2}  ${x + 23},${y + 5}  ${x + 35},${y + 1}`} fill="none" stroke="#F7E5C8" strokeWidth="2" opacity="0.8" />
-              <rect x={x + 25} y={y + 12} width="10" height="6" rx="1" fill="#FFF8EA" opacity="0.88" />
-              <path d={`M${x + 27},${y + 14}h6M${x + 27},${y + 16}h4`} stroke="#7A5A45" strokeWidth="0.7" opacity="0.8" />
+            return <g key={`${block.itemCode}-${block.index}`} opacity={dimmed ? 0.18 : 1} className="transition-opacity motion-reduce:transition-none">
+              <polygon points={`${x + width},${y - height} ${x + width + depth},${y - height - 12} ${x + width + depth},${y - 12} ${x + width},${y}`} fill={block.color} opacity="0.68" stroke="#8D6844" strokeWidth="1.2" />
+              <polygon points={`${x},${y - height} ${x + depth},${y - height - 12} ${x + width + depth},${y - height - 12} ${x + width},${y - height}`} fill={block.color} opacity="0.82" stroke="#8D6844" strokeWidth="1.2" />
+              <rect x={x} y={y - height} width={width} height={height} fill={block.color} stroke="#8D6844" strokeWidth="1.2" />
+              <polygon points={`${x + 19},${y - height} ${x + 27},${y - height} ${x + 27 + depth},${y - height - 12} ${x + 19 + depth},${y - height - 12}`} fill="#F4E1C3" opacity="0.82" />
+              <rect x={x + 19} y={y - height} width="8" height="19" fill="#F4E1C3" opacity="0.82" />
+              <rect x={x + 8} y={y - 20} width="20" height="12" rx="2" fill="#FFF9EF" opacity="0.95" />
+              <path d={`M${x + 11},${y - 16}h13M${x + 11},${y - 13}h8`} stroke="#8D806E" strokeWidth="1.2" />
             </g>;
           })}
         </g>

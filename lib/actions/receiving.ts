@@ -56,7 +56,7 @@ import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getStorageClient } from "@/lib/supabase/storage";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
-import { validateCiplFile, buildCiplObjectPath } from "@/lib/receiving/cipl-upload";
+import { validateCiplFile, validateCiplFileContent, getCiplContentTypeFromFilename, buildCiplObjectPath } from "@/lib/receiving/cipl-upload";
 import { createHash, randomUUID } from "node:crypto";
 import { boxesToPieces, exactCartonCount, positiveInteger } from "@/lib/inventory/quantities";
 import { resolveReceivingInventoryModel, validateReceivingOrganization } from "@/lib/organizations/relationship-contract";
@@ -831,10 +831,14 @@ export async function uploadCiplFile(
   if (perm.kind !== "authorized") {
     return { ok: false, error: "forbidden" };
   }
+  if (typeof wrrId !== "string" || !WRR_ID_PATTERN.test(wrrId)) {
+    return { ok: false, error: "This receiving reference is invalid. Reload the WRR form and try again." };
+  }
 
   // "attach": this path only stores the file as a reference, so a
   // photographed CIPL is acceptable here where the parsing path refuses it.
-  const validation = validateCiplFile(file, "attach");
+  const fileBytes = new Uint8Array(await file.arrayBuffer());
+  const validation = validateCiplFileContent({ name: file.name, size: file.size, declaredType: file.type }, fileBytes, "attach");
   if (!validation.ok) {
     return { ok: false, error: validation.error };
   }
@@ -844,7 +848,7 @@ export async function uploadCiplFile(
   const storage = await getStorageClient();
   const { error } = await storage
     .from("cipl-documents")
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, fileBytes, { contentType: getCiplContentTypeFromFilename(file.name), upsert: false });
 
   if (error) {
     console.error("CIPL upload failed", error);
@@ -1759,7 +1763,6 @@ export async function uploadAndParseCiplDocument(
     return { ok: false, error: "No file was uploaded." };
   }
 
-  // Validated by extension, the same signal parseCiplDocument dispatches on.
   const validation = validateCiplFile({ name: file.name, size: file.size });
   if (!validation.ok) {
     return { ok: false, error: validation.error };
@@ -1768,6 +1771,11 @@ export async function uploadAndParseCiplDocument(
   try {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
+    const contentValidation = validateCiplFileContent(
+      { name: file.name, size: file.size, declaredType: file.type },
+      buffer,
+    );
+    if (!contentValidation.ok) return { ok: false, error: contentValidation.error };
 
     // Dynamic import of cipl-parser
     const { parseCiplDocument } = await import("@/lib/parsers/cipl-parser");
@@ -1779,7 +1787,7 @@ export async function uploadAndParseCiplDocument(
       const objectPath = buildCiplObjectPath(wrrId, randomUUID(), file.name);
       const { error } = await storageClient
         .from("cipl-documents")
-        .upload(objectPath, buffer, { contentType: file.type, upsert: false });
+        .upload(objectPath, buffer, { contentType: getCiplContentTypeFromFilename(file.name), upsert: false });
 
       if (error) {
         // The parse still succeeds, so the operator is not blocked — but the

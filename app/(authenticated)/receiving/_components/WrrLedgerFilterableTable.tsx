@@ -3,179 +3,37 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { FileSpreadsheet, FileText, ArrowRight, Clock, Building2, CheckCircle2 } from "@/components/ui/icons";
+import { ArrowRight, FileSpreadsheet } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
-import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
+import type { IncomingLedgerRow } from "@/lib/db/queries/receiving";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
-const FLOW_LABELS: Record<string, string> = {
-  vmi: "VMI",
-  trading: "Trading",
-  supplies: "Supplies",
-};
-
-export function WrrLedgerFilterableTable({ rows }: { rows: WrrDocumentRow[] }) {
+export function WrrLedgerFilterableTable({ rows, total }: { rows: IncomingLedgerRow[]; total: number }) {
   const { formatDateMedium, formatTime } = useFormatSettings();
-  const columns = useMemo<ColumnDef<WrrDocumentRow, unknown>[]>(() => [
-    // 1. WRR Number
-    {
-      accessorKey: "wrrNumber",
-      header: "WRR Number",
-      meta: {
-        filterVariant: "text",
-        filterLabel: "WRR Number",
-      },
-      cell: (info) => {
-        const row = info.row.original;
-        return (
-          <Link
-            href={`/receiving/${row.id}`}
-            className="group inline-flex items-center gap-1.5 font-mono text-xs font-bold text-brand-navy hover:text-blue-700"
-          >
-            <FileText size={14} className="text-brand-navy/60 group-hover:text-blue-600 transition-colors" />
-            <span className="group-hover:underline">{String(info.getValue())}</span>
-          </Link>
-        );
-      },
-    },
-
-    // 2. Inventory Model
-    {
-      accessorKey: "flowType",
-      header: "Inventory Model",
-      meta: {
-        filterVariant: "multi-select",
-        filterLabel: "Model / Flow",
-        filterOptions: [
-          { label: "VMI (Consignment)", value: "vmi" },
-          { label: "Trading (Owned)", value: "trading" },
-          { label: "Supplies", value: "supplies" },
-        ],
-      },
-      cell: (info) => {
-        const flow = String(info.getValue()).toLowerCase();
-        return (
-          <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-              flow === "vmi"
-                ? "bg-blue-50 text-blue-800 border border-blue-200"
-                : flow === "trading"
-                ? "bg-slate-100 text-slate-800 border border-slate-300"
-                : "bg-amber-50 text-amber-800 border border-amber-200"
-            }`}
-          >
-            {FLOW_LABELS[flow] ?? flow.toUpperCase()}
-          </span>
-        );
-      },
-    },
-
-    // 3. Status
-    {
-      accessorKey: "status",
-      header: "Status",
-      meta: {
-        filterVariant: "status-pill",
-        filterLabel: "Status",
-      },
-      cell: () => (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-          <CheckCircle2 size={12} className="text-emerald-600" />
-          Confirmed
-        </span>
-      ),
-    },
-
-    // 4. Organization
-    {
-      accessorKey: "vendorPartyName",
-      header: "Organization",
-      meta: {
-        filterVariant: "text",
-        filterLabel: "Organization",
-      },
-      cell: (info) => (
-        <div className="flex items-center gap-1.5 min-w-0">
-          <Building2 size={13} className="text-slate-400 shrink-0" />
-          <span className="font-medium text-xs text-slate-800 truncate">
-            {String(info.getValue() || "—")}
-          </span>
-        </div>
-      ),
-    },
-
-    // 5. Commercial Invoice / Reference
-    {
-      accessorKey: "commercialInvoiceNo",
-      header: "Invoice / CIPL Ref",
-      meta: {
-        filterVariant: "text",
-        filterLabel: "Invoice / Ref #",
-      },
-      cell: (info) => (
-        <span className="font-mono text-xs text-slate-600">
-          {String(info.getValue() || "—")}
-        </span>
-      ),
-    },
-
-    // 6. Confirmed / Received Timestamp (Date Range Filter)
-    {
-      accessorKey: "createdAt",
-      header: "Received / Confirmed",
-      meta: {
-        filterVariant: "date-range",
-        filterLabel: "Date Range",
-      },
-      cell: (info) => {
-        const val = info.getValue();
-        if (!val) return <span className="font-mono text-xs text-text-grey">—</span>;
-        const d = new Date(val as string | Date);
-        return (
-          <div>
-            <div className="font-mono text-xs font-bold text-slate-800">
-              {formatDateMedium(d)}
-            </div>
-            <div className="text-[11px] text-text-grey font-mono flex items-center gap-1 mt-0.5">
-              <Clock size={10} className="text-text-grey/70" />
-              {formatTime(d)}
-            </div>
-          </div>
-        );
-      },
-    },
-
-    // 7. Action
-    {
-      id: "actions",
-      header: "Action",
-      meta: {
-        align: "right",
-      },
-      cell: (info) => {
-        const row = info.row.original;
-        return (
-          <Link
-            href={`/receiving/${row.id}`}
-            className="inline-flex items-center gap-1 rounded-lg bg-brand-navy px-3 py-1.5 text-xs font-bold text-surface-white hover:bg-brand-navy/90 transition-colors shadow-xs"
-          >
-            View WRR <ArrowRight size={12} />
-          </Link>
-        );
-      },
-    },
+  const columns = useMemo<ColumnDef<IncomingLedgerRow, unknown>[]>(() => [
+    { accessorKey: "itemCode", header: "Item", meta: { filterVariant: "text", filterLabel: "Item" }, cell: ({ row }) => <div className="min-w-36"><div className="font-semibold text-on-surface">{row.original.itemCode} · {row.original.itemName}</div><div className="font-mono text-xs text-text-grey">Lot {row.original.lotNumber}</div></div> },
+    { accessorKey: "createdAt", header: "Date / time", meta: { filterVariant: "date-range", filterLabel: "Date" }, cell: ({ getValue }) => { const date = new Date(getValue() as Date); return <div className="whitespace-nowrap"><div className="font-medium">{formatDateMedium(date)}</div><div className="text-xs text-text-grey">{formatTime(date)}</div></div>; } },
+    { accessorKey: "movementType", header: "Movement", meta: { filterVariant: "multi-select", filterLabel: "Movement", filterOptions: [{ label: "Receiving", value: "receiving" }, { label: "Putaway", value: "putaway" }] }, cell: ({ getValue }) => String(getValue()) === "putaway" ? "Putaway" : "Receiving" },
+    { accessorKey: "qty", header: "Quantity", cell: ({ row }) => <span className="font-mono">{row.original.qty} {row.original.uom ?? ""}</span> },
+    { accessorKey: "locationLabel", header: "To location", cell: ({ getValue }) => String(getValue() ?? "—") },
+    { accessorKey: "wrrNumber", header: "WRR", meta: { filterVariant: "text", filterLabel: "WRR" }, cell: ({ row }) => row.original.wrrNumber && row.original.wrrId ? <Link className="inline-flex items-center gap-1 font-mono font-semibold text-brand-navy hover:underline" href={`/receiving/${row.original.wrrId}`}>{row.original.wrrNumber}<ArrowRight size={12} /></Link> : row.original.wrrNumber ?? "—" },
+    { accessorKey: "organizationName", header: "Organization", meta: { filterVariant: "text", filterLabel: "Organization" }, cell: ({ row }) => <span>{row.original.organizationName ?? "—"}{row.original.organizationCode ? ` (${row.original.organizationCode})` : ""}</span> },
+    { accessorKey: "conformance", header: "Conformance", cell: ({ getValue }) => String(getValue() ?? "—").replaceAll("_", " ") },
+    { accessorKey: "performedByName", header: "Performed by", cell: ({ getValue }) => String(getValue() ?? "—") },
+    { accessorKey: "ciplReference", header: "CIPL reference", cell: ({ getValue }) => <span className="font-mono text-xs">{String(getValue() ?? "—")}</span> },
+    { accessorKey: "transactionNumber", header: "Transaction #", cell: ({ getValue }) => <span className="font-mono text-xs">{String(getValue())}</span> },
   ], [formatDateMedium, formatTime]);
 
   return (
     <DataTable
       columns={columns}
       data={rows}
-      stickyColumnIds={["wrrNumber"]}
+      stickyColumnIds={["itemCode"]}
       title="Incoming Transaction Ledger"
-      subtitle="Immutable audit registry of confirmed warehouse receipts with multi-faceted filtering, inventory models, and date ranges."
+      subtitle={`Read-only committed receiving and putaway movements. Showing ${rows.length} of ${total} matching transactions.`}
       icon={<FileSpreadsheet size={18} />}
       initialSorting={[{ id: "createdAt", desc: true }]}
-      emptyMessage="No confirmed incoming receipts found."
+      emptyMessage="No incoming transactions found for these filters."
     />
   );
 }

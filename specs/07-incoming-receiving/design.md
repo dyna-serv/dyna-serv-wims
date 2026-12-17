@@ -44,7 +44,19 @@ After pallet grouping, the receiving queue identifies the next action as
 button shown at a time. The location workspace keeps the four-step indicator,
 uses a short step title, and labels forward actions with their destination
 step. Allocation fields and confirmation checks remain visible where the
-approved workflow requires them; explanatory copy is kept brief.
+approved workflow requires them; explanatory copy is kept brief. Step 2 omits
+the batch progress banner and duplicate pallet summary card; item, lot, and
+carton counts remain in the location allocation editor. Location choices use
+a searchable combobox with three visible results and a scrollable suggestion
+list; typing filters all eligible locations by their label.
+The batch list uses Completed and Pending states. Selecting another Pending
+pallet submits the current complete allocation form first, persists it, then
+opens the selected pallet's Step 2 editor.
+Step 2 keeps Back and its save-and-continue action together at the top of the
+allocation workspace, so returning from Step 3 leaves a clear path forward.
+For each item/lot, carton counts are conserved across location rows: each row's
+maximum is the total cartons minus the cartons already assigned to other
+locations, and edits are capped to that remaining quantity.
 
 Apple HIG review (2026-12-17): Feedback informed visible, contextual status and
 clear next actions; Accessibility informed concise, predictable controls and
@@ -294,15 +306,14 @@ The modal emits `expected_qty` as a base-unit total in every case, with the cart
 count carried separately to the line form (§5.1's table: `expected_qty` is
 authoritative total base units; no expected-carton field is persisted).
 
-**File validation.** The accepted-format check is by **file extension**, the same
-signal `parseCiplDocument` dispatches on, mirroring the DRA action
-(`app/(authenticated)/inventory/_actions.ts`). The browser's declared MIME type is
-not the deciding signal: it is absent or wrong often enough that checking it both
-rejected legitimate `.csv` uploads and admitted a `.pdf` declared `text/csv` that
-was then routed to the PDF reader. Two sets exist — the parsing path accepts
+**File validation.** Validation checks the extension and detected file bytes;
+the browser's declared MIME type is not trusted. PDF, image, legacy Excel, and
+XLSX signatures are checked before parsing or storage. CSV has no file signature,
+so it must be valid UTF-8 text without binary NUL bytes. The parsing path accepts
 `.xlsx`, `.xls`, `.csv` and `.pdf`; the reference-attachment path (`uploadCiplFile`)
-additionally accepts `.png` and `.jpeg`, matching the bucket's own allowed types
-(`04` §10.1). A quantity cell that cannot be read as a number produces a per-row
+additionally accepts `.png` and `.jpeg`, matching the bucket's allowed types
+(`04` §10.1). The parser then validates the document structure. A quantity cell
+that cannot be read as a number produces a per-row
 warning naming the source row rather than a silently absent quantity, and thousands
 separators are stripped before the read. Summary and footer rows are identified
 from the **first populated cell**, so a line whose description reads "TOTAL MIX CAP"
@@ -709,7 +720,7 @@ The location suggestion interface is invoked after the first accepted scan, befo
 
 **Granularity:** the interface is called once per line, after that line's first accepted scan. It returns eligible Storage candidates with capacity and the active Inspection candidates; the floor placement selector lets staff assign each carton to Storage, Inspection, or Missing.
 
-The Incoming Ledger is a server-side query/view over `inventory_transactions` filtered by `movement_type IN ('receiving', 'putaway')`, joined through approved relationships for WRR, item, lot, party, user, and location display. It is read-only and scope-filtered. Historical corrections are new domain transactions, never ledger edits.
+The Incoming Ledger is a server-side query/view over `inventory_transactions` filtered by `movement_type IN ('receiving', 'putaway')`, joined through approved relationships for WRR, item, lot, party, user, and location display. The query validates date range, inventory model, search length, and bounded pagination before SQL. It is read-only and permission-gated; historical corrections are new domain transactions, never ledger edits.
 
 **Reached via `/receiving`, not a separate route (updated 2026-08-09).** The Incoming Ledger is the "Ledger" tab on `receiving/page.tsx` (`?tab=ledger`), confirmed-only with no status filter shown, alongside the default "Work Queue" tab (all statuses, filterable) that was already `receiving/page.tsx`'s existing content. There is no standalone `/incoming-ledger` route — see §3's route block.
 

@@ -22,6 +22,7 @@ export function LocationCombobox({
   autoFocus = false,
   ariaDescribedBy,
   ariaLabel,
+  compact = false,
 }: {
   id: string;
   name?: string;
@@ -34,6 +35,7 @@ export function LocationCombobox({
   autoFocus?: boolean;
   ariaDescribedBy?: string;
   ariaLabel?: string;
+  compact?: boolean;
 }) {
   const [internalValue, setInternalValue] = useState(value ?? defaultValue);
   const selectedValue = value !== undefined ? value : internalValue;
@@ -179,7 +181,7 @@ export function LocationCombobox({
         className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
       />
       {open && filtered.length > 0 && (
-        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3">
+        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute inset-x-0 top-full z-30 mt-1 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : "max-h-64"}`}>
           {filtered.map((option, index) => {
             const occupied = Number(option.capacity?.occupied) || 0;
             const maximum = Number(option.capacity?.maximum) || 0;
@@ -205,8 +207,8 @@ export function LocationCombobox({
                   className={`min-h-14 w-full cursor-pointer px-3 py-3 text-left ${activeIndex === index ? "bg-primary/10 ring-2 ring-inset ring-primary" : ""} ${option.id === selectedValue ? "font-bold" : ""} ${option.disabled ? "cursor-not-allowed bg-surface-light-grey text-text-grey opacity-60" : "active:bg-surface-light-grey"}`}
                 >
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
-                  {option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
-                  {option.capacity && (
+                  {!compact && option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
+                  {!compact && option.capacity && (
                     <span className="mt-2 block">
                       <span className="mb-1 flex flex-wrap justify-between gap-x-2 font-label text-body-md text-on-surface">
                         <span>Remaining</span>

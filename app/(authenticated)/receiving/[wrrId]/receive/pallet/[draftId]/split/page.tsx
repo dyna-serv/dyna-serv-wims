@@ -38,7 +38,7 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
   return <main className="mx-auto min-h-screen max-w-xl bg-slate-50 px-4 pt-5 pb-28 text-slate-950">
     <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
     <ReceivingStepper current="location" completed={["grouping"]} />
-    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place`} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">← Back to location</Link>
+    <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place`} className="mt-3 inline-flex min-h-10 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">Back to location</Link>
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">Location assignment · split pallets</p>
     <h1 className="mt-1 text-2xl font-bold">Split {draft.palletId}</h1>
     <p className="mt-2 text-sm text-slate-700">Use this when contents need different destinations or more than one physical Pallet ID. Each child label will receive its own Location assignment in Step 2, then its QR verification and confirmation.</p>

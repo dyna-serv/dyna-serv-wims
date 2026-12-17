@@ -3426,3 +3426,29 @@ original pallet row with a null pallet position. The receiving transaction now
 locks and conserves allocations, posts balances/transactions/carton units per
 destination, and retains one pallet ID/QR. Independent real-Postgres/RLS and
 scanner verification remain required before deployment.
+
+## 2026-12-17 — Incoming Ledger and CIPL validation implementation
+
+The Receiving Ledger tab now reads committed `receiving` and `putaway`
+`inventory_transactions`, resolves WRR/lot/item/organization/user/location
+context, and supports validated date/model/search filters with bounded server
+pagination. WRR references open the permission-gated detail page; the ledger
+has no mutation path. CIPL attachment and parsing now check file signatures
+(CSV is checked as UTF-8 text) against the extension and store a MIME type
+derived from the validated format instead of trusting browser metadata. The
+existing WRR creation flow already links the uploaded CIPL object and records
+the import audit event; item suggestions already require exact/high-confidence
+identity before auto-populating. Browser/UAT, query-scope, real-Postgres, and
+receiving scanner verification remain open in Spec 07.
+
+## 2026-12-17 — Pallet preview carton illustration
+
+Updated the pallet-building preview to use stacked perspective cartons on a
+wooden pallet, with tape and small shipping marks. Single-item previews use
+cardboard tones; mixed-item previews keep the existing distinct item colors.
+The SVG retains its text alternative and item legend. UI guidance reviewed:
+Apple HIG Accessibility (perceivable content, contrast, labels) and Layout
+(visual hierarchy, grouping, and resizing), plus the `ui-ux-pro-max` UX
+guidance on accessible image alternatives and not relying on color alone.
+References: https://developer.apple.com/design/human-interface-guidelines/accessibility/
+and https://developer.apple.com/design/human-interface-guidelines/layout/.
