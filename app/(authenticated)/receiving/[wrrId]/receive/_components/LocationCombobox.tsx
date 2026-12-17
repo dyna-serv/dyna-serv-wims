@@ -42,6 +42,7 @@ export function LocationCombobox({
   const selected = options.find((option) => option.id === selectedValue);
   const [query, setQuery] = useState(selected?.label ?? "");
   const [open, setOpen] = useState(false);
+  const [showAllOnFocus, setShowAllOnFocus] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [scanMessage, setScanMessage] = useState("");
@@ -60,11 +61,9 @@ export function LocationCombobox({
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) {
-      return sortedOptions.slice(0, 12);
-    }
+    if (showAllOnFocus || !normalized) return sortedOptions;
     return sortedOptions.filter((option) => [option.id, option.label, option.detail].filter(Boolean).join(" ").toLowerCase().includes(normalized));
-  }, [sortedOptions, query, selected]);
+  }, [sortedOptions, query, showAllOnFocus]);
 
   const selectedLabelPattern = selected
     ? `^(?:${Array.from(selected.label, (character) =>
@@ -78,6 +77,7 @@ export function LocationCombobox({
     onChange?.(option.id);
     setQuery(option.label);
     setOpen(false);
+    setShowAllOnFocus(false);
     setActiveIndex(-1);
     setScanMessage("");
   }
@@ -118,12 +118,14 @@ export function LocationCombobox({
         onFocus={() => {
           setIsFocused(true);
           setOpen(true);
+          setShowAllOnFocus(true);
           setActiveIndex(-1);
           setScanMessage("");
         }}
         onChange={(event) => {
           const nextQuery = event.target.value;
           setQuery(nextQuery);
+          setShowAllOnFocus(false);
           setActiveIndex(-1);
           setScanMessage("");
           const stillMatchesSelection =
@@ -147,6 +149,7 @@ export function LocationCombobox({
             event.preventDefault();
             event.stopPropagation();
             setOpen(false);
+            setShowAllOnFocus(false);
             setActiveIndex(-1);
             setScanMessage("");
             return;
@@ -173,6 +176,7 @@ export function LocationCombobox({
         onBlur={() => {
           setIsFocused(false);
           setOpen(false);
+          setShowAllOnFocus(false);
           setActiveIndex(-1);
           setScanMessage("");
           setQuery(selected?.label ?? "");
@@ -190,7 +194,7 @@ export function LocationCombobox({
         </div>;
       })()}
       {open && filtered.length > 0 && (
-        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute inset-x-0 top-full z-30 mt-1 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : "max-h-64"}`}>
+        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute left-0 top-full z-30 mt-1 w-[min(32rem,calc(100vw-2rem))] min-w-full max-w-[calc(100vw-2rem)] overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : "max-h-64"}`}>
           {filtered.map((option, index) => {
             const occupied = Number(option.capacity?.occupied) || 0;
             const maximum = Number(option.capacity?.maximum) || 0;
