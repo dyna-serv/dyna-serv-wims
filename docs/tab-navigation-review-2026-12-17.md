@@ -14,4 +14,3 @@ Scope: shared active-state styling for page and filter tabs.
 `app/globals.css` now gives ARIA tab controls and section navigation links a flat, dark-theme-aware underline with a subtle shadow. Existing `aria-selected` and `aria-current` states remain the selection signals; keyboard focus styling and navigation behavior are preserved.
 
 Apple's native tab bar controls are platform-specific and were not copied into this web interface.
-
