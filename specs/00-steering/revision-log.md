@@ -1,4 +1,20 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-17 — Development/staging Step 2 location load repaired
+
+The configured development/staging database lacked both receiving allocation
+tables, which caused the Step 2 location route to fail before rendering.
+With Product Owner authorization, migrations `0132` and `0133` were applied.
+Read-only checks confirmed both tables, six allocation policies, the updated
+receiving draft/commit guards, three staged pallets on WRR-20261216-995709,
+and 806 eligible active Storage locations. `npm run typecheck` passed. The
+existing Supabase migration ledger was not modified because its non-numeric
+row is already flagged as unreliable in this log. Production was not changed;
+browser/scanner and real-Postgres/RLS workflow verification remain open.
+The Step 2 UI now saves each staged pallet's locations in sequence and opens
+the pallet-label step only after every pallet's carton totals are allocated.
+Direct Step 3 access returns to the next pallet needing locations. Typecheck
+passed; browser/scanner verification remains open.
+
 ## 2026-12-16 — Receiving visual workspace amendment
 
 The Product Owner and second approver approved the attached Receiving workflow

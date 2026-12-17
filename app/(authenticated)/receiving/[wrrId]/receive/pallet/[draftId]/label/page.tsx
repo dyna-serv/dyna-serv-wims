@@ -16,6 +16,7 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import "./PalletLabelPrint.css";
+import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 
 export default async function ReceivingPalletLabelPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ released?: string; releaseError?: string; location?: string; requestId?: string; batchTotal?: string }> }) {
   const { wrrId, draftId } = await params;
@@ -28,6 +29,10 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.wrrId, wrrId), inArray(receivingPalletDrafts.status, ["staged", "committed"])));
   const draft = draftRows.find((row) => row.id === draftId);
   if (!draft) notFound();
+  if (draft.status === "staged") {
+    const nextDraftId = (await getPalletDraftsNeedingLocations(wrrId))[0];
+    if (nextDraftId) redirect(`/receiving/${wrrId}/receive/pallet/${nextDraftId}/place?edit=1&batchTotal=${encodeURIComponent(query.batchTotal ?? "")}`);
+  }
   // Staged pallets must receive a destination before their Step 3 label is
   // opened. This keeps the visible sequence aligned with the actual workflow.
   const savedAllocations = await db.select({ locationLabel: locations.label }).from(receivingPalletDraftAllocations).innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId)).where(eq(receivingPalletDraftAllocations.draftId, draftId));
