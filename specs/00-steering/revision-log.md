@@ -15,6 +15,26 @@ the pallet-label step only after every pallet's carton totals are allocated.
 Direct Step 3 access returns to the next pallet needing locations. Typecheck
 passed; browser/scanner verification remains open.
 
+## 2026-12-17 — Role-aware assistant work modes
+
+The Product Owner requested five task-focused assistant personalities:
+Inventory & Receiving Helper, Imports & UBoT Migration Reviewer, Reports &
+Analytics Analyst, Admin & WIMS Guide, and Troubleshooting Guide. They are
+selectable presentation modes, not autonomous agents. They do not change current role-derived persona,
+capabilities, sources, tools, party/flow scope, or the read-only boundary.
+Page family supplies a sensible default. The assistant launcher is draggable
+with pointer/touch and keyboard support, viewport clamping, and locally saved
+placement. See `specs/15-ai-chatbot/design.md` and
+`specs/15-ai-chatbot/tasks.md`.
+
+Runtime check: Vercel logged one successful chat request on the `v1` Preview
+deployment (`/api/ai/chat`, 2026-12-17 14:25 Manila) using a free model. The
+Production log query returned no chat requests in its retained last-30-minute
+window. This confirms Preview can answer; it does not confirm Production is
+using the same deployment or OpenRouter key. A 429 from an older request
+remains attributable to OpenRouter, but its exact free-quota versus provider
+capacity cause was not recorded in that deployment log.
+
 ## 2026-12-16 — Receiving visual workspace amendment
 
 The Product Owner and second approver approved the attached Receiving workflow

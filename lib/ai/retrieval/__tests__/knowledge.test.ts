@@ -30,6 +30,16 @@ describe("assistant knowledge retrieval", () => {
     expect(results[0]?.id).toBe("dashboard-kpi-definitions");
   });
 
+  it("retrieves safe assistant troubleshooting guidance", () => {
+    const results = rankKnowledgeDocuments(
+      "Why is the assistant unavailable with a provider error?",
+      ASSISTANT_KNOWLEDGE,
+      "general",
+    );
+    expect(results[0]?.id).toBe("assistant-service-troubleshooting");
+    expect(results[0]?.text).toContain("Never share an API key");
+  });
+
   it("does not expose internal financial or migration guidance to party contexts", () => {
     const party = context(["party_user"], [
       { resource: "reporting", action: "party_read", scopeKind: "assigned_party" },

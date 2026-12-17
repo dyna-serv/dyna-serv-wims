@@ -1,6 +1,6 @@
 import type { AuthorizationContext } from "@/lib/rbac/session";
 
-export const ASSISTANT_KNOWLEDGE_VERSION = "wims-knowledge-2026-12-16" as const;
+export const ASSISTANT_KNOWLEDGE_VERSION = "wims-knowledge-2026-12-17" as const;
 
 export type AssistantPageKey =
   | "dashboard"
@@ -45,6 +45,17 @@ export const ASSISTANT_KNOWLEDGE: readonly KnowledgeDocument[] = [
     sourceLabel: "AI Chatbot design — read-only boundary",
     sourcePath: "specs/15-ai-chatbot/design.md",
     audience: "all",
+    requiredCapabilities: [],
+    pageKeys: ALL_PAGES,
+    version: ASSISTANT_KNOWLEDGE_VERSION,
+  },
+  {
+    id: "assistant-service-troubleshooting",
+    title: "Troubleshooting assistant errors",
+    text: "For assistant problems, first confirm the page is online and retry only after any stated wait. A WIMS assistant request limit is enforced by the application. An OpenRouter free-quota message means the provider account limit was reached. A free-provider-capacity message means the selected shared free model provider is temporarily busy. A generic provider error does not confirm which upstream cause occurred. Share the visible error and its correlation ID with a WIMS administrator so they can check sanitized Vercel runtime logs. Never share an API key, password, or access token. The assistant cannot query hidden runtime logs unless an authorized source provides them.",
+    sourceLabel: "AI service troubleshooting guidance",
+    sourcePath: "specs/15-ai-chatbot/design.md#selectable-work-modes-amendment-2026-12-17",
+    audience: "internal",
     requiredCapabilities: [],
     pageKeys: ALL_PAGES,
     version: ASSISTANT_KNOWLEDGE_VERSION,

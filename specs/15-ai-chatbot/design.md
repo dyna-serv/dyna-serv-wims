@@ -191,3 +191,34 @@ The chatbot is disabled when `OfflineStatus.connectivity !== 'online'` as define
 ## First-use disclosure amendment — 2026-12-16
 
 Before retrieval or provider-bound payload construction, resolve the current `ai_disclosure` through `policy_document_current_versions` and confirm a matching `user_policy_acceptances` event for the authenticated user and version. If there is no current published version, its content hash does not verify, policy configuration is unapproved, or the acknowledgment write fails, do not retrieve data for a model answer and do not call the provider. Present the contextual disclosure and **Continue without the assistant** route; that action leaves WIMS navigation and non-AI work unchanged. The approved version text is sourced from `policy_document_versions.content_markdown`; do not hard-code legal or provider claims in the UI. Preserve Tier 2 online-only behavior and never interrupt an active scanner loop.
+
+## Selectable work modes amendment — 2026-12-17
+
+The assistant offers five user-selectable work modes: Inventory & Receiving
+Helper, Imports & UBoT Migration Reviewer, Reports & Analytics Analyst,
+Admin & WIMS Guide, and Troubleshooting Guide. The page family selects a useful
+default; the user may change it. The server also resolves the current role
+persona on every request.
+The chosen mode changes only subject focus and response style. It cannot add,
+remove, or select a tool, capability, party/flow scope, data source, or action.
+All modes use the same current-user projections, RLS, citations, provider
+controls, and read-only boundary. The Imports & UBoT mode may explain
+suggestions and validation but cannot accept or commit them. The Admin & WIMS
+Guide cannot grant administrative access. Work modes do not run tasks in the
+background, plan multi-step actions, or operate autonomously.
+
+Troubleshooting Guide separates facts from possible causes and gives ordered,
+safe checks based on the user's description and authorized evidence. It may ask
+for a non-secret error message or correlation ID. It cannot query provider or
+application logs unless an authorized source explicitly supplies them, and it
+must never ask for passwords, API keys, or access tokens.
+
+The mode selector is a labeled native select in the assistant panel. Its
+description states that WIMS role permissions remain in force. The draggable
+launcher supports pointer/touch movement and keyboard arrow movement, remains
+inside the viewport, preserves clearance for shell navigation and active floor
+work, and remembers its position locally. Reviewed Apple HIG Accessibility,
+Layout, and Controls guidance on 2026-12-17: use familiar labeled controls,
+clear focus order and announcements, adequate touch targets, and more than one
+interaction method. These principles are translated to accessible web patterns;
+Apple platform conformance is not claimed.
