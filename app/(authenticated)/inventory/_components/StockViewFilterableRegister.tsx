@@ -7,6 +7,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export type AggregatedLot = {
   lotId: string;
@@ -85,15 +86,16 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         const item = info.row.original;
         return (
           <div className="flex items-center gap-1.5">
+            <Tooltip content={expandedItemId === item.itemId ? "Hide lot details" : "Show lot details"}>
             <button
               type="button"
               onClick={() => setExpandedItemId(expandedItemId === item.itemId ? null : item.itemId)}
               className="inline-flex min-w-0 items-center gap-1 text-left font-mono font-bold text-brand-navy hover:underline"
-              title="Show lot details"
             >
               {expandedItemId === item.itemId ? <ChevronDown size={14} className="shrink-0" /> : <ChevronDown size={14} className="-rotate-90 shrink-0" />}
               <span className="truncate">{String(info.getValue())}</span>
             </button>
+            </Tooltip>
             {item.isPerishable && (
               <span className="rounded bg-rose-50 px-1.5 py-0.5 text-xs font-bold text-rose-700 border border-rose-200 uppercase tracking-wider">
                 FEFO
@@ -561,6 +563,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                 <span className="min-w-0 text-xs text-slate-600 font-mono truncate max-w-[180px]">
                   Locs: <strong className="text-slate-800">{item.locationLabels || "—"}</strong>
                 </span>
+                <Tooltip content={`${isLotsExpanded ? "Hide" : "Show"} lots and locations`}>
                 <button
                   type="button"
                   onClick={() => setExpandedItemId(isLotsExpanded ? null : item.itemId)}
@@ -582,6 +585,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                     className={`transition-transform duration-200 ${isLotsExpanded ? "rotate-180 text-surface-white" : "text-slate-400"}`}
                   />
                 </button>
+                </Tooltip>
               </div>
 
               {/* Mobile Expanded Lots View */}

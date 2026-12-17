@@ -303,6 +303,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             </div>
           </div>
 
+          <Tooltip content="Close item details">
           <button
             type="button"
             onClick={onClose}
@@ -311,6 +312,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
           >
             <X size={20} />
           </button>
+          </Tooltip>
         </div>
 
         {/* ── Tab Navigation ── */}
@@ -339,7 +341,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
           >
             <Layers size={14} /> Live Stock & Lots ({groupedItem.lots.length})
           </button>
-          <Tooltip content={getContextDefinition("inventory", "audit-log")?.definition ?? "Read-only inventory movement history for this item."}>
+          <div className="flex shrink-0 snap-start items-center gap-0.5">
             <button
               type="button"
               onClick={() => setActiveTab("movements")}
@@ -352,7 +354,12 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             >
               <History size={14} /> Movement History & Audit ({movements.length})
             </button>
-          </Tooltip>
+            <BusinessTermHelp
+              compact
+              term="Movement History & Audit"
+              content={getContextDefinition("inventory", "audit-log")?.definition ?? "Read-only inventory movement history for this item."}
+            />
+          </div>
         </div>
 
         {/* ── Modal Body Content ── */}
@@ -676,14 +683,15 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                         <div className="min-w-48">
                           <FilterDateInput label="Movement date" value={movementDateFilter} onChange={(e) => setMovementDateFilter(e.target.value)} />
                           {movementDateFilter && (
+                            <Tooltip content="Clear date filter">
                             <button
                               type="button"
                               onClick={() => setMovementDateFilter("")}
                               className="ml-1 text-[11px] font-bold text-slate-400 hover:text-slate-700"
-                              title="Clear date filter"
                             >
                               ✕
                             </button>
+                            </Tooltip>
                           )}
                         </div>
 

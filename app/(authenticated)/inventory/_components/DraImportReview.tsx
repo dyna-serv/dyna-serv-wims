@@ -1,6 +1,7 @@
 "use client";
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -271,7 +272,7 @@ export function DraImportReview(props: Props) {
         <div className="flex items-start justify-between gap-3 border-b border-outline-variant/30 p-4">
           <div className="min-w-0"><h2 id="dra-review-title" className="font-heading text-lg font-bold">Review DRA import</h2>
             <p id="dra-review-description" className="mt-1 wrap-break-word font-body text-sm">{file.name} — review columns, Organization, items, and quantities before adding lines to the draft.</p></div>
-          <button type="button" onClick={onCancel} aria-label="Close DRA review" className={`${buttonClass} shrink-0 px-3`}><X size={20} /></button>
+          <Tooltip content="Close review"><button type="button" onClick={onCancel} aria-label="Close DRA review" className={`${buttonClass} shrink-0 px-3`}><X size={20} /></button></Tooltip>
         </div>
         <div className="space-y-5 overflow-y-auto p-4 font-body text-sm" aria-busy={busy}>
           {busy && <p role="status">Reading DRA document…</p>}

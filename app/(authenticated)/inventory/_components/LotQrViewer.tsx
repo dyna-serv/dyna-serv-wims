@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "react-qr-code";
 import { scheduleThermalPrint } from "@/lib/barcode/thermal-print";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export function LotQrViewer({
   lotId,
@@ -138,6 +139,7 @@ export function LotQrViewer({
                   {lotNumber} · {itemCode}
                 </p>
               </div>
+              <Tooltip content="Close QR code">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -146,6 +148,7 @@ export function LotQrViewer({
               >
                 ×
               </button>
+              </Tooltip>
             </div>
 
             {/* 2x2 Label Top Header — Print Only */}

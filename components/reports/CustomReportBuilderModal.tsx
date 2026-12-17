@@ -33,6 +33,7 @@ import {
 import type { CustomReportPreviewRow, ReportCategory, ReportFormat } from "./types";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import type { ColumnDef } from "@tanstack/react-table";
+import { Tooltip as SharedTooltip } from "@/components/ui/Tooltip";
 import { DataTable } from "@/components/tables/DataTable";
 
 interface CustomReportBuilderModalProps {
@@ -281,6 +282,7 @@ export function CustomReportBuilderModal({
           </div>
 
           <div className="flex items-center gap-2">
+            <SharedTooltip content="Close custom report studio">
             <button
               type="button"
               onClick={onClose}
@@ -289,6 +291,7 @@ export function CustomReportBuilderModal({
             >
               <X size={18} />
             </button>
+            </SharedTooltip>
           </div>
         </div>
 
@@ -512,6 +515,7 @@ export function CustomReportBuilderModal({
             <div className="builder-toolbar mb-4 flex w-full max-w-[850px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white/95 px-4 py-2.5 shadow-xs backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <span className="font-label text-xs font-bold text-brand-navy">Preview Zoom:</span>
+                <SharedTooltip content="Zoom Out">
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.max(70, z - 10))}
@@ -520,9 +524,11 @@ export function CustomReportBuilderModal({
                 >
                   <ZoomOut size={14} />
                 </button>
+                </SharedTooltip>
                 <span className="w-10 text-center font-mono text-xs font-bold text-slate-800">
                   {zoomLevel}%
                 </span>
+                <SharedTooltip content="Zoom In">
                 <button
                   type="button"
                   onClick={() => setZoomLevel((z) => Math.min(130, z + 10))}
@@ -531,6 +537,8 @@ export function CustomReportBuilderModal({
                 >
                   <ZoomIn size={14} />
                 </button>
+                </SharedTooltip>
+                <SharedTooltip content="Reset Zoom">
                 <button
                   type="button"
                   onClick={() => setZoomLevel(100)}
@@ -539,6 +547,7 @@ export function CustomReportBuilderModal({
                 >
                   <RotateCcw size={14} />
                 </button>
+                </SharedTooltip>
               </div>
 
               {/* Action Buttons */}

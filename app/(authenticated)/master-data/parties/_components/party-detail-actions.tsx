@@ -23,6 +23,7 @@ import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { Modal } from "@/components/ui/Modal";
 import { MASTER_DATA_DESTRUCTIVE_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 const PARTY_ROLES = [
   { value: "supplier", label: "Supplier" },
@@ -382,7 +383,9 @@ function ContactPartyModal({
           </div>
 
           <div className="flex items-center text-text-grey">
-            <button type="button" onClick={onClose} aria-label="Close composer" className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface-light-grey hover:text-on-surface transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"><X size={17} /></button>
+            <Tooltip content="Close composer">
+              <button type="button" onClick={onClose} aria-label="Close composer" className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface-light-grey hover:text-on-surface transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"><X size={17} /></button>
+            </Tooltip>
           </div>
         </div>
 
@@ -558,15 +561,15 @@ function ContactPartyModal({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2 text-text-grey">
-                    <button type="button" aria-label="Bold" onClick={() => applyMessageMarkup("**")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Bold size={17} /></button>
-                    <button type="button" aria-label="Italic" onClick={() => applyMessageMarkup("*")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Italic size={17} /></button>
-                    <button type="button" aria-label="Underline" onClick={() => applyMessageMarkup("__")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Underline size={17} /></button>
-                    <button type="button" aria-label="Strikethrough" onClick={() => applyMessageMarkup("~~")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Strikethrough size={17} /></button>
-                    <button type="button" aria-label="Bulleted list" onClick={() => prependMessageLines("• ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><List size={17} /></button>
-                    <button type="button" aria-label="Numbered list" onClick={() => prependMessageLines("1. ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><ListOrdered size={17} /></button>
-                    <button type="button" aria-label="Insert link" onClick={insertLink} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Link2 size={17} /></button>
-                    <button type="button" aria-label="Insert emoji" onClick={() => insertMessageText("🙂")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Smile size={17} /></button>
-                    <button type="button" aria-label="Add attachment" onClick={() => fileInputRef.current?.click()} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Paperclip size={17} /></button>
+                    <Tooltip content="Bold"><button type="button" aria-label="Bold" onClick={() => applyMessageMarkup("**")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Bold size={17} /></button></Tooltip>
+                    <Tooltip content="Italic"><button type="button" aria-label="Italic" onClick={() => applyMessageMarkup("*")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Italic size={17} /></button></Tooltip>
+                    <Tooltip content="Underline"><button type="button" aria-label="Underline" onClick={() => applyMessageMarkup("__")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Underline size={17} /></button></Tooltip>
+                    <Tooltip content="Strikethrough"><button type="button" aria-label="Strikethrough" onClick={() => applyMessageMarkup("~~")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Strikethrough size={17} /></button></Tooltip>
+                    <Tooltip content="Bulleted list"><button type="button" aria-label="Bulleted list" onClick={() => prependMessageLines("• ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><List size={17} /></button></Tooltip>
+                    <Tooltip content="Numbered list"><button type="button" aria-label="Numbered list" onClick={() => prependMessageLines("1. ")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><ListOrdered size={17} /></button></Tooltip>
+                    <Tooltip content="Insert link"><button type="button" aria-label="Insert link" onClick={insertLink} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Link2 size={17} /></button></Tooltip>
+                    <Tooltip content="Insert emoji"><button type="button" aria-label="Insert emoji" onClick={() => insertMessageText("🙂")} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Smile size={17} /></button></Tooltip>
+                    <Tooltip content="Add attachment"><button type="button" aria-label="Add attachment" onClick={() => fileInputRef.current?.click()} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-light-grey hover:text-on-surface"><Paperclip size={17} /></button></Tooltip>
                   </div>
 
                   {/* File Upload / Attachments Area */}

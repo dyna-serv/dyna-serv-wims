@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/icons";
 import type { TeamMember, UserAuditItem } from "@/app/(authenticated)/settings/team/actions";
 import { Button } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { getUserAuditTrail, revokeUserSession } from "@/app/(authenticated)/settings/team/actions";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
@@ -105,6 +106,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
                 <p className="font-body text-body-sm text-text-secondary">{user.email || "No email registered"}</p>
               </div>
             </div>
+            <Tooltip content="Close user audit">
             <Button
               type="button"
               variant="ghost"
@@ -114,6 +116,7 @@ export function UserAuditDrawer({ user, onClose }: UserAuditDrawerProps) {
             >
               <X className="h-5 w-5" />
             </Button>
+            </Tooltip>
           </div>
 
           {/* Drawer Body */}

@@ -2,6 +2,7 @@
 
 import { X, GitCommit, FileCode, Check } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import type { SystemAuditEvent } from "@/app/(authenticated)/settings/security/actions";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
@@ -36,6 +37,7 @@ export function AuditDiffModal({ event, onClose }: AuditDiffModalProps) {
               </p>
             </div>
           </div>
+          <Tooltip content="Close audit details">
           <Button
             type="button"
             variant="ghost"
@@ -45,6 +47,7 @@ export function AuditDiffModal({ event, onClose }: AuditDiffModalProps) {
           >
             <X className="h-5 w-5" />
           </Button>
+          </Tooltip>
         </div>
 
         {/* Body */}
