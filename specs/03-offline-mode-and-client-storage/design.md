@@ -1,6 +1,13 @@
 # Offline Mode & Client Storage — Design
 
 Status: Approved
+
+## Approved amendment — pallet-only scan policy (2026-12-17)
+
+Pallet ID scans and all receiving placement, picking, and dispatch operations are online-only. The former receiving and pick scan observation actions are rejected at queue admission and replay. Keep already stored receipts readable as audit evidence; they cannot mutate current stock. All business writes re-resolve authorization and current server state online.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-08-05
 
 ## 1. Design intent

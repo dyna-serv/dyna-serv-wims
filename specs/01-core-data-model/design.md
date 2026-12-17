@@ -1,6 +1,15 @@
 # Core Data Model — Design
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Approved amendment — pallet-only physical identity (2026-12-17)
+
+New operations identify physical handling units by Pallet ID only. A pallet content row continues to identify item, item-scoped lot, quantity, and receiving provenance; it does not mint a per-carton identifier. Preserve existing carton rows and immutable history for audit/legacy compatibility, but new writes and operator-facing reads must not generate or require carton QR identities. Do not remove deployed historical columns or data as part of UI cleanup.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Depends on: specs/00-steering/ (tech.md, structure.md), specs/01-core-data-model/requirements.md
 

@@ -1,6 +1,13 @@
 # Offline Mode & Client Storage — Implementation Plan
 
 Status: Approved
+
+## Superseding amendment — pallet-only scan policy (2026-12-17)
+
+- [x] Product Owner approved removal of new physical carton QR generation and scan/replay — User, 2026-12-17.
+- [x] Second approval — System standing approval convention, 2026-12-17.
+- [x] Reject retired receiving and pick scan observations at offline queue admission; preserve previously recorded receipts for audit.
+- [x] Keep receiving Pallet ID placement, picking, and dispatch online-only; offline capture cannot commit inventory.
 Updated: 2026-08-05
 
 ## Implementation gate

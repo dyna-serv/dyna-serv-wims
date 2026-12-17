@@ -5,79 +5,111 @@ import { LocationCombobox, type LocationOption } from "../../../_components/Loca
 
 type Content = { id: string; itemName: string; lotNumber: string; cartonCount: number; quantity: number; uom: string | null; unitCbm: number };
 type Allocation = { draftContentId: string; locationLabel: string; cartonCount: number };
+type Destination = { locationLabel: string; cartonCount: number };
 
-export function StorageAllocationEditor({ contents, options, initialAllocations = [], nextStepLabel = "Proceed to Step 3", batchPallets = [], currentDraftId }: { contents: Content[]; options: LocationOption[]; initialAllocations?: Allocation[]; nextStepLabel?: string; batchPallets?: Array<{ id: string; palletId: string; completed: boolean }>; currentDraftId: string }) {
-  const first = useMemo(() => contents.flatMap((content) => {
-    const saved = initialAllocations.filter((allocation) => allocation.draftContentId === content.id);
-    return saved.length ? saved : [{ draftContentId: content.id, locationLabel: "", cartonCount: content.cartonCount }];
-  }), [contents, initialAllocations]);
-  const [rows, setRows] = useState<Allocation[]>(first);
-  const totals = new Map<string, number>();
-  rows.forEach((row) => totals.set(row.draftContentId, (totals.get(row.draftContentId) ?? 0) + (Number(row.cartonCount) || 0)));
-  const complete = contents.every((content) => totals.get(content.id) === content.cartonCount && rows.filter((row) => row.draftContentId === content.id).every((row) => row.locationLabel && row.cartonCount > 0));
-  function update(index: number, patch: Partial<Allocation>) { setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row)); }
-  function updateCartonCount(index: number, nextCount: number) {
-    setRows((current) => {
-      const row = current[index];
-      if (!row) return current;
-      const content = contents.find((item) => item.id === row.draftContentId);
-      if (!content) return current;
-      const assignedElsewhere = current.reduce((sum, allocation, allocationIndex) =>
-        allocationIndex !== index && allocation.draftContentId === row.draftContentId
-          ? sum + (Number(allocation.cartonCount) || 0)
-          : sum, 0);
-      const available = Math.max(0, content.cartonCount - assignedElsewhere);
-      const cartonCount = Math.min(available, Math.max(0, Number.isFinite(nextCount) ? Math.floor(nextCount) : 0));
-      return current.map((allocation, allocationIndex) => allocationIndex === index ? { ...allocation, cartonCount } : allocation);
+export function StorageAllocationEditor({ contents, options, initialAllocations = [], nextStepLabel = "Proceed to Step 3", batchPallets = [], currentDraftId }: {
+  contents: Content[];
+  options: LocationOption[];
+  initialAllocations?: Allocation[];
+  nextStepLabel?: string;
+  batchPallets?: Array<{ id: string; palletId: string; completed: boolean }>;
+  currentDraftId: string;
+}) {
+  const initial = useMemo(() => Object.fromEntries(contents.map((content) => {
+    const saved = initialAllocations.filter((row) => row.draftContentId === content.id)
+      .map((row) => ({ locationLabel: row.locationLabel, cartonCount: row.cartonCount }));
+    return [content.id, saved.length ? saved : [{ locationLabel: "", cartonCount: content.cartonCount }]];
+  })), [contents, initialAllocations]);
+  const [destinationsByContent, setDestinationsByContent] = useState<Record<string, Destination[]>>(initial);
+  const allocations: Allocation[] = contents.flatMap((content) => (destinationsByContent[content.id] ?? [])
+    .filter((destination) => destination.locationLabel && destination.cartonCount > 0)
+    .map((destination) => ({ draftContentId: content.id, ...destination })));
+  const cartonTotals = new Map<string, number>();
+  const cbmTotals = new Map<string, number>();
+  for (const content of contents) {
+    for (const destination of destinationsByContent[content.id] ?? []) {
+      if (!destination.locationLabel || destination.cartonCount <= 0) continue;
+      cartonTotals.set(content.id, (cartonTotals.get(content.id) ?? 0) + destination.cartonCount);
+      cbmTotals.set(destination.locationLabel, (cbmTotals.get(destination.locationLabel) ?? 0) + destination.cartonCount * (Number(content.unitCbm) || 0));
+    }
+  }
+  const allContentsAssigned = contents.length > 0 && contents.every((content) => cartonTotals.get(content.id) === content.cartonCount);
+  const chosenOptionsValid = allocations.length > 0 && allocations.every((allocation) =>
+    options.some((option) => option.label === allocation.locationLabel && !option.disabled));
+  const capacityValid = [...cbmTotals].every(([label, requested]) => {
+    const option = options.find((candidate) => candidate.label === label);
+    return Boolean(option && (option.disabled || requested <= Number(option.capacity?.remaining ?? Number.POSITIVE_INFINITY) + 1e-6));
+  });
+  const complete = allContentsAssigned && chosenOptionsValid && capacityValid;
+  const totalCartons = contents.reduce((sum, content) => sum + content.cartonCount, 0);
+  const totalCbm = contents.reduce((sum, content) => sum + content.cartonCount * (Number(content.unitCbm) || 0), 0);
+
+  function updateDestination(contentId: string, index: number, field: keyof Destination, value: string | number) {
+    setDestinationsByContent((current) => ({
+      ...current,
+      [contentId]: (current[contentId] ?? []).map((row, rowIndex) => rowIndex === index
+        ? { ...row, [field]: value }
+        : row),
+    }));
+  }
+
+  function addDestination(content: Content) {
+    setDestinationsByContent((current) => {
+      const rows = current[content.id] ?? [{ locationLabel: "", cartonCount: content.cartonCount }];
+      if (rows.length >= content.cartonCount) return current;
+      if (rows.length === 1 && rows[0].cartonCount === content.cartonCount) {
+        const firstCount = Math.floor(content.cartonCount / 2);
+        return { ...current, [content.id]: [{ ...rows[0], cartonCount: firstCount }, { locationLabel: "", cartonCount: content.cartonCount - firstCount }] };
+      }
+      return { ...current, [content.id]: [...rows, { locationLabel: "", cartonCount: 1 }] };
     });
   }
-  function optionsForRow(index: number): LocationOption[] {
-    const row = rows[index];
-    if (!row) return options;
-    const content = contents.find((item) => item.id === row.draftContentId);
-    const unitCbm = Number(content?.unitCbm) || 0;
-    return options.map((option) => {
-      if (!option.capacity) return option;
-      const maximum = Number(option.capacity.maximum) || 0;
-      const baseOccupied = Number(option.capacity.occupied) || 0;
-      const assignedElsewhere = rows.reduce((sum, allocation, allocationIndex) => {
-        if (allocationIndex === index || allocation.locationLabel !== option.label) return sum;
-        const allocatedContent = contents.find((item) => item.id === allocation.draftContentId);
-        return sum + (Number(allocation.cartonCount) || 0) * (Number(allocatedContent?.unitCbm) || 0);
-      }, 0);
-      const currentCbm = row.locationLabel === option.label ? (Number(row.cartonCount) || 0) * unitCbm : 0;
-      const occupied = baseOccupied + assignedElsewhere + currentCbm;
-      const remainingBeforeThisRow = Math.max(0, maximum - baseOccupied - assignedElsewhere);
-      const fits = remainingBeforeThisRow + 0.000001 >= (Number(row.cartonCount) || 0) * unitCbm;
-      const remaining = Math.max(0, maximum - occupied);
-      return {
-        ...option,
-        detail: `Storage · ${remaining.toFixed(2)} CBM available`,
-        capacity: { occupied, maximum, remaining },
-        disabled: option.disabled || (!fits && row.locationLabel !== option.label),
-      };
-    });
+
+  function removeDestination(contentId: string, index: number) {
+    setDestinationsByContent((current) => ({
+      ...current,
+      [contentId]: (current[contentId] ?? []).filter((_, rowIndex) => rowIndex !== index),
+    }));
   }
-  function add(contentId: string) { setRows((current) => [...current, { draftContentId: contentId, locationLabel: "", cartonCount: 0 }]); }
-  function remove(index: number) { setRows((current) => current.length > 1 ? current.filter((_, rowIndex) => rowIndex !== index) : current); }
+
   return <>
-  <section aria-label="Storage allocations" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3">
-    <div><h2 className="text-base font-bold">2. Distribute cartons across storage locations</h2><p className="mt-1 text-sm text-slate-700">Keep one pallet QR. Assign every carton to a storage location; totals must match before continuing.</p></div>
-    <input type="hidden" name="flowAction" value="save_location" />
-    {batchPallets.length > 1 && <section aria-label="Pallet location status" className="space-y-2 rounded-lg border border-slate-200 p-3"><h3 className="font-semibold">Pallets in this batch</h3><ul className="space-y-2">{batchPallets.map((pallet) => <li key={pallet.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"><span className="min-w-0 break-all font-mono text-sm font-bold">{pallet.palletId}{pallet.id === currentDraftId ? " · Current" : ""}</span><span className="flex shrink-0 items-center gap-3">{pallet.completed ? <><span className="font-semibold text-emerald-700">Completed</span>{pallet.id !== currentDraftId && <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and edit completed pallet ${pallet.palletId}`}>Edit</button>}</> : pallet.id === currentDraftId ? <span className="font-semibold text-amber-800">Pending</span> : <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and open pending pallet ${pallet.palletId}`}>Pending</button>}</span></li>)}</ul></section>}
-    {contents.map((content) => <div key={content.id} className="rounded-lg border border-slate-200 p-3">
-      <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{content.itemName}</p><p className="text-sm text-slate-600">Lot {content.lotNumber} · {content.cartonCount} cartons · {content.quantity} {content.uom ?? "units"}</p></div><span className={`font-mono text-sm font-bold ${totals.get(content.id) === content.cartonCount ? "text-emerald-700" : "text-amber-700"}`}>{totals.get(content.id) ?? 0}/{content.cartonCount}</span></div>
-      <div className="mt-2 space-y-2">{rows.map((row, index) => row.draftContentId !== content.id ? null : <div key={`${content.id}-${index}`} className="grid items-start gap-2 sm:grid-cols-[1fr_7rem_auto]">
-        <LocationCombobox id={`allocation-location-${index}`} options={optionsForRow(index)} value={row.locationLabel} onChange={(locationLabel) => update(index, { locationLabel })} placeholder="Search storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}`} compact />
-        <label className="sr-only" htmlFor={`allocation-count-${index}`}>Cartons at location</label>
-        <input id={`allocation-count-${index}`} type="number" min={0} max={Math.max(0, content.cartonCount - ((totals.get(content.id) ?? 0) - (Number(row.cartonCount) || 0)))} value={row.cartonCount} onChange={(event) => updateCartonCount(index, Number(event.target.value))} className="h-14 min-w-0 rounded-lg border border-slate-300 px-3 text-center font-mono" />
-        <button type="button" onClick={() => remove(index)} className="min-h-11 min-w-11 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" aria-label={`Remove allocation ${index + 1}`}>×</button>
-      </div>)}</div>
-      <button type="button" onClick={() => add(content.id)} className="mt-2 min-h-11 rounded-lg border border-brand-navy px-3 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">+ Add another location</button>
-    </div>)}
-    <input type="hidden" name="allocations" value={JSON.stringify(rows)} />
-    {!complete && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Assign every carton exactly once. The Continue button stays unavailable until each line is conserved.</p>}
-  </section>
-  <button type="submit" disabled={!complete} className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
+    <section aria-label="Pallet storage allocation" className="space-y-3 rounded-xl border border-slate-300 bg-white p-3 sm:p-4">
+      <div>
+        <h2 className="text-base font-bold">3. Choose a location for each item and lot</h2>
+        <p className="mt-1 text-sm text-slate-700">Keep this Pallet ID for the original pallet group. Assign each carton count to an available Storage location; split an item and lot row across locations when needed. Live capacity is shown in each suggestion.</p>
+      </div>
+      {batchPallets.length > 1 && <section aria-label="Pallet location status" className="space-y-2 rounded-lg border border-slate-200 p-3"><h3 className="font-semibold">Pallets in this batch</h3><ul className="space-y-2">{batchPallets.map((pallet) => <li key={pallet.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"><span className="min-w-0 break-all font-mono text-sm font-bold">{pallet.palletId}{pallet.id === currentDraftId ? " · Current" : ""}</span><span className="flex shrink-0 items-center gap-3">{pallet.completed ? <><span className="font-semibold text-emerald-700">Completed</span>{pallet.id !== currentDraftId && <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and edit completed pallet ${pallet.palletId}`}>Edit</button>}</> : pallet.id === currentDraftId ? <span className="font-semibold text-amber-800">Pending</span> : <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and open pending pallet ${pallet.palletId}`}>Pending</button>}</span></li>)}</ul></section>}
+      <div className="space-y-3">
+        {contents.map((content) => {
+          const rows = destinationsByContent[content.id] ?? [];
+          const assigned = cartonTotals.get(content.id) ?? 0;
+          return <section key={content.id} aria-label={`${content.itemName}, lot ${content.lotNumber}`} className="rounded-lg border border-slate-200 p-3">
+            <h3 className="text-base font-semibold">{content.itemName} · Lot {content.lotNumber}</h3>
+            <p className="mt-1 text-sm text-slate-700">{content.cartonCount} cartons · {content.quantity} {content.uom ?? "units"} · {assigned} assigned</p>
+            <div className="mt-3 space-y-3">
+              {rows.map((destination, index) => {
+                const chosenCbm = destination.cartonCount * (Number(content.unitCbm) || 0);
+                const locationOptions = options.map((option) => {
+                  const remaining = Number(option.capacity?.remaining ?? Number.POSITIVE_INFINITY);
+                  const fits = remaining + 0.000001 >= chosenCbm;
+                  return { ...option, detail: option.capacity ? `Storage · ${remaining.toFixed(2)} CBM remaining` : option.detail, disabled: option.disabled || !fits };
+                });
+                return <div key={`${content.id}-${index}`} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
+                  <LocationCombobox id={`storage-${content.id}-${index}`} options={locationOptions} value={destination.locationLabel} onChange={(value) => updateDestination(content.id, index, "locationLabel", value)} placeholder="Search available storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}, allocation ${index + 1}`} />
+                  <label className="grid gap-1 text-sm font-semibold">Cartons here<input type="number" min={1} max={content.cartonCount} step={1} inputMode="numeric" value={destination.cartonCount} onChange={(event) => updateDestination(content.id, index, "cartonCount", Number(event.target.value))} className="min-h-12 rounded-md border border-slate-400 bg-white px-3 text-base" aria-label={`Cartons of ${content.itemName}, lot ${content.lotNumber}, at destination ${index + 1}`} /></label>
+                  {rows.length > 1 && <button type="button" onClick={() => removeDestination(content.id, index)} className="min-h-11 rounded-md border border-slate-400 bg-white px-3 text-sm font-semibold text-slate-800">Remove location</button>}
+                </div>;
+              })}
+            </div>
+            {content.cartonCount > rows.length && <button type="button" onClick={() => addDestination(content)} className="mt-3 min-h-11 rounded-md border border-brand-navy px-3 text-sm font-semibold text-brand-navy hover:bg-brand-navy/5">Split this item and lot across another location</button>}
+            {assigned !== content.cartonCount && <p className="mt-2 text-sm font-semibold text-amber-900" role="status">Assign exactly {content.cartonCount} cartons across the locations above. {Math.max(0, content.cartonCount - assigned)} remain unassigned.</p>}
+          </section>;
+        })}
+      </div>
+      <p role="status" aria-live="polite" className="text-sm text-slate-700">Pallet total: {totalCartons} cartons · {totalCbm.toFixed(2)} CBM · {new Set(allocations.map((allocation) => allocation.locationLabel)).size} selected locations</p>
+      <input type="hidden" name="flowAction" value="save_location" />
+      <input type="hidden" name="allocations" value={JSON.stringify(allocations)} />
+    </section>
+    <button type="submit" disabled={!complete} className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">{nextStepLabel}</button>
   </>;
 }

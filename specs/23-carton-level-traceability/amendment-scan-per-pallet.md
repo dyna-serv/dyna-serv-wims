@@ -1,3 +1,9 @@
+> **Superseded for all new work on 2026-12-17:** Historical proposal retained
+> for decision history only. Do not implement any per-carton identity, label,
+> scan-mode exception, or carton-scan requirement stated below. Current
+> physical identity and scan rules are in `requirements.md` and the 2026-12-17
+> pallet-only amendment.
+
 # Amendment — Scan Per Pallet (Receiving, Putaway, Picking)
 
 Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**

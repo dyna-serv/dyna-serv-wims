@@ -1,6 +1,13 @@
 # Transfer & Inspection — Design
 
 Status: Approved
+
+## Approved amendment — pallet-only handling identity (2026-12-17)
+
+Current physical placement belongs to a pallet. A sampling/breakout event records item-scoped lot, quantity, source Pallet ID/location, destination and actor; when the physical remainder is separated, identify the child pallet and preserve parent lineage. Do not print or scan a one-carton identity. This does not bypass inspection holds, transfer authorization, capacity, or immutable movement history.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-08-06
 
 ## Approved pallet handling-unit transfer amendment — 2026-12-15

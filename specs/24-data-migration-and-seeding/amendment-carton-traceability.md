@@ -1,3 +1,8 @@
+> **Superseded for all new work on 2026-12-17:** This historical proposal is
+> retained only for decision history. Migration imports aggregate quantities;
+> turnover palletization creates Pallet IDs. Do not generate physical carton
+> IDs, labels, or scan targets.
+
 # Amendment — Migration Carton-Level Traceability
 
 Status: Approved

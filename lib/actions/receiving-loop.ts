@@ -36,14 +36,11 @@ import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { locations } from "@/lib/db/schema/locations";
 import { inspectionCases } from "@/lib/db/schema/transfers";
-import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
 import { pallets } from "@/lib/db/schema/pallets";
 import { receivingLotGroups, receivingPalletScans, receivingLineCommits } from "@/lib/db/schema/receiving_loop";
 import { evaluateExpiry, expiryReviewKey, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
-import { deriveWrrUnitId } from "@/lib/barcode/wrr-unit";
-import { cartonIdFromUnitId } from "@/lib/barcode/carton";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
@@ -207,7 +204,7 @@ function pgError(error: unknown): { code?: string; constraint?: string; message:
 type LineCtx = {
   doc: { id: string; wrrNumber: string; status: string; flowType: "vmi" | "trading" | "supplies"; vendorPartyId: string; pezaNumber: string | null; commercialInvoiceNo: string | null; ipNumber: string | null };
   line: { id: string; itemId: string | null; expectedQty: number; committedAt: Date | null; unitCbm: number; manufactureDate: string | null; expiryDate: string | null };
-  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; scanMode: "pallet" | "carton"; isActive: boolean; defaultSupplierPartyId: string | null };
+  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; isActive: boolean; defaultSupplierPartyId: string | null };
 };
 
 async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<LineCtx | null> {
@@ -232,7 +229,6 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
       isPerishable: itemCatalog.isPerishable,
       expiryPolicy: itemCatalog.expiryPolicy,
       expiryPolicyVersion: itemCatalog.expiryPolicyVersion,
-      scanMode: itemCatalog.scanMode,
       isActive: itemCatalog.isActive,
       defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
     })
@@ -246,7 +242,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
   return {
     doc: { id: r.docId, wrrNumber: r.wrrNumber, status: r.status, flowType: r.flowType, vendorPartyId: r.vendorPartyId, pezaNumber: r.pezaNumber ?? null, commercialInvoiceNo: r.commercialInvoiceNo ?? null, ipNumber: r.ipNumber ?? null },
     line: { id: r.lineId, itemId: r.itemId ?? null, expectedQty: Number(r.expectedQty), committedAt: r.committedAt ?? null, unitCbm: Number(r.unitCbm), manufactureDate: r.manufactureDate ?? null, expiryDate: r.expiryDate ?? null },
-    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, scanMode: r.scanMode === "carton" ? "carton" : "pallet", isActive: Boolean(r.isActive), defaultSupplierPartyId: r.defaultSupplierPartyId ?? null },
+    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, isActive: Boolean(r.isActive), defaultSupplierPartyId: r.defaultSupplierPartyId ?? null },
   };
 }
 
@@ -566,7 +562,7 @@ export async function scanReceivingPallet(
     if (!group) {
       const [created] = await db
         .insert(receivingLotGroups)
-        .values({ wrrItemId: ctx.line.id, lotNumber, cartonCount: count, quantity: boxesToPieces(count, spq), destination: input.destination, scanMode: ctx.item.scanMode, createdBy: userId })
+        .values({ wrrItemId: ctx.line.id, lotNumber, cartonCount: count, quantity: boxesToPieces(count, spq), destination: input.destination, scanMode: "pallet", createdBy: userId })
         .returning();
       group = created;
     } else {
@@ -1042,21 +1038,6 @@ export async function confirmReceivingLinePlacement(
         });
       }
     }
-
-    // Carton records: one inventory_units row per received carton, line-wide index.
-    let unitIndex = 1;
-    const unitRows: Array<Record<string, unknown>> = [];
-    for (const s of received) {
-      for (let i = 0; i < s.cartonCount; i++) {
-        const unitId = deriveWrrUnitId(ctx.line.id, unitIndex);
-        unitRows.push({
-          unitId, cartonId: cartonIdFromUnitId(unitId), unitIndex, wrrItemId: ctx.line.id, lotId: lotIdByGroup.get(s.lotGroupId)!,
-          locationId: s.locationId, status: destOf.get(s.lotGroupId) === "inspection" ? "quarantined" : "available",
-        });
-        unitIndex += 1;
-      }
-    }
-    if (unitRows.length > 0) await db.insert(inventoryUnits).values(unitRows);
 
     // Pallets, parents before children (the pallets guard needs an ACTIVE parent).
     const palletUuidByScan = new Map<string, string>();

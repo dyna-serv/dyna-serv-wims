@@ -2,6 +2,8 @@
 
 Status: Approved
 
+> **Current pallet-only identity (2026-12-17):** Operators record item/lot carton quantities and use one Pallet ID QR per physical pallet. They choose/search a storage location before scanning that Pallet ID to confirm placement. No carton IDs, carton labels, carton scans, or location QR scans are part of current receiving. Any earlier design text describing those operations is superseded; retain historical records only.
+
 ## Storage-only pallet location splits (approved 2026-12-17)
 
 The storage-only split model retains one physical pallet identity while making
@@ -835,3 +837,10 @@ Inspection destination creates quarantined stock and one inspection case per lot
 ### Open design points
 
 Commit grain (whole line or per pallet), blocked-line handling, and lot pre-fill are open (`amendment-receiving-line-loop.md` §5).
+
+## Approved amendment — pallet-only physical identity (2026-12-17)
+
+For new receiving workflows, the physical handling identity is one ID-only QR per pallet. Receiving SHALL record item/lot/carton quantities through the approved receiving manifest; it SHALL not generate, require, accept, or print per-carton identity or labels. The Pallet ID QR is printed, applied, scanned for placement, and resolves to the live pallet manifest/location. Existing carton rows and historical scan data may remain for audit and migration compatibility, but are not new operator identity or proof requirements.
+
+- Product Owner: User, approved in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.

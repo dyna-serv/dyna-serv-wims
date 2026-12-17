@@ -1,6 +1,15 @@
 # Pick List & Acknowledgement Receipt — Design
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Approved amendment — pallet-only pick/dispatch evidence (2026-12-17)
+
+Pick and dispatch screens resolve a demand line by Customer Part Number, with internal Item Code adjacent and description beneath, and preserve item-scoped lot, exact location, source Pallet ID, and quantity allocations. Source picking is a manual quantity checklist without QR scans. Outbound proof is outbound Pallet ID scan plus manifest row quantity review/attestation. Acknowledgement receipt price/document semantics and final atomic dispatch boundary remain unchanged.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-08-25 — allocated-to-picked queue amendment
 
 ## 1. Design intent
@@ -73,11 +82,11 @@ Generation validates the event and reloads authoritative source data. A repeated
 
 ### 4.1 Pick list snapshot
 
-The pick list snapshot includes operational identity and instructions required by the floor: item code/description, barcode where approved, customer item code, canonical `lot_number`, source location, quantity/UOM, SPQ/boxes, flow, references, and price fields required by the settled document model.
+The pick list snapshot includes operational identity and instructions required by the floor: customer part number, adjacent item code, item description, canonical `lot_number`, source location, quantity/UOM, SPQ/boxes, flow, references, and price fields required by the settled document model. The DRA demand is mapped by customer part number and its requested cartons are split across FIFO/FEFO lots and their available locations by the server.
 
-One snapshot may contain multiple item-code lines and, where stock is distributed, multiple source lot/location rows for an item. It carries one destination Organization and Inventory Model from the committed parent `pick_list`. The PDF table renders every committed row in the same order as the authoritative snapshot; it does not render or depend on the editable pre-commit draft.
+One snapshot may contain multiple demand lines and, where stock is distributed, multiple source lot/location rows for each line. It carries one destination Organization and Inventory Model from the committed parent `pick_list`. The PDF table renders every committed row in the same order as the authoritative snapshot; it does not render or depend on the editable pre-commit draft.
 
-Once generated, the PDF is the physical picking instruction and the parent pick list remains `allocated`. The **To Pick** queue links to **View / PDF** and **Review & Approve**. An authorized reviewer inspects the committed lines, locations, quantities, and assigned carton IDs, then approves before physical picking starts. This approval advances the list to **To Dispatch** without a scan or a claim that cartons have already been physically picked. The warehouseman then gathers the assigned cartons from their listed locations. At Dispatch, one QR from the preassigned carton set confirms each complete pick-list line; scanning every carton is not required. A line split by lot or location is a separate line and requires its own scan. Final dispatch remains the explicit atomic inventory transaction.
+Once generated, the PDF is the physical picking instruction and the parent pick list remains `allocated`. The **To Pick** queue links to **View / PDF** and **Review & Approve**. The reviewer sees Customer Part Number, adjacent Item Code, description, FIFO/FEFO lot and location rows, source Pallet IDs, and committed quantities. Approval begins the manual pick checklist; it does not claim physical picking is complete. Dispatch then creates outbound pallets, verifies each Pallet ID and its physical item/lot quantities against a frozen manifest, and runs the explicit atomic inventory transaction only after all manifests match.
 
 ### 4.2 Acknowledgement receipt snapshot
 

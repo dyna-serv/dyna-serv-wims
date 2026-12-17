@@ -34,6 +34,7 @@ export * from "./compliance_applications";
 export * from "./cycle_count";
 export * from "./expiry_acknowledgements";
 export * from "./pallets";
+export * from "./pallet-pick-dispatch";
 export * from "./dashboard";
 export * from "./receiving_loop";
 export * from "./mixed_pallet_receiving";

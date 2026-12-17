@@ -1,4 +1,11 @@
+> **Superseded for all new work on 2026-12-17:** Historical proposal retained
+> for decision history only. Use one Pallet ID QR; store item/lot carton
+> quantities by location allocation. No physical carton identity or label is
+> active.
+
 # Amendment — Pallet Label Format and Identity Rules
+
+> **Superseded for operational traceability by the pallet-only contract dated 2026-12-17:** Keep the internal ID-only Pallet QR. References in this historical amendment to per-carton database IDs, labels, breakout labels, or exception carton scans are retained as decision history and must not be implemented.
 
 Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
 Owner: Product Owner (decisions), implementation lead (plan)

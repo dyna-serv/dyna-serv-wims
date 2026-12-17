@@ -27,11 +27,10 @@ import { items } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
-import { inventoryUnits } from "@/lib/db/schema/inventory_units";
-import { pallets } from "@/lib/db/schema/pallets";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
+import { palletPickAllocations } from "@/lib/db/schema/pallet-pick-dispatch";
 import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
@@ -58,6 +57,9 @@ export type PickListRow = {
   deliveryReceiptStatus?: string;
   deliveryReceiptUploadedAt?: Date | null;
   deletedAt?: Date | null;
+  approvedAt?: Date | null;
+  pausedAt?: Date | null;
+  pauseReason?: string | null;
 };
 
 export type PickListItemRow = {
@@ -84,23 +86,46 @@ export type PickListItemRow = {
   unitPrice: string | null;
 };
 
-export type PickUnitSelectionRow = {
+export type PalletPickAllocationRow = {
+  id: string;
   pickListItemId: string;
-  unitId: string;
-  unitIndex: number;
   locationId: string;
+  palletId: string;
+  locationLabel: string;
+  lotNumber: string;
+  itemCode: string;
+  cartonsReserved: number;
+  cartonsPicked: number;
+  spq: number;
   status: string;
-  handlingUnitCode: string | null;
-  handlingUnitType: "pallet" | "tote" | null;
-  locationLabel: string | null;
 };
 
-export type PickUnitCandidateRow = {
-  pickListItemId: string;
-  unitId: string;
-  unitIndex: number;
-  locationId: string;
-};
+/** Source Pallet IDs and their reserved carton quantities for the floor flow. */
+export async function getPalletPickPlan(
+  db: DbLike,
+  pickListId: string,
+): Promise<{ items: PickListItemRow[]; allocations: PalletPickAllocationRow[] }> {
+  const [itemRows, allocationRows] = await Promise.all([
+    getPickListItems(db, pickListId),
+    db.select({
+      id: palletPickAllocations.id,
+      pickListItemId: palletPickAllocations.pickListItemId,
+      locationId: palletPickAllocations.sourceLocationId,
+      palletId: palletPickAllocations.sourcePalletIdSnapshot,
+      locationLabel: palletPickAllocations.locationLabelSnapshot,
+      lotNumber: palletPickAllocations.lotNumberSnapshot,
+      itemCode: palletPickAllocations.itemCodeSnapshot,
+      cartonsReserved: palletPickAllocations.cartonsReserved,
+      cartonsPicked: palletPickAllocations.cartonsPicked,
+      spq: palletPickAllocations.spqSnapshot,
+      status: palletPickAllocations.status,
+    }).from(palletPickAllocations)
+      .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+      .where(eq(pickListItems.pickListId, pickListId))
+      .orderBy(asc(palletPickAllocations.locationLabelSnapshot), asc(palletPickAllocations.sourcePalletIdSnapshot)),
+  ]);
+  return { items: itemRows, allocations: allocationRows as PalletPickAllocationRow[] };
+}
 
 export type OutgoingLedgerRow = {
   transactionId: string;
@@ -210,6 +235,10 @@ export async function listRecentPickLists(
       endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      approvedAt: pickLists.approvedAt,
+      deletedAt: pickLists.deletedAt,
+      pausedAt: pickLists.pausedAt,
+      pauseReason: pickLists.pauseReason,
     })
     .from(pickLists)
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
@@ -295,6 +324,7 @@ export async function getPickList(
       endCustomerPartyId: pickLists.endCustomerPartyId,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      approvedAt: pickLists.approvedAt,
     })
     .from(pickLists)
     .where(eq(pickLists.id, pickListId))
@@ -361,57 +391,6 @@ export async function getExpiryAcknowledgementLines(
     .from(expiryAcknowledgements)
     .where(and(eq(expiryAcknowledgements.sourceId, pickListId), eq(expiryAcknowledgements.stage, stage))) as Array<{ lines: unknown }>;
   return rows.flatMap((row) => Array.isArray(row.lines) ? row.lines : []);
-}
-
-/** Physical boxes already selected for a pick list, grouped by their exact line. */
-export async function getPickUnitSelections(
-  db: DbLike,
-  pickListId: string,
-): Promise<PickUnitSelectionRow[]> {
-  return (await db
-    .select({
-      pickListItemId: inventoryUnits.pickListItemId,
-      unitId: inventoryUnits.unitId,
-      unitIndex: inventoryUnits.unitIndex,
-      locationId: inventoryUnits.locationId,
-      status: inventoryUnits.status,
-      handlingUnitCode: pallets.palletId,
-      handlingUnitType: pallets.handlingUnitType,
-      locationLabel: locations.label,
-    })
-    .from(inventoryUnits)
-    .innerJoin(pickListItems, eq(pickListItems.id, inventoryUnits.pickListItemId))
-    .leftJoin(pallets, eq(pallets.id, inventoryUnits.currentHandlingUnitRef))
-    .leftJoin(locations, eq(locations.id, inventoryUnits.locationId))
-    .where(eq(pickListItems.pickListId, pickListId))
-    .orderBy(asc(inventoryUnits.unitIndex))) as PickUnitSelectionRow[];
-}
-
-/** Available physical boxes for each committed line, grouped by exact source location. */
-export async function getPickUnitCandidates(
-  db: DbLike,
-  pickListId: string,
-): Promise<PickUnitCandidateRow[]> {
-  return (await db
-    .select({
-      pickListItemId: pickListItems.id,
-      unitId: inventoryUnits.unitId,
-      unitIndex: inventoryUnits.unitIndex,
-      locationId: inventoryUnits.locationId,
-    })
-    .from(inventoryUnits)
-    .innerJoin(
-      pickListItems,
-      and(
-        eq(pickListItems.lotId, inventoryUnits.lotId),
-        eq(pickListItems.locationId, inventoryUnits.locationId),
-      ),
-    )
-    .where(and(
-      eq(pickListItems.pickListId, pickListId),
-      eq(inventoryUnits.status, "available"),
-    ))
-    .orderBy(asc(inventoryUnits.unitIndex))) as PickUnitCandidateRow[];
 }
 
 // ---------------------------------------------------------------------------

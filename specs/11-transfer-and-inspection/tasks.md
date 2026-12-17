@@ -1,6 +1,13 @@
 # Transfer & Inspection — Implementation Plan
 
 Status: Approved
+
+## Superseding amendment — pallet-only handling identity (2026-12-17)
+
+- [x] Product Owner approved pallet-only physical identity; no new carton QR — User, 2026-12-17.
+- [x] Second approval — System standing approval convention, 2026-12-17.
+- [ ] Replace legacy carton-label sampling tasks with quantity-based breakout, pallet lineage, and existing inspection hold/disposition controls.
+- [ ] Verify mixed-lot pallet sampling and quantity conservation without carton identity records.
 Implementation: Complete (2026-08-08)
 Updated: 2026-08-08
 
@@ -197,7 +204,7 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - [ ] Phase 6: inspection case per lot group, real-Postgres verified.
-- [ ] Phase 6: sampling from storage keeps the pallet in place; sampled carton labelled and moved to an Inspection position.
+- [ ] Phase 6: sampling records item/lot quantity, source Pallet ID, location, actor, and inspection disposition. If the sample is physically formed into a new pallet, issue a child Pallet ID; no separate physical unit label is part of sampling.
 - [ ] Phase 6: whole-pallet hold to an Inspection position.
 - [ ] Phase 6: pass, fail, and hold outcomes with rejects and return-to-vendor linkage.
 - [ ] Phase 6: quarantined stock blocked from picks and moves until a pass.

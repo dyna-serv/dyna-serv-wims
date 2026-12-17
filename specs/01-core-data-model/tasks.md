@@ -1,6 +1,15 @@
 # Core Data Model — Tasks
+> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+
 
 Status: Approved
+
+## Superseding amendment — pallet-only physical identity (2026-12-17)
+
+- [x] Product Owner approved one ID-only QR per physical pallet and no new carton identity generation/scan — User, 2026-12-17.
+- [x] Second approval — System standing approval convention, 2026-12-17.
+- [ ] Reconcile legacy `inventory_units` identity semantics and remove active carton-identity requirements from current tasks without deleting historical data/schema needed for audit.
+- [ ] Verify new pallet-only writes preserve item/lot/location quantity conservation and caller RLS in real PostgreSQL.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 
 ## Approved pallet handling-unit amendment — 2026-12-15
@@ -25,8 +34,8 @@ See [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md
 
 ### WRR quantity grain amendment — 2026-10-27 (Approved)
 
-- [x] Define `wrr_items.expected_qty` as the authoritative total base-unit quantity; derive complete-carton QR count at runtime as `expected_qty / items.spq` and do not persist a redundant carton field.
-- [x] Keep `wrr_items.scanned_qty` as accepted physical carton scans and use the derived carton count for putaway allocations and `inventory_units`.
+- [x] Define `wrr_items.expected_qty` as the authoritative total base-unit quantity; derive whole-carton quantities at runtime as `expected_qty / items.spq` and do not persist a redundant carton field.
+- [x] Keep historical `wrr_items.scanned_qty` data for audit compatibility; new pallet receiving records aggregate manifest quantities and does not use carton scans or per-carton `inventory_units`.
 - [x] Reject QR generation/receipt confirmation when the enrolled item's SPQ is missing or `expected_qty` is not divisible by SPQ; retain source package count only as import metadata.
 - [x] Product owner approval — User, 2026-10-27.
 - [x] Second approver approval — System standing approval, 2026-10-27.
@@ -182,7 +191,9 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
 
-## Outbound carton reservation state amendment (2026-11-04)
+> **Historical, superseded 2026-12-17:** The unchecked implementation tasks below describe carton-row reservation and carton scan. Current reservations and dispatch use pallet-backed aggregate quantities; no new carton reservation or scan rows are written.
+
+## Outbound carton reservation state amendment (historical; superseded 2026-12-17)
 
 Status: Approved
 
@@ -194,8 +205,7 @@ Status: Approved
 
 ### Product Owner clarification — line-level Dispatch confirmation (2026-11-04)
 
-- [x] One assigned-carton QR confirms its pick-list line's entire reserved set; `selected` represents line-level attestation, not individual scans of every carton.
-- [x] Record the representative carton QR and preserve carton lifecycle history for each carton transitioned with the line confirmation and final dispatch.
+- [x] Superseded 2026-12-17: physical pick and dispatch identity is Pallet ID only; retain old carton lifecycle evidence as history and do not create new carton scan records.
 - [x] Product Owner approval — Lauren, 2026-11-04.
 - [x] Second approver approval — System standing approval convention, 2026-11-04.
 
@@ -216,7 +226,7 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - [ ] Phase 1: `locations` label and pick sequence migration, with real-Postgres checks.
 - [ ] Phase 1: one-pallet-per-position constraint; first check existing data for violations.
 - [ ] Phase 1: `pallets` table with RLS mirroring receiving policies.
-- [ ] Phase 1: carton identity and `reserved` state.
+- [x] Superseded 2026-12-17: no new per-carton identity or reservation state; pallet-level quantity allocations provide current physical traceability.
 - [ ] Phase 1: inspection case per lot group.
 
 ## Reconciled tasks — item scan mode and customer proof requirement (2026-12-10)

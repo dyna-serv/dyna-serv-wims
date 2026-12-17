@@ -1,5 +1,5 @@
 // `pick_lists` & `pick_list_items` — specs/01-core-data-model/design.md §1.2
-import { pgTable, uuid, varchar, text, integer, decimal, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, integer, decimal, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { flowTypeEnum, pickListStatusEnum } from "./enums";
 import { parties } from "./parties";
 import { items } from "./items";
@@ -19,6 +19,13 @@ export const pickLists = pgTable("pick_lists", {
   deliveryReceiptStatus: text("delivery_receipt_status").default("missing").notNull(),
   deliveryReceiptUploadedAt: timestamp("delivery_receipt_uploaded_at"),
   deletedAt: timestamp("deleted_at"),
+  pausedAt: timestamp("paused_at", { withTimezone: true }),
+  pausedByUserId: uuid("paused_by_user_id"),
+  pauseReason: text("pause_reason"),
+  pausedPhase: text("paused_phase"),
+  pauseProgress: jsonb("pause_progress").$type<Record<string, unknown>>(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  approvedByUserId: uuid("approved_by_user_id"),
 });
 
 export const pickListItems = pgTable("pick_list_items", {

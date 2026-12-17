@@ -43,8 +43,8 @@ export const wrrItems = pgTable("wrr_items", {
   manufactureDate: date("manufacture_date"), // Supplier-declared date, copied to lots on receipt
   expiryDate: date("expiry_date"), // Required for perishable items; copied to lots on receipt
   remarks: text("remarks"), // CIPL/receiving note; never an inventory adjustment
-  expectedQty: integer("expected_qty").notNull(), // Total base units; carton QR count is derived from item.spq
-  scannedQty: integer("scanned_qty").default(0).notNull(), // Accepted physical carton scans
+  expectedQty: integer("expected_qty").notNull(), // Total base-unit quantity; carton count is derived from items.spq
+  scannedQty: integer("scanned_qty").default(0).notNull(), // Legacy scan count; current receiving uses pallet manifests
   unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }).notNull(),
   uom: varchar("uom", { length: 50 }).notNull(),
   disposition: text("disposition").default("store").notNull(), // 'store' | 'inspect'; CHECK constraint in migration 0012
@@ -89,7 +89,8 @@ export const wrrInspectionLogs = pgTable("wrr_inspection_logs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// Migration 0025_wrr_item_unit_scans.sql — specs/18-barcode-integration
+// Historical table from migration 0025. Kept for audit compatibility; current
+// receiving records pallet-level identity and does not issue carton QR labels.
 // design.md §2.2: tracks which per-unit printed labels (WRRUnitLabelGenerator's
 // `wrr_item_unit` payload, one unique unit_id per physical label) have
 // already been scanned against a given wrr_items line, so a repeat scan of

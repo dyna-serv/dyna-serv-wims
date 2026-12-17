@@ -1,6 +1,13 @@
 # Transfer & Inspection — Requirements
 
 Status: Approved
+
+## Approved amendment — pallet-only handling identity (2026-12-17)
+
+Transfer and inspection handling identifies a physical pallet by Pallet ID. Lot/item/quantity rows and the pallet's current location remain independently traceable. Sampling or separation records a quantity event and pallet lineage; it does not issue or require a carton QR. Preserve historical carton inspection/scan evidence for audit. Existing inspection approval, disposition, and inventory transaction controls remain authoritative.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)
 
 ## Approved pallet handling-unit transfer amendment — 2026-12-15
@@ -76,7 +83,7 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 Source: `23-carton-level-traceability/amendment-inspection-sampling-and-holds.md`.
 
 - **One inspection case per lot group** at receiving (Product Owner decision 2026-12-10, in conversation). One case per lot segment for stored stock (drafted default; open).
-- **Sampling from storage** removes one carton as a breakout event, labels it, and moves it to an Inspection position as a loose group. The pallet stays in its position and remaining stock stays available (R-IN-3 to R-IN-5).
+- **Sampling from storage** records an aggregate item/lot quantity breakout with source Pallet ID/location, destination Inspection location, actor, time, and reason. No physical per-carton identity or label is created. The pallet's remaining quantity stays traceable under existing inspection controls.
 - **Whole-pallet hold** moves the pallet to one empty Inspection position (R-IN-6).
 - **Outcomes:** pass returns quarantined stock to available; fail moves it to rejects with return-to-vendor; hold stays quarantined (R-IN-7).
 - **Discrepancy and inspection case are separate records** (R-IN-8).

@@ -1,3 +1,7 @@
+> **Superseded for all new work on 2026-12-17:** Historical proposal retained
+> for decision history only. Per-carton and exception labels/scans below are
+> not active requirements. Use one ID-only Pallet ID label per physical pallet.
+
 # Amendment — Label Printing Placement
 
 Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**

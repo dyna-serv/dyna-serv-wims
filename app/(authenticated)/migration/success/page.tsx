@@ -2,13 +2,14 @@ import Link from "next/link";
 import { CheckCircle2, ClipboardList, PackageCheck } from "@/components/ui/icons";
 import { BulkLotQrPrintButton } from "@/components/barcode/BulkLotQrPrintButton";
 import { getMigratedLotQrLabels, getMigrationSummary } from "@/lib/actions/data-migration";
-import { getMigrationCartonQrLabels, getPendingMigrationCartonLots } from "@/lib/actions/data-migration";
-import { BulkCartonQrPrintButton } from "@/components/barcode/BulkCartonQrPrintButton";
-import { MigrationCartonResolutionPanel } from "@/components/migration/MigrationCartonResolutionPanel";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
+import { MigrationPalletizationPanel } from "@/components/migration/MigrationPalletizationPanel";
+import { commitMigrationPalletization, getMigrationPalletizationPlan } from "@/lib/actions/data-migration";
 
 type MigrationSuccessPageProps = {
-  searchParams: Promise<{ batch?: string }>;
+  searchParams: Promise<{ batch?: string; error?: string }>;
 };
 
 export default async function MigrationSuccessPage({ searchParams }: MigrationSuccessPageProps) {
@@ -25,13 +26,19 @@ export default async function MigrationSuccessPage({ searchParams }: MigrationSu
       </div>
     );
   }
-  const rowSummary = "Opening balance batch committed. The imported stock is available in WIMS.";
+  const rowSummary = "Opening balances are imported as item, lot, and location quantities. Confirm physical pallet contents before this stock is available for pallet-based picking.";
   const labelsResult = params.batch ? await getMigratedLotQrLabels(params.batch) : null;
   const labels = labelsResult?.ok ? labelsResult.labels : [];
-  const cartonLabelsResult = params.batch ? await getMigrationCartonQrLabels(params.batch) : null;
-  const cartonLabels = cartonLabelsResult?.ok ? cartonLabelsResult.labels : [];
-  const pendingResult = params.batch ? await getPendingMigrationCartonLots(params.batch) : null;
-  const pendingLots = pendingResult?.ok ? pendingResult.lots : [];
+  const palletizationResult = params.batch ? await getMigrationPalletizationPlan(params.batch) : null;
+  const palletization = palletizationResult?.ok ? palletizationResult : null;
+
+  async function confirmPalletization(formData: FormData) {
+    "use server";
+    const batchId = String(formData.get("batchId") ?? "");
+    const result = await commitMigrationPalletization(batchId, String(formData.get("clientRequestId") ?? ""), formData.get("physicalContentsConfirmed") === "yes");
+    if (!result.ok) redirect(`/migration/success?batch=${encodeURIComponent(batchId)}&error=${encodeURIComponent(result.error)}`);
+    redirect(`/migration/success?batch=${encodeURIComponent(batchId)}&palletized=1`);
+  }
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-3xl items-center justify-center px-4 py-12 lg:px-8">
@@ -42,6 +49,7 @@ export default async function MigrationSuccessPage({ searchParams }: MigrationSu
         <p className="mt-6 font-label text-label font-bold uppercase tracking-wide text-success">Migration complete</p>
         <h1 id="migration-success-title" className="mt-2 font-heading text-headline-md font-bold text-on-surface">Opening seed confirmed</h1>
         <p className="mx-auto mt-3 max-w-xl font-body text-body-md text-text-grey">{rowSummary}</p>
+        {params.error && <p role="alert" className="mx-auto mt-4 max-w-2xl rounded-xl border border-error/40 bg-error/5 p-4 text-body-sm text-error">{params.error}</p>}
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/inventory" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-blue px-6 font-label text-label font-bold text-white hover:bg-brand-navy"><PackageCheck size={18} /> View inventory</Link>
           <Link href="/migration" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-brand-blue px-6 font-label text-label font-bold text-brand-blue hover:bg-brand-blue/10"><ClipboardList size={18} /> Back to migration</Link>
@@ -52,8 +60,9 @@ export default async function MigrationSuccessPage({ searchParams }: MigrationSu
             <p className="mt-2 font-body text-body-xs text-text-grey">Print one unique QR label for every migrated lot in a single print job.</p>
           </div>
         )}
-        {cartonLabels.length > 0 && <div className="mt-3"><BulkCartonQrPrintButton labels={cartonLabels} /></div>}
-        {params.batch && <MigrationCartonResolutionPanel batchId={params.batch} lots={pendingLots} />}
+        {palletization ? <MigrationPalletizationPanel batchId={params.batch!} rows={palletization.rows} palletIds={palletization.palletIds}
+          complete={palletization.complete} blockedReason={palletization.blockedReason} clientRequestId={randomUUID()} commit={confirmPalletization} />
+          : <p role="status" className="mt-6 rounded-xl border border-outline-variant p-4 text-body-sm text-text-grey">{palletizationResult && !palletizationResult.ok ? palletizationResult.error : "Turnover palletization is unavailable right now."}</p>}
         <PageBreadcrumb
           backHref="/"
           backLabel="Dashboard"

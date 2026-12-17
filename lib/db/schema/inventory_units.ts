@@ -7,18 +7,17 @@ import { locations } from "./locations";
 import { pickListItems } from "./pick_lists";
 import { migrationBatches } from "./migrations";
 
-/** One durable row per physical carton/box QR. Aggregate stock remains in lot_location_balances. */
+/** Legacy quantity rows. New workflows identify the pallet; carton IDs remain nullable historical compatibility fields. */
 export const inventoryUnits = pgTable("inventory_units", {
   id: uuid("id").primaryKey().defaultRandom(),
   unitId: uuid("unit_id").notNull().unique(),
-  // Stable human-readable identity for the physical carton. The UUID remains
-  // the internal unit identity used by existing exact-pick code.
-  cartonId: varchar("carton_id", { length: 80 }).notNull().unique(),
+  // Historical physical labels are retained when present. New inventory rows
+  // must not receive a carton identifier or expose one as an operator QR.
+  cartonId: varchar("carton_id", { length: 80 }).unique(),
   unitIndex: integer("unit_index").notNull(),
   wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id),
   migrationBatchId: uuid("migration_batch_id").references(() => migrationBatches.id),
-  // 0081: pallet link. Both-or-neither; carton_id = pallets.pallet_id || '-' || lpad(position, 3, '0')
-  // when linked (enforced by trigger, rejected not rewritten). NULL for legacy units.
+  // Historical per-carton position. New operations use the pallet manifest.
   palletRef: uuid("pallet_ref").references(() => pallets.id, { onDelete: "restrict" }),
   palletPosition: integer("pallet_position"),
   // Current physical pallet/tote; palletRef remains immutable receipt provenance.

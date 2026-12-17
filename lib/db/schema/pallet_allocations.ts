@@ -1,8 +1,7 @@
 // Storage-only pallet location splits (Spec 07 amendment, 2026-12-17).
 // These relations describe placement and provenance; they are not an
 // additional quantity ledger. The final receiving transaction writes the
-// committed rows together with pallet_contents, lot_location_balances,
-// inventory_transactions, and inventory_units.
+// committed rows together with pallet_contents and lot_location_balances.
 import { check, decimal, index, integer, pgTable, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { items } from "./items";
@@ -10,6 +9,7 @@ import { locations } from "./locations";
 import { pallets } from "./pallets";
 import { lots } from "./lots";
 import { userProfiles } from "./rbac";
+import { migrationBatches, migrationSourceRows } from "./migrations";
 import {
   receivingPalletDraftContents,
   receivingPalletDrafts,
@@ -53,13 +53,13 @@ export const receivingPalletDraftAllocations = pgTable("receiving_pallet_draft_a
 /** Immutable committed destination/provenance trace for one original pallet. */
 export const palletLocationAllocations = pgTable("pallet_location_allocations", {
   id: uuid("id").primaryKey().defaultRandom(),
-  draftAllocationId: uuid("draft_allocation_id")
-    .references(() => receivingPalletDraftAllocations.id, { onDelete: "restrict" })
-    .notNull(),
-  draftId: uuid("draft_id").references(() => receivingPalletDrafts.id, { onDelete: "restrict" }).notNull(),
+  draftAllocationId: uuid("draft_allocation_id").references(() => receivingPalletDraftAllocations.id, { onDelete: "restrict" }),
+  draftId: uuid("draft_id").references(() => receivingPalletDrafts.id, { onDelete: "restrict" }),
   palletUuid: uuid("pallet_uuid").references(() => pallets.id, { onDelete: "restrict" }).notNull(),
   palletContentId: uuid("pallet_content_id").references(() => palletContents.id, { onDelete: "restrict" }).notNull(),
-  wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id, { onDelete: "restrict" }).notNull(),
+  wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id, { onDelete: "restrict" }),
+  migrationBatchId: uuid("migration_batch_id").references(() => migrationBatches.id, { onDelete: "restrict" }),
+  migrationSourceRowId: uuid("migration_source_row_id").references(() => migrationSourceRows.id, { onDelete: "restrict" }),
   itemId: uuid("item_id").references(() => items.id, { onDelete: "restrict" }).notNull(),
   itemCode: varchar("item_code", { length: 100 }).notNull(),
   lotId: uuid("lot_id").references(() => lots.id, { onDelete: "restrict" }).notNull(),
@@ -68,7 +68,7 @@ export const palletLocationAllocations = pgTable("pallet_location_allocations", 
   cartonCount: integer("carton_count").notNull(),
   quantity: integer("quantity").notNull(),
   spqSnapshot: integer("spq_snapshot").notNull(),
-  unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }).notNull(),
+  unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }),
   committedByUserId: uuid("committed_by_user_id").references(() => userProfiles.id).notNull(),
   committedAt: timestamp("committed_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({

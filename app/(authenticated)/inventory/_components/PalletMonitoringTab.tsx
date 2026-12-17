@@ -8,14 +8,14 @@ export function PalletMonitoringTab({ data, search = "" }: { data: PalletMonitor
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <h2 id="pallet-monitoring-title" className="font-heading text-headline-sm font-bold text-on-surface">Pallet Monitoring</h2>
-          <p className="mt-1 font-body text-body-sm text-text-grey">Scan or search a pallet QR to review its received contents and current handling units.</p>
+          <p className="mt-1 font-body text-body-sm text-text-grey">Scan or search a Pallet ID to review its current contents and locations.</p>
         </div>
         <form action="/inventory" method="get" role="search" className="flex w-full gap-2 md:max-w-xl">
           <input type="hidden" name="tab" value="pallet-monitoring" />
-          <label className="sr-only" htmlFor="pallet-monitoring-search">Search pallet, item, lot, organization, WRR, location, or carton</label>
+          <label className="sr-only" htmlFor="pallet-monitoring-search">Search Pallet ID, item, lot, organization, WRR, or location</label>
           <div className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg border border-outline-variant bg-surface-white px-3 focus-within:ring-2 focus-within:ring-brand-navy">
             <Search size={18} aria-hidden="true" className="shrink-0 text-text-grey" />
-            <input id="pallet-monitoring-search" type="search" name="q" defaultValue={search} placeholder="Scan QR or search pallet, item, lot, location…" className="min-w-0 flex-1 bg-transparent font-body text-body-md text-on-surface outline-none placeholder:text-text-grey" />
+            <input id="pallet-monitoring-search" type="search" name="q" defaultValue={search} placeholder="Scan Pallet ID or search item, lot, location…" className="min-w-0 flex-1 bg-transparent font-body text-body-md text-on-surface outline-none placeholder:text-text-grey" />
           </div>
           <button type="submit" className="min-h-12 rounded-lg bg-brand-navy px-4 font-label text-label font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Search</button>
         </form>

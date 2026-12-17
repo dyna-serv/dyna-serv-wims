@@ -39,7 +39,7 @@ import { items } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
-import { inventoryUnits, cartonStatusHistory } from "@/lib/db/schema/inventory_units";
+import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { pallets } from "@/lib/db/schema/pallets";
 import { palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { approvalRequests } from "@/lib/db/schema/approvals";
@@ -393,7 +393,7 @@ export async function completeTransfer(
       return { ok: false as const, reason: "destination_position_occupied" };
     }
 
-    const unitMoves: Array<{ id: string; cartonId: string; lotId: string; itemId: string; unitIndex: number; palletRef: string | null; currentHu: string | null }> = [];
+    const unitMoves: Array<{ id: string; lotId: string; itemId: string; unitIndex: number; palletRef: string | null; currentHu: string | null }> = [];
     const movementLines: Array<{ line: AnyRecord; quantity: number; unitRows: AnyRecord[] }> = [];
     for (const line of lines) {
       const quantity = Number(line.qtyRequested);
@@ -408,7 +408,6 @@ export async function completeTransfer(
       }
       const cartonRows = (await db.select({
         id: inventoryUnits.id,
-        cartonId: inventoryUnits.cartonId,
         unitIndex: inventoryUnits.unitIndex,
         palletRef: inventoryUnits.palletRef,
         currentHu: inventoryUnits.currentHandlingUnitRef,
@@ -420,12 +419,9 @@ export async function completeTransfer(
           eq(inventoryUnits.status, "available"),
           sql`${inventoryUnits.pickListItemId} IS NULL`,
         )).orderBy(asc(inventoryUnits.unitIndex), asc(inventoryUnits.id)).for("update")) as AnyRecord[];
-      if (cartonRows.length > 0 && cartonRows.length < boxes) {
-        return { ok: false as const, reason: "carton_traceability_conflict" };
-      }
       const selectedRows = cartonRows.slice(0, boxes);
       unitMoves.push(...selectedRows.map((row) => ({
-        id: String(row.id), cartonId: String(row.cartonId), lotId: String(line.lotId),
+        id: String(row.id), lotId: String(line.lotId),
         itemId: String(line.itemId), unitIndex: Number(row.unitIndex),
         palletRef: typeof row.palletRef === "string" ? row.palletRef : null,
         currentHu: typeof row.currentHu === "string" ? row.currentHu : null,
@@ -469,15 +465,9 @@ export async function completeTransfer(
             updatedAt: now,
           }).where(inArray(inventoryUnits.id, unitIds));
         }
-        await db.insert(cartonStatusHistory).values(movedForLot.map((unit) => ({
-          inventoryUnitId: unit.id,
-          cartonId: unit.cartonId,
-          previousStatus: "available",
-          newStatus: "available",
-          locationId: String(destination.id),
-          changedByUserId: perm.context.userId,
-          reason: `Transfer ${transferId}: ${sourceScan} to ${destinationScan}; original pallet retained`,
-        })));
+        // Transfer transactions and lot/location balances are the movement
+        // audit. Internal quantity rows may follow the location, but no
+        // physical carton identity or carton history is created.
       }
     }
 

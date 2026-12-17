@@ -1,6 +1,13 @@
 # Offline Mode & Client Storage — Requirements
 
 Status: Approved
+
+## Approved amendment — pallet-only scan policy (2026-12-17)
+
+Warehouse Pallet ID scans, receiving placement, picking, dispatch, and inventory mutations are online-only. No physical-unit scan or quantity observation for these workflows may be queued or replayed offline. Existing non-inventory inspection observations remain subject to their separately approved contract.
+
+- Product Owner: User, explicit approval in conversation, 2026-12-17.
+- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-08-05
 
 ## 1. Purpose and scope
