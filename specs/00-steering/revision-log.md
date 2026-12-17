@@ -3569,3 +3569,12 @@ allocations now appear as Pending instead of Completed, and the Step 2 error
 state directs staff to the location choices already on screen. UI guidance
 reviewed: Apple HIG Layout (visual hierarchy and progressive disclosure) and
 `ui-ux-pro-max` progress and form-feedback guidance.
+
+## 2026-12-17 — Receiving Step 2 handoff correction
+
+Corrected Step 2 batch navigation: after saving the current pallet's complete
+allocation, the pending lookup now skips that pallet and routes to another
+Pending pallet or Step 3. The forward button label is based on other pallets
+that still need locations. Staged allocations may share a Storage location
+when combined CBM remains within capacity; active pallet occupancy remains a
+block. This supersedes the staged-location reservation rule recorded above.

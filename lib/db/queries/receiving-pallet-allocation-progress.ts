@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 
-/** Staged pallets with incomplete, invalid, or conflicting saved allocations. */
+/** Staged pallets with incomplete or invalid saved allocations. */
 export async function getPalletDraftsNeedingLocations(wrrId: string): Promise<string[]> {
   const rows = await db.execute(sql`
     SELECT d.id
@@ -32,15 +32,6 @@ export async function getPalletDraftsNeedingLocations(wrrId: string): Promise<st
                 SELECT 1
                 FROM public.pallets p
                 WHERE p.location_id = a.location_id AND p.status = 'active'
-              )
-              OR EXISTS (
-                SELECT 1
-                FROM public.receiving_pallet_draft_allocations other_allocation
-                INNER JOIN public.receiving_pallet_drafts other_draft
-                  ON other_draft.id = other_allocation.draft_id
-                WHERE other_allocation.location_id = a.location_id
-                  AND other_draft.status = 'staged'
-                  AND other_draft.id <> d.id
               )
             )
         )

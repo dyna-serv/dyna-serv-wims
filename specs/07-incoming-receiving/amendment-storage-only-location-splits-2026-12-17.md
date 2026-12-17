@@ -19,17 +19,15 @@ must be read with `requirements.md`, `design.md`, and `tasks.md`.
   quantity, unit CBM snapshot, and destination. Allocation totals must equal
   the pallet contents before Step 3 can continue.
 - Storage locations occupied by another active pallet are unavailable for a
-  new pallet assignment. Step 2 also reserves locations assigned to another
-  staged pallet, so two pallets in one batch cannot be assigned to the same
-  Storage position. The picker reflects both active and staged reservations;
-  the server rechecks them when saving, and Step 4 rechecks active occupancy
-  before inventory is posted.
+  new pallet assignment. Staged allocations count against live CBM capacity
+  but do not make a location unavailable by themselves. Step 2 and Step 4
+  recheck capacity and active-pallet occupancy before posting.
 - Step 2 shows one allocation editor for the current pallet and a compact
   Pending/Completed list for the batch. Opening a Pending pallet saves the
   current complete allocation first. Completed staged allocations include an
   Edit action; editing one opens only that pallet's allocation card. Pending
   also includes saved allocations that are invalid or conflict with an active
-  or staged pallet reservation, so they can be corrected before Step 3.
+  pallet, so they can be corrected before Step 3.
 - Step 3 renders and prints exactly one QR label for each original pallet.
 - Step 4 verifies each original Pallet ID and confirms each saved location
   allocation separately using location identification and actual carton

@@ -25,7 +25,7 @@ import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pall
 const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
-  location_occupied: "That Storage location is already assigned to another pallet. Choose a different location below.",
+  location_occupied: "That Storage location already has an active pallet. Choose another available location.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
   allocation_mismatch: "Every carton must be assigned exactly once. Review the storage allocations and retry.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
@@ -88,12 +88,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       label: locations.label,
       maxCbmCapacity: locations.maxCbmCapacity,
       activePalletCount: sql<number>`COUNT(DISTINCT ${pallets.id})::int`,
-      stagedPalletCount: sql<number>`COALESCE((SELECT COUNT(DISTINCT da.draft_id)::int
-        FROM public.receiving_pallet_draft_allocations da
-        INNER JOIN public.receiving_pallet_drafts dd ON dd.id = da.draft_id
-        WHERE da.location_id = ${locations.id}
-          AND dd.status = 'staged'
-          AND dd.id <> ${draftId}), 0)`,
       occupiedCbm: sql<string>`COALESCE(SUM(CASE
         WHEN ${palletContents.id} IS NOT NULL THEN ${palletContents.cartonCount} * COALESCE(${wrrItems.unitCbm}, 0)
         ELSE ${pallets.cartonCount} * COALESCE(${wrrItems.unitCbm}, ${items.volumeCbm}, 0)
@@ -125,16 +119,16 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           maximum,
           occupied,
           remaining: Math.max(0, maximum - occupied),
-          locationOccupied: Number(candidate.activePalletCount) > 0 || Number(candidate.stagedPalletCount) > 0,
+          locationOccupied: Number(candidate.activePalletCount) > 0,
         };
       })
-      .filter((candidate) => candidate.label && (candidate.remaining > 0 || candidate.locationOccupied))
+      .filter((candidate) => candidate.label && candidate.remaining > 0)
       .sort((a, b) => a.remaining - b.remaining);
     locationOptions = [
       ...storageCandidates.map((candidate) => ({
         id: candidate.label!,
         label: candidate.label!,
-        detail: candidate.locationOccupied ? "Storage · assigned to another pallet" : `Storage · ${candidate.remaining.toFixed(2)} CBM remaining`,
+        detail: candidate.locationOccupied ? "Storage · occupied by an active pallet" : `Storage · ${candidate.remaining.toFixed(2)} CBM remaining`,
         disabled: candidate.locationOccupied,
         capacity: {
           occupied: candidate.occupied,
@@ -166,7 +160,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       if (targetDraftId && stagedDrafts.some((staged) => staged.id === targetDraftId)) {
         redirect(`/receiving/${wrrId}/receive/pallet/${targetDraftId}/place?edit=1&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       }
-      const nextDraftId = (await getPalletDraftsNeedingLocations(wrrId))[0];
+      // The current draft was just saved and validated by the allocation
+      // action. Only route to a different pallet that still needs work;
+      // otherwise the batch loops back to this same Step 2 page.
+      const nextDraftId = (await getPalletDraftsNeedingLocations(wrrId)).find((pendingDraftId) => pendingDraftId !== draftId);
       if (nextDraftId) redirect(`/receiving/${wrrId}/receive/pallet/${nextDraftId}/place?edit=1&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       redirect(`/receiving/${wrrId}/receive/pallet/${stagedDrafts[0].id}/label?requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
@@ -244,7 +241,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Storage locations with remaining capacity are occupied by other pallets. Choose an available location or ask a supervisor to review the rack assignments.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.length > 0 ? "Proceed to Step 2" : "Proceed to Step 3"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
+        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Storage locations with remaining capacity are occupied by other pallets. Choose an available location or ask a supervisor to review the rack assignments.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Proceed to Step 2" : "Proceed to Step 3"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
       </>}
 
       {destinationSelected && <>

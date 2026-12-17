@@ -305,7 +305,10 @@ export async function commitReceivingPalletDraft(
       for (const target of allocationLocations) {
         const requested = savedAllocations.filter((a) => String(a.location_id) === String(target.location_id)).reduce((sum, a) => sum + Number(a.carton_count) * Number(a.unit_cbm), 0);
         if (Number(target.max_cbm_capacity) > 0) {
-          const occupied = (await runRows(tx, `SELECT COALESCE((SELECT sum(pc.carton_count*COALESCE(wi.unit_cbm,0)) FROM public.pallets p LEFT JOIN public.pallet_contents pc ON pc.pallet_id=p.id LEFT JOIN public.wrr_items wi ON wi.id=pc.wrr_item_id WHERE p.location_id=$1 AND p.status='active'),0) + COALESCE((SELECT sum(a.carton_count*a.unit_cbm) FROM public.pallet_location_allocations a WHERE a.location_id=$1),0) AS cbm`, [target.location_id]))[0];
+          const occupied = (await runRows(tx, `SELECT
+            COALESCE((SELECT sum(pc.carton_count*COALESCE(wi.unit_cbm,0)) FROM public.pallets p LEFT JOIN public.pallet_contents pc ON pc.pallet_id=p.id LEFT JOIN public.wrr_items wi ON wi.id=pc.wrr_item_id WHERE p.location_id=$1 AND p.status='active'),0)
+            + COALESCE((SELECT sum(a.carton_count*a.unit_cbm) FROM public.pallet_location_allocations a WHERE a.location_id=$1),0)
+            + COALESCE((SELECT sum(da.carton_count*da.unit_cbm) FROM public.receiving_pallet_draft_allocations da JOIN public.receiving_pallet_drafts d ON d.id=da.draft_id WHERE da.location_id=$1 AND d.status='staged' AND d.id<>$2),0) AS cbm`, [target.location_id, input.draftId]))[0];
           if (Number(occupied?.cbm ?? 0) + requested > Number(target.max_cbm_capacity) + 1e-9) return { ok: false as const, code: "capacity_exceeded" as const };
         }
       }
@@ -621,12 +624,6 @@ export async function saveReceivingPalletDraftAllocations(
         const locationId = String(location.id);
         const occupiedPallet = await runRows(tx, "SELECT id FROM public.pallets WHERE location_id=$1 AND status='active' FOR UPDATE", [locationId]);
         if (occupiedPallet.length) return { ok: false as const, code: "location_occupied" as const };
-        const allocatedToAnotherPallet = await runRows(tx, `SELECT da.draft_id AS id
-          FROM public.receiving_pallet_draft_allocations da
-          INNER JOIN public.receiving_pallet_drafts other ON other.id=da.draft_id
-          WHERE da.location_id=$1 AND other.status='staged' AND other.id<>$2
-          LIMIT 1`, [locationId, input.draftId]);
-        if (allocatedToAnotherPallet.length) return { ok: false as const, code: "location_occupied" as const };
         const destinationKey = `${String(content.id)}|${locationId}`;
         const existing = normalisedByKey.get(destinationKey);
         normalisedByKey.set(destinationKey, existing
@@ -642,7 +639,10 @@ export async function saveReceivingPalletDraftAllocations(
       }
       for (const [locationId, requested] of byLocation) {
         const location = (await runRows(tx, `SELECT max_cbm_capacity FROM public.locations WHERE id=$1`, [locationId]))[0];
-        const existing = (await runRows(tx, `SELECT COALESCE((SELECT sum(pc.carton_count*COALESCE(wi.unit_cbm,0)) FROM public.pallets p LEFT JOIN public.pallet_contents pc ON pc.pallet_id=p.id LEFT JOIN public.wrr_items wi ON wi.id=pc.wrr_item_id WHERE p.location_id=$1 AND p.status='active'),0) + COALESCE((SELECT sum(a.carton_count*a.unit_cbm) FROM public.pallet_location_allocations a WHERE a.location_id=$1),0) AS cbm`, [locationId]))[0];
+        const existing = (await runRows(tx, `SELECT
+          COALESCE((SELECT sum(pc.carton_count*COALESCE(wi.unit_cbm,0)) FROM public.pallets p LEFT JOIN public.pallet_contents pc ON pc.pallet_id=p.id LEFT JOIN public.wrr_items wi ON wi.id=pc.wrr_item_id WHERE p.location_id=$1 AND p.status='active'),0)
+          + COALESCE((SELECT sum(a.carton_count*a.unit_cbm) FROM public.pallet_location_allocations a WHERE a.location_id=$1),0)
+          + COALESCE((SELECT sum(da.carton_count*da.unit_cbm) FROM public.receiving_pallet_draft_allocations da JOIN public.receiving_pallet_drafts d ON d.id=da.draft_id WHERE da.location_id=$1 AND d.status='staged' AND d.id<>$2),0) AS cbm`, [locationId, input.draftId]))[0];
         const max = Number(location?.max_cbm_capacity ?? 0);
         if (max > 0 && Number(existing?.cbm ?? 0) + requested > max + 1e-9) return { ok: false as const, code: "capacity_exceeded" as const };
       }

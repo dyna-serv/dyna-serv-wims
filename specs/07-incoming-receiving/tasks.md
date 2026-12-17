@@ -304,8 +304,10 @@ RED → GREEN → VERIFY evidence before it is checked off.
   capacity checks, persisted assignments, and identification-issue handling.
 - [x] Keep one active pallet allocation card visible; allow Pending navigation
   and editing Completed staged allocations from the compact batch status list.
-- [x] Reserve Storage positions assigned to other staged pallets in the picker
-  and recheck reservations when saving allocations.
+- [x] After saving the current allocation, route to another Pending pallet or
+  Step 3; do not include the just-saved pallet in the pending handoff.
+- [x] Include other staged allocations in live CBM availability and enforce
+  the combined capacity when saving or committing a pallet.
 - [x] Build the Step 3 one-label-per-original-pallet gallery and scoped print
   action; never create child or carton QR identities.
 - [x] Build Step 4 original-pallet QR verification and atomic/idempotent commit.
