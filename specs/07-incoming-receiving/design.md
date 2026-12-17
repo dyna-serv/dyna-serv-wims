@@ -1,5 +1,11 @@
 # Incoming Receiving — Design
 
+## Approved 2026-12-17 Receiving and Inventory integration refinement
+
+See [Receiving and Inventory Integration + Mobile Refinement](amendment-receiving-inventory-integration-mobile-refinement-2026-12-17.md). The approval preserves the four-step receiving flow and existing inventory balance source. `inventory_units.pallet_ref`, `lot_id`, and `location_id` expose the Item → Lot → Original Pallet → Location → Digital Cartons hierarchy; Pallet Monitoring remains the primary traceability workspace. Migrations 0132–0133 provide split-location commits; migration 0134 enables the receiving-authorized aggregate update required when multiple pallets contribute to one WRR line/location.
+
+The visual review recorded Apple HIG Layout, Accessibility, Buttons, Inputs, Feedback, and Navigation and Search topics alongside the steering UI plan and `ui-ux-pro-max` guidance. Use semantic state labels and announced errors, keep controls keyboard-operable, and make long IDs safe to wrap on narrow screens. This is web guidance, not a claim of Apple-platform conformance.
+
 Status: Approved
 
 ## Storage-only pallet location splits (approved 2026-12-17)

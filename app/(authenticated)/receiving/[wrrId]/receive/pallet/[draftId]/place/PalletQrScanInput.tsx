@@ -58,7 +58,9 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
         />
         <p id="pallet-qr-status" role="status" aria-live="polite" className={`text-base font-semibold ${scanAttempted ? "text-rose-800" : "text-slate-700"}`}>
           {scanAttempted
-            ? "This QR does not match the pallet shown above. Scan the correct pallet label."
+            ? value.trim() === palletId
+              ? "Pallet QR matches. Checking verification…"
+              : "This QR does not match the pallet shown above. Scan the correct pallet label."
             : "Waiting for this pallet's QR scan."}
         </p>
         <ReceivingCameraScanner onScanSubmitted={acceptScan} />

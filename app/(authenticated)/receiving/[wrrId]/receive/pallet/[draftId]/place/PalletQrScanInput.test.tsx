@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PalletQrScanInput } from "./PalletQrScanInput";
 
 vi.mock("../../../_components/ReceivingCameraScanner", () => ({
@@ -10,20 +10,25 @@ vi.mock("../../../_components/ReceivingCameraScanner", () => ({
   ),
 }));
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("PalletQrScanInput", () => {
-  it("confirms the exact pallet QR and submits its scanned value", () => {
+  it("submits a matching QR for server verification", () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
     render(<form><PalletQrScanInput palletId="PAL-20261215-000001" /></form>);
-    const input = screen.getByRole("textbox", { name: /scan this pallet qr/i });
+    const input = screen.getByRole("textbox", { name: "Pallet" });
 
     fireEvent.change(input, { target: { value: "PAL-20261215-000001" } });
+    fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(screen.getByRole("status")).toHaveTextContent(/pallet qr verified/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/checking verification/i);
+    expect(submit).toHaveBeenCalledOnce();
     expect(input).toHaveAttribute("name", "scannedPalletId");
   });
 
   it("rejects a different QR in the visible scan feedback", () => {
     render(<PalletQrScanInput palletId="PAL-20261215-000001" />);
-    const input = screen.getByRole("textbox", { name: /scan this pallet qr/i });
+    const input = screen.getByRole("textbox", { name: "Pallet" });
 
     fireEvent.change(input, { target: { value: "PAL-OTHER" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -32,11 +37,13 @@ describe("PalletQrScanInput", () => {
   });
 
   it("accepts the same Pallet ID from the camera scanner", () => {
-    render(<PalletQrScanInput palletId="PAL-20261215-000001" />);
+    const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
+    render(<form><PalletQrScanInput palletId="PAL-20261215-000001" /></form>);
 
     fireEvent.click(screen.getByRole("button", { name: "Simulate camera scan" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent(/pallet qr verified/i);
-    expect(screen.getByRole("textbox", { name: /scan this pallet qr/i })).toHaveValue("PAL-20261215-000001");
+    expect(screen.getByRole("status")).toHaveTextContent(/checking verification/i);
+    expect(screen.getByRole("textbox", { name: "Pallet" })).toHaveValue("PAL-20261215-000001");
+    return waitFor(() => expect(submit).toHaveBeenCalledOnce());
   });
 });

@@ -3589,3 +3589,30 @@ preventing a later one-pallet-per-position commit conflict. Multi-location
 staged pallets can share locations with other multi-location pallets subject
 to combined CBM capacity, consistent with their null `pallets.location_id` at
 commit.
+
+## 2026-12-17 — Approved Receiving/Inventory integration refinement
+
+Both parties approved the attached Receiving and Inventory integration and
+mobile refinement plan. Added a Stock View drilldown from lot to original
+pallet, current location, and digital carton identities, using
+`inventory_units` as the traceability source. Pallet Monitoring now provides a
+compact gallery alongside its existing table; QR and movement history remain
+on the pallet detail page. Reviewed Apple HIG Layout, Accessibility, Buttons,
+Inputs, Feedback, and Navigation and Search alongside the steering UI plan and
+`ui-ux-pro-max` web guidance. PostgreSQL end-to-end confirmation and responsive
+viewport QA remain open until run in an environment with the required database
+and browser access.
+
+## 2026-12-18 — Receiving placement database failure fixed
+
+Replayed the failed staged pallet through the real development database inside
+a transaction that forced deferred constraints and rolled back. The exact
+first failure was the `wrr_item_putaway_allocations` conflict update: its RLS
+contract allowed insert but had no authorized update path. Migration 0134 now
+grants `receiving.confirm` the update policy and only the `qty`/`updated_at`
+columns. The replay then exposed JSONB strings where PostgreSQL requires JSON
+objects; the placement action now passes structured values for the pallet
+event, expiry acknowledgement, and idempotency result. A second full rollback
+replay passed, including deferred constraints. No inventory was posted and the
+staged pallet remains available for the operator to retry. See the approved
+Receiving/Inventory refinement amendment for the verification record.

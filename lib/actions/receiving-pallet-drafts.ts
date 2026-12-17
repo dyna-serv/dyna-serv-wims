@@ -9,6 +9,7 @@ import { withRlsTransaction, type RlsTransactionDeps } from "@/lib/db/rls-transa
 import { deriveWrrUnitId } from "@/lib/barcode/wrr-unit";
 import { evaluateExpiry, validateExpiryAcknowledgement, expiryReviewKey, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { createHash } from "node:crypto";
+import { classifyReceivingPlacementDatabaseError, postgresErrorDetails } from "./receiving-pallet-error";
 
 const deps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 const simulationMode = process.env.RECEIVING_SIMULATION_MODE === "true"
@@ -21,29 +22,6 @@ function query(sql: string, params: unknown[] = []) { return { sql, params }; }
 
 async function runRows(tx: Tx, sql: string, params: unknown[] = []): Promise<Row[]> {
   return rows(await tx.execute(query(sql, params)));
-}
-
-function postgresErrorDetails(error: unknown): { code?: string; constraint?: string; detail?: string; message?: string } {
-  const chain: Array<Record<string, unknown>> = [];
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
-    const entry = current as Record<string, unknown>;
-    chain.push(entry);
-    current = entry.cause;
-  }
-  const deepestFirst = chain.reverse();
-  const firstString = (keys: string[]) => {
-    for (const entry of deepestFirst) {
-      for (const key of keys) if (typeof entry[key] === "string") return entry[key] as string;
-    }
-    return undefined;
-  };
-  return {
-    code: firstString(["code"]),
-    constraint: firstString(["constraint_name", "constraint"]),
-    detail: firstString(["detail"]),
-    message: firstString(["message"]),
-  };
 }
 
 function rows(result: unknown): Row[] {
@@ -65,7 +43,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
@@ -417,20 +395,20 @@ export async function commitReceivingPalletDraft(
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [unitId,cartonId,index,lineId,pallet.id,palletPosition,entry.lotId,entry.locationId,"available"]);
           units++;
         }
-        await runRows(tx, `INSERT INTO public.wrr_item_putaway_allocations (wrr_item_id,location_id,qty,created_by_user_id) VALUES ($1,$2,$3,$4) ON CONFLICT (wrr_item_id,location_id) DO UPDATE SET qty=public.wrr_item_putaway_allocations.qty+EXCLUDED.qty`, [lineId,entry.locationId,entry.cartonCount,session.userId]);
+        await runRows(tx, `INSERT INTO public.wrr_item_putaway_allocations (wrr_item_id,location_id,qty,created_by_user_id) VALUES ($1,$2,$3,$4) ON CONFLICT (wrr_item_id,location_id) DO UPDATE SET qty=public.wrr_item_putaway_allocations.qty+EXCLUDED.qty,updated_at=now()`, [lineId,entry.locationId,entry.cartonCount,session.userId]);
       }
-      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons }),session.userId]);
+      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,{ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons },session.userId]);
       const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? String(allocationLocations[0].label) : "Multiple storage locations", cartons:totalCartons, units, inspection };
       if (expiryLines.length && input.expiryAcknowledgement) {
         const lineIds=[...new Set(expiryLines.map(line=>line.wrrItemId))];
         for(const wrrItemId of lineIds){
           const lines=expiryLines.filter(line=>line.wrrItemId===wrrItemId);
           await runRows(tx, `INSERT INTO public.expiry_acknowledgements (stage,source_id,actor_user_id,reason,business_date,fingerprint,lines)
-            VALUES ('receiving',$1,$2,$3,$4,$5,$6::jsonb)`, [wrrItemId,session.userId,input.expiryAcknowledgement.reason.trim(),lines[0].businessDate,createHash("sha256").update(expiryReviewKey(lines,now)).digest("hex"),JSON.stringify(lines)]);
+            VALUES ('receiving',$1,$2,$3,$4,$5,$6::jsonb)`, [wrrItemId,session.userId,input.expiryAcknowledgement.reason.trim(),lines[0].businessDate,createHash("sha256").update(expiryReviewKey(lines,now)).digest("hex"),lines]);
         }
       }
       await runRows(tx, "UPDATE public.receiving_pallet_drafts SET status='committed',committed_pallet_uuid=$2,committed_at=now(),updated_at=now() WHERE id=$1", [input.draftId,pallet.id]);
-      await runRows(tx, "INSERT INTO public.receiving_pallet_commits (draft_id,idempotency_key,result,committed_by) VALUES ($1,$2,$3::jsonb,$4)", [input.draftId,input.idempotencyKey,JSON.stringify(response),session.userId]);
+      await runRows(tx, "INSERT INTO public.receiving_pallet_commits (draft_id,idempotency_key,result,committed_by) VALUES ($1,$2,$3::jsonb,$4)", [input.draftId,input.idempotencyKey,response,session.userId]);
       return { ok:true as const,replayed:false,...response };
     });
     if (result.kind === "unauthenticated") return { ok:false, code:"forbidden" };
@@ -443,10 +421,8 @@ export async function commitReceivingPalletDraft(
     if (message === "receiving_expiry_blocked") return { ok:false, code:"expiry_blocked" };
     if (message.startsWith("receiving_expiry_acknowledgement_required:")) return { ok:false, code:"expiry_acknowledgement_required",reviewKey:message.slice("receiving_expiry_acknowledgement_required:".length) };
     const databaseError = postgresErrorDetails(error);
-    if (databaseError.code === "23505"
-      && databaseError.constraint === "pallets_one_active_per_location_unique") {
-      return { ok: false, code: "location_occupied" };
-    }
+    const knownFailure = classifyReceivingPlacementDatabaseError(error);
+    if (knownFailure) return { ok: false, code: knownFailure };
     console.error("Receiving pallet placement failed", {
       draftId: input.draftId,
       requestId: input.idempotencyKey,

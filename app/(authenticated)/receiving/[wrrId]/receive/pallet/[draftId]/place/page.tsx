@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
   location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
+  schema_outdated: "Pallet placement needs a database update before it can be saved. Nothing was posted. Ask a supervisor to apply the receiving update, then retry.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
   allocation_mismatch: "Every carton must be assigned exactly once. Review the storage allocations and retry.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",

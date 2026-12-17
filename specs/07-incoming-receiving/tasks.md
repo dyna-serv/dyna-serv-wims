@@ -327,6 +327,18 @@ RED → GREEN → VERIFY evidence before it is checked off.
 - [x] Storage-only location-split amendment approval — Second approver: System
   standing auto-sign-off convention, 2026-12-17.
 
+## Approved amendment — Receiving and Inventory integration + mobile refinement (2026-12-17)
+
+See [Receiving and Inventory Integration + Mobile Refinement](amendment-receiving-inventory-integration-mobile-refinement-2026-12-17.md). Both parties' approval was confirmed by the user. Runtime tasks require recorded verification before completion.
+
+- [x] Reproduce the reported Step 4 failure against PostgreSQL with migrations 0132–0133 applied; capture SQLSTATE/constraint and fix the underlying failing statement or trigger contract. — Found missing UPDATE RLS permission on `wrr_item_putaway_allocations` plus JSONB parameters incorrectly encoded as strings. Added migration 0134 and passed structured JSON values; forced-rollback replay of the actual application transaction now passes all deferred constraints.
+- [ ] Verify a multi-item, multi-lot, split-location placement atomically creates the original pallet, contents, per-carton identities, balances, transactions, and event; retry produces no duplicates.
+- [ ] Verify a failed placement leaves all inventory records unchanged and supports retry with the scanned pallet ID retained.
+- [x] Add Stock View drilldown from lot to original pallet, location allocation, and digital carton IDs, using `inventory_units` as traceability source.
+- [x] Add compact Pallet Monitoring gallery and retain the existing table view; preserve detail page QR and movement history.
+- [ ] Audit Receiving at 320, 375, 390, 430px, tablet, and desktop for clipping, overflow, keyboard flow, and accessible feedback.
+- [ ] Run lint, full unit tests, integration tests where PostgreSQL is available, and production build.
+
 ## Amendment 2026-12-17 — Step 4 scan and continue
 
 See [Step 4 pallet scan and continue](amendment-step4-scan-and-continue-2026-12-17.md).

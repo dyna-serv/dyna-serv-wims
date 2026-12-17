@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
+import type { StockPalletTrace } from "@/lib/db/queries/pallet-monitoring";
 import { ChevronDown, Package, Layers, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { LotQrViewer } from "./LotQrViewer";
@@ -24,6 +26,7 @@ export type AggregatedLot = {
   expiryAcknowledgementRequiredQty: number;
   qualityUnavailableQty: number;
   priority: number;
+  pallets?: StockPalletTrace[];
 };
 
 export type GroupedItem = {
@@ -463,6 +466,21 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                       {lot.expiryAcknowledgementRequiredQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-amber-900"><span>Past expiry — acknowledgement required:</span><span className="font-mono">{lot.expiryAcknowledgementRequiredQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.qualityUnavailableQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-slate-700"><span>Quality unavailable:</span><span className="font-mono">{lot.qualityUnavailableQty.toLocaleString()} {item.uom}</span></div>}
                       <div className="flex justify-between gap-2 text-text-grey"><span>Stock state:</span><span className="font-semibold text-slate-800 lowercase">{lot.lotStatus}</span></div>
+                      {(lot.pallets?.length ?? 0) > 0 && <details className="border-t border-slate-100 pt-2">
+                        <summary className="min-h-11 cursor-pointer content-center font-semibold text-brand-navy">Original pallets · {lot.pallets?.length}</summary>
+                        <div className="mt-1 space-y-2">
+                          {(lot.pallets ?? []).map((pallet) => <article key={pallet.palletId} className="rounded-md border border-slate-200 p-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="break-all font-mono font-semibold text-brand-navy underline">{pallet.palletId}</Link>
+                              <span className="text-xs text-slate-600">{pallet.cartonCount} cartons · {pallet.available} available · {pallet.reserved} reserved</span>
+                            </div>
+                            {pallet.locations.map((location) => <details key={location.id} className="mt-1 border-t border-slate-100 pt-1">
+                              <summary className="min-h-10 cursor-pointer content-center text-slate-700">{location.label ?? "Unlabeled location"} · {location.cartons} cartons</summary>
+                              <ul className="mt-1 flex flex-wrap gap-1">{location.cartonIds.map((cartonId) => <li key={cartonId}><Link href={`/inventory/cartons/${encodeURIComponent(cartonId)}`} className="inline-flex min-h-9 max-w-full items-center break-all rounded bg-slate-50 px-2 font-mono text-[11px] text-brand-navy underline">{cartonId}</Link></li>)}</ul>
+                            </details>)}
+                          </article>)}
+                        </div>
+                      </details>}
                       <LotQrViewer lotId={lot.lotId} lotNumber={lot.lotNumber} itemCode={item.itemCode} compact />
                     </div>
                   </details>

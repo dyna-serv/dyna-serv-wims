@@ -1,0 +1,38 @@
+type ErrorDetails = { code?: string; constraint?: string; detail?: string; message?: string };
+
+export function postgresErrorDetails(error: unknown): ErrorDetails {
+  const chain: Array<Record<string, unknown>> = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth++) {
+    const entry = current as Record<string, unknown>;
+    chain.push(entry);
+    current = entry.cause;
+  }
+  const deepestFirst = chain.reverse();
+  const firstString = (keys: string[]) => {
+    for (const entry of deepestFirst) {
+      for (const key of keys) if (typeof entry[key] === "string") return entry[key] as string;
+    }
+    return undefined;
+  };
+  return {
+    code: firstString(["code"]),
+    constraint: firstString(["constraint_name", "constraint"]),
+    detail: firstString(["detail"]),
+    message: firstString(["message"]),
+  };
+}
+
+export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "schema_outdated" | null {
+  const details = postgresErrorDetails(error);
+  if (details.code === "23505" && details.constraint === "pallets_one_active_per_location_unique") {
+    return "location_occupied";
+  }
+  const message = `${details.message ?? ""} ${details.detail ?? ""}`.toLowerCase();
+  // Migration 0100's old trigger requires one pallets.location_id. A split
+  // placement is valid only after migration 0133 replaces that trigger.
+  if (details.code === "23514" && message.includes("fully placed pallet with conserved contents")) {
+    return "schema_outdated";
+  }
+  return null;
+}

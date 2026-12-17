@@ -26,7 +26,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
-import { listPalletMonitoring } from "@/lib/db/queries/pallet-monitoring";
+import { listPalletMonitoring, listStockPalletTraceability, type StockPalletTrace } from "@/lib/db/queries/pallet-monitoring";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
@@ -239,9 +239,9 @@ async function StockCountTabSection({ countId, error }: { countId?: string; erro
 // ─── Stock View tab (default) ─────────────────────────────────────────────────
 
 async function StockViewTab({ query }: { query?: string }) {
-  const rows = await listStockView(db);
+  const [rows, palletTrace] = await Promise.all([listStockView(db), listStockPalletTraceability(db)]);
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
-  const items = groupStockByItem(rows).filter((item) => !normalizedQuery || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => lot.lotNumber).join(" ")}`.toLowerCase().includes(normalizedQuery));
+  const items = groupStockByItem(rows, palletTrace).filter((item) => !normalizedQuery || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => `${lot.lotNumber} ${lot.pallets?.map((pallet) => `${pallet.palletId} ${pallet.locations.map((location) => location.label ?? "").join(" ")}`).join(" ") ?? ""}`).join(" ")}`.toLowerCase().includes(normalizedQuery));
 
   return (
     <div className="mt-5 space-y-5">
@@ -283,9 +283,10 @@ type AggregatedLot = {
   qualityUnavailableQty: number;
   // FEFO/FIFO priority within the item (1 = pick first).
   priority: number;
+  pallets: StockPalletTrace[];
 };
 
-function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
+function groupStockByItem(rows: StockViewRow[], palletTrace: Record<string, StockPalletTrace[]>): GroupedItem[] {
   // First pass: group rows by itemId, then by lotId within each item.
   // The query already orders by (items.code, lots.expiry_date, lots.created_at)
   // so FEFO/FIFO order is preserved by the insertion sequence.
@@ -361,6 +362,7 @@ function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
           expiryAcknowledgementRequiredQty: 0,
           qualityUnavailableQty: 0,
           priority: 0, // assigned in second pass
+          pallets: palletTrace[row.lotId] ?? [],
         },
       };
       itemEntry.lotMap.set(row.lotId, lotEntry);

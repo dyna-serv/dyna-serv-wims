@@ -41,6 +41,61 @@ function parseJson<T>(value: unknown): T[] {
   return [];
 }
 
+export type StockPalletTrace = {
+  palletId: string;
+  cartonCount: number;
+  available: number;
+  reserved: number;
+  locations: Array<{ id: string; label: string | null; cartons: number; cartonIds: string[] }>;
+};
+
+/** Original receiving pallet identity nested under the item's lot in Stock View. */
+export async function listStockPalletTraceability(db: DbLike): Promise<Record<string, StockPalletTrace[]>> {
+  const result = rowsOf(await db.execute(sql`
+    WITH location_units AS (
+      SELECT iu.pallet_ref, iu.lot_id, l.id AS location_id, l.label,
+        count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined'))::int AS cartons,
+        count(*) FILTER (WHERE iu.status='available')::int AS available,
+        count(*) FILTER (WHERE iu.status IN ('reserved','selected'))::int AS reserved,
+        COALESCE(jsonb_agg(iu.carton_id ORDER BY iu.unit_index)
+          FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined')), '[]'::jsonb) AS carton_ids
+      FROM public.inventory_units iu
+      JOIN public.locations l ON l.id=iu.location_id
+      WHERE iu.pallet_ref IS NOT NULL
+      GROUP BY iu.pallet_ref, iu.lot_id, l.id, l.label
+      HAVING count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined')) > 0
+    ), pallet_lots AS (
+      SELECT p.id AS pallet_uuid, p.pallet_id, lu.lot_id,
+        sum(lu.cartons)::int AS cartons,
+        sum(lu.available)::int AS available,
+        sum(lu.reserved)::int AS reserved,
+        jsonb_agg(jsonb_build_object('id',lu.location_id,'label',lu.label,
+          'cartons',lu.cartons,'cartonIds',lu.carton_ids) ORDER BY lu.label) AS locations
+      FROM public.pallets p
+      JOIN location_units lu ON lu.pallet_ref=p.id
+      WHERE p.handling_unit_type='pallet'
+      GROUP BY p.id,p.pallet_id,lu.lot_id
+    )
+    SELECT lot_id,pallet_id,cartons,available,reserved,locations
+    FROM pallet_lots ORDER BY pallet_id
+  `));
+  const output: Record<string, StockPalletTrace[]> = {};
+  for (const row of result) {
+    const lotId = String(row.lot_id);
+    (output[lotId] ??= []).push({
+      palletId: String(row.pallet_id),
+      cartonCount: Number(row.cartons ?? 0),
+      available: Number(row.available ?? 0),
+      reserved: Number(row.reserved ?? 0),
+      locations: parseJson<{ id: string; label: string | null; cartons: number; cartonIds: unknown }>(row.locations).map((location) => ({
+        ...location,
+        cartonIds: parseJson<string>(location.cartonIds),
+      })),
+    });
+  }
+  return output;
+}
+
 function toPalletRow(row: RawRow): PalletMonitorRow {
   return {
     id: String(row.id),
