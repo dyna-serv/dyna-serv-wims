@@ -59,7 +59,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     const result = await saveReceivingPalletDraft(actionResolver, { wrrId, clientRequestId, contents });
     if (result.ok) {
       if (String(formData.get("nextAction") ?? "") === "build_another") redirect(`/receiving/${wrrId}/receive/pallet/new?created=1`);
-      redirect(`/receiving/${wrrId}/receive/pallet/${result.draftId}/label`);
+      redirect(`/receiving/${wrrId}/receive/pallet/${result.draftId}/place?edit=1`);
     }
     redirect(`/receiving/${wrrId}/receive/pallet/new?error=${result.code}&requestId=${encodeURIComponent(clientRequestId)}`);
   }
@@ -67,10 +67,10 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl bg-slate-50 px-4 pb-8 pt-5 text-slate-950 sm:px-6 lg:px-8">
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
-      <ReceivingStepper current={canResumeNextStep ? "qr" : "grouping"} completed={canResumeNextStep ? ["grouping"] : []} />
-      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{canResumeNextStep ? "Pallet QR · Step 2 of 4" : "Pallet grouping · Step 1 of 4"}</p>
+      <ReceivingStepper current={canResumeNextStep ? "location" : "grouping"} completed={canResumeNextStep ? ["grouping"] : []} />
+      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{canResumeNextStep ? "Location assignment · Step 2 of 4" : "Pallet grouping · Step 1 of 4"}</p>
       <h1 className="mt-1 text-2xl font-bold">{canResumeNextStep ? "Continue receiving" : "Build one pallet"}</h1>
-      <p className="mt-2 text-base text-slate-700">{canResumeNextStep ? "Pallet grouping is complete. Resume the saved pallets to print and scan each Pallet ID, assign its storage location, then confirm placement." : "Count the item and lot cartons physically on this pallet. After saving, print and attach its Pallet ID label, scan it, choose one storage location, then confirm placement."}</p>
+      <p className="mt-2 text-base text-slate-700">{canResumeNextStep ? "Pallet grouping is complete. Resume the saved pallets to assign storage locations, print each Pallet ID, then scan and confirm placement." : "Count the item and lot cartons physically on this pallet. After saving, assign its storage location, print and attach its Pallet ID label, then scan and confirm placement."}</p>
       {released === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">The released pallet is no longer counted against the WRR. Its cartons are available for this new pallet.</p>}
       {created === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet contents saved. Build the next pallet from the remaining cartons below.</p>}
       {result === "pallet_placed" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet {pallet || "contents"} was placed{location ? ` at ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}. Continue building the next pallet from the remaining WRR quantity.</p>}
@@ -78,8 +78,8 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
       {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : "The pallet contents could not be saved. Refresh the page and try again. No inventory was posted."}</p>}
       {canResumeNextStep && stagedDraftRows[0] ? <section className="mt-5 rounded-2xl border border-brand-navy/20 bg-white p-5 shadow-sm" aria-labelledby="resume-receiving-heading">
         <h2 id="resume-receiving-heading" className="mt-1 text-xl font-bold text-slate-950">All expected cartons are assigned</h2>
-        <p className="mt-2 text-base text-slate-700">{stagedDraftRows.length} {stagedDraftRows.length === 1 ? "pallet is" : "pallets are"} saved and waiting for the next receiving step. Continue to print and scan the Pallet ID.</p>
-        <Link href={`/receiving/${wrrId}/receive/pallet/${stagedDraftRows[0].id}/label`} className="mt-4 flex min-h-16 w-full items-center justify-center rounded-lg bg-primary px-5 text-base font-bold text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Proceed to Step 2</Link>
+        <p className="mt-2 text-base text-slate-700">{stagedDraftRows.length} {stagedDraftRows.length === 1 ? "pallet is" : "pallets are"} saved and waiting for storage locations. Continue to Step 2 to assign them.</p>
+        <Link href={`/receiving/${wrrId}/receive/pallet/${stagedDraftRows[0].id}/place?edit=1`} className="mt-4 flex min-h-16 w-full items-center justify-center rounded-lg bg-primary px-5 text-base font-bold text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Proceed to Step 2</Link>
       </section> : <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} totalPalletsCreated={createdPalletRows.length} /></div>}
     </main>
   );

@@ -70,14 +70,11 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   }
   const locationSummary = [...locationCartonTotals].map(([label, cartons]) => `${label} · ${cartons} ${cartons === 1 ? "carton" : "cartons"}`).join(" · ");
   const palletVerified = query.scannedPalletId === draft.palletId;
-  // Require the physical Pallet ID scan before opening or saving the
-  // destination editor, including when an existing allocation is edited.
-  const editingAllocations = palletVerified && (query.edit === "1" || savedAllocations.length === 0);
-  const destinationSelected = palletVerified && !editingAllocations && savedAllocations.length > 0;
-  const currentStep: ReceivingStepId = !palletVerified ? "qr" : editingAllocations ? "location" : "confirmation";
+  const editingAllocations = query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId);
+  const destinationSelected = !editingAllocations && savedAllocations.length > 0;
+  const currentStep: ReceivingStepId = editingAllocations ? "location" : "confirmation";
   const completedSteps: ReceivingStepId[] = ["grouping"];
-  if (palletVerified) completedSteps.push("qr");
-  if (destinationSelected) completedSteps.push("location");
+  if (destinationSelected) completedSteps.push("location", "qr");
   let locationOptions: LocationOption[] = [];
   let locationOptionsUnavailable = false;
   try {
@@ -186,16 +183,16 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       const targetDraftId = String(formData.get("targetDraftId") ?? "");
       let allocations: unknown[] = [];
       try { allocations = JSON.parse(String(formData.get("allocations") ?? "[]")) as unknown[]; } catch { allocations = []; }
-      const result = await saveReceivingPalletDraftAllocations(actionResolver, { draftId, scannedPalletId: scannedPallet, allocations: allocations as Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> });
-      if (!result.ok) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1&error=${result.code}&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      const result = await saveReceivingPalletDraftAllocations(actionResolver, { draftId, allocations: allocations as Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> });
+      if (!result.ok) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1&error=${result.code}&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       if (targetDraftId && stagedDrafts.some((staged) => staged.id === targetDraftId)) {
         redirect(`/receiving/${wrrId}/receive/pallet/${targetDraftId}/place?edit=1&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       }
-      // The current draft was saved after scanning its Pallet ID. Show its
-      // placement confirmation, or scan the next pending pallet in the batch.
+      // Finish location assignment for every pallet before opening the label
+      // batch. Pallet QR verification remains part of Step 4 confirmation.
       const nextDraftId = (await getPalletDraftsNeedingLocations(wrrId)).find((pendingDraftId) => pendingDraftId !== draftId);
       if (nextDraftId) redirect(`/receiving/${wrrId}/receive/pallet/${nextDraftId}/place?edit=1&batchTotal=${encodeURIComponent(batchTotalParam)}`);
-      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (flowAction === "verify_qr") {
       const editParam = formData.get("editAllocations") === "1" ? "&edit=1" : "";
@@ -237,12 +234,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   }
 
   const batchSuffix = batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
-  const stepLabel = currentStep === "qr" ? `Pallet QR · Step 2 of 4${batchSuffix}` : currentStep === "location" ? `Location assignment · Step 3 of 4${batchSuffix}` : `Storage confirmation · Step 4 of 4${batchSuffix}`;
+  const stepLabel = currentStep === "location" ? `Location assignment · Step 2 of 4${batchSuffix}` : `Storage confirmation · Step 4 of 4${batchSuffix}`;
   const groupingHref = `/receiving/${wrrId}/receive/pallet/new`;
   const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}&edit=1`;
   const labelHref = `/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}`;
-  const previousStepHref = currentStep === "confirmation" ? locationHref : currentStep === "location" ? labelHref : groupingHref;
-  const previousStepLabel = currentStep === "confirmation" ? "Edit storage locations" : currentStep === "location" ? "Back to Pallet QR label" : "Back to pallet grouping";
+  const previousStepHref = currentStep === "confirmation" ? locationHref : groupingHref;
+  const previousStepLabel = currentStep === "confirmation" ? "Edit storage locations" : "Back to pallet grouping";
   const completedInThisBatch = Math.min(committedDrafts.length, Math.max(0, batchTotal - stagedDrafts.length));
   const batchPalletStatuses = [
     ...(completedInThisBatch > 0 ? committedDrafts.slice(-completedInThisBatch) : []).map((pallet) => ({ ...pallet, status: "Completed" as const })),
@@ -254,7 +251,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const stepLinks = {
     grouping: groupingHref,
     ...(destinationSelected ? { location: locationHref } : {}),
-    ...(palletVerified ? { qr: labelHref } : {}),
+    ...(destinationSelected ? { qr: labelHref } : {}),
   } satisfies Partial<Record<ReceivingStepId, string>>;
 
   return <main className="mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 pt-4 pb-6 text-slate-950">
@@ -262,7 +259,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     {!editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
     {editingAllocations && <Link href={previousStepHref} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5">{previousStepLabel}</Link>}
-    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{editingAllocations ? stepLabel : `Confirmation · Step 4 of 4${batchSuffix}`}</p>
+    <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 text-2xl font-bold">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
       <h2 className="text-base font-bold">Pallets in this receiving batch</h2>
@@ -277,7 +274,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     {query.error && <div className="mt-4 space-y-2"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.error === "location_occupied" && !editingAllocations && <Link href={locationHref} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">Change storage location</Link>}</div>}
     <form id="location-allocation-form" action={place} className="mt-4 space-y-3">
       {editingAllocations && <>
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} locationSummary={locationSummary} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
         {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Storage locations with remaining capacity are occupied by other pallets. Choose an available location or ask a supervisor to review the rack assignments.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Proceed to Step 2" : "Proceed to Step 3"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
@@ -287,11 +283,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} locationSummary={locationSummary} />
       </>}
 
-      {!palletVerified && <>
+      {!editingAllocations && !palletVerified && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
         <input type="hidden" name="flowAction" value="verify_qr" />
-        {query.edit === "1" && <input type="hidden" name="editAllocations" value="1" />}
       </>}
 
       {palletVerified && !editingAllocations && <div className="space-y-3">
@@ -311,7 +306,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{batchTotal > 1 && batchOrdinal < batchTotal ? "Proceed to Step 3" : "Confirm placement"}</button>
+        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{batchTotal > 1 && batchOrdinal < batchTotal ? "Continue" : "Confirm placement"}</button>
       </div>}
     </form>
   </main>;

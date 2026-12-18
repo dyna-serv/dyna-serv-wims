@@ -92,9 +92,10 @@ locations, and edits are capped to that remaining quantity.
 
 When Step 1 has allocated every expected carton and staged pallets remain, the
 grouping route shows Step 2 as current and provides “Proceed to Step 2” to the
-first staged pallet's label page. This lets staff resume after leaving the
-workflow without opening an empty pallet form. Apple HIG Design Principles and
-Accessibility were reviewed on 2026-12-18 for predictable next actions,
+first staged pallet's location editor. After all allocations are saved, Step 3
+opens the pallet label batch; Step 4 scans and confirms placement. This lets
+staff resume without opening an empty pallet form. Apple HIG Design Principles
+and Accessibility were reviewed on 2026-12-18 for predictable next actions,
 accessible status cues, and clear keyboard/touch navigation; platform-only
 patterns do not apply to this web workflow.
 
