@@ -70,6 +70,7 @@ Scan results combine wording, iconography, and a short success/error signal. Sta
 Always show the current line, completed/total count, item/location/lot identity, and safe recovery path. Users should never need to infer whether a physical action was successfully committed.
 3.6 Progressive disclosure for office density
 Office screens may use search, filters, tabs, data tables, expandable rows, and inline drill-downs. Dense desktop patterns should not be carried into floor workflows.
+All tab bars use square tab edges and a flat, square-ended underline for the active tab. Do not use rounded pills, enclosed active tabs, or shadows on the active indicator.
 3.7 Authorization is part of the experience
 Navigation is capability-filtered and server authorization remains authoritative. Unavailable access should be explained without exposing protected records.
 3.8 External context stays external

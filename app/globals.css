@@ -1981,8 +1981,9 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
   bottom: 0;
   left: 0;
   height: 2px;
+  border-radius: 0 !important;
   background: currentColor;
-  box-shadow: 0 2px 3px color-mix(in srgb, currentColor 28%, transparent);
+  box-shadow: none;
   content: "";
   pointer-events: none;
 }
