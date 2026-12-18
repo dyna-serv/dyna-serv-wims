@@ -23,11 +23,20 @@ export function postgresErrorDetails(error: unknown): ErrorDetails {
   };
 }
 
-export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "schema_outdated" | null {
+export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "location_unavailable" | "location_unverified" | "capacity_exceeded" | "schema_outdated" | null {
   const details = postgresErrorDetails(error);
   if (details.code === "23505" && details.constraint === "pallets_one_active_per_location_unique") {
     return "location_occupied";
   }
+  if (details.constraint === "storage_position_unavailable") return "location_unavailable";
+  if (details.constraint === "storage_position_unverified") return "location_unverified";
+  if ([
+    "storage_position_pallet_count",
+    "storage_position_cbm_capacity",
+    "storage_position_weight_limit",
+    "storage_position_dimensions",
+    "storage_position_stacking_height",
+  ].includes(details.constraint ?? "")) return "capacity_exceeded";
   const message = `${details.message ?? ""} ${details.detail ?? ""}`.toLowerCase();
   // Migration 0100's old trigger requires one pallets.location_id. A split
   // placement is valid only after migration 0133 replaces that trigger.

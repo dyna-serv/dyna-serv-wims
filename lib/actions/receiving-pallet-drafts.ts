@@ -44,7 +44,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_unverified" | "location_occupied" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
@@ -381,9 +381,6 @@ export async function commitReceivingPalletDraft(
       const pallet = (await runRows(tx, `INSERT INTO public.pallets (pallet_id,item_id,lot_number,lot_id,wrr_item_id,carton_count,external_reference,location_id,length_cm,width_cm,height_cm,weight_kg)
         VALUES ($1,NULL,NULL,NULL,NULL,$2,$3,NULL,$4,$5,$6,$7) RETURNING id`, [draft.pallet_id,totalCartons,draft.external_reference,palletMeasurements.measured_length_cm,palletMeasurements.measured_width_cm,palletMeasurements.measured_height_cm,palletMeasurements.weight_kg]))[0];
       if (!pallet) throw new Error("pallet_insert_failed");
-      // Remove the staged reservation before the committed pallet allocations
-      // become visible to capacity triggers in this same transaction.
-      await runRows(tx, "UPDATE public.receiving_pallet_drafts SET status='committed',committed_pallet_uuid=$2,committed_at=now(),updated_at=now() WHERE id=$1", [input.draftId,pallet.id]);
       let units = 0;
       let transactionSequence = 0;
       let palletPosition = 0;
@@ -427,6 +424,10 @@ export async function commitReceivingPalletDraft(
         }
         await runRows(tx, `INSERT INTO public.wrr_item_putaway_allocations (wrr_item_id,location_id,qty,created_by_user_id) VALUES ($1,$2,$3,$4) ON CONFLICT (wrr_item_id,location_id) DO UPDATE SET qty=public.wrr_item_putaway_allocations.qty+EXCLUDED.qty,updated_at=now()`, [lineId,entry.locationId,entry.cartonCount,session.userId]);
       }
+      // Keep the draft staged until its pallet contents and destinations exist;
+      // the database transition guard validates conservation at commit time.
+      const primaryLocationId = allocationLocations.length === 1 ? String(allocationLocations[0].location_id) : null;
+      await runRows(tx, "UPDATE public.pallets SET location_id=$2,updated_at=now() WHERE id=$1", [pallet.id,primaryLocationId]);
       await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,{ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons },session.userId]);
       const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? String(allocationLocations[0].label) : "Multiple storage locations", cartons:totalCartons, units, inspection };
       if (expiryLines.length && input.expiryAcknowledgement) {
