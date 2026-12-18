@@ -66,7 +66,7 @@ export function ReportsHeader({ range, accountId, onApplyRange, canExport, canRe
       </>}
     </div>
     </div>
-    <form className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-white p-4" onSubmit={(event) => {
+    <form className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border bg-surface-white p-4" onSubmit={(event) => {
       event.preventDefault();
       const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
       if (!Number.isFinite(days) || days < 0 || days > 365) { setError("Choose a valid date range of up to 366 days."); return; }
@@ -93,12 +93,14 @@ export function ReportsHeader({ range, accountId, onApplyRange, canExport, canRe
           }} className={`min-h-11 rounded-lg border px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy ${selected ? "border-brand-navy bg-brand-navy text-white" : "border-border bg-surface-white text-on-surface hover:bg-surface-light-grey"}`}>{preset.label}</button>;
         })}
       </div>
-      <FilterDateInput id="reports-from" name="from" label="From" required value={from} onChange={(event) => setFrom(event.target.value)} />
-      <FilterDateInput id="reports-to" name="to" label="To" required value={to} onChange={(event) => setTo(event.target.value)} />
-      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Group by<SearchableSelect value={interval} onChange={(event) => setInterval(event.target.value as ReportInterval)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="daily">Day</option><option value="weekly">Week</option><option value="monthly">Month</option></SearchableSelect></label>
-      <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Inventory model<SearchableSelect value={flow} onChange={(event) => setFlow(event.target.value as ReportFlow)} className="min-h-11 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="all">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option></SearchableSelect></label>
-      <Button type="submit" variant="outline">Apply filters</Button>
-      {error && <p role="alert" className="w-full text-[14px] text-status-held">{error}</p>}
+      <div className="grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_auto]">
+        <FilterDateInput id="reports-from" name="from" label="From" required value={from} onChange={(event) => setFrom(event.target.value)} className="w-full" />
+        <FilterDateInput id="reports-to" name="to" label="To" required value={to} onChange={(event) => setTo(event.target.value)} className="w-full" />
+        <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Group by<SearchableSelect value={interval} onChange={(event) => setInterval(event.target.value as ReportInterval)} className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="daily">Day</option><option value="weekly">Week</option><option value="monthly">Month</option></SearchableSelect></label>
+        <label className="flex min-w-0 flex-col gap-1 text-[14px] text-text-grey">Inventory model<SearchableSelect value={flow} onChange={(event) => setFlow(event.target.value as ReportFlow)} className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-surface-white px-3 text-on-surface"><option value="all">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option></SearchableSelect></label>
+        <Button type="submit" variant="outline" className="w-full sm:col-span-2 xl:col-span-1 xl:w-auto">Apply filters</Button>
+      </div>
+      {error && <p role="alert" className="text-[14px] text-status-held">{error}</p>}
     </form>
   </div>;
 }

@@ -71,6 +71,7 @@ Always show the current line, completed/total count, item/location/lot identity,
 3.6 Progressive disclosure for office density
 Office screens may use search, filters, tabs, data tables, expandable rows, and inline drill-downs. Dense desktop patterns should not be carried into floor workflows.
 All tab bars use square tab edges and a flat, square-ended underline for the active tab. Do not use rounded pills, enclosed active tabs, or shadows on the active indicator.
+Reports section navigation keeps that same flat underline treatment and shares its row with Customize reports on wide screens. Reporting date/model controls align in a responsive grid with Apply filters; stack controls when the available width requires it.
 For data-list pages, keep search, filters, and list actions together inside the list's primary cream card. Do not render a second toolbar above the card or duplicate status filters elsewhere on the page.
 Place filter controls in a full-width region inside the card, separate from the title row when the controls cannot fit beside it. Use content-driven responsive grids that wrap or stack controls; never clip fields or create horizontal overflow in the card.
 3.7 Authorization is part of the experience
