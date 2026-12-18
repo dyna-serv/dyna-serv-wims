@@ -15,6 +15,7 @@ import { pallets } from "@/lib/db/schema/pallets";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { commitReceivingPalletDraft, saveReceivingPalletDraftAllocations } from "@/lib/actions/receiving-pallet-drafts";
 import { type LocationOption } from "../../../_components/LocationCombobox";
+import { normalisePalletId } from "@/lib/receiving/loop-rules";
 import { PalletQrScanInput } from "./PalletQrScanInput";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
@@ -24,6 +25,8 @@ import { AllocationVerificationFields } from "./AllocationVerificationFields";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 
 const messages: Record<string, string> = {
+  pallet_scan_mismatch: "The scanned value did not match this pallet after normalization. The pallet has not been placed; scan its label again or check that the open pallet is the one on the physical load.",
+  pallet_scan_required: "Scan this pallet's QR label before confirming placement. Nothing was posted.",
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
   location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
@@ -69,7 +72,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     locationCartonTotals.set(label, (locationCartonTotals.get(label) ?? 0) + allocation.cartonCount);
   }
   const locationSummary = [...locationCartonTotals].map(([label, cartons]) => `${label} · ${cartons} ${cartons === 1 ? "carton" : "cartons"}`).join(" · ");
-  const palletVerified = query.scannedPalletId === draft.palletId;
+  const palletVerified = normalisePalletId(query.scannedPalletId ?? "") === normalisePalletId(draft.palletId);
   const editingAllocations = query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId);
   const destinationSelected = !editingAllocations && savedAllocations.length > 0;
   const currentStep: ReceivingStepId = editingAllocations ? "location" : "confirmation";
@@ -146,18 +149,19 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           remaining: Math.max(0, maximum - occupied),
           locationOccupied: Number(candidate.activePalletCount) > 0 || Number(candidate.stagedSinglePalletCount) > 0,
           reservedByStagedPallet: Number(candidate.stagedSinglePalletCount) > 0,
+          isFull: Math.max(0, maximum - occupied) <= 0,
         };
       })
-      .filter((candidate) => candidate.label && candidate.remaining > 0)
-      .sort((a, b) => a.remaining - b.remaining);
+      .filter((candidate) => candidate.label)
+      .sort((a, b) => Number(a.isFull) - Number(b.isFull) || a.remaining - b.remaining);
     locationOptions = [
       ...storageCandidates.map((candidate) => ({
         id: candidate.label!,
         label: candidate.label!,
         detail: candidate.locationOccupied
           ? candidate.reservedByStagedPallet ? "Storage · assigned to another single-location pallet" : "Storage · occupied by an active pallet"
-          : `Storage · ${candidate.remaining.toFixed(2)} CBM remaining`,
-        disabled: candidate.locationOccupied,
+          : candidate.isFull ? "Storage · at capacity" : `Storage · ${candidate.remaining.toFixed(2)} CBM remaining`,
+        disabled: candidate.locationOccupied || candidate.isFull,
         capacity: {
           occupied: candidate.occupied,
           maximum: candidate.maximum,
@@ -196,7 +200,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     }
     if (flowAction === "verify_qr") {
       const editParam = formData.get("editAllocations") === "1" ? "&edit=1" : "";
-      if (scannedPallet !== draft.palletId) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}${editParam}`);
+      if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}${editParam}`);
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}${editParam}`);
     }
     const input = {
@@ -272,11 +276,11 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </li>)}</ul>
     </section>}
     {query.error && <div className="mt-4 space-y-2"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.error === "location_occupied" && !editingAllocations && <Link href={locationHref} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">Change storage location</Link>}</div>}
-    <form id="location-allocation-form" action={place} className="mt-4 space-y-3">
+    <form id="location-allocation-form" action={place} className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No eligible Storage location is available. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Storage locations with remaining capacity are occupied by other pallets. Choose an available location or ask a supervisor to review the rack assignments.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Proceed to Step 2" : "Proceed to Step 3"} batchPallets={stagedDrafts.map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
+        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No Storage locations are configured. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No Storage location can fit this pallet. Choose another allocation or ask a supervisor to review location capacity and occupancy.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationLabel: row.locationLabel ?? "", cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Proceed to Step 2" : "Proceed to Step 3"} batchPallets={(draftsNeedingLocations.length > 0 ? stagedDrafts : stagedDrafts.filter((staged) => staged.id === draftId)).map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
       </>}
 
       {!editingAllocations && <>

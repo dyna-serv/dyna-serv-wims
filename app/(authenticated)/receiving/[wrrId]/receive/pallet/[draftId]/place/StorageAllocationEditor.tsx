@@ -38,7 +38,7 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
     options.some((option) => option.label === allocation.locationLabel && !option.disabled));
   const capacityValid = [...cbmTotals].every(([label, requested]) => {
     const option = options.find((candidate) => candidate.label === label);
-    return Boolean(option && (option.disabled || requested <= Number(option.capacity?.remaining ?? Number.POSITIVE_INFINITY) + 1e-6));
+    return Boolean(option && !option.disabled && requested <= Number(option.capacity?.remaining ?? Number.POSITIVE_INFINITY) + 1e-6);
   });
   const complete = allContentsAssigned && chosenOptionsValid && capacityValid;
   const totalCartons = contents.reduce((sum, content) => sum + content.cartonCount, 0);
@@ -91,8 +91,17 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
                 const chosenCbm = destination.cartonCount * (Number(content.unitCbm) || 0);
                 const locationOptions = options.map((option) => {
                   const remaining = Number(option.capacity?.remaining ?? Number.POSITIVE_INFINITY);
-                  const fits = remaining + 0.000001 >= chosenCbm;
-                  return { ...option, detail: option.capacity ? `Storage · ${remaining.toFixed(2)} CBM remaining` : option.detail, disabled: option.disabled || !fits };
+                  const usedByOtherRows = contents.reduce((total, otherContent) => {
+                    const otherRows = destinationsByContent[otherContent.id] ?? [];
+                    return total + otherRows.reduce((rowTotal, otherRow, rowIndex) => {
+                      if (otherContent.id === content.id && rowIndex === index) return rowTotal;
+                      if (otherRow.locationLabel !== option.label) return rowTotal;
+                      return rowTotal + otherRow.cartonCount * (Number(otherContent.unitCbm) || 0);
+                    }, 0);
+                  }, 0);
+                  const availableForThisRow = Math.max(0, remaining - usedByOtherRows);
+                  const fits = availableForThisRow + 0.000001 >= chosenCbm;
+                  return { ...option, detail: option.capacity ? `Storage · ${availableForThisRow.toFixed(2)} CBM available for this allocation` : option.detail, disabled: option.disabled || !fits };
                 });
                 return <div key={`${content.id}-${index}`} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
                   <LocationCombobox id={`storage-${content.id}-${index}`} options={locationOptions} value={destination.locationLabel} onChange={(value) => updateDestination(content.id, index, "locationLabel", value)} placeholder="Search available storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}, allocation ${index + 1}`} />

@@ -53,7 +53,7 @@ The following column names are final per the approved `01` schema. All forms, va
 
 No provisional field names (`sku`, `warehouse_id`, or flow-specific columns) appear in the approved schema. The cross-reference fields `supplier_item_code`, `customer_item_code`, and `dsgc_item_number` are the final names; forms and API contracts must not use alternate names for these columns.
 
-**`locations`** (amended 2026-10-23, pending reapproval) — `id`, `zone` (varchar 50, constrained to `storage`, `rcv`, or `hold`), `rack`, `level`, `position`, and `label` (all nullable for `rcv`/`hold`; label is server-generated and unique for `storage`), `location_type` (existing enum), `max_cbm_capacity` (nullable for `rcv`/`hold` and positive for `storage`), `is_active`, and `created_at`. Storage rows require rack `A`–`I`, level `1`–`4`, position `1`–`30` for A or `1`–`15` for B–I. RCV/Hold are tracking-only and never receive placeholder rack fields or labels.
+**`locations`** (amended 2026-12-18) — storage positions include positive `max_pallet_count` (default `1` for existing rows), effective `max_cbm_capacity` in m³, centimetre dimensions, optional `max_weight_kg`, and stacking permission/height. The entered m³ maximum cannot exceed geometric volume. New controls use the existing authorized location configuration flow and audit changes. See the approved shared pallet capacity amendment for validation and migration rules.
 
 ## 3. Route and shell integration
 

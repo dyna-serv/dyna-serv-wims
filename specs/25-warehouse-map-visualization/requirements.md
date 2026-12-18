@@ -39,7 +39,11 @@ across 4 layers; racks B–E have 12 per layer across 4 layers; racks F–G have
 tracking records and SHALL not render as rack cells because they have no rack,
 level, position, label, or capacity.
 
-For the Map View, each rendered cell represents exactly one pallet position.
+For the Map View, each rendered cell represents exactly one configured Storage
+position. A cell may contain multiple Pallet IDs when that position's approved
+count, capacity, physical-fit, and stacking limits permit it. Existing
+positions default to one pallet. See the approved [shared pallet capacity
+amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
 Therefore Rack A has a map maximum of 120 pallet positions (4 layers × 30
 positions). This is a layout-position count for the map and does not replace
 the canonical CBM capacity or inventory-status calculations.

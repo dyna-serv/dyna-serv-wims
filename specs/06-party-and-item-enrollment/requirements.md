@@ -25,7 +25,7 @@ Across all user-facing enrollment forms, tables, headers, and UI screens:
 
 - An `Organization` (`party`) has one or more canonical business classifications: Supplier, Customer, End-Customer, or Internal Supplies. `party_roles` are business classifications, not application-user roles. Legacy `vendor` maps to Supplier and legacy `internal_warehouse` maps to Internal Supplies during migration; neither legacy label is offered for new enrollment.
 - An `item` is the shared product master record. The form hierarchy starts with the **Inventory Model** (`vmi`, `trading`, `supplies`) dropdown, followed by Category and Subcategory.
-- A `location` is a physical warehouse storage slot (`zone`, `rack`, `level`, `position`, formatted `label`, `location_type`, `max_cbm_capacity`, `is_active`).
+- A `location` is a physical warehouse storage position (`zone`, `rack`, `level`, `position`, formatted `label`, `location_type`, effective m³ capacity, `max_pallet_count`, optional kg/stacking limits, `is_active`).
 - `item_categories` are selected as reference data; hierarchy management belongs to `17-product-categorization-and-classification`.
 - Trading pricing belongs to `13-trading-orders-and-pricing`; VMI billing belongs to `12-vmi-billing`.
 - Role semantics are explicit: **Supplier** is the Trading-side inbound source/procurement relationship; **Customer** is the company's direct commercial buyer for VMI and Trading and the billable role when used as the commercial customer; **End-Customer** is the non-billable downstream delivery recipient; **Internal Supplies** is for internal warehouse use. A party may hold both Customer and End-Customer classifications, but billing is determined by the transaction's customer/bill-to role, not by the presence of an End-Customer classification. Supplier may also be an End-Customer in a separate relationship. These classifications do not grant application access.
@@ -78,6 +78,7 @@ Across all user-facing enrollment forms, tables, headers, and UI screens:
 4. `location_type` SHALL be selected from `receiving_bay`, `inspection`, `storage`, `picking`, `dispatch`.
 5. Deactivation (`is_active = false`) SHALL prevent new workflow assignments while preserving historical balances.
 6. The location Table View SHALL include Storage, RCV, and Hold rows. RCV/Hold rows SHALL remain discoverable there even though they have no rack-map cell.
+7. Storage position configuration SHALL include maximum pallet count (positive integer, default `1` for existing positions), maximum gross weight where configured, and stacking permission/height. Effective CBM SHALL be capped by the position dimensions in centimetres. See the approved [shared pallet capacity amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
 
 ### R4. Authorization, accessibility & 3-component error feedback
 

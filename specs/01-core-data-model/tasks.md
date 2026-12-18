@@ -94,6 +94,15 @@ The approved amendment decision is: `lot_history_export` refreshes daily, retain
 
 #### Amendment verification
 
+### Approved amendment — shared Storage position capacity (2026-12-18)
+
+- [ ] Add `max_pallet_count` default `1`, maximum weight, stacking policy, and final pallet dimension/weight snapshots. Preserve existing location and pallet records.
+- [ ] Replace the one-active-pallet unique index with serialized transactional count, m³, kg, geometry, and stacking enforcement covering direct and allocation-backed pallet locations.
+- [ ] Backfill existing Storage positions to one pallet and prove migrations preserve all inventory quantities and history.
+- [ ] Add real-Postgres concurrency, rollback, constraint, and RLS tests for simultaneous placements and split allocations.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
 - [ ] Real Postgres: apply the full migration chain and prove Organization/
   Inventory Model compatibility projections preserve existing rows and RLS.
 - [ ] Real Postgres: race transfer creation, WRR scan, inspection resolution,

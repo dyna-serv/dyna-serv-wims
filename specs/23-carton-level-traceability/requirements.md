@@ -3,6 +3,16 @@
 Status: Approved
 Updated: 2026-12-17 — Product Owner pallet-only amendment
 
+## Approved amendment — shared Storage position capacity (2026-12-18)
+
+The 2026-12-10 one-pallet-per-position amendment is superseded for Storage
+positions. A position may contain multiple active pallets within its configured
+maximum pallet count, effective volume, weight, physical dimensions, and
+stacking limits. Pallet-to-position allocation rows remain authoritative for
+multi-location and shared-position traceability; each Pallet ID is counted
+once per distinct location. Existing positions default to one pallet. See the
+approved [shared pallet capacity amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
+
 ## Purpose
 
 This specification defines physical handling-unit identity and traceability for

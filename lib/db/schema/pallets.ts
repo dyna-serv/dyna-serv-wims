@@ -1,6 +1,6 @@
 // `pallets` — specs/23-carton-level-traceability amendments (pallet label format,
 // one pallet per position); migrations 0079_pallets.sql, 0080_one_pallet_per_position.sql.
-import { type AnyPgColumn, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, check, index, integer, numeric, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { items } from "./items";
 import { lots } from "./lots";
@@ -30,6 +30,10 @@ export const pallets = pgTable("pallets", {
   externalReference: text("external_reference"), // vendor label, evidence only
   locationId: uuid("location_id").references(() => locations.id), // pallet-to-position link
   locationZone: text("location_zone"), // derived by trigger from locations.zone; never client-set
+  lengthCm: numeric("length_cm", { precision: 10, scale: 2 }),
+  widthCm: numeric("width_cm", { precision: 10, scale: 2 }),
+  heightCm: numeric("height_cm", { precision: 10, scale: 2 }),
+  weightKg: numeric("weight_kg", { precision: 10, scale: 3 }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({

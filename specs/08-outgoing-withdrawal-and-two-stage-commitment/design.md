@@ -381,7 +381,7 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 
 - Stage 1 still reserves exact `inventory_units` rows. Those rows exist from receiving with derived identity, so reservations stay exact.
 - Breakout writes the carton label event and a carton history row in the same transaction as the reservation change.
-- Position is taken from `locations` (one active pallet per position). Pick sequence follows `locations.pick_sequence` (lot-group draft R-LG-15).
+- Position is taken from `locations`. A position may contain several source Pallet IDs only within its configured capacity; source-pallet allocation remains explicit in the pick plan. Pick sequence follows `locations.pick_sequence` (lot-group draft R-LG-15).
 
 ## Decisions — partial-pick proof and short-count approval (2026-12-10)
 

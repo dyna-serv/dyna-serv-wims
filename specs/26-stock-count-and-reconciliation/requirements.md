@@ -40,6 +40,13 @@ It is not inbound Receiving and not Data Migration. Receiving handles arriving W
 
 ## 5. Roles and edge cases
 
+### Shared Storage positions — approved 2026-12-18
+
+Count work at a shared position SHALL distinguish and enumerate every active
+Pallet ID and its item/lot allocations. A location count SHALL not collapse
+distinct pallets or infer one pallet from position occupancy. See the approved
+[shared pallet capacity amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
+
 1. Warehouse Staff may view assigned count work and record counts.
 2. Supervisors may review, request recount, approve, reject, and post; self-approval is prohibited.
 3. Administrators have oversight and controlled recovery access.

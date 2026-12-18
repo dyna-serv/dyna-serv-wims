@@ -108,6 +108,14 @@ export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated
         <aside className="min-w-0 lg:sticky lg:top-5"><PalletVisualization rows={visualizationRows} label="Live pallet preview" /></aside>
       </div>
 
+      <details className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+        <summary className="min-h-11 cursor-pointer py-2 font-label text-label font-semibold text-slate-800">Optional measured pallet size and weight</summary>
+        <p className="mb-3 text-sm text-slate-600">Use these only when the loaded pallet differs from the item-master estimate. Measurements help verify whether a storage position physically fits.</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[["measuredLengthCm", "Length (cm)"], ["measuredWidthCm", "Width (cm)"], ["measuredHeightCm", "Height (cm)"], ["measuredWeightKg", "Total weight (kg)"]].map(([name, label]) => <label key={name} className="text-sm font-semibold text-slate-700">{label}<input name={name} type="number" min="0.01" step="0.01" inputMode="decimal" className={`${controlClass} mt-1`} /></label>)}
+        </div>
+      </details>
+
       {error && <p role="alert" className="mt-5 rounded-lg border border-rose-300 bg-rose-50 p-3 font-body text-body-sm text-rose-900">{error}</p>}
       <footer className="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="font-mono text-body-sm text-slate-600">{selectedCartons} cartons · {selectedCbm.toFixed(2)} CBM · {selectedUnits} units</p><div className="flex flex-col gap-2 sm:flex-row"><button type="submit" name="nextAction" value="build_another" disabled={!selected.length} className="min-h-11 rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save &amp; build another pallet</button><button type="submit" disabled={!selected.length} className="min-h-12 rounded-lg bg-brand-navy px-4 text-base font-bold text-white shadow-sm hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save pallet contents</button></div></footer>
     </form>

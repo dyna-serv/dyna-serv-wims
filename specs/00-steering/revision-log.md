@@ -3658,3 +3658,22 @@ event, expiry acknowledgement, and idempotency result. A second full rollback
 replay passed, including deferred constraints. No inventory was posted and the
 staged pallet remains available for the operator to retry. See the approved
 Receiving/Inventory refinement amendment for the verification record.
+
+
+## 2026-12-18 — Approved shared Storage position capacity and Receiving layout
+
+The Product Owner approved multiple active pallets per Storage position when
+configured pallet count, effective CBM, weight, physical dimensions, and
+stacking/clearance rules permit it. Existing positions keep a maximum of one
+pallet until explicitly configured. Receiving estimates mixed-manifest CBM and
+gross weight from item-master outer-carton snapshots, supports optional
+measured pallet overrides, and treats missing physical-fit evidence as
+unverified. Capacity checks must be transactional and include other staged
+allocations without counting the current original pallet more than once.
+Historical pallet and inventory quantities remain unchanged.
+
+Approved cross-feature contract: `storage-position-shared-pallet-capacity-
+amendment-2026-12-18.md`; requirements/design/tasks updated for 01, 06, 07,
+08, 23, 25, and 26. UI guidance reviewed: Apple HIG Layout, Inputs, and
+Accessibility; local `/ui-ux-pro-max` guidance for progressive disclosure,
+compact forms, and clear validation feedback.

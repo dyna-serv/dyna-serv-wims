@@ -221,3 +221,13 @@ Product Owner approval: User, 2026-12-17. Second approval: System standing appro
 
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
+
+
+## Shared Storage position read contract amendment (2026-12-18)
+
+Pick availability and source-location displays MUST account for every active
+Pallet ID at a shared Storage position. A position may hold multiple pallets
+only under the approved per-position count, effective CBM, weight, dimensions,
+and stacking limits in `specs/00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md`.
+Inventory quantities remain sourced from lot-location balances; pallet counts
+are sourced from distinct original Pallet IDs, never allocation-row count.

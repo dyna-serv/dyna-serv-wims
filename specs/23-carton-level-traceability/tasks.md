@@ -18,6 +18,14 @@ Updated: 2026-12-17 — Product Owner pallet-only amendment
 
 ## Implementation and verification
 
+### Approved amendment — shared Storage position capacity (2026-12-18)
+
+- [ ] Show every active Pallet ID and allocation at shared positions in pallet/location traceability.
+- [ ] Preserve one Pallet ID and digital carton provenance while a pallet spans locations and positions.
+- [ ] Verify shared-position counts never duplicate quantity totals in inventory, pick, dispatch, and history views.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
 - [x] Remove new physical per-carton ID generation, labels, scan acceptance,
       and operator-facing physical identity from receiving and migration paths.
 - [x] Add pallet pick allocation, pause lifecycle, outbound manifest, count

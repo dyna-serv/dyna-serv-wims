@@ -35,6 +35,13 @@ UAT completion.
 
 ## D. Verification
 
+### Approved amendment — shared Storage position capacity (2026-12-18)
+
+- [ ] Count every Pallet ID and item/lot allocation at a shared location without collapsing pallet identity or duplicating quantity.
+- [ ] Verify counts, recounts, and variance posting for positions with multiple active pallets.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
 - [ ] Add unit tests for variance and edge-case rules.
 - [ ] Add real-Postgres RLS/concurrency/idempotency tests.
 - [ ] Add browser tests for mobile counting and desktop approval.

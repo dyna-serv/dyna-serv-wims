@@ -205,6 +205,16 @@ Status: Pending Reapproval
 
 ## Sign-off
 
+### Approved shared pallet capacity amendment — 2026-12-18
+
+- [ ] Add authorized location configuration for `max_pallet_count`, maximum weight, stacking permission/height, and dimension-bounded m³ capacity; default existing positions to one pallet.
+- [ ] Verify capacity display and configuration at narrow/wide sizes, including the reported 10,000 m³ case.
+- [ ] Add validation and authorization tests for positive limits and audited configuration updates.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
+## Sign-off
+
 ## Zone-only tracking areas amendment — 2026-10-23
 
 Status: Approved

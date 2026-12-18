@@ -56,7 +56,16 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     try { contents = JSON.parse(String(formData.get("contents") ?? "[]")); } catch { redirect(`/receiving/${wrrId}/receive/pallet/new?error=invalid&requestId=${encodeURIComponent(String(formData.get("clientRequestId") ?? ""))}`); }
     const clientRequestId = String(formData.get("clientRequestId") ?? "");
     const actionResolver = await createPageResolver();
-    const result = await saveReceivingPalletDraft(actionResolver, { wrrId, clientRequestId, contents });
+    const measurementValue = (name: string) => {
+      const raw = String(formData.get(name) ?? "").trim();
+      return raw ? Number(raw) : null;
+    };
+    const result = await saveReceivingPalletDraft(actionResolver, { wrrId, clientRequestId, contents, measurement: {
+      lengthCm: measurementValue("measuredLengthCm"),
+      widthCm: measurementValue("measuredWidthCm"),
+      heightCm: measurementValue("measuredHeightCm"),
+      weightKg: measurementValue("measuredWeightKg"),
+    } });
     if (result.ok) {
       if (String(formData.get("nextAction") ?? "") === "build_another") redirect(`/receiving/${wrrId}/receive/pallet/new?created=1`);
       redirect(`/receiving/${wrrId}/receive/pallet/${result.draftId}/place?edit=1`);
@@ -65,12 +74,14 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-7xl bg-slate-50 px-4 pb-8 pt-5 text-slate-950 sm:px-6 lg:px-8">
+    <main className="mx-auto min-h-screen w-full max-w-4xl bg-slate-50 px-4 pb-8 pt-4 text-slate-950 sm:px-6">
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="mb-4" />
       <ReceivingStepper current={canResumeNextStep ? "location" : "grouping"} completed={canResumeNextStep ? ["grouping"] : []} />
-      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{canResumeNextStep ? "Location assignment · Step 2 of 4" : "Pallet grouping · Step 1 of 4"}</p>
-      <h1 className="mt-1 text-2xl font-bold">{canResumeNextStep ? "Continue receiving" : "Build one pallet"}</h1>
-      <p className="mt-2 text-base text-slate-700">{canResumeNextStep ? "Pallet grouping is complete. Resume the saved pallets to assign storage locations, print each Pallet ID, then scan and confirm placement." : "Count the item and lot cartons physically on this pallet. After saving, assign its storage location, print and attach its Pallet ID label, then scan and confirm placement."}</p>
+      <section className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="receiving-step-heading">
+        <p className="text-sm font-semibold uppercase tracking-wide text-slate-600">{canResumeNextStep ? "Location assignment · Step 2 of 4" : "Pallet grouping · Step 1 of 4"}</p>
+        <h1 id="receiving-step-heading" className="mt-1 text-xl font-bold">{canResumeNextStep ? "Continue receiving" : "Build one pallet"}</h1>
+        <p className="mt-2 text-base text-slate-700">{canResumeNextStep ? "Resume the saved pallets to assign storage locations, print each Pallet ID, then scan and confirm placement." : "Count the item and lot cartons physically on this pallet. After saving, assign its storage location, print and attach its Pallet ID label, then scan and confirm placement."}</p>
+      </section>
       {released === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">The released pallet is no longer counted against the WRR. Its cartons are available for this new pallet.</p>}
       {created === "1" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet contents saved. Build the next pallet from the remaining cartons below.</p>}
       {result === "pallet_placed" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet {pallet || "contents"} was placed{location ? ` at ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}. Continue building the next pallet from the remaining WRR quantity.</p>}

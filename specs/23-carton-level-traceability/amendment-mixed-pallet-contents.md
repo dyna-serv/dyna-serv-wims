@@ -13,7 +13,7 @@ Supersedes where conflicting: `amendment-pallet-label-format.md` R-PL-3's single
 5. The receipt/placement transaction is pallet-scoped, atomic, and idempotent. It validates every content row, destination, expected remaining quantity, and explicit discrepancy resolution; commits the pallet and all content together; updates every represented WRR line's received totals; and does not make stock available before placement is committed. Duplicate scans are rejected.
 6. Every item/lot row on a pallet inherits the pallet destination. A differing destination requires a recorded split/breakout before placement. Child pallets or loose cartons receive separately tracked identities and positions; counts conserve the parent quantity. Per-carton physical labels are limited to breakout or an independently approved exception.
 7. WRR reconciliation is computed across all committed pallet-content rows. Shortage/overage is explicit. Confirmation requires each expected item/lot to be reconciled or its discrepancy to have an explicit recorded resolution.
-8. Database authorization/RLS, item-Organization ownership, item/lot consistency, pallet-content quantity constraints, one active pallet per position, immutable scan/commit history, and authorization for splits are enforced at the database and server-command boundaries.
+8. Database authorization/RLS, item-Organization ownership, item/lot consistency, pallet-content quantity constraints, shared Storage-position capacity limits (per the approved 2026-12-18 amendment), immutable scan/commit history, and authorization for splits are enforced at the database and server-command boundaries.
 
 ## Verification
 

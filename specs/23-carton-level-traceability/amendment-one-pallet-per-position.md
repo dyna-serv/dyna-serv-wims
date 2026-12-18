@@ -1,6 +1,6 @@
 # Amendment — One Pallet Per Position (Storage Key and Pallet Identity)
 
-Status: **Approved 2026-12-10 — Product Owner: User; second approver: andjhelyn (both relayed in chat). Implementation not started; each owning `tasks.md` item needs RED → GREEN → VERIFY evidence before it is checked off.**
+Status: **Superseded for Storage position occupancy by the approved 2026-12-18 shared pallet capacity amendment.** The default remains one pallet per existing position until an authorized configuration raises its maximum.
 Owner: Product Owner (decisions), implementation lead (plan)
 Affects: `01-core-data-model` (`locations`, `lot_location_balances`, pallet link, unique constraint), `06-party-and-item-enrollment` (`/master-data/locations`, capacity fields), `07-incoming-receiving` (putaway, unwrap split), `08-outgoing-withdrawal-and-two-stage-commitment` (location-directed picks), `25-warehouse-map-visualization` (position cells), `26-stock-count-and-reconciliation` (count by position)
 Depends on: `amendment-pallet-label-format.md`, `amendment-scan-per-pallet.md`, `receiving-lot-groups-and-location-customisation-amendment.md`

@@ -1,6 +1,18 @@
 # Incoming Receiving — Requirements
 
 Status: Approved
+
+## Approved amendment — shared Storage position capacity (2026-12-18)
+
+Receiving location assignments SHALL count each original pallet once per
+distinct Storage position, aggregate same-pallet item/lot rows before capacity
+checks, and include active pallets plus staged allocations from the same WRR.
+Multiple pallets may share a position only when pallet count, m³, gross kg,
+position dimensions, and configured stacking limits all pass in a locked
+server transaction. Unverified physical fit is not approved. Mixed-manifest
+CBM and weight estimates use item-master outer-carton snapshots; measured
+pallet dimensions/weight are optional Step 1 overrides. See the approved
+[shared pallet capacity amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
 Updated: 2026-11-04 (Product Owner decision: carton destination is authoritative; the floor Hold toggle is retired).
 
 ## Current pallet-only contract — 2026-12-17

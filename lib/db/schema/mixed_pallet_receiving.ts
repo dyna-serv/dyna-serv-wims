@@ -1,4 +1,4 @@
-import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, numeric, pgTable, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { wrrDocuments, wrrItems } from "./wrr";
 import { items } from "./items";
@@ -19,6 +19,12 @@ export const receivingPalletDrafts = pgTable("receiving_pallet_drafts", {
   committedAt: timestamp("committed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  estimatedCbm: numeric("estimated_cbm", { precision: 10, scale: 4 }),
+  estimatedWeightKg: numeric("estimated_weight_kg", { precision: 10, scale: 3 }),
+  measuredLengthCm: numeric("measured_length_cm", { precision: 10, scale: 2 }),
+  measuredWidthCm: numeric("measured_width_cm", { precision: 10, scale: 2 }),
+  measuredHeightCm: numeric("measured_height_cm", { precision: 10, scale: 2 }),
+  measuredWeightKg: numeric("measured_weight_kg", { precision: 10, scale: 3 }),
 }, (table) => ({
   requestUnique: unique("receiving_pallet_drafts_request_unique").on(table.wrrId, table.clientRequestId),
   palletUnique: unique("receiving_pallet_drafts_pallet_id_unique").on(table.palletId),
@@ -37,6 +43,8 @@ export const receivingPalletDraftContents = pgTable("receiving_pallet_draft_cont
   cartonCount: integer("carton_count").notNull(),
   quantity: integer("quantity").notNull(),
   spqSnapshot: integer("spq_snapshot").notNull(),
+  unitCbmSnapshot: numeric("unit_cbm_snapshot", { precision: 10, scale: 4 }),
+  unitWeightKgSnapshot: numeric("unit_weight_kg_snapshot", { precision: 10, scale: 3 }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
   uniqueLineLot: unique("receiving_pallet_draft_contents_unique").on(table.draftId, table.wrrItemId, table.lotNumber),
@@ -54,6 +62,8 @@ export const palletContents = pgTable("pallet_contents", {
   cartonCount: integer("carton_count").notNull(),
   quantity: integer("quantity").notNull(),
   spqSnapshot: integer("spq_snapshot").notNull(),
+  unitCbmSnapshot: numeric("unit_cbm_snapshot", { precision: 10, scale: 4 }),
+  unitWeightKgSnapshot: numeric("unit_weight_kg_snapshot", { precision: 10, scale: 3 }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({

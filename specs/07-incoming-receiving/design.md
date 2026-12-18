@@ -12,6 +12,12 @@ Status: Approved
 
 ## Storage-only pallet location splits (approved 2026-12-17)
 
+**Capacity supersession (2026-12-18):** staged pallets and active pallets may
+share one Storage position within the approved per-position count, volume,
+weight, dimensional, and stacking limits. Same-pallet rows are aggregated and
+counted once. The one-pallet-per-position reservation is superseded by the
+[shared pallet capacity amendment](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
+
 The storage-only split model retains one physical pallet identity while making
 its digital destination allocations explicit. A new draft allocation relation
 is keyed by receiving pallet draft, WRR item/lot, and destination location and

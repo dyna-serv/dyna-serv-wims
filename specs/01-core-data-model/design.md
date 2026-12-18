@@ -337,6 +337,10 @@ export const locations = pgTable("locations", {
   label: varchar("label", { length: 100 }).unique(), // Storage only: Rack+Level-Position (e.g. 'A1-01')
   locationType: locationTypeEnum("location_type").default("storage").notNull(),
   maxCbmCapacity: decimal("max_cbm_capacity", { precision: 10, scale: 4 }),
+  maxPalletCount: integer("max_pallet_count").default(1).notNull(),
+  maxWeightKg: decimal("max_weight_kg", { precision: 10, scale: 3 }),
+  stackingAllowed: boolean("stacking_allowed").default(false).notNull(),
+  maxStackHeightCm: decimal("max_stack_height_cm", { precision: 10, scale: 2 }),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

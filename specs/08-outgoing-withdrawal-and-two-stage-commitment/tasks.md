@@ -19,6 +19,13 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 
 ## Implemented in the current worktree
 
+### Approved amendment — shared Storage position capacity (2026-12-18)
+
+- [ ] Show all source Pallet IDs at a shared position and retain distinct pick allocation rows.
+- [ ] Verify FIFO/FEFO reservation, pick, pause/resume, and dispatch reconciliation for shared positions.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
 - [x] Persist source pallet, lot, and location quantity allocations for each
       committed pick-list row.
 - [x] Record actual source-pick carton counts and condition with actor/time.

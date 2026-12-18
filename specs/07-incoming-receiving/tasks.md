@@ -357,6 +357,15 @@ See [Step 4 pallet scan and continue](amendment-step4-scan-and-continue-2026-12-
 - [x] Second specification approval — System standing auto-sign-off
   convention, 2026-12-17.
 
+## Approved amendment — shared Storage position capacity (2026-12-18)
+
+- [ ] Estimate mixed pallet CBM and gross weight from frozen item-master carton snapshots; support optional measured dimensions/weight overrides.
+- [ ] Update Step 2 suggestions and allocation validation for max pallet count, effective m³, weight, position dimensions, and stacking policy. Aggregate repeated location rows for the same pallet.
+- [ ] Replace staged single-location reservations with transactional combined capacity checks; preserve default-one behavior on existing positions.
+- [ ] Verify physical-fit unverified state, capacity errors, concurrent allocations, split-location allocations, and retry/idempotency against PostgreSQL and browser/scanner flows.
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
+- [x] Second approval — System standing convention, 2026-12-18.
+
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - ~~[ ] Stale: line 43 "putaway is a post-commit handoff"~~ — superseded by placement-confirmation commit (see requirements reconciliation).

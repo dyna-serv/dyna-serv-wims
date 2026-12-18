@@ -239,8 +239,8 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - **Pallets:** new `pallets` table (`amendment-pallet-label-format.md`).
-- **One active pallet per position:** unique constraint on the pallet-to-position link (`amendment-one-pallet-per-position.md` R-PP-1).
-- **Locations:** `label` is free text, 1–100 characters, unique case-insensitively. Rack, level, and position are optional filter tags. `pick_sequence` is stored. Capacity is `max_cbm_capacity` only; length, width, and height are optional reference data (lot-group amendment §3, decisions 2026-12-10).
+- **Superseded 2026-12-18:** one active pallet per position is replaced by shared capacity admission. See [Storage Position Shared Pallet Capacity](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
+- **Locations:** `label` is free text, 1–100 characters, unique case-insensitively. Rack, level, and position are optional filter tags. `pick_sequence` is stored. Storage capacity is expressed in m³ and capped by configured centimetre geometry; `max_pallet_count` defaults to `1`, with optional weight and stacking limits per position.
 - **Lot groups:** `receiving_lot_groups` table. Lot number on lot groups, not expected WRR lines. `lots.lot_number` copied from the lot group.
 
 ## Reconciled schema — item scan mode and customer proof requirement (2026-12-10)

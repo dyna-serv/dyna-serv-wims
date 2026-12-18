@@ -2,15 +2,16 @@
 
 import { useRef, useState } from "react";
 import { ReceivingCameraScanner } from "../../../_components/ReceivingCameraScanner";
+import { normalisePalletId } from "@/lib/receiving/loop-rules";
 
 export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1, locationSummary = "" }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number; locationSummary?: string }) {
-  const verified = initialValue.trim() === palletId;
-  const [value, setValue] = useState("");
+  const verified = normalisePalletId(initialValue) === normalisePalletId(palletId);
+  const [value, setValue] = useState(initialValue);
   const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue) && !verified);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function acceptScan(scanned: string) {
-    setValue(scanned.trim());
+    setValue(normalisePalletId(scanned));
     setScanAttempted(true);
     window.setTimeout(() => inputRef.current?.form?.requestSubmit(), 0);
   }
@@ -37,7 +38,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
           type="text"
           autoFocus
           autoComplete="off"
-          autoCapitalize="off"
+          autoCapitalize="characters"
           spellCheck={false}
           required
           value={value}
@@ -58,7 +59,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
         />
         <p id="pallet-qr-status" role="status" aria-live="polite" className={`text-base font-semibold ${scanAttempted ? "text-rose-800" : "text-slate-700"}`}>
           {scanAttempted
-            ? value.trim() === palletId
+              ? normalisePalletId(value) === normalisePalletId(palletId)
               ? "Pallet QR matches. Checking verification…"
               : "This QR does not match the pallet shown above. Scan the correct pallet label."
             : "Waiting for this pallet's QR scan."}
