@@ -289,7 +289,9 @@ export async function commitReceivingPalletDraft(
       const inspection = false;
       const contents = await runRows(tx, `SELECT c.id, c.wrr_item_id, c.item_id, c.lot_number, c.carton_count, c.quantity,
           c.spq_snapshot, wi.expected_qty, wi.expected_carton_count, wi.scanned_qty, wi.lot_number AS expected_lot,
-          wi.manufacture_date, wi.expiry_date, wi.committed_at, COALESCE(wi.unit_cbm, i.volume_cbm) AS unit_cbm,
+          wi.manufacture_date, wi.expiry_date, wi.committed_at,
+          COALESCE(c.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm,
+          COALESCE(c.unit_weight_kg_snapshot, i.weight_kg) AS weight_kg,
           i.name, i.code, i.spq, i.is_active, i.default_supplier_party_id, i.is_perishable, i.expiry_policy,
           i.expiry_policy_version, i.scan_mode
         FROM public.receiving_pallet_draft_contents c
