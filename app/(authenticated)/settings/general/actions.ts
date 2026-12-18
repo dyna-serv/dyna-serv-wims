@@ -16,6 +16,7 @@ import { DEFAULT_GENERAL_SETTINGS, type GeneralSettingsData } from "@/lib/user-s
 import { createClient } from "@/lib/supabase/server";
 import { BRANDING_BUCKET, brandingObjectPath, classifyLogoRef } from "@/lib/user-settings/logo";
 import { randomUUID } from "node:crypto";
+import { settingsAccessDenied } from "@/lib/ui/user-messages";
 
 function mergeGeneralSettings(value: unknown): GeneralSettingsData {
   const stored = (value && typeof value === "object" ? value : {}) as Partial<GeneralSettingsData>;
@@ -47,7 +48,7 @@ export async function getGeneralSettings(): Promise<{ ok: true; data: GeneralSet
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "You need settings.read access to view general settings." };
+    return { ok: false, error: settingsAccessDenied("view", "general settings") };
   }
 
   const [stored] = await withSettingsTimeout(
@@ -64,16 +65,18 @@ export async function getGeneralSettings(): Promise<{ ok: true; data: GeneralSet
 // (specs/00-steering/settings-page-audit-2026-12-11.md findings X7 and G9).
 // Document rendering reads its own slice via lib/documents/document-template.ts.
 
-export async function saveGeneralSettings(settings: GeneralSettingsData): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function saveGeneralSettings(settings: GeneralSettingsData): Promise<
+  { ok: true } | { ok: false; reason: "validation" | "access" }
+> {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.manage");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "You need settings.manage access to change general settings." };
+    return { ok: false, reason: "access" };
   }
 
   const parsed = generalSettingsSchema.safeParse(settings);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Review the highlighted settings and try again." };
+    return { ok: false, reason: "validation" };
   }
 
   const [previous] = await db
@@ -134,7 +137,7 @@ export async function uploadFacilityLogo(
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.manage");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "You need settings.manage access to upload the facility logo." };
+    return { ok: false, error: settingsAccessDenied("change", "general settings") };
   }
 
   const file = formData.get("file");

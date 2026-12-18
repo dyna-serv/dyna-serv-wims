@@ -17,6 +17,7 @@ import { securitySettingsSchema } from "@/lib/user-settings/settings-schemas";
 import { DEFAULT_SECURITY_SETTINGS, type SecuritySettingsData } from "@/lib/user-settings/defaults";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatTime } from "@/lib/user-settings/format";
+import { settingsAccessDenied } from "@/lib/ui/user-messages";
 
 export interface ActiveSessionItem {
   id: string;
@@ -75,22 +76,24 @@ export async function getSecuritySettings(): Promise<{ ok: true; data: SecurityS
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "You need settings.read access to view security settings." };
+    return { ok: false, error: settingsAccessDenied("view", "security settings") };
   }
 
   return { ok: true, data: await loadSecuritySettings() };
 }
 
-export async function saveSecuritySettings(settings: SecuritySettingsData): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function saveSecuritySettings(settings: SecuritySettingsData): Promise<
+  { ok: true } | { ok: false; reason: "validation" | "access" }
+> {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.security_manage");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "You need settings.security_manage access to change security settings." };
+    return { ok: false, reason: "access" };
   }
 
   const parsed = securitySettingsSchema.safeParse(settings);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Review the security settings and try again." };
+    return { ok: false, reason: "validation" };
   }
 
   await db.insert(systemSettings).values({
@@ -206,7 +209,7 @@ export async function listActiveSessions(): Promise<{ ok: true; data: ActiveSess
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied." };
+    return { ok: false, error: "You do not have access to view active sessions. Ask an administrator for access." };
   }
 
   try {
@@ -297,7 +300,7 @@ export async function terminateSession(
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.security_manage");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied." };
+    return { ok: false, error: "You do not have access to disconnect sessions. Ask an administrator for access." };
   }
 
   // Reject anything that is not a UUID before it reaches the delete.
@@ -335,7 +338,7 @@ export async function terminateAllMobileSessions(): Promise<{ ok: true; count: n
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.security_manage");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied." };
+    return { ok: false, error: "You do not have access to disconnect mobile sessions. Ask an administrator for access." };
   }
 
   // Real emergency kill-switch: identify mobile sessions and delete from auth.sessions
@@ -378,7 +381,7 @@ export async function terminateAllMobileSessions(): Promise<{ ok: true; count: n
   } catch (err) {
     console.error("Failed to terminate mobile sessions:", err);
     revalidatePath("/settings/security");
-    return { ok: false, error: "Failed to execute emergency session termination." };
+    return { ok: false, error: "Mobile sessions could not be ended. Try again. If the problem continues, contact an administrator." };
   }
 }
 
@@ -412,7 +415,7 @@ export async function getSystemAuditEvents(
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "settings.read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied." };
+    return { ok: false, error: "You do not have access to view the audit log. Ask an administrator for access." };
   }
 
   const limit = Math.min(Math.max(1, Math.floor(options.limit ?? AUDIT_PAGE_DEFAULT)), AUDIT_EXPORT_MAX);

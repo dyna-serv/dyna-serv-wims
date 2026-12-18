@@ -12,6 +12,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ZodType } from "zod";
 import { fieldErrorsFrom, summarizeFieldErrors, type FieldErrors } from "@/lib/user-settings/field-errors";
+import {
+  settingsAccessDenied,
+  settingsSaveFailure,
+  settingsValidationFailure,
+  type SettingsArea,
+} from "@/lib/ui/user-messages";
 
 export type SaveStatus =
   | { kind: "idle" }
@@ -19,13 +25,17 @@ export type SaveStatus =
   | { kind: "saved"; message: string }
   | { kind: "error"; message: string };
 
+type SettingsSaveResult = { ok: true } | { ok: false; reason: "validation" | "access" };
+
 export interface UseSettingsFormOptions<T> {
   initial: T;
   defaults: T;
   schema: ZodType<T>;
-  save: (value: T) => Promise<{ ok: true } | { ok: false; error: string }>;
+  save: (value: T) => Promise<SettingsSaveResult>;
   /** Shown on success — must describe a confirmed outcome, per the error-message writing guide. */
   successMessage: string;
+  /** User-facing fallback; server-provided exception text is never displayed. */
+  settingsArea: SettingsArea;
 }
 
 /** Structural comparison; settings objects are plain JSON, so this is exact. */
@@ -39,6 +49,7 @@ export function useSettingsForm<T>({
   schema,
   save,
   successMessage,
+  settingsArea,
 }: UseSettingsFormOptions<T>) {
   const [draft, setDraft] = useState<T>(initial);
   const [saved, setSaved] = useState<T>(initial);
@@ -65,10 +76,19 @@ export function useSettingsForm<T>({
 
   /** Immutably updates one branch of the settings object. */
   const update = useCallback(<K extends keyof T>(key: K, value: Partial<T[K]>) => {
+    const changedPaths = Object.keys(value).map((field) => `${String(key)}.${field}`);
     setDraft((current) => ({
       ...current,
       [key]: { ...(current[key] as object), ...(value as object) },
     }));
+    // A field's previous validation result describes its old value. Remove
+    // only errors for fields included in this update so neighboring errors
+    // remain visible while the user corrects the form.
+    setFieldErrors((current) => Object.fromEntries(
+      Object.entries(current).filter(([path]) =>
+        !changedPaths.some((changedPath) => path === changedPath || path.startsWith(`${changedPath}.`)),
+      ),
+    ));
     setStatus({ kind: "idle" });
   }, []);
 
@@ -111,16 +131,19 @@ export function useSettingsForm<T>({
         setStatus({ kind: "saved", message: successMessage });
         return true;
       }
-      setStatus({ kind: "error", message: result.error });
+      const message = result.reason === "validation"
+        ? settingsValidationFailure(settingsArea)
+        : settingsAccessDenied("change", settingsArea);
+      setStatus({ kind: "error", message });
       return false;
     } catch {
       setStatus({
         kind: "error",
-        message: "The settings could not be saved. Check your connection and try again.",
+        message: settingsSaveFailure(settingsArea),
       });
       return false;
     }
-  }, [draft, save, schema, successMessage]);
+  }, [draft, save, schema, successMessage, settingsArea]);
 
   return {
     draft,
