@@ -12,6 +12,7 @@ export type SavedWarehouseLayout = {
   cells: SavedMapCell[];
   merges: Array<{ locationId: string; label: string; componentCount: number }>;
   capacitySettings: Array<{ locationId: string; lengthCm: number | null; widthCm: number | null; heightCm: number | null; manualMaxCbm: number | null; baselineMaxCbm: number }>;
+  physicalLimits?: Array<{ locationId: string; maxWeightKg: number | null; maxPalletCount: number; maxStackHeightCm: number | null }>;
   levelDefaults: Array<{ rackId: string; level: number; lengthCm: number | null; widthCm: number | null; heightCm: number | null; maxCbm: number | null }>;
   areas?: Array<{ id: string; code: string; name: string; areaType: string; x: number; y: number; width: number; height: number; locationId: string | null }>;
 };
@@ -122,6 +123,10 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
     location_id: string; configured_length_cm: string | null; configured_width_cm: string | null;
     configured_height_cm: string | null; manual_max_cbm: string | null; baseline_max_cbm: string;
   }>;
+  const physicalLimitRows = await db.execute(sql`
+    SELECT id,max_weight_kg,max_pallet_count,max_stack_height_cm
+    FROM public.locations WHERE location_type='storage' AND is_active=true
+  `) as Array<{ id: string; max_weight_kg: string | null; max_pallet_count: number; max_stack_height_cm: string | null }>;
   const racks: RackLayout[] = rackRows.map((row) => ({
     id: row.id, rack: row.code, name: row.name, levels: row.level_count, positions: row.position_count,
     x: Number(row.map_x), y: Number(row.map_y), width: Number(row.map_width), height: Number(row.map_height),
@@ -158,6 +163,10 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
       manualMaxCbm: row.manual_max_cbm === null ? null : Number(row.manual_max_cbm),
       baselineMaxCbm: Number(row.baseline_max_cbm),
     })),
+    physicalLimits: physicalLimitRows.map((row) => ({ locationId: row.id,
+      maxWeightKg: row.max_weight_kg === null ? null : Number(row.max_weight_kg),
+      maxPalletCount: row.max_pallet_count,
+      maxStackHeightCm: row.max_stack_height_cm === null ? null : Number(row.max_stack_height_cm) })),
     levelDefaults: levelDefaultRows.map((row)=>({rackId:row.rack_id,level:row.level_number,lengthCm:row.length_cm===null?null:Number(row.length_cm),widthCm:row.width_cm===null?null:Number(row.width_cm),heightCm:row.height_cm===null?null:Number(row.height_cm),maxCbm:row.max_cbm===null?null:Number(row.max_cbm)})),
     areas:areaRows.map((row)=>({id:row.id,code:row.code,name:row.name,areaType:row.area_type,x:Number(row.map_x),y:Number(row.map_y),width:Number(row.map_width),height:Number(row.map_height),locationId:row.location_id})) };
 }

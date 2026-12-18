@@ -226,6 +226,41 @@ const capacityInput = z.object({
   restoreDefaults: z.boolean(),
 });
 
+const physicalLimitInput = z.object({
+  locationId: z.uuid(),
+  maxWeightKg: z.number().finite().positive(),
+  maxPalletCount: z.number().int().min(1).max(100),
+  maxStackHeightCm: z.number().finite().positive().nullable(),
+}).superRefine((value, context) => {
+  if ((value.maxPalletCount === 1) !== (value.maxStackHeightCm === null)) {
+    context.addIssue({ code: "custom", message: "A shared position needs a stacking height; a single-pallet position must leave it blank." });
+  }
+});
+
+export async function configureStoragePositionPhysicalLimits(input: z.input<typeof physicalLimitInput>): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = physicalLimitInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Enter a positive weight limit and valid pallet count and stacking height." };
+  const data = parsed.data;
+  try {
+    const result = await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
+      const db = tx.db as { execute: (query: ReturnType<typeof sql>) => Promise<Array<{ id: string }>> };
+      const rows = await db.execute(sql`UPDATE public.locations SET
+        max_weight_kg=${data.maxWeightKg}, max_pallet_count=${data.maxPalletCount},
+        stacking_allowed=${data.maxPalletCount > 1}, max_stack_height_cm=${data.maxStackHeightCm}
+        WHERE id=${data.locationId} AND is_active=true AND location_type='storage'
+        AND rbac_internal.has_permission('locations','manage','global') RETURNING id`);
+      return rows.length > 0;
+    });
+    if (result.kind === "unauthenticated") return { ok: false, error: "Your session has expired. Sign in and try again." };
+    if (!result.value) return { ok: false, error: "This Storage position could not be updated. Check your access and its active status." };
+    revalidatePath("/enrollment");
+    return { ok: true };
+  } catch (error) {
+    console.error("Storage position limits could not be saved", error);
+    return { ok: false, error: "The limits could not be saved. Review the position's existing pallets and try again." };
+  }
+}
+
 export async function configureWarehouseLocationCapacity(input: z.input<typeof capacityInput>): Promise<SaveRackResult> {
   const parsed = capacityInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter positive dimensions or a positive manual maximum CBM." };

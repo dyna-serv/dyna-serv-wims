@@ -3,6 +3,9 @@
 BEGIN;
 
 ALTER TABLE public.locations
+  ADD COLUMN IF NOT EXISTS length_cm numeric,
+  ADD COLUMN IF NOT EXISTS width_cm numeric,
+  ADD COLUMN IF NOT EXISTS height_cm numeric,
   ADD COLUMN IF NOT EXISTS max_pallet_count integer NOT NULL DEFAULT 1,
   ADD COLUMN IF NOT EXISTS max_weight_kg numeric(10,3),
   ADD COLUMN IF NOT EXISTS stacking_allowed boolean NOT NULL DEFAULT false,

@@ -4,7 +4,7 @@
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { archiveEmptyWarehouseRack, configureWarehouseLocationCapacity, createWarehouseRackLocation, linkExistingLocationToMap, mergeWarehouseLevels, restoreWarehouseLocationLayoutDefaults, saveWarehouseRack, saveWarehouseRackLayout, setUnassignedWarehouseCellDisabled, splitWarehouseLocation, type RackInput } from "@/lib/actions/warehouse-layout";
+import { archiveEmptyWarehouseRack, configureStoragePositionPhysicalLimits, configureWarehouseLocationCapacity, createWarehouseRackLocation, linkExistingLocationToMap, mergeWarehouseLevels, restoreWarehouseLocationLayoutDefaults, saveWarehouseRack, saveWarehouseRackLayout, setUnassignedWarehouseCellDisabled, splitWarehouseLocation, type RackInput } from "@/lib/actions/warehouse-layout";
 import type { SavedMapCell, SavedWarehouseLayout } from "@/lib/db/queries/warehouse-layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import type { RackLayout } from "@/lib/location-map/layout";
@@ -489,10 +489,14 @@ function RackFootprintPreview({ length, height, levels, positions }: { length: n
 function WarehouseCapacityEditor({ layout, location }: { layout: SavedWarehouseLayout; location: LocationMapRow }) {
   const router = useRouter();
   const settings = layout.capacitySettings.find((item) => item.locationId === location.id);
+  const limits = layout.physicalLimits?.find((item) => item.locationId === location.id);
   const [length, setLength] = useState(settings?.lengthCm?.toString() ?? "");
   const [width, setWidth] = useState(settings?.widthCm?.toString() ?? "");
   const [height, setHeight] = useState(settings?.heightCm?.toString() ?? "");
   const [manual, setManual] = useState(settings?.manualMaxCbm?.toString() ?? "");
+  const [maxWeight, setMaxWeight] = useState(limits?.maxWeightKg?.toString() ?? "");
+  const [maxPallets, setMaxPallets] = useState(limits?.maxPalletCount?.toString() ?? "1");
+  const [stackHeight, setStackHeight] = useState(limits?.maxStackHeightCm?.toString() ?? "");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -530,6 +534,21 @@ function WarehouseCapacityEditor({ layout, location }: { layout: SavedWarehouseL
     });
   };
 
+  const savePhysicalLimits = () => {
+    setError(""); setMessage("");
+    startTransition(async () => {
+      const result = await configureStoragePositionPhysicalLimits({
+        locationId: location.id,
+        maxWeightKg: Number(maxWeight),
+        maxPalletCount: Number(maxPallets),
+        maxStackHeightCm: Number(maxPallets) > 1 ? Number(stackHeight) : null,
+      });
+      if (!result.ok) { setError(result.error); return; }
+      setMessage(`Physical limits saved for ${location.label ?? location.zone}. Receiving will use them when checking pallet fit.`);
+      router.refresh();
+    });
+  };
+
   return (
     <section className="mt-5 rounded-xl border border-outline-variant bg-slate-50 p-4" aria-label="Configure location capacity">
       <h4 className="font-semibold text-on-surface">Capacity for {location.label ?? location.zone}</h4>
@@ -545,9 +564,21 @@ function WarehouseCapacityEditor({ layout, location }: { layout: SavedWarehouseL
         </label>
       </div>
       <p className="mt-3 text-sm text-text-grey">{calculated === null ? "Enter all three dimensions to calculate CBM, or enter a manual limit." : `Calculated from dimensions: ${calculated.toFixed(4)} m³.`} {manual && "The manual limit takes precedence."}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <label className="text-sm font-medium text-on-surface">Maximum total weight (kg)
+          <input type="number" min="0.001" step="0.001" value={maxWeight} onChange={(event) => setMaxWeight(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3" />
+        </label>
+        <label className="text-sm font-medium text-on-surface">Maximum pallets
+          <input type="number" min="1" max="100" step="1" value={maxPallets} onChange={(event) => setMaxPallets(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3" />
+        </label>
+        {Number(maxPallets) > 1 && <label className="text-sm font-medium text-on-surface">Maximum stack height (cm)
+          <input type="number" min="0.01" step="0.01" value={stackHeight} onChange={(event) => setStackHeight(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-white px-3" />
+        </label>}
+      </div>
       {preview !== null && Number.isFinite(preview) && preview < location.occupiedCbm && <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This limit is below current stock by {(location.occupiedCbm - preview).toFixed(4)} m³. Existing stock stays; new inbound assignments must fit the remaining capacity.</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={isPending || (manual === "" && !allDimensions)} onClick={() => save(false)} className="min-h-11 rounded-lg bg-brand-navy px-4 font-semibold text-white disabled:opacity-50">{isPending ? "Saving…" : "Save capacity"}</button>
+        <button type="button" disabled={isPending || !maxWeight || (Number(maxPallets) > 1 && !stackHeight)} onClick={savePhysicalLimits} className="min-h-11 rounded-lg border border-outline-variant bg-white px-4 font-semibold text-on-surface disabled:opacity-50">Save physical limits</button>
         {settings && <button type="button" disabled={isPending} onClick={() => save(true)} className="min-h-11 rounded-lg border border-outline-variant bg-white px-4 font-semibold text-on-surface disabled:opacity-50">Restore previous values</button>}
         {mapped && <button type="button" disabled={isPending} onClick={restoreLayoutDefaults} className="min-h-11 rounded-lg border border-outline-variant bg-white px-4 font-semibold text-on-surface disabled:opacity-50">Use current rack and level defaults</button>}
       </div>
