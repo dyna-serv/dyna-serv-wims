@@ -66,12 +66,15 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   if (!contents.length) notFound();
   const savedAllocations = await db.select({ draftContentId: receivingPalletDraftAllocations.draftContentId, locationId: receivingPalletDraftAllocations.locationId, locationLabel: locations.label, cartonCount: receivingPalletDraftAllocations.cartonCount })
     .from(receivingPalletDraftAllocations).innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId)).where(eq(receivingPalletDraftAllocations.draftId, draftId));
-  const locationCartonTotals = new Map<string, number>();
-  for (const allocation of savedAllocations) {
-    const label = allocation.locationLabel ?? "Storage location";
-    locationCartonTotals.set(label, (locationCartonTotals.get(label) ?? 0) + allocation.cartonCount);
-  }
-  const locationSummary = [...locationCartonTotals].map(([label, cartons]) => `${label} · ${cartons} ${cartons === 1 ? "carton" : "cartons"}`).join(" · ");
+  const placementLines = savedAllocations.map((allocation) => {
+    const content = contents.find((row) => row.id === allocation.draftContentId);
+    return {
+      itemName: content?.itemName ?? "Item",
+      lotNumber: content?.lotNumber ?? "Unknown lot",
+      locationLabel: allocation.locationLabel ?? "Storage location",
+      cartonCount: allocation.cartonCount,
+    };
+  });
   const palletVerified = normalisePalletId(query.scannedPalletId ?? "") === normalisePalletId(draft.palletId);
   const editingAllocations = query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId);
   const destinationSelected = !editingAllocations && savedAllocations.length > 0;
@@ -293,7 +296,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {!editingAllocations && <>
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} locationSummary={locationSummary} />
+        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} placementLines={placementLines} />
       </>}
 
       {!editingAllocations && !palletVerified && <>
