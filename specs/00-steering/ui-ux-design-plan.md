@@ -112,7 +112,7 @@ Outgoing Ledger: Read-only dispatched history. Filters by DR/AR reference, date,
 Logistics: Delivery and PEZA references, uploaded supporting documents, delivery status, manual updates. Includes Add Charges action (charge reason, amount, supporting evidence) and links to DR. 
 4.6 Master-Data
 Organizations: Organization name/code, organization role, registered country, shipping origin, contacts, addresses, registration/billing details.
-Items: The first field is Inventory Model. Form order: Inventory Model → Category (dropdown) → Subcategory (dropdown) → Item identity/code and the other information in the fields of our database.
+Items: The first field is Material Origin Organization. Show the Inventory Model derived from that Organization as read-only, then Category → Subcategory → Item identity/code and the other information in the fields of our database. This resolves the previous Inventory Model-first order per the Product Owner decision recorded 2026-12-18.
 Locations: Add bulk location generator, naming-convention configuration, preview, duplicate/error report, capacity, occupancy, and rejects-location fields.
 4.7 Billing and Pricing
 VMI Billing: Add daily VMI accrual featuring contract start/end dates, daily CBM calculation (Beginning, Inbound, Outbound, Ending, Chargeable), and fixed warehousing/delivery/handling charges.

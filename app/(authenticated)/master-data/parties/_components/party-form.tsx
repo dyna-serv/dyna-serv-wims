@@ -16,7 +16,7 @@ import type { PartyFormState } from "../_actions";
 import type { PartyDetail } from "@/lib/db/queries/parties";
 import { computeNextPartyCode } from "@/lib/db/queries/parties";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
-import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
+import { MASTER_DATA_FIELD, MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION, MASTER_DATA_STICKY_FORM_ACTION_ROW } from "../../_components/presentation";
 
 const PARTY_ROLES = [
   { value: "supplier", label: "Supplier", description: "Trading inbound source / procurement relationship" },
@@ -124,11 +124,11 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
     ) : null;
 
   const inputClass = (name: string) =>
-    `mt-1 block min-h-11 w-full rounded-xl border ${
+    `${MASTER_DATA_FIELD} ${
       state.fieldErrors?.[name]
         ? "border-brand-red"
-        : "border-outline-variant/30"
-    } bg-surface-white px-3.5 font-body text-sm leading-5 text-on-surface placeholder:text-status-neutral focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20`;
+        : ""
+    }`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -136,7 +136,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       : {};
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} noValidate className="pb-28">
       {/* Hidden fields for edit mode */}
       {isEdit && (
         <>
@@ -368,6 +368,8 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
             name="phone"
             defaultValue={party?.phone ?? ""}
             placeholder="e.g. 917 123 4567"
+            className="min-h-11 rounded-lg border-outline-variant bg-surface-white"
+            inputClassName="!h-11 text-base text-on-surface placeholder:text-text-grey sm:text-sm"
           />
         </div>
 
@@ -490,7 +492,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       </div>
 
       {/* Form actions */}
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
+      <div className={MASTER_DATA_STICKY_FORM_ACTION_ROW}>
         <Link
           href={cancelHref}
           className={MASTER_DATA_SECONDARY_ACTION}

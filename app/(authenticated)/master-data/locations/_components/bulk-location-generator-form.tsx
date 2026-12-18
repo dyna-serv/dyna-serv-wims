@@ -21,6 +21,7 @@ import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { BulkGenerateFormState } from "../_actions";
 import { DataTable } from "@/components/tables/DataTable";
+import { MASTER_DATA_FORM_ACTION_ROW } from "../../_components/presentation";
 import type { ColumnDef } from "@tanstack/react-table";
 
 const LOCATION_TYPES = [
@@ -134,7 +135,7 @@ export function BulkLocationGeneratorForm({
           </div>
         )}
 
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
+        <div className="mt-8 flex flex-col-reverse gap-3 border-t border-outline-variant/50 pt-4 sm:flex-row sm:justify-end">
           <Link
             href={cancelHref}
             className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
@@ -342,17 +343,17 @@ export function BulkLocationGeneratorForm({
         </p>
       </div>
 
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
+      <div className={MASTER_DATA_FORM_ACTION_ROW}>
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-5 text-sm font-semibold text-on-surface shadow-xs hover:bg-surface-variant focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-navy px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-navy/90 focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-50"
         >
           {isPending ? "Generating…" : "Generate Locations"}
         </button>

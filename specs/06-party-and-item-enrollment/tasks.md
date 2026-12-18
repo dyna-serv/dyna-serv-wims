@@ -310,14 +310,30 @@ Status: Approved. Product Owner approval: User, explicit instruction to unify
 and implement, 2026-12-18. Technical/design approval: System after approved
 contract and HIG reconciliation, 2026-12-18.
 
-- [ ] Align organization, item, and location list action placement, states,
+- [x] Align organization, item, and location list action placement, states,
   forms, save feedback, and responsive office/mobile treatments to the shared
   UI components without changing fields, business validation, auth, or action
-  semantics.
-- [ ] Preserve current DataTable/TanStack patterns and server-owned filtering,
-  paging, and capability-gated actions.
-- [ ] Review add, edit, view, and deactivate states for coherence while
+  semantics. Completed 2026-12-18 with local shared Master Data tokens,
+  consistent 44px controls/actions, safe-area-aware sticky actions for long
+  forms, and stacked Material import preview cards on mobile.
+- [x] Preserve current DataTable/TanStack patterns and server-owned filtering,
+  paging, and capability-gated actions. Catalog query/table behavior unchanged;
+  Location view switch now uses the flat underline tab pattern.
+- [x] Review add, edit, view, and deactivate states for coherence while
   retaining deactivate-not-delete behavior and domain-specific forms.
-- [ ] Obtain a read-only design-system audit; do not self-certify.
+- [x] Obtain a read-only design-system audit; do not self-certify. Final audit
+  found no remaining presentation issues; responsive behavior reviewed in
+  source. Browser-rendered mobile QA remains a separate verification step.
+
+- [x] Product Owner resolved Material form order (2026-12-18): Material Origin Organization → inherited read-only Inventory Model → Category → Subcategory → identity/code; the Organization is the source of truth for the model.
+- [x] Product Owner approved a safe-area-aware sticky Save/Cancel action bar for long enrollment forms and inclusion of existing Material import and Location generator flows in the shared presentation pass (2026-12-18).
+- [x] Product Owner approval — User, 2026-12-18. Technical/design approval — System after reconciling the requirements, design, UI plan, and HIG guidance, 2026-12-18.
+
+Verification: `tsc --noEmit`, ESLint on changed UI files, production build, and
+focused Vitest coverage for enrollment and Organization form/detail actions
+passed; `git diff --check` passed. The focused suite reported 3 files and 21
+tests passing. The full non-integration suite reported 307 files/3,723 tests
+passing and 28 files/104 tests failing in untouched areas including Receiving,
+Inventory, Outgoing, Sync, Profile, and Settings; those failures remain open.
 
 No schema, Server Action, role, data, or mutation changes are in scope.

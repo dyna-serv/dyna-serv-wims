@@ -82,11 +82,21 @@ The approved delivery includes the Documents archive and Master Data CRUD
 screens as consumers of the shared office component contracts. Use one
 consistent page/list/form state hierarchy across add, view, edit, deactivate,
 search, filter, empty, unavailable, validation, save, and conflict states.
-Keep each feature's own field order, validation rules, authorization, mutation
-semantics, retention, and document generation behavior. Replace blocking
+Keep each feature's own validation rules, authorization, mutation semantics,
+retention, and document generation behavior. For Material enrollment, apply
+the separately recorded Product Owner field-order resolution in `06`: Material
+Origin Organization → inherited read-only Inventory Model → Category →
+Subcategory → identity/code. Replace blocking
 browser alerts used for ordinary document feedback with the established toast
 or inline message service according to whether the outcome is confirmed and
 whether the user must act. Keep data tables and mobile list views task-specific
 but visually and behaviorally coherent.
 
 Approval: Product Owner User and System, 2026-12-18, per this amendment.
+
+Master Data presentation decisions: Product Owner User, 2026-12-18, approved
+Organization-first Material form order, a safe-area-aware sticky Save/Cancel
+bar for long forms, and inclusion of existing Material import and Location
+generation flows. HIG topics reviewed: Layout, Text Fields, Accessibility,
+Feedback, Buttons, and Design Principles. Technical/design approval: System,
+2026-12-18, after spec reconciliation.

@@ -62,7 +62,7 @@ Across all user-facing enrollment forms, tables, headers, and UI screens:
 
 ### R2. Item enrollment & Inventory Model hierarchy
 
-1. Item creation SHALL follow the mandatory form order: **Inventory Model** (dropdown: VMI, Trading, Supplies) → Category (dropdown) → Subcategory (dropdown) → Item identity/code.
+1. Item creation SHALL follow the mandatory form order: **Material Origin Organization** (active authorized Trading Supplier or VMI Customer) → **Inventory Model** (derived from the selected Organization and displayed read-only) → Category (dropdown) → Subcategory (dropdown) → Item identity/code. The Organization is the source of truth for the inherited Inventory Model; the form SHALL NOT offer a conflicting manual model selection.
 2. Internal `code` and barcode SHALL be unique.
 3. Form SHALL validate positive packaging and dimensional metrics (`spq`, `volume_cbm`, weight, reorder level).
 4. Conditional fields (`spq_meter`, `boxes_per_pallet`, perishability data) SHALL show only when applicable to the selected Inventory Model and UOM.
