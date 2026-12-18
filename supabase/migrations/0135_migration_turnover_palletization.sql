@@ -28,7 +28,7 @@ CREATE INDEX IF NOT EXISTS lots_migration_source_row_idx
 COMMENT ON COLUMN public.lots.migration_source_row_id IS
   'Exact workbook opening-balance row that created this migrated lot.';
 WITH unique_sources AS (
-  SELECT l.id AS lot_id, MIN(sr.id) AS source_row_id
+  SELECT l.id AS lot_id, MIN(sr.id::text)::uuid AS source_row_id
   FROM public.lots l
   JOIN public.items i ON i.id = l.item_id
   JOIN public.lot_location_balances llb ON llb.lot_id = l.id

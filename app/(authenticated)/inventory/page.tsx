@@ -56,11 +56,11 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; q?: string; count?: string; error?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; count?: string; error?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string; palletPage?: string; palletFilter?: string; palletSort?: string }>;
 }
 
 export default async function InventoryPage({ searchParams }: PageProps) {
-  const { tab: tabParam, q, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated } = await searchParams;
+  const { tab: tabParam, q, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated, palletPage, palletFilter, palletSort } = await searchParams;
 
   const activeTab: TabKey = resolveInventoryTab(tabParam);
 
@@ -213,7 +213,19 @@ export default async function InventoryPage({ searchParams }: PageProps) {
           view={pickListView === "deleted" ? "deleted" : "open"}
         />
       ) : activeTab === "pallet-monitoring" ? (
-        <PalletMonitoringTab data={await listPalletMonitoring(db, { search: q, limit: 50 })} search={q} />
+        <PalletMonitoringTab
+          data={await listPalletMonitoring(db, {
+            search: q,
+            limit: 50,
+            offset: (Math.max(1, Number(palletPage) || 1) - 1) * 50,
+            filter: palletFilter === "with-stock" || palletFilter === "split" || palletFilter === "reserved" || palletFilter === "inspection" ? palletFilter : "all",
+            sort: palletSort === "received-asc" || palletSort === "pallet-asc" || palletSort === "cartons-desc" ? palletSort : "received-desc",
+          })}
+          search={q}
+          page={Math.max(1, Number(palletPage) || 1)}
+          filter={palletFilter}
+          sort={palletSort}
+        />
       ) : activeTab === "stock-count" ? (
         <StockCountTabSection countId={countId} error={countError} />
       ) : (

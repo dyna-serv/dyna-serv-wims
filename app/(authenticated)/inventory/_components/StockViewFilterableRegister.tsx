@@ -10,6 +10,7 @@ import { LotQrViewer } from "./LotQrViewer";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
+import { PalletDigitalCartons } from "./PalletDigitalCartons";
 
 export type AggregatedLot = {
   lotId: string;
@@ -476,7 +477,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                             </div>
                             {pallet.locations.map((location) => <details key={location.id} className="mt-1 border-t border-slate-100 pt-1">
                               <summary className="min-h-10 cursor-pointer content-center text-slate-700">{location.label ?? "Unlabeled location"} · {location.cartons} cartons</summary>
-                              <ul className="mt-1 flex flex-wrap gap-1">{location.cartonIds.map((cartonId) => <li key={cartonId}><Link href={`/inventory/cartons/${encodeURIComponent(cartonId)}`} className="inline-flex min-h-9 max-w-full items-center break-all rounded bg-slate-50 px-2 font-mono text-[11px] text-brand-navy underline">{cartonId}</Link></li>)}</ul>
+                              <PalletDigitalCartons palletId={pallet.palletId} locationId={location.id} />
                             </details>)}
                           </article>)}
                         </div>

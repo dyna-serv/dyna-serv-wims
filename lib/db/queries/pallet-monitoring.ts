@@ -26,7 +26,13 @@ export type PalletMonitorRow = {
   contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; expiryDate: string | null; cartons: number }>;
 };
 
-export type PalletMonitorResult = { rows: PalletMonitorRow[]; total: number };
+export type PalletMonitorFilter = "all" | "with-stock" | "split" | "reserved" | "inspection";
+export type PalletMonitorSort = "received-desc" | "received-asc" | "pallet-asc" | "cartons-desc";
+export type PalletMonitorResult = {
+  rows: PalletMonitorRow[];
+  total: number;
+  summary: { originalPallets: number; cartonsOnHand: number; splitPallets: number; reservedPallets: number };
+};
 
 function parseJson<T>(value: unknown): T[] {
   if (Array.isArray(value)) return value as T[];
@@ -46,7 +52,7 @@ export type StockPalletTrace = {
   cartonCount: number;
   available: number;
   reserved: number;
-  locations: Array<{ id: string; label: string | null; cartons: number; cartonIds: string[] }>;
+  locations: Array<{ id: string; label: string | null; cartons: number }>;
 };
 
 /** Original receiving pallet identity nested under the item's lot in Stock View. */
@@ -56,9 +62,7 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
       SELECT iu.pallet_ref, iu.lot_id, l.id AS location_id, l.label,
         count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined'))::int AS cartons,
         count(*) FILTER (WHERE iu.status='available')::int AS available,
-        count(*) FILTER (WHERE iu.status IN ('reserved','selected'))::int AS reserved,
-        COALESCE(jsonb_agg(iu.carton_id ORDER BY iu.unit_index)
-          FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined')), '[]'::jsonb) AS carton_ids
+        count(*) FILTER (WHERE iu.status IN ('reserved','selected'))::int AS reserved
       FROM public.inventory_units iu
       JOIN public.locations l ON l.id=iu.location_id
       WHERE iu.pallet_ref IS NOT NULL
@@ -70,7 +74,7 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
         sum(lu.available)::int AS available,
         sum(lu.reserved)::int AS reserved,
         jsonb_agg(jsonb_build_object('id',lu.location_id,'label',lu.label,
-          'cartons',lu.cartons,'cartonIds',lu.carton_ids) ORDER BY lu.label) AS locations
+          'cartons',lu.cartons) ORDER BY lu.label) AS locations
       FROM public.pallets p
       JOIN location_units lu ON lu.pallet_ref=p.id
       WHERE p.handling_unit_type='pallet'
@@ -87,10 +91,7 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
       cartonCount: Number(row.cartons ?? 0),
       available: Number(row.available ?? 0),
       reserved: Number(row.reserved ?? 0),
-      locations: parseJson<{ id: string; label: string | null; cartons: number; cartonIds: unknown }>(row.locations).map((location) => ({
-        ...location,
-        cartonIds: parseJson<string>(location.cartonIds),
-      })),
+      locations: parseJson<{ id: string; label: string | null; cartons: number }>(row.locations),
     });
   }
   return output;
@@ -116,11 +117,13 @@ function toPalletRow(row: RawRow): PalletMonitorRow {
 
 export async function listPalletMonitoring(
   db: DbLike,
-  opts: { search?: string | null; limit?: number; offset?: number } = {},
+  opts: { search?: string | null; limit?: number; offset?: number; filter?: PalletMonitorFilter; sort?: PalletMonitorSort } = {},
 ): Promise<PalletMonitorResult> {
   const search = opts.search?.trim() || null;
   const limit = Math.min(100, Math.max(1, opts.limit ?? 25));
   const offset = Math.max(0, opts.offset ?? 0);
+  const filter = opts.filter ?? "all";
+  const sort = opts.sort ?? "received-desc";
   const raw = rowsOf(await db.execute(sql`
     WITH movement_totals AS (
       SELECT pallet_content_id, location_id,
@@ -325,6 +328,11 @@ export async function listPalletMonitoring(
         )
         OR EXISTS (
           SELECT 1 FROM public.inventory_units search_unit
+          WHERE (search_unit.current_handling_unit_ref = p.id OR search_unit.pallet_ref = p.id)
+            AND search_unit.carton_id ILIKE '%' || ${search} || '%'
+        )
+        OR EXISTS (
+          SELECT 1 FROM public.inventory_units search_unit
           JOIN public.lots search_lot ON search_lot.id = search_unit.lot_id
           JOIN public.items search_item ON search_item.id = search_lot.item_id
           WHERE (search_unit.current_handling_unit_ref = p.id OR search_unit.pallet_ref = p.id)
@@ -357,16 +365,46 @@ export async function listPalletMonitoring(
               OR search_lot.lot_number ILIKE '%' || ${search} || '%')
         )
     )
-    SELECT matched.*, org.name AS organization_name,
-      (SELECT count(*)::int FROM matched) AS total_count
-    FROM matched
-    LEFT JOIN public.parties org ON org.id = matched.organization_id
-    ORDER BY matched.created_at DESC, matched.pallet_id
+    ), filtered AS (
+      SELECT matched.* FROM matched
+      WHERE ${filter} = 'all'
+        OR (${filter} = 'with-stock' AND matched.on_hand > 0)
+        OR (${filter} = 'split' AND jsonb_array_length(matched.current_locations) > 1)
+        OR (${filter} = 'reserved' AND matched.reserved > 0)
+        OR (${filter} = 'inspection' AND EXISTS (
+          SELECT 1 FROM public.inventory_units held
+          WHERE (held.pallet_ref = matched.id OR held.current_handling_unit_ref = matched.id)
+            AND held.status = 'quarantined'
+        ))
+    )
+    SELECT filtered.*, org.name AS organization_name,
+      count(*) OVER () AS total_count,
+      count(*) FILTER (WHERE filtered.handling_unit_type = 'pallet') OVER () AS summary_original_pallets,
+      COALESCE(sum(filtered.on_hand) OVER (), 0) AS summary_cartons_on_hand,
+      count(*) FILTER (WHERE filtered.handling_unit_type = 'pallet' AND jsonb_array_length(filtered.current_locations) > 1) OVER () AS summary_split_pallets,
+      count(*) FILTER (WHERE filtered.handling_unit_type = 'pallet' AND filtered.reserved > 0) OVER () AS summary_reserved_pallets
+    FROM filtered
+    LEFT JOIN public.parties org ON org.id = filtered.organization_id
+    ORDER BY
+      CASE WHEN ${sort} = 'received-desc' THEN filtered.created_at END DESC,
+      CASE WHEN ${sort} = 'received-asc' THEN filtered.created_at END ASC,
+      CASE WHEN ${sort} = 'pallet-asc' THEN filtered.pallet_id END ASC,
+      CASE WHEN ${sort} = 'cartons-desc' THEN filtered.on_hand END DESC,
+      filtered.pallet_id ASC
     LIMIT ${limit} OFFSET ${offset}
   `));
 
   const total = Number(raw[0]?.total_count ?? 0);
-  return { rows: raw.map(toPalletRow), total };
+  return {
+    rows: raw.map(toPalletRow),
+    total,
+    summary: {
+      originalPallets: Number(raw[0]?.summary_original_pallets ?? 0),
+      cartonsOnHand: Number(raw[0]?.summary_cartons_on_hand ?? 0),
+      splitPallets: Number(raw[0]?.summary_split_pallets ?? 0),
+      reservedPallets: Number(raw[0]?.summary_reserved_pallets ?? 0),
+    },
+  };
 }
 
 export async function getPalletMonitoringDetail(db: DbLike, palletId: string): Promise<PalletMonitorRow | null> {
@@ -420,6 +458,90 @@ export async function listPalletBoxGroups(db: DbLike, palletId: string): Promise
     available: Number(row.available ?? 0),
     reserved: Number(row.reserved ?? 0),
     cartonCount: Number(row.carton_count ?? 0),
+  }));
+}
+
+export type DigitalCartonRow = {
+  cartonId: string;
+  itemCode: string;
+  lotNumber: string;
+  locationLabel: string | null;
+  currentHandlingUnit: string | null;
+  status: string;
+};
+
+export type DigitalCartonDetail = DigitalCartonRow & {
+  originalPallet: string | null;
+  events: Array<{ status: string; location: string | null; actor: string | null; at: string; reason: string | null }>;
+};
+
+export async function getDigitalCartonDetail(db: DbLike, cartonId: string): Promise<DigitalCartonDetail | null> {
+  const result = rowsOf(await db.execute(sql`
+    SELECT iu.carton_id, item.code AS item_code, lot.lot_number,
+      location.label AS location_label, current.pallet_id AS current_handling_unit,
+      iu.status, original.pallet_id AS original_pallet,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'status', history.new_status, 'location', event_location.label,
+        'actor', profile.display_name, 'at', history.created_at, 'reason', history.reason
+      ) ORDER BY history.created_at DESC) FROM public.carton_status_history history
+      LEFT JOIN public.locations event_location ON event_location.id = history.location_id
+      LEFT JOIN public.user_profiles profile ON profile.id = history.changed_by_user_id
+      WHERE history.inventory_unit_id = iu.id), '[]'::jsonb) AS events
+    FROM public.inventory_units iu
+    JOIN public.lots lot ON lot.id = iu.lot_id
+    JOIN public.items item ON item.id = lot.item_id
+    LEFT JOIN public.locations location ON location.id = iu.location_id
+    LEFT JOIN public.pallets original ON original.id = iu.pallet_ref
+    LEFT JOIN public.pallets current ON current.id = iu.current_handling_unit_ref
+    WHERE iu.carton_id = ${cartonId}
+    LIMIT 1
+  `));
+  const row = result[0];
+  if (!row) return null;
+  return {
+    cartonId: String(row.carton_id),
+    itemCode: String(row.item_code),
+    lotNumber: String(row.lot_number),
+    locationLabel: typeof row.location_label === "string" ? row.location_label : null,
+    currentHandlingUnit: typeof row.current_handling_unit === "string" ? row.current_handling_unit : null,
+    originalPallet: typeof row.original_pallet === "string" ? row.original_pallet : null,
+    status: String(row.status),
+    events: parseJson<Record<string, unknown>>(row.events).map((event) => ({
+      status: String(event.status ?? "unknown"),
+      location: typeof event.location === "string" ? event.location : null,
+      actor: typeof event.actor === "string" ? event.actor : null,
+      at: String(event.at ?? ""),
+      reason: typeof event.reason === "string" ? event.reason : null,
+    })),
+  };
+}
+
+/** Called only after an operator expands a pallet/location's digital carton list. */
+export async function listPalletDigitalCartons(db: DbLike, palletId: string, locationId: string, offset = 0): Promise<DigitalCartonRow[]> {
+  const result = rowsOf(await db.execute(sql`
+    SELECT iu.carton_id, item.code AS item_code, lot.lot_number,
+      location.label AS location_label, current.pallet_id AS current_handling_unit,
+      iu.status
+    FROM public.inventory_units iu
+    JOIN public.pallets original ON original.id = iu.pallet_ref
+    JOIN public.lots lot ON lot.id = iu.lot_id
+    JOIN public.items item ON item.id = lot.item_id
+    JOIN public.locations location ON location.id = iu.location_id
+    LEFT JOIN public.pallets current ON current.id = iu.current_handling_unit_ref
+    WHERE original.pallet_id = ${palletId}
+      AND original.handling_unit_type = 'pallet'
+      AND iu.location_id = ${locationId}
+      AND iu.status IN ('available','reserved','selected','quarantined')
+    ORDER BY iu.unit_index, iu.carton_id
+    LIMIT 101 OFFSET ${Math.max(0, offset)}
+  `));
+  return result.slice(0, 100).map((row) => ({
+    cartonId: String(row.carton_id),
+    itemCode: String(row.item_code),
+    lotNumber: String(row.lot_number),
+    locationLabel: typeof row.location_label === "string" ? row.location_label : null,
+    currentHandlingUnit: typeof row.current_handling_unit === "string" ? row.current_handling_unit : null,
+    status: String(row.status),
   }));
 }
 

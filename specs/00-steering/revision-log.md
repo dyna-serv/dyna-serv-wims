@@ -1,5 +1,47 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-18 — Approved Master Inventory pallet monitoring and digital carton traceability
+
+The Product Owner and second approver approved the attached Master Inventory
+implementation plan. Its update clarifies the 2026-12-17 physical pallet-only
+scan decision: pallet QR remains the only physical carton-handling scan, while
+internal digital carton identities are retained for location/status/history
+traceability. `lot_location_balances` remains the quantity authority; pallet
+and carton records reconcile to it and do not form an independent balance.
+The approved scope covers the Receiving commit integration, existing Stock
+View hierarchy, Pallet Monitoring metrics/search/filter/sort/pagination,
+on-demand digital carton detail, pallet details/events, cross-module
+consistency, UI refinement, and regression verification. The canonical
+amendment is
+[`specs/01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md`](../01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md).
+
+Migration `0138_internal_digital_carton_identity.sql` removes the 0134 trigger
+that rejected the still-approved internal carton traceability inserts. It
+does not add carton labels/scans or rewrite historical records. Migration
+`0134_receiving_putaway_allocation_update_policy.sql` had a duplicate numeric
+prefix; the source file is now numbered `0137` so future migration ordering is
+unique. In the authorized development database, migrations `0120`, `0134`,
+`0135`–`0139`, and `0140` were applied after a rollback-only preflight. The
+database had been missing `0120`'s handling-unit fields and `0134`'s pick /
+dispatch schema. Migration `0140` fixes a retry visibility failure: row-level
+security previously hid a just-committed draft from the `SELECT FOR UPDATE`
+idempotency path. The immutable draft transition trigger continues to reject
+edits after commit.
+
+A rollback-only real-Postgres Receiving integration test exercised the live
+staged draft: a forced late inventory-transaction failure left no partial
+pallet, then a valid commit succeeded and the repeated request returned its
+saved result. The outer transaction rolled back and the original staged draft
+and location assignments remained unchanged. Live Pallet Monitoring queries
+also passed for all filters and pallet-ID sorting. No production data was
+changed. The existing Supabase migration ledger remains untouched because its
+version data is unreliable. Browser and physical scanner checks remain open.
+
+UI guidance reviewed: Apple HIG Layout, Accessibility, Inputs, and Buttons;
+the Dyna-Serv UI/UX plan; and `.claude/skills/ui-ux-pro-max/SKILL.md`. Relevant
+principles are applied as web patterns, with no claim of Apple-platform
+conformance.
+
 ## 2026-12-17 — Step 4 pallet scan and continue
 
 The Product Owner simplified Step 4 to Pallet ID scan verification followed

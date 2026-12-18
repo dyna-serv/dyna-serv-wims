@@ -1,15 +1,19 @@
 # Core Data Model — Tasks
-> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+> **Physical scan contract (2026-12-18):** Keep the original pallet QR as the physical scan identity. New digital carton traceability identities are approved, with no carton labels or scans. See [approved amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md).
 
 
 Status: Approved
 
-## Superseding amendment — pallet-only physical identity (2026-12-17)
+## Superseding amendment — pallet scanning with internal digital carton identities (2026-12-18)
 
-- [x] Product Owner approved one ID-only QR per physical pallet and no new carton identity generation/scan — User, 2026-12-17.
-- [x] Second approval — System standing approval convention, 2026-12-17.
-- [ ] Reconcile legacy `inventory_units` identity semantics and remove active carton-identity requirements from current tasks without deleting historical data/schema needed for audit.
-- [ ] Verify new pallet-only writes preserve item/lot/location quantity conservation and caller RLS in real PostgreSQL.
+- [x] Product Owner approved the attached Master Inventory implementation plan — User, 2026-12-18.
+- [x] Second approval — System, conveyed by “both parties approved,” 2026-12-18.
+- [x] Clarify that digital carton identities are internal traceability only; physical carton QR/labels/scanning remain out of scope.
+- [x] Remove the contradictory no-new-carton-identity trigger while preserving immutable pallet identity and RLS (migration 0138; pallet-only physical QR remains enforced).
+- [x] Verify Receiving commit/retry/failure atomicity against real development PostgreSQL in a rollback-only transaction; injected late failure left no partial receipt, and retry returned the saved result.
+- [x] Implement Stock View hierarchy, Pallet Monitoring filters/metrics/pagination, and on-demand carton details per the amendment checklist; live PostgreSQL checks exercised each Pallet Monitoring filter.
+- [ ] Verify Location, Pick Lists/FIFO-FEFO, Inspection, Dispatch, and Stock Count read paths remain quantity-consistent.
+- [ ] Run applicable unit, real-Postgres integration, and UI tests; record results and limitations.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 
 ## Approved pallet handling-unit amendment — 2026-12-15

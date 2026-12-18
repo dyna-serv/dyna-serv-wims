@@ -1,8 +1,18 @@
 # Core Data Model — Design
-> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+> **Physical scan contract (2026-12-18):** Physical scan identity is the original pallet QR. Individual cartons retain digital/internal traceability identities without physical carton labels or QR scans. See the approved [Master Inventory amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md).
 
 
 Status: Approved
+
+## Master Inventory pallet-monitoring amendment — 2026-12-18
+
+The approved implementation plan is incorporated by reference in the [amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md). It keeps the existing Stock View as an item-based register, adds progressive item → lot → original pallet → location → digital-carton disclosure, and treats Pallet Monitoring as a separate traceability workspace with derived metrics, search/filter/sort/pagination, and pallet details.
+
+`lot_location_balances` is canonical for stock quantity and reservation totals. `pallet_location_allocations`, `pallet_contents`, and `inventory_units` supply traceability dimensions and must reconcile at transaction boundaries. `inventory_units.carton_id` is an internal digital identity only; it is not a physical label or scan token. Preserve `pallet_ref` as the original pallet identity and use `current_handling_unit_ref` for the current pallet/tote. Fetch carton detail records on expansion rather than in the initial Inventory list query. Legacy stock without provenance remains visible as unassigned.
+
+Dependencies: approved specs `01`–`05`; cross-module behavior consumes existing Receiving (`07`), outgoing/picking (`08`), inspection (`11`), and stock-count (`26`) contracts. Tables/read models touched: `inventory_units`, `pallets`, `pallet_contents`, `pallet_location_allocations`, `pallet_allocation_movements`, `pallet_pick_allocations`, `pallet_events`, `lot_location_balances`, `lot_inventory_totals`, `inventory_transactions`, `locations`, `lots`, `items`, `wrr_items`, and `wrr_documents`.
+
+UI review: Apple HIG Layout, Accessibility, Inputs, and Buttons, translated into responsive web patterns; repository `ui-ux-design-plan.md` and `/ui-ux-pro-max` reviewed. Keep disclosure keyboard-operable, status textually distinguishable, controls touch-accessible, and Dyna-Serv tokens/workflow unchanged.
 
 ## Approved amendment — pallet-only physical identity (2026-12-17)
 

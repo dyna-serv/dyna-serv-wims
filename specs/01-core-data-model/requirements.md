@@ -1,15 +1,16 @@
 # Core Data Model — Requirements
-> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
+> **Physical scan contract (2026-12-18):** Scan one immutable Pallet ID QR per original receiving pallet. Individual cartons retain digital/internal traceability identities, but do not receive physical labels or QR codes and are not scanned. See the approved [Master Inventory amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md), which supersedes the 2026-12-17 no-new-carton-identity decision for internal digital records only.
 
 
 Status: Approved
 
-## Approved amendment — pallet-only physical identity (2026-12-17)
+## Approved amendment — pallet scan and digital carton traceability (2026-12-18)
 
-The Product Owner's approved pallet-only contract supersedes requirements for generating, assigning, displaying, or scanning a unique physical carton identity. New physical identity is one immutable ID-only QR per pallet. Item, item-scoped lot, location, quantity, receiving provenance, and pallet lineage remain separately traceable. Existing `inventory_units` and historical carton records may remain for compatibility and audit; they do not authorize new carton labels or scans. `lot_location_balances` remains authoritative for quantities. Keep carton totals as quantities, not physical identities.
+The approved plan keeps physical scanning pallet-only while authorizing durable digital identities for individual cartons. New physical identity is one immutable ID-only QR per original pallet. Digital carton identities support inventory traceability only; they do not authorize carton labels or carton scans. Item, item-scoped lot, location, quantity, receiving provenance, and pallet lineage remain separately traceable. `inventory_units` records digital carton traceability, while `lot_location_balances` remains authoritative for stock quantities and reservations. Pallet allocation and carton traceability records must reconcile to balances and never duplicate quantity authority.
 
-- Product Owner: User, explicit approval in conversation, 2026-12-17.
-- Second approver: System standing approval convention, 2026-12-17.
+- Product Owner: User, explicit approval of attached implementation plan, 2026-12-18.
+- Second approver: System, approval conveyed by user's “both parties approved” instruction, 2026-12-18.
+- Supersedes: 2026-12-17 decision only as it relates to creating internal digital carton identities; the pallet-only physical scan rule remains.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Depends on: specs/00-steering/ (product.md, tech.md, structure.md)
 

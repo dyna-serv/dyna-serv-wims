@@ -30,6 +30,7 @@ const messages: Record<string, string> = {
   schema_outdated: "Pallet placement needs a database update before it can be saved. Nothing was posted. Ask a supervisor to apply the receiving update, then retry.",
   capacity_exceeded: "That location does not have enough remaining capacity for this pallet. Scan another suitable active location.",
   allocation_mismatch: "Assign every item and lot quantity exactly once across the selected Storage locations.",
+  placement_mismatch: "The saved location or carton count changed. Review the placement details and submit again.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
   item_not_enrolled: "A pallet item is no longer active or enrolled to this Organization. Ask a supervisor to review Master Data.",
   expiry_blocked: "This item cannot be stored under its expiry policy. Ask a supervisor to review the item before placing it.",

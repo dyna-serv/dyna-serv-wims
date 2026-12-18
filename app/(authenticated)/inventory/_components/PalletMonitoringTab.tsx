@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Search } from "@/components/ui/icons";
-import type { PalletMonitorResult } from "@/lib/db/queries/pallet-monitoring";
+import type { PalletMonitorFilter, PalletMonitorResult, PalletMonitorSort } from "@/lib/db/queries/pallet-monitoring";
 
-export function PalletMonitoringTab({ data, search = "" }: { data: PalletMonitorResult; search?: string }) {
+export function PalletMonitoringTab({ data, search = "", page = 1, filter = "all", sort = "received-desc" }: { data: PalletMonitorResult; search?: string; page?: number; filter?: string; sort?: string }) {
   const [view, setView] = useState<"gallery" | "table">("gallery");
+  const activeFilter: PalletMonitorFilter = filter === "with-stock" || filter === "split" || filter === "reserved" || filter === "inspection" ? filter : "all";
+  const activeSort: PalletMonitorSort = sort === "received-asc" || sort === "pallet-asc" || sort === "cartons-desc" ? sort : "received-desc";
+  const pageSize = 50;
+  const pageCount = Math.max(1, Math.ceil(data.total / pageSize));
+  const pageHref = (targetPage: number) => `/inventory?tab=pallet-monitoring&q=${encodeURIComponent(search)}&palletFilter=${activeFilter}&palletSort=${activeSort}&palletPage=${targetPage}`;
   return (
     <section className="mt-5 rounded-xl border border-outline-variant/40 bg-surface-white p-4 sm:p-6" aria-labelledby="pallet-monitoring-title">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -14,16 +19,32 @@ export function PalletMonitoringTab({ data, search = "" }: { data: PalletMonitor
           <h2 id="pallet-monitoring-title" className="font-heading text-headline-sm font-bold text-on-surface">Pallet Monitoring</h2>
           <p className="mt-1 font-body text-body-sm text-text-grey">Scan or search a Pallet ID to review its current contents and locations.</p>
         </div>
-        <form action="/inventory" method="get" role="search" className="flex w-full gap-2 md:max-w-xl">
+        <form action="/inventory" method="get" role="search" className="grid w-full gap-2 md:max-w-2xl md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
           <input type="hidden" name="tab" value="pallet-monitoring" />
+          <input type="hidden" name="palletPage" value="1" />
           <label className="sr-only" htmlFor="pallet-monitoring-search">Search Pallet ID, item, lot, organization, WRR, or location</label>
           <div className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg border border-outline-variant bg-surface-white px-3 focus-within:ring-2 focus-within:ring-brand-navy">
             <Search size={18} aria-hidden="true" className="shrink-0 text-text-grey" />
             <input id="pallet-monitoring-search" type="search" name="q" defaultValue={search} placeholder="Scan Pallet ID or search item, lot, location…" className="min-w-0 flex-1 bg-transparent font-body text-body-md text-on-surface outline-none placeholder:text-text-grey" />
           </div>
-          <button type="submit" className="min-h-12 rounded-lg bg-brand-navy px-4 font-label text-label font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Search</button>
+          <label className="sr-only" htmlFor="pallet-monitoring-filter">Filter pallets</label>
+          <select id="pallet-monitoring-filter" name="palletFilter" defaultValue={activeFilter} className="min-h-12 rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-sm text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy">
+            <option value="all">All pallets</option><option value="with-stock">With stock</option><option value="split">Split locations</option><option value="reserved">Reserved cartons</option><option value="inspection">Under inspection</option>
+          </select>
+          <label className="sr-only" htmlFor="pallet-monitoring-sort">Sort pallets</label>
+          <select id="pallet-monitoring-sort" name="palletSort" defaultValue={activeSort} className="min-h-12 rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-sm text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy">
+            <option value="received-desc">Newest received</option><option value="received-asc">Oldest received</option><option value="pallet-asc">Pallet ID</option><option value="cartons-desc">Most cartons</option>
+          </select>
+          <button type="submit" className="min-h-12 rounded-lg bg-brand-navy px-4 font-label text-label font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Apply</button>
         </form>
       </div>
+
+      <dl className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-4">
+        <Metric label="Original pallets" value={data.summary.originalPallets} />
+        <Metric label="Cartons on hand" value={data.summary.cartonsOnHand} />
+        <Metric label="Split pallets" value={data.summary.splitPallets} />
+        <Metric label="Reserved pallets" value={data.summary.reservedPallets} />
+      </dl>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-body-sm text-text-grey" role="status">{data.total.toLocaleString()} handling unit{data.total === 1 ? "" : "s"} found</p>
@@ -111,6 +132,17 @@ export function PalletMonitoringTab({ data, search = "" }: { data: PalletMonitor
           </table>
         </div>
       )}
+      {data.total > 0 && <nav className="mt-4 flex flex-wrap items-center justify-between gap-3" aria-label="Pallet monitoring pages">
+        <p className="font-body text-body-sm text-text-grey">Page {page} of {pageCount} · {data.total.toLocaleString()} records</p>
+        <div className="flex gap-2">
+          {page > 1 && <Link href={pageHref(page - 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-3 font-label text-label font-semibold text-brand-navy">Previous</Link>}
+          {page < pageCount && <Link href={pageHref(page + 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-3 font-label text-label font-semibold text-brand-navy">Next</Link>}
+        </div>
+      </nav>}
     </section>
   );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return <div className="rounded-lg border border-outline-variant/40 bg-surface-light-grey p-3"><dt className="font-body text-body-xs text-text-grey">{label}</dt><dd className="mt-1 font-heading text-headline-sm font-bold tabular-nums text-on-surface">{value.toLocaleString()}</dd></div>;
 }

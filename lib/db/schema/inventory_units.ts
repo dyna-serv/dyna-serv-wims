@@ -7,12 +7,11 @@ import { locations } from "./locations";
 import { pickListItems } from "./pick_lists";
 import { migrationBatches } from "./migrations";
 
-/** Legacy quantity rows. New workflows identify the pallet; carton IDs remain nullable historical compatibility fields. */
+/** Digital carton traceability rows. Physical scans continue to identify the original pallet. */
 export const inventoryUnits = pgTable("inventory_units", {
   id: uuid("id").primaryKey().defaultRandom(),
   unitId: uuid("unit_id").notNull().unique(),
-  // Historical physical labels are retained when present. New inventory rows
-  // must not receive a carton identifier or expose one as an operator QR.
+  // Internal digital identity only; never a physical carton label or QR.
   cartonId: varchar("carton_id", { length: 80 }).unique(),
   unitIndex: integer("unit_index").notNull(),
   wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id),
