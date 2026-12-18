@@ -377,3 +377,18 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Snapshot affected lot expiry warnings and acknowledgement references on pick lists and retain immutable document history after expiry or policy changes.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Documents archive presentation amendment (2026-12-18)
+
+Apply the approved `specs/00-steering/ui-unification-amendment-2026-12-18.md`
+to archive search/date filters, preview/reprint/download feedback, and
+confirmation surfaces. Use shared date, dialog, and toast/inline primitives.
+Preserve server authorization, permanent retention, file contents, PDF renderer
+adapters, and watermark rules. A browser alert is not the standard for routine
+feedback; a success message must follow a confirmed outcome.
+
+Reviewed Apple HIG: Charts (when data is visualized), Layout, Accessibility,
+Feedback, Pickers, Buttons, and Text Fields. Apply to accessible WIMS web UI;
+no Apple-platform conformance is claimed.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

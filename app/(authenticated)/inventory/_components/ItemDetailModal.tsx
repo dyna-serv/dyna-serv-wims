@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import {
   X,
   Package,
@@ -672,15 +673,8 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       {/* Left: Date Filter & Presets */}
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1.5 bg-surface-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs shadow-xs">
-                          <CalendarDays size={14} className="text-brand-navy shrink-0" />
-                          <input
-                            type="date"
-                            value={movementDateFilter}
-                            onChange={(e) => setMovementDateFilter(e.target.value)}
-                            aria-label="Filter by specific date"
-                            className="bg-transparent font-mono text-xs text-slate-800 focus:outline-hidden"
-                          />
+                        <div className="min-w-48">
+                          <FilterDateInput label="Movement date" value={movementDateFilter} onChange={(e) => setMovementDateFilter(e.target.value)} />
                           {movementDateFilter && (
                             <button
                               type="button"

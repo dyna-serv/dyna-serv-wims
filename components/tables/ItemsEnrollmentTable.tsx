@@ -120,7 +120,7 @@ export function ItemsEnrollmentTable({
     // 7. Actions
     {
       id: "actions",
-      header: "Action",
+      header: "Actions",
       meta: {
         align: "right",
       },
@@ -130,7 +130,7 @@ export function ItemsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             <Link
               href={`/master-data/items/${item.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               View
             </Link>
@@ -170,8 +170,8 @@ export function ItemsEnrollmentTable({
           />
           {canManage && (
             <>
-              <Link href="/master-data/items/import" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary px-3 text-xs font-bold text-primary hover:bg-primary/5 transition-all shadow-xs"><Upload size={14} /> Import Materials</Link>
-              <Link href="/master-data/items/new" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"><Plus size={14} /> New Material</Link>
+              <Link href="/master-data/items/import" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"><Upload size={14} /> Import Materials</Link>
+              <Link href="/master-data/items/new" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2"><Plus size={14} /> New Material</Link>
             </>
           )}
         </div>

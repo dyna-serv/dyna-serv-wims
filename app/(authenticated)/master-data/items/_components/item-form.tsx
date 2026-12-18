@@ -17,6 +17,7 @@ import { useFormDraft } from "@/lib/enrollment/use-form-draft";
 import { RefreshCw } from "@/components/ui/icons";
 import type { ItemFormState } from "../_actions";
 import type { ItemDetail, CategoryOption, SupplierPartyOption } from "@/lib/db/queries/items";
+import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
 
 const STANDARD_UOM_OPTIONS = [
   "piece",
@@ -1077,14 +1078,14 @@ export function ItemForm({
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
+          className={MASTER_DATA_SECONDARY_ACTION}
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className={MASTER_DATA_PRIMARY_ACTION}
         >
           {isPending ? "Saving…" : isEdit ? "Save Changes" : "Create Item"}
         </button>

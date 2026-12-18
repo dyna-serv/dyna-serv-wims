@@ -61,3 +61,24 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Distinguish physically present, date-expired, blocked, and permitted-with-acknowledgement quantities using the shared eligibility contract without double counting or changing billing.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Visualization amendment (2026-12-18)
+
+The approved `specs/00-steering/ui-unification-amendment-2026-12-18.md` is part
+of this feature's requirements, design, and tasks.
+
+### R7 — Truthful and accessible report visualization
+
+1. Reports SHALL present period and Inventory Model context before analytical
+   summaries, then movement and exception analysis.
+2. Chart form SHALL match the comparison: lines for multi-period trends and
+   paired bars for discrete period comparisons; chart forms SHALL not imply a
+   source or measure absent from the authorized data.
+3. Every chart SHALL identify purpose, units, contextual summary, series,
+   accessible underlying values, and distinct loading/empty/unavailable states.
+4. A reference target SHALL be labeled as a reference, never as measured data.
+   Receipt presence SHALL NOT be described as on-time/OTIF performance.
+5. Financial reporting remains capability-gated, and unavailable custom-report
+   generation or preview SHALL not be represented as functional.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

@@ -28,11 +28,11 @@ describe("filter controls", () => {
     expect(onChange).toHaveBeenCalledWith("org-1");
   });
 
-  it("renders an accessible date input with the shared filter treatment", () => {
+  it("renders the shared accessible date field and preserves its form name", () => {
     render(<FilterDateInput label="From" name="from" />);
-    const input = screen.getByLabelText("From");
-    expect(input).toHaveAttribute("type", "date");
-    expect(input.closest("[data-ui='filter-date-input']")).toHaveClass("h-12", "rounded-xl");
+    expect(screen.getByRole("spinbutton", { name: /month.*from/i })).toBeInTheDocument();
+    expect(document.querySelector('input[type="date"][name="from"]')).toBeInTheDocument();
+    expect(document.querySelector("[data-ui='filter-date-input']")).toBeInTheDocument();
   });
 
   it("renders the canonical 48px search control", () => {

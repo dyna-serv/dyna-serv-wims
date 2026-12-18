@@ -2,6 +2,7 @@
 
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import Link from "next/link";
 import { useActionState } from "react";
 import { X, CheckCircle, Calculator, FileCheck, AlertCircle } from "@/components/ui/icons";
@@ -174,7 +175,7 @@ export function PeriodCloseModal({
                 </div>
                 <div>
                   <label htmlFor="payment-date" className="block font-label text-label font-bold text-on-surface">Date</label>
-                  <input id="payment-date" name="paymentDate" required type="date" className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-md" />
+                  <FilterDateInput id="payment-date" name="paymentDate" label="Date" required />
                 </div>
                 <div>
                   <label htmlFor="payment-type" className="block font-label text-label font-bold text-on-surface">Type</label>

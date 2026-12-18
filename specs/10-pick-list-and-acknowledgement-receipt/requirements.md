@@ -172,3 +172,16 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 - Route guidance is advisory and any-order; server-confirmed progress is shown in an accessible status region. HIG feedback guidance reviewed: Feedback, Alerts, and Design Principles.
 
 Product Owner approval: User, 2026-12-17. Second approval: System standing approval convention, 2026-12-17.
+
+## Documents archive UI requirements (2026-12-18)
+
+Apply the approved `specs/00-steering/ui-unification-amendment-2026-12-18.md`.
+
+- The Documents archive SHALL share the app's date input, accessible dialog,
+  and office feedback components where applicable.
+- Copy, reprint, preview, and download SHALL report confirmed, pending, empty,
+  and failed outcomes accurately without blocking browser alerts.
+- Authorization, retention, watermarking, document data, and PDF contents
+  SHALL remain governed by the existing document contracts.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

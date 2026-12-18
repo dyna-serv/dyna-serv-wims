@@ -212,3 +212,24 @@ the approved data sources or claims Apple-platform conformance.
 
 - Technical Lead: User / System, 2026-12-10
 - Product/Operations Lead: User / System, 2026-12-10
+
+## Visualization amendment (2026-12-18)
+
+Apply the linked `specs/00-steering/ui-unification-amendment-2026-12-18.md`.
+The office default is an operational workspace ordered as current work and
+exceptions → one movement view → capacity → recent confirmed activity →
+personal reminders. Remove duplicated default movement widgets while leaving
+saved user configurations and the widget allowlist intact. Do not claim
+delivery is on-time/OTIF without scheduled-delivery data.
+
+Charts continue to use Recharts and existing query data. Use the shared chart
+frame and formatters for title, useful data context, axis/series labels,
+reduced-motion handling, and an accessible values/table alternative. A chart
+does not replace operational queues or their actionable links.
+
+HIG topics reviewed: Charts, Charting Data, Layout, Accessibility, Feedback,
+and Design Principles. These inform accessible web implementation; WIMS
+branding, mobile-first floor contracts, authorization, and data source
+contracts remain authoritative.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

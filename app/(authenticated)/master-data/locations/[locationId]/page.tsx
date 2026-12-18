@@ -20,6 +20,7 @@ import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate, formatDateTime } from "@/lib/user-settings/format";
+import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
 
 const LEDGER_PAGE_SIZE = 20;
 
@@ -87,67 +88,23 @@ export default async function LocationDetailPage({
       : "bg-status-available";
 
   return (
-    <div className="mx-auto max-w-container">
+    <div className="mx-auto max-w-container space-y-6">
       <EnrollmentSavedNotice notice={notice} record="Location" />
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <PageBreadcrumb
-            backHref="/enrollment?tab=locations"
-            backLabel="Locations"
-            currentLabel={location.label ?? location.zone.toUpperCase()}
-          />
-          {/*
-            <ol className="flex items-center gap-1 font-body text-body-sm text-text-grey">
-              <li>
-                <Link
-                  href="/enrollment?tab=locations"
-                  className="inline-flex h-11 items-center rounded hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                >
-                  Locations
-                </Link>
-              </li>
-              <li aria-hidden="true">/</li>
-              <li aria-current="page" className="text-on-surface">
-                {location.label ?? location.zone.toUpperCase()}
-              </li>
-            </ol>
-          </nav>*/}
-          <h1 className="font-heading font-extrabold text-headline-xl text-on-surface">
-            {location.label ?? location.zone.toUpperCase()}
-          </h1>
-          <p className="mt-1 font-body text-body-md text-text-grey capitalize">
-            {location.locationType.replace(/_/g, " ")} — Zone {location.zone}
-          </p>
-        </div>
-        {canManage && (
-          <Link
-            href={`/master-data/locations/${locationId}/edit`}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
-          >
-            Edit
+      <DetailPageHeader
+        breadcrumb={<PageBreadcrumb backHref="/enrollment?tab=locations" backLabel="Locations" currentLabel={location.label ?? location.zone.toUpperCase()} />}
+        title={location.label ?? location.zone.toUpperCase()}
+        subtitle={<span className="capitalize">{location.locationType.replace(/_/g, " ")} — Zone {location.zone}</span>}
+        actions={<>
+          {canManage && <Link href={`/master-data/locations/${locationId}/edit`} className={MASTER_DATA_PRIMARY_ACTION}>Edit</Link>}
+          <Link href={location.label ? `/enrollment?tab=locations&view=map&label=${encodeURIComponent(location.label)}` : "/enrollment?tab=locations"} className={MASTER_DATA_SECONDARY_ACTION}>
+            <MapPinned size={16} aria-hidden="true" />
+            View on map
           </Link>
-        )}
-        <Link
-          href={location.label ? `/enrollment?tab=locations&view=map&label=${encodeURIComponent(location.label)}` : "/enrollment?tab=locations"}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded border border-outline-variant bg-surface-white px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-        >
-          <MapPinned size={16} aria-hidden="true" />
-          View on map
-        </Link>
-      </div>
-
-      <div className="mt-4">
-        {location.isActive ? (
-          <span className="inline-flex items-center rounded-full bg-status-available/10 px-3 py-1 font-label text-label text-status-available">
-            Active
-          </span>
-        ) : (
-          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral">
-            Inactive
-          </span>
-        )}
-      </div>
+        </>}
+        badges={location.isActive
+          ? <span className="inline-flex items-center rounded-full bg-status-available/10 px-3 py-1 font-body text-sm text-status-available">Active</span>
+          : <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-body text-sm text-status-neutral">Inactive</span>}
+      />
 
       {/* Location details */}
       <DetailCard>

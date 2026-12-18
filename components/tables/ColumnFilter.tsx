@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from "@/components/ui/icons";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 
 // Extend TanStack Table types with Dyna-Serv filterVariant metadata
 declare module "@tanstack/react-table" {
@@ -373,25 +374,19 @@ function DateRangeFilterContent<TData extends RowData>({
       </div>
       <div className="space-y-1.5">
         <div>
-          <label className="text-[10px] font-bold uppercase text-text-grey flex items-center gap-1">
-            <Calendar size={10} /> Start Date
-          </label>
-          <input
-            type="date"
+          <FilterDateInput
+            label="Start date"
             value={startDate}
             onChange={(e) => handleStartChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
+            className="text-[10px]"
           />
         </div>
         <div>
-          <label className="text-[10px] font-bold uppercase text-text-grey flex items-center gap-1">
-            <Calendar size={10} /> End Date
-          </label>
-          <input
-            type="date"
+          <FilterDateInput
+            label="End date"
             value={endDate}
             onChange={(e) => handleEndChange(e.target.value)}
-            className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-surface-white px-2 text-xs font-mono text-on-surface focus:border-brand-navy focus:outline-hidden"
+            className="text-[10px]"
           />
         </div>
       </div>

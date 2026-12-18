@@ -16,6 +16,7 @@ import type { PartyFormState } from "../_actions";
 import type { PartyDetail } from "@/lib/db/queries/parties";
 import { computeNextPartyCode } from "@/lib/db/queries/parties";
 import { PhoneInputField } from "@/components/global/PhoneInputField";
+import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
 
 const PARTY_ROLES = [
   { value: "supplier", label: "Supplier", description: "Trading inbound source / procurement relationship" },
@@ -492,14 +493,14 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <Link
           href={cancelHref}
-          className="flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 font-body text-sm font-semibold text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
+          className={MASTER_DATA_SECONDARY_ACTION}
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 font-body text-sm font-semibold text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className={MASTER_DATA_PRIMARY_ACTION}
         >
           {isPending
             ? "Saving…"

@@ -355,3 +355,18 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Expose Block release / Allow with acknowledgement as an explicit item policy independent of perishability, including audited changes and conservative legacy defaults.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Shared CRUD presentation contract (2026-12-18)
+
+Apply the approved `specs/00-steering/ui-unification-amendment-2026-12-18.md`
+to existing Organization, Item, and Location office CRUD surfaces. Use shared
+list/form/state/dialog/date/feedback components where the domain contract fits.
+Retain separate create/detail/edit workflows where they communicate different
+business tasks. Do not reorder approved fields, weaken validation, change
+server-side authorization, or alter deactivate semantics.
+
+Reviewed Apple HIG: Layout, Accessibility, Feedback, Pickers, Buttons, and
+Text Fields. Apply accessible keyboard and screen-reader patterns, predictable
+hierarchy, adequate target sizes, and responsive layouts to the WIMS web UI.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

@@ -2,6 +2,7 @@
 
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { useActionState } from "react";
 import { createVmiChargeLineAction, type VmiChargeLineState } from "../../_actions";
 
@@ -90,7 +91,7 @@ export function ChargeLineForm({
             </div>
             <div>
               <label htmlFor="charge-date" className="block font-label text-label font-bold text-on-surface">Charge date</label>
-              <input id="charge-date" name="chargeDate" type="date" min={periodStartDate} max={periodEndDate} defaultValue={periodStartDate} required className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-sm" />
+              <FilterDateInput id="charge-date" name="chargeDate" label="Charge date" min={periodStartDate} max={periodEndDate} defaultValue={periodStartDate} required />
             </div>
             <div>
               <label htmlFor="charge-amount" className="block font-label text-label font-bold text-on-surface">Amount</label>

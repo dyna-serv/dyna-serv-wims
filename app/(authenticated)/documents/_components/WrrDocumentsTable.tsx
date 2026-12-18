@@ -8,6 +8,7 @@ import type { WrrArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface WrrDocumentsTableProps {
@@ -21,9 +22,11 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
   const handleShare = useCallback(async (r: WrrArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
       const copied = await copyTextToClipboard(`${window.location.origin}/receiving/${r.id}/print`);
-      alert(copied
-        ? `WRR ${r.wrrNumber} link copied. Paste it where you need it.`
-        : `Could not copy the WRR ${r.wrrNumber} link. Open the document and copy its address instead.`);
+      if (copied) {
+        toast.success(`WRR ${r.wrrNumber} link copied. Paste it where you need it.`);
+      } else {
+        toast.error(`Could not copy the WRR ${r.wrrNumber} link. Open the document and copy its address instead.`);
+      }
     }
   }, []);
 

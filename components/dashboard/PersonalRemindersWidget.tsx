@@ -10,6 +10,7 @@ import {
   updatePersonalReminder,
 } from "@/lib/actions/dashboard-reminders";
 import type { PersonalReminder } from "@/lib/dashboard/personal-reminders";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { useConnectivityStatus } from "@/lib/shell/use-connectivity";
 
 type ListState = "loading" | "ready" | "empty" | "unavailable" | "forbidden" | "offline" | "checking";
@@ -184,9 +185,7 @@ function ReminderFields({ form, update, disabled }: { form: Input; update: (key:
     <label className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey sm:col-span-3">Reminder title
       <input required maxLength={160} value={form.title} onChange={(event) => update("title", event.currentTarget.value)} disabled={disabled} placeholder="What do you need to remember?" className={fieldClass} />
     </label>
-    <label className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey">Due date
-      <input type="date" value={form.dueDate} onChange={(event) => update("dueDate", event.currentTarget.value)} disabled={disabled} className={fieldClass} />
-    </label>
+    <FilterDateInput label="Due date" value={form.dueDate} onChange={(event) => update("dueDate", event.currentTarget.value)} disabled={disabled} className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey" />
     <label className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey">Priority
       <select value={form.priority} onChange={(event) => update("priority", event.currentTarget.value)} disabled={disabled} className={fieldClass}>
         <option value="">No priority</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option>

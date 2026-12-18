@@ -24,10 +24,10 @@ describe("WrrLineItems mobile item selection", () => {
     render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
 
     expect(screen.getByRole("combobox", { name: "DSGC Item Number" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Manufacturing Date" }));
+    fireEvent.click(screen.getByRole("button", { name: /Manufacturing Date/ }));
     expect(screen.getByRole("dialog", { name: "Choose date" })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.getByRole("button", { name: "Expiry Date" })).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.getByRole("button", { name: /Expiry Date/ })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Choose date" })).not.toBeInTheDocument();
   });
 
@@ -38,19 +38,10 @@ describe("WrrLineItems mobile item selection", () => {
     expect(screen.queryByLabelText(/Expected Lot Number/i)).not.toBeInTheDocument();
   });
 
-  it("keeps the date popup inside the viewport near the right edge", () => {
-    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      const left = this.getAttribute("role") === "dialog" ? 0 : window.innerWidth - 100;
-      const width = this.getAttribute("role") === "dialog" ? 352 : 100;
-      return { x: left, y: 0, left, top: 0, right: left + width, bottom: 40, width, height: 40, toJSON: () => ({}) };
-    });
-    try {
-      render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
-      fireEvent.click(screen.getByRole("button", { name: "Manufacturing Date" }));
-      expect(screen.getByRole("dialog", { name: "Choose date" })).toHaveStyle({ left: "-260px" });
-    } finally {
-      bounds.mockRestore();
-    }
+  it("constrains the responsive calendar popover to the viewport", () => {
+    render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Manufacturing Date/ }));
+    expect(screen.getByRole("dialog", { name: "Choose date" }).parentElement).toHaveClass("max-w-[calc(100vw-0.5rem)]");
   });
 
   it("shows an assigned material and applies its enrolled values", () => {

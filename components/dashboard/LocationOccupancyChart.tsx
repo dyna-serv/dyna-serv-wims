@@ -1,6 +1,8 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "@/components/analytics/chart-primitives";
+import { ChartFrame } from "@/components/analytics/ChartFrame";
+import { ChartState } from "@/components/analytics/ChartState";
 import type { LocationOccupancyDatum } from "./types";
 
 interface LocationOccupancyChartProps {
@@ -9,12 +11,13 @@ interface LocationOccupancyChartProps {
   title?: string;
 }
 
-export function LocationOccupancyChart({ initialData = [], format = "donut", title = "Warehouse Occupancy" }: LocationOccupancyChartProps) {
-  const totalUsed = initialData.reduce((sum, zone) => sum + zone.cbmUsed, 0);
-  const totalCapacity = initialData.reduce((sum, zone) => sum + zone.cbmTotal, 0);
+export function LocationOccupancyChart({ initialData, format = "donut", title = "Warehouse Occupancy" }: LocationOccupancyChartProps) {
+  const data = initialData ?? [];
+  const totalUsed = data.reduce((sum, zone) => sum + zone.cbmUsed, 0);
+  const totalCapacity = data.reduce((sum, zone) => sum + zone.cbmTotal, 0);
   const percentage = totalCapacity > 0 ? (totalUsed / totalCapacity) * 100 : null;
   const percentageLabel = percentage === null ? "—" : percentage > 0 && percentage < 1 ? "<1%" : `${Math.round(percentage)}%`;
-  const sorted = [...initialData].sort((a, b) => b.cbmUsed - a.cbmUsed || a.name.localeCompare(b.name));
+  const sorted = [...data].sort((a, b) => b.cbmUsed - a.cbmUsed || a.name.localeCompare(b.name));
   const positive = sorted.filter((zone) => zone.cbmUsed > 0);
   const top = positive.slice(0, 5);
   // The ring represents capacity. Zone volumes are listed separately so a
@@ -25,17 +28,12 @@ export function LocationOccupancyChart({ initialData = [], format = "donut", tit
   ].filter((slice) => slice.volume > 0) : [];
   const number = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-  return <section className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
-    <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
-      <div className="min-w-0">
-        <h2 className="text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
-        <p className="mt-1 text-[14px] leading-5 text-text-grey">Storage allocation by warehouse zone</p>
-      </div>
+  return <ChartFrame title={title} description="Allocated and remaining warehouse capacity by zone, shown in cubic meters." action={
       <span className="rounded-full bg-surface-light-grey px-3 py-1 text-[12px] font-semibold tabular-nums text-brand-navy">
         {number(totalUsed)} / {number(totalCapacity)} m³
       </span>
-    </div>
-    {!initialData.length ? <p role="status" className="mt-4 flex min-h-36 flex-1 items-center justify-center rounded-lg bg-surface-light-grey px-4 text-center text-[14px] leading-5 text-text-grey">No live location capacity data is available.</p> :
+    }>
+    {initialData === undefined ? <ChartState kind="unavailable" title="Location capacity is unavailable" description="Refresh the dashboard to try again." /> : !data.length ? <ChartState kind="empty" title="No warehouse locations available" description="Add or activate warehouse locations to view capacity." /> :
       format === "bar" ? <div className="mt-3 h-[clamp(9rem,24vh,14rem)] min-h-36 min-w-0 flex-1">
         {positive.length ? <ResponsiveContainer width="100%" height="100%">
           <BarChart data={top} layout="vertical" margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -76,11 +74,11 @@ export function LocationOccupancyChart({ initialData = [], format = "donut", tit
           </ul> : <p className="text-[12px] text-text-grey">No allocated volume in these zones.</p>}
         </div>
       </div>}
-    {initialData.length > 0 && <details className="mt-3 border-t border-border pt-2 text-[12px] text-text-grey">
-      <summary className="cursor-pointer font-semibold text-brand-navy">All zones ({initialData.length})</summary>
+    {data.length > 0 && <details className="mt-3 border-t border-border pt-2 text-[12px] text-text-grey">
+      <summary className="cursor-pointer font-semibold text-brand-navy">All zones ({data.length})</summary>
       <ul className="mt-2 space-y-1">
         {sorted.map((zone) => <li key={zone.name} className="flex flex-wrap justify-between gap-2"><span>{zone.name}</span><span className="tabular-nums">{number(zone.cbmUsed)} / {number(zone.cbmTotal)} m³</span></li>)}
       </ul>
     </details>}
-  </section>;
+  </ChartFrame>;
 }

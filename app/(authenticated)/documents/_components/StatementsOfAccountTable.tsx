@@ -8,6 +8,7 @@ import type { StatementOfAccountArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface StatementsOfAccountTableProps {
@@ -26,9 +27,11 @@ export function StatementsOfAccountTable({
   const handleShare = useCallback(async (r: StatementOfAccountArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
       const copied = await copyTextToClipboard(`${window.location.origin}/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`);
-      alert(copied
-        ? `Statement of Account ${r.periodNumber} link copied. Paste it where you need it.`
-        : `Could not copy the Statement of Account ${r.periodNumber} link. Open the statement and copy its address instead.`);
+      if (copied) {
+        toast.success(`Statement of Account ${r.periodNumber} link copied. Paste it where you need it.`);
+      } else {
+        toast.error(`Could not copy the Statement of Account ${r.periodNumber} link. Open the statement and copy its address instead.`);
+      }
     }
   }, []);
 

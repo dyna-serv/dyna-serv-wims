@@ -213,3 +213,23 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Documents feedback and filter consistency amendment (2026-12-18)
+
+Status: Approved. Product Owner approval: User, explicit instruction to
+implement, 2026-12-18. Technical/design approval: System after source and HIG
+reconciliation, 2026-12-18.
+
+- [ ] Migrate the Documents archive date filters to the shared React Aria date
+  control and align filter labels, sizing, keyboard operation, and focus.
+- [ ] Replace routine `alert()` feedback for copy, reprint, and preview actions
+  with the shared toast or inline state; success copy must reflect confirmed
+  server outcomes and pending downloads accurately.
+- [ ] Keep confirmation dialogs for security-sensitive or destructive
+  decisions; use the shared React Aria dialog foundation.
+- [ ] Preserve document authorization, retention, reprint watermark, PDF
+  content and renderer contracts. Do not claim PDF parity without output
+  inspection.
+- [ ] Obtain a read-only design-system audit.
+
+No document data, query, permission, or generation contract changes.

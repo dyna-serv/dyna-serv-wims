@@ -9,6 +9,7 @@ import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModa
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface PickListsTableProps {
@@ -23,9 +24,11 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
   const handleShare = useCallback(async (r: PickListArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
       const copied = await copyTextToClipboard(`${window.location.origin}/pick-lists/${r.pickListId}/print`);
-      alert(copied
-        ? `Pick List ${r.documentNumber} link copied. Paste it where you need it.`
-        : `Could not copy the Pick List ${r.documentNumber} link. Open the document and copy its address instead.`);
+      if (copied) {
+        toast.success(`Pick List ${r.documentNumber} link copied. Paste it where you need it.`);
+      } else {
+        toast.error(`Could not copy the Pick List ${r.documentNumber} link. Open the document and copy its address instead.`);
+      }
     }
   }, []);
 
@@ -99,7 +102,7 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
           onClose={() => setReprintTarget(null)}
           onSuccess={(res) => {
             setReprintTarget(null);
-            alert(`Reprint authorized for ${res.documentNumber}. Watermark: ${res.watermarkText}`);
+            toast.success(`Reprint authorized for ${res.documentNumber}. Watermark: ${res.watermarkText}`);
           }}
         />
       )}

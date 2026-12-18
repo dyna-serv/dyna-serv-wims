@@ -6,6 +6,7 @@ import { db } from "@/lib/db/client";
 import { getAllPartyCodes } from "@/lib/db/queries/parties";
 import { PartyForm } from "../_components/party-form";
 import { createPartyAction } from "../_actions";
+import { MASTER_DATA_FORM_PANEL } from "../../_components/presentation";
 
 export default async function NewPartyPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const resolver = await createPageResolver();
@@ -29,7 +30,7 @@ export default async function NewPartyPage({ searchParams }: { searchParams: Pro
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className={MASTER_DATA_FORM_PANEL}>
         <PartyForm
           action={createPartyAction}
           initialCode={(await searchParams).code}

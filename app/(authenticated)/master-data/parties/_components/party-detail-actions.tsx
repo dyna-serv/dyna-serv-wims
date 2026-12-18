@@ -21,6 +21,8 @@ import type { PartyFormState } from "../_actions";
 import type { PartyRoleRow } from "@/lib/db/queries/parties";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { Modal } from "@/components/ui/Modal";
+import { MASTER_DATA_DESTRUCTIVE_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
 
 const PARTY_ROLES = [
   { value: "supplier", label: "Supplier" },
@@ -351,18 +353,15 @@ function ContactPartyModal({
   });
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="contact-party-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
-      onClick={onClose}
+    <Modal
+      isOpen
+      onClose={onClose}
+      ariaLabel="New Message"
+      size="lg"
+      showCloseButton={false}
+      className="max-h-[88dvh]"
     >
-      <div
-        data-email-composer
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-elevation-3 animate-in zoom-in-95"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div data-email-composer className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-3">
           <div className="flex items-center gap-3">
@@ -673,7 +672,7 @@ function ContactPartyModal({
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -789,12 +788,12 @@ export function DeactivatePartySection({ partyId }: { partyId: string }) {
         <button
           type="button"
           onClick={() => setConfirmed(true)}
-          className="flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/5 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-status-held"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-status-held px-4 text-sm font-semibold text-status-held transition-colors hover:bg-status-held/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-status-held"
         >
           Deactivate Organization
         </button>
       ) : (
-        <form action={formAction} className="flex flex-wrap items-center gap-3">
+        <form action={formAction} className="flex flex-wrap items-center gap-3 rounded-xl border border-status-held/30 bg-status-held/5 p-4">
           <input type="hidden" name="id" value={partyId} />
           <p className="font-body text-body-md text-on-surface">
             Deactivate this organization? This cannot be undone through this form.
@@ -802,14 +801,14 @@ export function DeactivatePartySection({ partyId }: { partyId: string }) {
           <button
             type="button"
             onClick={() => setConfirmed(false)}
-            className="flex h-11 items-center px-2 font-label text-label text-text-grey underline focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            className={MASTER_DATA_SECONDARY_ACTION}
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isPending}
-            className="flex h-11 items-center justify-center rounded-lg bg-primary px-5 font-label text-label font-semibold tracking-wide text-surface-white shadow-xs transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-hidden focus:ring-2 focus:ring-primary focus:ring-offset-2"
+            className={MASTER_DATA_DESTRUCTIVE_ACTION}
           >
             {isPending ? "Deactivating…" : "Confirm Deactivate"}
           </button>

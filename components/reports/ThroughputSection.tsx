@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MovementThroughputDatum } from "./types";
 import { useReportThroughputFormat } from "./ReportWorkspace";
+import { ChartFrame } from "@/components/analytics/ChartFrame";
+import { ChartState } from "@/components/analytics/ChartState";
 
 export function ThroughputSection({ initialData }: { initialData?: MovementThroughputDatum[] }) {
   const savedFormat = useReportThroughputFormat();
@@ -16,17 +18,12 @@ function ThroughputChart({ initialData, initialFormat }: { initialData?: Movemen
   const inbound = data.reduce((sum, row) => sum + row.inboundQty, 0);
   const outbound = data.reduce((sum, row) => sum + row.outboundQty, 0);
   const useBars = format === "bar" || data.length === 1;
-  return <section className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4">
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-      <div className="min-w-0">
-        <h2 className="text-[16px] leading-5 font-semibold text-on-surface">Movement throughput</h2>
-        <p className="mt-1 text-[14px] leading-5 text-text-grey">Inbound receiving and outbound dispatch quantities</p>
-      </div>
+  return <ChartFrame title="Movement throughput" description="Inbound receiving and outbound dispatch quantities, grouped by the selected period." action={
       <div className="flex gap-1 rounded-lg bg-surface-light-grey p-1" role="group" aria-label="Chart format">
-        {(["line", "bar"] as const).map((option) => <button key={option} type="button" aria-pressed={format === option} onClick={() => setFormat(option)} className={`min-h-10 rounded-md px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-primary ${format === option ? "bg-surface-white text-brand-navy shadow-xs" : "text-text-grey"}`}>{option === "line" ? "Line" : "Bar"}</button>)}
+        {(["line", "bar"] as const).map((option) => <button key={option} type="button" aria-pressed={format === option} onClick={() => setFormat(option)} className={`min-h-11 rounded-md px-3 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-primary ${format === option ? "bg-surface-white text-brand-navy shadow-xs" : "text-text-grey"}`}>{option === "line" ? "Line" : "Bar"}</button>)}
       </div>
-    </div>
-    {initialData === undefined ? <p role="status" className="mt-4 rounded-lg bg-surface-light-grey p-4 text-[14px] text-text-grey">Movement data is unavailable. Refresh the page to try again.</p> : !data.length ? <p role="status" className="mt-4 rounded-lg bg-surface-light-grey p-4 text-[14px] text-text-grey">No movements match the selected period. Try another date range.</p> : <>
+    } className="flex h-full flex-col">
+    {initialData === undefined ? <ChartState kind="unavailable" title="Movement data is unavailable" description="Refresh the report to try again." /> : !data.length ? <ChartState kind="empty" title="No movement data for this period" description="No movements match the selected period. Try another date range." /> : <>
       <dl className="mt-4 grid grid-cols-2 gap-3">
         {([{ label: "Inbound receiving", value: inbound, color: "bg-brand-navy" }, { label: "Outbound dispatch", value: outbound, color: "bg-primary" }]).map((metric) => <div key={metric.label} className="min-w-0 rounded-lg bg-surface-light-grey px-3 py-2">
           <dt className="flex items-center gap-2 text-[14px] text-text-grey"><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-sm ${metric.color}`} />{metric.label}</dt>
@@ -58,5 +55,5 @@ function ThroughputChart({ initialData, initialFormat }: { initialData?: Movemen
         </table></div>
       </details>
     </>}
-  </section>;
+  </ChartFrame>;
 }

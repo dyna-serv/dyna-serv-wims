@@ -13,6 +13,7 @@ import type { ReportArchiveRow } from "@/lib/db/queries/documents";
 import { DataTable } from "@/components/tables/DataTable";
 import { PdfPreviewModal } from "@/components/reports/PdfPreviewModal";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface ReportDocumentsTableProps {
@@ -33,9 +34,11 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
   const handleShare = useCallback(async (row: ReportArchiveRow) => {
     if (typeof window !== "undefined") {
       const copied = await copyTextToClipboard(window.location.origin + `/documents?tab=reports&docId=${row.id}`);
-      alert(copied
-        ? `Secure link for ${row.reportName} copied. Paste it where you need it.`
-        : `Could not copy the secure link for ${row.reportName}. Open the report and copy its address instead.`);
+      if (copied) {
+        toast.success(`Secure link for ${row.reportName} copied. Paste it where you need it.`);
+      } else {
+        toast.error(`Could not copy the secure link for ${row.reportName}. Open the report and copy its address instead.`);
+      }
     }
   }, []);
 

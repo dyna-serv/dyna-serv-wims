@@ -11,6 +11,8 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { getItem } from "@/lib/db/queries/items";
 import { DeactivateItemSection } from "../_components/item-deactivate";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
+import { MASTER_DATA_PRIMARY_ACTION } from "../../_components/presentation";
 
 interface PageProps {
   params: Promise<{ itemId: string }>;
@@ -37,51 +39,21 @@ export default async function ItemDetailPage({ params, searchParams }: PageProps
   if (!item) notFound();
 
   return (
-    <div className="mx-auto max-w-container">
+    <div className="mx-auto max-w-container space-y-6">
       <EnrollmentSavedNotice notice={notice} record="Material" />
-      {/* Page header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <PageBreadcrumb
-            backHref="/enrollment?tab=items"
-            backLabel="Items"
-            currentLabel={item.code}
-            monoCurrent
-          />
-          <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
-            {item.name}
-          </h1>
-          <p className="mt-1 font-mono text-mono-md text-text-grey">
-            {item.code}
-          </p>
-        </div>
-        {canManage && (
-          <Link
-            href={`/master-data/items/${itemId}/edit`}
-            className="flex h-11 items-center justify-center rounded bg-brand-navy px-4 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
-          >
-            Edit
-          </Link>
-        )}
-      </div>
-
-      <div className="mt-4">
-        {item.isActive ? (
-          <span className="inline-flex items-center rounded-full bg-status-available/10 px-3 py-1 font-label text-label text-status-available">
-            Active
-          </span>
-        ) : (
-          <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-label text-label text-status-neutral">
-            Inactive
-          </span>
-        )}
-      </div>
+      <DetailPageHeader
+        breadcrumb={<PageBreadcrumb backHref="/enrollment?tab=items" backLabel="Items" currentLabel={item.code} monoCurrent />}
+        title={item.name}
+        subtitle={<span className="font-mono">{item.code}</span>}
+        actions={canManage ? <Link href={`/master-data/items/${itemId}/edit`} className={MASTER_DATA_PRIMARY_ACTION}>Edit</Link> : undefined}
+        badges={item.isActive
+          ? <span className="inline-flex items-center rounded-full bg-status-available/10 px-3 py-1 font-body text-sm text-status-available">Active</span>
+          : <span className="inline-flex items-center rounded-full bg-status-neutral/10 px-3 py-1 font-body text-sm text-status-neutral">Inactive</span>}
+      />
 
       {/* Core identifiers */}
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
-        <h2 className="font-heading font-semibold text-data-display text-on-surface">
-          Item Information
-        </h2>
+      <DetailCard>
+        <DetailSectionHeading title="Item Information" />
         <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <dt className="font-label text-label text-text-grey">Barcode</dt>
@@ -158,13 +130,11 @@ export default async function ItemDetailPage({ params, searchParams }: PageProps
             </div>
           )}
         </dl>
-      </div>
+      </DetailCard>
 
       {/* Dimensions and volume */}
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
-        <h2 className="font-heading font-semibold text-data-display text-on-surface">
-          Dimensions &amp; Volume
-        </h2>
+      <DetailCard>
+        <DetailSectionHeading title="Dimensions & Volume" />
         <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="font-label text-label text-text-grey">Length</dt>
@@ -223,29 +193,21 @@ export default async function ItemDetailPage({ params, searchParams }: PageProps
             </dd>
           </div>
         </dl>
-      </div>
+      </DetailCard>
 
       {/* Deactivation zone */}
       {canManage && item.isActive && (
-        <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
-          <h2 className="font-heading font-semibold text-data-display text-on-surface">
-            Danger Zone
-          </h2>
-          <p className="mt-1 font-body text-body-sm text-text-grey">
-            Deactivating an item prevents it from being selected in new
-            transactions. Existing linked records are not deleted.
-          </p>
+        <DetailCard>
+          <DetailSectionHeading title="Danger Zone" description="Deactivating an item prevents it from being selected in new transactions. Existing linked records are not deleted." />
           <div className="mt-4">
             <DeactivateItemSection itemId={itemId} />
           </div>
-        </div>
+        </DetailCard>
       )}
 
       {/* Pricing */}
-      <div className="mt-6 rounded-xl bg-surface-white shadow-elevation-1 p-6">
-        <h2 className="font-heading font-semibold text-data-display text-on-surface">
-          Pricing
-        </h2>
+      <DetailCard>
+        <DetailSectionHeading title="Pricing" />
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="font-label text-label text-text-grey">
@@ -264,7 +226,7 @@ export default async function ItemDetailPage({ params, searchParams }: PageProps
             </dd>
           </div>
         </dl>
-      </div>
+      </DetailCard>
     </div>
   );
 }

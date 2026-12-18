@@ -282,3 +282,26 @@ Testing: component tests for `prefers-reduced-motion` handling per `design.md` �
 ### Sign-off — chart motion and colour amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
+
+## Visualization and chart-system amendment (2026-12-18)
+
+Status: Approved. Product Owner approval: User, explicit instruction to
+implement, 2026-12-18. Technical/design sign-off: System after source and HIG
+reconciliation, 2026-12-18.
+
+- [ ] Reorder Reports around period/model context, summary, movement, and
+  exceptions; preserve all existing authorization and financial gates.
+- [ ] Create/reuse shared chart frame and formatting primitives; migrate the
+  Reports and office dashboard charts to shared titles, summaries, units,
+  legends, data alternatives, reduced motion, and loading/empty/unavailable
+  states.
+- [ ] Correct delivery conformance labels/target semantics to match the
+  available receipt-presence source; do not label it OTIF or on-time.
+- [ ] Hide or clearly mark report-builder actions/templates unavailable until
+  generation and preview data are genuinely supported; avoid sample values.
+- [ ] Review rendered Reports at 375px, 768px, and 1280px; obtain
+  `design-system-auditor` review.
+
+Testing: no analytics calculations or query contracts change. Do not mark
+runtime/accessibility/PDF validation complete until the specified evidence is
+actually recorded.

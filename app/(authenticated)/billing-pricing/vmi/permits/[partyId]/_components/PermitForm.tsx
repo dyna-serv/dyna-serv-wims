@@ -19,10 +19,11 @@ export function PermitForm({ partyId }: { partyId: string }) {
         <div><label htmlFor="permit-number" className="block font-label text-label font-bold text-on-surface">Permit number</label><input id="permit-number" name="permitNumber" required className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-sm" /></div>
         <div><label htmlFor="permit-fee" className="block font-label text-label font-bold text-on-surface">Monthly fee (USD)</label><input id="permit-fee" name="monthlyFeeUsd" required inputMode="decimal" defaultValue="0.00" className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-sm" /></div>
         <div className="sm:col-span-2"><label htmlFor="permit-scope" className="block font-label text-label font-bold text-on-surface">Item scope</label><input id="permit-scope" name="itemScope" required defaultValue="All Items" className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-sm" /></div>
-        <div><label htmlFor="permit-from" className="block font-label text-label font-bold text-on-surface">Valid from</label><input id="permit-from" name="validFrom" type="date" required className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-sm" /></div>
-        <div><label htmlFor="permit-to" className="block font-label text-label font-bold text-on-surface">Valid to</label><input id="permit-to" name="validTo" type="date" required className="mt-1 h-11 w-full rounded border border-outline-variant/30 px-3 font-body text-body-sm" /></div>
+        <FilterDateInput id="permit-from" name="validFrom" label="Valid from" required />
+        <FilterDateInput id="permit-to" name="validTo" label="Valid to" required />
         <div className="sm:col-span-2 flex justify-end"><button type="submit" disabled={isPending} className="h-11 rounded bg-brand-navy px-5 font-label text-label font-bold text-surface-white disabled:opacity-50">{isPending ? "Saving..." : "Save permit"}</button></div>
       </form>
     </section>
   );
 }
+import { FilterDateInput } from "@/components/ui/FilterDateInput";

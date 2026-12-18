@@ -95,18 +95,20 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
   const currentPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const offset = (currentPage - 1) * PAGE_SIZE;
   return (
-    <div className="mx-auto max-w-container">
+    <div className="mx-auto max-w-container space-y-5">
       {/* Page header */}
-      <div>
-        <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
-          Data Management
-        </h1>
-        <p className="mt-1 font-body text-body-md text-text-grey">
-          Configure, manage, and export core system data.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
+            Data Management
+          </h1>
+          <p className="mt-1 font-body text-body-md text-text-grey">
+            Configure, manage, and export core system data.
+          </p>
+        </div>
         <Link
           href={`/api/enrollment/export?tab=${activeTab}`}
-          className="mt-3 inline-flex h-11 items-center rounded bg-brand-navy px-4 font-label text-label text-white hover:bg-brand-navy/90"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 font-label text-label text-on-surface transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           Export current data
         </Link>
@@ -115,7 +117,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
       {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
       <nav
         aria-label="Data Management sections"
-        className="mt-6 flex min-w-0 gap-2 overflow-x-auto border-b border-outline-variant/30"
+        className="flex min-w-0 gap-2 overflow-x-auto border-b border-outline-variant/30"
       >
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
@@ -130,7 +132,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
               aria-current={isActive ? "page" : undefined}
               className={`flex h-11 shrink-0 items-center border-b-2 px-4 font-label text-label uppercase tracking-wider focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
                 isActive
-                  ? "border-on-surface text-on-surface"
+                  ? "border-brand-navy text-brand-navy"
                   : "border-transparent text-text-grey hover:text-on-surface"
               }`}
             >

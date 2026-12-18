@@ -32,6 +32,7 @@ export function LogisticsRateMatrixTable() {
   const [fxRate, setFxRate] = useState<number>(61.71);
   const [isSyncingFx, setIsSyncingFx] = useState<boolean>(false);
   const [fxSourceLabel, setFxSourceLabel] = useState<string>("June Baseline Contract Rate");
+  const [fxSyncError, setFxSyncError] = useState<string | null>(null);
 
   // Filter & Pagination state
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -56,16 +57,17 @@ export function LogisticsRateMatrixTable() {
 
   const handleSyncLiveBspRate = async () => {
     setIsSyncingFx(true);
+    setFxSyncError(null);
     try {
       const res = await syncLiveBspRateAction();
       if (res.ok && res.rate) {
         setFxRate(res.rate);
         setFxSourceLabel(`BSP Live Market API (${res.date})`);
       } else {
-        alert(`Failed to fetch live BSP rate: ${res.error}`);
+        setFxSyncError("The live BSP exchange rate could not be loaded. The current rate remains in use; retry when the service is available.");
       }
     } catch {
-      alert("Error contacting live BSP Forex server.");
+      setFxSyncError("The live BSP exchange rate could not be loaded. The current rate remains in use; retry when the service is available.");
     } finally {
       setIsSyncingFx(false);
     }
@@ -235,6 +237,7 @@ export function LogisticsRateMatrixTable() {
           </button>
         </div>
       </div>
+      {fxSyncError && <p role="alert" className="mx-4 mt-2 rounded-lg border border-status-held/30 bg-status-held/5 px-3 py-2 text-sm text-status-held">{fxSyncError}</p>}
 
       {/* ── Rate Card Table ──────────────────────────────────────────────── */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">

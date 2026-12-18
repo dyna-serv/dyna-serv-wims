@@ -125,3 +125,14 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Expose Block release / Allow with acknowledgement as an explicit item policy independent of perishability, including audited changes and conservative legacy defaults.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Documents and CRUD consistency amendment (2026-12-18)
+
+The shared UI consistency amendment covers the existing Documents archive and
+Master Data list/form consumers. Adopt shared office date controls, React Aria
+dialogs, toast/inline feedback, and coherent list/create/edit/deactivate
+states. Preserve feature-owned field order, authorization, server queries,
+retention, and mutation contracts. Browser alerts are reserved for cases where
+a browser-native security confirmation is unavoidable, not normal feedback.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

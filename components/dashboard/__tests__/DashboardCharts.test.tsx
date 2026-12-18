@@ -24,7 +24,7 @@ describe("dashboard charts", () => {
     expect(screen.getByTestId("bar-chart")).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Monthly Flow Movement" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "VMI" }));
-    expect(screen.getByRole("status")).toHaveTextContent("No live movement data");
+    expect(screen.getByRole("status")).toHaveTextContent("No movement data for this period");
     expect(screen.queryByTestId("bar-chart")).not.toBeInTheDocument();
   });
 

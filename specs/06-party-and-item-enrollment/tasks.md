@@ -303,3 +303,21 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [ ] Phase 9: location edit form and WRR form without lot field (Playwright).
 
 Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
+
+## Shared master-data CRUD presentation amendment (2026-12-18)
+
+Status: Approved. Product Owner approval: User, explicit instruction to unify
+and implement, 2026-12-18. Technical/design approval: System after approved
+contract and HIG reconciliation, 2026-12-18.
+
+- [ ] Align organization, item, and location list action placement, states,
+  forms, save feedback, and responsive office/mobile treatments to the shared
+  UI components without changing fields, business validation, auth, or action
+  semantics.
+- [ ] Preserve current DataTable/TanStack patterns and server-owned filtering,
+  paging, and capability-gated actions.
+- [ ] Review add, edit, view, and deactivate states for coherence while
+  retaining deactivate-not-delete behavior and domain-specific forms.
+- [ ] Obtain a read-only design-system audit; do not self-certify.
+
+No schema, Server Action, role, data, or mutation changes are in scope.

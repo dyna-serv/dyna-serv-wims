@@ -12,6 +12,7 @@ import { getDocumentTemplate } from "@/lib/documents/document-template";
 import { loadDocumentLogo } from "@/lib/documents/logo-image";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
+import { applyOfficialPdfMetadata } from "@/lib/documents/pdf-metadata";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
 const { margin: MARGIN, ink: INK, muted: MUTED, grid: GRID, headerFill: HEADER_FILL } = PDF_THEME;
@@ -123,6 +124,11 @@ export async function GET(
   const pezaPermitNo = permitRows[0]?.permitNumber ?? null;
   const drNumber = `DR-${pickList.pickListNumber.replace(/^PL-/, "")}`;
   const template = await getDocumentTemplate(db);
+  applyOfficialPdfMetadata(pdf, {
+    title: "Delivery Receipt and Acknowledgement Receipt ",
+    subject: "Dispatch receipt for ",
+    author: template.companyName,
+  });
   const formatPreferences = await getFormatPreferences();
 
   let logoImage: PDFImage | undefined;

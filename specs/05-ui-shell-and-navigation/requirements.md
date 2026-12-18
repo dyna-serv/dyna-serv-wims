@@ -215,3 +215,40 @@ typography, semantic color palette, and token-only styling rules.
 - Capability and effective-access requirements depend on the approved interface from `02-rbac-roles`.
 - Connectivity presentation depends on `03-offline-mode-and-client-storage`.
 - General operational landing page (`/`) depends on read-only summary data from `07-incoming-receiving`, `08-outgoing-withdrawal-and-two-stage-commitment`, `11-transfer-and-inspection`, `09-approval-queue`, and `16-reporting-and-analytics` (`<ActivityHeatmap>`).
+
+## Shared UI consistency amendment (2026-12-18)
+
+The approved `specs/00-steering/ui-unification-amendment-2026-12-18.md` is part
+of this feature's requirements, design, and tasks.
+
+### R13 — Shared interactive component behavior
+
+1. Dashboard and Reports dialogs, date filters, chart frames, and office list
+   states SHALL use the approved shared component contracts and React Aria
+   interaction primitives where applicable.
+2. Shared controls SHALL retain visible labels, accessible names, keyboard
+   operation, focus management, and office touch targets of at least 44×44px.
+3. Feedback SHALL use toast, inline, persistent, or confirmation presentation
+   according to outcome certainty and recovery need; success SHALL only report
+   confirmed outcomes.
+4. PDF renderer adapters SHALL remain purpose-specific while matching
+   compatible document metadata and presentation rules. Output parity is not
+   claimed until representative rendered outputs are inspected.
+5. Approved floor workflows and their physically significant actions SHALL
+   remain unchanged.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+### R14 — Consistent office CRUD and document states
+
+1. Master Data CRUD surfaces SHALL use shared office form, confirmation,
+   feedback, list, date, and loading/empty/unavailable state components while
+   preserving each entity's approved business rules and field requirements.
+2. Documents archive actions SHALL present confirmed generation, copy,
+   preview, download, and reprint outcomes accurately and consistently.
+3. Routine document feedback SHALL not use blocking browser alerts; it SHALL
+   use the shared toast or inline state appropriate to the outcome.
+4. Documents and Master Data lists SHALL preserve server filtering, current
+   authorization, row actions, mobile behavior, and domain-specific records.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

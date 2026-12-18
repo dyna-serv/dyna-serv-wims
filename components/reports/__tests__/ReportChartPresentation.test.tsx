@@ -9,9 +9,9 @@ afterEach(cleanup);
 describe("report chart presentation", () => {
   it("distinguishes unavailable movement data from an empty period", () => {
     const view = render(<ThroughputSection />);
-    expect(screen.getByRole("status")).toHaveTextContent("Movement data is unavailable");
+    expect(screen.getByRole("alert")).toHaveTextContent("Movement data is unavailable");
     view.rerender(<ThroughputSection initialData={[]} />);
-    expect(screen.getByRole("status")).toHaveTextContent("No movements match the selected period");
+    expect(screen.getByRole("status")).toHaveTextContent("No movement data for this period");
   });
 
   it("summarizes and exposes the source values for a single period", () => {

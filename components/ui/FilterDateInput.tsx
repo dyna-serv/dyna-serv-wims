@@ -1,24 +1,56 @@
+"use client";
+
+import { useId, useState } from "react";
+import type { ChangeEvent, InputHTMLAttributes } from "react";
 import { CalendarDays } from "@/components/ui/icons";
-import type { InputHTMLAttributes } from "react";
+import { DatePickerField } from "@/components/ui/DatePickerField";
 
 export interface FilterDateInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
   label: string;
 }
 
-export function FilterDateInput({ label, className = "", ...props }: FilterDateInputProps) {
+export function FilterDateInput({
+  label,
+  id,
+  name,
+  value,
+  defaultValue,
+  onChange,
+  className = "",
+  disabled,
+  required,
+  min,
+  max,
+}: FilterDateInputProps) {
+  const generatedId = useId();
+  const inputId = id ?? `filter-date-${generatedId}`;
+  const labelId = `${inputId}-label`;
+  const [uncontrolledValue, setUncontrolledValue] = useState(String(defaultValue ?? ""));
+  const currentValue = String(value ?? uncontrolledValue);
+
+  function handleChange(nextValue: string) {
+    if (value === undefined) setUncontrolledValue(nextValue);
+    if (!onChange) return;
+    const target = { value: nextValue, name: name ?? "" } as HTMLInputElement;
+    onChange({ target, currentTarget: target } as ChangeEvent<HTMLInputElement>);
+  }
+
   return (
-    <label data-ui="filter-date-input" className={`group inline-flex h-12 w-full min-w-0 max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 sm:w-auto sm:min-w-[210px] ${className}`}>
-      <CalendarDays size={19} strokeWidth={2.25} className="shrink-0 text-text-secondary" aria-hidden="true" />
-      <span className="shrink-0 font-label text-xs font-bold uppercase tracking-[0.08em] text-text-secondary">{label}:</span>
-      <span className="relative min-w-0 flex-1">
-        <input
-          data-filter-control="true"
-          {...props}
-          type="date"
-          aria-label={props["aria-label"] ?? label}
-          className="h-10 w-full min-w-0 rounded-none! border-0! bg-transparent! px-0! shadow-none! font-body text-base font-semibold leading-5 text-text-primary outline-hidden focus:border-0! focus:ring-0! disabled:cursor-not-allowed disabled:opacity-60"
-        />
+    <div data-ui="filter-date-input" className={`group flex min-w-0 flex-col gap-1 ${className}`}>
+      <span id={labelId} className="font-label text-xs font-bold uppercase tracking-[0.08em] text-text-secondary">
+        <CalendarDays size={15} className="mr-1.5 inline-block align-[-2px]" aria-hidden="true" />{label}
       </span>
-    </label>
+      <DatePickerField
+        id={inputId}
+        labelId={labelId}
+        name={name ?? inputId}
+        value={currentValue}
+        onChange={handleChange}
+        disabled={disabled}
+        required={required}
+      min={typeof min === "string" ? min : undefined}
+      max={typeof max === "string" ? max : undefined}
+      />
+    </div>
   );
 }

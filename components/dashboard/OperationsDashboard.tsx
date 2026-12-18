@@ -16,10 +16,6 @@ import type {
   LocationOccupancyDatum,
 } from "./types";
 import type { WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
-import {
-  PieChart,
-  Activity,
-} from "@/components/ui/icons";
 import { WorkflowState } from "@/components/ui/WorkflowState";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import type { DashboardConfiguration } from "@/lib/dashboard/config";
@@ -88,7 +84,6 @@ export function OperationsDashboard({
   const router = useRouter();
   const { formatTime } = useFormatSettings();
   const [dateHorizon, setDateHorizon] = useState<DateHorizon>("30D MTD");
-  const [mobilePerfTab, setMobilePerfTab] = useState<"otif" | "occupancy">("otif");
   const [activeStockFilter, setActiveStockFilter] = useState<"all" | "low_stock" | "held">("all");
   const [editingDashboard, setEditingDashboard] = useState(false);
 
@@ -131,7 +126,7 @@ export function OperationsDashboard({
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success("Inventory report generated. Check your downloads.");
+      toast.info("Inventory report download started. It will finish in your browser.");
     } catch (err) {
       console.error(err);
       toast.error("The inventory report could not be generated. Try generating it again.");
@@ -220,66 +215,11 @@ export function OperationsDashboard({
         />
       )}
 
-      {/* ── 3. Charts & Analytics Section ─────────────────────────────────── */}
-      {/* 🖥️ DESKTOP BENTO GRID (>= 1024px) */}
-      <div className="hidden min-w-0 grid-cols-1 gap-6 2xl:grid 2xl:grid-cols-3">
-        {/* Monthly Flow Movement (2 Cols on Desktop) */}
-        <div className="min-w-0 2xl:col-span-2">
-          <FlowMovementChart initialData={flowData} />
-        </div>
-
-        {/* Warehouse Location Occupancy (1 Col on Desktop) */}
-        <div className="min-w-0 h-full 2xl:col-span-1">
-          <LocationOccupancyChart initialData={occupancyData} />
-        </div>
-
-        {/* Total Delivery Performance Multi-Line Chart (Full Width) */}
-        <div className="min-w-0 2xl:col-span-3">
-          <DeliveryPerformanceChart initialData={filteredDeliveryPerformance} />
-        </div>
-      </div>
-
-      {/* 📱 MOBILE COMBINED PERFORMANCE CARDS (< 1024px) */}
-      <div className="block space-y-4 2xl:hidden">
-        {/* Throughput Flow Movement */}
-        <FlowMovementChart initialData={flowData} />
-
-        {/* Segmented Toggle Card: [ Delivery OTIF ] | [ Capacity Donut ] */}
-        <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white/80 dark:bg-zinc-900/80 p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 font-label text-xs font-bold mb-4">
-            <button
-              type="button"
-              onClick={() => setMobilePerfTab("otif")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
-                mobilePerfTab === "otif"
-                  ? "bg-white text-brand-navy font-extrabold"
-                  : "text-slate-600"
-              }`}
-            >
-              <Activity size={14} />
-              <span>Delivery OTIF SLA</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobilePerfTab("occupancy")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg transition-all ${
-                mobilePerfTab === "occupancy"
-                  ? "bg-white text-brand-navy font-extrabold"
-                  : "text-slate-600"
-              }`}
-            >
-              <PieChart size={14} />
-              <span>Capacity Donut</span>
-            </button>
-          </div>
-
-          {mobilePerfTab === "otif" ? (
-            <DeliveryPerformanceChart initialData={filteredDeliveryPerformance} />
-          ) : (
-            <LocationOccupancyChart initialData={occupancyData} />
-          )}
-        </div>
+      {/* Keep chart order and controls consistent at every viewport. */}
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-6">
+        <div className="min-w-0 xl:col-span-2"><FlowMovementChart initialData={flowData} /></div>
+        <div className="min-w-0"><LocationOccupancyChart initialData={occupancyData} /></div>
+        <div className="min-w-0"><DeliveryPerformanceChart initialData={filteredDeliveryPerformance} /></div>
       </div>
 
       <section aria-labelledby="recent-activity-heading" className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">

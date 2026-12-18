@@ -349,6 +349,7 @@ export function WrrLineItems({
                 <DatePickerField
                   id={`line-${index}-manufactureDate`}
                   labelId={`line-${index}-manufactureDate-label`}
+                  surface="floor"
                   fitViewport
                   name={`line_${index}_manufactureDate`}
                   value={line.manufactureDate}
@@ -364,6 +365,7 @@ export function WrrLineItems({
                 <DatePickerField
                   id={`line-${index}-expiryDate`}
                   labelId={`line-${index}-expiryDate-label`}
+                  surface="floor"
                   fitViewport
                   name={`line_${index}_expiryDate`}
                   value={line.expiryDate}

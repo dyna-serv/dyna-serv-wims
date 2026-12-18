@@ -9,6 +9,7 @@ import type { CiplArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface CiplDocumentsTableProps {
@@ -31,9 +32,11 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
     if (url && typeof navigator !== "undefined") {
       const documentNumber = row.commercialInvoiceNo || row.wrrNumber;
       const copied = await copyTextToClipboard(url);
-      alert(copied
-        ? `CIPL ${documentNumber} link copied. Paste it where you need it.`
-        : `Could not copy the CIPL ${documentNumber} link. Open the document and copy its address instead.`);
+      if (copied) {
+        toast.success(`CIPL ${documentNumber} link copied. Paste it where you need it.`);
+      } else {
+        toast.error(`Could not copy the CIPL ${documentNumber} link. Open the document and copy its address instead.`);
+      }
     }
   }, []);
 
