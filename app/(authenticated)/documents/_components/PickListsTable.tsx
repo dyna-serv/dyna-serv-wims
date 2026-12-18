@@ -76,7 +76,7 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
   return (
     <>
       <DataTable
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}

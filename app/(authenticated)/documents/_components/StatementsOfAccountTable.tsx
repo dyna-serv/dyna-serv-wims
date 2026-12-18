@@ -85,7 +85,7 @@ export function StatementsOfAccountTable({
   return (
     <>
       <DataTable
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}

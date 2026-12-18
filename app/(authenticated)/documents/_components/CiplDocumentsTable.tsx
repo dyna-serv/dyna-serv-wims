@@ -99,7 +99,7 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
   return (
     <>
       <DataTable
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}

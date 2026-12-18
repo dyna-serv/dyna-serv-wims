@@ -91,7 +91,7 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
       <DataTable
         columns={columns}
         data={rows}
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         title="Warehouse Receiving Reports"

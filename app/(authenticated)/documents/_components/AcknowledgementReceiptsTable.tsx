@@ -83,7 +83,7 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
       </div>
 
       <DataTable
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}

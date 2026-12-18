@@ -82,7 +82,7 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
   return (
     <>
       <DataTable
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}
