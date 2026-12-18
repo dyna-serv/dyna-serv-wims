@@ -21,7 +21,6 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper, type ReceivingStepId } from "@/components/receiving/ReceivingStepper";
 import { StorageAllocationEditor } from "./StorageAllocationEditor";
-import { AllocationVerificationFields } from "./AllocationVerificationFields";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 
 const messages: Record<string, string> = {
@@ -200,20 +199,29 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (flowAction === "verify_qr") {
-      const editParam = formData.get("editAllocations") === "1" ? "&edit=1" : "";
-      if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}${editParam}`);
-      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}${editParam}`);
+      if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
+    if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) {
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+    }
+    const currentAllocations = await db.select({
+      draftContentId: receivingPalletDraftAllocations.draftContentId,
+      locationId: receivingPalletDraftAllocations.locationId,
+      locationLabel: locations.label,
+      cartonCount: receivingPalletDraftAllocations.cartonCount,
+    }).from(receivingPalletDraftAllocations)
+      .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
+      .where(eq(receivingPalletDraftAllocations.draftId, draftId));
     const input = {
       draftId,
       scannedPalletId: scannedPallet,
       idempotencyKey: requestKey,
-      placementConfirmed: formData.get("placementConfirmed") === "yes",
-      verifiedAllocations: Array.from({ length: Math.min(200, Math.max(0, Number(formData.get("verifiedAllocationCount") ?? 0))) }, (_, index) => ({
-        draftContentId: String(formData.get(`verifiedDraftContentId-${index}`) ?? ""),
-        locationId: String(formData.get(`verifiedLocationId-${index}`) ?? ""),
-        locationLabel: String(formData.get(`verifiedLocation-${index}`) ?? ""),
-        cartonCount: Number(formData.get(`verifiedCartons-${index}`)),
+      placementConfirmed: true,
+      verifiedAllocations: currentAllocations.map((allocation) => ({
+        draftContentId: allocation.draftContentId,
+        locationId: allocation.locationId,
+        locationLabel: allocation.locationLabel ?? "",
+        cartonCount: allocation.cartonCount,
       })),
       expiryAcknowledgement: formData.get("expiryAcknowledged") === "on" ? {
         acknowledged: true,
@@ -294,24 +302,16 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <input type="hidden" name="flowAction" value="verify_qr" />
       </>}
 
-      {palletVerified && !editingAllocations && <div className="space-y-3">
-        <AllocationVerificationFields allocations={savedAllocations.map((allocation) => ({
-          draftContentId: allocation.draftContentId,
-          locationId: allocation.locationId,
-          locationLabel: allocation.locationLabel ?? "",
-          cartonCount: allocation.cartonCount,
-          itemName: contents.find((content) => content.id === allocation.draftContentId)?.itemName ?? "Item",
-          lotNumber: contents.find((content) => content.id === allocation.draftContentId)?.lotNumber ?? "Unknown lot",
-        }))} />
+      {palletVerified && !editingAllocations && query.error && <div className="space-y-3">
         {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
           <label className="flex min-h-11 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
           <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
-          <textarea id="expiry-reason" name="expiryReason" maxLength={1000} className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-sm" />
+          <textarea id="expiry-reason" name="expiryReason" maxLength={1000} required className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-sm" />
         </section>}
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{batchTotal > 1 && batchOrdinal < batchTotal ? "Continue" : "Confirm placement"}</button>
+        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : "Retry placement"}</button>
       </div>}
     </form>
   </main>;
