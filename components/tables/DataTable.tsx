@@ -110,6 +110,7 @@ export interface DataTableProps<TData> {
   enableGlobalSearch?: boolean;
   searchLabel?: string;
   searchPlaceholder?: string;
+  searchMaxLength?: number;
   /** Controlled search state for server-backed tables. */
   searchValue?: string;
   onSearchValueChange?: (value: string) => void;
@@ -123,6 +124,8 @@ export interface DataTableProps<TData> {
   renderMobileCard?: (props: { row: Row<TData> }) => ReactNode;
   /** Custom summary/footer rows, kept inside the semantic desktop table. */
   renderFooter?: ReactNode;
+  /** Contextual search filters rendered within the table header card. */
+  headerContent?: ReactNode;
   /** Equivalent summary content for the stacked layout, if the table needs it. */
   renderMobileFooter?: ReactNode;
   actions?: ReactNode;
@@ -150,6 +153,7 @@ export function DataTable<TData>({
   enableGlobalSearch = true,
   searchLabel = "Search records",
   searchPlaceholder = "Quick search records…",
+  searchMaxLength,
   searchValue,
   onSearchValueChange,
   enablePagination = true,
@@ -160,6 +164,7 @@ export function DataTable<TData>({
   isRowExpanded,
   renderMobileCard,
   renderFooter,
+  headerContent,
   renderMobileFooter,
   actions,
   emptyMessage = "No records found matching current criteria.",
@@ -339,6 +344,7 @@ export function DataTable<TData>({
                 suggestions={searchSuggestions}
                 aria-label={searchLabel}
                 placeholder={searchPlaceholder}
+                maxLength={searchMaxLength}
                 suggestionsLabel={`${title ?? "Table"} search suggestions`}
                 emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
                 containerClassName="min-w-[180px] grow sm:min-w-[220px] sm:grow-0"
@@ -389,6 +395,8 @@ export function DataTable<TData>({
             )}
           </div>
         </div>
+
+        {headerContent && <div className="border-t border-slate-200/60 pt-3">{headerContent}</div>}
 
         {/* Mobile Filter Drawer Dropdown (when toggled on mobile screens) */}
         {mobileFilterDrawerOpen && filterableHeaders && (
