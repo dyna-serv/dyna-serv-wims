@@ -30,10 +30,12 @@ Supabase `pg_cron` job invokes the project's authenticated
 `pg_net` relay pattern. The Edge Function calls only the fixed HTTPS
 `/api/internal/system-health-snapshot` endpoint with a separate shared secret.
 The server derives `WIMS_ENVIRONMENT` from deployment configuration, runs the
-fixed health checks, maps only their allowlisted fields, and writes through a
-single fixed RPC in a non-exposed schema. An environment-specific
+fixed `/api/health` checks, maps only their allowlisted fields, and writes
+through a single fixed RPC in a non-exposed schema using the dedicated
+`SYSTEM_HEALTH_SNAPSHOT_DATABASE_URL` connection. An environment-specific
 `health_snapshot_collector_<environment>` login may only execute that RPC and
-has no table read or write grants. The function is `SECURITY DEFINER`, owned by a separate
+has no table read or write grants. Its credential is stored only in the
+matching app environment and must use TLS. The function is `SECURITY DEFINER`, owned by a separate
 `NOLOGIN` role with only the required `INSERT` grant and a matching RLS policy;
 the owner has no `BYPASSRLS`, the function uses a fixed `search_path`, and it
 contains no dynamic SQL or read path. The RPC validates every enum and bound,
@@ -64,7 +66,9 @@ no link until a protected health destination is approved and implemented.
 `WIMS_ENVIRONMENT` must be `development`, `preview`, `staging`, or `production`;
 an absent or invalid value disables collection. The scheduled secret is
 environment-specific, HTTPS-only, constant-time checked, and stored in Vault
-and the app's server environment. `/api/health` stays shallow and public and
+and the app's server environment. The collector database URL must authenticate
+as the matching environment-specific login so the RPC can enforce
+`session_user`. `/api/health` stays shallow and public and
 does not persist data. These choices and the five-minute schedule were
 approved by the authorized user on 2026-12-18. Production alert routing and
 collector credential provisioning remain pre-activation tasks.

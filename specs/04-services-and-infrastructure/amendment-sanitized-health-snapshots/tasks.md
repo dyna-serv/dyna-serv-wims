@@ -25,7 +25,10 @@ Updated: 2026-12-18
 - [x] Approve the Spec 01-owned schema entry and Spec 02 Administrator-only
   `diagnostics.read` RLS contract.
 - [x] Approve the daily 03:15 UTC 30-day purge and cron job-run monitoring.
-- [x] Implement the table, server collector, inactive relay schedule, and purge.
+- [x] Implement the table, authenticated internal collector endpoint, edge
+  relay, inactive schedule, and purge. The endpoint writes via the
+  environment-specific `SYSTEM_HEALTH_SNAPSHOT_DATABASE_URL` login and fixed
+  RPC; it never accepts health facts or filters from the request.
 - [ ] Verify real-Postgres RLS, collector-only writes, retention cutoff,
   environment isolation, and purge failure alerting.
 - [x] Record Product/Operations, source-owner, and technical sign-offs on

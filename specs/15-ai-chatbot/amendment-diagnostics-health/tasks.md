@@ -44,6 +44,9 @@ External deployment prerequisites remain gates for production activation.
 - [x] Add the environment-scoped inactive schedule and a purge for rows older
   than 30 days; the database derives idempotent buckets. Alert routing remains
   an operator pre-activation task.
+- [x] Add the internal shared-secret collector route. It derives the current
+  environment, records only the fixed app/database health projection, and
+  writes with the dedicated environment collector login.
 - [ ] Prove direct authenticated user writes are denied; prove only the
   approved collector can insert.
 
