@@ -26,6 +26,9 @@ export function postgresErrorDetails(error: unknown): ErrorDetails {
 export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "location_unavailable" | "location_unverified" | "capacity_exceeded" | "schema_outdated" | null {
   const details = postgresErrorDetails(error);
   const message = `${details.message ?? ""} ${details.detail ?? ""}`.toLowerCase();
+  // The receiving UI may be deployed before its database migrations. Surface
+  // that operational failure instead of implying the scanned pallet is bad.
+  if (["42703", "42P01", "42883"].includes(details.code ?? "")) return "schema_outdated";
   if (details.code === "23505" && details.constraint === "pallets_one_active_per_location_unique") {
     return "location_occupied";
   }
