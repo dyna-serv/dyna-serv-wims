@@ -12,8 +12,6 @@ export function isAssistantPageContext(value: unknown): value is AssistantPageCo
 
 export function assistantPageContextFromPath(pathname: string): AssistantPageContext {
   if (pathname === "/") return "dashboard";
-  if (pathname.startsWith("/migration")) return "migration";
-  if (pathname.startsWith("/master-data/items/import")) return "imports";
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/receiving")) return "receiving";
   if (pathname.startsWith("/inventory")) return "inventory";
@@ -22,6 +20,8 @@ export function assistantPageContextFromPath(pathname: string): AssistantPageCon
   if (pathname.startsWith("/transfers")) return "transfers";
   if (pathname.startsWith("/inspection")) return "inspection";
   if (pathname.startsWith("/approvals")) return "approvals";
+  if (pathname.startsWith("/migration")) return "migration";
+  if (pathname.startsWith("/master-data/items/import")) return "imports";
   if (pathname.startsWith("/enrollment") || pathname.startsWith("/master-data")) return "enrollment";
   if (pathname.startsWith("/billing-pricing")) return "billing_pricing";
   if (pathname.startsWith("/documents")) return "documents";

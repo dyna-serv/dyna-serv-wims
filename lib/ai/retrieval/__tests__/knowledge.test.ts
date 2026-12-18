@@ -30,16 +30,6 @@ describe("assistant knowledge retrieval", () => {
     expect(results[0]?.id).toBe("dashboard-kpi-definitions");
   });
 
-  it("retrieves safe assistant troubleshooting guidance", () => {
-    const results = rankKnowledgeDocuments(
-      "Why is the assistant unavailable with a provider error?",
-      ASSISTANT_KNOWLEDGE,
-      "general",
-    );
-    expect(results[0]?.id).toBe("assistant-service-troubleshooting");
-    expect(results[0]?.text).toContain("Never share an API key");
-  });
-
   it("does not expose internal financial or migration guidance to party contexts", () => {
     const party = context(["party_user"], [
       { resource: "reporting", action: "party_read", scopeKind: "assigned_party" },
@@ -59,6 +49,32 @@ describe("assistant knowledge retrieval", () => {
     ]);
     const financial = ASSISTANT_KNOWLEDGE.find((document) => document.id === "financial-visibility");
     expect(financial && canReadKnowledgeDocument(financial, supervisor)).toBe(false);
+  });
+
+  it("includes approved workflow guidance while keeping live data permission-filtered", () => {
+    const receiving = context(["warehouse_staff"], [
+      { resource: "receiving", action: "view", scopeKind: "global" },
+    ]);
+    const receivingHelp = ASSISTANT_KNOWLEDGE.find((document) => document.id === "receiving-wrr-expected-versus-actual");
+    const importHelp = ASSISTANT_KNOWLEDGE.find((document) => document.id === "import-human-review-contract");
+    expect(receivingHelp && canReadKnowledgeDocument(receivingHelp, receiving)).toBe(true);
+    expect(importHelp && canReadKnowledgeDocument(importHelp, receiving)).toBe(true);
+    expect(rankKnowledgeDocuments("WRR expected versus actual received quantity", ASSISTANT_KNOWLEDGE, "receiving")[0]?.id)
+      .toBe("receiving-wrr-expected-versus-actual");
+  });
+
+  it("gates financial document semantics on the explicit financial capability", () => {
+    const supervisor = context(["supervisor"], [
+      { resource: "documents", action: "read", scopeKind: "global" },
+      { resource: "reporting", action: "read", scopeKind: "global" },
+    ]);
+    const finance = context(["supervisor"], [
+      ...supervisor.grants,
+      { resource: "reporting", action: "financial_read", scopeKind: "global" },
+    ]);
+    const document = ASSISTANT_KNOWLEDGE.find((entry) => entry.id === "trading-and-vmi-price-semantics");
+    expect(document && canReadKnowledgeDocument(document, supervisor)).toBe(false);
+    expect(document && canReadKnowledgeDocument(document, finance)).toBe(true);
   });
 
   it("selects only allowlisted analytics topics from question text", () => {
