@@ -101,7 +101,9 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
                   }, 0);
                   const availableForThisRow = Math.max(0, remaining - usedByOtherRows);
                   const fits = availableForThisRow + 0.000001 >= chosenCbm;
-                  return { ...option, detail: option.capacity ? `Storage · ${availableForThisRow.toFixed(2)} CBM available for this allocation` : option.detail, disabled: option.disabled || !fits };
+                  return { ...option,
+                    detail: option.disabled ? option.detail : !fits ? "Storage · not enough CBM for these cartons" : option.capacity ? `Storage · ${availableForThisRow.toFixed(2)} CBM available for this allocation` : option.detail,
+                    disabled: option.disabled || !fits };
                 });
                 return <div key={`${content.id}-${index}`} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
                   <LocationCombobox id={`storage-${content.id}-${index}`} options={locationOptions} value={destination.locationLabel} onChange={(value) => updateDestination(content.id, index, "locationLabel", value)} placeholder="Search available storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}, allocation ${index + 1}`} />
