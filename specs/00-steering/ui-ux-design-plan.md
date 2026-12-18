@@ -74,6 +74,7 @@ All tab bars use square tab edges and a flat, square-ended underline for the act
 Reports section navigation keeps that same flat underline treatment and shares its row with Customize reports on wide screens. Reporting date/model controls align in a responsive grid with Apply filters; stack controls when the available width requires it.
 For data-list pages, keep search, filters, and list actions together inside the list's primary cream card. Do not render a second toolbar above the card or duplicate status filters elsewhere on the page.
 Place filter controls in a full-width region inside the card, separate from the title row when the controls cannot fit beside it. Use content-driven responsive grids that wrap or stack controls; never clip fields or create horizontal overflow in the card.
+For data tables with multiple page actions, keep the title and description in a dedicated row, then place search and grouping at the leading side of one shared toolbar row with page actions at the trailing side. Let the toolbar wrap as a unit when space is limited.
 3.7 Authorization is part of the experience
 Navigation is capability-filtered and server authorization remains authoritative. Unavailable access should be explained without exposing protected records.
 3.8 External context stays external

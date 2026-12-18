@@ -150,6 +150,7 @@ export function ItemsEnrollmentTable({
       onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["code"]}
       title="Master Material Catalog"
+      headerToolbarPlacement="below-title"
       subtitle="Catalog of all active inventory materials, barcodes, and measurement specifications"
       icon={<Package size={18} />}
       actions={

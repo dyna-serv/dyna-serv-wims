@@ -196,6 +196,7 @@ export function OrganizationsEnrollmentTable({
       onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["code"]}
       title="Organizations Directory"
+      headerToolbarPlacement="below-title"
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
       icon={<Building2 size={18} />}
       actions={
