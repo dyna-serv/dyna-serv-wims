@@ -4,12 +4,22 @@ import { and, desc, eq, gte, ilike, inArray, lt, sql } from "drizzle-orm";
 import { alias, integer, pgView, uuid } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/lib/db/schema";
-import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import { resolveAssistantAuthorization, type AssistantAuthorization, type AssistantTool } from "@/lib/ai/auth/assistant-context";
-import { items, lots, lotLocationBalances, locations, parties, partyRoles, inventoryTransactions, wrrDocuments, wrrInspectionLogs, pickLists } from "@/lib/db/schema";
+import { getMyAccess } from "@/lib/ai/tools/access-adapter";
+import { getApprovalStatus } from "@/lib/ai/tools/approval-adapter";
+import { getDocumentStatus } from "@/lib/ai/tools/documents-adapter";
+import { getInspectionStatus } from "@/lib/ai/tools/inspection-adapter";
+import { getLocationStatus } from "@/lib/ai/tools/location-adapter";
+import { getPickListStatus } from "@/lib/ai/tools/picklist-adapter";
+import { getTransferStatus } from "@/lib/ai/tools/transfer-adapter";
+import { getWrrStatus } from "@/lib/ai/tools/wrr-adapter";
+import { getTradingPriceFacts, getVmiBillingFacts } from "@/lib/ai/tools/financial-adapters";
+import { getSystemHealth } from "@/lib/ai/tools/system-health-adapter";
+import { classifyFeatureAssistantIntents } from "@/lib/ai/tools/assistant-intents";
+import { items, lots, lotLocationBalances, locations, parties, partyRoles, inventoryTransactions, wrrDocuments, wrrInspectionLogs, pickLists, migrationBatches, migrationSourceRows, migrationExceptions } from "@/lib/db/schema";
 
 type AppDb = PostgresJsDatabase<typeof schema>;
 const RLS_DEPS = { getAuthenticatedSession, pool: rlsPool };
@@ -30,6 +40,7 @@ export type ToolResult = {
   asOf: string;
   facts: AssistantFact[];
   sourceLabel: string;
+  truncated?: boolean;
 };
 
 function hasGrant(auth: AssistantAuthorization, resource: string, action: string, scopeKind: "global" | "assigned_party" = "global") {
@@ -64,8 +75,33 @@ function allowedForTool(auth: AssistantAuthorization, tool: AssistantTool): bool
         const [resource, action] = cap.split(".");
         return hasGrant(auth, resource, action);
       }) || hasGrant(auth, "pick_list", "read", "assigned_party") || hasGrant(auth, "wrr_documents", "read", "assigned_party");
+    case "get_wrr_status":
+      return hasGrant(auth, "receiving", "view");
+    case "get_transfer_status":
+      return hasGrant(auth, "transfer", "view");
+    case "get_pick_list_status":
+      return hasGrant(auth, "pick_list", "read");
+    case "get_inspection_status":
+      return hasGrant(auth, "transfer", "view") || hasGrant(auth, "inspection", "perform");
+    case "get_document_status":
+      return hasGrant(auth, "documents", "read");
+    case "get_location_status":
+      return hasGrant(auth, "locations", "read");
+    case "get_my_access":
+      return true;
+    case "get_approval_status":
+      return hasGrant(auth, "fifo_override", "request") || hasGrant(auth, "fifo_override", "approve");
     case "get_analytics_summary":
       return hasGrant(auth, "reporting", "read");
+    case "get_vmi_billing_facts":
+      return hasGrant(auth, "reporting", "financial_read");
+    case "get_trading_price_facts":
+      return hasGrant(auth, "reporting", "financial_read") && hasGrant(auth, "trading_policies", "read");
+    case "get_migration_status":
+      return auth.context.activeRoleKeys.includes("administrator") &&
+        hasGrant(auth, "parties", "manage") && hasGrant(auth, "items", "manage") && hasGrant(auth, "locations", "manage");
+    case "get_system_health":
+      return hasGrant(auth, "diagnostics", "read");
   }
 }
 
@@ -266,12 +302,87 @@ export async function getPendingItems(auth: AssistantAuthorization, type?: "wrr"
   return result(tool, facts.slice(0, 30), "Work queues");
 }
 
+export async function getMigrationStatus(auth: AssistantAuthorization): Promise<ToolResult> {
+  const tool: AssistantTool = "get_migration_status";
+  if (!auth.allowedTools.includes(tool) || !allowedForTool(auth, tool)) return result(tool, [], "UBoT migration batches");
+  const facts = await runRls(auth, async (db) => {
+    const batches = await db.select({ id: migrationBatches.id, status: migrationBatches.status, flowType: migrationBatches.flowType, openingDate: migrationBatches.openingDate })
+      .from(migrationBatches).orderBy(desc(migrationBatches.createdAt)).limit(10);
+    if (!batches.length) return [];
+    const batchIds = batches.map((batch) => batch.id);
+    const [rowCounts, exceptionCounts] = await Promise.all([
+      db.select({ batchId: migrationSourceRows.batchId, count: sql<number>`count(*)::int` }).from(migrationSourceRows)
+        .where(inArray(migrationSourceRows.batchId, batchIds)).groupBy(migrationSourceRows.batchId),
+      db.select({ batchId: migrationExceptions.batchId, severity: migrationExceptions.severity, resolutionStatus: migrationExceptions.resolutionStatus, count: sql<number>`count(*)::int` })
+        .from(migrationExceptions).where(inArray(migrationExceptions.batchId, batchIds))
+        .groupBy(migrationExceptions.batchId, migrationExceptions.severity, migrationExceptions.resolutionStatus),
+    ]);
+    const rowsByBatch = new Map(rowCounts.map((row) => [row.batchId, Number(row.count)]));
+    const exceptionsByBatch = new Map<string, { blocking: number; warning: number; open: number }>();
+    for (const row of exceptionCounts) {
+      const counts = exceptionsByBatch.get(row.batchId) ?? { blocking: 0, warning: 0, open: 0 };
+      const count = Number(row.count);
+      if (row.severity === "blocking") counts.blocking += count;
+      if (row.severity === "warning") counts.warning += count;
+      if (row.resolutionStatus === "open") counts.open += count;
+      exceptionsByBatch.set(row.batchId, counts);
+    }
+    return batches.map((batch) => {
+      const exceptions = exceptionsByBatch.get(batch.id) ?? { blocking: 0, warning: 0, open: 0 };
+      return { status: batch.status, flowType: batch.flowType, openingDate: batch.openingDate,
+        sourceRowCount: rowsByBatch.get(batch.id) ?? 0, blockingExceptionCount: exceptions.blocking,
+        warningExceptionCount: exceptions.warning, openExceptionCount: exceptions.open };
+    });
+  });
+  return result(tool, facts, "UBoT migration batches");
+}
+
 export async function selectOperationalTools(question: string, auth: AssistantAuthorization): Promise<ToolResult[]> {
   const q = question.toLowerCase();
   const code = question.match(/\b(?:item|code|part(?:\s*number)?)\s*[:#-]?\s*([a-z0-9][a-z0-9._/-]{1,49})\b/i)?.[1];
   const lot = question.match(/\blot\s*[:#-]?\s*([a-z0-9][a-z0-9._/-]{1,49})\b/i)?.[1];
   const party = question.match(/\b(?:party|organization|organisation|customer)\s*[:#-]?\s*([a-z0-9][a-z0-9._/-]{1,49})\b/i)?.[1];
   const results: ToolResult[] = [];
+  for (const intent of classifyFeatureAssistantIntents(question, auth.allowedTools)) {
+    switch (intent.tool) {
+      case "get_my_access": results.push(await getMyAccess(auth)); break;
+      case "get_wrr_status": results.push(await getWrrStatus(auth, { wrrNumber: intent.wrrNumber })); break;
+      case "get_pick_list_status": results.push(await getPickListStatus(auth, { pickListNumber: intent.pickListNumber })); break;
+      case "get_approval_status": results.push(await getApprovalStatus(auth)); break;
+      case "get_transfer_status": results.push(await getTransferStatus(auth, { reference: intent.reference })); break;
+      case "get_inspection_status": results.push(await getInspectionStatus(auth)); break;
+      case "get_document_status": results.push(await getDocumentStatus(auth)); break;
+      case "get_location_status": results.push(await getLocationStatus(auth, { label: intent.label })); break;
+      case "get_vmi_billing_facts": {
+        const value = await getVmiBillingFacts(auth);
+        results.push({ tool: intent.tool, ...value });
+        break;
+      }
+      case "get_trading_price_facts": {
+        const value = await getTradingPriceFacts(auth);
+        results.push({ tool: intent.tool, ...value });
+        break;
+      }
+      case "get_migration_status": results.push(await getMigrationStatus(auth)); break;
+      case "get_system_health": {
+        const health = await getSystemHealth(auth);
+        results.push({
+          tool: intent.tool,
+          status: health.status === "grounded" ? "grounded" : "not_available",
+          asOf: health.asOf,
+          facts: health.facts.map((fact) => ({
+            service: fact.serviceKey,
+            status: fact.status,
+            finding: fact.findingCode,
+            observedAt: fact.observedAt,
+            latencyMs: fact.latencyMs ?? null,
+          })),
+          sourceLabel: health.sourceLabel,
+        });
+        break;
+      }
+    }
+  }
   if (/low\s*stock|reorder|below.*level/.test(q) && auth.allowedTools.includes("get_low_stock_items")) results.push(await getLowStockItems(auth));
   if (/pending|open queue|awaiting|work queue/.test(q) && auth.allowedTools.includes("get_pending_items")) results.push(await getPendingItems(auth));
   if (/transaction|movement|recent activity|history/.test(q) && auth.allowedTools.includes("get_recent_transactions")) results.push(await getRecentTransactions(auth, { itemCode: code }));

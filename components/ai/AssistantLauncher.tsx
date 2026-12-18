@@ -12,7 +12,8 @@ import { usePathname } from "next/navigation";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { assistantWorkModeDetails, ASSISTANT_WORK_MODES, defaultAssistantWorkMode, type AssistantWorkMode } from "@/lib/ai/work-modes";
 
-type AnswerSource = { title: string; href: string; sourceType: "help" | "report" | "record"; asOf?: string };
+type AnswerSource = { title: string; href?: string; sourceType: "help" | "report" | "record"; asOf?: string };
+type AiDisclosure = { id: string; version: string; contentMarkdown: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; sources?: AnswerSource[] };
 const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
 const LAUNCHER_SIZE = 56;
@@ -72,6 +73,12 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [disclosure, setDisclosure] = useState<AiDisclosure | null>(null);
+  const [disclosureOpen, setDisclosureOpen] = useState(false);
+  const [disclosureConfirmed, setDisclosureConfirmed] = useState(false);
+  const [disclosureBusy, setDisclosureBusy] = useState(false);
+  const [disclosureError, setDisclosureError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [workMode, setWorkMode] = useState<AssistantWorkMode>(() => defaultAssistantWorkMode(pageContext));
   const [position, setPosition] = useState<LauncherPosition>({ left: 0, top: 0 });
@@ -155,6 +162,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
     const trimmed = question.trim();
     if (!trimmed || busy || !isOnline) return;
     setError(null);
+    setNotice(null);
     setBusy(true);
     setTurns((current) => [...current, { role: "user", content: trimmed }]);
     setQuestion("");
@@ -164,7 +172,23 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: trimmed, pageContext, workMode }),
       });
-      const result = await response.json() as { answer?: string; sources?: AnswerSource[]; code?: string };
+      const result = await response.json() as { answer?: string; sources?: AnswerSource[]; code?: string; needsDisclosure?: boolean };
+      if (response.status === 428 && result.needsDisclosure) {
+        setTurns((current) => current.slice(0, -1));
+        setQuestion(trimmed);
+        setDisclosureError(null);
+        setDisclosureConfirmed(false);
+        try {
+          const disclosureResponse = await fetch("/api/ai/disclosure", { cache: "no-store" });
+          const disclosureResult = await disclosureResponse.json() as { document?: AiDisclosure; error?: string };
+          if (!disclosureResponse.ok || !disclosureResult.document) throw new Error(disclosureResult.error ?? "The AI disclosure is not available yet.");
+          setDisclosure(disclosureResult.document);
+          setDisclosureOpen(true);
+        } catch {
+          setError("The AI disclosure is not available yet. Try again later.");
+        }
+        return;
+      }
       if (!response.ok || typeof result.answer !== "string") {
         setError(chatErrorMessage(response.status, result.code));
         return;
@@ -174,6 +198,33 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
       setError(ERROR_COPY);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function acknowledgeDisclosure() {
+    if (!disclosure || !disclosureConfirmed || disclosureBusy) return;
+    setDisclosureBusy(true);
+    setDisclosureError(null);
+    try {
+      const response = await fetch("/api/ai/disclosure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ versionId: disclosure.id, confirmed: true }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) {
+        setDisclosureError(result.error ?? "Your acknowledgment could not be recorded. Try again later.");
+        return;
+      }
+      setDisclosureOpen(false);
+      setDisclosure(null);
+      setDisclosureConfirmed(false);
+      setError(null);
+      setNotice("Disclosure acknowledged. Your question is ready to send.");
+    } catch {
+      setDisclosureError("Your acknowledgment could not be recorded. Try again later.");
+    } finally {
+      setDisclosureBusy(false);
     }
   }
 
@@ -252,10 +303,16 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
                     <p className="font-label text-label font-bold text-text-secondary">Sources</p>
                     <ul className="mt-1 space-y-1">
                       {turn.sources.map((source) => (
-                        <li key={`${source.href}-${source.title}`}>
-                          <a className="font-body text-body-md text-primary underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" href={source.href}>
-                            {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
-                          </a>
+                        <li key={`${source.href ?? "no-link"}-${source.title}`}>
+                          {source.href ? (
+                            <a className="font-body text-body-md text-primary underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" href={source.href}>
+                              {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
+                            </a>
+                          ) : (
+                            <span className="font-body text-body-md text-text-secondary">
+                              {source.title}{source.asOf ? ` · as of ${formatDateTime(source.asOf)}` : ""}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -265,6 +322,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
             ))}
             {busy && <p role="status" className="text-body-md text-text-secondary">Checking authorized sources…</p>}
             {error && <p role="alert" className="rounded-lg border border-status-held/40 bg-status-held/5 p-3 text-body-md text-text-primary">{error}</p>}
+            {notice && <p role="status" className="rounded-lg border border-border bg-background p-3 text-body-md text-text-primary">{notice}</p>}
             {!isOnline && <p role="status" className="rounded-lg border border-border bg-background p-3 text-body-md text-text-secondary">The assistant needs an internet connection. No message was sent.</p>}
           </div>
           <form onSubmit={submit} className="flex flex-col gap-2 border-t border-border pt-3">
@@ -286,6 +344,34 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
               </Button>
             </div>
           </form>
+        </ModalBody>
+      </Modal>
+
+      <Modal
+        isOpen={disclosureOpen}
+        onClose={() => setDisclosureOpen(false)}
+        title="Before you use the AI assistant"
+        description="Review how your question and authorized WIMS information are handled. You can continue using WIMS without the assistant."
+        ariaLabel="AI assistant disclosure"
+        surface="floor"
+        size="lg"
+      >
+        <ModalBody className="flex flex-col gap-4 p-4 md:p-6">
+          <p className="font-label text-label text-text-secondary">Disclosure version {disclosure?.version}</p>
+          <article className="max-h-[45dvh] overflow-y-auto rounded-lg border border-border bg-background p-4 font-body text-body-md leading-relaxed text-text-primary whitespace-pre-wrap">
+            {disclosure?.contentMarkdown ?? "The AI disclosure is not available yet."}
+          </article>
+          <label className="flex min-h-11 items-start gap-3 font-body text-body-md text-text-primary">
+            <input type="checkbox" checked={disclosureConfirmed} onChange={(event) => setDisclosureConfirmed(event.target.checked)} className="mt-1 h-5 w-5 accent-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" />
+            <span>I have read this disclosure and acknowledge it.</span>
+          </label>
+          {disclosureError && <p role="alert" className="rounded-lg border border-status-held/40 bg-status-held/5 p-3 font-body text-body-md text-text-primary">{disclosureError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="secondary" size="lg" surface="floor" onClick={() => setDisclosureOpen(false)}>Continue without assistant</Button>
+            <Button type="button" size="floor" surface="floor" disabled={!disclosureConfirmed || disclosureBusy} onClick={acknowledgeDisclosure}>
+              {disclosureBusy ? "Recording acknowledgment…" : "Acknowledge"}
+            </Button>
+          </div>
         </ModalBody>
       </Modal>
     </>

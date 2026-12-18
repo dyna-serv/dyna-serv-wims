@@ -59,8 +59,7 @@ const RLS_DEPS = { getAuthenticatedSession, pool: rlsPool };
 function mapPageKey(value?: AssistantAnalyticsInput["pageKey"]): AssistantPageKey | undefined {
   if (!value) return undefined;
   if (value === "billing_pricing") return "billing";
-  if (value === "imports") return "master_data";
-  if (value === "enrollment") return "master_data";
+  if (value === "enrollment" || value === "imports") return "master_data";
   if (value === "pick_lists" || value === "transfers" || value === "inspection" || value === "outgoing" || value === "documents" || value === "settings" || value === "profile" || value === "other") return "general";
   return value as AssistantPageKey;
 }
@@ -73,7 +72,11 @@ function hasGrant(auth: AssistantAuthorization, capability: string, scope?: "glo
 function pageRoute(document: KnowledgeDocument): string {
   if (document.pageKeys.includes("reports")) return "/reports";
   if (document.pageKeys.includes("migration")) return "/migration";
-  if (document.pageKeys.includes("inventory") || document.pageKeys.includes("receiving")) return "/inventory";
+  if (document.pageKeys.includes("approvals")) return "/approvals";
+  if (document.pageKeys.includes("receiving")) return "/receiving";
+  if (document.pageKeys.includes("inventory")) return "/inventory";
+  if (document.pageKeys.includes("billing")) return "/billing-pricing";
+  if (document.pageKeys.includes("master_data")) return "/enrollment";
   return "/";
 }
 

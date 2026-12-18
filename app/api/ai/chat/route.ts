@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { resolveAssistantAuthorization, isAssistantPageContext } from "@/lib/ai/auth/assistant-context";
+import { AssistantAudienceForbiddenError, resolveAssistantAuthorization, isAssistantPageContext } from "@/lib/ai/auth/assistant-context";
 import { callOpenRouter, OpenRouterUnavailableError } from "@/lib/ai/provider/openrouter";
-import { getAssistantDashboardReportContext, retrieveAssistantKnowledge } from "@/lib/ai/retrieval/assistant-retrieval";
+import { embeddingDisclosureIsCurrent } from "@/lib/ai/provider/openai-embeddings";
+import { getAssistantDashboardReportContext } from "@/lib/ai/retrieval/assistant-retrieval";
+import { retrieveAssistantKnowledgeHybrid } from "@/lib/ai/retrieval/semantic-knowledge";
+import type { AssistantPageKey } from "@/lib/ai/retrieval/knowledge";
 import { selectOperationalTools } from "@/lib/ai/tools/operational-tools";
 import { assistantWorkModeDetails, defaultAssistantWorkMode, isAssistantWorkMode } from "@/lib/ai/work-modes";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentPolicyDocuments, hasPolicyAcceptance, PolicyDocumentUnavailableError } from "@/lib/policy-documents";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +37,13 @@ function systemInstructions(persona: string, pageContext: string, workModeLabel:
   ].join("\n");
 }
 
+function knowledgePageKey(pageContext: string): AssistantPageKey {
+  if (pageContext === "billing_pricing") return "billing";
+  if (pageContext === "enrollment" || pageContext === "imports") return "master_data";
+  if (["pick_lists", "transfers", "inspection", "outgoing", "documents", "settings", "profile", "other"].includes(pageContext)) return "general";
+  return pageContext as AssistantPageKey;
+}
+
 const ResponseSchema = z.object({
   status: z.enum(["grounded", "partial", "unable_to_verify"]),
   answer: z.string().trim().min(1).max(2200),
@@ -54,7 +66,10 @@ export async function POST(request: NextRequest) {
   let auth: Awaited<ReturnType<typeof resolveAssistantAuthorization>>;
   try {
     auth = await resolveAssistantAuthorization();
-  } catch {
+  } catch (error) {
+    if (error instanceof AssistantAudienceForbiddenError) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
     return NextResponse.json({ error: "WIMS access could not be checked. Try again later." }, { status: 503 });
   }
   if (!auth) return NextResponse.json({ error: "Your WIMS session is unavailable. Sign in again to use the assistant." }, { status: 401 });
@@ -64,9 +79,23 @@ export async function POST(request: NextRequest) {
   const question = parsed.data.question;
   const startedAt = Date.now();
 
+  let acknowledgedDisclosureVersion: string | null = null;
+  try {
+    const supabase = await createClient();
+    const [disclosure] = await getCurrentPolicyDocuments(supabase, ["ai_disclosure"]);
+    if (!disclosure) return NextResponse.json({ error: "The AI disclosure is not available yet." }, { status: 503 });
+    if (!(await hasPolicyAcceptance(supabase, disclosure.id, "ai_first_use"))) {
+      return NextResponse.json({ error: "Review the current AI disclosure before sending a message.", needsDisclosure: true }, { status: 428 });
+    }
+    acknowledgedDisclosureVersion = embeddingDisclosureIsCurrent(disclosure) ? disclosure.version : null;
+  } catch (error) {
+    if (!(error instanceof PolicyDocumentUnavailableError)) console.error("[ai/chat] disclosure gate unavailable", { correlationId });
+    return NextResponse.json({ error: "The AI disclosure is not available yet." }, { status: 503 });
+  }
+
   try {
     const [knowledge, operational] = await Promise.all([
-      retrieveAssistantKnowledge(question, auth, { pageKey: pageContext, limit: 5 }),
+      retrieveAssistantKnowledgeHybrid(question, auth, { pageKey: knowledgePageKey(pageContext), limit: 5, acknowledgedDisclosureVersion }),
       selectOperationalTools(question, auth),
     ]);
 
@@ -78,7 +107,7 @@ export async function POST(request: NextRequest) {
 
     const sources = [
       ...knowledge.sources.map((source) => ({ title: source.title, href: source.href, sourceType: "help" as const, asOf: undefined as string | undefined })),
-      ...operational.filter((entry) => entry.facts.length > 0).map((entry) => ({ title: entry.sourceLabel, href: sourceHrefForTool(entry.tool), sourceType: "record" as const, asOf: entry.asOf })),
+      ...operational.filter((entry) => entry.facts.length > 0).map((entry) => ({ title: entry.sourceLabel, href: entry.tool === "get_system_health" ? undefined : sourceHrefForTool(entry.tool), sourceType: "record" as const, asOf: entry.asOf })),
       ...(analytics?.status === "ok" ? analytics.sourceLabels.map((title) => ({ title, href: pageContext === "dashboard" ? "/" : "/reports", sourceType: "report" as const, asOf: analytics.asOf })) : []),
     ];
     const evidence = {
@@ -138,22 +167,11 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof OpenRouterUnavailableError) {
       const quotaExhausted = error.reason === "budget_exhausted";
-      const requestRateLimited = error.reason === "request_rate_limited";
-      const providerRateLimited = error.reason === "provider_rate_limited";
       const notConfigured = error.reason === "not_configured";
-      const freeTierLimit = providerRateLimited && error.rateLimitSource === "free_tier";
-      const providerCapacityLimit = providerRateLimited && error.rateLimitSource === "provider_capacity";
-      const rateLimited = quotaExhausted || requestRateLimited || providerRateLimited;
-      const outcome = providerRateLimited ? "provider_rate_limited"
-        : requestRateLimited ? "request_rate_limited"
-          : quotaExhausted ? "rate_limited"
-            : notConfigured ? "not_configured" : "provider_unavailable";
-      const code = freeTierLimit ? "openrouter_free_quota"
-        : providerCapacityLimit ? "free_provider_capacity"
-          : providerRateLimited ? "provider_rate_limited"
-            : requestRateLimited ? "assistant_rate_limited"
-              : quotaExhausted ? "assistant_quota_exhausted"
-                : notConfigured ? "assistant_not_configured" : "assistant_unavailable";
+      const rateLimited = quotaExhausted;
+      const outcome = quotaExhausted ? "rate_limited" : notConfigured ? "not_configured" : "provider_unavailable";
+      const code = quotaExhausted ? "assistant_quota_exhausted"
+        : notConfigured ? "assistant_not_configured" : "assistant_unavailable";
       console.info("[ai/chat] request completed", {
         correlationId,
         outcome,
@@ -172,7 +190,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-function sourceHrefForTool(tool: string): string {
+function sourceHrefForTool(tool: string): string | undefined {
   switch (tool) {
     case "get_stock_levels":
     case "get_lot_detail":
@@ -181,6 +199,17 @@ function sourceHrefForTool(tool: string): string {
     case "get_party_info": return "/enrollment";
     case "get_recent_transactions": return "/reports";
     case "get_pending_items": return "/approvals";
+    case "get_approval_status": return "/approvals";
+    case "get_wrr_status": return "/receiving";
+    case "get_transfer_status": return "/inventory";
+    case "get_pick_list_status": return "/pick-lists";
+    case "get_inspection_status": return "/inspection";
+    case "get_document_status": return "/documents";
+    case "get_location_status": return "/enrollment";
+    case "get_my_access": return "/profile";
+    case "get_vmi_billing_facts": return "/billing-pricing/vmi";
+    case "get_trading_price_facts": return "/billing-pricing/trading";
+    case "get_migration_status": return "/migration";
     default: return "/";
   }
 }

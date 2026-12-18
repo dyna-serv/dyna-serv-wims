@@ -1,6 +1,12 @@
 import type { AuthorizationContext } from "@/lib/rbac/session";
+import { RECEIVING_APPROVAL_KNOWLEDGE } from "./knowledge-receiving-approvals";
+import { IMPORT_DOCUMENT_KNOWLEDGE } from "./knowledge-import-documents";
+import { INVENTORY_WORKFLOW_KNOWLEDGE } from "./knowledge-inventory-workflows";
+import { SYSTEM_WORKFLOW_KNOWLEDGE } from "./knowledge-system-workflows";
+import { MASTER_SETTINGS_KNOWLEDGE } from "./knowledge-master-settings";
+import { FINANCIAL_BOUNDARY_KNOWLEDGE } from "./knowledge-financial-boundaries";
 
-export const ASSISTANT_KNOWLEDGE_VERSION = "wims-knowledge-2026-12-17" as const;
+export const ASSISTANT_KNOWLEDGE_VERSION = "wims-knowledge-2026-12-18" as const;
 
 export type AssistantPageKey =
   | "dashboard"
@@ -45,17 +51,6 @@ export const ASSISTANT_KNOWLEDGE: readonly KnowledgeDocument[] = [
     sourceLabel: "AI Chatbot design — read-only boundary",
     sourcePath: "specs/15-ai-chatbot/design.md",
     audience: "all",
-    requiredCapabilities: [],
-    pageKeys: ALL_PAGES,
-    version: ASSISTANT_KNOWLEDGE_VERSION,
-  },
-  {
-    id: "assistant-service-troubleshooting",
-    title: "Troubleshooting assistant errors",
-    text: "For assistant problems, first confirm the page is online and retry only after any stated wait. A WIMS assistant request limit is enforced by the application. An OpenRouter free-quota message means the provider account limit was reached. A free-provider-capacity message means the selected shared free model provider is temporarily busy. A generic provider error does not confirm which upstream cause occurred. Share the visible error and its correlation ID with a WIMS administrator so they can check sanitized Vercel runtime logs. Never share an API key, password, or access token. The assistant cannot query hidden runtime logs unless an authorized source provides them.",
-    sourceLabel: "AI service troubleshooting guidance",
-    sourcePath: "specs/15-ai-chatbot/design.md#selectable-work-modes-amendment-2026-12-17",
-    audience: "internal",
     requiredCapabilities: [],
     pageKeys: ALL_PAGES,
     version: ASSISTANT_KNOWLEDGE_VERSION,
@@ -115,6 +110,23 @@ export const ASSISTANT_KNOWLEDGE: readonly KnowledgeDocument[] = [
     pageKeys: ["inventory", "receiving", "approvals", "general"],
     version: ASSISTANT_KNOWLEDGE_VERSION,
   },
+  {
+    id: "multi-role-effective-access",
+    title: "How access works for users with multiple roles",
+    text: "WIMS calculates effective access from the additive union of the signed-in user's current active-role grants and scopes. Holding a role name alone does not grant a capability; current grants control. The assistant may explain only the caller's own effective access and must not infer permissions for another user. Role or grant changes apply on the next authorization request.",
+    sourceLabel: "RBAC design — effective additive authorization",
+    sourcePath: "specs/02-rbac-roles/design.md#3-effective-authorization",
+    audience: "internal",
+    requiredCapabilities: [],
+    pageKeys: ["general"],
+    version: ASSISTANT_KNOWLEDGE_VERSION,
+  },
+  ...RECEIVING_APPROVAL_KNOWLEDGE,
+  ...IMPORT_DOCUMENT_KNOWLEDGE,
+  ...INVENTORY_WORKFLOW_KNOWLEDGE,
+  ...SYSTEM_WORKFLOW_KNOWLEDGE,
+  ...MASTER_SETTINGS_KNOWLEDGE,
+  ...FINANCIAL_BOUNDARY_KNOWLEDGE,
 ];
 
 function hasCapability(context: AuthorizationContext, capability: string): boolean {
@@ -147,6 +159,29 @@ function tokenize(text: string): string[] {
   return text.toLocaleLowerCase().match(/[\p{L}\p{N}_-]{2,}/gu) ?? [];
 }
 
+const DOMAIN_TERM_GROUPS = [
+  ["access", "permission", "permissions", "role", "roles", "grant", "grants", "authorization"],
+  ["receiving", "inbound", "shipment", "arrival", "wrr", "putaway"],
+  ["pick-list", "picklist", "allocation", "commitment", "reservation"],
+  ["dispatch", "outgoing", "delivery", "delivered"],
+  ["inspection", "quarantine", "conformance", "disposition"],
+  ["import", "migration", "spreadsheet", "workbook", "upload"],
+  ["document", "pdf", "artifact", "receipt"],
+  ["location", "slot", "capacity", "occupancy"],
+  ["approval", "approvals", "fifo", "fefo", "override"],
+];
+
+function weightedQueryTerms(query: string): Map<string, number> {
+  const original = [...new Set(tokenize(query))];
+  const terms = new Map(original.map((term) => [term, 2]));
+  for (const group of DOMAIN_TERM_GROUPS) {
+    if (group.some((term) => original.includes(term))) {
+      for (const term of group) if (!terms.has(term)) terms.set(term, 0.55);
+    }
+  }
+  return terms;
+}
+
 /** Lexical retrieval over approved help/metric documents; no live records. */
 export function rankKnowledgeDocuments(
   query: string,
@@ -154,16 +189,20 @@ export function rankKnowledgeDocuments(
   pageKey?: AssistantPageKey,
   limit = 5,
 ): KnowledgeDocument[] {
-  const queryTerms = [...new Set(tokenize(query))];
-  if (queryTerms.length === 0) return [];
+  const queryTerms = weightedQueryTerms(query);
+  if (queryTerms.size === 0) return [];
   return documents
     .map((document) => {
       const titleTerms = tokenize(document.title);
       const bodyTerms = tokenize(document.text);
-      const titleHits = queryTerms.filter((term) => titleTerms.includes(term)).length;
-      const bodyHits = queryTerms.filter((term) => bodyTerms.includes(term)).length;
+      let titleScore = 0;
+      let bodyScore = 0;
+      for (const [term, weight] of queryTerms) {
+        if (titleTerms.includes(term)) titleScore += weight * 3;
+        if (bodyTerms.includes(term)) bodyScore += weight;
+      }
       const pageBoost = pageKey && document.pageKeys.includes(pageKey) ? 2 : 0;
-      return { document, score: titleHits * 3 + bodyHits + pageBoost };
+      return { document, score: titleScore + bodyScore + pageBoost };
     })
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || a.document.id.localeCompare(b.document.id))

@@ -18,8 +18,7 @@ export type OpenRouterResult = {
 
 export class OpenRouterUnavailableError extends Error {
   constructor(
-    readonly reason: "not_configured" | "budget_exhausted" | "request_rate_limited" | "provider_rate_limited" | "provider_unavailable" | "invalid_response",
-    readonly rateLimitSource?: "free_tier" | "provider_capacity" | "unknown",
+    readonly reason: "not_configured" | "budget_exhausted" | "provider_unavailable" | "invalid_response",
   ) {
     super("AI assistance is temporarily unavailable. Continue with the manual review workflow.");
     this.name = "OpenRouterUnavailableError";
@@ -28,7 +27,7 @@ export class OpenRouterUnavailableError extends Error {
 
 type LimitResult = { success: boolean };
 type LimiterLike = { limit: (key: string) => Promise<LimitResult> };
-let limiters: { perUserHour: LimiterLike; perUserDay: LimiterLike; globalMinute: LimiterLike; globalDay: LimiterLike } | null | undefined;
+let limiters: { perUserHour: LimiterLike; perUserDay: LimiterLike; globalDay: LimiterLike } | null | undefined;
 
 function localWindowLimiter(limit: number, windowMs: number): LimiterLike {
   const buckets = new Map<string, { count: number; expiresAt: number }>();
@@ -61,7 +60,6 @@ function getLimiters() {
     limiters = process.env.NODE_ENV === "development" ? {
       perUserHour: localWindowLimiter(20, 60 * 60 * 1000),
       perUserDay: localWindowLimiter(100, 24 * 60 * 60 * 1000),
-      globalMinute: localWindowLimiter(15, 60 * 1000),
       globalDay: localWindowLimiter(40, 24 * 60 * 60 * 1000),
     } : null;
     return limiters;
@@ -70,8 +68,7 @@ function getLimiters() {
   limiters = {
     perUserHour: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "1 h"), analytics: false, prefix: "wims:ai:user-hour" }),
     perUserDay: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(100, "1 d"), analytics: false, prefix: "wims:ai:user-day" }),
-    // Stay below OpenRouter's free-tier 20 requests/minute and 50 requests/day caps.
-    globalMinute: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(15, "1 m"), analytics: false, prefix: "wims:ai:global-minute" }),
+    // Stay below OpenRouter's current free-variant shared 50-request daily cap.
     globalDay: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(40, "1 d"), analytics: false, prefix: "wims:ai:global-day" }),
   };
   return limiters;
@@ -81,13 +78,11 @@ async function enforceBudget(userId: string): Promise<void> {
   const active = getLimiters();
   if (!active) throw new OpenRouterUnavailableError("not_configured");
   try {
-    const [hour, day, minute, global] = await Promise.all([
+    const [hour, day, global] = await Promise.all([
       active.perUserHour.limit(userId),
       active.perUserDay.limit(userId),
-      active.globalMinute.limit("all-users"),
       active.globalDay.limit("all-users"),
     ]);
-    if (!minute.success) throw new OpenRouterUnavailableError("request_rate_limited");
     if (!hour.success || !day.success || !global.success) {
       throw new OpenRouterUnavailableError("budget_exhausted");
     }
@@ -110,16 +105,30 @@ function configuredModel(): string {
   return model;
 }
 
+export function isOpenRouterConfigured(): boolean {
+  if (!process.env.OPENROUTER_API_KEY) return false;
+  try {
+    configuredModel();
+  } catch {
+    return false;
+  }
+  const hasSharedLimiter = Boolean(
+    (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL) &&
+    (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN),
+  );
+  return process.env.NODE_ENV === "development" || hasSharedLimiter;
+}
+
 function validateConfiguration(): { apiKey: string; model: string } {
   const apiKey = process.env.OPENROUTER_API_KEY;
   const model = configuredModel();
-  if (!apiKey || process.env.OPENROUTER_DATA_POLICY_APPROVED !== "true") {
+  if (!apiKey) {
     throw new OpenRouterUnavailableError("not_configured");
   }
   return { apiKey, model };
 }
 
-/** Server-only provider call. This function cannot route to a paid model or an endpoint that fails ZDR/data-collection policy. */
+/** Server-only provider call with free-model and per-request privacy routing constraints. */
 export async function callOpenRouter(input: {
   purpose: OpenRouterPurpose;
   userId: string;
@@ -154,10 +163,7 @@ export async function callOpenRouter(input: {
         temperature: 0.2,
         stream: false,
         response_format: { type: "json_object" },
-        // The configured model is always openrouter/free or an explicit :free
-        // ID. Provider failover can only serve that same free model and still
-        // must satisfy both privacy filters; it cannot switch to a paid model.
-        provider: { allow_fallbacks: true, data_collection: "deny", zdr: true },
+        provider: { allow_fallbacks: false, data_collection: "deny", zdr: true },
         metadata: { purpose: input.purpose },
       }),
     });
@@ -172,20 +178,6 @@ export async function callOpenRouter(input: {
   if (!response.ok) {
     // Do not log provider response bodies: they may echo prompt or source data.
     console.error("[ai] OpenRouter request failed", { status: response.status, purpose: input.purpose });
-    if (response.status === 429) {
-      let rateLimitSource: "free_tier" | "provider_capacity" | "unknown" = "unknown";
-      try {
-        const errorPayload = await response.clone().json() as {
-          error?: { metadata?: { limit_source?: unknown } };
-        };
-        const limitSource = errorPayload.error?.metadata?.limit_source;
-        if (limitSource === "openrouter_free_tier_per_minute") rateLimitSource = "free_tier";
-        if (limitSource === "upstream_provider_shared_pool") rateLimitSource = "provider_capacity";
-      } catch {
-        // Keep a safe generic rate-limit state when the provider body is invalid.
-      }
-      throw new OpenRouterUnavailableError("provider_rate_limited", rateLimitSource);
-    }
     throw new OpenRouterUnavailableError("provider_unavailable");
   }
   if (!payload || typeof payload !== "object") throw new OpenRouterUnavailableError("invalid_response");
