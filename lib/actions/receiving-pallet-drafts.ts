@@ -279,13 +279,6 @@ export async function commitReceivingPalletDraft(
       }
       if (savedAllocations.some((a) => a.is_active !== true || a.location_type !== "storage")) return { ok: false as const, code: "location_unavailable" as const };
       const allocationLocations = [...new Map(savedAllocations.map((a) => [String(a.location_id), a])).values()];
-      for (const destination of allocationLocations) {
-        const occupiedPallet = await runRows(tx, `SELECT p.id FROM public.pallets p
-          WHERE p.status='active' AND (p.location_id=$1 OR EXISTS (
-            SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id AND a.location_id=$1
-          )) FOR UPDATE OF p`, [destination.location_id]);
-        if (occupiedPallet.length) return { ok: false as const, code: "location_occupied" as const };
-      }
       const inspection = false;
       const contents = await runRows(tx, `SELECT c.id, c.wrr_item_id, c.item_id, c.lot_number, c.carton_count, c.quantity,
           c.spq_snapshot, wi.expected_qty, wi.expected_carton_count, wi.scanned_qty, wi.lot_number AS expected_lot,
@@ -658,7 +651,7 @@ export async function saveReceivingPalletDraftAllocations(
       if (!draft) return { ok: false as const, code: "not_found" as const };
       if (draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
       const contents = await runRows(tx, `SELECT dc.id, dc.wrr_item_id, dc.item_id, dc.lot_number, dc.carton_count,
-          dc.quantity, dc.spq_snapshot, i.code, COALESCE(wi.unit_cbm, i.volume_cbm) AS unit_cbm
+          dc.quantity, dc.spq_snapshot, i.code, COALESCE(dc.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm
         FROM public.receiving_pallet_draft_contents dc
         JOIN public.wrr_items wi ON wi.id=dc.wrr_item_id
         JOIN public.items i ON i.id=dc.item_id
@@ -676,11 +669,6 @@ export async function saveReceivingPalletDraftAllocations(
         const location = (await runRows(tx, `SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE lower(btrim(label))=lower(btrim($1)) FOR UPDATE`, [allocation.locationLabel.trim()]))[0];
         if (!location || location.is_active !== true || location.location_type !== "storage") return { ok: false as const, code: "location_unavailable" as const };
         const locationId = String(location.id);
-        const occupiedPallet = await runRows(tx, `SELECT p.id FROM public.pallets p
-          WHERE p.status='active' AND (p.location_id=$1 OR EXISTS (
-            SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id AND a.location_id=$1
-          )) FOR UPDATE OF p`, [locationId]);
-        if (occupiedPallet.length) return { ok: false as const, code: "location_occupied" as const };
         const destinationKey = `${String(content.id)}|${locationId}`;
         const existing = normalisedByKey.get(destinationKey);
         normalisedByKey.set(destinationKey, existing
@@ -689,20 +677,6 @@ export async function saveReceivingPalletDraftAllocations(
       }
       const normalised = [...normalisedByKey.values()];
       if (contents.some((content) => totals.get(String(content.id)) !== Number(content.carton_count))) return { ok: false as const, code: "allocation_mismatch" as const };
-      const assignedLocations = new Set(normalised.map((allocation) => allocation.locationId));
-      for (const locationId of assignedLocations) {
-        const otherSingleLocationPallet = await runRows(tx, `SELECT 1
-          FROM public.receiving_pallet_draft_allocations other_allocation
-          INNER JOIN public.receiving_pallet_drafts other_draft ON other_draft.id=other_allocation.draft_id
-          WHERE other_allocation.location_id=$1
-            AND other_draft.status='staged'
-            AND other_draft.id<>$2
-            AND (SELECT COUNT(DISTINCT other_location.location_id)
-              FROM public.receiving_pallet_draft_allocations other_location
-              WHERE other_location.draft_id=other_draft.id)=1
-          LIMIT 1`, [locationId, input.draftId]);
-        if (otherSingleLocationPallet.length) return { ok: false as const, code: "location_occupied" as const };
-      }
       const byLocation = new Map<string, number>();
       for (const allocation of normalised) {
         const cbm = Number(allocation.content.unit_cbm ?? 0) * allocation.cartonCount;

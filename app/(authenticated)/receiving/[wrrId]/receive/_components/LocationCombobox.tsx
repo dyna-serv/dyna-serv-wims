@@ -214,10 +214,10 @@ export function LocationCombobox({
                   {option.capacity && (
                     <span className={compact ? "mt-1 block" : "mt-2 block"}>
                       <span className={`mb-1 flex flex-wrap justify-between gap-x-2 font-label text-on-surface ${compact ? "text-label-xs" : "text-body-md"}`}>
-                        <span>{compact ? "Available" : "Remaining"}</span>
-                        <span>{remaining.toFixed(2)} / {maximum.toFixed(2)} CBM</span>
+                        <span>Used</span>
+                        <span>{occupied.toFixed(2)} / {maximum.toFixed(2)} CBM</span>
                       </span>
-                      <span className="sr-only">{occupied.toFixed(2)} CBM occupied</span>
+                      <span className="block font-label text-label-xs text-text-grey">{remaining.toFixed(2)} CBM available</span>
                       {hasValidCap && (
                         <span aria-hidden="true" className={`block overflow-hidden rounded-full bg-outline-variant/30 ${compact ? "h-1.5" : "h-2"}`}>
                           <span

@@ -56,7 +56,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
       <section className="mt-2 grid gap-3 sm:grid-cols-2 print:block">
         {labelDrafts.map((labelDraft) => {
           const labelRows = allRows.filter((row) => row.draftId === labelDraft.id);
-          return <article key={labelDraft.id} className="pallet-label-print-card rounded-xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
+          return <article key={labelDraft.id} className="pallet-label-print-card rounded-2xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
             <p className="pallet-label-print-brand text-xs font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
             <div className="pallet-label-print-qr mx-auto my-2 flex w-fit items-center justify-center bg-white p-1"><QRCode value={labelDraft.palletId} size={144} level="M" /></div>
             <p className="pallet-label-print-id break-all font-mono text-base font-bold">{labelDraft.palletId}</p>

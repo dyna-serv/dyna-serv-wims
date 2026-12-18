@@ -865,3 +865,7 @@ For new receiving workflows, the physical handling identity is one ID-only QR pe
 
 - Product Owner: User, approved in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
+
+## Approved amendment — Receiving physical-fit approval (2026-12-19)
+
+The [approved contract](../00-steering/receiving-unverified-physical-fit-approval-2026-12-19.md) registers `receiving_physical_fit` as a durable approval workflow. Staff may stage a position with sufficient CBM and pallet slots when physical fit is unverified; posting waits for a supervisor decision tied to the exact pallet and allocation snapshot. A final locked commit revalidates known capacity limits and posts once.

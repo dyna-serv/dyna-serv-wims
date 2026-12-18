@@ -217,3 +217,7 @@ Approval requests, review, approval/rejection, cancellation, and consumption are
 - [ ] Confirm notification/RealtIme scope and fallback with `04`/`14` if notifications are split out.
 - [ ] Confirm queue routes and office responsive/error patterns with `05`.
 - [ ] Run `rbac-rls-reviewer` and `design-system-auditor` before approval.
+
+## Approved amendment — Receiving physical-fit approval (2026-12-19)
+
+The [approved contract](../00-steering/receiving-unverified-physical-fit-approval-2026-12-19.md) registers `receiving_physical_fit` as a durable approval workflow. Staff may stage a position with sufficient CBM and pallet slots when physical fit is unverified; posting waits for a supervisor decision tied to the exact pallet and allocation snapshot. A final locked commit revalidates known capacity limits and posts once.

@@ -175,3 +175,12 @@ Testing: Full matrix below.
 - [x] Design-system review passes.
 - [x] Product owner approval — Name: Lauren Date: 2026-08-05
 - [x] Second approver approval — Name/Role: Lauren Date: 2026-08-05
+
+## Approved amendment — Receiving physical-fit approval (2026-12-19)
+
+The [approved contract](../00-steering/receiving-unverified-physical-fit-approval-2026-12-19.md) registers `receiving_physical_fit` as a durable approval workflow. Staff may stage a position with sufficient CBM and pallet slots when physical fit is unverified; posting waits for a supervisor decision tied to the exact pallet and allocation snapshot. A final locked commit revalidates known capacity limits and posts once.
+
+- [ ] Implement the Receiving approval adapter, permission/RLS policy, pending states and supervisor decision.
+- [ ] Verify capacity, concurrency, stale approvals, denial, splits, and exactly-once posting in PostgreSQL.
+- [x] Product Owner approval — User, 2026-12-19.
+- [x] Second approval — User confirmed both parties approved, 2026-12-19.

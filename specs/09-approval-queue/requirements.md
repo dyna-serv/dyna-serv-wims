@@ -67,3 +67,7 @@ Across all user-facing approval screens, tables, headers, and UI feedback:
 - [ ] 3-component error feedback is present on all error/rejection prompts.
 - [ ] Visual design system rules (#0A2FAE, #33414F, #64748B, #F3F6FE, #FFFFFF) are fully applied.
 - [ ] Expired requests can be soft-archived into a read-only Deleted tab without deleting approval history.
+
+## Approved amendment — Receiving physical-fit approval (2026-12-19)
+
+The [approved contract](../00-steering/receiving-unverified-physical-fit-approval-2026-12-19.md) registers `receiving_physical_fit` as a durable approval workflow. Staff may stage a position with sufficient CBM and pallet slots when physical fit is unverified; posting waits for a supervisor decision tied to the exact pallet and allocation snapshot. A final locked commit revalidates known capacity limits and posts once.

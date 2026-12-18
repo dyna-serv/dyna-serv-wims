@@ -94,6 +94,18 @@ export function matchScan(
     return { matched: false, reason: "invalid_barcode" };
   }
 
+  // A unit label belongs to the exact WRR line encoded on it. Legacy item
+  // lookup must not turn a label from another receipt into an unknown item.
+  if (normalizedBarcode.startsWith("{")) {
+    try {
+      const payload = JSON.parse(normalizedBarcode) as { type?: unknown; wrr_item_id?: unknown };
+      if (payload.type === "wrr_item_unit" && typeof payload.wrr_item_id === "string"
+        && !lines.some((line) => line.id === payload.wrr_item_id)) {
+        return { matched: false, reason: "no_match" };
+      }
+    } catch { /* The normal barcode matcher handles malformed input. */ }
+  }
+
   // Structured physical labels are intentionally not decoded. Match only
   // enrolled item/line lookup values used by legacy callers.
   const matchingLines = lines.filter((l) => {
