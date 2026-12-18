@@ -90,6 +90,14 @@ For each item/lot, carton counts are conserved across location rows: each row's
 maximum is the total cartons minus the cartons already assigned to other
 locations, and edits are capped to that remaining quantity.
 
+When Step 1 has allocated every expected carton and staged pallets remain, the
+grouping route shows Step 2 as current and provides “Proceed to Step 2” to the
+first staged pallet's label page. This lets staff resume after leaving the
+workflow without opening an empty pallet form. Apple HIG Design Principles and
+Accessibility were reviewed on 2026-12-18 for predictable next actions,
+accessible status cues, and clear keyboard/touch navigation; platform-only
+patterns do not apply to this web workflow.
+
 Apple HIG review (2026-12-17): Feedback informed visible, contextual status and
 clear next actions; Accessibility informed concise, predictable controls and
 textual step labels so progress is not conveyed by color alone. The existing
