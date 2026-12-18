@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, Download, Share2, Package, FileText, Paperclip } from "@/components/ui/icons";
+import { Eye, Download, Share2, FileText, Paperclip } from "@/components/ui/icons";
 import type { PickListArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
@@ -59,20 +59,6 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
     },
   ], [handleDownload, handleShare]);
 
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
-          <Package size={24} aria-hidden="true" />
-        </div>
-        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Pick Lists or DRA Documents</h3>
-        <p className="mt-1 max-w-md font-body text-body-sm text-text-grey">
-          No outbound pick lists or delivery receipts match your active filters. Generate new pick lists in Outgoing Withdrawal to view them here.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <>
       <DataTable
@@ -87,7 +73,7 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["documentNumber"]}
-        emptyMessage="No pick list documents are available."
+        emptyMessage="No pick lists or delivery receipts match the active filters. New documents appear here after pick lists are generated in Outgoing Withdrawal."
       />
       <DocumentPreviewModal
         doc={previewDoc}

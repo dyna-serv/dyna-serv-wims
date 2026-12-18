@@ -82,20 +82,6 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
     },
   ], [handleDownload, handleShare]);
 
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
-          <Paperclip size={24} aria-hidden="true" />
-        </div>
-        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Supplier CI/PL Documents</h3>
-        <p className="mt-1 max-w-md font-body text-body-sm text-text-grey">
-          No imported commercial invoices or packing lists match your search. Uploaded supplier files will appear here automatically once attached during receiving.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <>
       <DataTable
@@ -109,7 +95,7 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
         enableGlobalSearch={false}
         initialPageSize={10}
         stickyColumnIds={["invoiceNumber"]}
-        emptyMessage="No supplier CI/PL documents are available."
+        emptyMessage="No supplier CI/PL documents match the search or filters. Uploaded files appear here after they are attached during receiving."
       />
       {previewDoc && (
         <DocumentPreviewModal

@@ -75,8 +75,6 @@ export function DocumentsFilterBar({
     });
   }, [activeTab, pathname, router]);
 
-  // When records are present, DataTable owns the quick-search reset action.
-  // Keep a reset here for the empty-result toolbar where DataTable is not rendered.
   const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
   const desktopGrid = showOrganizationFilter
     ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_repeat(2,minmax(180px,.8fr))_auto]"

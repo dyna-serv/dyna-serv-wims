@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, Download, Share2, CheckCircle2, Info, Paperclip } from "@/components/ui/icons";
+import { Eye, Download, Share2, Info, Paperclip } from "@/components/ui/icons";
 import type { AcknowledgementReceiptArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DocumentReprintDialog } from "./DocumentReprintDialog";
@@ -58,20 +58,6 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
     },
   ], [handleDownload, handleShare]);
 
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
-          <CheckCircle2 size={24} aria-hidden="true" />
-        </div>
-        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Delivery Receipts or ARs</h3>
-        <p className="mt-1 max-w-md font-body text-body-sm text-text-grey">
-          No signed acknowledgement receipts or proof of delivery records match your filters. Dispatched releases will appear here automatically.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <>
       {/* VMI Disclaimer Banner */}
@@ -94,7 +80,7 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["documentNumber"]}
-        emptyMessage="No acknowledgement receipts are available."
+        emptyMessage="No delivery receipts or acknowledgement receipts match the filters. Signed documents appear here after dispatch is confirmed."
       />
       <DocumentPreviewModal
         doc={previewDoc}

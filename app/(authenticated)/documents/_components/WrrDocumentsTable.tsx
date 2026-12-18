@@ -3,7 +3,7 @@
 import { useState, useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { FileText, Eye, Download, Share2, Package } from "@/components/ui/icons";
+import { FileText, Eye, Download, Share2 } from "@/components/ui/icons";
 import type { WrrArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
@@ -72,20 +72,6 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
     },
   ], [handleDownload, handleShare]);
 
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
-          <Package size={24} aria-hidden="true" />
-        </div>
-        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Warehouse Receiving Reports</h3>
-        <p className="mt-1 max-w-md font-body text-body-sm text-text-grey">
-          No inbound receiving reports match your search query or filter selection. Adjust your filters or check back after receiving new shipments.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <>
       <DataTable
@@ -100,7 +86,7 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["wrrNumber"]}
-        emptyMessage="No warehouse receiving reports are available."
+        emptyMessage="No warehouse receiving reports match the search or filters. Adjust the controls above or check again after new receiving records arrive."
       />
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
     </>
