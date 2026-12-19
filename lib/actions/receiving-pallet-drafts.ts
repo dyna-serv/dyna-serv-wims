@@ -67,8 +67,8 @@ type ReceivingPalletCommitFailureCode =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: Exclude<ReceivingPalletCommitFailureCode, "expiry_acknowledgement_required"> }
-  | { ok: false; code: "expiry_acknowledgement_required"; reviewKey: string };
+  | { ok: false; code: Exclude<ReceivingPalletCommitFailureCode, "expiry_acknowledgement_required">; reference?: string }
+  | { ok: false; code: "expiry_acknowledgement_required"; reviewKey: string; reference?: string };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
@@ -475,6 +475,9 @@ export async function commitReceivingPalletDraft(
     if (message.startsWith("receiving_expiry_acknowledgement_required:")) return { ok:false, code:"expiry_acknowledgement_required",reviewKey:message.slice("receiving_expiry_acknowledgement_required:".length) };
     const databaseError = postgresErrorDetails(error);
     const knownFailure = classifyReceivingPlacementDatabaseError(error);
+    const context = (error as { where?: string } | null)?.where?.match(/PL\/pgSQL function ([\w.]+)/)?.[1];
+    const reference = [input.idempotencyKey.slice(0, 8), databaseError.code ?? (error instanceof Error ? error.name : "unknown"), databaseError.constraint ?? context]
+      .filter(Boolean).join(":").slice(0, 100);
     if (knownFailure) {
       console.error("Receiving pallet placement rejected", {
         draftId: input.draftId,
@@ -485,7 +488,7 @@ export async function commitReceivingPalletDraft(
         message: databaseError.message ?? message,
         where: (error as { where?: string } | null)?.where,
       });
-      return { ok: false, code: knownFailure };
+      return { ok: false, code: knownFailure, reference };
     }
     console.error("Receiving pallet placement failed", {
       draftId: input.draftId,
@@ -494,8 +497,9 @@ export async function commitReceivingPalletDraft(
       constraint: databaseError.constraint,
       detail: databaseError.detail,
       message: databaseError.message ?? message,
+      where: (error as { where?: string } | null)?.where,
     });
-    return { ok:false, code:"commit_failed" };
+    return { ok:false, code:"commit_failed", reference };
   }
 }
 

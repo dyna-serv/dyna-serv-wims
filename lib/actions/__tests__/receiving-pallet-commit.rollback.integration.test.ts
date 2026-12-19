@@ -2,12 +2,15 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
+import { normalizeDatabaseConnectionString } from "@/lib/db/connection-string";
 
 vi.mock("@/app/(authenticated)/settings/security/actions", () => ({
   verifyFloorNetworkAccess: vi.fn(async () => ({ allowed: true })),
 }));
 
-const databaseUrl = process.env.DATABASE_URL_RUNTIME;
+const databaseUrl = process.env.DATABASE_URL_RUNTIME
+  ? normalizeDatabaseConnectionString(process.env.DATABASE_URL_RUNTIME, process.env.RECEIVING_TEST_POOLER === "transaction")
+  : undefined;
 const draftId = process.env.RECEIVING_TEST_DRAFT_ID ?? "";
 const keepAllocations = process.env.RECEIVING_TEST_KEEP_ALLOCATIONS === "1";
 const sql = databaseUrl ? postgres(databaseUrl, { prepare: false, max: 1, connect_timeout: 10 }) : null;
@@ -149,6 +152,9 @@ describe("receiving pallet commit rollback integration", () => {
 
       const first = await commitReceivingPalletDraft(resolver, input, rollbackOnlyDeps);
       expect(first).toMatchObject({ ok: true, replayed: false, palletId: seed.pallet_id, cartons: Number(seed.cartons) });
+      // Nested savepoint release does not fire deferred constraint triggers.
+      // Force the checks that a real outer COMMIT would run before rollback.
+      await outer.unsafe("SET CONSTRAINTS ALL IMMEDIATE");
 
       const replay = await commitReceivingPalletDraft(resolver, input, rollbackOnlyDeps);
       expect(replay).toMatchObject({ ok: true, replayed: true, palletId: seed.pallet_id });
