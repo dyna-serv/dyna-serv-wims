@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -201,6 +202,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       // batch. Pallet QR verification remains part of Step 4 confirmation.
       const nextDraftId = (await getPalletDraftsNeedingLocations(wrrId)).find((pendingDraftId) => pendingDraftId !== draftId);
       if (nextDraftId) redirect(`/receiving/${wrrId}/receive/pallet/${nextDraftId}/place?edit=1&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      if (palletVerified) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?scannedPalletId=${encodeURIComponent(draft.palletId)}&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (flowAction === "verify_qr") {
@@ -255,7 +257,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const batchSuffix = batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
   const stepLabel = currentStep === "location" ? `Location assignment · Step 2 of 4${batchSuffix}` : `Confirmation · Step 4 of 4${batchSuffix}`;
   const groupingHref = `/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`;
-  const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}&edit=1`;
+  const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}&edit=1${palletVerified ? `&scannedPalletId=${encodeURIComponent(draft.palletId)}` : ""}`;
   const labelHref = `/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}`;
   const previousStepHref = currentStep === "confirmation" ? labelHref : groupingHref;
   const completedInThisBatch = Math.min(committedDrafts.length, Math.max(0, batchTotal - stagedDrafts.length));
@@ -288,6 +290,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </li>)}</ul>
     </section>}
     {query.error && <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900"><p role="alert" className="text-base">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.reference && /^[A-Za-z0-9_.:-]{1,100}$/.test(query.reference) && <p className="mt-1 text-xs font-medium">Support code: {query.reference}</p>}</div>}
+    {!editingAllocations && ["pallet_count_exceeded", "capacity_exceeded", "location_occupied", "location_unavailable"].includes(query.error ?? "") && <Link href={locationHref} className="mt-3 flex min-h-12 items-center justify-center rounded-lg border border-primary px-4 text-sm font-bold text-primary hover:bg-blue-50">Change storage location</Link>}
     <form id="location-allocation-form" action={place} className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
