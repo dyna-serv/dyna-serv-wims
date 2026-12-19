@@ -450,18 +450,18 @@ export async function commitReceivingPalletDraft(
       if (primaryLocationId) {
         await runRows(tx, "UPDATE public.inventory_units SET current_handling_unit_ref=$1 WHERE pallet_ref=$1 AND location_id=$2", [pallet.id,primaryLocationId]);
       }
-      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons }),session.userId]);
+      await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::text::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons }),session.userId]);
       const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? String(allocationLocations[0].label) : "Multiple storage locations", cartons:totalCartons, units, inspection };
       if (expiryLines.length && input.expiryAcknowledgement) {
         const lineIds=[...new Set(expiryLines.map(line=>line.wrrItemId))];
         for(const wrrItemId of lineIds){
           const lines=expiryLines.filter(line=>line.wrrItemId===wrrItemId);
           await runRows(tx, `INSERT INTO public.expiry_acknowledgements (stage,source_id,actor_user_id,reason,business_date,fingerprint,lines)
-            VALUES ('receiving',$1,$2,$3,$4,$5,$6::jsonb)`, [wrrItemId,session.userId,input.expiryAcknowledgement.reason.trim(),lines[0].businessDate,createHash("sha256").update(expiryReviewKey(lines,now)).digest("hex"),JSON.stringify(lines)]);
+            VALUES ('receiving',$1,$2,$3,$4,$5,$6::text::jsonb)`, [wrrItemId,session.userId,input.expiryAcknowledgement.reason.trim(),lines[0].businessDate,createHash("sha256").update(expiryReviewKey(lines,now)).digest("hex"),JSON.stringify(lines)]);
         }
       }
       await runRows(tx, "UPDATE public.receiving_pallet_drafts SET status='committed',committed_pallet_uuid=$2,committed_at=now(),updated_at=now() WHERE id=$1", [input.draftId,pallet.id]);
-      await runRows(tx, "INSERT INTO public.receiving_pallet_commits (draft_id,idempotency_key,result,committed_by) VALUES ($1,$2,$3::jsonb,$4)", [input.draftId,input.idempotencyKey,JSON.stringify(response),session.userId]);
+      await runRows(tx, "INSERT INTO public.receiving_pallet_commits (draft_id,idempotency_key,result,committed_by) VALUES ($1,$2,$3::text::jsonb,$4)", [input.draftId,input.idempotencyKey,JSON.stringify(response),session.userId]);
       return { ok:true as const,replayed:false,...response };
     });
     if (result.kind === "unauthenticated") return { ok:false, code:"forbidden" };
