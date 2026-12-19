@@ -55,11 +55,11 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id,draftId),eq(receivingPalletDrafts.wrrId,wrrId))).limit(1))[0];
   if (!draft || draft.status !== "staged") notFound();
-  const stagedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
+  const stagedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, createdAt: receivingPalletDrafts.createdAt })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
     .orderBy(receivingPalletDrafts.createdAt);
-  const committedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
+  const committedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, createdAt: receivingPalletDrafts.createdAt })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed")))
     .orderBy(receivingPalletDrafts.createdAt);
@@ -180,8 +180,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   }
   const requestId = query.requestId && /^[0-9a-f-]{36}$/i.test(query.requestId) ? query.requestId : randomUUID();
   const requestedBatchTotal = Number(query.batchTotal);
-  const batchTotal = Math.max(stagedDrafts.length, Number.isInteger(requestedBatchTotal) && requestedBatchTotal > 0 ? requestedBatchTotal : 0, 1);
-  const batchOrdinal = Math.min(batchTotal, Math.max(1, batchTotal - stagedDrafts.length + 1));
+  const allBatchDrafts = [...committedDrafts, ...stagedDrafts]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const batchTotal = Math.max(allBatchDrafts.length, Number.isInteger(requestedBatchTotal) && requestedBatchTotal > 0 ? requestedBatchTotal : 0, 1);
+  const batchOrdinal = Math.max(1, allBatchDrafts.findIndex((pallet) => pallet.id === draftId) + 1);
   async function place(formData: FormData) {
     "use server";
     const actionResolver = await createPageResolver();
@@ -260,14 +262,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}&edit=1${palletVerified ? `&scannedPalletId=${encodeURIComponent(draft.palletId)}` : ""}`;
   const labelHref = `/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}`;
   const previousStepHref = currentStep === "confirmation" ? labelHref : groupingHref;
-  const completedInThisBatch = Math.min(committedDrafts.length, Math.max(0, batchTotal - stagedDrafts.length));
-  const batchPalletStatuses = [
-    ...(completedInThisBatch > 0 ? committedDrafts.slice(-completedInThisBatch) : []).map((pallet) => ({ ...pallet, status: "Completed" as const })),
-    ...stagedDrafts.map((pallet) => ({
-      ...pallet,
-      status: pallet.id === draftId && palletVerified ? "Verified" as const : "Pending" as const,
-    })),
-  ];
+  const committedIds = new Set(committedDrafts.map((pallet) => pallet.id));
+  const batchPalletStatuses = allBatchDrafts.map((pallet) => ({
+    ...pallet,
+    status: committedIds.has(pallet.id) ? "Completed" as const
+      : pallet.id === draftId && palletVerified ? "Verified" as const : "Pending" as const,
+  }));
   const stepLinks = {
     grouping: groupingHref,
     ...(destinationSelected ? { location: locationHref } : {}),
