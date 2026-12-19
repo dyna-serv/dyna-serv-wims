@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -20,6 +19,7 @@ import { PalletQrScanInput } from "./PalletQrScanInput";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper, type ReceivingStepId } from "@/components/receiving/ReceivingStepper";
+import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import { StorageAllocationEditor } from "./StorageAllocationEditor";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 import { assessReceivingLocation } from "@/lib/receiving/location-recommendations";
@@ -254,11 +254,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
 
   const batchSuffix = batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
   const stepLabel = currentStep === "location" ? `Location assignment · Step 2 of 4${batchSuffix}` : `Confirmation · Step 4 of 4${batchSuffix}`;
-  const groupingHref = `/receiving/${wrrId}/receive/pallet/new`;
+  const groupingHref = `/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`;
   const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}&edit=1`;
   const labelHref = `/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}`;
-  const previousStepHref = currentStep === "confirmation" ? locationHref : groupingHref;
-  const previousStepLabel = currentStep === "confirmation" ? "Edit storage locations" : "Back to pallet grouping";
+  const previousStepHref = currentStep === "confirmation" ? labelHref : groupingHref;
   const completedInThisBatch = Math.min(committedDrafts.length, Math.max(0, batchTotal - stagedDrafts.length));
   const batchPalletStatuses = [
     ...(completedInThisBatch > 0 ? committedDrafts.slice(-completedInThisBatch) : []).map((pallet) => ({ ...pallet, status: "Completed" as const })),
@@ -275,8 +274,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
 
   return <ReceivingPageLayout wrrNumber={wrr.wrrNumber}>
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
-    <Link href={`/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-brand-navy bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">Back to Pallet Contents</Link>
-    <Link href={previousStepHref} className="mt-3 inline-flex min-h-12 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">{previousStepLabel}</Link>
+    <ReceivingStepBackLink href={previousStepHref} />
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
@@ -289,7 +287,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <span className={`shrink-0 text-sm font-semibold ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
       </li>)}</ul>
     </section>}
-    {query.error && <div className="mt-4 space-y-2"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{["location_occupied", "capacity_exceeded"].includes(query.error) && !editingAllocations && <Link href={locationHref} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">Change storage location</Link>}</div>}
+    {query.error && <div className="mt-4"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p></div>}
     <form id="location-allocation-form" action={place} className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />

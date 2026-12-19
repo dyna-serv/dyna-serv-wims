@@ -117,7 +117,7 @@ function toPalletRow(row: RawRow): PalletMonitorRow {
 
 export async function listPalletMonitoring(
   db: DbLike,
-  opts: { search?: string | null; limit?: number; offset?: number; filter?: PalletMonitorFilter; sort?: PalletMonitorSort } = {},
+  opts: { search?: string | null; limit?: number; offset?: number; filter?: PalletMonitorFilter; sort?: PalletMonitorSort; originalPalletsOnly?: boolean } = {},
 ): Promise<PalletMonitorResult> {
   const search = opts.search?.trim() || null;
   const limit = Math.min(100, Math.max(1, opts.limit ?? 25));
@@ -367,7 +367,8 @@ export async function listPalletMonitoring(
     )
     ), filtered AS (
       SELECT matched.* FROM matched
-      WHERE ${filter} = 'all'
+      WHERE (NOT ${opts.originalPalletsOnly === true} OR matched.handling_unit_type = 'pallet')
+        AND (${filter} = 'all'
         OR (${filter} = 'with-stock' AND matched.on_hand > 0)
         OR (${filter} = 'split' AND jsonb_array_length(matched.current_locations) > 1)
         OR (${filter} = 'reserved' AND matched.reserved > 0)
@@ -375,7 +376,7 @@ export async function listPalletMonitoring(
           SELECT 1 FROM public.inventory_units held
           WHERE (held.pallet_ref = matched.id OR held.current_handling_unit_ref = matched.id)
             AND held.status = 'quarantined'
-        ))
+        )))
     )
     SELECT filtered.*, org.name AS organization_name,
       count(*) OVER () AS total_count,

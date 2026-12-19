@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { listStockPalletTraceability } from "../pallet-monitoring";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { listPalletMonitoring, listStockPalletTraceability } from "../pallet-monitoring";
 
 describe("listStockPalletTraceability", () => {
   it("groups digital cartons under their original pallet, lot, and storage locations", async () => {
@@ -33,5 +34,24 @@ describe("listStockPalletTraceability", () => {
       expect.objectContaining({ palletId: "DSGC-PLT-000002", cartonCount: 2, locations: [expect.objectContaining({ label: "A1-02", cartons: 2 })] }),
     ]);
     expect(execute).toHaveBeenCalledOnce();
+  });
+});
+
+describe("listPalletMonitoring original pallet view", () => {
+  it("filters monitoring pagination to original pallets so physical-unit totals cannot count outbound totes too", async () => {
+    const execute = vi.fn().mockResolvedValue([{
+      id: "pallet-1", pallet_id: "DSGC-PLT-000001", handling_unit_type: "pallet", status: "active",
+      created_at: new Date("2026-01-01"), original_cartons: 4, on_hand: 3, available: 2, reserved: 1,
+      current_locations: [{ id: "loc-1", label: "A1-01", cartons: 3 }], contents: [], total_count: 1,
+      summary_original_pallets: 1, summary_cartons_on_hand: 3, summary_split_pallets: 0, summary_reserved_pallets: 1,
+    }]);
+
+    const result = await listPalletMonitoring({ execute }, { limit: 50, originalPalletsOnly: true });
+    const statement = execute.mock.calls[0]?.[0];
+    const query = new PgDialect().sqlToQuery(statement as Parameters<PgDialect["sqlToQuery"]>[0]);
+
+    expect(query.sql).toContain("matched.handling_unit_type = 'pallet'");
+    expect(query.params).toContain(true);
+    expect(result).toMatchObject({ total: 1, summary: { originalPallets: 1, cartonsOnHand: 3, reservedPallets: 1 } });
   });
 });

@@ -9,6 +9,7 @@ import { saveReceivingPalletDraft, updateReceivingPalletDraft } from "@/lib/acti
 import { PalletContentsForm } from "./PalletContentsForm";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
+import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import { summarizeReceivingCartons, type ReceivingCartonLineProgress } from "@/lib/receiving/pallet-progress";
@@ -118,6 +119,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   return (
     <ReceivingPageLayout wrrNumber={wrr.wrrNumber}>
       <ReceivingStepper current={canResumeNextStep ? "location" : "grouping"} completed={canResumeNextStep ? ["grouping"] : []} />
+      <ReceivingStepBackLink href={`/receiving/${wrrId}/receive`} />
       <section className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="receiving-step-heading">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{canResumeNextStep ? `${nextStagedNeedsLocation ? "Location assignment" : "Pallet QR"} · Step ${nextStagedNeedsLocation ? "2" : "3"} of 4` : "Pallet grouping · Step 1 of 4"}</p>
         <h1 id="receiving-step-heading" className="mt-1 text-2xl font-bold sm:text-3xl">{canResumeNextStep ? "Continue receiving" : "Build one pallet"}</h1>

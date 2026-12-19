@@ -3877,3 +3877,9 @@ their existing 15mm QR size remain unchanged. Apple HIG Layout and Accessibility
 guidance was reviewed for responsive grouping and scan readability.
 TypeScript and targeted ESLint pass; responsive breakpoints were checked in the
 layout rules, and print CSS retains its original physical label dimensions.
+
+## 2026-12-19 — Master Inventory Pallet Monitoring consolidation
+
+The Product Owner directed removal of the separate Pallet Monitoring Inventory tab and consolidation of its search, filters, sorting, pagination, metrics, and pallet trace into Stock View. The item → lot grouping remains; original pallets and their split locations are disclosed beneath the relevant lot, with digital carton rows optional. Mixed-item or mixed-lot pallets can appear under each applicable stock grouping, while original-pallet totals count each original Pallet ID once. This supersedes only the separate-tab/standalone presentation language in `01-core-data-model/amendment-master-inventory-pallet-monitoring-2026-12-18.md`; tables, inventory authority, and workflows remain unchanged.
+
+Apple HIG Lists and Tables, Disclosure Controls, and Accessibility were reviewed for semantic grouping, progressive disclosure, and keyboard/focus behavior. Applied as responsive web patterns; no Apple-platform conformance is claimed. Verification coverage includes grouping/reconciliation, legacy tab bookmarks, embedded pallet controls, and original-pallet query filtering. Live cross-module database reconciliation remains subject to the configured database being reachable.

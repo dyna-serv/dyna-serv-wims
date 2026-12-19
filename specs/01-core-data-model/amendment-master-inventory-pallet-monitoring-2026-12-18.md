@@ -29,6 +29,12 @@ The implementation must preserve existing RLS/RBAC, mixed-item pallets, correct 
 - Apple Human Interface Guidelines reviewed: Layout, Accessibility, Inputs, and Buttons. Applied as accessible responsive web patterns; no Apple-platform conformance is claimed.
 - Repository UI guidance reviewed: `specs/00-steering/ui-ux-design-plan.md` and `.claude/skills/ui-ux-pro-max/SKILL.md`. Use progressive disclosure, keyboard-operable filters and disclosures, readable status cues, consistent Dyna-Serv tokens, and 44px touch targets.
 
+## Product Owner clarification — consolidated Stock View (2026-12-19)
+
+The Product Owner directed that Pallet Monitoring be consolidated into Stock View rather than remain a separate Inventory tab. This supersedes only the separate-tab and standalone-gallery/table presentation in the deliverables above. Stock View retains its item and lot grouping and presents original pallets, their locations, and optional digital-carton details beneath each lot. A mixed-item/mixed-lot pallet may appear beneath each relevant item/lot, while unique original-pallet metrics count its physical identity once. Split-location allocations remain grouped under that same original Pallet ID. Existing tables, balance authority, permissions, queries, and pallet detail/activity behavior remain intact; this is a UI consolidation and query presentation filter, not a data-model change.
+
+Apple Human Interface Guidelines topics reviewed for this clarification: Lists and Tables, Disclosure Controls, and Accessibility. Their relevant guidance is applied as responsive, semantic web lists and progressive disclosure with keyboard-operable controls and visible focus; no Apple-platform conformance is claimed.
+
 ## Implementation checklist
 
 - [x] Remove the migration/runtime conflict that blocks Receiving from writing approved internal carton traceability rows; preserve pallet-only physical scans in migrations `0138` and `0139`.

@@ -27,7 +27,7 @@ export default async function PalletDetailPage({ params }: PageProps) {
 
   return (
     <PageContainer>
-      <PageBreadcrumb backHref="/inventory?tab=pallet-monitoring" backLabel="Pallet Monitoring" currentLabel={pallet.palletId} />
+      <PageBreadcrumb backHref="/inventory" backLabel="Stock View" currentLabel={pallet.palletId} />
       <PageHeader title={pallet.palletId} description={`${pallet.handlingUnitType === "pallet" ? "Receiving pallet" : "Outbound tote"} · ${pallet.status}`} />
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">

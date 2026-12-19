@@ -447,6 +447,9 @@ export async function commitReceivingPalletDraft(
       // the database transition guard validates conservation at commit time.
       const primaryLocationId = allocationLocations.length === 1 ? String(allocationLocations[0].location_id) : null;
       await runRows(tx, "UPDATE public.pallets SET location_id=$2,updated_at=now() WHERE id=$1", [pallet.id,primaryLocationId]);
+      if (primaryLocationId) {
+        await runRows(tx, "UPDATE public.inventory_units SET current_handling_unit_ref=$1 WHERE pallet_ref=$1 AND location_id=$2", [pallet.id,primaryLocationId]);
+      }
       await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::jsonb,$3)", [pallet.id,{ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons },session.userId]);
       const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? String(allocationLocations[0].label) : "Multiple storage locations", cartons:totalCartons, units, inspection };
       if (expiryLines.length && input.expiryAcknowledgement) {
@@ -472,7 +475,18 @@ export async function commitReceivingPalletDraft(
     if (message.startsWith("receiving_expiry_acknowledgement_required:")) return { ok:false, code:"expiry_acknowledgement_required",reviewKey:message.slice("receiving_expiry_acknowledgement_required:".length) };
     const databaseError = postgresErrorDetails(error);
     const knownFailure = classifyReceivingPlacementDatabaseError(error);
-    if (knownFailure) return { ok: false, code: knownFailure };
+    if (knownFailure) {
+      console.error("Receiving pallet placement rejected", {
+        draftId: input.draftId,
+        classification: knownFailure,
+        code: databaseError.code,
+        constraint: databaseError.constraint,
+        detail: databaseError.detail,
+        message: databaseError.message ?? message,
+        where: (error as { where?: string } | null)?.where,
+      });
+      return { ok: false, code: knownFailure };
+    }
     console.error("Receiving pallet placement failed", {
       draftId: input.draftId,
       requestId: input.idempotencyKey,

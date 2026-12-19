@@ -18,6 +18,7 @@ export type AggregatedLot = {
   lotStatus: string;
   manufactureDate: string | null;
   expiryDate: string | null;
+  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
   receivedAt: Date | string;
   locationLabels: string[];
   availableQty: number;
@@ -72,7 +73,7 @@ function getOldestReceivedAt(item: GroupedItem): Date | null {
     }, null);
 }
 
-export function StockViewFilterableRegister({ items }: { items: GroupedItem[] }) {
+export function StockViewFilterableRegister({ items, canOpenPalletDetails = false }: { items: GroupedItem[]; canOpenPalletDetails?: boolean }) {
   const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [selectedItemForView, setSelectedItemForView] = useState<GroupedItem | null>(null);
@@ -458,7 +459,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                       <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</span>
                     </summary>
                     <div className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs">
-                      <div className="flex justify-between gap-2 text-text-grey"><span>Location:</span><span className="font-mono font-semibold text-slate-800">{lot.locationLabels.join(", ") || "—"}</span></div>
+                      {(lot.pallets?.length ?? 0) === 0 && <div className="flex justify-between gap-2 text-text-grey"><span>Lot locations:</span><span className="font-mono font-semibold text-slate-800">{lot.locationLabels.join(", ") || "—"}</span></div>}
                       <div className="flex justify-between gap-2 text-text-grey"><span>Manufactured:</span><span className="font-mono text-slate-800">{lot.manufactureDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Expiry:</span><span className="font-mono text-slate-800">{lot.expiryDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>On hand:</span><span className="font-mono text-slate-800">{lot.onHandQty.toLocaleString()} {item.uom}</span></div>
@@ -467,21 +468,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                       {lot.expiryAcknowledgementRequiredQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-amber-900"><span>Past expiry — acknowledgement required:</span><span className="font-mono">{lot.expiryAcknowledgementRequiredQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.qualityUnavailableQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-slate-700"><span>Quality unavailable:</span><span className="font-mono">{lot.qualityUnavailableQty.toLocaleString()} {item.uom}</span></div>}
                       <div className="flex justify-between gap-2 text-text-grey"><span>Stock state:</span><span className="font-semibold text-slate-800 lowercase">{lot.lotStatus}</span></div>
-                      {(lot.pallets?.length ?? 0) > 0 && <details className="border-t border-slate-100 pt-2">
-                        <summary className="min-h-11 cursor-pointer content-center font-semibold text-brand-navy">Original pallets · {lot.pallets?.length}</summary>
-                        <div className="mt-1 space-y-2">
-                          {(lot.pallets ?? []).map((pallet) => <article key={pallet.palletId} className="rounded-md border border-slate-200 p-2">
-                            <div className="flex flex-wrap items-center justify-between gap-1">
-                              <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="break-all font-mono font-semibold text-brand-navy underline">{pallet.palletId}</Link>
-                              <span className="text-xs text-slate-600">{pallet.cartonCount} cartons · {pallet.available} available · {pallet.reserved} reserved</span>
-                            </div>
-                            {pallet.locations.map((location) => <details key={location.id} className="mt-1 border-t border-slate-100 pt-1">
-                              <summary className="min-h-10 cursor-pointer content-center text-slate-700">{location.label ?? "Unlabeled location"} · {location.cartons} cartons</summary>
-                              <PalletDigitalCartons palletId={pallet.palletId} locationId={location.id} />
-                            </details>)}
-                          </article>)}
-                        </div>
-                      </details>}
+                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} />
                       <LotQrViewer lotId={lot.lotId} lotNumber={lot.lotNumber} itemCode={item.itemCode} compact />
                     </div>
                   </details>
@@ -628,11 +615,11 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                           {lot.lotStatus}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 font-mono">
-                        <div>
-                          <span className="text-[10px] uppercase text-text-grey block">Location</span>
+                      <div className={`grid gap-2 text-xs text-slate-600 font-mono ${(lot.pallets?.length ?? 0) === 0 ? "grid-cols-2" : "grid-cols-1"}`}>
+                        {(lot.pallets?.length ?? 0) === 0 && <div>
+                          <span className="text-[10px] uppercase text-text-grey block">Lot locations</span>
                           <strong className="text-slate-800">{lot.locationLabels.join(", ") || "—"}</strong>
-                        </div>
+                        </div>}
                         <div>
                           <span className="text-[10px] uppercase text-text-grey block">Available Qty</span>
                           <strong className="text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</strong>
@@ -642,6 +629,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                         <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
                         <span>Expires: {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "Not dated"}</span>
                       </div>
+                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} />
                       <div className="pt-2 border-t border-slate-200/60 flex justify-end">
                         <LotQrViewer
                           lotId={lot.lotId}
@@ -668,4 +656,35 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
 
     </div>
   );
+}
+
+function PalletTraceDetails({ pallets, canOpenPalletDetails }: { pallets: StockPalletTrace[]; canOpenPalletDetails: boolean }) {
+  if (!pallets.length) return <p className="border-t border-slate-200/60 pt-2 text-xs text-text-grey">No current pallet trace for this lot.</p>;
+  return <details className="border-t border-slate-200/60 pt-2">
+    <summary className="min-h-11 cursor-pointer content-center font-semibold text-brand-navy">Pallets · {pallets.length}</summary>
+    <div className="mt-1 space-y-2">
+      {pallets.map((pallet) => <article key={pallet.palletId} className="rounded-lg border border-slate-200 bg-white p-2.5">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="mr-1 text-xs font-semibold text-text-grey">Original pallet</span>
+            {canOpenPalletDetails
+              ? <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="break-all font-mono text-sm font-bold text-brand-navy underline focus-visible:outline-2 focus-visible:outline-brand-navy">{pallet.palletId}</Link>
+              : <span className="break-all font-mono text-sm font-bold text-on-surface">{pallet.palletId}</span>}
+          </div>
+          <span className="shrink-0 rounded-full bg-surface-light-grey px-2 py-1 text-xs font-semibold text-on-surface">{pallet.cartonCount} cartons on hand</span>
+        </div>
+        <p className="mt-1 text-xs text-slate-700">{pallet.available} available · {pallet.reserved} reserved</p>
+        {canOpenPalletDetails && <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="mt-1 inline-flex min-h-11 items-center font-label text-label-sm font-semibold text-brand-navy underline">Activity &amp; pallet details</Link>}
+        <div className="mt-1 space-y-1 border-t border-slate-100 pt-1">
+          {pallet.locations.map((location) => <details key={location.id} className="rounded-md px-1">
+            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-slate-700">{location.label ?? "Unlabeled location"} · {location.cartons} cartons</summary>
+            <div className="pl-2">
+              <Link href={`/master-data/locations/${encodeURIComponent(location.id)}`} className="inline-flex min-h-11 items-center font-label text-label-sm text-brand-navy underline">Open location</Link>
+              <PalletDigitalCartons palletId={pallet.palletId} locationId={location.id} />
+            </div>
+          </details>)}
+        </div>
+      </article>)}
+    </div>
+  </details>;
 }

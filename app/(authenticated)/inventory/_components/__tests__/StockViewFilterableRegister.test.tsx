@@ -7,16 +7,20 @@ vi.mock("@/components/global/FormatSettingsProvider", () => ({
   useFormatSettings: () => ({ formatCalendarDate: (value: Date) => String(value) }),
 }));
 vi.mock("../LotQrViewer", () => ({ LotQrViewer: () => null }));
+vi.mock("../PalletDigitalCartons", () => ({ PalletDigitalCartons: () => null }));
 vi.mock("../ItemDetailModal", () => ({ ItemDetailModal: () => null }));
 vi.mock("@/components/tables/DataTable", () => ({
-  DataTable: ({ columns, data }: {
+  DataTable: ({ columns, data, isRowExpanded, renderRowSubComponent }: {
     columns: { id?: string; cell: (info: { row: { original: GroupedItem } }) => React.ReactNode }[];
     data: GroupedItem[];
+    isRowExpanded?: (row: { original: GroupedItem }) => boolean;
+    renderRowSubComponent?: (args: { row: { original: GroupedItem } }) => React.ReactNode;
   }) => (
     <div>
       {data.map((item) => (
         <div key={item.itemId}>
           {columns.find((column) => column.id === "lotsAndLocations")?.cell({ row: { original: item } })}
+          {isRowExpanded?.({ original: item }) && renderRowSubComponent?.({ row: { original: item } })}
         </div>
       ))}
     </div>
@@ -56,5 +60,27 @@ describe("stock register lot and location pills", () => {
     const pill = screen.getByRole("button", { name: "Show lots and locations for A, 1200 lots across 1 location" });
     expect(pill.textContent).toContain("1.2K Lots");
     expect(pill.getAttribute("title")).toBe("View 1200 lot(s) across 1 location(s)");
+  });
+
+  it("discloses pallet identity and split locations before optional carton details", () => {
+    const stock = item("A", 1);
+    stock.lots[0].pallets = [{
+      palletId: "DSGC-PLT-000123", cartonCount: 3, available: 2, reserved: 1,
+      locations: [
+        { id: "loc-a", label: "A1-01", cartons: 2 },
+        { id: "loc-b", label: "A1-02", cartons: 1 },
+      ],
+    }];
+    render(<StockViewFilterableRegister items={[stock]} canOpenPalletDetails />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show lots and locations for A, 1 lot across 1 location" }));
+    fireEvent.click(screen.getByText("0").closest("summary")!);
+    screen.getAllByText("Pallets · 1").forEach((summary) => fireEvent.click(summary));
+    expect(screen.getAllByText("DSGC-PLT-000123").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("3 cartons on hand").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 available · 1 reserved").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("A1-01 · 2 cartons").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("A1-02 · 1 cartons").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Activity & pallet details" })[0]).toHaveAttribute("href", "/inventory/pallets/DSGC-PLT-000123");
   });
 });
