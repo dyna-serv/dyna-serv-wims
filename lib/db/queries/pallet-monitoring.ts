@@ -58,17 +58,68 @@ export type StockPalletTrace = {
 /** Original receiving pallet identity nested under the item's lot in Stock View. */
 export async function listStockPalletTraceability(db: DbLike): Promise<Record<string, StockPalletTrace[]>> {
   const result = rowsOf(await db.execute(sql`
-    WITH location_units AS (
+    WITH movement_totals AS (
+      SELECT pallet_content_id, location_id,
+        sum(cartons_removed)::int AS cartons_removed,
+        sum(quantity_removed)::int AS quantity_removed
+      FROM public.pallet_allocation_movements
+      GROUP BY pallet_content_id, location_id
+    ), reservation_totals AS (
+      SELECT pallet_content_id, source_location_id AS location_id,
+        sum(cartons_reserved)::int AS cartons_reserved
+      FROM public.pallet_pick_allocations
+      WHERE status IN ('reserved','picked','short')
+      GROUP BY pallet_content_id, source_location_id
+    ), allocation_rows AS (
+      SELECT pla.pallet_uuid, pla.pallet_content_id, pla.lot_id, pla.location_id,
+        GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0), 0)::int AS cartons,
+        LEAST(
+          GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0), 0),
+          COALESCE(rt.cartons_reserved, 0)
+        )::int AS reserved
+      FROM public.pallet_location_allocations pla
+      JOIN public.pallets p ON p.id = pla.pallet_uuid
+        AND p.status = 'active' AND p.handling_unit_type = 'pallet'
+      LEFT JOIN movement_totals mt
+        ON mt.pallet_content_id = pla.pallet_content_id AND mt.location_id = pla.location_id
+      LEFT JOIN reservation_totals rt
+        ON rt.pallet_content_id = pla.pallet_content_id AND rt.location_id = pla.location_id
+    ), allocation_locations AS (
+      SELECT ar.pallet_uuid, ar.lot_id, l.id AS location_id, l.label,
+        sum(ar.cartons)::int AS cartons,
+        sum(ar.cartons - ar.reserved)::int AS available,
+        sum(ar.reserved)::int AS reserved
+      FROM allocation_rows ar
+      JOIN public.locations l ON l.id = ar.location_id
+      WHERE ar.cartons > 0
+      GROUP BY ar.pallet_uuid, ar.lot_id, l.id, l.label
+    ), allocation_trace AS (
+      SELECT p.id AS pallet_uuid, p.pallet_id, al.lot_id,
+        sum(al.cartons)::int AS cartons,
+        sum(al.available)::int AS available,
+        sum(al.reserved)::int AS reserved,
+        jsonb_agg(jsonb_build_object('id', al.location_id, 'label', al.label,
+          'cartons', al.cartons) ORDER BY al.label) AS locations
+      FROM allocation_locations al
+      JOIN public.pallets p ON p.id = al.pallet_uuid
+      GROUP BY p.id, p.pallet_id, al.lot_id
+    ), location_units AS (
       SELECT iu.pallet_ref, iu.lot_id, l.id AS location_id, l.label,
         count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined'))::int AS cartons,
         count(*) FILTER (WHERE iu.status='available')::int AS available,
         count(*) FILTER (WHERE iu.status IN ('reserved','selected'))::int AS reserved
       FROM public.inventory_units iu
+      JOIN public.pallets p ON p.id = iu.pallet_ref
+        AND p.handling_unit_type = 'pallet' AND p.status = 'active'
       JOIN public.locations l ON l.id=iu.location_id
       WHERE iu.pallet_ref IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM public.pallet_location_allocations pla
+          WHERE pla.pallet_uuid = iu.pallet_ref AND pla.lot_id = iu.lot_id
+        )
       GROUP BY iu.pallet_ref, iu.lot_id, l.id, l.label
       HAVING count(*) FILTER (WHERE iu.status IN ('available','reserved','selected','quarantined')) > 0
-    ), pallet_lots AS (
+    ), unit_trace AS (
       SELECT p.id AS pallet_uuid, p.pallet_id, lu.lot_id,
         sum(lu.cartons)::int AS cartons,
         sum(lu.available)::int AS available,
@@ -77,11 +128,15 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
           'cartons',lu.cartons) ORDER BY lu.label) AS locations
       FROM public.pallets p
       JOIN location_units lu ON lu.pallet_ref=p.id
-      WHERE p.handling_unit_type='pallet'
+      WHERE p.handling_unit_type='pallet' AND p.status='active'
       GROUP BY p.id,p.pallet_id,lu.lot_id
     )
     SELECT lot_id,pallet_id,cartons,available,reserved,locations
-    FROM pallet_lots ORDER BY pallet_id
+    FROM allocation_trace
+    UNION ALL
+    SELECT lot_id,pallet_id,cartons,available,reserved,locations
+    FROM unit_trace
+    ORDER BY pallet_id
   `));
   const output: Record<string, StockPalletTrace[]> = {};
   for (const row of result) {

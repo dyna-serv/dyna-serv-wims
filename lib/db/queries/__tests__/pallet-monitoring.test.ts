@@ -28,7 +28,11 @@ describe("listStockPalletTraceability", () => {
     ]);
 
     const result = await listStockPalletTraceability({ execute });
+    const query = new PgDialect().sqlToQuery(execute.mock.calls[0]?.[0] as Parameters<PgDialect["sqlToQuery"]>[0]);
 
+    expect(query.sql).toContain("public.pallet_location_allocations");
+    expect(query.sql).toContain("public.pallet_allocation_movements");
+    expect(query.sql).toContain("NOT EXISTS");
     expect(result["lot-1"]).toEqual([
       expect.objectContaining({ palletId: "DSGC-PLT-000001", cartonCount: 3, available: 2, reserved: 1 }),
       expect.objectContaining({ palletId: "DSGC-PLT-000002", cartonCount: 2, locations: [expect.objectContaining({ label: "A1-02", cartons: 2 })] }),

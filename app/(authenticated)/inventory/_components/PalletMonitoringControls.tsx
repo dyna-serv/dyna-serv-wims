@@ -23,7 +23,7 @@ export function PalletMonitoringControls({ data, search = "", page = 1, filter =
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-end">
         <div className="min-w-0">
           <h2 id="stock-pallet-overview-title" className="font-heading text-headline-sm font-bold text-on-surface">Pallet overview</h2>
-          <p className="mt-1 font-body text-body-sm text-text-grey">Original Pallet IDs are counted once. Mixed pallets can appear under each item/lot they contain. Expand a pallet below to review locations, availability, and activity.</p>
+          <p className="mt-1 font-body text-body-sm text-text-grey">Original Pallet IDs are counted once. Mixed pallets can appear under each item/lot they contain. Expand a lot below to review its pallets, locations, availability, and activity.</p>
         </div>
         <form action="/inventory" method="get" role="search" className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
           <input type="hidden" name="tab" value="stock-view" />
@@ -63,7 +63,7 @@ export function PalletMonitoringControls({ data, search = "", page = 1, filter =
           {page < pageCount && <Link scroll={false} href={pageHref(page + 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-3 font-label text-label font-semibold text-brand-navy">Next</Link>}
         </nav>}
       </div>
-      <p className="mt-1 font-body text-body-xs text-text-grey">Pallet filters change the traceability rows shown below; item, lot, and location balances remain unchanged.</p>
+      <p className="mt-1 font-body text-body-xs text-text-grey">These filters and pages change the pallet overview metrics. Stock balances and the pallet details nested under each lot remain unchanged.</p>
     </section>
   );
 }

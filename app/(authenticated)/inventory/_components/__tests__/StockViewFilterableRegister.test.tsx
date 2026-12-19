@@ -75,12 +75,26 @@ describe("stock register lot and location pills", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Show lots and locations for A, 1 lot across 1 location" }));
     fireEvent.click(screen.getByText("0").closest("summary")!);
-    screen.getAllByText("Pallets · 1").forEach((summary) => fireEvent.click(summary));
+    expect(screen.getAllByText("Pallets · 1").length).toBeGreaterThan(0);
     expect(screen.getAllByText("DSGC-PLT-000123").length).toBeGreaterThan(0);
     expect(screen.getAllByText("3 cartons on hand").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2 available · 1 reserved").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("A1-01 · 2 cartons").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("A1-02 · 1 cartons").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Location · A1-01").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Location · A1-02").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 cartons").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1 cartons").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Activity & pallet details" })[0]).toHaveAttribute("href", "/inventory/pallets/DSGC-PLT-000123");
+  });
+
+  it("keeps balance and location visible without inventing a pallet identity", () => {
+    const stock = item("A", 1);
+    stock.lots[0].onHandQty = 7500;
+    stock.lots[0].locationLabels = ["C3-03"];
+    render(<StockViewFilterableRegister items={[stock]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show lots and locations for A, 1 lot across 1 location" }));
+    fireEvent.click(screen.getByText("0").closest("summary")!);
+    expect(screen.getByText(/No original Pallet ID is recorded for this stock/)).toBeInTheDocument();
+    expect(screen.getByText(/7,500 PCS on hand · locations: C3-03/)).toBeInTheDocument();
   });
 });

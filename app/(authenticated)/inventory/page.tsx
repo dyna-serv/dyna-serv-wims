@@ -254,16 +254,10 @@ async function StockViewTab({ query, palletFilter, palletSort, palletPage, canOp
   const monitoring = !canOpenPalletDetails || page === requestedPage ? initialMonitoring : await listPalletMonitoring(db, {
     search: query, limit: 50, offset: (page - 1) * 50, filter: activeFilter, sort: activeSort, originalPalletsOnly: true,
   });
-  const pagePalletIds = new Set(monitoring.rows.map((pallet) => pallet.palletId));
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
-  const items = groupStockByItem(rows, palletTrace).map((item) => ({
-    ...item,
-    lots: canOpenPalletDetails
-      ? item.lots.map((lot) => ({ ...lot, pallets: (lot.pallets ?? []).filter((pallet) => pagePalletIds.has(pallet.palletId)) }))
-      : item.lots,
-  })).filter((item) => !normalizedQuery
+  const items = groupStockByItem(rows, palletTrace).filter((item) => !normalizedQuery
     || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => `${lot.lotNumber} ${lot.pallets?.map((pallet) => `${pallet.palletId} ${pallet.locations.map((location) => location.label ?? "").join(" ")}`).join(" ") ?? ""}`).join(" ")}`.toLowerCase().includes(normalizedQuery)
-    || (canOpenPalletDetails && item.lots.some((lot) => lot.pallets?.some((pallet) => pagePalletIds.has(pallet.palletId)))));
+  );
 
   return (
     <div className="mt-5 space-y-4">

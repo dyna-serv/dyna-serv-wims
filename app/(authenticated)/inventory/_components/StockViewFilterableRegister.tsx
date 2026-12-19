@@ -456,10 +456,10 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
                         <ChevronDown size={14} className="shrink-0 text-text-grey transition-transform group-open:rotate-180" />
                         <span className="truncate" title={lot.lotNumber}>{lot.lotNumber}</span>
                       </span>
-                      <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</span>
+                      <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-brand-navy">{lot.pallets?.length ? `${lot.pallets.length} ${lot.pallets.length === 1 ? "pallet" : "pallets"}` : "No pallet ID"}</span>
                     </summary>
                     <div className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs">
-                      {(lot.pallets?.length ?? 0) === 0 && <div className="flex justify-between gap-2 text-text-grey"><span>Lot locations:</span><span className="font-mono font-semibold text-slate-800">{lot.locationLabels.join(", ") || "—"}</span></div>}
+                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} unassigned={{ quantity: lot.onHandQty, uom: item.uom, locations: lot.locationLabels }} />
                       <div className="flex justify-between gap-2 text-text-grey"><span>Manufactured:</span><span className="font-mono text-slate-800">{lot.manufactureDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Expiry:</span><span className="font-mono text-slate-800">{lot.expiryDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>On hand:</span><span className="font-mono text-slate-800">{lot.onHandQty.toLocaleString()} {item.uom}</span></div>
@@ -468,7 +468,6 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
                       {lot.expiryAcknowledgementRequiredQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-amber-900"><span>Past expiry — acknowledgement required:</span><span className="font-mono">{lot.expiryAcknowledgementRequiredQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.qualityUnavailableQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-slate-700"><span>Quality unavailable:</span><span className="font-mono">{lot.qualityUnavailableQty.toLocaleString()} {item.uom}</span></div>}
                       <div className="flex justify-between gap-2 text-text-grey"><span>Stock state:</span><span className="font-semibold text-slate-800 lowercase">{lot.lotStatus}</span></div>
-                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} />
                       <LotQrViewer lotId={lot.lotId} lotNumber={lot.lotNumber} itemCode={item.itemCode} compact />
                     </div>
                   </details>
@@ -615,21 +614,14 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
                           {lot.lotStatus}
                         </span>
                       </div>
-                      <div className={`grid gap-2 text-xs text-slate-600 font-mono ${(lot.pallets?.length ?? 0) === 0 ? "grid-cols-2" : "grid-cols-1"}`}>
-                        {(lot.pallets?.length ?? 0) === 0 && <div>
-                          <span className="text-[10px] uppercase text-text-grey block">Lot locations</span>
-                          <strong className="text-slate-800">{lot.locationLabels.join(", ") || "—"}</strong>
-                        </div>}
-                        <div>
-                          <span className="text-[10px] uppercase text-text-grey block">Available Qty</span>
-                          <strong className="text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</strong>
-                        </div>
+                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} unassigned={{ quantity: lot.onHandQty, uom: item.uom, locations: lot.locationLabels }} />
+                      <div className="grid grid-cols-1 gap-2 text-xs text-slate-600 font-mono">
+                        <div><span className="text-[10px] uppercase text-text-grey block">Available Qty</span><strong className="text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</strong></div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-text-grey font-mono">
                         <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
                         <span>Expires: {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "Not dated"}</span>
                       </div>
-                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} />
                       <div className="pt-2 border-t border-slate-200/60 flex justify-end">
                         <LotQrViewer
                           lotId={lot.lotId}
@@ -658,11 +650,16 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
   );
 }
 
-function PalletTraceDetails({ pallets, canOpenPalletDetails }: { pallets: StockPalletTrace[]; canOpenPalletDetails: boolean }) {
-  if (!pallets.length) return <p className="border-t border-slate-200/60 pt-2 text-xs text-text-grey">No current pallet trace for this lot.</p>;
-  return <details className="border-t border-slate-200/60 pt-2">
-    <summary className="min-h-11 cursor-pointer content-center font-semibold text-brand-navy">Pallets · {pallets.length}</summary>
-    <div className="mt-1 space-y-2">
+function PalletTraceDetails({ pallets, canOpenPalletDetails, unassigned }: {
+  pallets: StockPalletTrace[];
+  canOpenPalletDetails: boolean;
+  unassigned: { quantity: number; uom: string; locations: string[] };
+}) {
+  return <section className="border-t border-slate-200/60 pt-2" aria-label="Pallet contents and locations">
+    <h3 className="font-semibold text-brand-navy">Pallets · {pallets.length}</h3>
+    {!pallets.length ? <p className="mt-1 rounded-md bg-slate-50 p-2 text-xs text-text-grey">
+      No original Pallet ID is recorded for this stock. {unassigned.quantity.toLocaleString()} {unassigned.uom} on hand · locations: {unassigned.locations.join(", ") || "not recorded"}.
+    </p> : <div className="mt-1 space-y-2">
       {pallets.map((pallet) => <article key={pallet.palletId} className="rounded-lg border border-slate-200 bg-white p-2.5">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -675,16 +672,20 @@ function PalletTraceDetails({ pallets, canOpenPalletDetails }: { pallets: StockP
         </div>
         <p className="mt-1 text-xs text-slate-700">{pallet.available} available · {pallet.reserved} reserved</p>
         {canOpenPalletDetails && <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="mt-1 inline-flex min-h-11 items-center font-label text-label-sm font-semibold text-brand-navy underline">Activity &amp; pallet details</Link>}
-        <div className="mt-1 space-y-1 border-t border-slate-100 pt-1">
-          {pallet.locations.map((location) => <details key={location.id} className="rounded-md px-1">
-            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-slate-700">{location.label ?? "Unlabeled location"} · {location.cartons} cartons</summary>
-            <div className="pl-2">
-              <Link href={`/master-data/locations/${encodeURIComponent(location.id)}`} className="inline-flex min-h-11 items-center font-label text-label-sm text-brand-navy underline">Open location</Link>
+        <div className="mt-1 space-y-2 border-t border-slate-100 pt-2">
+          {pallet.locations.map((location) => <div key={location.id} className="rounded-md bg-slate-50/70 px-2 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm font-semibold text-slate-700">
+              <span>Location · {location.label ?? "Unlabeled location"}</span>
+              <span className="font-mono text-xs">{location.cartons} cartons</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <Link href={`/master-data/locations/${encodeURIComponent(location.id)}`} className="inline-flex min-h-11 items-center font-label text-label-sm text-brand-navy underline">Location details</Link>
               <PalletDigitalCartons palletId={pallet.palletId} locationId={location.id} />
             </div>
-          </details>)}
+          </div>)}
         </div>
       </article>)}
     </div>
-  </details>;
+    }
+  </section>;
 }
