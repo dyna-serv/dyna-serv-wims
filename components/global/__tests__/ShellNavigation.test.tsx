@@ -283,7 +283,9 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 
     const sidebar = screen.getByTestId("desktop-sidebar");
     expect(sidebar).toHaveClass("lg:fixed");
-    expect(sidebar.querySelector(".overflow-y-auto")).not.toBeNull();
+    const scrollRegion = within(sidebar).getByRole("region", { name: "Sidebar navigation links" });
+    expect(scrollRegion).toHaveAttribute("tabindex", "0");
+    expect(scrollRegion).toHaveAttribute("data-testid", "desktop-sidebar-scroll");
   });
 
   it("renders the desktop sidebar (office composition) for tier='party', per design.md §3.3", () => {

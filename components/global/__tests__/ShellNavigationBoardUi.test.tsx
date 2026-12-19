@@ -129,12 +129,15 @@ describe("desktop control center sidebar", () => {
     expect(sidebar.className).toContain("panel");
     const sidebarCss = sourceOf("components/global/ControlCenterSidebar.module.css");
     expect(sidebarCss).toContain("linear-gradient");
-    expect(sidebarCss).toContain("border-radius: 0 0 1.5rem 0");
+    expect(sidebarCss).toContain("border-radius: 0 1.5rem 1.5rem 0");
     expect(sidebarCss).toContain("aspect-ratio: 1 / 1");
     expect(sidebarCss).toContain("border-radius: 50%");
     expect(sidebarCss).toContain("background-color: var(--color-surface-white)");
     expect(sidebarCss).toContain("color: white !important");
     expect(sidebarCss.match(/border: 2px solid/g)).toHaveLength(2);
+    expect(sidebarCss).toContain("overflow-y: auto");
+    expect(sidebarCss).toContain("overscroll-behavior-y: contain");
+    expect(sidebarCss).toContain(".navScroll:focus-visible");
   });
 
   it("keeps the same entries per role after the restyle (registry filtering is untouched)", () => {

@@ -25,6 +25,17 @@ stores carton quantity and the unit-CBM snapshot. Its rows are persisted in
 Step 2 and are the only planned-location source; the existing location/capacity
 query remains the canonical candidate provider.
 
+## Approved pallet label gallery layout amendment — 2026-12-19
+
+Step 3 uses a responsive label gallery capped at three columns on wide screens.
+Single-label and two-label groups are centered in the available page width;
+each card has a constrained width so QR labels do not expand with the viewport.
+The QR preview is 112px on screen. The print stylesheet continues to produce
+one 50mm label per page with its existing 15mm printed QR; screen layout changes
+do not alter physical label output. Apple HIG Layout and Accessibility guidance
+was reviewed for responsive grouping, centered single-item layout, and
+readability; this is web guidance, not a claim of Apple-platform conformance.
+
 At commit, allocation rows are validated under lock, conserved against the
 draft contents, and posted atomically. The server creates one `pallets` row and
 one Pallet ID/QR. `pallets.location_id` is set only when all allocations share

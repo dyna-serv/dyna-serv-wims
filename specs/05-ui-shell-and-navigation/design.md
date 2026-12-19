@@ -57,6 +57,32 @@ consistent hierarchy, responsive layout, and perceivable selected state. Apply
 these principles through accessible web patterns; this does not claim
 Apple-platform conformance.
 
+### R16 D-shaped desktop sidebar edge amendment (2026-12-19)
+
+Following the Product Owner's reference, the office sidebar keeps a straight,
+viewport-attached left edge and rounds both exposed right corners equally. The
+Midnight Navy surface fills the complete shape. This supersedes the earlier
+square top-right treatment; rail widths and all navigation behavior remain
+unchanged.
+
+Apple HIG Sidebars and Layout guidance reviewed for consistent shape, clear
+navigation boundaries, and responsive placement. Apply these principles with
+the established web layout and Dyna-Serv visual tokens; this does not claim
+Apple-platform conformance.
+
+### R17 desktop sidebar navigation scrolling amendment (2026-12-19)
+
+The navigation list is an explicit vertical scroll region constrained to the
+space between the fixed brand header and account footer. Contain overscroll in
+that region and make it keyboard-focusable with the shared visible focus style.
+The header, footer, selection, and navigation destinations do not move or
+change while the list scrolls.
+
+Apple HIG Sidebars and Accessibility guidance reviewed for navigation
+continuity, clear focus, and content that remains reachable at shorter viewport
+heights. Apply these principles to the web sidebar without claiming
+Apple-platform conformance.
+
 ## 1. Design intent
 
 The shell is a thin, shared frame that makes feature routes discoverable and safe without owning feature business logic. It provides one authenticated route boundary, a typed navigation registry, responsive shell variants, and shared page-state conventions.

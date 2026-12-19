@@ -272,6 +272,30 @@ uses flex centering and automatic horizontal margins inside the 88px rail; the
 active pill uses the same centered 44px box. Header and page offsets both use
 88px while expanded width remains 264px.
 
+### D-shaped desktop sidebar edge amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit reference and direction in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Round both exposed right corners equally while keeping the viewport-attached left edge straight and the navy surface continuous.
+- [x] Preserve rail width, icon alignment, header/content offsets, navigation behavior, and floor navigation.
+
+Verification: `ShellNavigationBoardUi.test.tsx` passes (15/15); `git diff --check`
+passes. The panel uses a straight left edge with matching 24px top-right and
+bottom-right radii.
+
+### Desktop sidebar navigation scrolling amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Make the navigation list explicitly vertically scrollable and keyboard-focusable; keep the logo and account footer fixed.
+- [x] Contain overscroll and preserve existing links, ordering, active state, and responsive widths.
+- [x] Verify focused shell tests, TypeScript, and lint.
+
+Verification (2026-12-19): ShellNavigation and BoardUI sidebar suites pass
+(59/59), TypeScript passes, and targeted ESLint passes. The scroll region is
+bounded between the fixed header and footer, uses contained vertical overscroll,
+and exposes a keyboard focus indicator.
+
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)

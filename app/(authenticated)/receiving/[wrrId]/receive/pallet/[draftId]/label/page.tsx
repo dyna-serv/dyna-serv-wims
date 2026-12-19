@@ -33,6 +33,11 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
   const labelDrafts = draft.status === "staged" ? draftRows.filter((row) => row.status === "staged") : [draft];
   const rows = allRows.filter((row) => row.draftId === draft.id);
   if (!rows.length) notFound();
+  const labelGalleryClassName = labelDrafts.length === 1
+    ? "mx-auto flex w-full max-w-[28rem] justify-center"
+    : labelDrafts.length === 2
+      ? "mx-auto grid w-full max-w-[57rem] grid-cols-1 gap-4 sm:grid-cols-2"
+      : "mx-auto grid w-full max-w-[86rem] grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3";
 
   async function releaseDraft() {
     "use server";
@@ -52,12 +57,12 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
       <h1 className="mt-1 text-2xl font-bold print:hidden sm:text-3xl">Print and apply the label</h1>
       <p className="mt-4 text-sm font-semibold text-slate-600 print:hidden">Pallet labels · {labelDrafts.length}</p>
       <p className="mt-1 text-sm text-slate-700 print:hidden">One QR label is shown for each pallet. Print them together or reprint the batch as needed.</p>
-      <section className="mt-2 grid gap-3 sm:grid-cols-2 print:block">
+      <section className={`mt-2 ${labelGalleryClassName} print:block`}>
         {labelDrafts.map((labelDraft) => {
           const labelRows = allRows.filter((row) => row.draftId === labelDraft.id);
-          return <article key={labelDraft.id} className="pallet-label-print-card rounded-2xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
+          return <article key={labelDraft.id} className="pallet-label-print-card w-full max-w-[28rem] justify-self-center rounded-2xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
             <p className="pallet-label-print-brand text-xs font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
-            <div className="pallet-label-print-qr mx-auto my-2 flex w-fit items-center justify-center bg-white p-1"><QRCode value={labelDraft.palletId} size={144} level="M" /></div>
+            <div className="pallet-label-print-qr mx-auto my-2 flex w-fit items-center justify-center bg-white p-1"><QRCode value={labelDraft.palletId} size={112} level="M" /></div>
             <p className="pallet-label-print-id break-all font-mono text-base font-bold">{labelDraft.palletId}</p>
             <div className="pallet-label-print-contents mt-2 border-t border-slate-300 pt-2 text-left">
               <p className="pallet-label-print-contents-heading text-xs font-semibold">Contents</p>

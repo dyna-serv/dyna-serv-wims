@@ -3846,3 +3846,34 @@ Receiving tests pass (15/15) and TypeScript passes. The actual database workflow
 remains unverified: the configured `DATABASE_URL_RUNTIME` host failed DNS
 resolution (`ENOTFOUND`) from this environment, so no migration or allocation
 write was attempted.
+
+## 2026-12-19 — D-shaped sidebar edge correction
+
+The Product Owner clarified the desktop sidebar silhouette: keep the viewport
+edge straight and round both exposed right corners to form a D shape. This
+supersedes the prior square top-right corner treatment. The same 24px radius is
+used at top-right and bottom-right; sidebar width, rail alignment, and
+navigation behavior are unchanged. Apple HIG Sidebars and Layout guidance was
+reviewed for the shape and responsive boundary.
+`ShellNavigationBoardUi.test.tsx` passes (15/15), and `git diff --check` passes.
+
+## 2026-12-19 — Scrollable desktop sidebar navigation
+
+The Product Owner requested a scrollable sidebar. The navigation list now has
+an explicit, keyboard-focusable vertical scroll region bounded between the
+stationary brand header and account footer. Scrolling is contained in the list;
+navigation behavior is unchanged. Apple HIG Sidebars and Accessibility guidance
+was reviewed for navigation continuity and focus visibility. ShellNavigation
+and BoardUI sidebar suites pass (59/59), TypeScript passes, and targeted ESLint
+passes.
+
+## 2026-12-19 — Pallet QR gallery sizing and centering
+
+The Product Owner requested smaller QR previews and a centered single-pallet
+label. Step 3 now groups one label in a centered constrained card, centers two
+as a group, and uses up to three columns for larger batches on wide screens.
+The on-screen QR preview is reduced to 112px; dedicated 50mm print labels and
+their existing 15mm QR size remain unchanged. Apple HIG Layout and Accessibility
+guidance was reviewed for responsive grouping and scan readability.
+TypeScript and targeted ESLint pass; responsive breakpoints were checked in the
+layout rules, and print CSS retains its original physical label dimensions.

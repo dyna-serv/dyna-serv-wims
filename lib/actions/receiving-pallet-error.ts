@@ -33,6 +33,10 @@ export function classifyReceivingPlacementDatabaseError(error: unknown): "locati
     return "location_occupied";
   }
   if (details.constraint === "storage_position_unavailable" || (details.code === "23514" && message.includes("storage position is unavailable"))) return "location_unavailable";
+  // A Receiving commit against the pre-0156 trigger still treats missing
+  // physical measurements as a hard failure. Surface the required migration
+  // instead of collapsing that known deployment mismatch into commit_failed.
+  if (details.constraint === "storage_position_unverified") return "schema_outdated";
   if (details.constraint === "storage_position_pallet_count" || (details.code === "23514" && message.includes("pallet-count limit exceeded"))) return "pallet_count_exceeded";
   if ([
     "storage_position_pallet_count",

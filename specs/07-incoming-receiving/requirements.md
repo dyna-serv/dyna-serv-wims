@@ -27,6 +27,15 @@ atomically only after the scan, destination allocation, and placement
 confirmation succeed. This section supersedes earlier per-unit scan and
 location-scan instructions below.
 
+## Approved pallet label gallery layout amendment — 2026-12-19
+
+The Step 3 label gallery SHALL display up to three pallet label cards per row
+on wide screens. A one-label batch SHALL be centered; a two-label batch SHALL
+be centered as a group. Narrow screens SHALL reflow the cards without
+horizontal overflow. The on-screen QR preview SHALL be compact while remaining
+square, high-contrast, and scannable. The existing 50mm single-label print
+format and printed QR dimensions SHALL remain unchanged.
+
 ## Approved pallet handling-unit integration — 2026-12-15
 
 See [`../23-carton-level-traceability/requirements.md`](../23-carton-level-traceability/requirements.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. The operator prints and applies the staged label, scans that Pallet ID, then assigns each item/lot quantity across one or more active Storage locations from live availability. The server SHALL compare the Pallet ID and every destination/count allocation to the staged draft during placement. A missing or different pallet scan SHALL post no inventory.

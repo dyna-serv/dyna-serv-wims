@@ -322,6 +322,19 @@ RED → GREEN → VERIFY evidence before it is checked off.
 - [ ] Add unit, real-Postgres/RLS, browser/scanner, and concurrency tests for
   single-location and multi-location pallets.
 
+### Pallet label gallery sizing and centering amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approval — System standing auto-sign-off convention.
+- [x] Show up to three constrained label cards per row on wide screens; center one- and two-label groups.
+- [x] Reduce the screen QR preview while preserving the dedicated 50mm one-label-per-page print output.
+- [x] Verify responsive breakpoints, TypeScript, and targeted lint.
+
+Verification: single-label mode uses a centered max-width card; two-label mode
+uses a centered two-column group; batches of three or more use up to three
+columns at `xl`, with one column on narrow screens. TypeScript and targeted
+ESLint pass. Print CSS retains one 50mm label per page and a 15mm printed QR.
+
 **Sign-offs for this amendment:**
 
 - [x] Storage-only location-split amendment approval — Product Owner: User,

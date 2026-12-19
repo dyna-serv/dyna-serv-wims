@@ -807,7 +807,13 @@ export function ShellNavigation({
         </div>
 
         {/* Navigation Section List */}
-        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-0"} ${controlCenterSidebar.navScroll}`}>
+        <div
+          data-testid="desktop-sidebar-scroll"
+          role="region"
+          aria-label="Sidebar navigation links"
+          tabIndex={0}
+          className={`py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-0"} ${controlCenterSidebar.navScroll}`}
+        >
           <GroupedSections
             sections={sections}
             activeId={activeId}

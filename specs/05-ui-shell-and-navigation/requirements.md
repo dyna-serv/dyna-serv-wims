@@ -174,6 +174,20 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 3. The collapsed sidebar SHALL be 88px wide, with navigation icons centered horizontally in the rail. The header and main-content offsets SHALL match the rail width.
 4. Navigation destinations, order, labels, active state, permissions, counters, profile behavior, and expanded width SHALL remain unchanged.
 
+### R16. D-shaped desktop sidebar edge amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL keep its left edge straight and attached to the viewport.
+2. The exposed top-right and bottom-right corners SHALL both use the same rounded radius, forming a D-shaped sidebar silhouette.
+3. The navy background SHALL fill the sidebar through both rounded corners without light gaps or overlays.
+4. The sidebar width, icon alignment, header/page offsets, navigation behavior, and floor navigation SHALL remain unchanged.
+
+### R17. Desktop sidebar navigation scrolling amendment (2026-12-19)
+
+1. The desktop sidebar navigation list SHALL scroll vertically when its content exceeds the available space.
+2. The brand header and account footer SHALL remain stationary while the navigation list scrolls.
+3. Scroll boundaries SHALL be contained within the navigation list, and the scroll area SHALL be keyboard-focusable with a visible focus indicator.
+4. Scrolling SHALL work with wheel, touchpad, touch, and keyboard input without changing navigation destinations or selection behavior.
+
 This approved visual amendment supersedes the earlier white desktop sidebar
 appearance criterion in R12 acceptance while retaining the established
 typography, semantic color palette, and token-only styling rules.
