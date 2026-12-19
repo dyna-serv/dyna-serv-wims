@@ -84,6 +84,15 @@ Testing: component tests for dirty state, focus, keyboard movement, modal
 selection, settings visibility, and collision prevention; Playwright tests for
 the complete edit flow at 375px, 430px, 768px, and 1280px.
 
+## Dashboard view-mode responsive implementation review
+
+Reviewed Apple Human Interface Guidelines for Layout, Accessibility, and
+Typography on 2026-12-19. The compact view reflows by available dashboard and
+widget width, preserves readable text wrapping and accessible control targets,
+and keeps unavailable data distinct from empty values. Browser checks covered
+320px, 375px, 430px, 768px, 1024px, 1280px, 1440px, and 1920px viewports, plus
+Current Work container widths of 300px, 400px, 550px, 700px, and 900px.
+
 ## E. Persistence and release verification
 
 - [ ] Verify refresh, logout/login, second-browser/device persistence, reset,
