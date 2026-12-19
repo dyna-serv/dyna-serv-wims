@@ -6,11 +6,9 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { StockPalletTrace } from "@/lib/db/queries/pallet-monitoring";
 import { ChevronDown, Package, Layers, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
-import { LotQrViewer } from "./LotQrViewer";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
-import { PalletDigitalCartons } from "./PalletDigitalCartons";
 
 export type AggregatedLot = {
   lotId: string;
@@ -468,7 +466,6 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
                       {lot.expiryAcknowledgementRequiredQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-amber-900"><span>Past expiry — acknowledgement required:</span><span className="font-mono">{lot.expiryAcknowledgementRequiredQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.qualityUnavailableQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-slate-700"><span>Quality unavailable:</span><span className="font-mono">{lot.qualityUnavailableQty.toLocaleString()} {item.uom}</span></div>}
                       <div className="flex justify-between gap-2 text-text-grey"><span>Stock state:</span><span className="font-semibold text-slate-800 lowercase">{lot.lotStatus}</span></div>
-                      <LotQrViewer lotId={lot.lotId} lotNumber={lot.lotNumber} itemCode={item.itemCode} compact />
                     </div>
                   </details>
                 ))}
@@ -622,14 +619,6 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
                         <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
                         <span>Expires: {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "Not dated"}</span>
                       </div>
-                      <div className="pt-2 border-t border-slate-200/60 flex justify-end">
-                        <LotQrViewer
-                          lotId={lot.lotId}
-                          lotNumber={lot.lotNumber}
-                          itemCode={item.itemCode}
-                          compact
-                        />
-                      </div>
                     </div>
                   ))}
                 </div>
@@ -680,7 +669,6 @@ function PalletTraceDetails({ pallets, canOpenPalletDetails, unassigned }: {
             </div>
             <div className="flex flex-wrap items-center gap-x-3">
               <Link href={`/master-data/locations/${encodeURIComponent(location.id)}`} className="inline-flex min-h-11 items-center font-label text-label-sm text-brand-navy underline">Location details</Link>
-              <PalletDigitalCartons palletId={pallet.palletId} locationId={location.id} />
             </div>
           </div>)}
         </div>

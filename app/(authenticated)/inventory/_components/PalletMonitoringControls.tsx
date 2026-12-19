@@ -23,12 +23,12 @@ export function PalletMonitoringControls({ data, search = "", page = 1, filter =
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-end">
         <div className="min-w-0">
           <h2 id="stock-pallet-overview-title" className="font-heading text-headline-sm font-bold text-on-surface">Pallet overview</h2>
-          <p className="mt-1 font-body text-body-sm text-text-grey">Original Pallet IDs are counted once. Mixed pallets can appear under each item/lot they contain. Expand a lot below to review its pallets, locations, availability, and activity.</p>
+          <p className="mt-1 font-body text-body-sm text-text-grey">Each original receiving pallet appears once. Open a pallet to review its contents, locations, reservations, and movement history.</p>
         </div>
         <form action="/inventory" method="get" role="search" className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
           <input type="hidden" name="tab" value="stock-view" />
           <input type="hidden" name="palletPage" value="1" />
-          <label className="sr-only" htmlFor="stock-pallet-search">Search Pallet ID, item, lot, organization, WRR, location, or carton</label>
+          <label className="sr-only" htmlFor="stock-pallet-search">Search Pallet ID, item, lot, organization, WRR, or location</label>
           <div className="flex min-h-12 min-w-0 items-center gap-2 rounded-lg border border-outline-variant bg-surface-white px-3 focus-within:ring-2 focus-within:ring-brand-navy sm:col-span-2 xl:col-span-1">
             <Search size={18} aria-hidden="true" className="shrink-0 text-text-grey" />
             <input id="stock-pallet-search" type="search" name="q" defaultValue={search} placeholder="Search item, lot, pallet, location…" className="min-w-0 flex-1 bg-transparent font-body text-body-md text-on-surface outline-none placeholder:text-text-grey" />
@@ -52,6 +52,20 @@ export function PalletMonitoringControls({ data, search = "", page = 1, filter =
         <Metric label="Pallets with reservations" value={data.summary.reservedPallets} />
       </dl>
 
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Original receiving pallets">
+        {data.rows.map((pallet) => <article key={pallet.id} className="min-w-0 rounded-xl border border-outline-variant/50 bg-surface-white p-3">
+          <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="break-all font-mono text-base font-bold text-brand-navy underline focus-visible:outline-2 focus-visible:outline-brand-navy">{pallet.palletId}</Link>
+          <p className="mt-1 text-sm text-text-grey">{pallet.wrrNumber ?? "Receiving reference not recorded"}{pallet.organizationName ? ` · ${pallet.organizationName}` : ""}</p>
+          <p className="mt-2 text-sm font-semibold text-on-surface">{pallet.onHandCartons} cartons on hand · {pallet.availableCartons} available · {pallet.reservedCartons} reserved</p>
+          <div className="mt-2 space-y-1 border-t border-outline-variant/30 pt-2 text-sm">
+            {pallet.contents.map((content) => <p key={`${content.itemId}-${content.lotId}`}>{content.itemCode} · Lot {content.lotNumber} · {content.cartons} cartons</p>)}
+            {pallet.currentLocations.length > 0
+              ? <p className="font-semibold text-brand-navy">{pallet.currentLocations.length > 1 ? "Split locations" : "Location"}: {pallet.currentLocations.map((location) => `${location.label ?? "Unlabeled"} (${location.cartons})`).join(" · ")}</p>
+              : <p className="text-text-grey">No cartons currently stored</p>}
+          </div>
+        </article>)}
+      </div>
+
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/30 pt-3">
         <p className="font-body text-body-sm text-text-grey" role="status">
           {data.total === 0 ? "No matching original pallets" : `Showing ${Math.min((page - 1) * pageSize + 1, data.total)}–${Math.min(page * pageSize, data.total)} of ${data.total.toLocaleString()} original pallets`}
@@ -63,7 +77,7 @@ export function PalletMonitoringControls({ data, search = "", page = 1, filter =
           {page < pageCount && <Link scroll={false} href={pageHref(page + 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-3 font-label text-label font-semibold text-brand-navy">Next</Link>}
         </nav>}
       </div>
-      <p className="mt-1 font-body text-body-xs text-text-grey">These filters and pages change the pallet overview metrics. Stock balances and the pallet details nested under each lot remain unchanged.</p>
+      <p className="mt-1 font-body text-body-xs text-text-grey">Pallets without a recorded original Pallet ID remain in the lot balances below.</p>
     </section>
   );
 }
