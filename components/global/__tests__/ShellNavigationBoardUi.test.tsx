@@ -90,6 +90,28 @@ const SLICE_SOURCE_FILES = [
 ];
 
 describe("desktop control center sidebar", () => {
+  it("contains the unchanged logo in the full-height navy sidebar in both widths", () => {
+    const { rerender } = render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen />,
+    );
+
+    let sidebar = screen.getByTestId("desktop-sidebar");
+    let brand = within(sidebar).getByTestId("desktop-brand-panel");
+    expect(sidebar.className).toContain("lg:top-0");
+    expect(brand.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    expect(within(brand).getByText("Dyna-Serv WIMS")).toBeInTheDocument();
+    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).not.toContain("width: calc(100% + 1rem)");
+
+    rerender(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen={false} />,
+    );
+    sidebar = screen.getByTestId("desktop-sidebar");
+    brand = within(sidebar).getByTestId("desktop-brand-panel");
+    expect(brand.className).toContain("justify-center");
+    expect(brand.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    expect(within(brand).queryByText("Dyna-Serv WIMS")).not.toBeInTheDocument();
+  });
+
   it("renders the office sidebar with the navy control-center panel treatment", () => {
     render(
       <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,

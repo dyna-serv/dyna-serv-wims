@@ -61,7 +61,7 @@ describe("LocationCombobox", () => {
     );
 
     fireEvent.focus(screen.getByRole("combobox"));
-    expect(screen.getByText(/Physical fit not verified/i)).toBeInTheDocument();
+    expect(screen.getByText(/Fit check required before posting/i)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /A1-04/i })).not.toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("option", { name: /A1-04/i }));
     expect(onChange).toHaveBeenCalledWith("A1-04");

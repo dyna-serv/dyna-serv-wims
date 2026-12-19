@@ -5,7 +5,7 @@ import type { LocationMapRow } from "../locations";
 describe("saved warehouse layout", () => {
   it("uses stable location IDs even when a cell's label differs from its coordinate", async () => {
     const execute = vi.fn()
-      .mockResolvedValueOnce([{ version: 7, editing_ready: true }])
+      .mockResolvedValueOnce([{ version: 7, editing_issues: [] }])
       .mockResolvedValueOnce([{
         id: "rack-1", code: "A", name: "Rack A", level_count: 2, position_count: 2,
         map_x: "10", map_y: "20", map_width: "100", map_height: "100",
@@ -25,6 +25,7 @@ describe("saved warehouse layout", () => {
       .mockResolvedValueOnce([]);
     const layout = await getSavedWarehouseLayout({ execute });
     expect(layout.version).toBe(7);
+    expect(layout.editingReady).toBe(true);
     expect(layout.racks[0]).toMatchObject({ id: "rack-1", rack: "A", name: "Rack A" });
     expect(layout.cells[0]).toMatchObject({
       id: "cell-1", locationId: "stable-location-id", label: "Custom A location",
@@ -39,6 +40,16 @@ describe("saved warehouse layout", () => {
     expect(layout.version).toBe(0);
     expect(layout.cells).toHaveLength(472);
     expect(layout.cells.every((cell) => cell.locationId === null)).toBe(true);
+    expect(layout.editingIssues).toContain("warehouse_layout table is missing");
+  });
+
+  it("reports the exact unavailable editor functions from the database readiness check", async () => {
+    const execute = vi.fn().mockResolvedValueOnce([{ version: 3, editing_issues: ["bulk_configure_warehouse_storage_positions"] }]);
+    // The remaining layout reads are present but empty in this focused readiness fixture.
+    execute.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    const layout = await getSavedWarehouseLayout({ execute });
+    expect(layout.editingReady).toBe(false);
+    expect(layout.editingIssues).toEqual(["bulk_configure_warehouse_storage_positions"]);
   });
 
   it("surfaces database errors other than an absent layout table", async () => {
@@ -52,7 +63,7 @@ describe("saved warehouse layout", () => {
       { id: "b", key: "b", rack: "A", level: "2", position: "03", label: "A1-2-P03", x: 60, y: 20, width: 50, height: 40, locationId: "merged", isDisabled: false },
       { id: "c", key: "c", rack: "A", level: "3", position: "03", label: "A3-03", x: 110, y: 20, width: 50, height: 40, locationId: "other", isDisabled: false },
     ];
-    const layout = { version: 2, editingReady: true, racks: [], cells, merges: [{ locationId: "merged", label: "A1-2-P03", componentCount: 2 }], capacitySettings: [], levelDefaults: [] };
+    const layout = { version: 2, editingReady: true, editingIssues: [], racks: [], cells, merges: [{ locationId: "merged", label: "A1-2-P03", componentCount: 2 }], capacitySettings: [], levelDefaults: [] };
     const rendered = operationalMapCells(layout);
     expect(layout.cells).toHaveLength(3);
     expect(rendered).toHaveLength(2);
@@ -62,7 +73,7 @@ describe("saved warehouse layout", () => {
   it("shows saved map coordinates while preserving a legacy location's own rack tag", () => {
     const row = { id: "legacy", label: "J1-01", rack: "J", level: "1", position: "01", isMapped: true } as LocationMapRow;
     const layout = {
-      version: 2, editingReady: true, racks: [], merges: [], capacitySettings: [], levelDefaults: [],
+      version: 2, editingReady: true, editingIssues: [], racks: [], merges: [], capacitySettings: [], levelDefaults: [],
       cells: [{ id: "cell", key: "cell", rack: "A", level: "3", position: "01", label: "J1-01", x: 0, y: 0, width: 10, height: 10, locationId: "legacy", isDisabled: false }],
     };
     expect(withWarehouseMapCoordinates([row], layout)[0]).toMatchObject({

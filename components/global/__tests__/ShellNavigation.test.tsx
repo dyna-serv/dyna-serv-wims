@@ -702,29 +702,18 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 });
 
 // -----------------------------------------------------------------------
-// RED TEST (tasks.md §4 / requirements.md R4.1, R5.5): real letter-mark
-// logo asset in the desktop sidebar.
-//
-// requirements.md R4.1 ("Office screens SHALL provide the approved desktop
-// sidebar using White or Cream White background, Deep Navy (#0F172A) active
-// text, Slate (#64748B) inactive text, Vibrant Blue (#2563EB) active
-// indicator, and real letter-mark logo asset (no diagonal-cut motif)."),
-// tasks.md §4 ("Implement desktop sidebar using ... and real letter-mark
-// logo asset (no diagonal cut).").
-//
-// Branding now lives once in the connected full-width header. The sidebar
-// begins directly below it and must not duplicate the logo or brand label.
+// Desktop Control Center branding belongs to the full-height navy sidebar.
 // -----------------------------------------------------------------------
 describe("ShellNavigation connected desktop frame", () => {
-  it("starts below the header without duplicating header branding", () => {
+  it("starts at the viewport top and contains its brand header", () => {
     render(
-      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" />,
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
 
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("lg:top-[76px]");
-    expect(within(sidebar).queryByRole("img", { name: /dyna-serv wims/i })).not.toBeInTheDocument();
-    expect(within(sidebar).queryByText("Dyna-Serv WIMS")).not.toBeInTheDocument();
+    expect(sidebar.className).toContain("lg:top-0");
+    expect(within(sidebar).getByTestId("desktop-brand-panel")).toBeInTheDocument();
+    expect(within(sidebar).getByText("Dyna-Serv WIMS")).toBeInTheDocument();
   });
 
   it("renders floating portal tooltip on hover in collapsed mini sidebar mode", async () => {

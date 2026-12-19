@@ -3774,5 +3774,17 @@ token, and motion guidance were reviewed and recorded in specs 05 and 27.
 
 Focused verification: 82 dashboard/shell unit tests passed, TypeScript passed,
 targeted ESLint passed with one pre-existing `<img>` optimization warning in
-`ShellChrome.tsx`, and `git diff --check` passed. Manual browser screenshots and
-all requested viewport checks remain pending.
+`ShellChrome.tsx`, and `git diff --check` passed.
+
+Visual verification continuation (2026-12-19): the original logo now belongs
+to the full-height desktop sidebar, and the main header starts at the sidebar's
+current 78px/264px edge. The collapsed active route reaches the sidebar edge
+without moving its icon off-center. Active fill and both curve shadows resolve
+to the exact `--color-background` token. Verified Dashboard/Receiving ×
+expanded/collapsed at 375px, 768px, 1280px, and 1440px using a temporary local
+preview around the actual ShellNavigation; the temporary route was removed.
+The page background token and active fill both computed to `#f3f6fe`; the
+pseudo-element fills computed to the same RGB value. The current Apple HIG
+Sidebars and Layout guidance and local `/ui-ux-pro-max` responsive/accessibility
+guidance were reviewed. Focused shell tests, typecheck, and targeted ESLint
+passed; ESLint retains the pre-existing mobile `<img>` optimization warning.

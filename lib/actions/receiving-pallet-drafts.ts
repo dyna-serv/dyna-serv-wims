@@ -44,7 +44,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_unverified" | "location_occupied" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_unverified" | "location_occupied" | "pallet_count_exceeded" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
@@ -54,7 +54,7 @@ export type ReceivingPalletAllocationInput = {
 
 export type SaveReceivingPalletAllocationsResult =
   | { ok: true; allocations: Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "approval_pending" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "save_failed" };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "approval_pending" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "location_unverified" | "capacity_exceeded" | "pallet_count_exceeded" | "schema_outdated" | "save_failed" };
 
 function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0,32).split("");
@@ -769,7 +769,9 @@ export async function saveReceivingPalletDraftAllocations(
     if (result.kind === "unauthenticated") return { ok: false, code: "forbidden" };
     return result.value;
   } catch (error) {
-    console.error("Receiving pallet allocation save failed", { draftId: input.draftId, message: error instanceof Error ? error.message : "unknown" });
-    return { ok: false, code: "save_failed" };
+    const details = postgresErrorDetails(error);
+    const knownFailure = classifyReceivingPlacementDatabaseError(error);
+    console.error("Receiving pallet allocation save failed", { draftId: input.draftId, code: details.code, constraint: details.constraint, detail: details.detail });
+    return { ok: false, code: knownFailure ?? "save_failed" };
   }
 }

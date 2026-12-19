@@ -220,10 +220,24 @@ Testing: Playwright at 375px and 430px for each listed surface; design-system-au
   local `/ui-ux-pro-max` responsive, contrast, and reduced-motion guidance.
 - [x] Verify focused shell tests, TypeScript, and targeted ESLint; record the
   remaining existing lint warning if it is outside the changed visual code.
+- [x] Place the logo inside the full-height sidebar; synchronize the desktop
+  header with the expanded/collapsed rail; keep the shared page surface
+  continuous through the active-row curves without shifting the collapsed icon.
+- [x] Capture Dashboard and Receiving in expanded/collapsed states at 375,
+  768, 1280, and 1440px; inspect the exact background token and row geometry.
 
 Approval: The Product Owner requested implementation of the attached approved
 Control Center design on 2026-12-19. The second approval follows the standing
 User / System auto-sign-off convention already recorded in this feature.
+
+Visual verification continuation (2026-12-19): corrected the brand header to
+live inside the full-height navy rail and synchronized the desktop header's
+left edge with the rail width. The collapsed active route now reaches the rail
+edge while retaining the icon's center point; both concave transitions use
+`--color-background`. Checked the actual ShellNavigation in a temporary local
+preview at all four requested widths and both route/state combinations; the
+preview route was removed after screenshots were captured. The dashboard
+content and behavior were not changed.
 
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10

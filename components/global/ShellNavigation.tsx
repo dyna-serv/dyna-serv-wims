@@ -18,6 +18,7 @@
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Menu,
@@ -320,7 +321,7 @@ function MiniNavLink({
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
           <Counter
             data-testid="approval-count-badge"
-            className="absolute -top-1 -right-1 h-4 min-w-4 rounded-full border border-border bg-error text-surface-white"
+            className={`absolute -top-1 ${controlCenter ? "right-3" : "-right-1"} h-4 min-w-4 rounded-full border border-border bg-error text-surface-white`}
           >
             {pendingApprovalCount > 9 ? "9+" : pendingApprovalCount}
           </Counter>
@@ -787,7 +788,7 @@ export function ShellNavigation({
         className={cx(
           boardUiSidebar.panel,
           controlCenterSidebar.panel,
-          "print:hidden hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-[76px] lg:z-40 lg:flex",
+          "print:hidden hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-0 lg:z-40 lg:flex",
           desktopOpen ? "lg:w-[264px]" : "lg:w-[78px]",
         )}
       >
@@ -800,8 +801,40 @@ export function ShellNavigation({
           Skip to content
         </a>
 
+        <div
+          data-testid="desktop-brand-panel"
+          className={cx(
+            "hidden h-[76px] shrink-0 items-center lg:flex",
+            controlCenterSidebar.brandPanel,
+            desktopOpen ? "justify-start px-5" : "justify-center px-0",
+          )}
+        >
+          <Link
+            href="/"
+            aria-label="Dyna-Serv WIMS home"
+            className={cx(
+              "flex h-full min-w-0 items-center focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
+              desktopOpen ? "gap-3" : "w-full justify-center",
+            )}
+          >
+            <Image
+              src="/logo-hd.png"
+              alt=""
+              width={44}
+              height={44}
+              priority
+              className="h-11 w-11 shrink-0 object-contain"
+            />
+            {desktopOpen && (
+              <span className="font-heading text-[22px] leading-7 font-bold tracking-tight text-white">
+                Dyna-Serv WIMS
+              </span>
+            )}
+          </Link>
+        </div>
+
         {/* Navigation Section List */}
-        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-1.5"} ${controlCenterSidebar.navScroll}`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-0"} ${controlCenterSidebar.navScroll}`}>
           <GroupedSections
             sections={sections}
             activeId={activeId}

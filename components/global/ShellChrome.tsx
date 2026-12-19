@@ -5,7 +5,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, ChevronDown, ChevronLeft, Keyboard, PanelLeftClose, PanelLeftOpen, Settings, Wifi, WifiOff } from "@/components/ui/icons";
 import { resolveSessionPresentationTier } from "@/lib/shell/surface";
@@ -15,7 +14,6 @@ import { useConnectivityStatus } from "@/lib/shell/use-connectivity";
 import { useOfflineStatus } from "@/lib/offline/provider";
 import { useShellAuthorizationContext } from "./AuthenticatedShellBoundary";
 import { ShellNavigation } from "./ShellNavigation";
-import controlCenterSidebar from "./ControlCenterSidebar.module.css";
 import { filterVisibleRoutes, selectRoutesForPresentation } from "@/lib/shell/navigation";
 import {
   resolveShellNotifications,
@@ -330,7 +328,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <header
-        className="print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 lg:h-[76px] lg:px-0 lg:gap-0"
+        className={`print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 transition-[left] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:h-[76px] lg:px-0 lg:gap-0 ${isDesktopOpen ? "lg:left-[264px]" : "lg:left-[78px]"}`}
       >
         {tier !== "floor" && (
           <button
@@ -403,39 +401,6 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               </span>
             )}
           </button>
-        </div>
-
-        {/* Desktop Header Left Brand Area (matches sidebar width and line exactly) */}
-        <div
-          data-testid="desktop-brand-panel"
-          className={`${controlCenterSidebar.brandPanel} hidden h-full shrink-0 items-center transition-[width] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:flex ${
-            isDesktopOpen ? "w-[264px] px-5 justify-start" : "w-[78px] justify-center px-0"
-          }`}
-        >
-          {isDesktopOpen ? (
-            <Link
-              href="/"
-              aria-label="Dyna-Serv WIMS home"
-              className="flex shrink-0 items-center gap-3 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <span className="brand-logo-badge flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
-                <Image src="/logo-hd.png" alt="" width={32} height={32} priority />
-              </span>
-              <span className="font-heading text-[22px] leading-7 font-bold tracking-tight text-white">
-                Dyna-Serv WIMS
-              </span>
-            </Link>
-          ) : (
-            <Link
-              href="/"
-              aria-label="Dyna-Serv WIMS home"
-              className="flex h-full w-full items-center justify-center focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <span className="brand-logo-badge flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
-                <Image src="/logo-hd.png" alt="" width={28} height={28} priority />
-              </span>
-            </Link>
-          )}
         </div>
 
         {/* Desktop Header Main Content (Page title, alerts, shortcuts, user profile) */}

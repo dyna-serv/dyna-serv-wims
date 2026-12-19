@@ -9,6 +9,7 @@ export type LocationOption = {
   capacity?: { occupied: number; maximum: number; remaining?: number };
   physicalFitUnverified?: boolean;
   recommendationRank?: number;
+  searchTerms?: string[];
   disabled?: boolean;
 };
 
@@ -56,17 +57,24 @@ export function LocationCombobox({
     }
   }, [selectedValue, selected?.label, isFocused]);
 
-  const sortedOptions = useMemo(
-    () => [...options].sort((a, b) => Number(a.disabled) - Number(b.disabled) ||
-      (a.recommendationRank ?? 1) - (b.recommendationRank ?? 1) ||
-      a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" })),
-    [options],
-  );
+  const sortedOptions = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase();
+    const matchRank = (option: LocationOption) => {
+      if (!normalized) return 0;
+      const candidates = [option.label, option.id, ...(option.searchTerms ?? [])].map((value) => value.toLocaleLowerCase());
+      return candidates.some((value) => value === normalized) ? 0
+        : candidates.some((value) => value.startsWith(normalized)) ? 1
+          : candidates.some((value) => value.includes(normalized)) ? 2 : 3;
+    };
+    return [...options].sort((a, b) => Number(a.disabled) - Number(b.disabled) ||
+      matchRank(a) - matchRank(b) || (a.recommendationRank ?? 1) - (b.recommendationRank ?? 1) ||
+      a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
+  }, [options, query]);
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (showAllOnFocus || !normalized) return sortedOptions;
-    return sortedOptions.filter((option) => [option.id, option.label, option.detail].filter(Boolean).join(" ").toLowerCase().includes(normalized));
+    return sortedOptions.filter((option) => [option.id, option.label, option.detail, ...(option.searchTerms ?? [])].filter(Boolean).join(" ").toLowerCase().includes(normalized));
   }, [sortedOptions, query, showAllOnFocus]);
 
   const selectedLabelPattern = selected
@@ -216,7 +224,7 @@ export function LocationCombobox({
                 >
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
                   {!compact && option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
-                  {!compact && option.physicalFitUnverified && <span className="block font-body text-label-xs font-semibold text-amber-800">Physical fit not verified · supervisor approval required before posting</span>}
+                  {!compact && option.physicalFitUnverified && <span className="block font-body text-label-xs font-semibold text-amber-800">Fit check required before posting</span>}
                   {option.capacity && (
                     <span className={compact ? "mt-1 block" : "mt-2 block"}>
                       <span className={`mb-1 flex flex-wrap justify-between gap-x-2 font-label text-on-surface ${compact ? "text-label-xs" : "text-body-md"}`}>

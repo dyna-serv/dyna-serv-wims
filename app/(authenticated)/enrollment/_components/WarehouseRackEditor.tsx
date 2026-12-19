@@ -61,8 +61,8 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
           <h3 className="font-heading text-lg font-semibold text-on-surface">Warehouse layout</h3>
           <p className="text-sm text-text-grey">
             {layout.version === 0
-              ? "The saved-layout database migration has not been applied, so layout editing is unavailable."
-              : "The saved-layout database update is incomplete, so layout editing is unavailable."}
+              ? `The saved-layout database migration has not been applied, so layout editing is unavailable. Missing: ${layout.editingIssues.join(", ")}.`
+              : `The saved-layout database update is incomplete, so layout editing is unavailable. Missing: ${layout.editingIssues.join(", ")}.`}
           </p>
         </div>
         <button type="button" disabled aria-disabled="true" className="min-h-11 cursor-not-allowed rounded-lg bg-slate-200 px-4 font-semibold text-slate-600">Edit layout</button>

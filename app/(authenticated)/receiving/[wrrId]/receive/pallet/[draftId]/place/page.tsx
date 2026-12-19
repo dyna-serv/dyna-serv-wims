@@ -33,12 +33,14 @@ const messages: Record<string, string> = {
   pallet_scan_required: "Scan this pallet's QR label before confirming placement. Nothing was posted.",
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
+  pallet_count_exceeded: "That Storage position has reached its configured pallet limit. Choose another location or ask a supervisor to review its capacity.",
   location_unverified: "Physical fit is not verified. The selected locations and cartons are saved. Request a supervisor's physical check before posting this pallet.",
   approval_pending: "A supervisor is reviewing this exact pallet placement. Its location and carton allocations are locked until the review is complete.",
   fit_approval_failed: "The physical-fit decision could not be saved. Nothing was posted. Check the request status and try again.",
   location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
   schema_outdated: "Pallet placement needs a database update before it can be saved. Nothing was posted. Ask a supervisor to apply the receiving update, then retry.",
   capacity_exceeded: "This Storage position's capacity or physical fit limits do not allow this pallet. Choose another suitable position or ask a supervisor to review its configuration.",
+  save_failed: "The location assignment could not be saved. Refresh the page and review the pallet's locations before trying again.",
   allocation_mismatch: "Assign every item and lot quantity exactly once across the selected Storage locations.",
   placement_mismatch: "The saved location or carton count changed. Review the placement details and submit again.",
   over_quantity: "This pallet would exceed the WRR cartons still available. Review the remaining carton count and correct the pallet contents.",
@@ -228,8 +230,9 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         a.label!.localeCompare(b.label!, undefined, { numeric: true, sensitivity: "base" }));
     locationOptions = [
       ...storageCandidates.map((candidate) => ({
-        id: candidate.label!,
+        id: candidate.id,
         label: candidate.label!,
+        searchTerms: candidate.label!.split(/[\s_-]+/).filter(Boolean),
         detail: candidate.reason,
         recommendationRank: candidate.recommendationRank,
         physicalFitUnverified: candidate.physicalFitUnverified,

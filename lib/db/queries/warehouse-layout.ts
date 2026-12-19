@@ -8,6 +8,7 @@ export type SavedMapCell = WarehouseMapCell & { id: string | null; locationId: s
 export type SavedWarehouseLayout = {
   version: number;
   editingReady: boolean;
+  editingIssues: string[];
   racks: RackLayout[];
   cells: SavedMapCell[];
   merges: Array<{ locationId: string; label: string; componentCount: number }>;
@@ -62,15 +63,17 @@ export function withWarehouseMapCoordinates(rows: LocationMapRow[], layout: Save
 
 /** Read the saved geometry and stable location links after the caller checks locations.read. */
 export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWarehouseLayout> {
-  let settings: Array<{ version: number; editing_ready: boolean }>;
+  let settings: Array<{ version: number; editing_issues: string[] }>;
   try {
     settings = await db.execute(sql`
       SELECT version,
-        to_regprocedure('public.configure_warehouse_location_capacity(integer,uuid,numeric,numeric,numeric,numeric,boolean)') IS NOT NULL
-        AND to_regprocedure('public.bulk_configure_warehouse_storage_positions(integer,uuid[],jsonb,boolean,jsonb,boolean,boolean)') IS NOT NULL
-        AND to_regprocedure('public.configure_warehouse_storage_position_limits(integer,uuid,numeric,integer,numeric)') IS NOT NULL AS editing_ready
+        array_remove(ARRAY[
+          CASE WHEN to_regprocedure('public.configure_warehouse_location_capacity(integer,uuid,numeric,numeric,numeric,numeric,boolean)') IS NULL THEN 'configure_warehouse_location_capacity' END,
+          CASE WHEN to_regprocedure('public.bulk_configure_warehouse_storage_positions(integer,uuid[],jsonb,boolean,jsonb,boolean,boolean)') IS NULL THEN 'bulk_configure_warehouse_storage_positions' END,
+          CASE WHEN to_regprocedure('public.configure_warehouse_storage_position_limits(integer,uuid,numeric,integer,numeric)') IS NULL THEN 'configure_warehouse_storage_position_limits' END
+        ],NULL) AS editing_issues
       FROM public.warehouse_layout WHERE singleton = true
-    `) as Array<{ version: number; editing_ready: boolean }>;
+    `) as Array<{ version: number; editing_issues: string[] }>;
   } catch (error) {
     // The application can be deployed before the separately approved data
     // migration. Keep monitoring available until that migration is applied.
@@ -80,6 +83,7 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
     return {
       version: 0,
       editingReady: false,
+      editingIssues: ["warehouse_layout table is missing"],
       racks: [...WAREHOUSE_RACK_LAYOUT],
       cells: buildWarehouseMapCells().map((cell) => ({ ...cell, id: null, locationId: null, isDisabled: false })),
       merges: [],
@@ -88,6 +92,7 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
       areas: [],
     };
   }
+  const editingIssues = settings[0]?.editing_issues ?? ["warehouse_layout singleton row is missing"];
   const rackRows = await db.execute(sql`
     SELECT id, code, name, level_count, position_count, map_x, map_y, map_width, map_height,
            rotation_degrees, vertical_positions,default_length_cm,default_width_cm,default_height_cm,default_max_cbm
@@ -171,7 +176,7 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
   });
   const levelDefaultRows = await db.execute(sql`SELECT rack_id,level_number,length_cm,width_cm,height_cm,max_cbm FROM public.warehouse_rack_level_defaults`) as Array<{rack_id:string;level_number:number;length_cm:string|null;width_cm:string|null;height_cm:string|null;max_cbm:string|null}>;
   const areaRows = await db.execute(sql`SELECT id,code,name,area_type,map_x,map_y,map_width,map_height,location_id FROM public.warehouse_areas WHERE is_active=true ORDER BY code`) as Array<{id:string;code:string;name:string;area_type:string;map_x:string;map_y:string;map_width:string;map_height:string;location_id:string|null}>;
-  return { version: Number(settings[0]?.version ?? 1), editingReady: settings[0]?.editing_ready ?? false, racks, cells,
+  return { version: Number(settings[0]?.version ?? 1), editingReady: editingIssues.length === 0, editingIssues, racks, cells,
     merges: mergeRows.map((row) => ({ locationId: row.merged_location_id, label: row.label, componentCount: row.component_count })),
     capacitySettings: capacityRows.map((row) => ({
       locationId: row.location_id,

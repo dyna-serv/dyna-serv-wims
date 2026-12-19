@@ -114,3 +114,40 @@ describe("updateReceivingPalletDraft", () => {
     expect(statements.some((sql) => sql.startsWith("INSERT INTO public.receiving_pallet_drafts"))).toBe(false);
   });
 });
+
+describe("saveReceivingPalletDraftAllocations location IDs", () => {
+  it("accepts a canonical location UUID for a 0.26 CBM allocation at a 165 CBM position", async () => {
+    const { saveReceivingPalletDraftAllocations } = await import("../receiving-pallet-drafts");
+    const draftId = "22222222-2222-2222-2222-222222222222";
+    const contentId = "55555555-5555-5555-5555-555555555555";
+    const locationId = "66666666-6666-4666-8666-666666666666";
+    const statements: Array<{ sql: string; params: unknown[] }> = [];
+    const { deps } = mockRlsDeps({}, undefined, async (statement) => {
+      const query = statement as { sql?: string; params?: unknown[] };
+      const text = query.sql ?? "";
+      statements.push({ sql: text, params: query.params ?? [] });
+      if (text.includes("FROM public.receiving_pallet_drafts WHERE id=$1 FOR UPDATE")) return [{ id: draftId, status: "staged", wrr_id: "44444444-4444-4444-4444-444444444444", pallet_id: palletId }];
+      if (text.includes("receiving_fit_snapshot")) return [];
+      if (text.includes("FROM public.receiving_pallet_draft_contents dc")) return [{ id: contentId, wrr_item_id: "77777777-7777-4777-8777-777777777777", item_id: "88888888-8888-4888-8888-888888888888", lot_number: "99999", carton_count: 2, quantity: 2000, spq_snapshot: 1000, code: "MAT-A", unit_cbm: 0.13 }];
+      if (text.includes("SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE id=$1")) return [{ id: locationId, label: "A1-07", is_active: true, location_type: "storage", max_cbm_capacity: 165 }];
+      if (text.includes("SELECT max_cbm_capacity FROM public.locations")) return [{ max_cbm_capacity: 165 }];
+      if (text.includes("AS cbm")) return [{ cbm: 0 }];
+      return [];
+    });
+    const result = await saveReceivingPalletDraftAllocations(resolver, { draftId, allocations: [{ draftContentId: contentId, locationId, cartonCount: 2 }] }, deps);
+    expect(result).toMatchObject({ ok: true, allocations: [{ locationLabel: "A1-07", cartonCount: 2 }] });
+    expect(statements.some((entry) => entry.sql.includes("WHERE id=$1") && entry.params.includes(locationId))).toBe(true);
+    expect(statements.some((entry) => entry.sql.startsWith("INSERT INTO public.receiving_pallet_draft_allocations") && entry.params.includes(locationId))).toBe(true);
+  });
+
+  it("rejects free-text labels before opening a transaction", async () => {
+    const { saveReceivingPalletDraftAllocations } = await import("../receiving-pallet-drafts");
+    const { deps } = mockRlsDeps({});
+    const result = await saveReceivingPalletDraftAllocations(resolver, {
+      draftId: "22222222-2222-2222-2222-222222222222",
+      allocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationId: "A1-07", cartonCount: 2 }],
+    }, deps);
+    expect(result).toEqual({ ok: false, code: "invalid_input" });
+    expect(deps.pool.connect).not.toHaveBeenCalled();
+  });
+});
