@@ -272,7 +272,7 @@ export async function commitReceivingPalletDraft(
       const draft = (await runRows(tx, `SELECT d.id, d.wrr_id, d.pallet_id, d.status, d.external_reference,
           w.vendor_party_id, w.flow_type, w.status AS wrr_status, w.peza_number, w.commercial_invoice_no, w.ip_number
         FROM public.receiving_pallet_drafts d JOIN public.wrr_documents w ON w.id=d.wrr_id
-        WHERE d.id=$1 FOR UPDATE OF d,w`, [input.draftId]))[0];
+        WHERE d.id=$1 FOR UPDATE OF d`, [input.draftId]))[0];
       if (!draft) return { ok: false as const, code: "not_found" as const };
       if (scannedPalletId !== normalisePalletId(String(draft.pallet_id))) return { ok: false as const, code: "pallet_scan_mismatch" as const };
       const previous = (await runRows(tx, "SELECT idempotency_key, result FROM public.receiving_pallet_commits WHERE draft_id=$1", [input.draftId]))[0];
@@ -282,7 +282,10 @@ export async function commitReceivingPalletDraft(
         return { ok: true as const, replayed: true, palletId: String(saved.palletId), locationLabel: String(saved.locationLabel), cartons: Number(saved.cartons), units: Number(saved.units), inspection: saved.inspection === true };
       }
       if (draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
-      if (draft.wrr_status !== "receiving_in_progress") return { ok: false as const, code: "invalid_status" as const };
+      // A confirmed WRR cannot be locked by the receiving UPDATE policy.
+      // Lock it only for a new commit, after the immutable retry result above.
+      const currentWrr = (await runRows(tx, "SELECT status FROM public.wrr_documents WHERE id=$1 FOR UPDATE", [draft.wrr_id]))[0];
+      if (currentWrr?.status !== "receiving_in_progress") return { ok: false as const, code: "invalid_status" as const };
 
       const savedAllocations = await runRows(tx, `SELECT a.id, a.draft_content_id, a.wrr_item_id, a.item_id,
           a.item_code, a.lot_number, a.location_id, a.carton_count, a.quantity, a.spq_snapshot, a.unit_cbm,

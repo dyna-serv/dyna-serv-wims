@@ -43,7 +43,10 @@ describe("exact mixed-pallet WRR closeout", () => {
     expect(await closeFullyReceivedWrr(tx, wrrId, userId)).toBe(true);
     const lineUpdates = statements.filter((entry) => entry.sql.startsWith("UPDATE public.wrr_items"));
     expect(lineUpdates.map((entry) => entry.params[3])).toEqual(["store", "inspect"]);
+    expect(lineUpdates[0].params[1]).toEqual(expect.any(String));
+    expect(Number.isNaN(Date.parse(String(lineUpdates[0].params[1])))).toBe(false);
     expect(statements.at(-1)?.sql).toContain("status='confirmed'");
+    expect(statements.at(-1)?.params[1]).toBe(lineUpdates[0].params[1]);
     expect(statements.at(-1)?.params[2]).toBe(userId);
   });
 });

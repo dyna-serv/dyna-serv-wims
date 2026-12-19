@@ -30,7 +30,9 @@ export async function closeFullyReceivedWrr(tx: Tx, wrrId: string, userId: strin
       || (line.committed_at != null && Number(line.scanned_qty) !== expected);
   })) return false;
 
-  const completedAt = new Date();
+  // The transaction adapter binds raw params through postgres.js unsafe(),
+  // which accepts timestamp strings but rejects Date objects.
+  const completedAt = new Date().toISOString();
   for (const line of lines) {
     if (line.committed_at == null) {
       await runRows(tx, `UPDATE public.wrr_items SET committed_at=$2,scanned_qty=$3,disposition=$4
