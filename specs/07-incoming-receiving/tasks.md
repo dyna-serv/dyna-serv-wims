@@ -346,6 +346,14 @@ ESLint pass. Print CSS retains one 50mm label per page and a 15mm printed QR.
 
 See [Receiving and Inventory Integration + Mobile Refinement](amendment-receiving-inventory-integration-mobile-refinement-2026-12-17.md). Both parties' approval was confirmed by the user. Runtime tasks require recorded verification before completion.
 
+Receiving typography follow-up (2026-12-19): reviewed current Apple Human
+Interface Guidelines Typography and Accessibility guidance alongside the local
+`/ui-ux-pro-max` hierarchy and legibility rules. The shared four-step workspace
+uses 24px page titles, 20px section titles, 18px group titles, and 14px
+breadcrumbs. The completion state uses concise 14px supporting text and keeps
+its action touch target at least 44px high. Confirmed with TypeScript, targeted
+ESLint, and a production build; mobile browser visual review remains open.
+
 - [x] Reproduce the reported Step 4 failure against PostgreSQL with migrations 0132–0133 applied; capture SQLSTATE/constraint and fix the underlying failing statement or trigger contract. — Found missing UPDATE RLS permission on `wrr_item_putaway_allocations` plus JSONB parameters incorrectly encoded as strings. Added migration 0134 and passed structured JSON values; forced-rollback replay of the actual application transaction now passes all deferred constraints.
 - [ ] Verify a multi-item, multi-lot, split-location placement atomically creates the original pallet, contents, per-carton identities, balances, transactions, and event; retry produces no duplicates.
 - [ ] Verify a failed placement leaves all inventory records unchanged and supports retry with the scanned pallet ID retained.

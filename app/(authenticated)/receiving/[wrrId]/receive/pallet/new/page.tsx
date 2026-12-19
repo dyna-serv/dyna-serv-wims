@@ -86,7 +86,25 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   const receivingComplete = eligibleLineCount > 0 && cartonProgress.complete;
   const nextStagedNeedsLocation = stagedDraftRows.some((draft) => !draftsWithLocations.has(draft.id));
   const canResumeNextStep = remainingCartons === 0 && stagedDraftRows.length > 0;
-  if (receivingComplete && !editDraft) return <ReceivingPageLayout wrrNumber={wrr.wrrNumber}><section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 sm:p-6" role="status"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">Receiving complete</p><h1 className="mt-1 text-2xl font-bold text-emerald-950 sm:text-3xl">All expected pallet contents are placed</h1><p className="mt-3 text-sm text-emerald-950">All {cartonProgress.expected} cartons were committed to inventory. Staged cartons are never counted as posted inventory.</p>{result === "pallet_placed" && <p className="mt-3 text-sm">Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}</p>}<Link href="/receiving" className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-white">Return to Receiving</Link></section></ReceivingPageLayout>;
+  if (receivingComplete && !editDraft) return (
+    <ReceivingPageLayout wrrNumber={wrr.wrrNumber}>
+      <section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 sm:p-5" role="status">
+        <p className="font-label text-sm font-semibold uppercase tracking-wide text-emerald-900">Receiving complete</p>
+        <h1 className="mt-1 font-heading font-bold text-emerald-950">All pallets placed</h1>
+        <p className="mt-2 max-w-prose font-body text-sm leading-5 text-emerald-950">
+          {cartonProgress.expected} {cartonProgress.expected === 1 ? "carton is" : "cartons are"} posted in Inventory.
+        </p>
+        {result === "pallet_placed" && (
+          <p className="mt-2 font-body text-sm leading-5 text-emerald-950">
+            Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}
+          </p>
+        )}
+        <Link href="/receiving" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-label text-sm font-bold text-white">
+          Return to Receiving
+        </Link>
+      </section>
+    </ReceivingPageLayout>
+  );
 
   async function save(formData: FormData) {
     "use server";

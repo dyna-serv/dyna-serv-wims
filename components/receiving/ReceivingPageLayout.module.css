@@ -1,0 +1,26 @@
+.workspace {
+  min-width: 0;
+}
+
+/* Keep the four Receiving steps on one compact heading scale even when the
+   office shell's global heading rules use larger !important sizes. */
+:global(main[data-surface]) .workspace h1 {
+  font-size: var(--text-title-lg) !important;
+  line-height: var(--text-title-lg--line-height) !important;
+}
+
+:global(main[data-surface]) .workspace h2 {
+  font-size: var(--text-title-sm) !important;
+  line-height: var(--text-title-sm--line-height) !important;
+}
+
+:global(main[data-surface]) .workspace h3 {
+  font-size: var(--text-body-lg) !important;
+  line-height: var(--text-body-lg--line-height) !important;
+}
+
+.workspace :global(nav[aria-label="Breadcrumb"] a),
+.workspace :global(nav[aria-label="Breadcrumb"] li[aria-current="page"]) {
+  font-size: var(--text-body-sm);
+  line-height: var(--text-body-sm--line-height);
+}
