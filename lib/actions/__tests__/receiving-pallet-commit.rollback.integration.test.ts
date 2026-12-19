@@ -9,6 +9,7 @@ vi.mock("@/app/(authenticated)/settings/security/actions", () => ({
 
 const databaseUrl = process.env.DATABASE_URL_RUNTIME;
 const draftId = process.env.RECEIVING_TEST_DRAFT_ID ?? "";
+const keepAllocations = process.env.RECEIVING_TEST_KEEP_ALLOCATIONS === "1";
 const sql = databaseUrl ? postgres(databaseUrl, { prepare: false, max: 1, connect_timeout: 10 }) : null;
 
 afterAll(async () => {
@@ -58,7 +59,7 @@ describe("receiving pallet commit rollback integration", () => {
         )
       ORDER BY l.label LIMIT 1
     `)[0];
-    expect(target, "development database must have a free storage location").toBeTruthy();
+    if (!keepAllocations) expect(target, "development database must have a free storage location").toBeTruthy();
 
     await sql!.begin(async (outer) => {
       let savepoint = 0;
@@ -90,7 +91,7 @@ describe("receiving pallet commit rollback integration", () => {
         "SELECT set_config('request.jwt.claims', $1, true)",
         [JSON.stringify({ sub: seed.created_by })],
       );
-      await outer`
+      if (!keepAllocations) await outer`
         UPDATE public.receiving_pallet_draft_allocations
         SET location_id = ${target.id}, updated_at = now()
         WHERE draft_id = ${draftId}

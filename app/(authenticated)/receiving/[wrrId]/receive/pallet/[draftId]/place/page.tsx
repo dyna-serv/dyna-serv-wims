@@ -305,7 +305,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <input type="hidden" name="flowAction" value="verify_qr" />
       </>}
 
-      {palletVerified && !editingAllocations && query.error && <div className="space-y-3">
+      {palletVerified && !editingAllocations && <div className="space-y-3">
         {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
           <label className="flex min-h-11 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
           <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
@@ -314,7 +314,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : "Retry placement"}</button>
+        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : query.error ? "Retry placement" : "Save placement"}</button>
       </div>}
     </form>
   </ReceivingPageLayout>;
