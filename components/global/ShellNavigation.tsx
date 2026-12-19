@@ -292,7 +292,9 @@ function MiniNavLink({
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
           <Counter
             data-testid="approval-count-badge"
-            className={`absolute -top-1 ${controlCenter ? "right-3" : "-right-1"} h-4 min-w-4 rounded-full border border-border bg-error text-surface-white`}
+            className={controlCenter
+              ? "absolute right-0 top-0 z-10 h-5 min-w-5 rounded-full border-2 border-surface-white bg-error text-surface-white"
+              : "absolute -right-1 -top-1 h-4 min-w-4 rounded-full border border-border bg-error text-surface-white"}
           >
             {pendingApprovalCount > 9 ? "9+" : pendingApprovalCount}
           </Counter>

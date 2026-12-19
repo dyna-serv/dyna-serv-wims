@@ -236,6 +236,7 @@ describe("desktop control center sidebar", () => {
     const badge = screen.getByTestId("approval-count-badge");
     expect(badge).toHaveTextContent("3");
     expect(badge.className).toContain("bg-error");
+    expect(badge.className).toContain("right-0 top-0");
   });
 });
 
