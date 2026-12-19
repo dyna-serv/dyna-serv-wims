@@ -2,6 +2,48 @@
 
 Status: Approved — Product Owner and second approver, 2026-12-13 (both confirmed in conversation). Implementation tasks remain open until verified.
 
+## 2026-12-19 — Approved global capacity editor and Receiving recommendations
+
+Both parties approved the attached global rack capacity and location
+synchronization request. Added a separate bulk editor for applying partial
+capacity fields to existing Storage positions across all racks, selected racks,
+or selected levels. Empty-position targeting, override preservation, explicit
+override application, dimension-only CBM preservation, opt-in CBM
+recalculation, occupancy preview, transactional guards, layout versioning,
+and per-location audit are implemented in migrations 0153–0154 and the rack
+editor. Canonical `locations` values remain the shared consumer source and
+successful edits invalidate location-consuming routes.
+
+Receiving now ranks verified eligible locations first, keeps unavailable
+positions searchable with reasons, and evaluates active/staged pallet counts,
+CBM, weight, known dimensions, and stack height. Known failures cannot be
+selected; missing physical evidence remains selectable only with supervisor
+verification before posting. Recommendation and selector tests pass.
+
+- [x] Product Owner approval — User, 2026-12-19 (attached request; both parties approved).
+- [x] Second approver approval — confirmed by User, 2026-12-19.
+- [x] Targeted TypeScript, ESLint, selector, recommendation, action, and query tests.
+- [x] Disposable PostgreSQL 16 replay and transaction tests for migrations 0153–0154. Verified dimension-only edits preserve CBM, opt-in recalculation, weight-only edits, override protection/replacement, stale-version rejection, audit writes, and physical-limit configuration (2/2 integration tests).
+- [x] Production build and `git diff --check` pass. Build retains the repository's
+  CSS optimizer warning for the existing escaped `print:hidden` selector.
+- [ ] Full regression: Receiving passed 431/453 tests; 22 tests fail in legacy
+  whole-line/carton-scan and retired page-contract suites. The full suite passed
+  3,772/3,877 tests with 105 failures across 29 suites. These broader failures
+  need their owning workflow contracts reviewed before changing unrelated
+  modules. Mobile/browser and consumer-by-consumer live database parity remain
+  open.
+- [ ] Apply migrations to any shared/production database only after its own
+  migration rehearsal and separate explicit authorization.
+
+Verification update (2026-12-19): Docker became available and the clean
+disposable PostgreSQL 16 replay passed. The initial run exposed a test-only RLS
+visibility issue in the audit assertion; the assertion now uses the privileged
+fixture connection, and the rerun passed. Focused Receiving and layout tests
+pass 27/27, `npm run typecheck`, targeted ESLint, and `git diff --check` pass.
+No shared or production database was modified. Broader regression failures and
+manual mobile/browser, consumer parity, rollback, and performance reviews remain
+open as listed above.
+
 ## Approved pallet monitoring/location integration — 2026-12-15
 
 See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md).

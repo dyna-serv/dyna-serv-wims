@@ -21,6 +21,7 @@ describe("saved warehouse layout", () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
     const layout = await getSavedWarehouseLayout({ execute });
     expect(layout.version).toBe(7);

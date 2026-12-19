@@ -28,4 +28,40 @@ describe("LocationCombobox", () => {
     fireEvent.click(screen.getByRole("option", { name: /A1-02/ }));
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
+
+  it("keeps an unverified but available position selectable and explains supervisor approval", () => {
+    const onChange = vi.fn();
+    render(
+      <LocationCombobox
+        id="location-fit"
+        options={[{
+          id: "A1-04",
+          label: "A1-04",
+          detail: "Storage · 165.00 CBM remaining",
+          physicalFitUnverified: true,
+        }]}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.focus(screen.getByRole("combobox"));
+    expect(screen.getByText(/Physical fit not verified/i)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /A1-04/i })).not.toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("option", { name: /A1-04/i }));
+    expect(onChange).toHaveBeenCalledWith("A1-04");
+  });
+
+  it("shows verified recommendations first and keeps searched unavailable positions visible afterward", () => {
+    render(<LocationCombobox id="ordered" options={[
+      { id: "A1-01", label: "A1-01", detail: "Location full", disabled: true, recommendationRank: 3 },
+      { id: "A1-03", label: "A1-03", detail: "Physical fit not verified", physicalFitUnverified: true, recommendationRank: 2 },
+      { id: "A1-02", label: "A1-02", detail: "165 CBM available", recommendationRank: 1 },
+    ]} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim().slice(0, 5)))
+      .toEqual(["A1-02", "A1-03", "A1-01"]);
+    fireEvent.change(input, { target: { value: "A1-01" } });
+    expect(screen.getByRole("option", { name: /A1-01/i })).toHaveAttribute("aria-disabled", "true");
+  });
 });

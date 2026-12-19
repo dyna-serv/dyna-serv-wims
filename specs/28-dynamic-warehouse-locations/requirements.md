@@ -31,6 +31,12 @@ Product Owner decision, 2026-12-13: keep all unmatched locations in an Unmapped 
 11. Save checks a layout version against concurrent edits; on conflict, preserve the user's draft and offer a review/reload path. Undo/redo affect only unsaved edits. Show a server-verified impact summary before structural save and report success only after commit.
 12. Location exports, dashboard, reports, receiving, transfers, picking, and inventory views use shared effective capacity and operational-status logic. Existing financial and inventory history remains untouched by layout edits.
 
+## Approved global rack-capacity editor follow-up — 2026-12-19
+
+The Product Owner and second approver approved an explicit bulk operation for updating existing Storage positions. Rack defaults continue to affect newly created positions only. Authorized users may apply selected fields to all racks, selected racks, selected rack levels, or empty positions. Blank fields preserve their current values. Existing cell, level, and per-position overrides remain unchanged by default; an explicit option applies only the selected fields to overridden positions. Changing dimensions alone preserves effective CBM; geometric recalculation requires an explicit choice. Every target is previewed, occupancy/fit guards are transactional, every changed location is audited, and canonical `locations` values remain the shared capacity source for consumers.
+
+Receiving suggestions use the latest active Storage location configuration and current committed plus staged occupancy. Eligible positions sort first; known inactive, merged, full, CBM-insufficient, weight, dimension, or stacking failures remain searchable with a reason and cannot be selected. Missing physical evidence remains an unverified-fit state requiring supervisor review before posting, while capacity and known safety failures remain hard blocks. Commit-time checks remain authoritative.
+
 ## Boundaries and unresolved decisions
 
 - No destructive production migration or production inventory change is authorized by this draft.

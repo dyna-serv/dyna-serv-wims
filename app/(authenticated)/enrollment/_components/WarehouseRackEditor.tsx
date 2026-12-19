@@ -9,6 +9,7 @@ import type { SavedMapCell, SavedWarehouseLayout } from "@/lib/db/queries/wareho
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import type { RackLayout } from "@/lib/location-map/layout";
 import { reflowWarehouseRacks, savedRackPositions, type RackMapPositions } from "@/lib/location-map/rack-reflow";
+import { WarehouseRackCapacityBulkEditor } from "./WarehouseRackCapacityBulkEditor";
 
 function draftForRack(rack: RackLayout | undefined, layout: SavedWarehouseLayout): RackInput {
   return {
@@ -40,6 +41,7 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [showBulkCapacity, setShowBulkCapacity] = useState(false);
   const [isRearranging, setIsRearranging] = useState(false);
   const [rackPositions, setRackPositions] = useState<RackMapPositions>(() => savedRackPositions(layout.racks));
   const [positionUndoStack, setPositionUndoStack] = useState<RackMapPositions[]>([]);
@@ -75,7 +77,10 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
           <h3 className="font-heading text-lg font-semibold text-on-surface">Warehouse layout</h3>
           <p className="text-sm text-text-grey">Layout version {layout.version}. Rack editing is available to location managers.</p>
         </div>
-        <button type="button" onClick={() => { setRackPositions(savedRackPositions(layout.racks)); setIsEditing(true); setMessage(""); }} className="min-h-11 rounded-lg bg-brand-navy px-4 font-semibold text-white">Edit layout</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => { setRackPositions(savedRackPositions(layout.racks)); setIsEditing(true); setShowBulkCapacity(true); setMessage(""); }} className="min-h-11 rounded-lg border border-brand-navy px-4 font-semibold text-brand-navy">Bulk Edit Rack Capacity</button>
+          <button type="button" onClick={() => { setRackPositions(savedRackPositions(layout.racks)); setIsEditing(true); setMessage(""); }} className="min-h-11 rounded-lg bg-brand-navy px-4 font-semibold text-white">Edit layout</button>
+        </div>
       </div>
       {message && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{message}</p>}
     </section>
@@ -263,10 +268,12 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
           <p className="text-sm text-text-grey">Create a rack or edit its name and map footprint. New cells start unassigned.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setShowBulkCapacity((open) => !open)} disabled={isRearranging} className="min-h-11 rounded-lg border border-brand-navy px-4 font-semibold text-brand-navy disabled:opacity-50">Bulk Edit Rack Capacity</button>
           <button type="button" onClick={beginRearranging} disabled={isPending || isRearranging} className="min-h-11 rounded-lg border border-brand-navy px-4 font-semibold text-brand-navy disabled:opacity-50">Rearrange all racks</button>
           <button type="button" onClick={() => selectDraft(draftForRack(undefined, layout))} disabled={isRearranging} className="min-h-11 rounded-lg bg-brand-navy px-4 font-semibold text-white disabled:opacity-50">Add rack</button>
         </div>
       </div>
+      {showBulkCapacity && <WarehouseRackCapacityBulkEditor layout={layout} rows={rows} onClose={() => setShowBulkCapacity(false)} />}
       <div className="mt-3 flex flex-wrap gap-2" aria-label="Edit a rack">
         {layout.racks.map((rack) => (
           <div key={rack.id ?? rack.rack} className="inline-flex items-center gap-1">
@@ -538,6 +545,7 @@ function WarehouseCapacityEditor({ layout, location }: { layout: SavedWarehouseL
     setError(""); setMessage("");
     startTransition(async () => {
       const result = await configureStoragePositionPhysicalLimits({
+        expectedVersion: layout.version,
         locationId: location.id,
         maxWeightKg: Number(maxWeight),
         maxPalletCount: Number(maxPallets),

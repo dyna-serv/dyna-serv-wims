@@ -54,7 +54,7 @@ export type ReceivingPalletAllocationInput = {
 
 export type SaveReceivingPalletAllocationsResult =
   | { ok: true; allocations: Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "save_failed" };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "approval_pending" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "save_failed" };
 
 function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0,32).split("");
@@ -650,6 +650,10 @@ export async function saveReceivingPalletDraftAllocations(
       const draft = (await runRows(tx, `SELECT id, status, wrr_id, pallet_id FROM public.receiving_pallet_drafts WHERE id=$1 FOR UPDATE`, [input.draftId]))[0];
       if (!draft) return { ok: false as const, code: "not_found" as const };
       if (draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
+      const pendingFitApproval = (await runRows(tx, `SELECT id FROM public.approval_requests
+        WHERE target_resource_id=$1 AND approval_type='receiving_physical_fit' AND status='pending' AND expiry_at>now()
+        FOR UPDATE`, [input.draftId]))[0];
+      if (pendingFitApproval) return { ok: false as const, code: "approval_pending" as const };
       const contents = await runRows(tx, `SELECT dc.id, dc.wrr_item_id, dc.item_id, dc.lot_number, dc.carton_count,
           dc.quantity, dc.spq_snapshot, i.code, COALESCE(dc.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm
         FROM public.receiving_pallet_draft_contents dc

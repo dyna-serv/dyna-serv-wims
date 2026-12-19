@@ -59,9 +59,17 @@ export async function resetDatabase(sql: Sql) {
   await sql.unsafe(`DROP SCHEMA IF EXISTS auth CASCADE`);
   await sql.unsafe(`DROP SCHEMA IF EXISTS rbac_internal CASCADE`);
   await sql.unsafe(`DROP SCHEMA IF EXISTS offline_internal CASCADE`);
+  await sql.unsafe(`DROP SCHEMA IF EXISTS wims_security CASCADE`);
   await sql.unsafe(`DROP SCHEMA IF EXISTS storage CASCADE`);
   await sql.unsafe(`CREATE SCHEMA public`);
   await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS auth`);
+  // Hosted environments provide this protected helper outside the application
+  // migration chain. Keep the disposable vanilla-Postgres fixture equivalent
+  // for migration replay and normal authenticated-user tests.
+  await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS wims_security`);
+  await sql.unsafe(`GRANT USAGE ON SCHEMA wims_security TO PUBLIC`);
+  await sql.unsafe(`CREATE OR REPLACE FUNCTION wims_security.password_allowed() RETURNS boolean
+    LANGUAGE sql STABLE AS $$ SELECT true $$`);
   await sql.unsafe(`
     CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
       SELECT nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid

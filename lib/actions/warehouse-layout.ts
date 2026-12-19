@@ -35,6 +35,11 @@ const rackInput = z.object({
 export type RackInput = z.input<typeof rackInput>;
 export type SaveRackResult = { ok: true; version: number } | { ok: false; error: string; conflict?: boolean };
 
+function revalidateLocationConsumers() {
+  for (const path of ["/enrollment", "/master-data/locations", "/inventory", "/receiving", "/transfers", "/pick-lists", "/outgoing", "/dashboard", "/reports"]) revalidatePath(path);
+  for (const path of ["/inventory/pallets/[palletId]", "/receiving/[wrrId]/receive", "/transfers/[transferId]", "/pick-lists/[pickListId]/pick"]) revalidatePath(path, "page");
+}
+
 export async function saveWarehouseRack(input: RackInput): Promise<SaveRackResult> {
   const parsed = rackInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the rack code, grid size, and map dimensions." };
@@ -227,6 +232,7 @@ const capacityInput = z.object({
 });
 
 const physicalLimitInput = z.object({
+  expectedVersion: z.number().int().positive(),
   locationId: z.uuid(),
   maxWeightKg: z.number().finite().positive(),
   maxPalletCount: z.number().int().min(1).max(100),
@@ -237,25 +243,27 @@ const physicalLimitInput = z.object({
   }
 });
 
-export async function configureStoragePositionPhysicalLimits(input: z.input<typeof physicalLimitInput>): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function configureStoragePositionPhysicalLimits(input: z.input<typeof physicalLimitInput>): Promise<SaveRackResult> {
   const parsed = physicalLimitInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter a positive weight limit and valid pallet count and stacking height." };
   const data = parsed.data;
   try {
     const result = await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
-      const db = tx.db as { execute: (query: ReturnType<typeof sql>) => Promise<Array<{ id: string }>> };
-      const rows = await db.execute(sql`UPDATE public.locations SET
-        max_weight_kg=${data.maxWeightKg}, max_pallet_count=${data.maxPalletCount},
-        stacking_allowed=${data.maxPalletCount > 1}, max_stack_height_cm=${data.maxStackHeightCm}
-        WHERE id=${data.locationId} AND is_active=true AND location_type='storage'
-        AND rbac_internal.has_permission('locations','manage','global') RETURNING id`);
-      return rows.length > 0;
+      const db = tx.db as { execute: (query: ReturnType<typeof sql>) => Promise<Array<{ result: { version: number } }>> };
+      const rows = await db.execute(sql`SELECT public.configure_warehouse_storage_position_limits(
+        ${data.expectedVersion},${data.locationId},${data.maxWeightKg},${data.maxPalletCount},${data.maxStackHeightCm}
+      ) AS result`);
+      return rows[0]?.result;
     });
     if (result.kind === "unauthenticated") return { ok: false, error: "Your session has expired. Sign in and try again." };
     if (!result.value) return { ok: false, error: "This Storage position could not be updated. Check your access and its active status." };
-    revalidatePath("/enrollment");
-    return { ok: true };
+    revalidateLocationConsumers();
+    return { ok: true, version: result.value.version };
   } catch (error) {
+    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code;
+    if (code === "40001") return { ok: false, error: "The layout changed. Review it before saving physical limits.", conflict: true };
+    if (code === "42501") return { ok: false, error: "You do not have permission to change this position's physical limits." };
+    if (code === "23514") return { ok: false, error: "These limits would violate current pallet capacity or physical fit. No changes were saved." };
     console.error("Storage position limits could not be saved", error);
     return { ok: false, error: "The limits could not be saved. Review the position's existing pallets and try again." };
   }
@@ -284,7 +292,7 @@ export async function configureWarehouseLocationCapacity(input: z.input<typeof c
     });
     if (result.kind === "unauthenticated") return { ok: false, error: "Your session has expired. Sign in and try again." };
     if (!result.value) return { ok: false, error: "The capacity was not saved. Try again." };
-    revalidatePath("/enrollment");
+    revalidateLocationConsumers();
     return { ok: true, version: result.value.version };
   } catch (error) {
     const cause = error as { code?: string; cause?: { code?: string } };
@@ -414,6 +422,63 @@ export async function configureWarehouseRackDefaults(input: { expectedVersion: n
   }
 }
 
+const bulkCapacityInput = z.object({
+  expectedVersion: z.number().int().positive(),
+  rackIds: z.array(z.uuid()).min(1).max(100),
+  levels: z.array(z.object({ rackId: z.uuid(), level: z.number().int().positive() })).max(3000),
+  onlyEmpty: z.boolean(),
+  changes: z.object({
+    lengthCm: z.number().finite().positive().lt(1000000).optional(),
+    widthCm: z.number().finite().positive().lt(1000000).optional(),
+    heightCm: z.number().finite().positive().lt(1000000).optional(),
+    maxCbm: z.number().finite().positive().lt(1000000).optional(),
+    maxWeightKg: z.number().finite().positive().lt(1000000).nullable().optional(),
+    maxPalletCount: z.number().int().min(1).max(100).optional(),
+    maxStackHeightCm: z.number().finite().positive().lt(1000000).nullable().optional(),
+  }).refine((value) => Object.keys(value).length > 0, "Choose at least one capacity field."),
+  replaceOverrides: z.boolean(),
+  recalculateCbm: z.boolean(),
+});
+
+export type BulkCapacitySaveResult = SaveRackResult & { updatedCount?: number; skippedOverrides?: number };
+
+/** Apply selected capacity changes to canonical Storage locations in one DB transaction. */
+export async function bulkConfigureWarehouseStoragePositions(input: z.input<typeof bulkCapacityInput>): Promise<BulkCapacitySaveResult> {
+  const parsed = bulkCapacityInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Check the selected rack scope and capacity values." };
+  if (parsed.data.recalculateCbm && !(parsed.data.changes.lengthCm && parsed.data.changes.widthCm && parsed.data.changes.heightCm)) {
+    return { ok: false, error: "Enter length, width, and height to recalculate CBM." };
+  }
+  if (parsed.data.changes.maxPalletCount && parsed.data.changes.maxPalletCount > 1 && parsed.data.changes.maxStackHeightCm === undefined) {
+    return { ok: false, error: "Enter a stacking height when allowing more than one pallet." };
+  }
+  const data = parsed.data;
+  try {
+    const result = await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
+      const db = tx.db as { execute: (query: ReturnType<typeof sql>) => Promise<Array<{ result: { version: number; updatedCount: number; skippedOverrides: number } }>> };
+      const rows = await db.execute(sql`
+        SELECT public.bulk_configure_warehouse_storage_positions(
+          ${data.expectedVersion}, ${data.rackIds}::uuid[], ${JSON.stringify(data.levels)}::jsonb,
+          ${data.onlyEmpty}, ${JSON.stringify(data.changes)}::jsonb, ${data.replaceOverrides}, ${data.recalculateCbm}
+        ) AS result
+      `);
+      return rows[0]?.result;
+    });
+    if (result.kind === "unauthenticated") return { ok: false, error: "Your session has expired. Sign in and try again." };
+    if (!result.value) return { ok: false, error: "No Storage positions were changed. Review the selected scope and try again." };
+    revalidateLocationConsumers();
+    return { ok: true, version: result.value.version, updatedCount: result.value.updatedCount, skippedOverrides: result.value.skippedOverrides };
+  } catch (error) {
+    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code;
+    if (code === "40001") return { ok: false, error: "The layout changed. Review the latest version before applying capacity.", conflict: true };
+    if (code === "42501") return { ok: false, error: "You do not have permission to change Storage capacity." };
+    if (code === "22023") return { ok: false, error: "No Storage positions matched the scope, or the values need review. Refresh the layout and try again." };
+    if (code === "23514") return { ok: false, error: "One or more positions would violate current pallet capacity or fit. No changes were saved." };
+    console.error("Bulk Storage capacity update failed", error);
+    return { ok: false, error: "Storage capacity could not be updated. No changes were saved. Try again or contact a supervisor." };
+  }
+}
+
 export async function resizeWarehouseRackGrid(input: { expectedVersion: number; rackId: string; levels: number; positions: number }): Promise<SaveRackResult> {
   const parsed = z.object({ expectedVersion: z.number().int().positive(), rackId: z.uuid(), levels: z.number().int().min(1).max(30), positions: z.number().int().min(1).max(100) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter between 1 and 30 levels and 1 and 100 positions." };
@@ -475,6 +540,6 @@ export async function archiveWarehouseArea(input:{expectedVersion:number;id:stri
 
 export async function restoreWarehouseLocationLayoutDefaults(input:{expectedVersion:number;locationId:string}):Promise<SaveRackResult>{
  const parsed=z.object({expectedVersion:z.number().int().positive(),locationId:z.uuid()}).safeParse(input);if(!parsed.success)return{ok:false,error:"Choose a mapped storage location."};
- try{const result=await withRlsTransaction({getAuthenticatedSession,pool:rlsPool},async(tx)=>{const db=tx.db as{execute:(query:ReturnType<typeof sql>)=>Promise<Array<{result:{version:number}}>>};const rows=await db.execute(sql`SELECT public.restore_warehouse_location_layout_defaults(${parsed.data.expectedVersion},${parsed.data.locationId}) AS result`);return rows[0]?.result;});if(result.kind==="unauthenticated")return{ok:false,error:"Your session has expired. Sign in and try again."};if(!result.value)return{ok:false,error:"Layout defaults were not applied. Try again."};revalidatePath("/enrollment");return{ok:true,version:result.value.version};}
+ try{const result=await withRlsTransaction({getAuthenticatedSession,pool:rlsPool},async(tx)=>{const db=tx.db as{execute:(query:ReturnType<typeof sql>)=>Promise<Array<{result:{version:number}}>>};const rows=await db.execute(sql`SELECT public.restore_warehouse_location_layout_defaults(${parsed.data.expectedVersion},${parsed.data.locationId}) AS result`);return rows[0]?.result;});if(result.kind==="unauthenticated")return{ok:false,error:"Your session has expired. Sign in and try again."};if(!result.value)return{ok:false,error:"Layout defaults were not applied. Try again."};revalidateLocationConsumers();return{ok:true,version:result.value.version};}
  catch(error){const code=(error as{code?:string;cause?:{code?:string}}).code??(error as{cause?:{code?:string}}).cause?.code;if(code==="40001")return{ok:false,error:"The layout changed. Review it before restoring defaults.",conflict:true};if(code==="22023")return{ok:false,error:"This location is not linked to an active rack, or no usable defaults are configured."};if(code==="42501")return{ok:false,error:"You do not have permission to change this location."};console.error("Restore location defaults failed",error);return{ok:false,error:"Layout defaults could not be applied. Try again or contact a supervisor."};}
 }

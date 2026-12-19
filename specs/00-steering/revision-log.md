@@ -1,5 +1,41 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-19 — Receiving continuation, shared stage layout, and fit approval handoff
+
+The Step 1 continuation bug came from using the filtered editable-line list as
+the completion signal: committed, malformed, or otherwise non-editable WRR
+lines could make the page look complete without proving that all expected
+cartons were committed. Staged pallets were listed without their carton totals
+or a per-pallet next action. Step 1 also used a narrower page width than
+Location, Pallet QR, and Confirmation.
+
+Step 1 now computes expected, committed, staged, and unallocated cartons
+separately. It only shows Receiving complete when valid WRR lines are fully
+committed and no staged pallets remain. Staged pallet cards show item/lot line
+and carton totals, preserve the distinction between staged and posted stock,
+and resume at Location Assignment or Pallet QR. All four stages and the split
+recovery route use the same 960px responsive receiving shell and aligned
+heading, button, and spacing styles.
+
+Physical-fit review was also presented inline on the worker's placement page,
+mixing the request and supervisor decision actions. Requests now remain staged
+with their pallet, allocations, and scanned Pallet ID; the worker sees
+"Awaiting supervisor verification," while authorized non-requesters use the
+Approval detail route. Pending allocations are locked in both the UI and server
+action so the reviewed snapshot cannot drift. Rejection notes are surfaced with
+a path back to change the location. Unconfigured positions remain selectable when known CBM and
+pallet-slot limits allow, with a clear physical-fit warning and supervisor
+approval requirement.
+
+Reviewed Apple HIG Layout, Typography, Buttons, and Accessibility, and the
+local `/ui-ux-pro-max` skill. Applied adaptive widths, hierarchy, touch-sized
+controls, visible states, and accessible status text as web patterns; no
+Apple-platform conformance is claimed. Targeted Receiving UI/action tests and
+typecheck pass. Wider legacy receiving suites still fail on assertions for
+retired per-line/carton-scan screens; the rollback-only database test could not
+connect because the configured Supabase host failed DNS resolution. Database
+workflow verification remains open.
+
 ## 2026-12-18 — Approved Master Inventory pallet monitoring and digital carton traceability
 
 The Product Owner and second approver approved the attached Master Inventory
@@ -3677,3 +3713,43 @@ amendment-2026-12-18.md`; requirements/design/tasks updated for 01, 06, 07,
 08, 23, 25, and 26. UI guidance reviewed: Apple HIG Layout, Inputs, and
 Accessibility; local `/ui-ux-pro-max` guidance for progressive disclosure,
 compact forms, and clear validation feedback.
+
+## 2026-12-19 — Approved global rack capacity editor and location synchronization
+
+Both parties approved the attached global capacity editor request. Rack
+defaults remain defaults for newly created positions; existing positions now
+have a separate, versioned bulk edit flow that targets all racks, selected
+racks, selected levels, or empty positions. Partial updates preserve unrelated
+fields and existing dimension/CBM overrides unless the user explicitly applies
+the changed fields to overridden positions. Dimension-only edits preserve
+effective CBM; geometric recalculation is explicit. The transaction updates
+canonical `locations` capacity, audits each target, and enforces capacity and
+physical-fit guards. Location-consuming Next.js paths are revalidated after
+the saved transaction.
+
+Receiving recommendations now use current location limits and occupancy,
+including active pallets and other staged allocations, and sort verifiably
+eligible positions first. Known invalid positions remain searchable with a
+specific disabled reason. The migration-backed integration suite is present,
+but real-Postgres verification remains open because no disposable database URL
+or running local PostgreSQL service was available; Docker Desktop's daemon was
+also unavailable. No database migration was applied to a shared or production
+environment.
+
+UI guidance reviewed: Apple HIG Layout, Typography, Buttons, Inputs, and
+Accessibility; `specs/00-steering/ui-ux-design-plan.md`; and
+`.claude/skills/ui-ux-pro-max/SKILL.md` (responsive forms, bulk editing,
+numeric input, touch and keyboard interaction, and accessible feedback).
+These were applied as web patterns; no Apple-platform conformance is claimed.
+
+Verification continuation (2026-12-19): after the user made the local Docker
+daemon available, a clean disposable PostgreSQL 16 replay applied migrations
+0153–0154. Both integration cases passed, covering effective-CBM preservation,
+explicit recalculation, weight-only edits, override preservation/replacement,
+stale layout versions, per-location audit writes, and versioned physical limits.
+Focused Receiving/layout tests passed 27/27; typecheck, targeted ESLint, and
+`git diff --check` passed. The test's audit assertion was corrected to query
+through the privileged fixture connection rather than the authenticated role.
+No shared or production database was changed. Broader legacy regression failures
+and manual device, performance, and consumer-parity review remain open; see
+`specs/28-dynamic-warehouse-locations/tasks.md`.

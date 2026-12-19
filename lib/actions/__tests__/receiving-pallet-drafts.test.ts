@@ -68,4 +68,25 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
     expect(executedSql.some((sql) => sql.startsWith("INSERT") || sql.startsWith("UPDATE"))).toBe(false);
     expect(conn.commit).toHaveBeenCalledOnce();
   });
+
+  it("locks saved pallet allocations while a physical-fit request is pending", async () => {
+    const { saveReceivingPalletDraftAllocations } = await import("../receiving-pallet-drafts");
+    const { deps } = mockRlsDeps({}, undefined, async (statement) => {
+      const text = (statement as { sql?: string }).sql ?? "";
+      if (text.includes("FROM public.receiving_pallet_drafts WHERE id=$1 FOR UPDATE")) {
+        return [{ id: "22222222-2222-2222-2222-222222222222", status: "staged", wrr_id: "44444444-4444-4444-4444-444444444444", pallet_id: palletId }];
+      }
+      if (text.includes("FROM public.approval_requests") && text.includes("receiving_physical_fit")) {
+        return [{ id: "77777777-7777-7777-7777-777777777777" }];
+      }
+      return [];
+    });
+
+    const result = await saveReceivingPalletDraftAllocations(resolver, {
+      draftId: "22222222-2222-2222-2222-222222222222",
+      allocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationLabel: "A1-04", cartonCount: 1 }],
+    }, deps);
+
+    expect(result).toEqual({ ok: false, code: "approval_pending" });
+  });
 });
