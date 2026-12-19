@@ -7,7 +7,6 @@ export type LocationOption = {
   label: string;
   detail?: string;
   capacity?: { occupied: number; maximum: number; remaining?: number };
-  physicalFitUnverified?: boolean;
   recommendationRank?: number;
   searchTerms?: string[];
   disabled?: boolean;
@@ -224,7 +223,6 @@ export function LocationCombobox({
                 >
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
                   {!compact && option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
-                  {!compact && option.physicalFitUnverified && <span className="block font-body text-label-xs font-semibold text-amber-800">Fit check required before posting</span>}
                   {option.capacity && (
                     <span className={compact ? "mt-1 block" : "mt-2 block"}>
                       <span className={`mb-1 flex flex-wrap justify-between gap-x-2 font-label text-on-surface ${compact ? "text-label-xs" : "text-body-md"}`}>

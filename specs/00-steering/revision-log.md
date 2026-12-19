@@ -3828,3 +3828,21 @@ existing `<img>` optimization warning in `ShellChrome.tsx`. The 44px icon row
 and active pill remain centered in the 88px collapsed rail; the header and page
 offsets match the new rail width. Expanded width and navigation behavior are
 unchanged.
+
+## 2026-12-19 — Receiving Step 2 capacity-only correction
+
+The Product Owner directed removal of physical-fit checks and supervisor
+approval as Receiving blockers. Receiving still checks active Storage status,
+CBM capacity, pallet-count, carton conservation, identity, authorization,
+expiry, and transaction integrity. The prior physical-fit approval amendment
+is superseded; historical approval records and permissions are retained.
+
+Implementation removes the Receiving fit approval UI and gating, preserves
+UUID-based location assignment, and adds migration
+`0156_receiving_capacity_only_placement.sql` to route only staged Receiving
+placements through the existing active-location/CBM/pallet-count reservation
+guard. Other pallet/location writes retain the full capacity guard. Focused
+Receiving tests pass (15/15) and TypeScript passes. The actual database workflow
+remains unverified: the configured `DATABASE_URL_RUNTIME` host failed DNS
+resolution (`ENOTFOUND`) from this environment, so no migration or allocation
+write was attempted.

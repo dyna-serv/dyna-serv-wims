@@ -45,32 +45,10 @@ describe("LocationCombobox", () => {
     expect(input).toHaveValue("B1-01");
   });
 
-  it("keeps an unverified but available position selectable and explains supervisor approval", () => {
-    const onChange = vi.fn();
-    render(
-      <LocationCombobox
-        id="location-fit"
-        options={[{
-          id: "A1-04",
-          label: "A1-04",
-          detail: "Storage · 165.00 CBM remaining",
-          physicalFitUnverified: true,
-        }]}
-        onChange={onChange}
-      />,
-    );
-
-    fireEvent.focus(screen.getByRole("combobox"));
-    expect(screen.getByText(/Fit check required before posting/i)).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /A1-04/i })).not.toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(screen.getByRole("option", { name: /A1-04/i }));
-    expect(onChange).toHaveBeenCalledWith("A1-04");
-  });
-
   it("shows verified recommendations first and keeps searched unavailable positions visible afterward", () => {
     render(<LocationCombobox id="ordered" options={[
       { id: "A1-01", label: "A1-01", detail: "Location full", disabled: true, recommendationRank: 3 },
-      { id: "A1-03", label: "A1-03", detail: "Physical fit not verified", physicalFitUnverified: true, recommendationRank: 2 },
+      { id: "A1-03", label: "A1-03", detail: "Storage · 165 CBM available", recommendationRank: 2 },
       { id: "A1-02", label: "A1-02", detail: "165 CBM available", recommendationRank: 1 },
     ]} />);
     const input = screen.getByRole("combobox");
@@ -79,5 +57,22 @@ describe("LocationCombobox", () => {
       .toEqual(["A1-02", "A1-03", "A1-01"]);
     fireEvent.change(input, { target: { value: "A1-01" } });
     expect(screen.getByRole("option", { name: /A1-01/i })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("filters case-insensitive single-letter partial queries and leaves assignment blank until selection", () => {
+    const onChange = vi.fn();
+    render(<LocationCombobox id="letter-filter" name="location" options={[
+      { id: "uuid-b1", label: "B1-01" }, { id: "uuid-b2", label: "B1-02" }, { id: "uuid-a1", label: "A1-07" },
+    ]} onChange={onChange} required />);
+    const input = screen.getByRole("combobox");
+    expect(input).toHaveValue("");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "b" } });
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "A" } });
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("option", { name: "A1-07" }));
+    expect(onChange).toHaveBeenLastCalledWith("uuid-a1");
   });
 });

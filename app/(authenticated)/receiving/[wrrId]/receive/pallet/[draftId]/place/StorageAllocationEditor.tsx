@@ -43,9 +43,6 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
   const complete = allContentsAssigned && chosenOptionsValid && capacityValid;
   const totalCartons = contents.reduce((sum, content) => sum + content.cartonCount, 0);
   const totalCbm = contents.reduce((sum, content) => sum + content.cartonCount * (Number(content.unitCbm) || 0), 0);
-  const selectedFitUnverified = allocations.some((allocation) =>
-    options.find((option) => option.id === allocation.locationId)?.physicalFitUnverified,
-  );
 
   function updateDestination(contentId: string, index: number, field: keyof Destination, value: string | number) {
     setDestinationsByContent((current) => ({
@@ -81,7 +78,6 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
         <h2 className="text-base font-bold">2. Choose a location for each item and lot</h2>
         <p className="mt-1 text-sm text-slate-700">Keep this Pallet ID for the original pallet group. Assign each carton count to an available Storage location; split an item and lot row across locations when needed. Live capacity is shown in each suggestion.</p>
       </div>
-      {selectedFitUnverified && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><span className="font-semibold">Physical fit not verified.</span> This location is selectable because its CBM and pallet-count limits allow the allocation. A supervisor must approve the physical fit before inventory can be posted.</p>}
       {batchPallets.length > 1 && <section aria-label="Pallet location status" className="space-y-2 rounded-lg border border-slate-200 p-3"><h3 className="font-semibold">Pallets in this batch</h3><ul className="space-y-2">{batchPallets.map((pallet) => <li key={pallet.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2"><span className="min-w-0 break-all font-mono text-sm font-bold">{pallet.palletId}{pallet.id === currentDraftId ? " · Current" : ""}</span><span className="flex shrink-0 items-center gap-3">{pallet.completed ? <><span className="font-semibold text-emerald-700">Completed</span>{pallet.id !== currentDraftId && <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and edit completed pallet ${pallet.palletId}`}>Edit</button>}</> : pallet.id === currentDraftId ? <span className="font-semibold text-amber-800">Pending</span> : <button type="submit" name="targetDraftId" value={pallet.id} disabled={!complete} className="min-h-11 rounded-lg border border-brand-navy px-3 font-semibold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`Save current pallet and open pending pallet ${pallet.palletId}`}>Pending</button>}</span></li>)}</ul></section>}
       <div className="space-y-3">
         {contents.map((content) => {

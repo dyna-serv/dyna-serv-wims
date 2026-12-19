@@ -12,7 +12,6 @@ import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import { summarizeReceivingCartons, type ReceivingCartonLineProgress } from "@/lib/receiving/pallet-progress";
-import { approvalRequests } from "@/lib/db/schema/approvals";
 import Link from "next/link";
 
 export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string; released?: string; created?: string; result?: string; pallet?: string; location?: string; cartons?: string; reason?: string; editDraftId?: string }> }) {
@@ -57,21 +56,6 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
     .groupBy(receivingPalletDraftContents.draftId);
   const stagedSummaryByDraft = new Map(stagedContentSummary.map((row) => [row.draftId, { cartons: Number(row.cartons ?? 0), lines: Number(row.lines ?? 0) }]));
-  const fitApprovalRows = stagedDraftRows.length > 0
-    ? await db.select({ draftId: approvalRequests.targetResourceId, status: approvalRequests.status })
-      .from(approvalRequests)
-      .where(and(
-        eq(approvalRequests.approvalType, "receiving_physical_fit"),
-        inArray(approvalRequests.targetResourceId, stagedDraftRows.map((draft) => draft.id)),
-        sql`${approvalRequests.expiryAt}>now()`,
-        sql`${approvalRequests.targetSnapshot}=public.receiving_fit_snapshot(${approvalRequests.targetResourceId})`,
-      ))
-      .orderBy(sql`${approvalRequests.createdAt} DESC`)
-    : [];
-  const fitStatusByDraft = new Map<string, string>();
-  for (const approval of fitApprovalRows) {
-    if (!fitStatusByDraft.has(approval.draftId)) fitStatusByDraft.set(approval.draftId, approval.status);
-  }
   const lines = [];
   const cartonProgressLines: ReceivingCartonLineProgress[] = [];
   let invalidLineCount = 0;
@@ -151,16 +135,8 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
         <ul className="mt-3 space-y-2">{stagedDraftRows.map((draft) => {
           const assigned = draftsWithLocations.has(draft.id);
           const summary = stagedSummaryByDraft.get(draft.id) ?? { cartons: 0, lines: 0 };
-          const fitStatus = fitStatusByDraft.get(draft.id);
-          const progressMessage = fitStatus === "pending"
-            ? "Awaiting supervisor verification · staged, not posted"
-            : fitStatus === "approved"
-              ? "Supervisor approved · placement still needs confirmation"
-              : fitStatus === "rejected"
-                ? "Supervisor rejected · change the location and retry"
-                : assigned ? "Location saved · ready to print Pallet QR · staged, not posted" : "Next: assign a storage location · staged, not posted";
-          const progressClass = fitStatus === "rejected" ? "text-rose-800" : fitStatus === "approved" ? "text-emerald-800" : "text-amber-800";
-          return <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div className="min-w-0"><p className="break-all font-mono text-sm font-bold">{draft.palletId}</p><p className="mt-1 text-xs text-slate-700">{summary.lines} product/lot {summary.lines === 1 ? "line" : "lines"} · {summary.cartons} cartons</p><p className={`text-xs font-semibold ${progressClass}`}>{progressMessage}</p></div><Link href={assigned ? `/receiving/${wrrId}/receive/pallet/${draft.id}/${fitStatus ? "place" : "label"}${fitStatus === "rejected" ? "?edit=1" : ""}` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place?edit=1`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy">{!assigned ? "Assign location" : fitStatus === "pending" ? "Review status" : fitStatus === "rejected" ? "Change location" : fitStatus === "approved" ? "Retry placement" : "Print / resume QR"}</Link></li>;
+          const progressMessage = assigned ? "Location saved · ready to print Pallet QR · staged, not posted" : "Next: assign a storage location · staged, not posted";
+          return <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div className="min-w-0"><p className="break-all font-mono text-sm font-bold">{draft.palletId}</p><p className="mt-1 text-xs text-slate-700">{summary.lines} product/lot {summary.lines === 1 ? "line" : "lines"} · {summary.cartons} cartons</p><p className="text-xs font-semibold text-amber-800">{progressMessage}</p></div><Link href={assigned ? `/receiving/${wrrId}/receive/pallet/${draft.id}/label` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place?edit=1`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy">{!assigned ? "Assign location" : "Print / resume QR"}</Link></li>;
         })}</ul>
       </section>}
       {invalidLineCount > 0 && <p role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{invalidLineCount} WRR {invalidLineCount === 1 ? "line needs" : "lines need"} valid item and carton-packaging details before pallet grouping can continue. Review the WRR with a supervisor.</p>}

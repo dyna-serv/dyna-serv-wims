@@ -1,10 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
-import { approvalDecisions, approvalRequests } from "@/lib/db/schema/approvals";
-import { withRlsTransaction } from "@/lib/db/rls-transaction";
-import { rlsPool } from "@/lib/db/rls-pool";
-import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -34,12 +30,9 @@ const messages: Record<string, string> = {
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
   pallet_count_exceeded: "That Storage position has reached its configured pallet limit. Choose another location or ask a supervisor to review its capacity.",
-  location_unverified: "Physical fit is not verified. The selected locations and cartons are saved. Request a supervisor's physical check before posting this pallet.",
-  approval_pending: "A supervisor is reviewing this exact pallet placement. Its location and carton allocations are locked until the review is complete.",
-  fit_approval_failed: "The physical-fit decision could not be saved. Nothing was posted. Check the request status and try again.",
   location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
   schema_outdated: "Pallet placement needs a database update before it can be saved. Nothing was posted. Ask a supervisor to apply the receiving update, then retry.",
-  capacity_exceeded: "This Storage position's capacity or physical fit limits do not allow this pallet. Choose another suitable position or ask a supervisor to review its configuration.",
+  capacity_exceeded: "This Storage position does not have enough CBM capacity for this pallet. Choose another active Storage position.",
   save_failed: "The location assignment could not be saved. Refresh the page and review the pallet's locations before trying again.",
   allocation_mismatch: "Assign every item and lot quantity exactly once across the selected Storage locations.",
   placement_mismatch: "The saved location or carton count changed. Review the placement details and submit again.",
@@ -58,10 +51,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   if ((await requirePermission(resolver, "receiving.confirm")).kind !== "authorized") notFound();
   const wrr = await getWrrDocument(db, wrrId);
   if (!wrr) notFound();
-  const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status,
-    measuredLengthCm: receivingPalletDrafts.measuredLengthCm, measuredWidthCm: receivingPalletDrafts.measuredWidthCm,
-    measuredHeightCm: receivingPalletDrafts.measuredHeightCm, measuredWeightKg: receivingPalletDrafts.measuredWeightKg,
-    estimatedWeightKg: receivingPalletDrafts.estimatedWeightKg })
+  const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id,draftId),eq(receivingPalletDrafts.wrrId,wrrId))).limit(1))[0];
   if (!draft || draft.status !== "staged") notFound();
   const stagedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
@@ -73,7 +63,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed")))
     .orderBy(receivingPalletDrafts.createdAt);
   const draftsNeedingLocations = await getPalletDraftsNeedingLocations(wrrId);
-  const contents = await db.select({ id: receivingPalletDraftContents.id, wrrItemId: receivingPalletDraftContents.wrrItemId, itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: sql<string>`COALESCE(${receivingPalletDraftContents.unitCbmSnapshot}, ${wrrItems.unitCbm}, ${items.volumeCbm})`, unitWeightKg: sql<string>`COALESCE(${receivingPalletDraftContents.unitWeightKgSnapshot}, ${items.weightKg})`, uom: wrrItems.uom })
+  const contents = await db.select({ id: receivingPalletDraftContents.id, wrrItemId: receivingPalletDraftContents.wrrItemId, itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: sql<string>`COALESCE(${receivingPalletDraftContents.unitCbmSnapshot}, ${wrrItems.unitCbm}, ${items.volumeCbm})`, uom: wrrItems.uom })
     .from(receivingPalletDraftContents).innerJoin(items,eq(items.id,receivingPalletDraftContents.itemId)).innerJoin(wrrItems,eq(wrrItems.id,receivingPalletDraftContents.wrrItemId)).where(eq(receivingPalletDraftContents.draftId,draftId));
   if (!contents.length) notFound();
   const savedAllocations = await db.select({ draftContentId: receivingPalletDraftAllocations.draftContentId, locationId: receivingPalletDraftAllocations.locationId, locationLabel: locations.label, cartonCount: receivingPalletDraftAllocations.cartonCount })
@@ -88,15 +78,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     };
   });
   const palletVerified = normalisePalletId(query.scannedPalletId ?? "") === normalisePalletId(draft.palletId);
-  const fitApproval = (await db.select({ id: approvalRequests.id, status: approvalRequests.status, requesterUserId: approvalRequests.requesterUserId, decisionReason: approvalDecisions.reason })
-    .from(approvalRequests).leftJoin(approvalDecisions, eq(approvalDecisions.requestId, approvalRequests.id))
-    .where(and(eq(approvalRequests.targetResourceId, draftId), eq(approvalRequests.approvalType, "receiving_physical_fit"),
-      sql`${approvalRequests.expiryAt}>now()`,
-      sql`${approvalRequests.targetSnapshot}=public.receiving_fit_snapshot(${draftId}::uuid)`))
-    .orderBy(sql`${approvalRequests.createdAt} DESC`).limit(1))[0];
-  const fitReviewer = await requirePermission(resolver, "receiving_physical_fit.approve");
-  const canOpenFitApproval = fitReviewer.kind === "authorized" && fitReviewer.context.userId !== fitApproval?.requesterUserId;
-  const editingAllocations = fitApproval?.status !== "pending" && (query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId));
+  const editingAllocations = query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId);
   const destinationSelected = !editingAllocations && savedAllocations.length > 0;
   const currentStep: ReceivingStepId = editingAllocations ? "location" : "confirmation";
   const completedSteps: ReceivingStepId[] = ["grouping"];
@@ -112,13 +94,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       isActive: locations.isActive,
       isMerged: sql<boolean>`EXISTS (SELECT 1 FROM public.warehouse_location_merge_members m WHERE m.component_location_id=${locations.id} AND m.ended_at IS NULL)`,
       maxCbmCapacity: locations.maxCbmCapacity,
-      lengthCm: locations.lengthCm,
-      widthCm: locations.widthCm,
-      heightCm: locations.heightCm,
-      maxWeightKg: locations.maxWeightKg,
       maxPalletCount: locations.maxPalletCount,
-      maxStackHeightCm: locations.maxStackHeightCm,
-      stackingAllowed: locations.stackingAllowed,
       activePalletCount: sql<number>`(
         SELECT COUNT(DISTINCT occupied.pallet_uuid)::int FROM (
           SELECT p.id AS pallet_uuid FROM public.pallets p
@@ -141,38 +117,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           GROUP BY da.draft_id
         ) single_location_drafts
       ), 0)`,
-      occupiedWeightKg: sql<string>`COALESCE((SELECT SUM(a.carton_count * a.unit_weight_kg)
-        FROM public.pallet_location_allocations a JOIN public.pallets p ON p.id=a.pallet_uuid
-        WHERE a.location_id=${locations.id} AND p.status='active'),0)
-        + COALESCE((SELECT SUM(COALESCE(p.weight_kg,0)) FROM public.pallets p
-          WHERE p.location_id=${locations.id} AND p.status='active'
-            AND NOT EXISTS (SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id)),0)
-        + COALESCE((SELECT SUM(COALESCE(d.measured_weight_kg,d.estimated_weight_kg,0))
-          FROM public.receiving_pallet_drafts d JOIN public.receiving_pallet_draft_allocations a ON a.draft_id=d.id
-          WHERE a.location_id=${locations.id} AND d.status='staged' AND d.id<>${draftId}),0)`,
-      occupiedWeightVerified: sql<boolean>`(SELECT CASE WHEN COUNT(*)=0 THEN true
-        ELSE bool_and(weights.weight_kg IS NOT NULL AND weights.weight_kg>0) END FROM (
-          SELECT p.id, CASE WHEN EXISTS(SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id AND a.location_id=${locations.id}) THEN
-            (SELECT CASE WHEN COUNT(*)=COUNT(a.unit_weight_kg) THEN SUM(a.carton_count*a.unit_weight_kg) ELSE NULL END
-              FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id AND a.location_id=${locations.id})
-            ELSE p.weight_kg END AS weight_kg
-          FROM public.pallets p WHERE p.status='active' AND (p.location_id=${locations.id} OR EXISTS(
-            SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id AND a.location_id=${locations.id}))
-          UNION ALL
-          SELECT DISTINCT d.id,COALESCE(d.measured_weight_kg,d.estimated_weight_kg)
-          FROM public.receiving_pallet_drafts d JOIN public.receiving_pallet_draft_allocations a ON a.draft_id=d.id
-          WHERE a.location_id=${locations.id} AND d.status='staged' AND d.id<>${draftId}
-        ) weights)`,
-      occupiedStackHeightCm: sql<string>`(SELECT CASE WHEN COUNT(*)=0 THEN 0
-        WHEN bool_and(stack.height_cm IS NOT NULL AND stack.height_cm>0) THEN SUM(stack.height_cm)
-        ELSE NULL END FROM (
-          SELECT DISTINCT p.id,p.height_cm FROM public.pallets p WHERE p.status='active' AND
-            (p.location_id=${locations.id} OR EXISTS(SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id AND a.location_id=${locations.id}))
-          UNION ALL
-          SELECT DISTINCT d.id,d.measured_height_cm FROM public.receiving_pallet_drafts d
-            JOIN public.receiving_pallet_draft_allocations a ON a.draft_id=d.id
-            WHERE a.location_id=${locations.id} AND d.status='staged' AND d.id<>${draftId}
-        ) stack)`,
       occupiedCbm: sql<string>`COALESCE(SUM(CASE
         WHEN ${palletContents.id} IS NOT NULL AND NOT EXISTS (
           SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid = ${pallets.id}
@@ -203,26 +147,13 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       .groupBy(locations.id, locations.label, locations.maxCbmCapacity);
     const requiredCbm = contents.reduce((sum, content) => sum + Number(content.unitCbm || 0) * content.cartonCount, 0);
     const requiredCbmVerified = contents.every((content) => Number(content.unitCbm) > 0);
-    const requiredWeightKg = Number(draft.measuredWeightKg ?? draft.estimatedWeightKg ??
-      contents.reduce((sum, content) => sum + Number(content.unitWeightKg || 0) * content.cartonCount, 0));
-    const requiredWeightVerified = Number(draft.measuredWeightKg ?? draft.estimatedWeightKg) > 0 || contents.every((content) => Number(content.unitWeightKg) > 0);
-    const measured = [draft.measuredLengthCm, draft.measuredWidthCm, draft.measuredHeightCm].every((value) => Number(value) > 0)
-      ? { length: Number(draft.measuredLengthCm), width: Number(draft.measuredWidthCm), height: Number(draft.measuredHeightCm) }
-      : null;
     const storageCandidates = storageRows.map((candidate) => {
       const maximum = Number(candidate.maxCbmCapacity || 0);
       const occupied = Number(candidate.occupiedCbm || 0);
       const assessment = assessReceivingLocation({
         locationLabel: candidate.label ?? "Storage position", isActive: candidate.isActive, isMerged: candidate.isMerged, maximumCbm: maximum, occupiedCbm: occupied,
-        maxWeightKg: candidate.maxWeightKg === null ? null : Number(candidate.maxWeightKg), occupiedWeightKg: Number(candidate.occupiedWeightKg || 0),
         maxPalletCount: candidate.maxPalletCount, activePalletCount: Number(candidate.activePalletCount),
-        stagedPalletCount: Number(candidate.stagedSinglePalletCount), maxStackHeightCm: candidate.maxStackHeightCm === null ? null : Number(candidate.maxStackHeightCm),
-        occupiedStackHeightCm: candidate.occupiedStackHeightCm === null ? null : Number(candidate.occupiedStackHeightCm),
-        occupiedWeightVerified: candidate.occupiedWeightVerified,
-        stackingAllowed: candidate.stackingAllowed, lengthCm: candidate.lengthCm === null ? null : Number(candidate.lengthCm),
-        widthCm: candidate.widthCm === null ? null : Number(candidate.widthCm), heightCm: candidate.heightCm === null ? null : Number(candidate.heightCm),
-        requiredCbm, requiredCbmVerified, requiredWeightKg, requiredWeightVerified,
-        measuredPallet: measured ? { lengthCm: measured.length, widthCm: measured.width, heightCm: measured.height } : null,
+        stagedPalletCount: Number(candidate.stagedSinglePalletCount), requiredCbm, requiredCbmVerified,
       });
       return { ...candidate, maximum, occupied, ...assessment, unavailable: assessment.disabled };
     }).filter((candidate) => candidate.label)
@@ -235,7 +166,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         searchTerms: candidate.label!.split(/[\s_-]+/).filter(Boolean),
         detail: candidate.reason,
         recommendationRank: candidate.recommendationRank,
-        physicalFitUnverified: candidate.physicalFitUnverified,
         disabled: candidate.unavailable,
         capacity: {
           occupied: candidate.occupied,
@@ -258,19 +188,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     const scannedPallet = String(formData.get("scannedPalletId") ?? "").trim();
     const requestKey = String(formData.get("idempotencyKey") ?? "");
     const batchTotalParam = String(formData.get("batchTotal") ?? "");
-    if (flowAction === "request_fit_approval" || flowAction === "approve_fit" || flowAction === "reject_fit") {
-      try {
-        const rpc = await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
-          if (flowAction === "request_fit_approval") return tx.execute({ sql: "SELECT public.request_receiving_fit_approval($1::uuid)", params: [draftId] });
-          return tx.execute({ sql: "SELECT public.decide_receiving_fit_approval($1::uuid,$2::boolean,$3::text)", params: [String(formData.get("fitRequestId") ?? ""), flowAction === "approve_fit", String(formData.get("fitReason") ?? "")] });
-        });
-        if (rpc.kind === "unauthenticated") redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=forbidden`);
-      } catch (error) {
-        console.error("Receiving physical-fit approval action failed", error);
-        redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=fit_approval_failed&scannedPalletId=${encodeURIComponent(scannedPallet)}`);
-      }
-      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
-    }
     if (flowAction === "save_location") {
       const targetDraftId = String(formData.get("targetDraftId") ?? "");
       let allocations: unknown[] = [];
@@ -331,7 +248,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       }
       redirect(`/receiving/${wrrId}/receive/pallet/new?result=pallet_placed&pallet=${encodeURIComponent(result.palletId)}&location=${encodeURIComponent(result.locationLabel)}&cartons=${result.cartons}`);
     }
-    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}&batchTotal=${encodeURIComponent(batchTotalParam)}${result.reviewKey?`&reviewKey=${encodeURIComponent(result.reviewKey)}`:""}`);
+    const expiryReviewKey = result.code === "expiry_acknowledgement_required" ? result.reviewKey : "";
+    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}&batchTotal=${encodeURIComponent(batchTotalParam)}${expiryReviewKey ? `&reviewKey=${encodeURIComponent(expiryReviewKey)}` : ""}`);
   }
 
   const batchSuffix = batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
@@ -351,14 +269,14 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   ];
   const stepLinks = {
     grouping: groupingHref,
-    ...(destinationSelected && fitApproval?.status !== "pending" ? { location: locationHref } : {}),
+    ...(destinationSelected ? { location: locationHref } : {}),
     ...(destinationSelected ? { qr: labelHref } : {}),
   } satisfies Partial<Record<ReceivingStepId, string>>;
 
   return <ReceivingPageLayout wrrNumber={wrr.wrrNumber}>
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     <Link href={`/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-brand-navy bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">Back to Pallet Contents</Link>
-    {fitApproval?.status !== "pending" && <Link href={previousStepHref} className="mt-3 inline-flex min-h-12 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">{previousStepLabel}</Link>}
+    <Link href={previousStepHref} className="mt-3 inline-flex min-h-12 items-center rounded-lg border border-outline-variant/60 bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-blue/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">{previousStepLabel}</Link>
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
@@ -371,9 +289,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <span className={`shrink-0 text-sm font-semibold ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
       </li>)}</ul>
     </section>}
-    {query.error && <div className="mt-4 space-y-2"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{["location_occupied", "location_unverified", "capacity_exceeded"].includes(query.error) && !editingAllocations && <Link href={locationHref} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">Change storage location</Link>}</div>}
-    {!editingAllocations && fitApproval && <section role="status" className={`mt-3 rounded-lg border p-3 text-sm ${fitApproval.status === "rejected" ? "border-rose-300 bg-rose-50 text-rose-950" : fitApproval.status === "approved" ? "border-emerald-300 bg-emerald-50 text-emerald-950" : "border-amber-300 bg-amber-50 text-amber-950"}`}><p className="font-semibold">{fitApproval.status === "approved" ? "Physical fit approved" : fitApproval.status === "rejected" ? "Physical fit rejected" : "Awaiting supervisor verification"}</p><p className="mt-1">{fitApproval.status === "approved" ? "Retry placement. Capacity and authorization will be checked again before inventory is posted." : fitApproval.status === "rejected" ? `The pallet remains staged. Change its storage location and retry.${fitApproval.decisionReason ? ` Supervisor note: ${fitApproval.decisionReason}` : ""}` : "Your pallet, location, carton allocations, and QR scan are saved while a supervisor reviews this request."}</p>{fitApproval.status === "pending" && canOpenFitApproval && <Link href={`/approvals/${fitApproval.id}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-brand-navy bg-white px-4 text-sm font-bold text-brand-navy">Open supervisor review</Link>}</section>}
-    {!editingAllocations && query.error === "location_unverified" && !fitApproval && <form action={place} className="mt-3"><input type="hidden" name="flowAction" value="request_fit_approval"/><input type="hidden" name="scannedPalletId" value={query.scannedPalletId ?? ""}/><button className="min-h-12 rounded-lg bg-primary px-4 font-bold text-white">Request physical-fit approval</button></form>}
+    {query.error && <div className="mt-4 space-y-2"><p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{["location_occupied", "capacity_exceeded"].includes(query.error) && !editingAllocations && <Link href={locationHref} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5">Change storage location</Link>}</div>}
     <form id="location-allocation-form" action={place} className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />

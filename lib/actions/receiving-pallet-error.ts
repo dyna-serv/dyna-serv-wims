@@ -23,7 +23,7 @@ export function postgresErrorDetails(error: unknown): ErrorDetails {
   };
 }
 
-export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "location_unavailable" | "location_unverified" | "capacity_exceeded" | "pallet_count_exceeded" | "schema_outdated" | null {
+export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "location_unavailable" | "capacity_exceeded" | "pallet_count_exceeded" | "schema_outdated" | null {
   const details = postgresErrorDetails(error);
   const message = `${details.message ?? ""} ${details.detail ?? ""}`.toLowerCase();
   // The receiving UI may be deployed before its database migrations. Surface
@@ -33,7 +33,6 @@ export function classifyReceivingPlacementDatabaseError(error: unknown): "locati
     return "location_occupied";
   }
   if (details.constraint === "storage_position_unavailable" || (details.code === "23514" && message.includes("storage position is unavailable"))) return "location_unavailable";
-  if (details.constraint === "storage_position_unverified" || (details.code === "23514" && (message.includes("capacity is unverified") || message.includes("fit cannot be verified")))) return "location_unverified";
   if (details.constraint === "storage_position_pallet_count" || (details.code === "23514" && message.includes("pallet-count limit exceeded"))) return "pallet_count_exceeded";
   if ([
     "storage_position_pallet_count",

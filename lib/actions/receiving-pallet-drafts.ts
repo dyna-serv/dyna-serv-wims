@@ -42,9 +42,33 @@ export type SaveReceivingPalletDraftResult =
   | { ok: true; replayed: boolean; draftId: string; palletId: string; contents: Array<PalletDraftContentInput & { quantity: number; spq: number }> }
   | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "item_not_enrolled" | "lot_mismatch" | "over_quantity" | "idempotency_conflict" | "save_failed" };
 
+type ReceivingPalletCommitFailureCode =
+  | "forbidden"
+  | "network_restricted"
+  | "invalid_input"
+  | "pallet_scan_required"
+  | "pallet_scan_mismatch"
+  | "placement_required"
+  | "placement_mismatch"
+  | "not_found"
+  | "invalid_status"
+  | "location_unavailable"
+  | "location_occupied"
+  | "pallet_count_exceeded"
+  | "schema_outdated"
+  | "capacity_exceeded"
+  | "over_quantity"
+  | "allocation_mismatch"
+  | "item_not_enrolled"
+  | "expiry_blocked"
+  | "expiry_acknowledgement_required"
+  | "idempotency_conflict"
+  | "commit_failed";
+
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "pallet_count_exceeded" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed" };
+  | { ok: false; code: Exclude<ReceivingPalletCommitFailureCode, "expiry_acknowledgement_required"> }
+  | { ok: false; code: "expiry_acknowledgement_required"; reviewKey: string };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;

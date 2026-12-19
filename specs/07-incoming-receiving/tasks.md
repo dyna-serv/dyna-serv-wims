@@ -389,11 +389,6 @@ For new receiving workflows, the physical handling identity is one ID-only QR pe
 - [x] Product Owner approval: User, 2026-12-17.
 - [x] Second approver: System standing approval convention, 2026-12-17.
 
-## Approved amendment — Receiving physical-fit approval (2026-12-19)
+## Superseded amendment — Receiving physical-fit approval (2026-12-19)
 
-The [approved contract](../00-steering/receiving-unverified-physical-fit-approval-2026-12-19.md) registers `receiving_physical_fit` as a durable approval workflow. Staff may stage a position with sufficient CBM and pallet slots when physical fit is unverified; posting waits for a supervisor decision tied to the exact pallet and allocation snapshot. A final locked commit revalidates known capacity limits and posts once.
-
-- [x] Implement the Receiving approval adapter, permission/RLS policy, pending states and supervisor decision. Worker requests remain on the staged Receiving page; supervisor decisions are handled in the approval detail route, which enforces the dedicated capability and self-review prohibition.
-- [ ] Verify capacity, concurrency, stale approvals, denial, splits, and exactly-once posting in PostgreSQL.
-- [x] Product Owner approval — User, 2026-12-19.
-- [x] Second approval — User confirmed both parties approved, 2026-12-19.
+Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. No Receiving approval adapter, approval state, or supervisor decision is required. Missing location dimensions and weight limits do not block Receiving. Preserve active Storage location, CBM capacity, pallet-count, carton conservation, expiry, identity, authorization, and transaction safeguards. Historical approval records and permissions remain intact; this correction does not alter physical-fit controls for unrelated workflows.

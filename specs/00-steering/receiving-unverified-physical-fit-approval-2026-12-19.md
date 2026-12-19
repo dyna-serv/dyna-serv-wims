@@ -1,4 +1,6 @@
-# Receiving: unverified physical fit approval
+# Superseded: Receiving unverified physical-fit approval
+
+This proposal was superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving no longer requires physical-fit checks or supervisor approval. The historical decisions below are retained for traceability only and are not the current workflow contract.
 
 Status: Approved
 
