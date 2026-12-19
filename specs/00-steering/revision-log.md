@@ -3788,3 +3788,43 @@ pseudo-element fills computed to the same RGB value. The current Apple HIG
 Sidebars and Layout guidance and local `/ui-ux-pro-max` responsive/accessibility
 guidance were reviewed. Focused shell tests, typecheck, and targeted ESLint
 passed; ESLint retains the pre-existing mobile `<img>` optimization warning.
+
+## 2026-12-19 — Final desktop sidebar active-pill and logo badge correction
+
+Per the Product Owner's final sidebar brief, `specs/05-ui-shell-and-navigation`
+R14 supersedes R13's connected active-route surface. The active item returns to
+a fully contained rounded navy/blue pill with a subtle blue outline; its
+background curves, pseudo-elements, and negative-margin extensions are removed.
+The unchanged Dyna-Serv logo is enclosed in a token-white, padded circular
+badge in both expanded and collapsed sidebar states. The top-right panel corner
+is squared to remove the light-background leak; the left edge remains square
+and the bottom-right curve remains. Navigation state, routes, permissions,
+counters, profile, and floor navigation are unchanged.
+
+Apple HIG Sidebars, Layout, and Accessibility were reviewed. The attached
+implementation request is recorded as Product Owner approval, with the
+standing User / System second-approval convention. Verification completed:
+focused ShellNavigation suites pass (59/59), TypeScript passes, and full ESLint
+exits 0 with 126 existing warnings and no errors. Browser geometry checks at
+375, 768, 1024, 1440, and 1920px show no horizontal overflow; expanded and
+collapsed sidebar geometry, the 48px pure-white circular badge, contained
+active pill, and panel corners were confirmed. The final visual pass corrected
+active-label contrast and kept the brand title on one line. The temporary
+preview route was removed after review.
+
+## 2026-12-19 — Collapsed sidebar icon and alignment amendment
+
+The Product Owner requested white navigation icons with uniform 2.5px strokes,
+a thicker consistent active-pill outline, and a slightly wider collapsed rail
+with centered icons. R15 records an 88px collapsed rail and matching header/page
+offsets; destinations and navigation behavior remain unchanged. Apple HIG
+Sidebars, Layout, and Accessibility were reviewed for legibility, consistency,
+responsive layout, and selected-state clarity. Implementation and verification
+are in progress.
+
+Implementation verified 2026-12-19: ShellNavigation, ShellChrome, and BoardUI
+focused tests pass (93/93); TypeScript passes; targeted ESLint exits 0 with one
+existing `<img>` optimization warning in `ShellChrome.tsx`. The 44px icon row
+and active pill remain centered in the 88px collapsed rail; the header and page
+offsets match the new rail width. Expanded width and navigation behavior are
+unchanged.

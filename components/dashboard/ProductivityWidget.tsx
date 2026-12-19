@@ -41,8 +41,8 @@ function Queue({ title, source }: { title: WorkQueueKey; source: DashboardProduc
   if (source.state === "forbidden") return null;
   const { Icon, detail, tone } = WORK_QUEUE_META[title];
   return <div className={`${styles.workQueueCard} space-y-1`}>
-    <div className="flex min-h-[4.25rem] min-w-0 items-center gap-2 sm:gap-3">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon size={19} aria-hidden="true" /></span>
+    <div className="flex min-h-14 min-w-0 items-center gap-2">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon size={19} aria-hidden="true" /></span>
       <div className="min-w-0 flex-1">
         <h3 className={`${styles.workQueueHeading} text-[14px] font-semibold leading-5 text-on-surface`}>{title}</h3>
         <p className="text-[12px] leading-4 text-text-grey">{detail}</p>
@@ -156,7 +156,8 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
       }
     }
   }
-  return <section data-dashboard-widget={widgetKey} className={`flex h-full min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-white p-3 shadow-elevation-1 sm:p-4 ${widgetKey === "work-queue" ? styles.workQueueWidget : ""}`}>
+  const compactWidget = widgetKey === "work-queue" || widgetKey === "actionable-alerts";
+  return <section data-dashboard-widget={widgetKey} className={`flex ${compactWidget ? "" : "h-full"} min-w-0 flex-col gap-3 p-3 ${compactWidget ? "sm:p-3" : "sm:p-4"} rounded-xl border border-border bg-surface-white shadow-elevation-1 ${widgetKey === "work-queue" ? styles.workQueueWidget : ""}`}>
     <h2 className="font-body text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
     {content}
   </section>;

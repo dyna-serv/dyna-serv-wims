@@ -98,7 +98,11 @@ describe("desktop control center sidebar", () => {
     let sidebar = screen.getByTestId("desktop-sidebar");
     let brand = within(sidebar).getByTestId("desktop-brand-panel");
     expect(sidebar.className).toContain("lg:top-0");
-    expect(brand.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    const expandedBadge = brand.querySelector('[class*="logoBadge"]');
+    expect(expandedBadge).toBeInTheDocument();
+    expect(expandedBadge?.className).toContain("logoBadge");
+    expect(expandedBadge?.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    expect(expandedBadge?.querySelector("img")).toHaveClass("object-contain");
     expect(within(brand).getByText("Dyna-Serv WIMS")).toBeInTheDocument();
     expect(sourceOf("components/global/ControlCenterSidebar.module.css")).not.toContain("width: calc(100% + 1rem)");
 
@@ -108,8 +112,12 @@ describe("desktop control center sidebar", () => {
     sidebar = screen.getByTestId("desktop-sidebar");
     brand = within(sidebar).getByTestId("desktop-brand-panel");
     expect(brand.className).toContain("justify-center");
-    expect(brand.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    const collapsedBadge = brand.querySelector('[class*="logoBadge"]');
+    expect(collapsedBadge).toBeInTheDocument();
+    expect(collapsedBadge?.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
+    expect(collapsedBadge?.querySelector("img")).toHaveClass("object-contain");
     expect(within(brand).queryByText("Dyna-Serv WIMS")).not.toBeInTheDocument();
+    expect(expandedBadge?.className).toBe(collapsedBadge?.className);
   });
 
   it("renders the office sidebar with the navy control-center panel treatment", () => {
@@ -119,8 +127,14 @@ describe("desktop control center sidebar", () => {
 
     const sidebar = screen.getByTestId("desktop-sidebar");
     expect(sidebar.className).toContain("panel");
-    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).toContain("linear-gradient");
-    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).toContain("border-radius: 0 1.5rem 1.5rem 0");
+    const sidebarCss = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(sidebarCss).toContain("linear-gradient");
+    expect(sidebarCss).toContain("border-radius: 0 0 1.5rem 0");
+    expect(sidebarCss).toContain("aspect-ratio: 1 / 1");
+    expect(sidebarCss).toContain("border-radius: 50%");
+    expect(sidebarCss).toContain("background-color: var(--color-surface-white)");
+    expect(sidebarCss).toContain("color: white !important");
+    expect(sidebarCss.match(/border: 2px solid/g)).toHaveLength(2);
   });
 
   it("keeps the same entries per role after the restyle (registry filtering is untouched)", () => {
@@ -135,7 +149,7 @@ describe("desktop control center sidebar", () => {
     expect(screen.queryByTestId("nav-entry-receiving")).not.toBeInTheDocument();
   });
 
-  it("connects the selected row to the content surface and hides its chevron", () => {
+  it("keeps the selected rounded pill inside the navy sidebar and hides its chevron", () => {
     render(
       <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
@@ -149,10 +163,16 @@ describe("desktop control center sidebar", () => {
     expect(inactive).not.toHaveAttribute("aria-current");
     expect(inactive.className).toContain("row");
     expect(inactive.className).not.toContain("rowActive");
-    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).toContain("background: var(--color-background)");
+    const sidebarCss = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(sidebarCss).toContain("border-radius: 9999px !important");
+    expect(sidebarCss).toContain("color-mix(in srgb, var(--color-primary) 28%, var(--color-brand-navy))");
+    expect(sidebarCss).not.toContain("::before");
+    expect(sidebarCss).not.toContain("::after");
+    expect(sidebarCss).not.toContain("margin-right: calc(");
+    expect(sidebarCss).not.toContain("background: var(--color-background)");
   });
 
-  it("keeps a connected active treatment in the collapsed icon rail", () => {
+  it("centers the contained active pill around the collapsed icon", () => {
     render(
       <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen={false} />,
     );
@@ -160,6 +180,10 @@ describe("desktop control center sidebar", () => {
     const active = screen.getByTestId("nav-entry-inventory");
     expect(active).toHaveAttribute("aria-current", "page");
     expect(active.className).toContain("rowCollapsedActive");
+    const sidebarCss = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(sidebarCss).toContain("width: 2.75rem !important");
+    expect(sidebarCss).toContain("margin: 0 auto !important");
+    expect(sidebarCss).not.toContain("--control-center-collapsed-row-extension");
     expect(active).toHaveAccessibleName(/^Master Inventory/);
   });
 

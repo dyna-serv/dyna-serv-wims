@@ -304,12 +304,12 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
     );
     const sidebar = screen.getByTestId("desktop-sidebar");
     expect(sidebar.className).toContain("lg:flex");
-    expect(sidebar.className).toContain("lg:w-[78px]");
+    expect(sidebar.className).toContain("lg:w-[88px]");
     expect(sidebar.className).not.toContain("lg:hidden");
     expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
   });
 
-  it("desktop sidebar switches to the 78px mini icon rail when desktopOpen=false", () => {
+  it("desktop sidebar switches to the 88px mini icon rail when desktopOpen=false", () => {
     render(
       <ShellNavigation
         tier="office"
@@ -319,7 +319,7 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
       />,
     );
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("lg:w-[78px]");
+    expect(sidebar.className).toContain("lg:w-[88px]");
   });
 
   it("omits nav entries the context has no grant for (R3.4 — hidden, not disabled)", () => {
@@ -368,7 +368,8 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
     expect(active).toHaveAttribute("aria-current", "page");
     expect(active).toHaveAttribute("data-active", "true");
     expect(active.className).toContain("rowActive");
-    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("iconInventory");
+    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("officeIcon");
+    expect(active.querySelector("span svg")).toHaveAttribute("stroke-width", "2.5");
     expect(Array.from(active.querySelectorAll("svg")).at(-1)?.getAttribute("class")).toContain("activeChevron");
 
     expect(inactive).not.toHaveAttribute("aria-current");

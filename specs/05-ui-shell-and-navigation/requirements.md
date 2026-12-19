@@ -158,6 +158,22 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 5. The amendment is office-desktop-only. Floor navigation, route and permission behavior, navigation state, and persisted sidebar preferences SHALL remain unchanged.
 6. The visual changes SHALL preserve keyboard operation, visible focus, readable contrast, and reduced-motion support.
 
+### R14. Office desktop sidebar highlight and logo badge amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL retain its Midnight Navy background. The original red-and-blue Dyna-Serv logo SHALL remain unchanged and appear inside a small pure-white circular badge, using a 1:1 aspect ratio, internal padding, contained image sizing, and a subtle border or shadow. The badge SHALL be white only within its circle.
+2. The expanded header SHALL align the circular logo with the “Dyna-Serv WIMS” branding. The collapsed header SHALL center the same badge horizontally and hide the branding text. Badge sizing SHALL remain consistent across both states.
+3. The active desktop navigation item SHALL use the contained rounded-pill highlight with a subtle blue outline and a slightly lighter existing-palette navy/blue fill. The highlight SHALL remain entirely within the sidebar in expanded and collapsed modes.
+4. The active highlight SHALL NOT use masks, curves, pseudo-element extensions, negative-margin extensions, or other decorative shapes that connect it to the page. It SHALL follow the active route and remain distinguishable without relying on color alone.
+5. The sidebar SHALL retain its Midnight Navy background through both outer right corners. The top-left and bottom-left edges SHALL remain square and attached to the viewport. No light background or overlay may extend beyond the circular logo badge.
+6. Navigation structure, routes, permissions, counters, collapse behavior, profile behavior, fonts, and established palette SHALL remain unchanged.
+
+### R15. Collapsed sidebar icon and alignment amendment (2026-12-19)
+
+1. Office desktop navigation icons SHALL use white strokes with a consistent 2.5px stroke width in expanded and collapsed states.
+2. The active pill SHALL have a consistent, more prominent 2px outline in expanded and collapsed states.
+3. The collapsed sidebar SHALL be 88px wide, with navigation icons centered horizontally in the rail. The header and main-content offsets SHALL match the rail width.
+4. Navigation destinations, order, labels, active state, permissions, counters, profile behavior, and expanded width SHALL remain unchanged.
+
 This approved visual amendment supersedes the earlier white desktop sidebar
 appearance criterion in R12 acceptance while retaining the established
 typography, semantic color palette, and token-only styling rules.

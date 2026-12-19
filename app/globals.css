@@ -1340,17 +1340,16 @@ html[data-theme="dark"] [data-testid^="profile-section-"] [class~="bg-white"] {
 /*
  * Shell chrome in dark theme (BoardUI adoption slice 2, 2026-12-11).
  *
- * The sidebar, the navigation sheet and the floor tab bar changed from a navy
- * slab with white text to a light panel whose selected row is brand blue on a
- * brand-blue tint. Brand blue (#0A2FAE) against the dark panel (#162238) is
- * about 1.6:1 — unreadable — so on this theme the shell's brand blue lightens
- * to the brand's light blue, and the selected row's fill is raised enough to
- * stay visible. Scoped to the shell: the rest of the app's `text-primary`
- * usage is unchanged.
+ * The floor navigation sheet and tab bar use a light panel whose selected
+ * row is brand blue on a brand-blue tint. Brand blue (#0A2FAE) against the
+ * dark panel (#162238) is about 1.6:1 — unreadable — so on this theme those
+ * surfaces use the brand's light blue and a raised selected-row fill. The
+ * office desktop Control Center sidebar keeps its dedicated navy treatment.
+ * Scoped to navigation surfaces: the rest of the app's `text-primary` usage
+ * is unchanged.
  */
 html[data-theme="dark"]
   :is(
-    [data-testid="desktop-sidebar"],
     [data-testid="floor-tab-bar"],
     [role="dialog"][aria-label="Navigation menu"]
   )
@@ -1360,7 +1359,6 @@ html[data-theme="dark"]
 
 html[data-theme="dark"]
   :is(
-    [data-testid="desktop-sidebar"],
     [data-testid="floor-tab-bar"],
     [role="dialog"][aria-label="Navigation menu"]
   )
@@ -1376,7 +1374,6 @@ html[data-theme="dark"]
  * colour; keep them visible on the dark panel too. */
 html[data-theme="dark"]
   :is(
-    [data-testid="desktop-sidebar"],
     [role="dialog"][aria-label="Navigation menu"]
   )
   [data-active="true"]::before {

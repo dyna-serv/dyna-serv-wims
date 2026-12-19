@@ -92,35 +92,6 @@ const ROUTE_ICON_MAP: Record<string, ComponentType<BrandIconProps>> = {
   notifications: GlobalIcon,
 };
 
-const OFFICE_ICON_TONE: Record<string, string> = {
-  root: controlCenterSidebar.iconDashboard,
-  receiving: controlCenterSidebar.iconReceiving,
-  "receiving-detail": controlCenterSidebar.iconReceiving,
-  inventory: controlCenterSidebar.iconInventory,
-  outgoing: controlCenterSidebar.iconOutgoing,
-  transfers: controlCenterSidebar.iconInventory,
-  inspection: controlCenterSidebar.iconInventory,
-  "inspection-detail": controlCenterSidebar.iconInventory,
-  "inventory-pick-list-execute": controlCenterSidebar.iconOutgoing,
-  "inventory-pick-list-dispatch": controlCenterSidebar.iconOutgoing,
-  approvals: controlCenterSidebar.iconApprovals,
-  documents: controlCenterSidebar.iconDocuments,
-  reports: controlCenterSidebar.iconReports,
-  enrollment: controlCenterSidebar.iconManagement,
-  migration: controlCenterSidebar.iconMigration,
-  "billing-pricing": controlCenterSidebar.iconBilling,
-  profile: controlCenterSidebar.iconProfile,
-  settings: controlCenterSidebar.iconSettings,
-  sync: controlCenterSidebar.iconSettings,
-  portal: controlCenterSidebar.iconDashboard,
-  "portal-inventory": controlCenterSidebar.iconInventory,
-  "portal-orders": controlCenterSidebar.iconReceiving,
-  "portal-documents": controlCenterSidebar.iconDocuments,
-  "portal-notifications": controlCenterSidebar.iconApprovals,
-  "portal-labels": controlCenterSidebar.iconDocuments,
-  notifications: controlCenterSidebar.iconApprovals,
-};
-
 const SHORT_LABEL_OVERRIDES: Record<string, string> = {
   root: "Dashboard",
   receiving: "Receiving",
@@ -314,9 +285,9 @@ function MiniNavLink({
       >
         <Icon
           size={22}
-          strokeWidth={2.4}
+          strokeWidth={2.5}
           aria-hidden="true"
-          className={controlCenter ? OFFICE_ICON_TONE[entry.id] : isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle}
+          className={controlCenter ? controlCenterSidebar.officeIcon : isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle}
         />
         {entry.id === "approvals" && pendingApprovalCount > 0 && (
           <Counter
@@ -444,10 +415,10 @@ function NavLink({
       <span
         className={cx(
           "flex h-8 w-8 shrink-0 items-center justify-center rounded-2lg transition-colors duration-200 ease-out motion-reduce:transition-none",
-          controlCenter ? OFFICE_ICON_TONE[entry.id] : isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle,
+          controlCenter ? controlCenterSidebar.officeIcon : isActive ? boardUiSidebar.icon.selected : boardUiSidebar.icon.idle,
         )}
       >
-        <Icon size={18} strokeWidth={2.4} aria-hidden="true" />
+        <Icon size={18} strokeWidth={2.5} aria-hidden="true" />
       </span>
       <span
         className={cx(
@@ -485,7 +456,7 @@ function NavLink({
         )}
         <ChevronRight
           size={isActive ? 18 : 16}
-          strokeWidth={isActive ? 2.5 : 2}
+          strokeWidth={2.5}
           aria-hidden="true"
           className={cx(
             "shrink-0",
@@ -789,7 +760,7 @@ export function ShellNavigation({
           boardUiSidebar.panel,
           controlCenterSidebar.panel,
           "print:hidden hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-0 lg:z-40 lg:flex",
-          desktopOpen ? "lg:w-[264px]" : "lg:w-[78px]",
+          desktopOpen ? "lg:w-[264px]" : "lg:w-[88px]",
         )}
       >
         <a
@@ -817,16 +788,18 @@ export function ShellNavigation({
               desktopOpen ? "gap-3" : "w-full justify-center",
             )}
           >
-            <Image
-              src="/logo-hd.png"
-              alt=""
-              width={44}
-              height={44}
-              priority
-              className="h-11 w-11 shrink-0 object-contain"
-            />
+            <span className={controlCenterSidebar.logoBadge}>
+              <Image
+                src="/logo-hd.png"
+                alt=""
+                width={40}
+                height={40}
+                priority
+                className="h-10 w-10 shrink-0 object-contain"
+              />
+            </span>
             {desktopOpen && (
-              <span className="font-heading text-[22px] leading-7 font-bold tracking-tight text-white">
+              <span className="whitespace-nowrap font-heading text-[18px] leading-6 font-bold tracking-tight text-white">
                 Dyna-Serv WIMS
               </span>
             )}

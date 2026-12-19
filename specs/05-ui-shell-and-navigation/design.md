@@ -23,6 +23,40 @@ Apple-platform conformance. Also apply `.claude/skills/ui-ux-pro-max/SKILL.md`
 priority guidance for contrast, responsive layout, touch/keyboard feedback,
 and reduced motion. Existing Dyna-Serv fonts and brand tokens remain canonical.
 
+### R14 sidebar highlight and logo badge amendment (2026-12-19)
+
+The Product Owner's final sidebar polish supersedes R13 item 3's connected
+active-route surface. Keep the full-height navy Control Center panel, but render
+the selected route as a fully contained rounded pill with a subtle blue outline
+and a slightly lighter navy/blue fill from the existing palette. Do not use
+curve shadows, masks, pseudo-elements, negative margins, or other extensions
+for this active state. The pill follows the current route in expanded and
+collapsed modes; the active-row chevron remains hidden.
+
+Place the unchanged original logo inside a 1:1 pure-white circle with internal
+padding, `object-fit: contain`, and a subtle border or shadow. The badge alone
+has a white background; the surrounding header remains navy. Keep the same
+badge dimensions in both sidebar states, aligned to the brand text when
+expanded and centered when collapsed. Keep the viewport-attached left edge
+square and retain the approved right-side panel curves.
+
+Apple HIG Sidebars, Layout, and Accessibility guidance was reviewed for this
+amendment. Apply adaptable layout, clear selection, and perceivable focus using
+accessible web patterns; this does not claim Apple-platform conformance.
+
+### R15 collapsed icon and alignment amendment (2026-12-19)
+
+The office desktop navigation uses white 2.5px icon strokes consistently in
+expanded and collapsed states. The selected pill uses a 2px outline in both
+states. Widen the collapsed rail from 78px to 88px and keep its 44px icon
+targets centered; synchronize the header and main-content offsets to the new
+rail width. The expanded width and all navigation behavior remain unchanged.
+
+Apple HIG Sidebars, Layout, and Accessibility were reviewed for icon legibility,
+consistent hierarchy, responsive layout, and perceivable selected state. Apply
+these principles through accessible web patterns; this does not claim
+Apple-platform conformance.
+
 ## 1. Design intent
 
 The shell is a thin, shared frame that makes feature routes discoverable and safe without owning feature business logic. It provides one authenticated route boundary, a typed navigation registry, responsive shell variants, and shared page-state conventions.

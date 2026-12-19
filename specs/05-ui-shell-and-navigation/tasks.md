@@ -239,6 +239,39 @@ preview at all four requested widths and both route/state combinations; the
 preview route was removed after screenshots were captured. The dashboard
 content and behavior were not changed.
 
+### Final sidebar highlight and logo badge amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit attached implementation request.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Replace the connected active-route effect with a contained outlined navy/blue pill in expanded and collapsed desktop modes; remove its pseudo-element and negative-margin extensions.
+- [x] Add the unchanged logo inside a padded 1:1 pure-white circular badge; keep the surrounding brand header navy and center the badge when collapsed.
+- [x] Preserve the active route, chevron behavior, icons, labels, badges, permissions, profile behavior, sidebar widths, and page geometry.
+- [x] Verify the logo badge and active pill in both states; check viewport widths 375px, 768px, 1024px, 1440px, and 1920px for overflow and corner artifacts.
+- [x] Run focused shell tests, TypeScript, and targeted ESLint; record the results.
+
+Verification (2026-12-19): focused ShellNavigation suites pass (59/59); TypeScript
+passes after clearing stale generated `.next/types`; full ESLint exits 0 with 126
+pre-existing warnings and no errors. Browser geometry checks at 375, 768, 1024,
+1440, and 1920px show no horizontal overflow; expanded/collapsed sidebar widths,
+48px white circular badge, contained active pill, and square top-right panel corner
+were confirmed. The active label contrast and one-line branding were corrected in
+the final visual pass. Temporary preview route removed.
+
+### Collapsed sidebar icon and alignment amendment — 2026-12-19
+
+- [x] Product Owner approval — User, explicit request in conversation.
+- [x] Second approver — User / System, per the standing auto-sign-off convention.
+- [x] Use consistent white 2.5px navigation icon strokes and a 2px active-pill outline.
+- [x] Widen the collapsed rail to 88px and keep icons centered; synchronize header and content offsets.
+- [x] Preserve navigation behavior and verify the collapsed and expanded rail geometry.
+
+Verification (2026-12-19): ShellNavigation, ShellChrome, and BoardUI-focused tests
+pass (93/93); TypeScript passes; targeted ESLint exits 0 with one existing
+`<img>` optimization warning in `ShellChrome.tsx`. The 44px collapsed icon row
+uses flex centering and automatic horizontal margins inside the 88px rail; the
+active pill uses the same centered 44px box. Header and page offsets both use
+88px while expanded width remains 264px.
+
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)

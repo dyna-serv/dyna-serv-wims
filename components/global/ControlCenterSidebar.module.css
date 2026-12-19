@@ -10,13 +10,25 @@
   min-width: 0;
 }
 
+.logoBadge {
+  display: flex;
+  width: 3rem;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 3rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1875rem;
+  border: 1px solid color-mix(in srgb, var(--color-brand-navy) 14%, var(--color-surface-white));
+  border-radius: 50%;
+  background-color: var(--color-surface-white);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-brand-navy) 18%, transparent);
+}
+
 .panel {
   overflow: visible !important;
   border: 0 !important;
-  border-radius: 0 1.5rem 1.5rem 0;
+  border-radius: 0 0 1.5rem 0;
   box-shadow: 10px 0 28px color-mix(in srgb, var(--color-brand-navy) 22%, transparent);
-  --control-center-curve-radius: 0.75rem;
-  --control-center-collapsed-row-extension: calc((4.875rem - 2.75rem) / 2);
 }
 
 .navScroll {
@@ -46,80 +58,34 @@
 
 .rowActive {
   z-index: 1;
-  overflow: visible !important;
-  color: var(--color-heading) !important;
-  background: var(--color-background) !important;
-  border-radius: 999px 0 0 999px !important;
-  box-shadow: none !important;
-  margin-right: calc(-1 * var(--control-center-curve-radius));
-  padding-right: var(--control-center-curve-radius);
-  isolation: isolate;
-}
-
-.rowActive::before,
-.rowActive::after {
-  position: absolute;
-  right: 0;
-  z-index: -1;
-  width: var(--control-center-curve-radius);
-  height: var(--control-center-curve-radius);
-  content: "";
-  background: transparent;
-  pointer-events: none;
-}
-
-.rowActive::before {
-  top: calc(-1 * var(--control-center-curve-radius));
-  border-radius: 0 0 var(--control-center-curve-radius) 0;
-  box-shadow: 0 var(--control-center-curve-radius) 0 0 var(--color-background);
-}
-
-.rowActive::after {
-  bottom: calc(-1 * var(--control-center-curve-radius));
-  border-radius: 0 var(--control-center-curve-radius) 0 0;
-  box-shadow: 0 calc(-1 * var(--control-center-curve-radius)) 0 0 var(--color-background);
+  color: white !important;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 54%, white) !important;
+  border-radius: 9999px !important;
+  background: color-mix(in srgb, var(--color-primary) 28%, var(--color-brand-navy)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 8%, transparent);
 }
 
 .rowActive:hover,
 .rowActive:focus-visible {
-  color: var(--color-heading);
-  background: var(--color-background);
+  color: white !important;
+  background: color-mix(in srgb, var(--color-primary) 34%, var(--color-brand-navy)) !important;
+}
+
+.rowActive > span:nth-of-type(2) {
+  color: white !important;
 }
 
 .rowCollapsedActive {
-  position: relative;
-  align-self: stretch;
   z-index: 1;
-  width: calc(100% - var(--control-center-collapsed-row-extension)) !important;
-  margin-right: calc(-1 * var(--control-center-collapsed-row-extension)) !important;
-  margin-left: var(--control-center-collapsed-row-extension) !important;
-  padding-right: var(--control-center-collapsed-row-extension) !important;
-  border-radius: 999px 0 0 999px !important;
-  background: var(--color-background) !important;
-}
-
-.rowCollapsedActive::before,
-.rowCollapsedActive::after {
-  position: absolute;
-  right: 0;
-  z-index: -1;
-  width: var(--control-center-curve-radius);
-  height: var(--control-center-curve-radius);
-  content: "";
-  background: transparent;
-  pointer-events: none;
-}
-
-.rowCollapsedActive::before {
-  top: calc(-1 * var(--control-center-curve-radius));
-  border-radius: 0 0 var(--control-center-curve-radius) 0;
-  box-shadow: 0 var(--control-center-curve-radius) 0 0 var(--color-background);
-}
-
-.rowCollapsedActive::after {
-  bottom: calc(-1 * var(--control-center-curve-radius));
-  border-radius: 0 var(--control-center-curve-radius) 0 0;
-  box-shadow: 0 calc(-1 * var(--control-center-curve-radius)) 0 0 var(--color-background);
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  color: white !important;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 54%, white) !important;
+  border-radius: 9999px !important;
+  background: color-mix(in srgb, var(--color-primary) 28%, var(--color-brand-navy)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 8%, transparent);
 }
 
 .activeChevron {
@@ -135,18 +101,9 @@
   transform: translateY(-1px);
 }
 
-.iconDashboard { color: color-mix(in srgb, var(--color-primary) 62%, white); }
-.iconReceiving { color: color-mix(in srgb, var(--color-warning) 82%, white); }
-.iconInventory { color: color-mix(in srgb, var(--color-success) 78%, white); }
-.iconOutgoing { color: color-mix(in srgb, var(--color-primary) 42%, var(--color-error)); }
-.iconApprovals { color: color-mix(in srgb, var(--color-error) 66%, white); }
-.iconDocuments { color: color-mix(in srgb, var(--color-primary) 54%, var(--color-success)); }
-.iconReports { color: color-mix(in srgb, var(--color-primary) 62%, white); }
-.iconManagement { color: color-mix(in srgb, var(--color-success) 78%, white); }
-.iconBilling { color: color-mix(in srgb, var(--color-warning) 82%, white); }
-.iconMigration { color: color-mix(in srgb, var(--color-primary) 42%, var(--color-error)); }
-.iconProfile { color: color-mix(in srgb, var(--color-success) 78%, white); }
-.iconSettings { color: color-mix(in srgb, white 65%, var(--color-brand-navy)); }
+.officeIcon {
+  color: white !important;
+}
 
 .rowActive .routeIcon {
   color: var(--color-heading);
@@ -179,14 +136,21 @@ html[data-theme="dark"] .panel {
 }
 
 html[data-theme="dark"] .rowActive {
-  color: var(--color-heading) !important;
-  background: var(--color-background) !important;
+  color: white !important;
+  border-color: color-mix(in srgb, var(--color-primary) 60%, white) !important;
+  background: color-mix(in srgb, var(--color-primary) 32%, var(--color-brand-navy)) !important;
 }
 
 html[data-theme="dark"] .rowActive .routeIcon {
-  color: var(--color-heading);
+  color: white;
 }
 
 html[data-theme="dark"] .rowCollapsedActive {
-  color: var(--color-heading) !important;
+  color: white !important;
+  border-color: color-mix(in srgb, var(--color-primary) 60%, white) !important;
+  background: color-mix(in srgb, var(--color-primary) 32%, var(--color-brand-navy)) !important;
+}
+
+html[data-theme="dark"] .officeIcon {
+  color: white !important;
 }

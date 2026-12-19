@@ -44,7 +44,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; units: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_unverified" | "location_occupied" | "pallet_count_exceeded" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "pallet_scan_required" | "pallet_scan_mismatch" | "placement_required" | "placement_mismatch" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "pallet_count_exceeded" | "schema_outdated" | "capacity_exceeded" | "over_quantity" | "allocation_mismatch" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed" };
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
@@ -54,7 +54,7 @@ export type ReceivingPalletAllocationInput = {
 
 export type SaveReceivingPalletAllocationsResult =
   | { ok: true; allocations: Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "approval_pending" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "location_unverified" | "capacity_exceeded" | "pallet_count_exceeded" | "schema_outdated" | "save_failed" };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "pallet_count_exceeded" | "schema_outdated" | "save_failed" };
 
 function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0,32).split("");
@@ -633,7 +633,7 @@ export async function updateReceivingPalletDraft(
   resolver: RequestAuthorizationResolver,
   input: { draftId: string; contents: PalletDraftContentInput[]; measurement?: PalletMeasurementInput },
   rlsDeps: RlsTransactionDeps = deps,
-): Promise<{ ok: true; palletId: string } | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "over_quantity" | "item_not_enrolled" | "lot_mismatch" | "approval_pending" | "save_failed" }> {
+): Promise<{ ok: true; palletId: string } | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "over_quantity" | "item_not_enrolled" | "lot_mismatch" | "save_failed" }> {
   const permission = await requirePermission(resolver, "receiving.confirm");
   if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
@@ -650,11 +650,6 @@ export async function updateReceivingPalletDraft(
       if (draft.status !== "staged" || draft.wrr_status !== "receiving_in_progress") return { ok: false as const, code: "invalid_status" as const };
       const oldRows = await runRows(tx, `SELECT id,wrr_item_id,item_id,lot_number,carton_count FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 FOR UPDATE`, [input.draftId]);
       const oldByKey = new Map(oldRows.map((row) => [`${row.wrr_item_id}|${row.item_id}|${row.lot_number}`, row]));
-      const changed = oldRows.length !== input.contents.length || input.contents.some((row) => {
-        const old = oldByKey.get(`${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}`);
-        return !old || Number(old.carton_count) !== row.cartonCount;
-      });
-      if (changed) await runRows(tx, `SELECT id FROM public.approval_requests WHERE target_resource_id=$1 AND approval_type='receiving_physical_fit' AND status='pending' AND expiry_at>now() FOR UPDATE`, [input.draftId]);
       for (const row of input.contents) {
         const line = (await runRows(tx, `SELECT wi.item_id,wi.lot_number,wi.expected_qty,wi.expected_carton_count,wi.committed_at,i.spq,i.is_active,i.default_supplier_party_id,w.vendor_party_id FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents w ON w.id=wi.wrr_id WHERE wi.id=$1 AND wi.wrr_id=$2 FOR UPDATE OF wi`, [row.wrrItemId,draft.wrr_id]))[0];
         if (!line || line.item_id !== row.itemId || line.committed_at || !line.is_active || line.default_supplier_party_id !== line.vendor_party_id || !Number.isInteger(Number(line.spq)) || Number(line.spq)<1) return { ok:false as const,code:"item_not_enrolled" as const };
@@ -684,7 +679,7 @@ export async function updateReceivingPalletDraft(
     });
     if (result.kind === "unauthenticated") return {ok:false,code:"forbidden"};
     return result.value;
-  } catch (error) {
+    } catch (error) {
     console.error("Receiving pallet draft update failed", {draftId:input.draftId,message:error instanceof Error?error.message:"unknown"});
     return {ok:false,code:"save_failed"};
   }
@@ -713,10 +708,6 @@ export async function saveReceivingPalletDraftAllocations(
       const draft = (await runRows(tx, `SELECT id, status, wrr_id, pallet_id FROM public.receiving_pallet_drafts WHERE id=$1 FOR UPDATE`, [input.draftId]))[0];
       if (!draft) return { ok: false as const, code: "not_found" as const };
       if (draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
-      const pendingFitApproval = (await runRows(tx, `SELECT id FROM public.approval_requests
-        WHERE target_resource_id=$1 AND approval_type='receiving_physical_fit' AND status='pending' AND expiry_at>now()
-          AND target_snapshot=public.receiving_fit_snapshot($1::uuid) FOR UPDATE`, [input.draftId]))[0];
-      if (pendingFitApproval) return { ok: false as const, code: "approval_pending" as const };
       const contents = await runRows(tx, `SELECT dc.id, dc.wrr_item_id, dc.item_id, dc.lot_number, dc.carton_count,
           dc.quantity, dc.spq_snapshot, i.code, COALESCE(dc.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm
         FROM public.receiving_pallet_draft_contents dc
