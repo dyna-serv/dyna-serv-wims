@@ -116,8 +116,25 @@ describe("desktop control center sidebar", () => {
     expect(collapsedBadge).toBeInTheDocument();
     expect(collapsedBadge?.querySelector("img")).toHaveAttribute("src", expect.stringContaining("logo-hd.png"));
     expect(collapsedBadge?.querySelector("img")).toHaveClass("object-contain");
-    expect(within(brand).queryByText("Dyna-Serv WIMS")).not.toBeInTheDocument();
+    expect(within(brand).getByText("Dyna-Serv WIMS").closest('[aria-hidden="true"]')).toBeInTheDocument();
     expect(expandedBadge?.className).toBe(collapsedBadge?.className);
+  });
+
+  it("fills only the exposed top-right corner with the header surface", () => {
+    const { rerender } = render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen={false} />,
+    );
+    const corner = screen.getByTestId("desktop-sidebar-top-corner");
+    expect(screen.getByTestId("desktop-sidebar")).toContainElement(corner);
+    expect(corner).toHaveAttribute("aria-hidden", "true");
+    const css = sourceOf("components/global/ControlCenterSidebar.module.css");
+    expect(css).toContain("top: 0;");
+    expect(css).toContain("right: 0;");
+    expect(css).toContain("width: 1.5rem;");
+    expect(css).toContain("height: 1.5rem;");
+    expect(css).toContain("background: radial-gradient(circle at bottom left, transparent 1.5rem, var(--color-surface)");
+    rerender(<ShellNavigation tier="office" context={officeContext} currentPath="/" desktopOpen />);
+    expect(screen.getByTestId("desktop-sidebar")).toContainElement(corner);
   });
 
   it("renders the office sidebar with the navy control-center panel treatment", () => {

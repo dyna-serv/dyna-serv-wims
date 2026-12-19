@@ -765,6 +765,7 @@ export function ShellNavigation({
           desktopOpen ? "lg:w-[264px]" : "lg:w-[88px]",
         )}
       >
+        <span aria-hidden="true" data-testid="desktop-sidebar-top-corner" className={controlCenterSidebar.topCornerFill} />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50
@@ -800,11 +801,11 @@ export function ShellNavigation({
                 className="h-10 w-10 shrink-0 object-contain"
               />
             </span>
-            {desktopOpen && (
+            <SidebarCollapsible collapsed={!desktopOpen} className="shrink-0">
               <span className="whitespace-nowrap font-heading text-[18px] leading-6 font-bold tracking-tight text-white">
                 Dyna-Serv WIMS
               </span>
-            )}
+            </SidebarCollapsible>
           </Link>
         </div>
 
@@ -816,16 +817,18 @@ export function ShellNavigation({
           tabIndex={0}
           className={`py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-0"} ${controlCenterSidebar.navScroll}`}
         >
-          <GroupedSections
-            sections={sections}
-            activeId={activeId}
-            tier={tier}
-            compact
-            isMini={!desktopOpen}
-            pendingApprovalCount={pendingApprovalCount}
-            shortcutNumberById={shortcutNumberById}
-            controlCenter
-          />
+          <div key={desktopOpen ? "expanded" : "collapsed"} className={controlCenterSidebar.navContent}>
+            <GroupedSections
+              sections={sections}
+              activeId={activeId}
+              tier={tier}
+              compact
+              isMini={!desktopOpen}
+              pendingApprovalCount={pendingApprovalCount}
+              shortcutNumberById={shortcutNumberById}
+              controlCenter
+            />
+          </div>
         </div>
 
         {/* User Footer Card */}

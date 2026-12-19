@@ -1042,6 +1042,8 @@ describe("ShellChrome desktop sidebar toggle (2026-08-17)", () => {
     const main = screen.getByRole("main");
     expect(header.className).toContain("lg:left-[88px]");
     expect(main.className).toContain("lg:pl-[88px]");
+    expect(header.className).toContain("transition-[left] duration-300 ease-in-out");
+    expect(main.className).toContain("transition-[padding-left] duration-300 ease-in-out");
 
     await user.click(screen.getByRole("button", { name: /expand navigation/i }));
     expect(header.className).toContain("lg:left-[264px]");

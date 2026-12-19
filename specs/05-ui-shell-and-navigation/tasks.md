@@ -296,6 +296,15 @@ Verification (2026-12-19): ShellNavigation and BoardUI sidebar suites pass
 bounded between the fixed header and footer, uses contained vertical overscroll,
 and exposes a keyboard focus indicator.
 
+Sidebar corner and motion follow-up (2026-12-19): reviewed the current Apple
+Human Interface Guidelines topics for Sidebars, Motion, and Reduced Motion,
+alongside the local `/ui-ux-pro-max` animation guidance. The exposed upper-right
+corner uses the header surface while the lower-right corner keeps the page
+surface. Sidebar width, header position, and content offset share a 300 ms
+transition; navigation content changes with a short fade. Reduced-motion
+preferences disable the navigation fade and the existing shell transitions.
+Focused shell tests pass (94/94), and TypeScript passes.
+
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)
