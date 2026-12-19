@@ -36,7 +36,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
       <section aria-label="Pallet information" className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Pallet ID</p>
-          <p className="break-all font-mono text-2xl font-bold leading-tight text-slate-950 sm:text-3xl">{palletId}</p>
+          <p className="break-all font-mono text-xl font-bold leading-tight text-slate-950 sm:text-2xl">{palletId}</p>
         </div>
         <ul className="divide-y divide-slate-200">
           {placementLines.map((line, index) => <li key={`${line.itemName}-${line.lotNumber}-${line.locationLabel}-${index}`} className="py-2 first:pt-0 last:pb-0">

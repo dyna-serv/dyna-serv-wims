@@ -10,6 +10,7 @@ import { PalletContentsForm } from "./PalletContentsForm";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
+import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import Link from "next/link";
 
 export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string; released?: string; created?: string; result?: string; pallet?: string; location?: string; cartons?: string; reason?: string }> }) {
@@ -31,10 +32,14 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   const createdPalletRows = await db.select({ id: receivingPalletDrafts.id })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), inArray(receivingPalletDrafts.status, ["staged", "committed"])));
-  const stagedDraftRows = await db.select({ id: receivingPalletDrafts.id })
+  const stagedDraftRows = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
     .orderBy(receivingPalletDrafts.createdAt);
+  const draftLocationRows = await db.selectDistinct({ draftId: receivingPalletDraftAllocations.draftId })
+    .from(receivingPalletDraftAllocations).innerJoin(receivingPalletDrafts, eq(receivingPalletDrafts.id, receivingPalletDraftAllocations.draftId))
+    .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")));
+  const draftsWithLocations = new Set(draftLocationRows.map((row) => row.draftId));
   const lines = [];
   for (const line of wrr.items) {
     if (!line.itemId || !line.spq || !Number.isInteger(line.spq) || line.spq < 1 || line.committedAt) continue;
@@ -87,11 +92,15 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
       {result === "pallet_placed" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet {pallet || "contents"} was placed{location ? ` at ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}. Continue building the next pallet from the remaining WRR quantity.</p>}
       {result === "split_error" && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">The pallet split could not be completed{reason ? ` (${reason})` : ""}. Review the saved pallet contents and retry.</p>}
       {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : "The pallet contents could not be saved. Refresh the page and try again. No inventory was posted."}</p>}
-      {canResumeNextStep && stagedDraftRows[0] ? <section className="mt-5 rounded-2xl border border-brand-navy/20 bg-white p-5 shadow-sm" aria-labelledby="resume-receiving-heading">
-        <h2 id="resume-receiving-heading" className="mt-1 text-xl font-bold text-slate-950">All expected cartons are assigned</h2>
-        <p className="mt-2 text-base text-slate-700">{stagedDraftRows.length} {stagedDraftRows.length === 1 ? "pallet is" : "pallets are"} saved and waiting for storage locations. Continue to Step 2 to assign them.</p>
-        <Link href={`/receiving/${wrrId}/receive/pallet/${stagedDraftRows[0].id}/place?edit=1`} className="mt-4 flex min-h-16 w-full items-center justify-center rounded-lg bg-primary px-5 text-base font-bold text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Proceed to Step 2</Link>
-      </section> : <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} totalPalletsCreated={createdPalletRows.length} /></div>}
+      {stagedDraftRows.length > 0 && <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="resume-receiving-heading">
+        <h2 id="resume-receiving-heading" className="text-lg font-bold text-slate-950">Continue saved pallets</h2>
+        <p className="mt-1 text-sm text-slate-700">Staged cartons are not posted inventory. Resume any pallet to continue its saved steps.</p>
+        <ul className="mt-3 space-y-2">{stagedDraftRows.map((draft) => {
+          const assigned = draftsWithLocations.has(draft.id);
+          return <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div><p className="font-mono text-sm font-bold">{draft.palletId}</p><p className="text-xs text-slate-600">{assigned ? "Location saved · awaiting QR and confirmation" : "Awaiting location assignment"} · not posted</p></div><Link href={assigned ? `/receiving/${wrrId}/receive/pallet/${draft.id}/label` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place?edit=1`} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy">Resume pallet</Link></li>;
+        })}</ul>
+      </section>}
+      {remainingCartons > 0 && <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} totalPalletsCreated={createdPalletRows.length} /></div>}
     </main>
   );
 }

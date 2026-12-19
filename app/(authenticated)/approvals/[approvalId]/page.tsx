@@ -30,6 +30,9 @@ import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDateTime } from "@/lib/user-settings/format";
+import { withRlsTransaction } from "@/lib/db/rls-transaction";
+import { rlsPool } from "@/lib/db/rls-pool";
+import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -152,22 +155,64 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   const { error: decisionError } = await searchParams;
   const resolver = await createPageResolver();
 
-  // Gate on fifo_override.approve — reviewers only.
+  // Approval detail supports FIFO reviewers and physical-fit supervisors.
   // notFound rather than forbidden: existence of a specific approval ID should
   // not be disclosed to non-reviewers (design.md §7, requirements.md R7.5).
-  const permResult = await requirePermission(resolver, "fifo_override.approve");
-  if (permResult.kind !== "authorized") {
-    notFound();
-  }
-
-  // Reviewer's userId — used for self-approval UI guard.
-  // The server actions re-check this independently (design.md §5; 02 §3.4).
-  const reviewerUserId = permResult.context.userId;
+  const [fifoPermission, fitPermission] = await Promise.all([
+    requirePermission(resolver, "fifo_override.approve"),
+    requirePermission(resolver, "receiving_physical_fit.approve"),
+  ]);
 
   // Load request with decisions.
   const request = await getApprovalRequest(db, approvalId);
   if (!request) {
     notFound();
+  }
+
+  const isPhysicalFit = request.approvalType === "receiving_physical_fit";
+  const canReview = isPhysicalFit ? fitPermission.kind === "authorized" : fifoPermission.kind === "authorized";
+  if (!canReview) notFound();
+  const reviewerUserId = isPhysicalFit && fitPermission.kind === "authorized"
+    ? fitPermission.context.userId
+    : fifoPermission.kind === "authorized" ? fifoPermission.context.userId : "";
+
+  if (isPhysicalFit) {
+    const fitSnapshot = request.targetSnapshot as { palletId?: string; allocations?: Array<{ location?: string; cartons?: number; cbm?: number }>; measurements?: Record<string, number | null> };
+    async function decidePhysicalFit(formData: FormData) {
+      "use server";
+      const approve = formData.get("decision") === "approve";
+      const reason = String(formData.get("reason") ?? "");
+      try {
+        await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) =>
+          tx.execute({ sql: "SELECT public.decide_receiving_fit_approval($1::uuid,$2::boolean,$3::text)", params: [approvalId, approve, reason] }));
+        redirect(`/approvals/${approvalId}`);
+      } catch (error) {
+        if (error && typeof error === "object" && "digest" in error) throw error;
+        redirect(`/approvals/${approvalId}?error=${encodeURIComponent("Decision could not be recorded. Refresh and review the current request.")}`);
+      }
+    }
+    const pendingFit = request.status === "pending" && request.expiryAt.getTime() > Date.now() && !request.deletedAt;
+    const selfFit = reviewerUserId === request.requesterUserId;
+    return <main className="mx-auto w-full max-w-3xl px-4 py-5 text-slate-950 sm:px-6">
+      <PageBreadcrumb backHref="/approvals" backLabel="Approvals" currentLabel={request.requestNumber} monoCurrent className="mb-4" />
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Receiving · Physical fit</p>
+        <h1 className="mt-1 text-2xl font-bold">Verify pallet placement</h1>
+        <p className="mt-2 text-sm text-slate-700">Physically check this pallet and its assigned Storage positions. Approval records the check; Receiving revalidates capacity before posting.</p>
+        <dl className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+          <div><dt className="font-semibold text-slate-600">Pallet ID</dt><dd className="break-all font-mono text-base font-bold">{fitSnapshot.palletId ?? "Unavailable"}</dd></div>
+          <div><dt className="font-semibold text-slate-600">Status</dt><dd className="font-bold">{request.status === "pending" ? "Awaiting supervisor verification" : request.status.toUpperCase()}</dd></div>
+          <div className="sm:col-span-2"><dt className="font-semibold text-slate-600">Assigned locations and cartons</dt><dd>{(fitSnapshot.allocations ?? []).map((line,index)=><p key={index}>{line.location ?? "Storage"} · {line.cartons ?? 0} cartons · {Number(line.cbm ?? 0).toFixed(3)} CBM</p>)}</dd></div>
+        </dl>
+        {decisionError && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{decisionError}</p>}
+        {pendingFit && selfFit && <p role="status" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">You requested this check. Another authorized supervisor must decide.</p>}
+        {pendingFit && !selfFit && <form action={decidePhysicalFit} className="mt-5 space-y-3">
+          <label className="block text-sm font-semibold">Physical check notes <span className="font-normal text-slate-600">(required, at least 10 characters)</span><textarea name="reason" required minLength={10} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm" placeholder="Describe the physical fit check" /></label>
+          <div className="flex flex-col gap-2 sm:flex-row"><button name="decision" value="approve" className="min-h-11 flex-1 rounded-lg bg-brand-navy px-4 text-sm font-bold text-white">Approve physical fit</button><button name="decision" value="reject" className="min-h-11 flex-1 rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-800">Reject and return to Receiving</button></div>
+        </form>}
+        {!pendingFit && request.status === "rejected" && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">Rejected: {request.decisions?.[0]?.reason ?? "Review the decision record, then change the pallet location before requesting another check."}</p>}
+      </section>
+    </main>;
   }
 
   // Cast targetSnapshot — FifoOverrideSnapshot per design.md §3.
