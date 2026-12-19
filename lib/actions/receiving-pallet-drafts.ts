@@ -10,6 +10,7 @@ import { evaluateExpiry, validateExpiryAcknowledgement, expiryReviewKey, type Ex
 import { createHash } from "node:crypto";
 import { classifyReceivingPlacementDatabaseError, postgresErrorDetails } from "./receiving-pallet-error";
 import { normalisePalletId } from "@/lib/receiving/loop-rules";
+import { closeFullyReceivedWrr } from "@/lib/receiving/wrr-completion";
 
 const deps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 const simulationMode = process.env.RECEIVING_SIMULATION_MODE === "true"
@@ -462,6 +463,7 @@ export async function commitReceivingPalletDraft(
       }
       await runRows(tx, "UPDATE public.receiving_pallet_drafts SET status='committed',committed_pallet_uuid=$2,committed_at=now(),updated_at=now() WHERE id=$1", [input.draftId,pallet.id]);
       await runRows(tx, "INSERT INTO public.receiving_pallet_commits (draft_id,idempotency_key,result,committed_by) VALUES ($1,$2,$3::text::jsonb,$4)", [input.draftId,input.idempotencyKey,JSON.stringify(response),session.userId]);
+      await closeFullyReceivedWrr(tx, String(draft.wrr_id), session.userId);
       return { ok:true as const,replayed:false,...response };
     });
     if (result.kind === "unauthenticated") return { ok:false, code:"forbidden" };
