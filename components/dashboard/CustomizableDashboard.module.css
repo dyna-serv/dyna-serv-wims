@@ -56,6 +56,7 @@
   min-width: 0;
   min-height: min-content;
   grid-column: 1 / -1;
+  grid-row: auto;
 }
 
 .widgetBody {
@@ -116,7 +117,18 @@
   }
 }
 
-@container (min-width: 1120px) {
+@container (min-width: 680px) {
+  .widgetGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .widget {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+@container (min-width: 880px) {
   .widgetGrid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     /* Match the editor's baseline row geometry but let long card content

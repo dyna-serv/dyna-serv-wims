@@ -19,7 +19,7 @@ interface KpiGridProps {
   activeStockFilter?: StockFilter;
 }
 
-const cardClass = "min-w-0 rounded-xl border border-border bg-surface-white p-4";
+const cardClass = `${styles.card} min-w-0 p-4`;
 const valueClass = "font-body text-[28px] leading-9 font-semibold tabular-nums text-brand-navy";
 const labelClass = "font-body text-[14px] leading-5 font-semibold text-on-surface";
 const detailClass = "font-body text-[14px] leading-5 text-text-grey";
@@ -85,7 +85,7 @@ export function KpiGrid({ data, title, hasReceivingAccess = false, hasPickListAc
           ["Pieces", inventoryPosition.totalPieces.toLocaleString()],
           ["Boxes", inventoryPosition.totalBoxes.toLocaleString()],
           ["Known pallet equivalent", inventoryPosition.knownPalletEquivalent.toFixed(1)],
-        ] as const).map(([label, value]) => <div key={label} className="min-w-0">
+        ] as const).map(([label, value]) => <div key={label} className={styles.positionMetric}>
           <dt className={detailClass}>{label}</dt><dd className={valueClass}>{value}</dd>
         </div>)}
       </dl>

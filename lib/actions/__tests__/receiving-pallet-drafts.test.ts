@@ -84,9 +84,33 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
 
     const result = await saveReceivingPalletDraftAllocations(resolver, {
       draftId: "22222222-2222-2222-2222-222222222222",
-      allocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationLabel: "A1-04", cartonCount: 1 }],
+      allocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationId: "66666666-6666-6666-6666-666666666666", cartonCount: 1 }],
     }, deps);
 
     expect(result).toEqual({ ok: false, code: "approval_pending" });
+  });
+});
+
+describe("updateReceivingPalletDraft", () => {
+  it("updates the existing staged pallet contents in place and preserves its identity", async () => {
+    const { updateReceivingPalletDraft } = await import("../receiving-pallet-drafts");
+    const draftId = "22222222-2222-2222-2222-222222222222";
+    const lineId = "55555555-5555-5555-5555-555555555555";
+    const statements: string[] = [];
+    const { deps } = mockRlsDeps({}, undefined, async (statement) => {
+      const text = (statement as { sql?: string }).sql ?? "";
+      statements.push(text);
+      if (text.includes("FROM public.receiving_pallet_drafts d JOIN public.wrr_documents")) return [{ id: draftId, wrr_id: "44444444-4444-4444-4444-444444444444", pallet_id: palletId, status: "staged", wrr_status: "receiving_in_progress" }];
+      if (text.includes("FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 FOR UPDATE")) return [{ id: "88888888-8888-4888-8888-888888888888", wrr_item_id: lineId, item_id: "66666666-6666-4666-8666-666666666666", lot_number: "99999", carton_count: 2 }];
+      if (text.includes("FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents")) return [{ item_id: "66666666-6666-4666-8666-666666666666", lot_number: "99999", expected_carton_count: 10, expected_qty: 10000, committed_at: null, spq: 1000, is_active: true, default_supplier_party_id: "party", vendor_party_id: "party" }];
+      if (text.includes("other_staged")) return [{ committed: 1, other_staged: 2 }];
+      if (text.includes(" cbm,CASE")) return [{ cbm: 0.6, weight: null }];
+      return [];
+    });
+    const result = await updateReceivingPalletDraft(resolver, { draftId, contents: [{ wrrItemId: lineId, itemId: "66666666-6666-4666-8666-666666666666", lotNumber: "99999", cartonCount: 3 }] }, deps);
+    expect(result).toEqual({ ok: true, palletId });
+    expect(statements.some((sql) => sql.startsWith("UPDATE public.receiving_pallet_draft_contents"))).toBe(true);
+    expect(statements.some((sql) => sql.startsWith("DELETE FROM public.receiving_pallet_draft_allocations"))).toBe(true);
+    expect(statements.some((sql) => sql.startsWith("INSERT INTO public.receiving_pallet_drafts"))).toBe(false);
   });
 });

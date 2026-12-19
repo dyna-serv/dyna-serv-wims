@@ -108,8 +108,9 @@ export function LocationCombobox({
         role="combobox"
         value={query}
         required={required}
-        pattern={name ? selectedLabelPattern : undefined}
-        title={name ? "Search for a location or choose one from the suggestions." : undefined}
+        pattern={required ? selectedLabelPattern : undefined}
+        title={required ? "Choose an active location from the suggestions." : undefined}
+        onInvalid={() => setScanMessage("Choose an active location from the suggestions before continuing.")}
         autoFocus={autoFocus}
         aria-describedby={ariaDescribedBy}
         aria-label={ariaLabel}
@@ -174,7 +175,7 @@ export function LocationCombobox({
             // Barcode scanners commonly append Enter. Keep it from submitting
             // the form when a scanned label does not match a destination.
             event.preventDefault();
-            setScanMessage("Location not found. Choose an active location from the suggestions.");
+            setScanMessage("");
           }
         }}
         onBlur={() => {
@@ -188,7 +189,7 @@ export function LocationCombobox({
         className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
       />
       {open && filtered.length > 0 && (
-        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute left-0 top-full z-30 mt-1 w-[min(32rem,calc(100vw-2rem))] min-w-full max-w-[calc(100vw-2rem)] overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : "max-h-64"}`}>
+        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`relative z-50 mt-1 w-full max-h-[min(18rem,40vh)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : ""}`}>
           {filtered.map((option, index) => {
             const occupied = Number(option.capacity?.occupied) || 0;
             const maximum = Number(option.capacity?.maximum) || 0;

@@ -218,6 +218,16 @@ function viewLayout(widgets: DashboardWidget[]): Map<string, { x: number; y: num
   return display;
 }
 
+function isRecommendedDefaultLayout(widgets: DashboardWidget[]): boolean {
+  if (widgets.length !== DEFAULT_DASHBOARD_CONFIGURATION.widgets.length) return false;
+  return DEFAULT_DASHBOARD_CONFIGURATION.widgets.every((recommended) => {
+    const widget = widgets.find((candidate) => candidate.instanceId === recommended.instanceId);
+    return widget?.widgetKey === recommended.widgetKey &&
+      widget.layout.x === recommended.layout.x && widget.layout.y === recommended.layout.y &&
+      widget.layout.w === recommended.layout.w && widget.layout.h === recommended.layout.h;
+  });
+}
+
 function widgetDataSettings(settings: Record<string, unknown>): string {
   return JSON.stringify(Object.fromEntries(Object.entries(settings).filter(([key]) => key !== "format" && key !== "text")));
 }
@@ -814,15 +824,27 @@ export function CustomizableDashboard({
         : layout) });
   };
   const orderedWidgets = [...draft.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+  const isRecommendedDefault = !isEditing && pinnedIds.length === 0 && isRecommendedDefaultLayout(draft.widgets);
+  const mobilePriority: Partial<Record<WidgetKey, number>> = {
+    "work-queue": 0,
+    "activity-calendar": 1,
+    "actionable-alerts": 2,
+    "movement-trend": 3,
+  };
   const displayWidgets = isEditing ? orderedWidgets : [
     ...pinnedIds.flatMap((id) => orderedWidgets.filter((widget) => widget.instanceId === id)),
-    ...orderedWidgets.filter((widget) => !pinnedIds.includes(widget.instanceId)),
+    ...orderedWidgets.filter((widget) => !pinnedIds.includes(widget.instanceId)).sort((a, b) =>
+      isRecommendedDefault
+        ? (mobilePriority[a.widgetKey] ?? 4) - (mobilePriority[b.widgetKey] ?? 4) || a.layout.y - b.layout.y || a.layout.x - b.layout.x
+        : a.layout.y - b.layout.y || a.layout.x - b.layout.x,
+    ),
   ];
   const widgetCards = displayWidgets
     .map((widget) => (
       <div
         key={widget.instanceId}
         id={`dashboard-widget-${widget.instanceId}`}
+        data-widget-key={widget.widgetKey}
         className={`${styles.widget} min-w-0`}
         style={{
           "--grid-x": (displayLayoutByWidget?.get(widget.instanceId)?.x ?? widget.layout.x) + 1,

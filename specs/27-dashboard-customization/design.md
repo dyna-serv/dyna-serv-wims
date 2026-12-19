@@ -181,6 +181,33 @@ responsive layouts, persistence, leave warning, and all edit actions. axe-core
 checks the view and editor at office breakpoints; narrow-width checks confirm
 that floor users retain the existing presentation.
 
+## 8. Approved Control Center presentation amendment (2026-12-19)
+
+The recommended untouched default uses a 12-column office grid: Current Work
+at x0/y0/w7, Calendar at x7/y0/w5, Needs Attention at x7/y8/w5,
+Inventory Overview at x0/y8/w7, with the remaining existing widgets below.
+View mode reflows the untouched default into one column at narrow widths and
+orders its featured widgets Current Work → Calendar → Needs Attention →
+Inventory Overview. Tablet widths use available columns without overlap.
+Customized layouts and pinned widgets retain their user-authored ordering and
+geometry. Calendar, Needs Attention, and Current Work remain independent
+registry widgets; their data loaders and capabilities are unchanged.
+
+Current Work keeps the existing four productivity queues and renders them in
+an equal 2×2 card grid at widths where both columns fit. It shows an em dash
+when a count is unavailable and retains the existing empty/unavailable copy.
+The Calendar keeps its current source and selection behavior with a more
+compact responsive day grid. Needs Attention keeps its existing alert sources
+and links in compact rows. Cards use existing surface, border, brand, and
+status tokens, the current Inter family, and reduced-motion-aware transitions.
+
+Apple HIG topics reviewed: Layout, Sidebars, Typography, and Accessibility.
+The review applies hierarchy, reading order, adaptation, contrast, and clear
+navigation as accessible web patterns. Local `/ui-ux-pro-max` priorities
+reviewed: accessibility, responsive layout, typography/color tokens,
+reduced-motion behavior, and data-visualization clarity. Neither review changes
+the approved data sources or claims Apple-platform conformance.
+
 ## Sign-off
 
 - Technical Lead: User / System, 2026-12-10

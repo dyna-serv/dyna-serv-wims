@@ -22,4 +22,12 @@ describe("PalletContentsForm allocation limits",()=>{
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveAttribute("max", "9");
     expect(document.body.textContent).toMatch(/Remaining\s+8/);
   });
+
+  it("prefills saved pallet quantities for an in-place edit without adding a new draft",()=>{
+    render(<PalletContentsForm lines={[{id:"line-1",itemId:"item-1",itemCode:"MAT-A",itemName:"Material A",lot:"LOT-A",spq:12,uom:"piece",expectedCartons:9,allocatedCartons:2,remainingCartons:7,unitCbm:0.1}]} save={vi.fn(async()=>{})} initialContents={[{wrrItemId:"line-1",itemId:"item-1",lotNumber:"LOT-A",cartonCount:2}]} editDraftId="draft-1"/>);
+    expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue(2);
+    expect(screen.getByRole("button", {name:/Save pallet contents/i})).toBeEnabled();
+    expect(screen.getByDisplayValue(/draft-1/)).toBeInTheDocument();
+    expect(document.body.textContent).toMatch(/On this pallet\s+2/);
+  });
 });

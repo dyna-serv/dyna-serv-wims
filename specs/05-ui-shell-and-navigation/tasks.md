@@ -210,6 +210,21 @@ Testing: Playwright at 375px and 430px for each listed surface; design-system-au
 - [ ] Warehouse-staff routes (`/inventory`, `/receiving`, `/outgoing`, `/profile`): floor text sizes, touch targets and layout per `ui-ux-design-plan.md` §3.
 - [ ] Order the work using `specs/00-steering/per-page-status-2026-12-10.md`.
 
+## Office desktop Control Center visual amendment — 2026-12-19
+
+- [x] Apply the approved navy desktop sidebar, connected active-route surface,
+  semantic icon colors, and consistent expanded/collapsed sizing.
+- [x] Keep the floor navigation, routes, capability filtering, counters, and
+  persisted sidebar preference behavior unchanged.
+- [x] Review Apple HIG Layout, Sidebars, Typography, and Accessibility plus
+  local `/ui-ux-pro-max` responsive, contrast, and reduced-motion guidance.
+- [x] Verify focused shell tests, TypeScript, and targeted ESLint; record the
+  remaining existing lint warning if it is outside the changed visual code.
+
+Approval: The Product Owner requested implementation of the attached approved
+Control Center design on 2026-12-19. The second approval follows the standing
+User / System auto-sign-off convention already recorded in this feature.
+
 ### Sign-off — screen fixes amendment (2026-12-10)
 - [x] Product Owner approval — Name/Role: User, 2026-12-10
 - [x] Second approver approval — Name/Role: andjhelyn, 2026-12-10 (as relayed by the Product Owner)

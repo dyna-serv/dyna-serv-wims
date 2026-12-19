@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { LocationCombobox, type LocationOption } from "../../../_components/LocationCombobox";
 
 type Content = { id: string; itemName: string; lotNumber: string; cartonCount: number; quantity: number; uom: string | null; unitCbm: number };
-type Allocation = { draftContentId: string; locationLabel: string; cartonCount: number };
-type Destination = { locationLabel: string; cartonCount: number };
+type Allocation = { draftContentId: string; locationId: string; cartonCount: number };
+type Destination = { locationId: string; cartonCount: number };
 
 export function StorageAllocationEditor({ contents, options, initialAllocations = [], nextStepLabel = "Proceed to Step 3", batchPallets = [], currentDraftId }: {
   contents: Content[];
@@ -17,34 +17,34 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
 }) {
   const initial = useMemo(() => Object.fromEntries(contents.map((content) => {
     const saved = initialAllocations.filter((row) => row.draftContentId === content.id)
-      .map((row) => ({ locationLabel: row.locationLabel, cartonCount: row.cartonCount }));
-    return [content.id, saved.length ? saved : [{ locationLabel: "", cartonCount: content.cartonCount }]];
+      .map((row) => ({ locationId: row.locationId, cartonCount: row.cartonCount }));
+    return [content.id, saved.length ? saved : [{ locationId: "", cartonCount: content.cartonCount }]];
   })), [contents, initialAllocations]);
   const [destinationsByContent, setDestinationsByContent] = useState<Record<string, Destination[]>>(initial);
   const allocations: Allocation[] = contents.flatMap((content) => (destinationsByContent[content.id] ?? [])
-    .filter((destination) => destination.locationLabel && destination.cartonCount > 0)
+    .filter((destination) => destination.locationId && destination.cartonCount > 0)
     .map((destination) => ({ draftContentId: content.id, ...destination })));
   const cartonTotals = new Map<string, number>();
   const cbmTotals = new Map<string, number>();
   for (const content of contents) {
     for (const destination of destinationsByContent[content.id] ?? []) {
-      if (!destination.locationLabel || destination.cartonCount <= 0) continue;
+      if (!destination.locationId || destination.cartonCount <= 0) continue;
       cartonTotals.set(content.id, (cartonTotals.get(content.id) ?? 0) + destination.cartonCount);
-      cbmTotals.set(destination.locationLabel, (cbmTotals.get(destination.locationLabel) ?? 0) + destination.cartonCount * (Number(content.unitCbm) || 0));
+      cbmTotals.set(destination.locationId, (cbmTotals.get(destination.locationId) ?? 0) + destination.cartonCount * (Number(content.unitCbm) || 0));
     }
   }
   const allContentsAssigned = contents.length > 0 && contents.every((content) => cartonTotals.get(content.id) === content.cartonCount);
   const chosenOptionsValid = allocations.length > 0 && allocations.every((allocation) =>
-    options.some((option) => option.label === allocation.locationLabel && !option.disabled));
-  const capacityValid = [...cbmTotals].every(([label, requested]) => {
-    const option = options.find((candidate) => candidate.label === label);
+    options.some((option) => option.id === allocation.locationId && !option.disabled));
+  const capacityValid = [...cbmTotals].every(([id, requested]) => {
+    const option = options.find((candidate) => candidate.id === id);
     return Boolean(option && !option.disabled && requested <= Number(option.capacity?.remaining ?? Number.POSITIVE_INFINITY) + 1e-6);
   });
   const complete = allContentsAssigned && chosenOptionsValid && capacityValid;
   const totalCartons = contents.reduce((sum, content) => sum + content.cartonCount, 0);
   const totalCbm = contents.reduce((sum, content) => sum + content.cartonCount * (Number(content.unitCbm) || 0), 0);
   const selectedFitUnverified = allocations.some((allocation) =>
-    options.find((option) => option.label === allocation.locationLabel)?.physicalFitUnverified,
+    options.find((option) => option.id === allocation.locationId)?.physicalFitUnverified,
   );
 
   function updateDestination(contentId: string, index: number, field: keyof Destination, value: string | number) {
@@ -58,13 +58,13 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
 
   function addDestination(content: Content) {
     setDestinationsByContent((current) => {
-      const rows = current[content.id] ?? [{ locationLabel: "", cartonCount: content.cartonCount }];
+      const rows = current[content.id] ?? [{ locationId: "", cartonCount: content.cartonCount }];
       if (rows.length >= content.cartonCount) return current;
       if (rows.length === 1 && rows[0].cartonCount === content.cartonCount) {
         const firstCount = Math.floor(content.cartonCount / 2);
-        return { ...current, [content.id]: [{ ...rows[0], cartonCount: firstCount }, { locationLabel: "", cartonCount: content.cartonCount - firstCount }] };
+        return { ...current, [content.id]: [{ ...rows[0], cartonCount: firstCount }, { locationId: "", cartonCount: content.cartonCount - firstCount }] };
       }
-      return { ...current, [content.id]: [...rows, { locationLabel: "", cartonCount: 1 }] };
+      return { ...current, [content.id]: [...rows, { locationId: "", cartonCount: 1 }] };
     });
   }
 
@@ -99,7 +99,7 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
                     const otherRows = destinationsByContent[otherContent.id] ?? [];
                     return total + otherRows.reduce((rowTotal, otherRow, rowIndex) => {
                       if (otherContent.id === content.id && rowIndex === index) return rowTotal;
-                      if (otherRow.locationLabel !== option.label) return rowTotal;
+                      if (otherRow.locationId !== option.id) return rowTotal;
                       return rowTotal + otherRow.cartonCount * (Number(otherContent.unitCbm) || 0);
                     }, 0);
                   }, 0);
@@ -110,7 +110,7 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
                     disabled: option.disabled || !fits };
                 });
                 return <div key={`${content.id}-${index}`} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
-                  <LocationCombobox id={`storage-${content.id}-${index}`} options={locationOptions} value={destination.locationLabel} onChange={(value) => updateDestination(content.id, index, "locationLabel", value)} placeholder="Search available storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}, allocation ${index + 1}`} />
+                  <LocationCombobox id={`storage-${content.id}-${index}`} options={locationOptions} value={destination.locationId} onChange={(value) => updateDestination(content.id, index, "locationId", value)} placeholder="Search available storage locations" required ariaLabel={`Storage location for ${content.itemName}, lot ${content.lotNumber}, allocation ${index + 1}`} />
                   <label className="grid gap-1 text-sm font-semibold">Cartons here<input type="number" min={1} max={content.cartonCount} step={1} inputMode="numeric" value={destination.cartonCount} onChange={(event) => updateDestination(content.id, index, "cartonCount", Number(event.target.value))} className="min-h-12 rounded-md border border-slate-400 bg-white px-3 text-base" aria-label={`Cartons of ${content.itemName}, lot ${content.lotNumber}, at destination ${index + 1}`} /></label>
                   {rows.length > 1 && <button type="button" onClick={() => removeDestination(content.id, index)} className="min-h-11 rounded-md border border-slate-400 bg-white px-3 text-sm font-semibold text-slate-800">Remove location</button>}
                 </div>;
@@ -121,7 +121,7 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
           </section>;
         })}
       </div>
-      <p role="status" aria-live="polite" className="text-sm text-slate-700">Pallet total: {totalCartons} cartons · {totalCbm.toFixed(2)} CBM · {new Set(allocations.map((allocation) => allocation.locationLabel)).size} selected locations</p>
+      <p role="status" aria-live="polite" className="text-sm text-slate-700">Pallet total: {totalCartons} cartons · {totalCbm.toFixed(2)} CBM · {new Set(allocations.map((allocation) => allocation.locationId)).size} selected locations</p>
       <input type="hidden" name="flowAction" value="save_location" />
       <input type="hidden" name="allocations" value={JSON.stringify(allocations)} />
     </section>

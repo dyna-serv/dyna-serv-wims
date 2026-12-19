@@ -15,6 +15,7 @@ import { useConnectivityStatus } from "@/lib/shell/use-connectivity";
 import { useOfflineStatus } from "@/lib/offline/provider";
 import { useShellAuthorizationContext } from "./AuthenticatedShellBoundary";
 import { ShellNavigation } from "./ShellNavigation";
+import controlCenterSidebar from "./ControlCenterSidebar.module.css";
 import { filterVisibleRoutes, selectRoutesForPresentation } from "@/lib/shell/navigation";
 import {
   resolveShellNotifications,
@@ -406,8 +407,9 @@ export function ShellChrome({ children }: { children: ReactNode }) {
 
         {/* Desktop Header Left Brand Area (matches sidebar width and line exactly) */}
         <div
-          className={`hidden h-full shrink-0 items-center border-r border-primary/15 transition-[width] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:flex ${
-            isDesktopOpen ? "w-[272px] px-5 justify-start" : "w-[72px] justify-center px-0"
+          data-testid="desktop-brand-panel"
+          className={`${controlCenterSidebar.brandPanel} hidden h-full shrink-0 items-center transition-[width] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:flex ${
+            isDesktopOpen ? "w-[264px] px-5 justify-start" : "w-[78px] justify-center px-0"
           }`}
         >
           {isDesktopOpen ? (
@@ -419,7 +421,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               <span className="brand-logo-badge flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface">
                 <Image src="/logo-hd.png" alt="" width={32} height={32} priority />
               </span>
-              <span className="font-heading text-[22px] leading-7 font-bold tracking-tight text-text-primary">
+              <span className="font-heading text-[22px] leading-7 font-bold tracking-tight text-white">
                 Dyna-Serv WIMS
               </span>
             </Link>
@@ -752,7 +754,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         id="main-content"
         data-surface={tier}
         className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
-          isDesktopOpen ? "lg:pl-[272px]" : "lg:pl-[72px]"
+          isDesktopOpen ? "lg:pl-[264px]" : "lg:pl-[78px]"
         } ${showFloorTabBar ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : "lg:pb-6"} ${
           tier === "floor" ? "bg-surface" : "bg-background"
         }`}

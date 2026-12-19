@@ -126,6 +126,24 @@ presentation, active scan-loop navigation, `/reports`, role boundaries, and
 all inventory/workflow calculations. Dashboard save/reset SHALL be online-only
 and SHALL not enter the Tier 1 offline mutation queue.
 
+### R11 — Recommended Control Center presentation (2026-12-19)
+
+1. The recommended default SHALL present Current Work in the upper-left 7/12
+   desktop area and Calendar in the upper-right 5/12 area.
+2. Needs Attention SHALL appear below Calendar; the existing Inventory Overview
+   chart SHALL appear below Current Work when enabled and authorized.
+3. The recommended default SHALL retain every previously enabled widget and
+   SHALL NOT overwrite a user's customized layout or saved view.
+4. For the untouched recommended default, mobile reading order SHALL be
+   Current Work, Calendar, Needs Attention, Inventory Overview, then remaining
+   widgets. Tablet layouts SHALL reflow without overlap.
+5. Current Work SHALL present the existing Approvals, Inspections, Receiving
+   Discrepancies, and Pick Lists metrics in a compact 2×2 card grid where space
+   permits. Missing data SHALL remain distinct from zero.
+6. Calendar and Needs Attention SHALL remain separate customizable widgets and
+   SHALL preserve their existing sources, actions, filters, and availability
+   states.
+
 ## 3. Acceptance criteria
 
 - A new user sees the approved default layout without a configuration row.

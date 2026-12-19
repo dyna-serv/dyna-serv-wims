@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { AlertTriangle, ArrowUpRight, ClipboardCheck, ClipboardList, PackageCheck, ShieldCheck } from "@/components/ui/icons";
+import styles from "./ProductivityWidget.module.css";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { DashboardProductivity, ProductivityLink, ProductivitySource } from "@/lib/dashboard/productivity";
 import type { WidgetKey } from "@/lib/dashboard/config";
@@ -15,20 +17,44 @@ function State({ state }: { state: ProductivitySource<unknown>["state"] }) {
 
 function Links({ title, source }: { title: string; source: ProductivitySource<ProductivityLink[]> }) {
   if (source.state === "forbidden") return null;
-  return <div className="space-y-1">
-    <h3 className="text-[16px] font-semibold leading-6 text-on-surface">{title}</h3>
+  const AlertIcon = title === "Low stock" ? AlertTriangle : title === "Overdue approvals" ? ShieldCheck : ClipboardCheck;
+  const tone = title === "Low stock" ? "text-status-pending bg-status-pending/10" : title === "Overdue approvals" ? "text-status-held bg-status-held/10" : "text-primary bg-primary/8";
+  return <div className={`${styles.workQueueCard} space-y-1`}>
+    <h3 className="flex min-h-9 items-center gap-2 text-[14px] font-semibold leading-5 text-on-surface"><span className={`flex h-7 w-7 items-center justify-center rounded-lg ${tone}`}><AlertIcon size={16} aria-hidden="true" /></span>{title}</h3>
     {source.state !== "ready" || !source.data?.length ? <State state={source.state} /> :
       <ul className="divide-y divide-border">{source.data.map((item) => <li key={item.id}>
-        <Link href={item.href} className="flex min-h-11 items-center text-[14px] leading-5 text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-navy">{item.label}</Link>
+        <Link href={item.href} className="group flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-[14px] leading-5 text-text-primary transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-navy"><span className="min-w-0 truncate">{item.label}</span><ArrowUpRight size={15} aria-hidden="true" className="shrink-0 text-text-grey transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></Link>
       </li>)}</ul>}
   </div>;
 }
 
-function Queue({ title, source }: { title: string; source: DashboardProductivity["queue"]["approvals"] }) {
+type WorkQueueKey = "Approvals" | "Inspections" | "Open inspections" | "Receiving discrepancies" | "Pick lists";
+const WORK_QUEUE_META: Record<WorkQueueKey, { Icon: typeof ShieldCheck; detail: string; tone: string }> = {
+  Approvals: { Icon: ShieldCheck, detail: "Awaiting review", tone: "text-status-held bg-status-held/10" },
+  Inspections: { Icon: ClipboardCheck, detail: "Open inspections", tone: "text-primary bg-primary/8" },
+  "Open inspections": { Icon: ClipboardCheck, detail: "Open inspections", tone: "text-primary bg-primary/8" },
+  "Receiving discrepancies": { Icon: PackageCheck, detail: "Needs reconciliation", tone: "text-status-pending bg-status-pending/10" },
+  "Pick lists": { Icon: ClipboardList, detail: "Active pick lists", tone: "text-secondary bg-secondary/10" },
+};
+
+function Queue({ title, source }: { title: WorkQueueKey; source: DashboardProductivity["queue"]["approvals"] }) {
   if (source.state === "forbidden") return null;
-  return <div className="space-y-1">
-    <h3 className="text-[16px] font-semibold leading-6 text-on-surface">{title}{source.data ? ` · ${number.format(source.data.total)}` : ""}</h3>
-    {source.data ? <Links title={`Recent ${title.toLowerCase()}`} source={{ state: source.state, data: source.data.items }} /> : <State state={source.state} />}
+  const { Icon, detail, tone } = WORK_QUEUE_META[title];
+  return <div className={`${styles.workQueueCard} space-y-1`}>
+    <div className="flex min-h-[4.25rem] items-center gap-3">
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon size={19} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-[14px] font-semibold leading-5 text-on-surface">{title}</h3>
+        <p className="text-[12px] leading-4 text-text-grey">{detail}</p>
+      </div>
+      <span aria-label={source.data ? `${source.data.total} ${title.toLowerCase()}` : `${title} count unavailable`}
+        className="shrink-0 font-heading text-[24px] font-bold leading-8 tabular-nums text-heading">
+        {source.data ? number.format(source.data.total) : "—"}
+      </span>
+    </div>
+    {source.data?.items.length ? <ul className="divide-y divide-border border-t border-border pt-1">{source.data.items.slice(0, 2).map((item) => <li key={item.id}>
+      <Link href={item.href} className="group flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 text-[12px] leading-4 text-text-primary transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-navy"><span className="min-w-0 truncate">{item.label}</span><ArrowUpRight size={14} aria-hidden="true" className="shrink-0 text-text-grey group-hover:text-primary" /></Link>
+    </li>)}</ul> : <State state={source.state} />}
   </div>;
 }
 
@@ -42,7 +68,7 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
   if (data) {
     switch (widgetKey) {
       case "work-queue":
-        content = Object.values(data.queue).every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div className="grid gap-4 sm:grid-cols-2">
+        content = Object.values(data.queue).every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="current-work-grid" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <Queue title="Approvals" source={data.queue.approvals} />
           <Queue title="Inspections" source={data.queue.inspections} />
           <Queue title="Receiving discrepancies" source={data.queue.discrepancies} />
@@ -53,7 +79,7 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
         content = <Queue title="Open inspections" source={data.queue.inspections} />;
         break;
       case "actionable-alerts":
-        content = [data.alerts.lowStock, data.alerts.overdueApprovals, data.queue.discrepancies].every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div className="grid gap-4 sm:grid-cols-2">
+        content = [data.alerts.lowStock, data.alerts.overdueApprovals, data.queue.discrepancies].every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="needs-attention-list" className="grid gap-3">
           <Links title="Low stock" source={data.alerts.lowStock} />
           <Links title="Overdue approvals" source={data.alerts.overdueApprovals} />
           <Queue title="Receiving discrepancies" source={data.queue.discrepancies} />

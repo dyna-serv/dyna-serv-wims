@@ -48,7 +48,7 @@ export type ReceivingPalletCommitResult =
 
 export type ReceivingPalletAllocationInput = {
   draftContentId: string;
-  locationLabel: string;
+  locationId: string;
   cartonCount: number;
 };
 
@@ -627,6 +627,69 @@ export async function saveReceivingPalletDraft(
   }
 }
 
+/** Update the existing staged pallet identity in place. Changed content rows
+ * lose only their own allocations; unchanged rows keep their valid destinations. */
+export async function updateReceivingPalletDraft(
+  resolver: RequestAuthorizationResolver,
+  input: { draftId: string; contents: PalletDraftContentInput[]; measurement?: PalletMeasurementInput },
+  rlsDeps: RlsTransactionDeps = deps,
+): Promise<{ ok: true; palletId: string } | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "over_quantity" | "item_not_enrolled" | "lot_mismatch" | "approval_pending" | "save_failed" }> {
+  const permission = await requirePermission(resolver, "receiving.confirm");
+  if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
+  if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(input?.draftId ?? "") || !Array.isArray(input.contents) || !input.contents.length || input.contents.length > 40
+    || input.contents.some((row) => !uuid.test(row.wrrItemId) || !uuid.test(row.itemId) || !row.lotNumber?.trim() || row.lotNumber.trim().length > 100 || !Number.isSafeInteger(row.cartonCount) || row.cartonCount < 1)
+    || new Set(input.contents.map((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}`)).size !== input.contents.length) return { ok: false, code: "invalid_input" };
+  const measurement = input.measurement ?? { lengthCm: null, widthCm: null, heightCm: null, weightKg: null };
+  try {
+    const result = await withRlsTransaction(rlsDeps, async (raw) => {
+      const tx = raw as Tx;
+      const draft = (await runRows(tx, `SELECT d.id,d.wrr_id,d.pallet_id,d.status,w.status AS wrr_status FROM public.receiving_pallet_drafts d JOIN public.wrr_documents w ON w.id=d.wrr_id WHERE d.id=$1 FOR UPDATE OF d,w`, [input.draftId]))[0];
+      if (!draft) return { ok: false as const, code: "not_found" as const };
+      if (draft.status !== "staged" || draft.wrr_status !== "receiving_in_progress") return { ok: false as const, code: "invalid_status" as const };
+      const oldRows = await runRows(tx, `SELECT id,wrr_item_id,item_id,lot_number,carton_count FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 FOR UPDATE`, [input.draftId]);
+      const oldByKey = new Map(oldRows.map((row) => [`${row.wrr_item_id}|${row.item_id}|${row.lot_number}`, row]));
+      const changed = oldRows.length !== input.contents.length || input.contents.some((row) => {
+        const old = oldByKey.get(`${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}`);
+        return !old || Number(old.carton_count) !== row.cartonCount;
+      });
+      if (changed) await runRows(tx, `SELECT id FROM public.approval_requests WHERE target_resource_id=$1 AND approval_type='receiving_physical_fit' AND status='pending' AND expiry_at>now() FOR UPDATE`, [input.draftId]);
+      for (const row of input.contents) {
+        const line = (await runRows(tx, `SELECT wi.item_id,wi.lot_number,wi.expected_qty,wi.expected_carton_count,wi.committed_at,i.spq,i.is_active,i.default_supplier_party_id,w.vendor_party_id FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents w ON w.id=wi.wrr_id WHERE wi.id=$1 AND wi.wrr_id=$2 FOR UPDATE OF wi`, [row.wrrItemId,draft.wrr_id]))[0];
+        if (!line || line.item_id !== row.itemId || line.committed_at || !line.is_active || line.default_supplier_party_id !== line.vendor_party_id || !Number.isInteger(Number(line.spq)) || Number(line.spq)<1) return { ok:false as const,code:"item_not_enrolled" as const };
+        if (line.lot_number && String(line.lot_number).trim() !== row.lotNumber.trim()) return {ok:false as const,code:"lot_mismatch" as const};
+        const expected = line.expected_carton_count == null ? Number(line.expected_qty)/Number(line.spq) : Number(line.expected_carton_count);
+        const sums = (await runRows(tx, `SELECT COALESCE((SELECT sum(pc.carton_count) FROM public.pallet_contents pc WHERE pc.wrr_item_id=$1),0)::int committed,COALESCE((SELECT sum(dc.carton_count) FROM public.receiving_pallet_draft_contents dc JOIN public.receiving_pallet_drafts d ON d.id=dc.draft_id WHERE dc.wrr_item_id=$1 AND d.status='staged' AND d.id<>$2),0)::int other_staged`, [row.wrrItemId,input.draftId]))[0];
+        if (!Number.isSafeInteger(expected) || Number(sums.committed)+Number(sums.other_staged)+row.cartonCount>expected) return {ok:false as const,code:"over_quantity" as const};
+      }
+      for (const old of oldRows) {
+        const key = `${old.wrr_item_id}|${old.item_id}|${old.lot_number}`;
+        const next = input.contents.find((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}` === key);
+        if (!next || Number(old.carton_count) !== next.cartonCount) {
+          await runRows(tx, `DELETE FROM public.receiving_pallet_draft_allocations WHERE draft_id=$1 AND draft_content_id=$2`, [input.draftId,old.id]);
+          if (!next) await runRows(tx, `DELETE FROM public.receiving_pallet_draft_contents WHERE id=$1`, [old.id]);
+          else await runRows(tx, `UPDATE public.receiving_pallet_draft_contents SET carton_count=$2,quantity=$2*spq_snapshot WHERE id=$1`, [old.id,next.cartonCount]);
+        }
+      }
+      for (const row of input.contents) {
+        const key = `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}`;
+        if (oldByKey.has(key)) continue;
+        const spqRow = (await runRows(tx, `SELECT i.spq,COALESCE(wi.unit_cbm,i.volume_cbm) unit_cbm,i.weight_kg FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id WHERE wi.id=$1`, [row.wrrItemId]))[0];
+        await runRows(tx, `INSERT INTO public.receiving_pallet_draft_contents (draft_id,wrr_item_id,item_id,lot_number,carton_count,quantity,spq_snapshot,unit_cbm_snapshot,unit_weight_kg_snapshot) VALUES ($1,$2,$3,$4,$5,$5*$6,$6,$7,$8)`, [input.draftId,row.wrrItemId,row.itemId,row.lotNumber.trim(),row.cartonCount,Number(spqRow.spq),spqRow.unit_cbm,spqRow.weight_kg]);
+      }
+      const totals = (await runRows(tx, `SELECT COALESCE(sum(dc.carton_count*COALESCE(dc.unit_cbm_snapshot,wi.unit_cbm,i.volume_cbm)),0) cbm,CASE WHEN bool_or(COALESCE(dc.unit_weight_kg_snapshot,i.weight_kg) IS NULL) THEN NULL ELSE sum(dc.carton_count*COALESCE(dc.unit_weight_kg_snapshot,i.weight_kg)) END weight FROM public.receiving_pallet_draft_contents dc JOIN public.wrr_items wi ON wi.id=dc.wrr_item_id JOIN public.items i ON i.id=dc.item_id WHERE dc.draft_id=$1`, [input.draftId]))[0];
+      await runRows(tx, `UPDATE public.receiving_pallet_drafts SET estimated_cbm=$2,estimated_weight_kg=$3,measured_length_cm=$4,measured_width_cm=$5,measured_height_cm=$6,measured_weight_kg=$7,updated_at=now() WHERE id=$1`, [input.draftId,totals.cbm,totals.weight,measurement.lengthCm,measurement.widthCm,measurement.heightCm,measurement.weightKg]);
+      return {ok:true as const,palletId:String(draft.pallet_id)};
+    });
+    if (result.kind === "unauthenticated") return {ok:false,code:"forbidden"};
+    return result.value;
+  } catch (error) {
+    console.error("Receiving pallet draft update failed", {draftId:input.draftId,message:error instanceof Error?error.message:"unknown"});
+    return {ok:false,code:"save_failed"};
+  }
+}
+
 /** Persist the Step 2 storage allocation workspace. This is deliberately
  * separate from draft creation so staff can edit partial destination plans
  * without creating another pallet identity. */
@@ -640,8 +703,8 @@ export async function saveReceivingPalletDraftAllocations(
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(input?.draftId ?? "") || !Array.isArray(input.allocations) || input.allocations.length > 200
-    || input.allocations.some((row) => !row || !uuidPattern.test(row.draftContentId) || typeof row.locationLabel !== "string"
-      || !row.locationLabel.trim() || !Number.isSafeInteger(row.cartonCount) || row.cartonCount <= 0)) {
+    || input.allocations.some((row) => !row || !uuidPattern.test(row.draftContentId) || !uuidPattern.test(row.locationId)
+      || !Number.isSafeInteger(row.cartonCount) || row.cartonCount <= 0)) {
     return { ok: false, code: "invalid_input" };
   }
   try {
@@ -652,7 +715,7 @@ export async function saveReceivingPalletDraftAllocations(
       if (draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
       const pendingFitApproval = (await runRows(tx, `SELECT id FROM public.approval_requests
         WHERE target_resource_id=$1 AND approval_type='receiving_physical_fit' AND status='pending' AND expiry_at>now()
-        FOR UPDATE`, [input.draftId]))[0];
+          AND target_snapshot=public.receiving_fit_snapshot($1::uuid) FOR UPDATE`, [input.draftId]))[0];
       if (pendingFitApproval) return { ok: false as const, code: "approval_pending" as const };
       const contents = await runRows(tx, `SELECT dc.id, dc.wrr_item_id, dc.item_id, dc.lot_number, dc.carton_count,
           dc.quantity, dc.spq_snapshot, i.code, COALESCE(dc.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm
@@ -670,7 +733,7 @@ export async function saveReceivingPalletDraftAllocations(
         const count = Number(allocation.cartonCount);
         const contentKey = String(content.id);
         totals.set(contentKey, (totals.get(contentKey) ?? 0) + count);
-        const location = (await runRows(tx, `SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE lower(btrim(label))=lower(btrim($1)) FOR UPDATE`, [allocation.locationLabel.trim()]))[0];
+        const location = (await runRows(tx, `SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE id=$1 FOR UPDATE`, [allocation.locationId]))[0];
         if (!location || location.is_active !== true || location.location_type !== "storage") return { ok: false as const, code: "location_unavailable" as const };
         const locationId = String(location.id);
         const destinationKey = `${String(content.id)}|${locationId}`;

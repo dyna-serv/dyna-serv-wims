@@ -1,0 +1,192 @@
+.brandPanel,
+.panel {
+  background: linear-gradient(
+    160deg,
+    var(--color-brand-navy) 0%,
+    color-mix(in srgb, var(--color-brand-navy) 84%, var(--color-primary)) 100%
+  );
+}
+
+.brandPanel {
+  border-color: color-mix(in srgb, var(--color-surface) 16%, transparent) !important;
+}
+
+.panel {
+  overflow: visible !important;
+  border: 0 !important;
+  border-radius: 0 1.5rem 1.5rem 0;
+  box-shadow: 10px 0 28px color-mix(in srgb, var(--color-brand-navy) 22%, transparent);
+}
+
+.navScroll {
+  width: calc(100% + 1rem);
+  margin-right: -1rem;
+  padding-right: 1rem;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, white 28%, transparent) transparent;
+}
+
+.groupLabel {
+  color: color-mix(in srgb, white 68%, var(--color-brand-navy));
+}
+
+.groupRule {
+  background-color: color-mix(in srgb, white 20%, transparent);
+}
+
+.row {
+  color: color-mix(in srgb, white 86%, var(--color-brand-navy));
+}
+
+.row:hover,
+.row:focus-visible {
+  color: white;
+  background-color: color-mix(in srgb, white 10%, transparent);
+}
+
+.rowActive {
+  z-index: 1;
+  overflow: visible !important;
+  color: var(--color-heading) !important;
+  background: var(--color-background) !important;
+  border-radius: 999px 0 0 999px !important;
+  box-shadow: none !important;
+  margin-right: -1rem;
+  padding-right: 1rem;
+  isolation: isolate;
+}
+
+.rowActive::before,
+.rowActive::after {
+  position: absolute;
+  right: 0;
+  z-index: -1;
+  width: 1rem;
+  height: 1rem;
+  content: "";
+  background: transparent;
+  pointer-events: none;
+}
+
+.rowActive::before {
+  top: -1rem;
+  border-radius: 0 0 1rem 0;
+  box-shadow: 0.45rem 0.45rem 0 0.45rem var(--color-background);
+}
+
+.rowActive::after {
+  bottom: -1rem;
+  border-radius: 0 1rem 0 0;
+  box-shadow: 0.45rem -0.45rem 0 0.45rem var(--color-background);
+}
+
+.rowActive:hover,
+.rowActive:focus-visible {
+  color: var(--color-heading);
+  background: var(--color-background);
+}
+
+.rowCollapsedActive {
+  position: relative;
+  z-index: 1;
+  width: calc(100% + 0.75rem) !important;
+  margin-right: -0.75rem !important;
+  padding-right: 0.75rem !important;
+  border-radius: 999px 0 0 999px !important;
+  background: var(--color-background) !important;
+}
+
+.rowCollapsedActive::before,
+.rowCollapsedActive::after {
+  position: absolute;
+  right: 0;
+  z-index: -1;
+  width: 0.75rem;
+  height: 0.75rem;
+  content: "";
+  background: transparent;
+  pointer-events: none;
+}
+
+.rowCollapsedActive::before {
+  top: -0.75rem;
+  border-radius: 0 0 0.75rem 0;
+  box-shadow: 0.35rem 0.35rem 0 0.35rem var(--color-background);
+}
+
+.rowCollapsedActive::after {
+  bottom: -0.75rem;
+  border-radius: 0 0.75rem 0 0;
+  box-shadow: 0.35rem -0.35rem 0 0.35rem var(--color-background);
+}
+
+.activeChevron {
+  display: none;
+}
+
+.routeIcon {
+  transition: transform 180ms ease-out;
+}
+
+.row:hover .routeIcon,
+.row:focus-visible .routeIcon {
+  transform: translateY(-1px);
+}
+
+.iconDashboard { color: color-mix(in srgb, var(--color-primary) 62%, white); }
+.iconReceiving { color: color-mix(in srgb, var(--color-warning) 82%, white); }
+.iconInventory { color: color-mix(in srgb, var(--color-success) 78%, white); }
+.iconOutgoing { color: color-mix(in srgb, var(--color-primary) 42%, var(--color-error)); }
+.iconApprovals { color: color-mix(in srgb, var(--color-error) 66%, white); }
+.iconDocuments { color: color-mix(in srgb, var(--color-primary) 54%, var(--color-success)); }
+.iconReports { color: color-mix(in srgb, var(--color-primary) 62%, white); }
+.iconManagement { color: color-mix(in srgb, var(--color-success) 78%, white); }
+.iconBilling { color: color-mix(in srgb, var(--color-warning) 82%, white); }
+.iconMigration { color: color-mix(in srgb, var(--color-primary) 42%, var(--color-error)); }
+.iconProfile { color: color-mix(in srgb, var(--color-success) 78%, white); }
+.iconSettings { color: color-mix(in srgb, white 65%, var(--color-brand-navy)); }
+
+.rowActive .routeIcon {
+  color: var(--color-heading);
+}
+
+.userFooter {
+  border-color: color-mix(in srgb, white 20%, transparent) !important;
+  background: transparent !important;
+}
+
+.userCard {
+  border-color: color-mix(in srgb, white 18%, transparent) !important;
+  background: color-mix(in srgb, white 8%, transparent) !important;
+  box-shadow: none !important;
+}
+
+.userName { color: white !important; }
+.userRole { color: color-mix(in srgb, white 70%, var(--color-brand-navy)) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .routeIcon { transition: none; }
+}
+
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .brandPanel {
+  background: linear-gradient(
+    160deg,
+    var(--color-brand-navy) 0%,
+    color-mix(in srgb, var(--color-brand-navy) 84%, var(--color-primary)) 100%
+  ) !important;
+}
+
+html[data-theme="dark"] .rowActive {
+  color: var(--color-heading) !important;
+  background: var(--color-background) !important;
+}
+
+html[data-theme="dark"] .rowActive .routeIcon {
+  color: var(--color-heading);
+}
+
+html[data-theme="dark"] .rowCollapsedActive {
+  color: var(--color-heading) !important;
+}

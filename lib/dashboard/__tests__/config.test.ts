@@ -16,7 +16,7 @@ describe("dashboard configuration contract", () => {
     expect(validateLayout(DEFAULT_DASHBOARD_CONFIGURATION.widgets)).toEqual({ ok: true });
   });
 
-  it("surfaces operations, calendar, and reminders early in the default dashboard", () => {
+  it("places the featured operational widgets in the recommended hierarchy", () => {
     const keys = DEFAULT_DASHBOARD_CONFIGURATION.widgets.map((widget) => widget.widgetKey);
     expect(keys).toEqual(expect.arrayContaining([
       "work-queue", "shift-summary", "actionable-alerts", "period-comparison",
@@ -26,8 +26,12 @@ describe("dashboard configuration contract", () => {
     expect(keys).not.toContain("inventory-aging");
     expect(keys).not.toContain("inspection-queue");
     expect(keys).not.toContain("stock-count-progress");
-    expect(DEFAULT_DASHBOARD_CONFIGURATION.widgets.find((widget) => widget.widgetKey === "activity-calendar")?.layout.y).toBeLessThanOrEqual(19);
-    expect(DEFAULT_DASHBOARD_CONFIGURATION.widgets.find((widget) => widget.widgetKey === "personal-reminders")?.layout.y).toBeLessThanOrEqual(19);
+    const widget = (key: string) => DEFAULT_DASHBOARD_CONFIGURATION.widgets.find((entry) => entry.widgetKey === key)!;
+    expect(widget("work-queue")).toMatchObject({ displayTitle: "Current Work", layout: { x: 0, y: 0, w: 7 } });
+    expect(widget("activity-calendar")).toMatchObject({ layout: { x: 7, y: 0, w: 5 } });
+    expect(widget("actionable-alerts")).toMatchObject({ displayTitle: "Needs Attention", layout: { x: 7, y: 8, w: 5 } });
+    expect(widget("movement-trend")).toMatchObject({ displayTitle: "Inventory Overview", layout: { x: 0, y: 8, w: 7 } });
+    expect(widget("personal-reminders").layout.y).toBeGreaterThan(widget("movement-trend").layout.y);
     expect(Object.keys(WIDGET_REGISTRY)).not.toContain("hourly-throughput");
     expect(Object.keys(WIDGET_REGISTRY)).not.toContain("order-pipeline");
   });

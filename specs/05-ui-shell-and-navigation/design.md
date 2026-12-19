@@ -3,6 +3,26 @@
 Status: Approved
 Updated: 2026-08-23 (Sidebar interaction and visual-hierarchy amendment)
 
+## Approved desktop Control Center visual amendment (2026-12-19)
+
+For the office desktop shell only, the Product Owner's approved Logistics
+Control Center direction supersedes the earlier white desktop sidebar surface
+criteria. Use a full-height brand-navy gradient sidebar with a soft right edge,
+264px expanded and 78px collapsed widths, the unchanged company logo, semantic
+icon colors, accessible labels/tooltips, and a connected active-route surface
+that exactly matches the main content background. Do not show a chevron on the
+active row. Floor navigation, route visibility, badges, authorization,
+navigation state, and persisted preferences retain their existing behavior.
+The expanded and collapsed desktop states must remain keyboard accessible and
+work without hover; motion respects reduced-motion settings.
+
+Apple HIG topics reviewed for this amendment: Layout, Sidebars, Typography,
+and Accessibility. Apply their hierarchy, responsive-adaptation, legibility,
+and navigation principles through accessible web patterns; this does not claim
+Apple-platform conformance. Also apply `.claude/skills/ui-ux-pro-max/SKILL.md`
+priority guidance for contrast, responsive layout, touch/keyboard feedback,
+and reduced motion. Existing Dyna-Serv fonts and brand tokens remain canonical.
+
 ## 1. Design intent
 
 The shell is a thin, shared frame that makes feature routes discoverable and safe without owning feature business logic. It provides one authenticated route boundary, a typed navigation registry, responsive shell variants, and shared page-state conventions.

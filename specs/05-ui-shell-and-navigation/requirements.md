@@ -149,6 +149,19 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 3. Text copy (headings, body, labels) SHALL use Text Primary (`#33414F`) or Text Secondary (`#64748B`), NEVER Primary or Secondary brand colors.
 4. Design tokens SHALL be defined in `tailwind.config.ts`. No arbitrary or undocumented hex colors are permitted in markup.
 
+### R13. Office desktop Control Center visual amendment (2026-12-19)
+
+1. The office desktop sidebar SHALL use the approved brand-navy treatment with a subtle existing-palette gradient, soft right-edge shadow, and curved right boundary; it SHALL remain attached to the viewport edge.
+2. The expanded and collapsed widths SHALL be approximately 264px and 78px. The original Dyna-Serv logo, route labels, navigation groups, badges, accessible tooltip labels, and profile area SHALL remain available as appropriate to each state.
+3. The current-route highlight SHALL use the exact main-content background token and visually connect to the content edge with a curved transition. It SHALL follow the active route and SHALL NOT show an active-row chevron.
+4. Desktop navigation icons SHALL use the existing semantic brand/status colors directly on the navy surface, without decorative icon tiles.
+5. The amendment is office-desktop-only. Floor navigation, route and permission behavior, navigation state, and persisted sidebar preferences SHALL remain unchanged.
+6. The visual changes SHALL preserve keyboard operation, visible focus, readable contrast, and reduced-motion support.
+
+This approved visual amendment supersedes the earlier white desktop sidebar
+appearance criterion in R12 acceptance while retaining the established
+typography, semantic color palette, and token-only styling rules.
+
 ## 4. Acceptance criteria
 
 - [ ] A protected deep link redirects safely to sign-in when unauthenticated and returns only when valid and authorized.

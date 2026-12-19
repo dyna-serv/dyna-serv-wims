@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LocationCombobox } from "./LocationCombobox";
 
 describe("LocationCombobox", () => {
-  it("opens below the field and closes after a location is chosen", () => {
+  it("opens in a viewport-bounded list and closes after a canonical location is chosen", () => {
     render(
       <LocationCombobox
         id="location"
@@ -22,11 +22,27 @@ describe("LocationCombobox", () => {
     fireEvent.focus(input);
 
     const listbox = screen.getByRole("listbox");
-    expect(listbox).toHaveClass("top-full");
+    expect(listbox).toHaveClass("relative", "overflow-y-auto", "overscroll-contain");
     expect(listbox).not.toHaveClass("bottom-full");
 
     fireEvent.click(screen.getByRole("option", { name: /A1-02/ }));
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("filters partial text without an error and emits the canonical location ID", () => {
+    const onChange = vi.fn();
+    render(<LocationCombobox id="canonical" options={[
+      { id: "11111111-1111-4111-8111-111111111111", label: "B1-01" },
+      { id: "22222222-2222-4222-8222-222222222222", label: "B1-02" },
+    ]} onChange={onChange} required />);
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "B1" } });
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "B1-01" }));
+    expect(onChange).toHaveBeenLastCalledWith("11111111-1111-4111-8111-111111111111");
+    expect(input).toHaveValue("B1-01");
   });
 
   it("keeps an unverified but available position selectable and explains supervisor approval", () => {

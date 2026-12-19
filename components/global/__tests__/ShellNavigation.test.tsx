@@ -304,12 +304,12 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
     );
     const sidebar = screen.getByTestId("desktop-sidebar");
     expect(sidebar.className).toContain("lg:flex");
-    expect(sidebar.className).toContain("lg:w-[72px]");
+    expect(sidebar.className).toContain("lg:w-[78px]");
     expect(sidebar.className).not.toContain("lg:hidden");
     expect(sidebar).not.toHaveAttribute("aria-hidden", "true");
   });
 
-  it("desktop sidebar switches to mini icon-rail (lg:w-[72px]) when desktopOpen=false (collapsed icon mode)", () => {
+  it("desktop sidebar switches to the 78px mini icon rail when desktopOpen=false", () => {
     render(
       <ShellNavigation
         tier="office"
@@ -319,7 +319,7 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
       />,
     );
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("lg:w-[72px]");
+    expect(sidebar.className).toContain("lg:w-[78px]");
   });
 
   it("omits nav entries the context has no grant for (R3.4 — hidden, not disabled)", () => {
@@ -367,13 +367,13 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
 
     expect(active).toHaveAttribute("aria-current", "page");
     expect(active).toHaveAttribute("data-active", "true");
-    expect(active.className).toContain("bg-primary/8");
-    expect(active.className).toContain("before:bg-primary");
-    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("text-primary");
+    expect(active.className).toContain("rowActive");
+    expect(within(active).getByText("Master Inventory").previousElementSibling?.className).toContain("iconInventory");
+    expect(Array.from(active.querySelectorAll("svg")).at(-1)?.getAttribute("class")).toContain("activeChevron");
 
     expect(inactive).not.toHaveAttribute("aria-current");
     expect(inactive).toHaveAttribute("data-active", "false");
-    expect(inactive.className).toContain("hover:bg-primary/5");
+    expect(inactive.className).toContain("row");
   });
 
   it("keeps compact desktop navigation rows at the approved 44px office target", () => {

@@ -106,3 +106,24 @@ does not change widget data sources, role/capability gates, the financial-data
 exclusion on `/`, or the separate `/reports` surface. RGL is presentation-only;
 server authorization remains authoritative. Runtime compatibility and
 accessibility validation remain release work.
+
+## Control Center presentation amendment — 2026-12-19
+
+- [x] Set the new recommended default widget positions and featured-widget
+  reading order while preserving all existing widget sources and permissions.
+- [x] Migrate only the exact untouched previous recommended default; preserve
+  customized and pinned layouts.
+- [x] Restyle Current Work, Calendar, Needs Attention, dashboard cards, and the
+  desktop shell sidebar using the existing design tokens and Inter typography.
+- [x] Keep floor navigation, saved-view behavior, dashboard controls, original
+  logo asset, and user-authored layouts intact.
+- [x] Add regression coverage for the default grid, unavailable KPI values,
+  old-default migration, and customized-layout preservation.
+- [x] Review Apple HIG Layout, Sidebars, Typography, and Accessibility and the
+  local `/ui-ux-pro-max` responsive/accessibility/motion guidance.
+- [ ] Complete screenshot/manual viewport verification at the listed widths
+  before release.
+
+Approval: Product Owner requested implementation of the attached final
+Dashboard & Sidebar UI design on 2026-12-19; second approval follows the
+standing User / System auto-sign-off convention recorded above.

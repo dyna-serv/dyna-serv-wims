@@ -6,6 +6,42 @@
   gap: 0.75rem;
 }
 
+.card {
+  border: 1px solid var(--color-border);
+  border-radius: 0.875rem;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-primary) 4%, var(--color-surface-white)),
+    var(--color-surface-white) 78%
+  );
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand-navy) 8%, transparent);
+  transition: transform 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 26%, var(--color-border));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-brand-navy) 10%, transparent);
+}
+
+.positionMetric {
+  min-width: 0;
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  background: color-mix(in srgb, var(--color-background) 68%, var(--color-surface-white));
+}
+
+html[data-theme="dark"] .card {
+  background: linear-gradient(145deg, var(--dark-surface-raised), var(--dark-surface));
+}
+
+html[data-theme="dark"] .positionMetric {
+  background: var(--dark-surface-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+}
+
 .queueGrid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 }

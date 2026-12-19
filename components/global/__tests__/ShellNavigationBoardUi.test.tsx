@@ -89,16 +89,16 @@ const SLICE_SOURCE_FILES = [
   "components/ui/Kbd.tsx",
 ];
 
-describe("BoardUI slice 2 — office/party desktop sidebar panel", () => {
-  it("renders the desktop sidebar on the BoardUI panel surface, not the old navy slab", () => {
+describe("desktop control center sidebar", () => {
+  it("renders the office sidebar with the navy control-center panel treatment", () => {
     render(
       <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
 
     const sidebar = screen.getByTestId("desktop-sidebar");
-    expect(sidebar.className).toContain("bg-surface");
-    expect(sidebar.className).toContain("shadow-sidebar");
-    expect(sidebar.className).not.toContain("bg-brand-navy");
+    expect(sidebar.className).toContain("panel");
+    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).toContain("linear-gradient");
+    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).toContain("border-radius: 0 1.5rem 1.5rem 0");
   });
 
   it("keeps the same entries per role after the restyle (registry filtering is untouched)", () => {
@@ -113,20 +113,32 @@ describe("BoardUI slice 2 — office/party desktop sidebar panel", () => {
     expect(screen.queryByTestId("nav-entry-receiving")).not.toBeInTheDocument();
   });
 
-  it("gives the selected row the BoardUI selected-row treatment and keeps aria-current", () => {
+  it("connects the selected row to the content surface and hides its chevron", () => {
     render(
       <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen />,
     );
 
     const active = screen.getByTestId("nav-entry-inventory");
     expect(active).toHaveAttribute("aria-current", "page");
-    expect(active.className).toContain("rounded-2lg");
-    expect(active.className).toContain("shadow-nav-selected");
+    expect(active.className).toContain("rowActive");
+    expect(Array.from(active.querySelectorAll("svg")).at(-1)?.getAttribute("class")).toContain("activeChevron");
 
     const inactive = screen.getByTestId("nav-entry-root");
     expect(inactive).not.toHaveAttribute("aria-current");
-    expect(inactive.className).toContain("rounded-2lg");
-    expect(inactive.className).not.toContain("shadow-nav-selected");
+    expect(inactive.className).toContain("row");
+    expect(inactive.className).not.toContain("rowActive");
+    expect(sourceOf("components/global/ControlCenterSidebar.module.css")).toContain("background: var(--color-background)");
+  });
+
+  it("keeps a connected active treatment in the collapsed icon rail", () => {
+    render(
+      <ShellNavigation tier="office" context={officeContext} currentPath="/inventory" desktopOpen={false} />,
+    );
+
+    const active = screen.getByTestId("nav-entry-inventory");
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(active.className).toContain("rowCollapsedActive");
+    expect(active).toHaveAccessibleName(/^Master Inventory/);
   });
 
   // The Ctrl+digit hint surfaces in the collapsed rail's tooltip. Slice 2

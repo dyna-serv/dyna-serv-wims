@@ -164,7 +164,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
   };
 
   return (
-    <section ref={containerRef} aria-labelledby={`${id}-title`} className="min-w-0 rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
+    <section ref={containerRef} data-testid="activity-calendar-widget" aria-labelledby={`${id}-title`} className="min-w-0 rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <h2 id={`${id}-title`} className="flex min-w-0 items-center gap-2 font-body text-[16px] font-semibold leading-5 text-on-surface">
           <Calendar size={18} className="shrink-0 text-brand-navy" aria-hidden="true" />
@@ -192,7 +192,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
 
       {(effectiveState === "ready" || effectiveState === "empty") && (
         <>
-          <div className="mt-4 hidden grid-cols-7 gap-1 min-[420px]:grid" role="group" aria-label={`Days in ${label}`}>
+          <div className="mt-4 hidden grid-cols-7 gap-1 min-[360px]:grid" role="group" aria-label={`Days in ${label}`}>
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((weekday) => (
               <span key={weekday} className="flex min-h-8 items-center justify-center font-body text-[12px] font-semibold leading-4 text-text-grey" aria-hidden="true">{weekday}</span>
             ))}
@@ -213,7 +213,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
               );
             })}
           </div>
-          <div className="mt-2 max-h-64 space-y-1 overflow-y-auto min-[420px]:hidden" role="group" aria-label={`Days in ${label}`}>
+          <div className="mt-2 max-h-64 space-y-1 overflow-y-auto min-[360px]:hidden" role="group" aria-label={`Days in ${label}`}>
             {cells.filter((date): date is string => date !== null).map((date) => {
               const count = counts.get(date)?.count ?? 0;
               const isSelected = selectedDate === date;

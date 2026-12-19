@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  DEFAULT_DASHBOARD_CONFIGURATION,
   WIDGET_REGISTRY,
   parseDashboardConfiguration,
   type DashboardWidget,
@@ -9,7 +10,7 @@ import {
 import { canUseDashboardWidget } from "./authorization";
 
 export type DashboardTemplate = "Daily Operations" | "Inventory" | "Review";
-export const DASHBOARD_TEMPLATE_VERSION = 2;
+export const DASHBOARD_TEMPLATE_VERSION = 3;
 
 /** Approved widget sets used by new layouts and additive template upgrades. */
 export const DASHBOARD_TEMPLATE_WIDGETS: Record<DashboardTemplate, readonly WidgetKey[]> = {
@@ -87,14 +88,15 @@ export function parseDashboardWorkspace(input: unknown) {
 
 export function upgradeDashboardWorkspace(configuration: DashboardConfiguration): DashboardWorkspace {
   const isPriorDefault = isPriorDefaultDashboardConfiguration(configuration);
+  const isPreviousRecommendedDefault = isPreviousRecommendedDashboardConfiguration(configuration);
   return {
     version: 1,
-    templateVersion: 1,
+    templateVersion: isPriorDefault ? 1 : isPreviousRecommendedDefault ? 2 : DASHBOARD_TEMPLATE_VERSION,
     activeLayoutId: "daily-operations",
     layouts: [{
       id: "daily-operations",
       name: "Daily Operations",
-      templateVersion: isPriorDefault ? 1 : DASHBOARD_TEMPLATE_VERSION,
+      templateVersion: isPriorDefault ? 1 : isPreviousRecommendedDefault ? 2 : DASHBOARD_TEMPLATE_VERSION,
       configuration,
       pinnedWidgetIds: [],
     }],
@@ -113,6 +115,13 @@ export function upgradeDashboardTemplateLayouts(
 ): DashboardWorkspace {
   const upgradedLayouts = workspace.layouts.map((layout) => {
     if (layout.templateVersion >= DASHBOARD_TEMPLATE_VERSION) return layout;
+    if (layout.name === "Daily Operations" && isPreviousRecommendedDashboardConfiguration(layout.configuration)) {
+      return {
+        ...layout,
+        templateVersion: DASHBOARD_TEMPLATE_VERSION,
+        configuration: DEFAULT_DASHBOARD_CONFIGURATION,
+      };
+    }
     const template = isDashboardTemplate(layout.name) ? layout.name : null;
     if (!template) return layout;
 
@@ -173,8 +182,18 @@ function createTemplateLayout(
   let keys = DASHBOARD_TEMPLATE_WIDGETS[template].filter((key) => canUseDashboardWidget(key, grants));
   if (!keys.length && canUseDashboardWidget("quick-access", grants)) keys = ["quick-access"];
   const widgets: DashboardWidget[] = [];
+  if (template === "Daily Operations") {
+    const availableDefaults = DEFAULT_DASHBOARD_CONFIGURATION.widgets.filter((widget) =>
+      canUseDashboardWidget(widget.widgetKey, grants),
+    );
+    widgets.push(...availableDefaults.map((widget) => ({
+      ...widget,
+      layout: { ...widget.layout },
+      settings: { ...widget.settings },
+    })));
+  }
   const rowHeight = Math.max(6, ...keys.map((key) => WIDGET_REGISTRY[key].minSize.h));
-  keys.forEach((key, index) => {
+  if (template !== "Daily Operations") keys.forEach((key, index) => {
     const definition = WIDGET_REGISTRY[key];
     const x = index % 2 === 0 ? 0 : 6;
     const y = Math.floor(index / 2) * rowHeight;
@@ -235,6 +254,34 @@ function isPriorDefaultDashboardConfiguration(configuration: DashboardConfigurat
       Object.keys(widget.settings).length === 0 &&
       widget.layout.x === layout.x && widget.layout.y === layout.y &&
       widget.layout.w === layout.w && widget.layout.h === layout.h;
+  });
+}
+
+/** Match only the untouched former recommended layout; user-edited layouts are preserved. */
+function isPreviousRecommendedDashboardConfiguration(configuration: DashboardConfiguration): boolean {
+  const previousDefault = [
+    ["stock-health-1", "stock-health", "Inventory Health & Operations", 0, 0, 12, 7],
+    ["work-queue-1", "work-queue", "My Work Queue", 0, 7, 6, 6],
+    ["shift-summary-1", "shift-summary", "Shift Summary", 6, 7, 6, 6],
+    ["actionable-alerts-1", "actionable-alerts", "Actionable Alerts", 0, 13, 4, 6],
+    ["period-comparison-1", "period-comparison", "Period Comparison", 4, 13, 4, 6],
+    ["low-stock-1", "low-stock", "Low Stock Items", 8, 13, 4, 6],
+    ["activity-calendar-1", "activity-calendar", "Activity Calendar", 0, 19, 6, 6],
+    ["personal-reminders-1", "personal-reminders", "My Reminders", 6, 19, 6, 6],
+    ["movement-trend-1", "movement-trend", "Monthly Flow Movement", 0, 25, 8, 7],
+    ["location-occupancy-1", "location-occupancy", "Warehouse Occupancy", 8, 25, 4, 7],
+    ["quick-access-1", "quick-access", "Quick Access", 0, 32, 6, 6],
+    ["outgoing-volume-1", "outgoing-volume", "Monthly Outgoing", 6, 32, 6, 6],
+    ["weekly-outgoing-trend-1", "weekly-outgoing-trend", "Weekly Outgoing Trend", 0, 38, 12, 6],
+    ["delivery-performance-1", "delivery-performance", "Delivery Conformance", 0, 44, 12, 6],
+    ["recent-activity-1", "recent-activity", "Recent Activity", 0, 50, 12, 5],
+  ] as const;
+  if (configuration.title !== "Operations Dashboard" || configuration.description !== null || configuration.widgets.length !== previousDefault.length) return false;
+  return previousDefault.every(([instanceId, widgetKey, title, x, y, w, h]) => {
+    const widget = configuration.widgets.find((entry) => entry.instanceId === instanceId);
+    return widget?.widgetKey === widgetKey && widget.displayTitle === title &&
+      Object.keys(widget.settings).length === 0 && widget.layout.x === x && widget.layout.y === y &&
+      widget.layout.w === w && widget.layout.h === h;
   });
 }
 

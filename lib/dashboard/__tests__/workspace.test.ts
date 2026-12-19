@@ -93,12 +93,10 @@ describe("daily productivity R2, R3, R7 — workspace validation", () => {
     const retainedNote = upgradedDaily.configuration.widgets.find((widget) => widget.instanceId === "operator-note")!;
     const keys = upgradedDaily.configuration.widgets.map((widget) => widget.widgetKey);
 
-    expect(upgradedDaily.templateVersion).toBe(2);
+    expect(upgradedDaily.templateVersion).toBe(3);
     expect(keys).toEqual(expect.arrayContaining([...DASHBOARD_TEMPLATE_WIDGETS["Daily Operations"]]));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(upgraded.layouts.map((layout) => layout.name)).toEqual(expect.arrayContaining([
-      "Daily Operations", "Inventory", "Review", "My Arrangement",
-    ]));
+    expect(upgraded.layouts.map((layout) => layout.name)).toEqual(["Daily Operations", "My Arrangement"]);
     expect(retainedStock).toMatchObject({ layout: { x: 0, y: 0, w: 12, h: 7 }, settings: { format: "table" } });
     expect(retainedNote).toMatchObject({ layout: { x: 0, y: 7, w: 12, h: 3 }, settings: { text: "Keep this note" } });
     expect(upgradedDaily.pinnedWidgetIds).toEqual(["existing-stock-widget"]);
@@ -108,6 +106,54 @@ describe("daily productivity R2, R3, R7 — workspace validation", () => {
       "reporting.read", "inventory.read", "items.read", "receiving.view", "pick_list.read",
       "inspection.perform", "cycle_count.view", "fifo_override.approve",
     ]))).toEqual(upgraded);
+  });
+
+  it("migrates only the untouched previous recommended default and preserves saved custom geometry", () => {
+    const previousWidgets = [
+      ["stock-health-1", "stock-health", "Inventory Health & Operations", 0, 0, 12, 7],
+      ["work-queue-1", "work-queue", "My Work Queue", 0, 7, 6, 6],
+      ["shift-summary-1", "shift-summary", "Shift Summary", 6, 7, 6, 6],
+      ["actionable-alerts-1", "actionable-alerts", "Actionable Alerts", 0, 13, 4, 6],
+      ["period-comparison-1", "period-comparison", "Period Comparison", 4, 13, 4, 6],
+      ["low-stock-1", "low-stock", "Low Stock Items", 8, 13, 4, 6],
+      ["activity-calendar-1", "activity-calendar", "Activity Calendar", 0, 19, 6, 6],
+      ["personal-reminders-1", "personal-reminders", "My Reminders", 6, 19, 6, 6],
+      ["movement-trend-1", "movement-trend", "Monthly Flow Movement", 0, 25, 8, 7],
+      ["location-occupancy-1", "location-occupancy", "Warehouse Occupancy", 8, 25, 4, 7],
+      ["quick-access-1", "quick-access", "Quick Access", 0, 32, 6, 6],
+      ["outgoing-volume-1", "outgoing-volume", "Monthly Outgoing", 6, 32, 6, 6],
+      ["weekly-outgoing-trend-1", "weekly-outgoing-trend", "Weekly Outgoing Trend", 0, 38, 12, 6],
+      ["delivery-performance-1", "delivery-performance", "Delivery Conformance", 0, 44, 12, 6],
+      ["recent-activity-1", "recent-activity", "Recent Activity", 0, 50, 12, 5],
+    ] as const;
+    const previous: DashboardConfiguration = {
+      title: "Operations Dashboard", description: null, schemaVersion: DEFAULT_DASHBOARD_CONFIGURATION.schemaVersion,
+      widgets: previousWidgets.map(([instanceId, widgetKey, displayTitle, x, y, w, h]) => ({
+        instanceId, widgetKey: widgetKey as DashboardConfiguration["widgets"][number]["widgetKey"], displayTitle,
+        layout: { x, y, w, h }, settings: {},
+      })),
+    };
+    const base = upgradeDashboardWorkspace(previous);
+    const priorDaily = base.layouts[0]!;
+    const customConfiguration: DashboardConfiguration = {
+      ...previous,
+      widgets: previous.widgets.map((widget) => widget.instanceId === "work-queue-1"
+        ? { ...widget, displayTitle: "My queue", layout: { x: 0, y: 60, w: 8, h: 6 } }
+        : widget),
+    };
+    const parsed = parseDashboardWorkspace({
+      ...base,
+      layouts: [priorDaily, { ...priorDaily, id: "my-arrangement", name: "My Arrangement", configuration: customConfiguration }],
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    const customBefore = parsed.data.layouts[1]!.configuration;
+    const upgraded = upgradeDashboardTemplateLayouts(parsed.data, new Set());
+    expect(upgraded.layouts[0]?.configuration).toEqual(DEFAULT_DASHBOARD_CONFIGURATION);
+    expect(upgraded.layouts[0]?.templateVersion).toBe(3);
+    expect(upgraded.layouts[1]?.configuration).toEqual(customBefore);
+    expect(upgraded.layouts[1]?.templateVersion).toBe(priorDaily.templateVersion);
   });
 
   it("adds only widgets authorized for the caller before normal workspace capability filtering", () => {

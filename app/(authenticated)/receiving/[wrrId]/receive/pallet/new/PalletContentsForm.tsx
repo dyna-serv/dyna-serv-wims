@@ -22,8 +22,8 @@ type SelectedRow = { wrrItemId: string; itemId: string; lotNumber: string; carto
 const controlClass = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-body text-body-md text-slate-900 focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20";
 const labelClass = "block min-h-6 font-label text-label font-semibold text-slate-600";
 
-export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated = 0 }: { lines: Line[]; save: (data: FormData) => Promise<void>; requestId?: string; totalPalletsCreated?: number }) {
-  const [selected, setSelected] = useState<SelectedRow[]>([]);
+export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated = 0, initialContents = [], editDraftId }: { lines: Line[]; save: (data: FormData) => Promise<void>; requestId?: string; totalPalletsCreated?: number; initialContents?: SelectedRow[]; editDraftId?: string }) {
+  const [selected, setSelected] = useState<SelectedRow[]>(initialContents);
   const [search, setSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
@@ -90,6 +90,7 @@ export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated
     }}>
       <input type="hidden" name="contents" value={JSON.stringify(selected)} />
       <input type="hidden" name="clientRequestId" defaultValue={requestId ?? ""} />
+      {editDraftId && <input type="hidden" name="editDraftId" value={editDraftId} />}
 
       <section className="mb-5 rounded-xl border border-slate-200 bg-slate-50/80 p-4" aria-label="Shipment reconciliation summary">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="font-label text-label font-bold uppercase tracking-[0.12em] text-brand-navy">Shipment reconciliation</p><p className="mt-1 font-body text-body-sm text-slate-600">Allocation updates as you build this pallet.</p></div><p className="font-mono text-body-sm font-bold text-slate-700">{totalPalletsCreated} {totalPalletsCreated === 1 ? "pallet" : "pallets"} created</p></div>

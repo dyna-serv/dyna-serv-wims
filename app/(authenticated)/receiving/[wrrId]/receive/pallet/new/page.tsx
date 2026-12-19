@@ -5,7 +5,7 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { db } from "@/lib/db/client";
 import { items } from "@/lib/db/schema/items";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { saveReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
+import { saveReceivingPalletDraft, updateReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { PalletContentsForm } from "./PalletContentsForm";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
@@ -15,14 +15,19 @@ import { summarizeReceivingCartons, type ReceivingCartonLineProgress } from "@/l
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import Link from "next/link";
 
-export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string; released?: string; created?: string; result?: string; pallet?: string; location?: string; cartons?: string; reason?: string }> }) {
+export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string; released?: string; created?: string; result?: string; pallet?: string; location?: string; cartons?: string; reason?: string; editDraftId?: string }> }) {
   const { wrrId } = await params;
-  const { error, requestId, released, created, result, pallet, location, cartons, reason } = await searchParams;
+  const { error, requestId, released, created, result, pallet, location, cartons, reason, editDraftId } = await searchParams;
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "receiving.scan")).kind !== "authorized") notFound();
   const wrr = await getWrrDocument(db, wrrId);
   if (!wrr) notFound();
   if (wrr.status !== "receiving_in_progress") redirect(`/receiving/${wrrId}`);
+  const editDraft = editDraftId ? (await db.select({ id: receivingPalletDrafts.id, status: receivingPalletDrafts.status }).from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, editDraftId), eq(receivingPalletDrafts.wrrId, wrrId))).limit(1))[0] : undefined;
+  if (editDraftId && (!editDraft || editDraft.status !== "staged")) notFound();
+  const editRows = editDraft ? await db.select({ wrrItemId: receivingPalletDraftContents.wrrItemId, itemId: receivingPalletDraftContents.itemId, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount }).from(receivingPalletDraftContents).where(eq(receivingPalletDraftContents.draftId, editDraft.id)) : [];
+  const editCartonsByLine = new Map<string, number>();
+  for (const row of editRows) if (row.wrrItemId) editCartonsByLine.set(row.wrrItemId, (editCartonsByLine.get(row.wrrItemId) ?? 0) + row.cartonCount);
   const draftAllocationRows = await db.select({
     wrrItemId: receivingPalletDraftContents.wrrItemId,
     status: receivingPalletDrafts.status,
@@ -86,7 +91,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     }
     const lineCommitted = committedByDraft >= expectedCartons;
     cartonProgressLines.push({ expected: expectedCartons, committed: committedByDraft, staged: stagedByDraft, committedAtLine: lineCommitted });
-    const allocatedCartons = committedByDraft + stagedByDraft;
+    const allocatedCartons = committedByDraft + stagedByDraft - (editCartonsByLine.get(line.id) ?? 0);
     const remainingCartons = Math.max(0, expectedCartons - allocatedCartons);
     lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom });
   }
@@ -96,7 +101,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   const receivingComplete = eligibleLineCount > 0 && cartonProgress.complete;
   const nextStagedNeedsLocation = stagedDraftRows.some((draft) => !draftsWithLocations.has(draft.id));
   const canResumeNextStep = remainingCartons === 0 && stagedDraftRows.length > 0;
-  if (receivingComplete) return <ReceivingPageLayout wrrNumber={wrr.wrrNumber}><section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 sm:p-6" role="status"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">Receiving complete</p><h1 className="mt-1 text-2xl font-bold text-emerald-950 sm:text-3xl">All expected pallet contents are placed</h1><p className="mt-3 text-sm text-emerald-950">All {cartonProgress.expected} cartons were committed to inventory. Staged cartons are never counted as posted inventory.</p>{result === "pallet_placed" && <p className="mt-3 text-sm">Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}</p>}<Link href="/receiving" className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-white">Return to Receiving</Link></section></ReceivingPageLayout>;
+  if (receivingComplete && !editDraft) return <ReceivingPageLayout wrrNumber={wrr.wrrNumber}><section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 sm:p-6" role="status"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">Receiving complete</p><h1 className="mt-1 text-2xl font-bold text-emerald-950 sm:text-3xl">All expected pallet contents are placed</h1><p className="mt-3 text-sm text-emerald-950">All {cartonProgress.expected} cartons were committed to inventory. Staged cartons are never counted as posted inventory.</p>{result === "pallet_placed" && <p className="mt-3 text-sm">Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}</p>}<Link href="/receiving" className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-primary px-5 text-sm font-bold text-white">Return to Receiving</Link></section></ReceivingPageLayout>;
 
   async function save(formData: FormData) {
     "use server";
@@ -108,17 +113,22 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
       const raw = String(formData.get(name) ?? "").trim();
       return raw ? Number(raw) : null;
     };
-    const result = await saveReceivingPalletDraft(actionResolver, { wrrId, clientRequestId, contents, measurement: {
+    const measurement = {
       lengthCm: measurementValue("measuredLengthCm"),
       widthCm: measurementValue("measuredWidthCm"),
       heightCm: measurementValue("measuredHeightCm"),
       weightKg: measurementValue("measuredWeightKg"),
-    } });
+    };
+    const editingId = String(formData.get("editDraftId") ?? "");
+    const result = editingId
+      ? await updateReceivingPalletDraft(actionResolver, { draftId: editingId, contents, measurement })
+      : await saveReceivingPalletDraft(actionResolver, { wrrId, clientRequestId, contents, measurement });
     if (result.ok) {
+      if (editingId) redirect(`/receiving/${wrrId}/receive/pallet/${editingId}/place?edit=1`);
       if (String(formData.get("nextAction") ?? "") === "build_another") redirect(`/receiving/${wrrId}/receive/pallet/new?created=1`);
-      redirect(`/receiving/${wrrId}/receive/pallet/${result.draftId}/place?edit=1`);
+      redirect(`/receiving/${wrrId}/receive/pallet/${"draftId" in result ? result.draftId : editingId}/place?edit=1`);
     }
-    redirect(`/receiving/${wrrId}/receive/pallet/new?error=${result.code}&requestId=${encodeURIComponent(clientRequestId)}`);
+    redirect(`/receiving/${wrrId}/receive/pallet/new?error=${result.code}&requestId=${encodeURIComponent(clientRequestId)}${editingId ? `&editDraftId=${encodeURIComponent(editingId)}` : ""}`);
   }
 
   return (
@@ -154,7 +164,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
         })}</ul>
       </section>}
       {invalidLineCount > 0 && <p role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{invalidLineCount} WRR {invalidLineCount === 1 ? "line needs" : "lines need"} valid item and carton-packaging details before pallet grouping can continue. Review the WRR with a supervisor.</p>}
-      {remainingCartons > 0 && <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} totalPalletsCreated={createdPalletRows.length} /></div>}
+      {(remainingCartons > 0 || editDraft) && <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} totalPalletsCreated={createdPalletRows.length} initialContents={editRows.flatMap((row) => row.wrrItemId ? [{ wrrItemId: row.wrrItemId, itemId: row.itemId, lotNumber: row.lotNumber, cartonCount: row.cartonCount }] : [])} editDraftId={editDraft?.id ?? undefined} /></div>}
       {remainingCartons === 0 && stagedDraftRows.length === 0 && !receivingComplete && invalidLineCount === 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4" role="status"><h2 className="font-semibold">Receiving needs review</h2><p className="mt-1 text-sm">The WRR quantities do not reconcile with saved pallet records. Nothing was marked complete. Refresh the WRR or ask a supervisor to reconcile the saved receiving records.</p></section>}
     </ReceivingPageLayout>
   );

@@ -3753,3 +3753,26 @@ through the privileged fixture connection rather than the authenticated role.
 No shared or production database was changed. Broader legacy regression failures
 and manual device, performance, and consumer-parity review remain open; see
 `specs/28-dynamic-warehouse-locations/tasks.md`.
+
+## 2026-12-19 — Approved dashboard and desktop sidebar Control Center refresh
+
+The Product Owner requested implementation of the attached final Dashboard &
+Sidebar design. The office desktop sidebar now uses the established navy brand
+surface with a connected, main-background active route, semantic icon accents,
+and consistent 264px/78px states. Floor navigation and permission-filtered
+routes are unchanged. The recommended dashboard default now places Current
+Work and Calendar across a 7/5 desktop split, Needs Attention under Calendar,
+and the existing Inventory Overview below Current Work. Mobile ordering is
+defined for only the untouched recommended layout. Current Work uses a compact
+four-card presentation; Calendar and Needs Attention retain their existing
+data sources and behavior.
+
+Only the exact untouched previous default is migrated. Customized layouts and
+pinned order remain intact. Apple HIG Layout, Sidebars, Typography, and
+Accessibility guidance and local `/ui-ux-pro-max` accessibility, responsive,
+token, and motion guidance were reviewed and recorded in specs 05 and 27.
+
+Focused verification: 82 dashboard/shell unit tests passed, TypeScript passed,
+targeted ESLint passed with one pre-existing `<img>` optimization warning in
+`ShellChrome.tsx`, and `git diff --check` passed. Manual browser screenshots and
+all requested viewport checks remain pending.

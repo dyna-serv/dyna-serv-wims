@@ -34,6 +34,26 @@ describe("productivity widget presentation", () => {
     expect(screen.queryByText("Inspections")).not.toBeInTheDocument();
   });
 
+  it("shows the four existing Current Work metrics in a compact card grid with unavailable counts kept distinct", () => {
+    const data = fixture();
+    data.queue.approvals = { state: "ready", data: { total: 3, items: [{ id: "approval-1", label: "AP-1", href: "/approvals/AP-1" }] } };
+    data.queue.inspections = { state: "unavailable", data: null };
+    data.queue.discrepancies = { state: "empty", data: { total: 0, items: [] } };
+    data.queue.picks = { state: "ready", data: { total: 5, items: [] } };
+
+    render(<ProductivityWidget widgetKey="work-queue" title="Current Work" data={data} />);
+
+    expect(screen.getByTestId("current-work-grid").className).toContain("min-[420px]:grid-cols-2");
+    expect(screen.getByText("Approvals")).toBeInTheDocument();
+    expect(screen.getByText("Inspections")).toBeInTheDocument();
+    expect(screen.getByText("Receiving discrepancies")).toBeInTheDocument();
+    expect(screen.getByText("Pick lists")).toBeInTheDocument();
+    expect(screen.getByLabelText("3 approvals")).toBeInTheDocument();
+    expect(screen.getByLabelText("Inspections count unavailable")).toHaveTextContent("—");
+    expect(screen.getByRole("link", { name: "AP-1" })).toHaveAttribute("href", "/approvals/AP-1");
+    expect(screen.getAllByText("Data is unavailable. Refresh the dashboard to try again.").length).toBeGreaterThan(0);
+  });
+
   it("labels comparison periods and provides readable values", () => {
     const data = fixture();
     data.comparison.receiving = { state: "ready", data: { current: 8, previous: 5 } };
