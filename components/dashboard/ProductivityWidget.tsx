@@ -41,10 +41,10 @@ function Queue({ title, source }: { title: WorkQueueKey; source: DashboardProduc
   if (source.state === "forbidden") return null;
   const { Icon, detail, tone } = WORK_QUEUE_META[title];
   return <div className={`${styles.workQueueCard} space-y-1`}>
-    <div className="flex min-h-[4.25rem] items-center gap-3">
+    <div className="flex min-h-[4.25rem] min-w-0 items-center gap-2 sm:gap-3">
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon size={19} aria-hidden="true" /></span>
       <div className="min-w-0 flex-1">
-        <h3 className="text-[14px] font-semibold leading-5 text-on-surface">{title}</h3>
+        <h3 className={`${styles.workQueueHeading} text-[14px] font-semibold leading-5 text-on-surface`}>{title}</h3>
         <p className="text-[12px] leading-4 text-text-grey">{detail}</p>
       </div>
       <span aria-label={source.data ? `${source.data.total} ${title.toLowerCase()}` : `${title} count unavailable`}
@@ -68,7 +68,7 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
   if (data) {
     switch (widgetKey) {
       case "work-queue":
-        content = Object.values(data.queue).every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="current-work-grid" className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+        content = Object.values(data.queue).every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="current-work-grid" className={styles.currentWorkGrid}>
           <Queue title="Approvals" source={data.queue.approvals} />
           <Queue title="Inspections" source={data.queue.inspections} />
           <Queue title="Receiving discrepancies" source={data.queue.discrepancies} />
@@ -156,7 +156,7 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
       }
     }
   }
-  return <section className="flex h-full min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
+  return <section data-dashboard-widget={widgetKey} className={`flex h-full min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface-white p-3 shadow-elevation-1 sm:p-4 ${widgetKey === "work-queue" ? styles.workQueueWidget : ""}`}>
     <h2 className="font-body text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
     {content}
   </section>;

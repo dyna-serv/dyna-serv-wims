@@ -4,6 +4,9 @@
 -- Local disposable test bootstrap ONLY. Mirrors the Supabase-provided objects
 -- the migration chain expects. Never run against the live project.
 DO $$ BEGIN
+  -- Hosted Supabase owns security-definer functions as `postgres`; vanilla
+  -- PostgreSQL CI must provide that role before replaying the migration chain.
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='postgres') THEN CREATE ROLE postgres NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;

@@ -16,13 +16,14 @@ type Props = {
   onCreate: (name: string, template: DashboardTemplate) => void;
   onChange: (workspace: DashboardWorkspace) => void;
   onApply: (view: DashboardSavedView) => void;
+  compact?: boolean;
 };
 
 const fieldClass = "min-h-11 w-full min-w-0 max-w-full rounded-lg border border-border bg-surface-white px-3 font-body text-[14px] leading-5 text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy";
 const labelClass = "flex min-w-0 max-w-full flex-col gap-1 font-body text-[14px] leading-5 text-on-surface";
 const newId = () => crypto.randomUUID();
 
-export function DashboardWorkspaceControls({ workspace, editing, filterOptions, onSwitch, onCreate, onChange, onApply }: Props) {
+export function DashboardWorkspaceControls({ workspace, editing, filterOptions, onSwitch, onCreate, onChange, onApply, compact = false }: Props) {
   const [dialog, setDialog] = useState<"layout" | "view" | "rename" | "delete" | null>(null);
   const [name, setName] = useState("");
   const [template, setTemplate] = useState<DashboardTemplate>("Daily Operations");
@@ -56,7 +57,7 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
     setDialog(null);
   };
   return (
-    <section aria-label="Dashboard workspace" className="flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-white p-3">
+    <section aria-label="Dashboard workspace" className={compact ? "flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2" : "flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-white p-3"}>
       <label className={labelClass}>Dashboard layout
         <SearchableSelect className={fieldClass} value={workspace.activeLayoutId} onChange={(event) => onSwitch(event.target.value)}>
           {workspace.layouts.map((layout) => <option key={layout.id} value={layout.id}>{layout.name}</option>)}

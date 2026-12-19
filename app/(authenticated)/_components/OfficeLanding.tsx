@@ -116,12 +116,7 @@ export function OfficeLanding({
   dataUnavailable?: boolean;
 }) {
   return (
-    <div className="space-y-6">
-      {dataUnavailable && (
-        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 font-body text-sm text-amber-900">
-          Some live dashboard data is unavailable. Affected values are withheld until the data source responds. Refresh the dashboard to try again.
-        </div>
-      )}
+    <div className="space-y-4">
       {/* ── Direct WMS Operations Dashboard Suite ─────────────────────────────── */}
       <OperationsDashboard
         kpis={dashboardKpis}
@@ -146,6 +141,7 @@ export function OfficeLanding({
         productivityData={productivityData}
         dashboardConfigurationUpdatedAt={dashboardConfigurationUpdatedAt}
         canCustomizeDashboard={canCustomizeDashboard}
+        dataUnavailable={dataUnavailable}
       />
 
       {/* ── Accessible Metadata for Tests (Screen Reader / Headless Assertions) ── */}

@@ -47,8 +47,9 @@ export const Select = forwardRef<HTMLInputElement, SelectProps>(
       sizeVariant={sizeVariant}
       surface={surface}
       className={className}
-      children={children}
-    />
+    >
+      {children}
+    </SearchableSelect>
   ),
 );
 

@@ -77,7 +77,7 @@ export function DashboardOmniSearch() {
 
   return (
     <>
-      <section aria-label="Warehouse search" className="hidden rounded-xl border border-border bg-surface p-3 shadow-elevation-1 sm:block">
+      <section aria-label="Warehouse search" className="hidden min-w-0 sm:block">
         <form onSubmit={handleSubmit} className="flex min-w-0 items-center gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
           <FilterSearchInput
@@ -97,7 +97,7 @@ export function DashboardOmniSearch() {
         <button
           type="submit"
           disabled={isVerifying || !value.trim()}
-          className="inline-flex h-12 shrink-0 items-center rounded-xl bg-primary px-5 font-label text-label font-bold text-white shadow-none transition-colors hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 shrink-0 items-center rounded-xl bg-primary px-5 font-label text-label font-bold text-white shadow-none transition-colors hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isVerifying ? "Checking..." : "Search"}
         </button>

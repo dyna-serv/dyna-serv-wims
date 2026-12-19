@@ -12,6 +12,29 @@
   transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
 }
 
+.currentWorkGrid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+}
+
+.workQueueWidget {
+  container: current-work / inline-size;
+}
+
+.workQueueHeading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container current-work (min-width: 540px) {
+  .currentWorkGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .workQueueCard:hover {
   border-color: color-mix(in srgb, var(--color-primary) 24%, var(--color-border));
   box-shadow: 0 5px 14px color-mix(in srgb, var(--color-brand-navy) 9%, transparent);

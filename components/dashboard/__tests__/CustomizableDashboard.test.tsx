@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -70,6 +70,29 @@ function renderDashboard(
 }
 
 describe("CustomizableDashboard", () => {
+  it("groups Current Work beside Calendar and Needs Attention only for the recommended default", async () => {
+    const { container, rerender } = renderDashboard(false);
+    const frame = screen.getByTestId("dashboard-right-frame");
+    const featured = screen.getByRole("region", { name: "Featured dashboard widgets" });
+    expect(featured.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
+    expect(frame.querySelector('[data-widget-key="activity-calendar"]')).toBeInTheDocument();
+    expect(frame.querySelector('[data-widget-key="actionable-alerts"]')).toBeInTheDocument();
+    expect(frame.querySelector('[data-widget-key="activity-calendar"]')?.compareDocumentPosition(
+      frame.querySelector('[data-widget-key="actionable-alerts"]')!,
+    )).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const customized = {
+      ...DEFAULT_DASHBOARD_CONFIGURATION,
+      widgets: DEFAULT_DASHBOARD_CONFIGURATION.widgets.map((widget, index) => index === 0
+        ? { ...widget, layout: { ...widget.layout, x: 1 } }
+        : widget),
+    };
+    rerender(<CustomizableDashboard configuration={customized} updatedAt={null} canCustomize={false}
+      hasReceivingAccess hasPickListAccess hasReportingAccess openWrrs={0} openPickLists={0} recentActivity={[]} />);
+    await waitFor(() => expect(screen.queryByTestId("dashboard-right-frame")).not.toBeInTheDocument());
+    expect(container.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
+  });
+
   it("renders only the server-provided quick links", () => {
     const configuration = {
       ...DEFAULT_DASHBOARD_CONFIGURATION,
@@ -155,7 +178,7 @@ describe("CustomizableDashboard", () => {
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
     expect(screen.queryByLabelText(/format$/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/title$/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings for Inventory Overview" })).toBeInTheDocument();
   });
 
   it("changes a chart widget's rendered format when the user selects a new format", async () => {
@@ -163,8 +186,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement format"), { target: { value: "line" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Inventory Overview" }));
+    fireEvent.change(screen.getByLabelText("Inventory Overview format"), { target: { value: "line" } });
 
     expect(screen.getByTestId("flow-chart")).toHaveAttribute("data-format", "line");
   });
@@ -187,8 +210,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement title"), { target: { value: "Outbound and Inbound" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Inventory Overview" }));
+    fireEvent.change(screen.getByLabelText("Inventory Overview title"), { target: { value: "Outbound and Inbound" } });
 
     expect(screen.getByTestId("flow-chart")).toHaveAttribute("data-title", "Outbound and Inbound");
   });
@@ -214,8 +237,8 @@ describe("CustomizableDashboard", () => {
     renderDashboard(true);
 
     await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
-    await user.click(screen.getByRole("button", { name: "Settings for Monthly Flow Movement" }));
-    fireEvent.change(screen.getByLabelText("Monthly Flow Movement Date range"), { target: { value: "90d" } });
+    await user.click(screen.getByRole("button", { name: "Settings for Inventory Overview" }));
+    fireEvent.change(screen.getByLabelText("Inventory Overview Date range"), { target: { value: "90d" } });
     await user.click(screen.getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 

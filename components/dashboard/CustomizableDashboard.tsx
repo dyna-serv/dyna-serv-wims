@@ -2,7 +2,7 @@
 
 
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -115,6 +115,8 @@ type Props = {
   editing?: boolean;
   onEditingChange?: (editing: boolean) => void;
   showEditButton?: boolean;
+  toolbarActions?: ReactNode;
+  dashboardSearch?: ReactNode;
   filterOptions?: DashboardFilterOptions;
   widgetData?: Record<string, DashboardWidgetData>;
   quickLinks?: { label: string; href: string }[];
@@ -499,6 +501,8 @@ export function CustomizableDashboard({
   editing,
   onEditingChange,
   showEditButton = true,
+  toolbarActions,
+  dashboardSearch,
   filterOptions,
 }: Props) {
   const router = useRouter();
@@ -910,22 +914,45 @@ export function CustomizableDashboard({
       </div>
     ));
 
+  const workspaceControls = workspace && canCustomize ? <DashboardWorkspaceControls
+    workspace={mergedWorkspace}
+    editing={isEditing}
+    compact
+    filterOptions={filterOptions}
+    onSwitch={switchLayout}
+    onCreate={createLayout}
+    onChange={(next) => {
+      setWorkspaceDraft(next);
+      setDraft(next.layouts.find((layout) => layout.id === next.activeLayoutId)!.configuration);
+      setEditing(true);
+    }}
+    onApply={applyView}
+  /> : null;
+
+  const hasCompactToolbar = Boolean(toolbarActions || dashboardSearch || workspaceControls);
+  const workWidgetId = displayWidgets.find((widget) => widget.widgetKey === "work-queue")?.instanceId;
+  const calendarWidgetId = displayWidgets.find((widget) => widget.widgetKey === "activity-calendar")?.instanceId;
+  const attentionWidgetId = displayWidgets.find((widget) => widget.widgetKey === "actionable-alerts")?.instanceId;
+  const widgetCardById = new Map(widgetCards.map((card) => [
+    (card as React.ReactElement<{ id?: string }>).props.id?.replace("dashboard-widget-", "") ?? "",
+    card,
+  ]));
+  const canShowFeaturedLayout = isRecommendedDefault && !isEditing && workWidgetId && calendarWidgetId && attentionWidgetId;
+  const featuredIds = new Set([workWidgetId, calendarWidgetId, attentionWidgetId]);
+  const remainingWidgetCards = canShowFeaturedLayout
+    ? widgetCards.filter((card) => !featuredIds.has((card as React.ReactElement<{ id?: string }>).props.id?.replace("dashboard-widget-", "") ?? ""))
+    : widgetCards;
+
   const settingsWidget = draft.widgets.find((widget) => widget.instanceId === settingsWidgetId) ?? null;
 
-  return <div className={`${styles.dashboard} space-y-4 font-body text-[14px] leading-5`}>
-    {workspace && canCustomize && <DashboardWorkspaceControls
-      workspace={mergedWorkspace}
-      editing={isEditing}
-      filterOptions={filterOptions}
-      onSwitch={switchLayout}
-      onCreate={createLayout}
-      onChange={(next) => {
-        setWorkspaceDraft(next);
-        setDraft(next.layouts.find((layout) => layout.id === next.activeLayoutId)!.configuration);
-        setEditing(true);
-      }}
-      onApply={applyView}
-    />}
+  return <div className={`${styles.dashboard} font-body text-[14px] leading-5`}>
+    {hasCompactToolbar ? <section aria-label="Dashboard controls" className={styles.dashboardToolbar}>
+      {(dashboardSearch || toolbarActions) && <div className={styles.toolbarPrimary}>
+        {dashboardSearch}
+        {toolbarActions}
+      </div>}
+      {workspaceControls}
+    </section> : workspaceControls}
     {!isEditing && pinnedIds.length > 0 && <nav aria-label="Pinned widgets" className="flex flex-wrap gap-2">
       {pinnedIds.flatMap((id) => orderedWidgets.filter((widget) => widget.instanceId === id)).map((widget) =>
         <a key={widget.instanceId} href={`#dashboard-widget-${widget.instanceId}`} className="flex min-h-11 items-center rounded-lg border border-border bg-surface-white px-3 text-[14px] font-semibold text-brand-navy">{widgetTitle(widget)}</a>)}
@@ -1019,7 +1046,16 @@ export function CustomizableDashboard({
         </DashboardGridEditor>
       </>
     ) : (
-      <div className={styles.widgetGrid}>{widgetCards}</div>
+      <>
+        {canShowFeaturedLayout ? <section className={styles.featuredLayout} aria-label="Featured dashboard widgets">
+          {widgetCardById.get(workWidgetId!)}
+          <div className={styles.attentionFrame} data-testid="dashboard-right-frame">
+            {widgetCardById.get(calendarWidgetId!)}
+            {widgetCardById.get(attentionWidgetId!)}
+          </div>
+        </section> : null}
+        <div className={styles.widgetGrid}>{remainingWidgetCards}</div>
+      </>
     )}
   </div>;
 }

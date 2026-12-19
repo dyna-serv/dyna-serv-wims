@@ -54,6 +54,7 @@ export interface OperationsDashboardProps {
   productivityData?: Record<string, DashboardProductivity>;
   dashboardConfigurationUpdatedAt?: string | null;
   canCustomizeDashboard?: boolean;
+  dataUnavailable?: boolean;
   filterOptions?: DashboardFilterOptions;
   widgetData?: Record<string, DashboardWidgetData>;
   quickLinks?: DashboardQuickLink[];
@@ -79,6 +80,7 @@ export function OperationsDashboard({
   productivityData,
   dashboardConfigurationUpdatedAt,
   canCustomizeDashboard = false,
+  dataUnavailable = false,
   filterOptions,
   widgetData,
   quickLinks,
@@ -138,17 +140,7 @@ export function OperationsDashboard({
 
   if (dashboardConfiguration) {
     return (
-      <div className="mx-auto max-w-container space-y-4 bg-background px-4 py-6 pb-32 sm:px-6 lg:px-8 lg:pb-8">
-        <DashboardHeader
-          showDateHorizon={false}
-          dateHorizon={dateHorizon}
-          onDateHorizonChange={setDateHorizon}
-          onRefresh={handleRefresh}
-          onGenerateReport={handleGenerateReport}
-          canCustomize={canCustomizeDashboard && !editingDashboard}
-          onEdit={() => setEditingDashboard(true)}
-        />
-        <DashboardOmniSearch />
+      <div className="mx-auto max-w-container space-y-3 bg-background px-4 pt-4 pb-32 sm:px-6 lg:px-8 lg:pb-8">
         <Toaster />
         <CustomizableDashboard
           configuration={dashboardConfiguration}
@@ -176,6 +168,18 @@ export function OperationsDashboard({
           editing={editingDashboard}
           onEditingChange={setEditingDashboard}
           showEditButton={false}
+          toolbarActions={<DashboardHeader
+            compact
+            showDateHorizon={false}
+            dateHorizon={dateHorizon}
+            onDateHorizonChange={setDateHorizon}
+            onRefresh={handleRefresh}
+            onGenerateReport={handleGenerateReport}
+            canCustomize={canCustomizeDashboard && !editingDashboard}
+            onEdit={() => setEditingDashboard(true)}
+            dataUnavailable={dataUnavailable}
+          />}
+          dashboardSearch={<DashboardOmniSearch />}
         />
       </div>
     );
@@ -189,6 +193,7 @@ export function OperationsDashboard({
         onDateHorizonChange={setDateHorizon}
         onRefresh={handleRefresh}
         onGenerateReport={handleGenerateReport}
+        dataUnavailable={dataUnavailable}
       />
 
       <DashboardOmniSearch />

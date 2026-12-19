@@ -43,7 +43,8 @@ describe("productivity widget presentation", () => {
 
     render(<ProductivityWidget widgetKey="work-queue" title="Current Work" data={data} />);
 
-    expect(screen.getByTestId("current-work-grid").className).toContain("min-[420px]:grid-cols-2");
+    expect(screen.getByTestId("current-work-grid").className).toContain("currentWorkGrid");
+    expect(screen.getByTestId("current-work-grid").className).not.toContain("min-[420px]");
     expect(screen.getByText("Approvals")).toBeInTheDocument();
     expect(screen.getByText("Inspections")).toBeInTheDocument();
     expect(screen.getByText("Receiving discrepancies")).toBeInTheDocument();
