@@ -95,7 +95,7 @@ export function SettingsSaveBar({
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             Discard changes
           </Button>
-          <Button type="submit" size="md" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="h-12 w-full sm:col-span-2 xl:col-span-1 xl:w-56">
+          <Button type="submit" size="md" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="settings-save-button h-12 w-full sm:col-span-2 xl:col-span-1 xl:w-56">
             <Save className="h-4 w-4" aria-hidden="true" />
             {saving ? "Saving…" : saveLabel}
           </Button>

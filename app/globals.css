@@ -2165,3 +2165,20 @@ html :is([data-testid="desktop-sidebar"], [data-testid="floor-tab-bar"], [role="
   width: 18px !important;
   height: 18px !important;
 }
+
+
+/* Disabled save actions stay readable in both themes while remaining visibly unavailable. */
+.settings-save-button:disabled {
+  opacity: 1 !important;
+  cursor: not-allowed;
+}
+html[data-theme="dark"] .settings-save-button:disabled {
+  color: #e2e8f0 !important;
+  background-color: #29364b !important;
+  border: 1px solid #71839c !important;
+}
+html:not([data-theme="dark"]) .settings-save-button:disabled {
+  color: #33414f !important;
+  background-color: #e2e8f0 !important;
+  border: 1px solid #687990 !important;
+}
