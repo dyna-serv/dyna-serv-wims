@@ -55,7 +55,7 @@ export function FilterPopover({
   }, [open]);
 
   return <>
-    <button ref={triggerRef} type="button" aria-expanded={open} aria-haspopup="dialog" aria-label={activeCount ? `${label}, ${activeCount} active` : label} onClick={() => setOpen((value) => !value)} className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border px-3 font-label text-label-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${activeCount ? "border-primary bg-primary/5 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>
+    <button ref={triggerRef} type="button" aria-expanded={open} aria-haspopup="dialog" aria-label={activeCount ? `${label}, ${activeCount} active` : label} onClick={() => setOpen((value) => !value)} className={`inline-flex min-h-14 shrink-0 items-center gap-2 rounded-lg border px-3 font-label text-label-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${activeCount ? "border-primary bg-primary/5 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>
       <Filter size={16} aria-hidden="true" />{label}
       {activeCount > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs font-bold text-white">{activeCount}</span>}
     </button>
@@ -64,8 +64,8 @@ export function FilterPopover({
         <div className="mb-3 flex items-center justify-between gap-3 border-b border-border pb-3">
           <h2 className="font-heading text-body-md font-semibold text-on-surface">{label}</h2>
           <div className="flex shrink-0 items-center gap-2">
-            {activeCount > 0 && onClear && <button type="button" onClick={onClear} className="min-h-10 rounded-md px-2 text-sm font-semibold text-text-secondary underline underline-offset-2 hover:text-on-surface">Clear all</button>}
-            <button type="button" aria-label={`Close ${label.toLowerCase()}`} onClick={() => setOpen(false)} className="inline-flex size-10 items-center justify-center rounded-md text-text-secondary hover:bg-background hover:text-on-surface focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"><X size={18} /></button>
+            {activeCount > 0 && onClear && <button type="button" onClick={onClear} className="min-h-12 rounded-md px-3 text-body-md font-semibold text-text-secondary underline underline-offset-2 hover:text-on-surface">Clear all</button>}
+            <button type="button" aria-label={`Close ${label.toLowerCase()}`} onClick={() => setOpen(false)} className="inline-flex size-14 items-center justify-center rounded-md text-text-secondary hover:bg-background hover:text-on-surface focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"><X size={18} /></button>
           </div>
         </div>
         {children}
