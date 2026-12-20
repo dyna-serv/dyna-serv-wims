@@ -296,7 +296,7 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
             className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           />
         </label>
-        <label className={`font-label text-label-sm font-semibold text-on-surface sm:w-52 ${result.rows.length ? "md:hidden" : ""}`}>
+        <label className="font-label text-label-sm font-semibold text-on-surface sm:w-52 md:hidden">
           Status
           <select name="filter" defaultValue={selectedFilter} className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             <option value="all">All pallets</option>
