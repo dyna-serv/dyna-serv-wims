@@ -2172,6 +2172,14 @@ html :is([data-testid="desktop-sidebar"], [data-testid="floor-tab-bar"], [role="
   opacity: 1 !important;
   cursor: not-allowed;
 }
+html[data-theme="dark"] .settings-save-button:not(:disabled) {
+  color: #ffffff !important;
+  background-color: #1d4ed8 !important;
+  border: 1px solid #93c5fd !important;
+}
+html[data-theme="dark"] .settings-save-button:not(:disabled):hover {
+  background-color: #2563eb !important;
+}
 html[data-theme="dark"] .settings-save-button:disabled {
   color: #e2e8f0 !important;
   background-color: #29364b !important;
