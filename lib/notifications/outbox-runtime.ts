@@ -32,7 +32,9 @@ function dependencies(): NotificationOutboxDependencies {
   return {
     async claim(limit) {
       const rows = await callRpc<ClaimedRow>(sql`
-        SELECT * FROM public.claim_notification_route_jobs(${limit}, ${leaseOwner})
+        SELECT id, lease_owner AS "leaseOwner", payload_version AS "payloadVersion", payload,
+          attempt_count AS "attemptCount", max_attempts AS "maxAttempts"
+        FROM public.claim_notification_route_jobs(${limit}, ${leaseOwner})
       `);
       return rows;
     },
