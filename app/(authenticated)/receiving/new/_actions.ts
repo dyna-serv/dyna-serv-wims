@@ -72,6 +72,10 @@ export async function saveWrrCreationDraft(
     return { ok: true };
   } catch (error) {
     console.error("WRR creation draft save failed", error);
+    const databaseError = error && typeof error === "object" ? error as { code?: string; message?: string } : null;
+    if (databaseError?.code === "42P01" || databaseError?.message?.includes("wrr_creation_drafts")) {
+      return { ok: false, error: "WRR draft storage is not available yet. Ask your administrator to apply migration 0159, then try again." };
+    }
     return { ok: false, error: "The WRR draft could not be saved. Your current form is still open; try again." };
   }
 }

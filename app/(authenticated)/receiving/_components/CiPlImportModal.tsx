@@ -453,7 +453,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
       title="Import CIPL Document"
       description="Upload an Excel or PDF Commercial Invoice and Packing List."
       size="xl"
-      className="max-h-[92dvh] max-w-6xl overflow-hidden"
+      className="max-h-[92dvh] max-w-4xl overflow-hidden"
     >
 
         {/* Modal Content */}
