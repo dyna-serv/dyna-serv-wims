@@ -380,7 +380,7 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_importedLocked`} value={isImported ? "true" : "false"} />
 
             {/* Let fields wrap according to the space inside the form card. */}
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
               {/* Col 1: Item Code (Combobox) */}
               <div className="flex min-w-0 flex-col">
                 <label htmlFor={`line-${index}-itemCode`} className="block min-h-6 font-label text-label text-text-grey">
@@ -439,7 +439,7 @@ export function WrrLineItems({
             </div>
 
             {/* Lot identity is captured during physical pallet receiving, not on the WRR header line. */}
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
               {/* Col 1: Manufacturing Date */}
               <div className="flex min-w-0 flex-col">
                 <label id={`line-${index}-manufactureDate-label`} htmlFor={`line-${index}-manufactureDate`} className="block min-h-6 font-label text-label text-text-grey">
