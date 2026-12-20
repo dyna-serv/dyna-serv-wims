@@ -614,6 +614,18 @@ main[data-surface="party"] h4 {
   letter-spacing: var(--text-subgroup-title--letter-spacing) !important;
 }
 
+/* The dashboard is a dense control surface, so its section titles use the
+ * requested compact 18px hierarchy instead of the general office h1/h2 ramp.
+ * Keep this narrowly scoped because the global heading rules intentionally
+ * carry !important for older screens. */
+main[data-surface="office"] [data-dashboard-surface="header"] h1,
+main[data-surface="office"] [data-dashboard-surface="workspace"] h2 {
+  font-size: 18px !important;
+  line-height: 24px !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+}
+
 /* The tag rules above are a floor under legacy markup, not a ceiling. A
  * heading that names a slice-6 step explicitly keeps that step: outline level
  * (which `h` tag) and visual weight (which step) are separate choices, and a

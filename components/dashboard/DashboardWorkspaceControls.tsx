@@ -20,7 +20,7 @@ type Props = {
 };
 
 const fieldClass = "min-h-11 w-full min-w-0 max-w-full rounded-lg border border-border bg-surface-white px-3 font-body text-[14px] leading-5 text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy";
-const labelClass = "flex min-w-0 max-w-full flex-col gap-1 font-body text-[14px] leading-5 text-on-surface";
+const labelClass = "flex min-w-0 max-w-full flex-col gap-1 font-body text-base leading-5 text-on-surface";
 const newId = () => crypto.randomUUID();
 
 export function DashboardWorkspaceControls({ workspace, editing, filterOptions, onSwitch, onCreate, onChange, onApply, compact = false }: Props) {
@@ -60,7 +60,7 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
     <section data-dashboard-surface="workspace" aria-label="Dashboard workspace" className={compact ? "grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2" : "grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5"}>
       <div className="min-w-0">
       <h2 className="mb-3 font-heading text-[18px] leading-6 font-semibold text-heading">Dashboard layout</h2>
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-3">
       <label className={labelClass}>Dashboard layout
         <SearchableSelect className={fieldClass} value={workspace.activeLayoutId} onChange={(event) => onSwitch(event.target.value)}>
           {workspace.layouts.map((layout) => <option key={layout.id} value={layout.id}>{layout.name}</option>)}
@@ -74,7 +74,7 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
       </div></div>
       <div className="min-w-0">
       <h2 className="mb-3 font-heading text-[18px] leading-6 font-semibold text-heading">Saved views</h2>
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-3">
       <label className={labelClass}>Apply saved view
         <SearchableSelect className={fieldClass} value="" disabled={!workspace.views.length} onChange={(event) => {
           const view = workspace.views.find((item) => item.id === event.target.value);
