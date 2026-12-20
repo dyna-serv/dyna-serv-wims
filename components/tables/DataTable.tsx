@@ -116,6 +116,8 @@ export interface DataTableProps<TData> {
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
   sourceTotalCount?: number;
+  /** Hide the loaded-row summary when the parent renders shared server pagination. */
+  showRowSummary?: boolean;
   pageSizeOptions?: number[];
   renderRowSubComponent?: (props: { row: Row<TData> }) => ReactNode;
   isRowExpanded?: (row: Row<TData>) => boolean;
@@ -159,6 +161,7 @@ export function DataTable<TData>({
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
+  showRowSummary = true,
   pageSizeOptions = [5, 10, 20, 50],
   renderRowSubComponent,
   isRowExpanded,
@@ -404,7 +407,7 @@ export function DataTable<TData>({
         {headerContent && <div className="border-t border-border pt-3">{headerContent}</div>}
 
         {/* Row count & Active status summary */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs font-medium text-text-secondary">
+        {showRowSummary && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs font-medium text-text-secondary">
           <div className="flex items-center gap-2">
             <span>
               Showing <strong className="font-bold text-on-surface">{table.getRowModel().rows.length}</strong> of{" "}
@@ -419,7 +422,7 @@ export function DataTable<TData>({
               </span>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     )}
 

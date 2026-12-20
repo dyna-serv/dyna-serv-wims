@@ -188,7 +188,7 @@ export function Tooltip({
           role="tooltip"
           id={tooltipId}
           style={tooltipPoint ? { position: "fixed", top: tooltipPoint.top, left: tooltipPoint.left, transform: tooltipPoint.transform } : { position: "fixed", top: 0, left: 0, visibility: "hidden" }}
-          className="z-(--z-tooltip) max-w-[min(240px,calc(100vw-16px))] select-none rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm font-medium text-text-primary shadow-elevation-1 pointer-events-none animate-in fade-in duration-100 motion-reduce:animate-none"
+          className="z-(--z-tooltip) max-w-[min(240px,calc(100vw-16px))] select-none rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm font-medium text-text-primary shadow-elevation-1 pointer-events-none animate-in fade-in duration-150 motion-reduce:animate-none"
         >
           <span
             aria-hidden="true"

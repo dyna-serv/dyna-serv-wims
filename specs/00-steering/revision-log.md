@@ -1,4 +1,19 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-21 — Pallet monitoring shared table and tooltip motion
+
+Pallet Monitoring now uses the shared `DataTable` for its header, semantic
+desktop rows, stacked mobile records, expandable manifest details, and the
+shared page-size/pagination control. Search, status filtering, and sort remain
+server-backed through the existing route parameters. Pallet quantities,
+location allocations, status derivation, and full-record navigation are
+unchanged. The separate sidebar tooltip now uses a fade only, matching the
+shared tooltip; positional and scale motion were removed.
+
+Reviewed Apple HIG Lists and Tables, Layout, and Accessibility guidance and
+translated it to readable column headings, responsive stacked records, a
+separate manifest disclosure, and labeled keyboard/touch controls for the web
+surface. No Apple-platform conformance is claimed.
+
 ## 2026-12-21 — WRR enrollment resumes from a persisted draft
 
 The Product Owner confirmed both approvals for replacing WRR's inline item

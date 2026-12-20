@@ -312,7 +312,7 @@ function MiniNavLink({
             transform: "translateY(-50%)",
             zIndex: 60,
           }}
-          className="pointer-events-none flex items-center gap-2 rounded-2lg border border-border bg-surface px-3 py-1.5 shadow-sidebar whitespace-nowrap animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
+          className="pointer-events-none flex items-center gap-2 rounded-2lg border border-border bg-surface px-3 py-1.5 shadow-sidebar whitespace-nowrap animate-in fade-in duration-150 motion-reduce:animate-none"
         >
           {/* Arrow */}
           <span
