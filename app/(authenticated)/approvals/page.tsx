@@ -289,31 +289,23 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   return (
     <div className="mx-auto max-w-container space-y-6">
       {/* ── Page Header ────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-outline-variant/40 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-label text-label-xs font-bold uppercase tracking-wider text-brand-royal-blue bg-brand-royal-blue/10 px-2.5 py-0.5 rounded-full">
-              Operational Governance
-            </span>
-            <span className="text-text-grey text-xs">•</span>
-            <span className="font-body text-xs text-text-grey">
-              Warehouse Floor Controls
-            </span>
-          </div>
-          <h1 className="mt-1 font-heading font-extrabold text-headline-xl text-on-surface">
+          <h1 className="font-heading font-bold text-title-xl text-on-surface">
             {showDeleted ? "Archived Approvals" : "Approval Queue"}
           </h1>
-          <p className="mt-1 font-body text-body-sm text-text-grey max-w-2xl">
+          <p className="mt-1 max-w-2xl font-body text-body-sm text-text-grey">
             {showDeleted
               ? "Historical and archived approval decisions retained permanently for compliance and audit logs."
-              : "Review FIFO override requests, evaluate inventory allocation deviations, and govern warehouse compliance."}
+              : "Review FIFO override requests, confirm the target and reason, then record a decision."}
           </p>
         </div>
 
         {/* View Tabs */}
-        <div className="flex items-center gap-1 rounded-xl border border-outline-variant/30 bg-surface-white p-1">
+        <nav aria-label="Approval views" className="flex min-h-11 items-center gap-1 self-start rounded-xl border border-outline-variant/30 bg-surface-white p-1 sm:self-auto">
           <Link
             href={`/approvals${typeFilter ? `?type=${typeFilter}` : ""}`}
+            aria-current={!showDeleted ? "page" : undefined}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
               !showDeleted
                 ? "bg-brand-navy text-surface-white"
@@ -335,6 +327,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           </Link>
           <Link
             href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
+            aria-current={showDeleted ? "page" : undefined}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
               showDeleted
                 ? "bg-brand-navy text-surface-white"
@@ -352,7 +345,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
               {metricCounts.archived}
             </span>
           </Link>
-        </div>
+        </nav>
       </div>
 
       {/* ── Status Banner (Error or Success feedback) ───────────────── */}

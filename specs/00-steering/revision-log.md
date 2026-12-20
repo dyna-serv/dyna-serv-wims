@@ -1,4 +1,22 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-20 — Approval queue responsive review and action feedback
+
+The Approval Queue keeps the existing approval lifecycle: create a request,
+review its target snapshot, record an append-only approve/reject decision, and
+soft-archive expired requests while retaining their history. The UI now uses
+compact actionable queue counts, a single filter/action card, stacked request
+cards below the desktop table breakpoint, and the shared accessible modal for
+review, creation, and explicit archive confirmation. Approval results remain
+visible as persistent in-page status after the server confirms them; transient
+toasts are reserved for secondary, low-risk feedback. The global shell remains
+the breadcrumb/navigation source, and labeled controls do not get redundant
+tooltips or popovers.
+
+Reviewed Apple HIG Layout, Accessibility, Alerts, and Buttons guidance and the
+local `impeccable` Operate, Audit, and Craft Floor guidance. Applied responsive
+hierarchy, keyboard-operable dialogs, visible action state, clear destructive
+scope, and touch-sized controls without changing approval or retention rules.
+
 ## 2026-12-20 — Floating assistant docks to screen edges
 
 The Product Owner requested that the draggable assistant launcher not remain
