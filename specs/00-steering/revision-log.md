@@ -3959,3 +3959,17 @@ status presentation, and accessibility. These were applied as responsive web
 patterns with straight active underlines within the approved floor-first
 design; no Apple-platform conformance is claimed.
 `git diff --check` passes; no test suite was run.
+
+## 2026-12-20 — Sidebar discoverability and dark appearance
+
+The desktop sidebar now opens expanded so destination labels are immediately
+visible; the existing header control still lets users collapse it. In dark
+mode, the sidebar uses the metallic charcoal surface and a neutral raised
+active row, with a slim blue marker and icon to preserve the active cue. This
+keeps the active state distinguishable without making the whole sidebar a
+saturated navy block.
+
+Apple HIG Accessibility and Navigation and Search were reviewed. The change
+uses persistent destination labels, a distinct active marker, and readable
+contrast, translated to web navigation patterns alongside approved spec 05
+and the UI/UX design plan. Apple-platform conformance is not claimed.
