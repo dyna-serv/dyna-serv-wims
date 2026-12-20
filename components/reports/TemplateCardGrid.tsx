@@ -22,8 +22,6 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     category: "Financial",
     lastRunDate: "No run recorded",
     scheduleFrequency: "Daily at 08:00 AM",
-    // This is the only prebuilt report with a live PDF renderer. Keep the
-    // picker truthful until the other report artifact routes are implemented.
     supportedFormats: ["PDF"],
     recordCount: 0,
     estimatedGenerationSec: 2,
@@ -35,7 +33,7 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     category: "Settlement",
     lastRunDate: "No run recorded",
     scheduleFrequency: "Monthly on 1st",
-    supportedFormats: [],
+    supportedFormats: ["PDF"],
     recordCount: 0,
     estimatedGenerationSec: 3,
   },
@@ -46,7 +44,7 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     category: "Operations",
     lastRunDate: "No run recorded",
     scheduleFrequency: "Weekly on Monday",
-    supportedFormats: [],
+    supportedFormats: ["PDF"],
     recordCount: 0,
     estimatedGenerationSec: 4,
   },
@@ -57,7 +55,7 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     category: "Operations",
     lastRunDate: "No run recorded",
     scheduleFrequency: "Weekly on Friday",
-    supportedFormats: [],
+    supportedFormats: ["PDF"],
     recordCount: 0,
     estimatedGenerationSec: 2,
   },
@@ -68,7 +66,7 @@ const DEFAULT_TEMPLATES: PreBuiltTemplate[] = [
     category: "Financial",
     lastRunDate: "No run recorded",
     scheduleFrequency: "Monthly on End",
-    supportedFormats: [],
+    supportedFormats: ["PDF"],
     recordCount: 0,
     estimatedGenerationSec: 3,
   },
@@ -79,9 +77,8 @@ export function TemplateCardGrid({
   onRunTemplate,
   onScheduleTemplate,
 }: TemplateCardGridProps) {
-  const templates: PreBuiltTemplate[] = DEFAULT_TEMPLATES.filter(
-    (template) => template.supportedFormats.length > 0 &&
-      (canReadFinancial || (template.category !== "Financial" && template.category !== "Settlement")),
+  const templates: PreBuiltTemplate[] = DEFAULT_TEMPLATES.filter((template) =>
+    canReadFinancial || (template.category !== "Financial" && template.category !== "Settlement"),
   );
   const [selectedFormats, setSelectedFormats] = useState<Record<string, ReportFormat>>({
     "tpl-01": "PDF",

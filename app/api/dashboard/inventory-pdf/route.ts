@@ -99,10 +99,9 @@ export async function GET() {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
-  const perm = await requirePermission(resolver, "reporting.read");
   const exportPerm = await requirePermission(resolver, "reporting.export");
   const financialPerm = await requirePermission(resolver, "reporting.financial_read");
-  if (perm.kind !== "authorized" || exportPerm.kind !== "authorized" || financialPerm.kind !== "authorized") {
+  if (exportPerm.kind !== "authorized" || financialPerm.kind !== "authorized") {
     return new NextResponse("Forbidden", { status: 403 });
   }
 

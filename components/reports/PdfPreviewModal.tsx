@@ -82,7 +82,9 @@ export function PdfPreviewModal({
   const pagedRows = rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
 
   const handlePrint = () => {
-    window.print();
+    // Use the server-generated PDF artifact. Browser printing this preview
+    // would turn the surrounding HTML into a PDF instead of exporting a report.
+    window.location.assign("/api/dashboard/inventory-pdf");
   };
 
   const handleDownload = () => {
@@ -237,7 +239,7 @@ export function PdfPreviewModal({
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
             >
               <Printer size={14} />
-              Print PDF
+              Download PDF
             </button>
 
             <button
