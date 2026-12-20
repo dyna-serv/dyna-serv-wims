@@ -1661,12 +1661,14 @@ html[data-theme="dark"] .recharts-wrapper .recharts-default-tooltip {
 }
 html[data-theme="dark"] .recharts-wrapper [stroke="var(--color-brand-navy)"],
 html[data-theme="dark"] .recharts-wrapper [stroke="#1e3a8a"],
-html[data-theme="dark"] .recharts-wrapper [stroke="#002060"] {
+html[data-theme="dark"] .recharts-wrapper [stroke="#002060"],
+html[data-theme="dark"] .recharts-wrapper [stroke="#2E4094"] {
   stroke: var(--chart-series-one);
 }
 html[data-theme="dark"] .recharts-wrapper [fill="var(--color-brand-navy)"],
 html[data-theme="dark"] .recharts-wrapper [fill="#1e3a8a"],
-html[data-theme="dark"] .recharts-wrapper [fill="#002060"] {
+html[data-theme="dark"] .recharts-wrapper [fill="#002060"],
+html[data-theme="dark"] .recharts-wrapper [fill="#2E4094"] {
   fill: var(--chart-series-one);
 }
 html[data-theme="dark"] .recharts-wrapper [stroke="var(--color-primary)"] {
@@ -2019,6 +2021,7 @@ html[data-theme="dark"] {
   --dark-focus: #b8d0ff;
   --color-border: #62625f;
   --color-outline-variant: #797974;
+  --shadow-sidebar: 10px 0 26px rgba(0, 0, 0, 0.32), inset -1px 0 rgba(255, 255, 255, 0.055);
 }
 
 html[data-theme="dark"][data-high-contrast="true"] {
@@ -2194,6 +2197,7 @@ html:not([data-theme="dark"]) .settings-save-button:disabled {
 /* Keep sidebar selection inside the metallic charcoal palette. A neutral raised
  * row marks the destination while the blue marker and glyph retain brand color. */
 html[data-theme="dark"] [data-testid="desktop-sidebar"] {
+  box-shadow: var(--shadow-sidebar) !important;
   background-color: #2c2c2b !important;
   border-color: #4b4b49 !important;
 }
@@ -2207,3 +2211,12 @@ html[data-theme="dark"] [data-testid="desktop-sidebar"] :is([data-active="true"]
 html[data-theme="dark"] [data-testid="desktop-sidebar"] [data-active="true"]::before {
   background-color: #a8c7ff !important;
 }
+
+
+/* Warehouse diagrams contain inline light-theme SVG colors. Keep these scoped to
+ * office workspace diagrams so reports and printable documents stay intact. */
+html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[fill="#E2E8F0"],
+html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[fill="#F1F5F9"],
+html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[fill="#F8FAFC"] { fill: #41413f !important; }
+html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#475569"],
+html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#94A3B8"] { stroke: #9ba7b9 !important; }

@@ -3973,3 +3973,17 @@ Apple HIG Accessibility and Navigation and Search were reviewed. The change
 uses persistent destination labels, a distinct active marker, and readable
 contrast, translated to web navigation patterns alongside approved spec 05
 and the UI/UX design plan. Apple-platform conformance is not claimed.
+
+## 2026-12-20 — Dark component coverage and sidebar elevation
+
+Extended the metallic charcoal dark appearance to cover warehouse diagram SVG
+fills and outlines and the navy series used by scatter plots. The dark desktop
+sidebar now uses a directional shadow and a subtle inset edge highlight to
+separate navigation from content while retaining its solid surface.
+
+Reviewed Apple HIG Dark Mode, Materials, Color, and Accessibility guidance
+alongside the approved UI shell design plan: maintain legibility in both
+appearances, use contrast for text and controls, distinguish navigation with a
+restrained solid material, and keep meaning available beyond color alone.
+Applied those principles as accessible web patterns; no Apple-platform
+conformance is claimed.
