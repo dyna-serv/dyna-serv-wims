@@ -3,7 +3,7 @@
 import React from "react";
 import { Printer } from "@/components/ui/icons";
 import QRCode from "react-qr-code";
-import { useFacilityFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export interface MasterDocumentHeaderProps {
   documentTitle: string;
@@ -44,7 +44,7 @@ export function MasterDocumentHeader({
   headerAlignment = "left",
   titleAlignment = "left",
 }: MasterDocumentHeaderProps) {
-  const { formatDate, formatCalendarDate } = useFacilityFormatSettings();
+  const { formatDate, formatCalendarDate } = useFormatSettings();
 
   // The "Date:" line on every printed document. A `Date` here is always a
   // timestamptz instant (`confirmedAt`, `createdAt`), and it used to be printed
