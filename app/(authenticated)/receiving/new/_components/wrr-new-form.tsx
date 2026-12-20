@@ -113,101 +113,20 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
       <input type="hidden" name="id" value={wrrId} />
       <input type="hidden" name="ciplFileUrl" value={ciplFileUrl ?? ""} />
 
-      {/* ── Top Option: Fast Intake via Auto-Parse CIPL (Excel / PDF) ── */}
-      <section aria-labelledby="cipl-parse-heading" className="rounded-xl border border-border bg-surface-white p-4 sm:p-5">
-        <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-navy text-surface-white">
-              <FileSpreadsheet className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 id="cipl-parse-heading" className="font-heading text-[18px] leading-6 font-semibold text-on-surface">
-                  Auto-Parse Commercial Invoice / Packing List
-                </h2>
-              </div>
-              <p className="mt-1 max-w-2xl font-body text-body-sm leading-5 text-text-grey">
-                Choose an organization below first. Then upload an Excel, CSV, PDF, or image to fill invoice references and expected lines.
-              </p>
-            </div>
-          </div>
-          <div className="flex w-full shrink-0 flex-col gap-1 sm:w-auto">
-            <button
-              type="button"
-              disabled={!vendorPartyId}
-              onClick={() => setShowImportModal(true)}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-label font-semibold text-surface-white transition-colors hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              Auto-Parse Excel / PDF CIPL
-            </button>
-            {!vendorPartyId && <p className="font-body text-xs leading-4 text-text-grey sm:text-right">Select an organization below to enable</p>}
-          </div>
-        </div>
-
-        {importedLines.length > 0 && (
-          <div role="status" className="mt-3 flex flex-col items-start justify-between gap-2 rounded-lg border border-status-available/30 bg-status-available/10 px-3 py-2.5 text-sm text-on-surface sm:flex-row sm:items-center">
-            <span className="flex items-center gap-1.5 font-bold">
-              {importedLines.length} expected line(s) added below from the document
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setImportedLines([]);
-                setCiplFileUrl(null);
-              }}
-              className="min-h-10 rounded px-2 font-semibold text-on-surface underline underline-offset-2 hover:bg-surface-light-grey"
-            >
-              Clear Parsed Lines
-            </button>
-          </div>
-        )}
-      </section>
-
-      {showImportModal && (
-        <CiPlImportModal
-          wrrId={wrrId}
-          vendorPartyId={vendorPartyId}
-          itemOptions={catalogItems}
-          onCatalogRefresh={(items) => setCatalogItems((previous) => [
-            ...previous.filter((item) => item.defaultSupplierPartyId !== vendorPartyId),
-            ...items,
-          ])}
-          onClose={() => setShowImportModal(false)}
-          onApply={(header, lines, ciplFilePath) => {
-            if (header.ciplReference) {
-              const ciplInput = document.getElementById("commercialInvoiceNo") as HTMLInputElement | null;
-              if (ciplInput) ciplInput.value = header.ciplReference;
-            }
-            if (header.ipNumber) {
-              const ipInput = document.getElementById("ipNumber") as HTMLInputElement | null;
-              if (ipInput) ipInput.value = header.ipNumber;
-            }
-            if (header.mawbMbl) {
-              const mawbInput = document.getElementById("mawbMblNumber") as HTMLInputElement | null;
-              if (mawbInput) mawbInput.value = header.mawbMbl;
-            }
-            setImportedLines(lines);
-            setCiplFileUrl(ciplFilePath);
-          }}
-        />
-      )}
-
-      {/* Header section — clean card container */}
+      {/* Source organization and shipping references */}
       <section aria-labelledby="wrr-header-heading" className="rounded-xl border border-border bg-surface-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
           <div>
             <h2 id="wrr-header-heading" className="font-heading text-[18px] leading-6 font-semibold text-on-surface">
-              Header Information
+              Source and references
             </h2>
             <p className="mt-1 font-body text-body-sm leading-5 text-text-grey">
-              General commercial shipping references and source organization.
+              The selected organization determines the inherited Inventory Model.
             </p>
           </div>
           {selectedVendor?.roles?.length && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-on-surface">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-              Role: {getBusinessRoleLabel(selectedVendor)}
+            <span className="inline-flex items-center rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-grey">
+              {getBusinessRoleLabel(selectedVendor)}
             </span>
           )}
         </div>
@@ -385,6 +304,60 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
           </div>
         </div>
       </section>
+
+      <section aria-labelledby="cipl-parse-heading" className="rounded-xl border border-border bg-surface-white p-4 sm:p-5">
+        <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-brand-navy">
+              <FileSpreadsheet size={18} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 id="cipl-parse-heading" className="font-heading text-[18px] leading-6 font-semibold text-on-surface">Import CIPL details</h2>
+              <p className="mt-1 max-w-2xl font-body text-body-sm leading-5 text-text-grey">
+                Upload an Excel, CSV, PDF, or image to fill invoice references and expected lines.
+              </p>
+            </div>
+          </div>
+          <div className="flex w-full shrink-0 flex-col gap-1 sm:w-auto">
+            <button type="button" disabled={!vendorPartyId} onClick={() => setShowImportModal(true)} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-label font-semibold text-surface-white transition-colors hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+              <FileSpreadsheet size={16} aria-hidden="true" />Import from document
+            </button>
+            {!vendorPartyId && <p className="font-body text-xs leading-4 text-text-grey sm:text-right">Select an organization first</p>}
+          </div>
+        </div>
+        {importedLines.length > 0 && (
+          <div role="status" className="mt-3 flex flex-col items-start justify-between gap-2 rounded-lg border border-status-available/30 bg-status-available/10 px-3 py-2.5 text-sm text-on-surface sm:flex-row sm:items-center">
+            <span className="font-medium">{importedLines.length} expected line(s) added from the document</span>
+            <button type="button" onClick={() => { setImportedLines([]); setCiplFileUrl(null); }} className="min-h-10 rounded px-2 font-semibold text-on-surface underline underline-offset-2 hover:bg-surface-light-grey">Clear imported lines</button>
+          </div>
+        )}
+      </section>
+      {showImportModal && <CiPlImportModal
+        wrrId={wrrId}
+        vendorPartyId={vendorPartyId}
+        itemOptions={catalogItems}
+        onCatalogRefresh={(items) => setCatalogItems((previous) => [
+          ...previous.filter((item) => item.defaultSupplierPartyId !== vendorPartyId),
+          ...items,
+        ])}
+        onClose={() => setShowImportModal(false)}
+        onApply={(header, lines, ciplFilePath) => {
+          if (header.ciplReference) {
+            const ciplInput = document.getElementById("commercialInvoiceNo") as HTMLInputElement | null;
+            if (ciplInput) ciplInput.value = header.ciplReference;
+          }
+          if (header.ipNumber) {
+            const ipInput = document.getElementById("ipNumber") as HTMLInputElement | null;
+            if (ipInput) ipInput.value = header.ipNumber;
+          }
+          if (header.mawbMbl) {
+            const mawbInput = document.getElementById("mawbMblNumber") as HTMLInputElement | null;
+            if (mawbInput) mawbInput.value = header.mawbMbl;
+          }
+          setImportedLines(lines);
+          setCiplFileUrl(ciplFilePath);
+        }}
+      />}
 
       {/* Incoming Shipment Details section — clean matching card container */}
       <section aria-labelledby="wrr-lines-heading" className="min-w-0 space-y-4 rounded-xl border border-border bg-surface-white p-4 sm:p-5">

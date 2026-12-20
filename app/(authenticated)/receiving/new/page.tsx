@@ -138,7 +138,7 @@ export default async function NewWrrPage({ searchParams }: PageProps) {
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel="New WRR" />
 
       <h1 className="font-heading text-[24px] leading-8 font-semibold text-on-surface">
-        New Warehouse Receipt Record
+        New WRR
       </h1>
       <p className="max-w-3xl font-body text-body-md leading-6 text-text-grey">
         Encode the CIPL/packing-list reference and expected lines before

@@ -15,7 +15,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // server action how many lines to parse. The disposition is submitted as `store`.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown } from "@/components/ui/icons";
+import { ChevronDown, Plus } from "@/components/ui/icons";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import { exactCartonCount } from "@/lib/inventory/quantities";
 import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
@@ -285,12 +285,12 @@ export function WrrLineItems({
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-navy font-mono text-xs font-bold text-surface-white">
                   {index + 1}
                 </span>
-                <span className="font-heading text-sm font-bold text-on-surface">
+                <span className="font-heading text-base font-semibold leading-6 text-on-surface">
                   Line {index + 1}
                 </span>
                 {isImported && (
-                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-label text-label-xs font-semibold text-brand-navy border border-blue-200">
-                    Auto-populated from CIPL (Locked)
+                  <span className="rounded-md border border-border bg-surface px-2 py-1 font-label text-xs font-medium text-text-grey">
+                    Imported from CIPL
                   </span>
                 )}
               </div>
@@ -298,7 +298,7 @@ export function WrrLineItems({
                 <button
                   type="button"
                   onClick={() => removeLine(index)}
-                  className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors focus:outline-hidden focus:ring-2 focus:ring-rose-500"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-status-held/40 bg-surface px-3 font-label text-label-xs font-semibold text-status-held transition-colors hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-status-held"
                 >
                   Remove Line
                 </button>
@@ -313,7 +313,7 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_disposition`} value="store" />
 
             {/* Let fields wrap according to the space inside the form card. */}
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {/* Col 1: Item Code (Combobox) */}
               <div className="flex min-w-0 flex-col">
                 <label htmlFor={`line-${index}-itemCode`} className="block min-h-6 font-label text-label text-text-grey">
@@ -369,7 +369,7 @@ export function WrrLineItems({
             </div>
 
             {/* Lot identity is captured during physical pallet receiving, not on the WRR header line. */}
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {/* Col 1: Manufacturing Date */}
               <div className="flex min-w-0 flex-col">
                 <label id={`line-${index}-manufactureDate-label`} htmlFor={`line-${index}-manufactureDate`} className="block min-h-6 font-label text-label text-text-grey">
@@ -545,9 +545,9 @@ export function WrrLineItems({
       <button
         type="button"
         onClick={addLine}
-        className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-5 font-label text-label font-bold text-brand-navy hover:bg-slate-50 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy shadow-xs"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface-white px-4 font-label text-label font-semibold text-on-surface transition-colors hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy sm:w-auto"
       >
-        + Add Another Line
+        <Plus size={16} aria-hidden="true" />Add another line
       </button>
     </div>
   );
