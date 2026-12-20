@@ -137,7 +137,9 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
       : selectedOption?.label ?? "";
     const floor = surface === "floor";
     const sizeClass = sizeVariant === "sm" ? "min-h-11 text-sm" : sizeVariant === "lg" ? "min-h-12 text-base" : "min-h-11 text-base";
-    const fieldClass = inputClassName || `w-full rounded-xl border font-body text-text-primary outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${floor ? "border-outline-variant bg-surface-white text-on-surface placeholder:text-text-secondary min-h-14" : "border-border bg-surface"} ${sizeClass} pl-10 pr-12 ${className}`;
+    const fieldClass = inputClassName
+      ? `${inputClassName} ${canClear ? (floor ? "!pr-28" : "!pr-24") : "!pr-14"}`
+      : `w-full rounded-xl border font-body text-text-primary outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${floor ? "border-outline-variant bg-surface-white text-on-surface placeholder:text-text-secondary min-h-14" : "border-border bg-surface"} ${sizeClass} pl-10 ${canClear ? (floor ? "pr-28" : "pr-24") : "pr-14"} ${className}`;
     const describedBy = [ariaDescribedBy, error ? errorId : helperText ? helperId : undefined].filter(Boolean).join(" ") || undefined;
     const accessibleLabel = label ?? ariaLabel ?? placeholder;
 
@@ -233,7 +235,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
                 aria-label="Clear selection"
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={handleClear}
-              className={`absolute right-10 top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded-full text-text-secondary hover:bg-background hover:text-text-primary focus-visible:outline-2 focus-visible:outline-primary ${floor ? "min-h-14 min-w-14" : "min-h-11 min-w-11"}`}
+              className={`absolute ${floor ? "right-14" : "right-11"} top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded-full text-text-secondary hover:bg-background hover:text-text-primary focus-visible:outline-2 focus-visible:outline-primary ${floor ? "min-h-14 min-w-14" : "min-h-11 min-w-11"}`}
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
