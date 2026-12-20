@@ -275,7 +275,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
             }}
             className="flex h-14 w-14 touch-none items-center justify-center rounded-full border border-primary/20 bg-primary text-surface shadow-elevation-3 transition-colors hover:bg-primary/90 active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            <Sparkles size={23} aria-hidden="true" />
+            <Sparkles size={18} aria-hidden="true" />
           </button>
           <span id="assistant-launcher-help" className="sr-only">Open the WIMS assistant. Drag it to a position and release to dock it to the nearest edge. Arrow keys dock it to an edge; hold Shift with an arrow key to move along an edge.</span>
           <span className="sr-only" aria-live="polite">{moveAnnouncement}</span>

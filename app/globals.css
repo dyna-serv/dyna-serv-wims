@@ -2156,3 +2156,12 @@ html[data-reduced-motion="true"] [data-testid="theme-toggle"] svg {
   transition: none !important;
   transform: none !important;
 }
+
+/* Keep icon artwork compact across the desktop app, including dashboard
+ * actions, status cards, calendar controls and sidebar navigation. Interactive
+ * controls retain their existing 44px and 56px hit areas. */
+html :is(main[data-surface="office"], main[data-surface="party"]) svg.lucide:not([data-document-root] *),
+html :is([data-testid="desktop-sidebar"], [data-testid="floor-tab-bar"], [role="dialog"][aria-label="Navigation menu"]) svg.lucide {
+  width: 18px !important;
+  height: 18px !important;
+}

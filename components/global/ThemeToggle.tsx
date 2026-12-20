@@ -89,9 +89,9 @@ export function ThemeToggle({ floor = false }: { floor?: boolean }) {
         >
           <span className="sr-only">Appearance</span>
           {isDark ? (
-            <Sun aria-hidden="true" className="size-5 transition-transform duration-300 group-hover:rotate-45" />
+            <Sun aria-hidden="true" className="size-[18px] transition-transform duration-300 group-hover:rotate-45" />
           ) : (
-            <Moon aria-hidden="true" className="size-5 transition-transform duration-300 group-hover:-rotate-12" />
+            <Moon aria-hidden="true" className="size-[18px] transition-transform duration-300 group-hover:-rotate-12" />
           )}
         </button>
       </Tooltip>
