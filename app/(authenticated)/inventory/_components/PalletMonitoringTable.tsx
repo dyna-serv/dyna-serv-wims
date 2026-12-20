@@ -123,12 +123,12 @@ export function PalletMonitoringTable({
         <caption className="sr-only">Pallet stock and location monitoring</caption>
         <thead>
           <tr className="select-none">
-            <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[28%] border-r border-slate-200">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
-            <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} className="w-[18%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
-            <th scope="col" className="w-[18%]">Locations</th>
-            <th scope="col" aria-sort={sort === "received-asc" ? "ascending" : sort === "received-desc" ? "descending" : "none"} className="w-[18%]">{sortLink("Date added", "received-asc", "received-desc")}</th>
-            <th scope="col" className="w-[18%]">
-              <span className="inline-flex items-center gap-1.5">
+            <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[20%] border-r border-slate-200">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
+            <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} className="w-[20%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
+            <th scope="col" className="w-[20%]">Locations</th>
+            <th scope="col" aria-sort={sort === "received-asc" ? "ascending" : sort === "received-desc" ? "descending" : "none"} className="w-[20%]">{sortLink("Date added", "received-asc", "received-desc")}</th>
+            <th scope="col" data-align="right" className="w-[20%]">
+              <span className="mr-1 inline-flex items-center gap-1.5 2xl:mr-8">
                 Status
                 <span className={`relative inline-flex h-9 w-9 items-center justify-center rounded-md focus-within:ring-2 focus-within:ring-brand-navy ${filter === "all" ? "text-text-grey" : "bg-brand-navy/10 text-brand-navy"}`}>
                   <Filter size={15} aria-hidden="true" />
@@ -145,6 +145,7 @@ export function PalletMonitoringTable({
         {rows.map((row) => {
           const isOpen = expanded.has(row.palletId);
           const locations = row.currentLocations.filter((location) => location.cartons > 0);
+          const locationLabels = [...new Set(locations.map((location) => location.label ?? "Unlabeled"))];
           const availability = row.onHandCartons <= 0
             ? row.dispatchedCartons > 0 ? "Dispatched" : "No stock"
             : row.dispatchedCartons > 0 ? "Partially dispatched"
@@ -172,13 +173,13 @@ export function PalletMonitoringTable({
                 </th>
                 <td className="text-left font-mono tabular-nums">{row.onHandCartons.toLocaleString()}</td>
                 <td className="max-w-[320px] text-body-xs font-semibold text-brand-navy">
-                  <span className="block truncate" title={locations.map((location) => `${location.label ?? "Unlabeled"} (${location.cartons})`).join(" · ")}>
-                    {locations.length ? locations.map((location) => `${location.label ?? "Unlabeled"} (${location.cartons})`).join(" · ") : "No current location"}
+                  <span className="block truncate" title={locationLabels.join(" · ")}>
+                    {locationLabels.length ? <>{locationLabels[0]}{locationLabels.length > 1 ? ` +${locationLabels.length - 1}` : ""}</> : "No current location"}
                   </span>
                 </td>
                 <td className="text-body-xs text-on-surface"><time dateTime={row.receivedAt.toISOString()}>{row.receivedAt.toLocaleDateString()}</time></td>
-                <td>
-                  <span className={`inline-flex max-w-full truncate rounded-full px-2 py-0.5 font-label text-label-xs font-semibold ${availabilityClass}`}>
+                <td data-align="right">
+                  <span className={`mr-1 inline-flex max-w-full truncate rounded-full px-2 py-0.5 font-label text-label-xs font-semibold 2xl:mr-8 ${availabilityClass}`}>
                     {availability}
                   </span>
                 </td>
@@ -187,16 +188,15 @@ export function PalletMonitoringTable({
                 <tr>
                   <td id={`pallet-details-${row.id}`} colSpan={5} className="!h-auto !p-0">
                     <div className="border-t border-blue-100 bg-[#F8FAFF] px-3 py-3 sm:px-4">
-                    <div className="max-w-5xl">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-2">
                       <p className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</p>
-                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-8 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-2.5 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">More details</Link>
+                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="mr-1 inline-flex min-h-8 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-2.5 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy 2xl:mr-8">More details</Link>
                     </div>
-                    <section aria-labelledby={`contents-title-${row.id}`} className="min-w-0">
+                    <section aria-labelledby={`contents-title-${row.id}`} className="min-w-0 max-w-[90rem]">
                         <h3 id={`contents-title-${row.id}`} className="font-label text-label-sm font-semibold text-on-surface">Items &amp; Lots</h3>
                         {row.reservedCartons > 0 && <p className="font-body text-body-xs text-text-grey">{row.reservedCartons} {row.reservedCartons === 1 ? "carton" : "cartons"} reserved</p>}
                         {row.contents.length ? (
-                          <ul className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          <ul className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                             {row.contents.map((content, index) => {
                               const allocations = row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId);
                               return (
@@ -217,7 +217,6 @@ export function PalletMonitoringTable({
                           </ul>
                         ) : <p className="mt-1 py-2 font-body text-body-xs text-text-grey">No cartons are currently on hand for this pallet.</p>}
                     </section>
-                    </div>
                     </div>
                   </td>
                 </tr>

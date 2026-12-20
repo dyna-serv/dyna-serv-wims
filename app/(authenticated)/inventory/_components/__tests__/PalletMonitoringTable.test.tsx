@@ -84,12 +84,24 @@ describe("PalletMonitoringTable", () => {
     expect(statusFilter.querySelectorAll("option")).toHaveLength(3);
   });
 
-  it("uses equal three-column slots for item and lot cards", () => {
+  it("uses up to four equal card slots for item and lot entries", () => {
     const mixed = { ...pallet, contents: [...pallet.contents, { ...pallet.contents[0], itemId: "item-b", itemCode: "ITEM-B", itemName: "Material B", lotId: "lot-b", lotNumber: "LOT-B", cartons: 2 }] };
     const { container } = render(<PalletMonitoringTable rows={[mixed]} total={1} page={1} pageSize={10} query="" />);
     fireEvent.click(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[1]);
     expect(screen.getAllByText("Material B").length).toBeGreaterThan(0);
     expect(container.querySelector("#pallet-details-pallet-db-id ul")).toHaveClass("lg:grid-cols-3");
+    expect(container.querySelector("#pallet-details-pallet-db-id ul")).toHaveClass("2xl:grid-cols-4");
     expect(container.querySelectorAll("#pallet-details-pallet-db-id li")).toHaveLength(2);
+  });
+
+  it("summarizes split locations without carton counts in the table", () => {
+    const { container, rerender } = render(<PalletMonitoringTable rows={[pallet]} total={1} page={1} pageSize={10} query="" />);
+    const locationCell = () => container.querySelector("table tbody tr:first-child td:nth-child(3)");
+    expect(locationCell()).toHaveTextContent("A1-01 +1");
+    expect(locationCell()?.querySelector("span")).toHaveAttribute("title", "A1-01 · A1-02");
+
+    const threeLocations = { ...pallet, currentLocations: [...pallet.currentLocations, { id: "location-c", label: "A1-03", cartons: 1 }] };
+    rerender(<PalletMonitoringTable rows={[threeLocations]} total={1} page={1} pageSize={10} query="" />);
+    expect(locationCell()).toHaveTextContent("A1-01 +2");
   });
 });
