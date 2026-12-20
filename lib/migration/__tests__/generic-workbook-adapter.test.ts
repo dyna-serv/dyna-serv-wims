@@ -181,7 +181,7 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       ["2025-01-02", "I-1", "Buyer A", "A-100", 5, "", "LOT-1", "A-01", "Buyer A", 1, 0.006],
     ]);
     expect(incoming.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
-      ["CUSTOMER", "owner_party"], ["CUSTOMER ITEM CODE", "item_code"], ["SHIPPING LOT NO.", "lot_number"], ["LOCATION", "location"],
+      ["CUSTOMER", "counterparty"], ["CUSTOMER ITEM CODE", "item_code"], ["SHIPPING LOT NO.", "lot_number"], ["LOCATION", "location"],
     ]));
     expect(incoming.mappingSuggestions.find(({ sourceHeader }) => sourceHeader.startsWith("MFG LOT"))?.canonicalField).toBeNull();
     expect(incoming.mappingSuggestions.find(({ sourceHeader }) => sourceHeader.startsWith("NO. OF PALLETS"))?.canonicalField).toBeNull();
@@ -189,6 +189,35 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
 
     const billing = inspectSheetMatrix("Storage Ledger", [["DATE", "ITEM CODE", "LOT NO.", "CBM ON HAND", "WAREHOUSING RATE"], ["2025-01-02", "A-100", "LOT-1", 2, 0.1]]);
     expect(detectSheetRole("Storage Ledger", billing.headers)).toBe("reconciliation_evidence");
+  });
+
+  it("maps varied organization vocabularies from partner, inbound, and outbound sheets", () => {
+    const partners = inspectSheetMatrix("Partner Directory", [
+      ["Vendor Ref", "Trading Partner", "Partner Type", "Address Line 1"],
+      ["V-10", "North Supplier", "supplier", "10 Main Road"],
+    ]);
+    expect(detectSheetRole("Partner Directory", partners.headers)).toBe("master_data");
+    expect(partners.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["Vendor Ref", "party_code"], ["Trading Partner", "party_name"], ["Partner Type", "party_role"], ["Address Line 1", "address_1"],
+    ]);
+
+    const inbound = inspectSheetMatrix("Inbound Receipts", [
+      ["Received On", "Part No.", "Qty Received", "Supplier Ref", "Lot ID", "Storage Location"],
+      ["2026-04-10", "PART-100", 8, "V-10", "LOT-8", "A-01"],
+    ]);
+    expect(detectSheetRole("Inbound Receipts", inbound.headers)).toBe("incoming_history");
+    expect(inbound.mappingSuggestions.map(({ canonicalField }) => canonicalField)).toEqual([
+      "movement_date", "item_code", "quantity", "counterparty", "lot_number", "location",
+    ]);
+
+    const outbound = inspectSheetMatrix("Outbound Dispatch", [
+      ["Issued On", "Item Number", "Qty Shipped", "Sold To", "Lot ID", "Storage Location"],
+      ["2026-04-11", "PART-100", 3, "C-10", "LOT-8", "A-01"],
+    ]);
+    expect(detectSheetRole("Outbound Dispatch", outbound.headers)).toBe("outgoing_history");
+    expect(outbound.mappingSuggestions.map(({ canonicalField }) => canonicalField)).toEqual([
+      "movement_date", "item_code", "quantity", "counterparty", "lot_number", "location",
+    ]);
   });
 
   it("tracks the correct duplicate source column using its worksheet index", () => {
