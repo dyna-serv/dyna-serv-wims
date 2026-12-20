@@ -134,6 +134,7 @@ export function PalletMonitoringTable({
             </th>
           </tr>
         </thead>
+        {rows.length === 0 && <tbody aria-hidden="true" />}
         {rows.map((row) => {
           const isOpen = expanded.has(row.palletId);
           const locations = row.currentLocations.filter((location) => location.cartons > 0);
