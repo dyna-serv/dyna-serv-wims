@@ -92,7 +92,7 @@ function categoryLabel(category: ActivityCalendarMovementCategory): string {
   }
 }
 
-export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?: string }) {
+export function ActivityCalendarWidget({ title = "Activity Calendar", compact = false }: { title?: string; compact?: boolean }) {
   const id = useId();
   const connectivity = useConnectivityStatus();
   const [month, setMonth] = useState<Month>(currentManilaMonth);
@@ -164,8 +164,8 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
   };
 
   return (
-    <section ref={containerRef} data-dashboard-widget="activity-calendar" data-testid="activity-calendar-widget" aria-labelledby={`${id}-title`} className="min-w-0 rounded-xl border border-border bg-surface-white p-3 shadow-elevation-1">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+    <section ref={containerRef} data-dashboard-widget="activity-calendar" data-testid="activity-calendar-widget" aria-labelledby={`${id}-title`} className={`min-w-0 rounded-xl border border-border bg-surface-white shadow-elevation-1 ${compact ? "p-2" : "p-3"}`}>
+      <div className={`flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border ${compact ? "pb-1" : "pb-2"}`}>
         <h2 id={`${id}-title`} className="flex min-w-0 items-center gap-2 font-body text-[16px] font-semibold leading-5 text-on-surface">
           <Calendar size={18} className="shrink-0 text-brand-navy" aria-hidden="true" />
           <span>{title}</span>
@@ -181,7 +181,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
         </div>
       </div>
 
-      <p className="mt-2 font-body text-[14px] leading-5 text-text-grey">Recorded inventory movements by day · Manila time</p>
+      <p className={`font-body leading-4 text-text-grey ${compact ? "sr-only" : "mt-2 text-[14px] leading-5"}`}>Recorded inventory movements by day · Manila time</p>
 
       {(effectiveState !== "ready" && effectiveState !== "empty") && (
         <div className="mt-3 rounded-lg bg-surface-light-grey px-3 py-3" role={effectiveState === "unavailable" || effectiveState === "forbidden" || effectiveState === "unauthenticated" || effectiveState === "offline" ? "alert" : "status"}>
@@ -192,9 +192,9 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
 
       {(effectiveState === "ready" || effectiveState === "empty") && (
         <>
-          <div className="mt-2 hidden grid-cols-7 gap-x-1 gap-y-0.5 min-[360px]:grid" role="group" aria-label={`Days in ${label}`}>
+          <div className={`${compact ? "mt-1 gap-x-0 gap-y-0" : "mt-2 gap-x-1 gap-y-0.5"} hidden grid-cols-7 min-[360px]:grid`} role="group" aria-label={`Days in ${label}`}>
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((weekday) => (
-              <span key={weekday} className="flex min-h-6 items-center justify-center font-body text-[12px] font-semibold leading-4 text-text-grey" aria-hidden="true">{weekday}</span>
+              <span key={weekday} className={`flex items-center justify-center font-body font-semibold leading-4 text-text-grey ${compact ? "min-h-5 text-[10px]" : "min-h-6 text-[12px]"}`} aria-hidden="true">{weekday}</span>
             ))}
             {cells.map((date, index) => {
               if (!date) return <span key={`blank-${index}`} aria-hidden="true" />;
@@ -206,7 +206,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
                 <button key={date} type="button" disabled={isFutureDate} aria-pressed={isSelected} aria-current={date === todayManilaKey() ? "date" : undefined}
                   aria-label={`${dayLabel(date)}. ${count} recorded ${count === 1 ? "movement" : "movements"}.`}
                   onClick={() => selectDate(date)}
-                  className={`flex min-h-9 min-w-0 flex-col items-center justify-center rounded-lg border px-0.5 font-body text-[14px] leading-5 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 ${isSelected ? "border-brand-navy bg-brand-navy font-semibold text-white" : "border-transparent text-on-surface hover:border-border hover:bg-surface-light-grey"}`}>
+                  className={`flex min-h-9 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 font-body tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 ${compact ? "text-[12px] leading-4" : "rounded-lg text-[14px] leading-5"} ${isSelected ? "border-brand-navy bg-brand-navy font-semibold text-white" : "border-transparent text-on-surface hover:border-border hover:bg-surface-light-grey"}`}>
                   <span>{day}</span>
                   <span className={`text-[12px] leading-4 ${isSelected ? "text-white" : count > 0 ? "font-semibold text-brand-navy" : "text-text-grey"}`}>{count > 0 ? count : "·"}</span>
                 </button>
@@ -226,15 +226,15 @@ export function ActivityCalendarWidget({ title = "Activity Calendar" }: { title?
               </button>;
             })}
           </div>
-          <section aria-labelledby={`${id}-selected-day`} className="mt-2 rounded-lg bg-surface-light-grey px-2 py-2">
-            <h3 id={`${id}-selected-day`} className="font-body text-[14px] font-semibold leading-5 text-on-surface">{dayLabel(selectedDate)}</h3>
-            <p aria-live="polite" className="mt-1 font-body text-[14px] leading-5 text-text-grey">
+          <section aria-labelledby={`${id}-selected-day`} className={`mt-1 rounded-lg bg-surface-light-grey ${compact ? "px-2 py-1" : "px-2 py-2"}`}>
+            <h3 id={`${id}-selected-day`} className={`font-body font-semibold leading-5 text-on-surface ${compact ? "text-[12px]" : "text-[14px]"}`}>{dayLabel(selectedDate)}</h3>
+            <p aria-live="polite" className={`font-body leading-4 text-text-grey ${compact ? "text-[12px]" : "mt-1 text-[14px] leading-5"}`}>
               {effectiveState === "empty" ? "No recorded inventory movements were found for this month." : selectedCount === 0 ? "No recorded inventory movements on this date." : `${selectedCount ?? 0} recorded inventory ${selectedCount === 1 ? "movement" : "movements"}.`}
             </p>
-            {effectiveState !== "empty" && (selectedActivity?.categories.length ?? 0) > 0 && <div className="mt-2 border-t border-border pt-2">
-              <h4 className="font-body text-[14px] font-semibold leading-5 text-on-surface">Activity by movement type</h4>
-              <ul className="mt-1 divide-y divide-border" aria-label={`Activity for ${dayLabel(selectedDate)}`}>
-                {selectedActivity?.categories.map(({ category, count }) => <li key={category} className="flex min-h-9 items-center justify-between gap-3 py-1 font-body text-[14px] leading-5 text-on-surface"><span>{categoryLabel(category)}</span><span className="shrink-0 tabular-nums font-semibold">{count}</span></li>)}
+            {effectiveState !== "empty" && (selectedActivity?.categories.length ?? 0) > 0 && <div className={`border-t border-border ${compact ? "mt-1 pt-1" : "mt-2 pt-2"}`}>
+              <h4 className={`font-body font-semibold leading-4 text-on-surface ${compact ? "sr-only" : "text-[14px] leading-5"}`}>Activity by movement type</h4>
+              <ul className={`mt-1 divide-border ${compact ? "flex flex-wrap gap-x-3 text-[12px] leading-4" : "divide-y"}`} aria-label={`Activity for ${dayLabel(selectedDate)}`}>
+                {selectedActivity?.categories.map(({ category, count }) => <li key={category} className={`flex items-center justify-between gap-1 font-body text-on-surface ${compact ? "py-0" : "min-h-9 gap-3 py-1 text-[14px] leading-5"}`}><span>{categoryLabel(category)}</span><span className="shrink-0 tabular-nums font-semibold">{count}</span></li>)}
               </ul>
             </div>}
           </section>

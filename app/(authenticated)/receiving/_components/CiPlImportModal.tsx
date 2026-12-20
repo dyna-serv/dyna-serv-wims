@@ -2,7 +2,7 @@
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
-import { useId, useState, type InputHTMLAttributes } from "react";
+import { useId, useState, type DragEvent, type InputHTMLAttributes } from "react";
 import { Upload, AlertTriangle, Check } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -17,6 +17,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { CiplItemPicker } from "./CiplItemPicker";
 import { refreshCiplItemOptions } from "@/lib/actions/cipl-item-options";
 import { decideImportItemSuggestion, suggestCiplItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
+import styles from "./CiPlImportModal.module.css";
 
 export interface ImportedCiplLine {
   itemId: string;
@@ -124,6 +125,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
   const organizationItems = filterReceivingItemOptions(refreshedItems ?? itemOptions, vendorPartyId);
   const fieldId = useId();
   const [loading, setLoading] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [parseResult, setParseResult] = useState<CiplParseResult | null>(null);
@@ -167,6 +169,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
   }
 
   async function handleFileSelect(selectedFile: File) {
+    setIsDragOver(false);
     setLoading(true);
     setError(null);
     setSelectedFileName(selectedFile.name);
@@ -267,6 +270,14 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     setEditedRows(mapped);
   }
 
+  function handleFileDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragOver(false);
+    if (loading) return;
+    const selectedFile = event.dataTransfer.files?.[0];
+    if (selectedFile) void handleFileSelect(selectedFile);
+  }
+
   function handleRowChange(index: number, field: string, value: string) {
     setEditedRows((prev) => {
       const copy = [...prev];
@@ -348,14 +359,19 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
   const reviewData = editedRows.map((row, rowIndex) => ({ ...row, rowIndex }));
   type ReviewRow = (typeof reviewData)[number];
   const reviewColumns: ColumnDef<ReviewRow>[] = [
-    { id: "status", header: "Status", accessorFn: (row) => `${row.matchConfidence} ${row.matchScore} ${row.matchReason} ${row.documentConflict ?? ""}`, cell: ({ row }) => <div>{row.original.itemId ? <span className="font-semibold text-emerald-700">{row.original.matchConfidence === "high" ? row.original.matchScore === 100 ? "Exact" : "Auto-Matched" : row.original.matchConfidence === "medium" ? "Suggested" : "Mapped"} ({row.original.matchScore}%)</span> : <span className="font-semibold text-rose-700">Unmapped</span>}{row.original.documentConflict && <p className="mt-1 text-amber-700">{row.original.documentConflict} Check the quantity before applying.</p>}</div> },
-    { id: "item", header: "Item Code (Master Data)", accessorFn: (row) => row.itemCodeDisplay, cell: ({ row }) => <CiplItemPicker options={organizationItems} value={row.original.itemId} organizationId={vendorPartyId} sourceCode={row.original.itemCodeDisplay} rowNumber={row.original.rowIndex + 1} onChange={(value) => handleRowChange(row.original.rowIndex, "itemId", value)} /> },
-    ...(["customerItemCode", "description", "mfgDate", "unitCbm"] as const).map((field) => ({ id: field, header: field === "customerItemCode" ? "Cust Part #" : field === "description" ? "Item Description" : field === "mfgDate" ? "MFD" : "Unit CBM", accessorFn: (row: ReviewRow) => row[field], cell: ({ row }: { row: { original: ReviewRow } }) => <input aria-label={field} value={row.original[field]} onChange={(event) => handleRowChange(row.original.rowIndex, field, event.target.value)} placeholder={field === "mfgDate" ? "YYYY-MM-DD" : field === "unitCbm" ? "CBM" : field === "description" ? "Description" : "Cust P/N"} className="min-h-11 w-full min-w-[7rem] rounded border border-outline-variant/50 px-2 py-1" /> })),
-    { id: "quantity", header: "Qty on Doc", accessorFn: (row) => row.quantity, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.quantity} onChange={(event) => handleRowChange(row.original.rowIndex, "quantity", event.target.value)} aria-label={`Quantity on document for row ${row.original.rowIndex + 1}`} className="min-h-11 w-24 rounded border border-outline-variant/50 px-2 py-1 text-right" /> },
-    { id: "quantityUnit", header: "Counted In", accessorFn: (row) => row.quantityUnit, cell: ({ row }) => <SearchableSelect value={row.original.quantityUnit} onChange={(event) => handleRowChange(row.original.rowIndex, "quantityUnit", event.target.value)} aria-label={`Quantity unit for row ${row.original.rowIndex + 1}`} className="min-h-11 rounded border border-outline-variant/50 bg-surface-white px-2"><option value="units">Base units</option><option value="boxes">Cartons</option></SearchableSelect> },
-    { id: "spq", header: "SPQ", accessorFn: (row) => row.spq, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.spq} onChange={(event) => handleRowChange(row.original.rowIndex, "spq", event.target.value)} aria-label={`Units per carton for row ${row.original.rowIndex + 1}`} className="min-h-11 w-20 rounded border border-outline-variant/50 px-2 text-right" /> },
-    { id: "resolved", header: "Resolves To", accessorFn: (row) => resolveQuantity(row).totalUnits ?? "Unresolved", cell: ({ row }) => { const { totalUnits, cartons } = resolveQuantity(row.original); return totalUnits === undefined ? <span className="text-amber-700">{row.original.quantityUnit === "boxes" ? "Enter a carton quantity and SPQ" : "Enter a whole base-unit quantity"}</span> : <span className="block min-w-[8rem] font-mono">{totalUnits.toLocaleString()} units<br /><small className="text-text-grey">{cartons !== undefined ? `${cartons.toLocaleString()} cartons` : "Not a whole carton count"}</small></span>; } },
-    { id: "uom", header: "UOM", accessorFn: (row) => row.uom, cell: ({ row }) => <input value={row.original.uom} onChange={(event) => handleRowChange(row.original.rowIndex, "uom", event.target.value)} aria-label="Unit of measure" className="min-h-11 w-16 rounded border border-outline-variant/50 px-2 uppercase" /> },
+    { id: "item", header: "Item Code", accessorFn: (row) => row.itemCodeDisplay, cell: ({ row }) => <CiplItemPicker options={organizationItems} value={row.original.itemId} organizationId={vendorPartyId} sourceCode={row.original.itemCodeDisplay} rowNumber={row.original.rowIndex + 1} onChange={(value) => handleRowChange(row.original.rowIndex, "itemId", value)} /> },
+    { id: "status", header: "Match", accessorFn: (row) => `${row.matchConfidence} ${row.matchScore} ${row.matchReason} ${row.documentConflict ?? ""}`, cell: ({ row }) => {
+      const item = row.original;
+      const label = !item.itemId ? "Unmapped" : item.matchConfidence === "high" ? item.matchScore === 100 ? "Exact" : "Auto-matched" : item.matchConfidence === "medium" ? "Suggested" : "Mapped";
+      const tone = !item.itemId ? "border-rose-200 bg-rose-50 text-rose-700" : item.matchConfidence === "high" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-800";
+      return <div className="min-w-0"><span className={`inline-flex max-w-full items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-4 ${tone}`}>{label}{item.itemId ? ` · ${item.matchScore}%` : ""}</span>{item.documentConflict && <p className="mt-1 whitespace-normal text-[11px] leading-4 text-amber-800">{item.documentConflict} Check the quantity before applying.</p>}</div>;
+    } },
+    ...(["customerItemCode", "description", "mfgDate", "unitCbm"] as const).map((field) => ({ id: field, header: field === "customerItemCode" ? "Cust Part #" : field === "description" ? "Item Description" : field === "mfgDate" ? "MFD" : "Unit CBM", accessorFn: (row: ReviewRow) => row[field], cell: ({ row }: { row: { original: ReviewRow } }) => <input aria-label={field} value={row.original[field]} onChange={(event) => handleRowChange(row.original.rowIndex, field, event.target.value)} placeholder={field === "mfgDate" ? "YYYY-MM-DD" : field === "unitCbm" ? "CBM" : field === "description" ? "Description" : "Cust P/N"} className="min-h-11 w-full min-w-0 rounded-md border border-outline-variant/50 bg-surface-white px-2 text-xs text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" /> })),
+    { id: "quantity", header: "Qty on Doc", accessorFn: (row) => row.quantity, meta: { align: "right" }, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.quantity} onChange={(event) => handleRowChange(row.original.rowIndex, "quantity", event.target.value)} aria-label={`Quantity on document for row ${row.original.rowIndex + 1}`} className="min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2 text-right text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" /> },
+    { id: "quantityUnit", header: "Counted In", accessorFn: (row) => row.quantityUnit, cell: ({ row }) => <SearchableSelect value={row.original.quantityUnit} onChange={(event) => handleRowChange(row.original.rowIndex, "quantityUnit", event.target.value)} aria-label={`Quantity unit for row ${row.original.rowIndex + 1}`} className="min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><option value="units">Base units</option><option value="boxes">Cartons</option></SearchableSelect> },
+    { id: "spq", header: "SPQ", accessorFn: (row) => row.spq, meta: { align: "right" }, cell: ({ row }) => <input type="number" min="1" step="1" value={row.original.spq} onChange={(event) => handleRowChange(row.original.rowIndex, "spq", event.target.value)} aria-label={`Units per carton for row ${row.original.rowIndex + 1}`} className="min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2 text-right text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" /> },
+    { id: "resolved", header: "Resolves To", accessorFn: (row) => resolveQuantity(row).totalUnits ?? "Unresolved", cell: ({ row }) => { const { totalUnits, cartons } = resolveQuantity(row.original); return totalUnits === undefined ? <span className="block whitespace-normal text-xs leading-4 text-amber-700">{row.original.quantityUnit === "boxes" ? "Enter a carton quantity and SPQ" : "Enter a whole base-unit quantity"}</span> : <span className="block font-mono text-xs tabular-nums">{totalUnits.toLocaleString()} units<br /><small className="font-body text-[11px] text-text-grey">{cartons !== undefined ? `${cartons.toLocaleString()} cartons` : "Not a whole carton count"}</small></span>; } },
+    { id: "uom", header: "UOM", accessorFn: (row) => row.uom, cell: ({ row }) => <input value={row.original.uom} onChange={(event) => handleRowChange(row.original.rowIndex, "uom", event.target.value)} aria-label="Unit of measure" className="min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2 text-xs uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" /> },
   ];
 
   function handleApply() {
@@ -398,19 +414,31 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
       title="Import CIPL Document"
       description="Upload an Excel or PDF Commercial Invoice and Packing List."
       size="xl"
-      className="max-h-[92dvh] max-w-6xl"
+      className="max-h-[92dvh] max-w-6xl overflow-hidden"
     >
 
         {/* Modal Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
           {!parseResult ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-outline-variant p-8 text-center bg-surface-variant/20">
-              <Upload className="mb-4 h-12 w-12 text-brand-navy/60" />
-              <h3 className="font-heading text-title-sm font-semibold text-on-surface">Choose CIPL File to Upload</h3>
-              <p className="mt-1 font-body text-body-xs text-text-grey">Supports Excel (.xlsx, .xls, .csv) and PDF documents up to 10MB</p>
+            <div
+              role="region"
+              aria-label="CIPL file upload"
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (!loading) setIsDragOver(true);
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragOver(false);
+              }}
+              onDrop={handleFileDrop}
+              className={`flex min-h-48 flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition-colors sm:p-6 ${isDragOver ? "border-brand-navy bg-brand-navy/5" : "border-outline-variant bg-surface-variant/20"} ${loading ? "opacity-70" : ""}`}
+            >
+              <Upload className="mb-2 h-8 w-8 text-brand-navy/60" aria-hidden="true" />
+              <h3 className="font-heading text-base font-semibold text-on-surface">Drop a CIPL file here</h3>
+              <p className="mt-1 font-body text-xs leading-4 text-text-grey">Excel (.xlsx, .xls, .csv) or PDF · Up to 10MB</p>
               
-              <label className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand-navy px-5 py-2.5 font-label text-label-md text-surface-white hover:opacity-90 transition-opacity focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
-                Select file
+              <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-sm font-semibold text-surface-white hover:bg-brand-blue transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+                Or choose a file
                 <input
                   type="file"
                   accept=".xlsx,.xls,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
@@ -442,9 +470,9 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
               )}
             </div>
           ) : (
-            <div className="space-y-6">
+              <div className="space-y-4">
               {/* Header metadata summary & edit cards */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-xl border border-brand-navy/10 bg-brand-navy/5 p-4">
+              <div className="grid grid-cols-1 min-[560px]:grid-cols-2 min-[1050px]:grid-cols-4 gap-3 rounded-xl border border-brand-navy/10 bg-brand-navy/5 p-3">
                 <div>
                   <label htmlFor={`${fieldId}-cipl`} className="block font-label text-label-sm uppercase font-bold text-text-grey">Detected CIPL Ref:</label>
                   <input
@@ -453,7 +481,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                     value={editedHeader.ciplReference}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, ciplReference: e.target.value }))}
                     placeholder="Invoice #"
-                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm font-bold text-brand-navy focus-visible:ring-2 focus-visible:ring-primary"
+                    className="mt-1 min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 py-1 font-mono text-xs font-semibold text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
                 <div>
@@ -464,7 +492,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                     value={editedHeader.invoiceDate}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, invoiceDate: e.target.value }))}
                     placeholder="YYYY-MM-DD"
-                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
+                    className="mt-1 min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 py-1 font-mono text-xs text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
                 <div>
@@ -475,7 +503,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                     value={editedHeader.ipNumber}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, ipNumber: e.target.value }))}
                     placeholder="IP Number"
-                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
+                    className="mt-1 min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 py-1 font-mono text-xs text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
                 <div>
@@ -486,7 +514,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                     value={editedHeader.mawbMbl}
                     onChange={(e) => setEditedHeader((prev) => ({ ...prev, mawbMbl: e.target.value }))}
                     placeholder="Waybill / BL #"
-                    className="mt-1 min-h-11 w-full rounded border border-outline-variant/40 bg-surface-white px-2.5 py-1 font-mono text-body-sm text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
+                    className="mt-1 min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 py-1 font-mono text-xs text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </div>
               </div>
@@ -500,9 +528,9 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
               )}
 
               <section className="rounded-lg border border-outline-variant/40 bg-surface-variant/20 p-3" aria-label="AI item suggestions">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><p className="font-label text-label-sm font-bold text-on-surface">AI item suggestions</p><p className="mt-1 font-body text-body-sm text-text-grey">Suggestions use this WRR’s authorized item catalog. Review each match before using it.</p></div>
-                  <button type="button" onClick={requestAiMatches} disabled={aiBusy || loading || editedRows.length === 0} className="min-h-11 rounded-lg border border-brand-navy px-4 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">{aiBusy ? "Reviewing rows…" : "Suggest item matches"}</button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><p className="font-label text-sm font-semibold text-on-surface">AI item suggestions</p><p className="mt-0.5 font-body text-xs leading-4 text-text-grey">Review each match before using it.</p></div>
+                  <button type="button" onClick={requestAiMatches} disabled={aiBusy || loading || editedRows.length === 0} className="min-h-11 rounded-lg border border-brand-navy px-3 font-label text-xs font-semibold text-brand-navy disabled:opacity-50">{aiBusy ? "Reviewing rows…" : "Suggest matches"}</button>
                 </div>
                 {aiMessage && <p role="status" className="mt-3 font-body text-body-sm text-on-surface">{aiMessage}</p>}
                 {aiSuggestions.length > 0 && <ul className="mt-3 space-y-2">{aiSuggestions.map((suggestion) => <li key={suggestion.id} className="rounded-md border border-outline-variant/40 bg-surface-white p-3">
@@ -520,14 +548,15 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
 
               {/* Table preview */}
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <span className="text-[11px] text-text-grey font-mono">Review and confirm item code mappings</span>
-                  <button type="button" disabled={refreshing} onClick={refreshItems} className="min-h-11 rounded-lg border border-outline-variant/50 px-3 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-text-grey">Extracted line items · review before applying</span>
+                  <button type="button" disabled={refreshing} onClick={refreshItems} className="min-h-11 rounded-lg border border-outline-variant/50 px-3 font-label text-xs font-semibold text-brand-navy disabled:opacity-50">
                     {refreshing ? "Refreshing items…" : "Refresh item catalog"}
                   </button>
                 </div>
                 {refreshMessage && <p role="status" className="mb-3 text-body-sm text-on-surface">{refreshMessage}</p>}
                 <DataTable
+                  className={styles.reviewTable}
                   columns={reviewColumns}
                   data={reviewData}
                   title="Extracted line items"
@@ -538,13 +567,13 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                   emptyMessage="No extracted line items are available."
                   renderMobileCard={({ row }) => {
                     const item = row.original;
-                    const fieldInput = (label: string, field: "customerItemCode" | "description" | "mfgDate" | "unitCbm" | "quantity" | "spq" | "uom", props: InputHTMLAttributes<HTMLInputElement> = {}) => <label className="grid gap-1 text-xs font-semibold text-text-grey">{label}<input {...props} value={item[field]} onChange={(event) => handleRowChange(item.rowIndex, field, event.target.value)} className="min-h-11 w-full rounded-lg border border-outline-variant/50 bg-surface-white px-3 text-sm text-on-surface" /></label>;
+                    const fieldInput = (label: string, field: "customerItemCode" | "description" | "mfgDate" | "unitCbm" | "quantity" | "spq" | "uom", props: InputHTMLAttributes<HTMLInputElement> = {}) => <label className="grid gap-1 text-xs font-semibold text-text-grey">{label}<input {...props} value={item[field]} onChange={(event) => handleRowChange(item.rowIndex, field, event.target.value)} className="min-h-11 w-full min-w-0 rounded-md border border-outline-variant/50 bg-surface-white px-2 text-xs text-on-surface" /></label>;
                     const resolved = resolveQuantity(item);
-                    return <article className="grid gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4">
-                      <div><p className="font-mono font-bold text-brand-navy">{item.itemCodeDisplay || "Extracted item"}</p><p className="text-xs text-text-grey">{item.matchConfidence === "high" ? `Auto-matched (${item.matchScore}%)` : item.itemId ? `Suggested (${item.matchScore}%)` : "Unmapped"}</p>{item.documentConflict && <p className="mt-1 text-xs text-amber-700">{item.documentConflict} Check the quantity before applying.</p>}</div>
+                    return <article className="grid gap-2 rounded-xl border border-outline-variant/40 bg-surface-white p-3">
+                      <div><p className="truncate font-mono text-xs font-semibold text-brand-navy" title={item.description}>{item.itemCodeDisplay || "Extracted item"}</p><p className="mt-1 inline-flex rounded-full border border-outline-variant/50 bg-surface-variant/40 px-2 py-0.5 text-[11px] font-semibold leading-4 text-text-grey">{item.itemId ? item.matchConfidence === "high" ? item.matchScore === 100 ? "Exact" : `Auto-matched · ${item.matchScore}%` : `Suggested · ${item.matchScore}%` : "Unmapped"}</p>{item.documentConflict && <p className="mt-1 text-xs leading-4 text-amber-700">{item.documentConflict} Check the quantity before applying.</p>}</div>
                       <div className="grid gap-1 text-xs font-semibold text-text-grey"><span>Master item</span><CiplItemPicker options={organizationItems} value={item.itemId} organizationId={vendorPartyId} sourceCode={item.itemCodeDisplay} rowNumber={item.rowIndex + 1} onChange={(value) => handleRowChange(item.rowIndex, "itemId", value)} /></div>
                       {fieldInput("Customer part number", "customerItemCode", { placeholder: "Cust P/N" })}{fieldInput("Item description", "description", { placeholder: "Description" })}{fieldInput("Manufacture date", "mfgDate", { placeholder: "YYYY-MM-DD" })}{fieldInput("Unit CBM", "unitCbm", { placeholder: "CBM" })}
-                      <div className="grid grid-cols-2 gap-3">{fieldInput("Document quantity", "quantity", { type: "number", min: 1, step: 1 })}<label className="grid gap-1 text-xs font-semibold text-text-grey">Counted in<SearchableSelect value={item.quantityUnit} onChange={(event) => handleRowChange(item.rowIndex, "quantityUnit", event.target.value)} className="min-h-11 rounded-lg border border-outline-variant/50 bg-white px-3 text-sm"><option value="units">Base units</option><option value="boxes">Cartons</option></SearchableSelect></label>{fieldInput("Units per carton (SPQ)", "spq", { type: "number", min: 1, step: 1 })}</div>
+                      <div className="grid grid-cols-2 gap-2">{fieldInput("Document quantity", "quantity", { type: "number", min: 1, step: 1 })}<label className="grid gap-1 text-xs font-semibold text-text-grey">Counted in<SearchableSelect value={item.quantityUnit} onChange={(event) => handleRowChange(item.rowIndex, "quantityUnit", event.target.value)} className="min-h-11 w-full rounded-md border border-outline-variant/50 bg-surface-white px-2 text-xs"><option value="units">Base units</option><option value="boxes">Cartons</option></SearchableSelect></label>{fieldInput("Units per carton (SPQ)", "spq", { type: "number", min: 1, step: 1 })}</div>
                       <p className="text-xs text-text-grey">{resolved.totalUnits === undefined ? "Quantity is unresolved. Check quantity and SPQ." : `${resolved.totalUnits.toLocaleString()} units${resolved.cartons !== undefined ? ` · ${resolved.cartons.toLocaleString()} cartons` : " · Not a whole carton count"}`}</p>
                       <div className="grid grid-cols-2 gap-3">{fieldInput("UOM", "uom")}</div>
                     </article>;

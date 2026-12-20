@@ -422,6 +422,15 @@ contract): no browser or UAT verification of the rebuilt review modal, no
 `design-system-auditor` pass over it, no real CIPL PDF run end to end, and no
 scheduled sweep for unreferenced objects.
 
+**Review-surface UI pass — 2026-12-20.** The compact WRR line review follows the
+Stock View's dense table rhythm while retaining its own fields. The pass
+consulted Apple HIG Layout, Lists and Tables, and Accessibility topics alongside
+the steering UI plan and local `/ui-ux-pro-max` guidance: preserve clear column
+alignment, allow horizontal scrolling at constrained widths, keep a visible
+keyboard file chooser alongside drag-and-drop, and retain legible type and focus
+states. This changes presentation only; the import workflow and field contract
+remain as specified above.
+
 ### 5.2 Scan-line state and discrepancy
 
 Each `wrr_items` row tracks scanned physical cartons against the derived count `expected_qty / enrolled_item.spq`. The division must be exact before labels can be generated or the line committed. Discrepancy states:

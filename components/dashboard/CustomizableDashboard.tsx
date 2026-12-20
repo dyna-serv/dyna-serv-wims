@@ -331,6 +331,7 @@ function MetricWidget({ title, value, detail, href, format = "kpi" }: { title: s
 
 function WidgetContent({
   widget,
+  compactFeatured = false,
   hasReceivingAccess,
   hasPickListAccess,
   hasReportingAccess,
@@ -347,7 +348,7 @@ function WidgetContent({
   widgetData,
   quickLinks = [],
   productivityData,
-}: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "deliveryPerformance" | "unavailableWidgets" | "recentActivity" | "weeklyTrendData" | "monthlyOutgoingQty" | "widgetData" | "quickLinks" | "productivityData"> & { widget: DashboardWidget }) {
+}: Pick<Props, "hasReceivingAccess" | "hasPickListAccess" | "hasReportingAccess" | "openWrrs" | "openPickLists" | "kpis" | "flowData" | "occupancyData" | "deliveryPerformance" | "unavailableWidgets" | "recentActivity" | "weeklyTrendData" | "monthlyOutgoingQty" | "widgetData" | "quickLinks" | "productivityData"> & { widget: DashboardWidget; compactFeatured?: boolean }) {
   const instanceData = widgetData?.[widget.instanceId];
   const resolvedFlowData = instanceData?.flowData ?? flowData;
   const resolvedOccupancyData = instanceData?.occupancyData ?? occupancyData;
@@ -366,10 +367,10 @@ function WidgetContent({
     case "inventory-aging":
     case "inspection-queue":
     case "stock-count-progress":
-      return <ProductivityWidget widgetKey={widget.widgetKey} title={widgetTitle(widget)} data={productivityData?.[widget.instanceId]} period={String(widget.settings.period ?? "today")} />;
+      return <ProductivityWidget widgetKey={widget.widgetKey} title={widgetTitle(widget)} data={productivityData?.[widget.instanceId]} period={String(widget.settings.period ?? "today")} compact={compactFeatured} />;
     case "activity-calendar":
       return hasReportingAccess
-        ? <ActivityCalendarWidget title={widgetTitle(widget)} />
+        ? <ActivityCalendarWidget title={widgetTitle(widget)} compact={compactFeatured} />
         : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Activity Calendar", false)} />;
     case "personal-reminders":
       return <PersonalRemindersWidget title={widgetTitle(widget)} />;
@@ -840,7 +841,7 @@ export function CustomizableDashboard({
             {pendingRevision ? <p role="status" className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Layout saved. Refresh the dashboard if data does not appear.</p>
               : isEditing && !configuration.widgets.some((saved) => saved.instanceId === widget.instanceId && widgetDataSettings(saved.settings) === widgetDataSettings(widget.settings))
                 ? <p className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Save changes to load this widget.</p>
-                : <WidgetContent widget={widget} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} deliveryPerformance={deliveryPerformance} unavailableWidgets={unavailableWidgets} recentActivity={recentActivity} weeklyTrendData={weeklyTrendData} monthlyOutgoingQty={monthlyOutgoingQty} widgetData={widgetData} quickLinks={quickLinks} productivityData={productivityData} />}
+                : <WidgetContent widget={widget} compactFeatured={!isEditing && (widget.widgetKey === "activity-calendar" || widget.widgetKey === "actionable-alerts")} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} deliveryPerformance={deliveryPerformance} unavailableWidgets={unavailableWidgets} recentActivity={recentActivity} weeklyTrendData={weeklyTrendData} monthlyOutgoingQty={monthlyOutgoingQty} widgetData={widgetData} quickLinks={quickLinks} productivityData={productivityData} />}
           </div>
         </div>
       </div>

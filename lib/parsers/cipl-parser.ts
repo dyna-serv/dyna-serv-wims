@@ -96,22 +96,18 @@ function numberFrom(
  * True when a row is a summary, footer, or HS-code breakdown line rather than
  * a line item.
  *
- * Anchored to the first populated cell, the way lib/parsers/dra-parser.ts
- * anchors the same test. Testing every cell dropped any row that merely
- * contained one of these words — a description reading "TOTAL MIX CAP" was
- * silently discarded.
+ * Footer signatures and totals can appear in later cells, so inspect the full
+ * row for specific footer labels. Avoid matching ordinary descriptions such
+ * as "TOTAL MIX CAP".
  */
 function isSummaryRow(row: unknown[]): boolean {
-  const first = row.find((cell) => String(cell ?? "").trim() !== "");
-  const label = String(first ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-  if (!label) return false;
-  return (
-    /^(?:sub)?total\b/.test(label) ||
-    /^page\b/.test(label) ||
-    label.startsWith("hs code") ||
-    label.startsWith("incoterms") ||
-    label.includes("computer-generated")
-  );
+  return row.some((cell) => {
+    const label = String(cell ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    return /^(?:\(actual\)\s*)?(?:sub)?total\s*(?:qty|quantity|amount)?\s*:?$/.test(label) ||
+      /^(?:prepared|inspected|checked|approved|authorized)\s+by\s*:?$/.test(label) ||
+      /^page\s*\d*(?:\s+of\s+\d+)?\s*$/i.test(label) ||
+      label.startsWith("hs code") || label.startsWith("incoterms") || label.includes("computer-generated");
+  });
 }
 
 export type CiplColumn =
@@ -194,18 +190,26 @@ function columnFor(label: string): CiplColumn | undefined {
 
   if (
     val.includes("total qty") || val.includes("expected qty") || val.includes("expected") ||
-    val.includes("received qty") || val.includes("received") || val.includes("ship qty") ||
+    val.includes("received qty") || val.includes("ship qty") ||
     val.includes("shipped qty") || val.includes("order qty") || val.includes("ordered qty") ||
     val.includes("delivery qty") || val.includes("billing qty") || val.includes("bal qty") ||
-    val.includes("balance qty") || val === "qty" || val === "quantity" || val.includes("quantity") ||
+    val.includes("balance qty") || val === "qnty" || val.includes("qnty") || val === "qty" || val === "quantity" || val.includes("quantity") ||
     val.includes("amount (pcs)") || val.includes("total pcs") || val === "pcs"
   ) return "expectedQty";
 
-  if (val.includes("uom") || val.includes("unit of measure") || val === "unit" || val.includes("measurement") || val.includes("base unit")) return "uom";
+  if (val.includes("uom") || val === "u/m" || val.includes("unit of measure") || val === "unit" || val.includes("measurement") || val.includes("base unit")) return "uom";
 
   if (val.includes("remark") || val.includes("note") || val.includes("comment")) return "remarks";
 
   return undefined;
+}
+
+function isMetadataLabel(value: string): boolean {
+  const label = value.trim().replace(/\s+/g, " ");
+  return /^(?:INVOICE|CIPL|REF(?:ERENCE)?)(?:\s*(?:#|NO\.?|NUM(?:BER)?|REF(?:ERENCE)?))?\s*[:.-]?$/i.test(label) ||
+    /^(?:MAWB(?:\s*\/\s*MBL)?|MBL|WAYBILL|BILL OF LADING)(?:\s*(?:#|NO\.?|NUM(?:BER)?))?\s*[:.-]?$/i.test(label) ||
+    /^(?:IP|IMPORT\s*PERMIT)(?:\s*(?:#|NO\.?|NUM(?:BER)?))?\s*[:.-]?$/i.test(label) ||
+    /^(?:SHIPPING\s+)?LOT(?:\s*(?:#|NO\.?|NUMBER))?\s*[:.-]?$/i.test(label);
 }
 
 /**
@@ -285,6 +289,7 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
     let bestHeaderRowIndex = -1;
     let bestColMap: Record<string, number> = {};
     let bestScore = 0;
+    let bestDirectScore = 0;
 
     // Scan top 30 rows for metadata (Invoice #, Date, Vendor) and find column headers
     for (let r = 0; r < Math.min(rawRows.length, 30); r++) {
@@ -297,9 +302,9 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
           if (match && match[1] && !/^(no|num|number|ref|reference|form|advice|list)$/i.test(match[1])) {
             result.header.ciplReference = match[1];
             break;
-          } else if (/^(?:INVOICE|CIPL|REF)\s*(?:#|NO|NUM|NUMBER|REF|REFERENCE)?\s*[:.-]?$/i.test(cellStr)) {
+          } else if (isMetadataLabel(cellStr)) {
             const nextCell = String(row[c + 1] ?? "").trim();
-            if (nextCell && !/^(no|num|number|ref|reference|form|advice|list)$/i.test(nextCell)) {
+            if (nextCell && !isMetadataLabel(nextCell) && !columnFor(nextCell) && !/^(no|num|number|ref|reference|form|advice|list)$/i.test(nextCell)) {
               result.header.ciplReference = nextCell;
               break;
             }
@@ -311,7 +316,7 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       if (!result.header.invoiceDate) {
         for (let c = 0; c < row.length; c++) {
           const cellStr = String(row[c] ?? "").trim();
-          const dateMatch = cellStr.match(/(?:DATE)\s*[:.-]?\s*([0-9A-Z-/.]+)/i);
+          const dateMatch = cellStr.match(/^(?:INVOICE\s+DATE|CIPL\s+DATE|DATE)\s*[:.-]\s*([0-9A-Z-/.]+)$/i);
           if (dateMatch && dateMatch[1] && dateMatch[1].length >= 4) {
             result.header.invoiceDate = dateMatch[1];
             break;
@@ -323,7 +328,7 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       if (!result.header.ipNumber) {
         for (let c = 0; c < row.length; c++) {
           const cellStr = String(row[c] ?? "").trim();
-          const ipMatch = cellStr.match(/(?:IP|IMPORT\s*PERMIT)\s*(?:#|NO|NUM)?\s*[:.-]?\s*([A-Z0-9_-]{3,})/i);
+          const ipMatch = cellStr.match(/^(?:IP|IMPORT\s*PERMIT)\s*(?:#|NO|NUM)?\s*(?::|\.|-|\s)\s*([A-Z0-9_-]{3,})$/i);
           if (ipMatch && ipMatch[1] && !/^(no|num|number|ref|permit)$/i.test(ipMatch[1])) {
             result.header.ipNumber = ipMatch[1];
             break;
@@ -335,7 +340,7 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       if (!result.header.mawbMbl) {
         for (let c = 0; c < row.length; c++) {
           const cellStr = String(row[c] ?? "").trim();
-          const mawbMatch = cellStr.match(/(?:MAWB|MBL|WAYBILL|BL|BILL\s*OF\s*LADING)\s*(?:#|NO|NUM)?\s*[:.-]?\s*([A-Z0-9_-]{3,})/i);
+          const mawbMatch = cellStr.match(/^(?:MAWB(?:\s*\/\s*MBL)?|MBL|WAYBILL|BL|BILL\s*OF\s*LADING)\s*(?:#|NO|NUM)?\s*(?::|\.|-|\s)\s*([A-Z0-9_-]{3,})$/i);
           if (mawbMatch && mawbMatch[1] && !/^(no|num|number|ref|lading)$/i.test(mawbMatch[1])) {
             result.header.mawbMbl = mawbMatch[1];
             break;
@@ -377,8 +382,10 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
         candidateColMap["noOfPackages"] !== undefined;
 
       const recognizedCount = Object.keys(candidateColMap).length;
-      if (hasItem && hasQty && recognizedCount > bestScore) {
+      const directScore = new Set(row.map((cell) => columnFor(String(cell ?? "").trim())).filter(Boolean)).size;
+      if (hasItem && hasQty && (directScore > bestDirectScore || (directScore === bestDirectScore && recognizedCount > bestScore))) {
         bestScore = recognizedCount;
+        bestDirectScore = directScore;
         bestHeaderRowIndex = r;
         bestColMap = candidateColMap;
       }
@@ -397,6 +404,27 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
 
     headerRowIndex = bestHeaderRowIndex;
     Object.assign(colMap, bestColMap);
+
+    // Some WRR sheets put document-level values in the first data row under
+    // adjacent metadata headings immediately before the line-item columns.
+    // Read only explicit label/value columns here; never infer metadata from
+    // the neighboring heading text itself.
+    const metadataLabels = rawRows[headerRowIndex] ?? [];
+    const metadataValues = rawRows.slice(headerRowIndex + 1).find((candidate) =>
+      candidate.some((cell) => String(cell ?? "").trim() !== ""),
+    ) ?? [];
+    for (let c = 0; c < metadataLabels.length; c++) {
+      const label = String(metadataLabels[c] ?? "").trim().replace(/\s+/g, " ");
+      const value = String(metadataValues[c] ?? "").trim();
+      if (!value || isMetadataLabel(value)) continue;
+      if (!result.header.ciplReference && /^(?:INVOICE|CIPL|REF(?:ERENCE)?)(?:\s*(?:#|NO\.?|NUM(?:BER)?|REF(?:ERENCE)?))?\s*[:.-]?$/i.test(label)) {
+        result.header.ciplReference = value;
+      } else if (!result.header.mawbMbl && /^(?:MAWB(?:\s*\/\s*MBL)?|MBL|WAYBILL|BILL OF LADING)(?:\s*(?:#|NO\.?|NUM(?:BER)?))?\s*[:.-]?$/i.test(label)) {
+        result.header.mawbMbl = value;
+      } else if (!result.header.ipNumber && /^(?:IP|IMPORT\s*PERMIT)(?:\s*(?:#|NO\.?|NUM(?:BER)?))?\s*[:.-]?$/i.test(label)) {
+        result.header.ipNumber = value;
+      }
+    }
 
     // Process data rows
     const startRow = headerRowIndex + 1;
