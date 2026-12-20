@@ -239,8 +239,16 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
     ]);
     expect(detectSheetRole("OUT", outgoing.headers)).toBe("outgoing_history");
     expect(outgoing.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
-      ["END USER", "counterparty"], ["DR REFERENCE NUMBER", "reference"], ["INVOICE REF", "ar_reference_no"], ["QTY OUT", "quantity"], ["SHIPPING LOT", "lot_number"],
+      ["END USER", "counterparty"], ["DR REFERENCE NUMBER", "ar_reference_no"], ["INVOICE REF", null], ["QTY OUT", "quantity"], ["SHIPPING LOT", "lot_number"],
     ]));
+
+    for (const header of ["Acknowledgement Receipt No", "Delivery Receipt No"]) {
+      const receiptReference = inspectSheetMatrix("Outbound History", [
+        ["Date", "Item Code", "Quantity", header],
+        ["2026-04-12", "PART-100", 2, "REF-1"],
+      ]);
+      expect(receiptReference.mappingSuggestions.find(({ sourceHeader }) => sourceHeader === header)?.canonicalField).toBe("ar_reference_no");
+    }
 
     const rejected = inspectSheetMatrix("REJECTHOLD", [
       ["Received Date", "Supplier", "ITEM CODE", "LOT NO", "LOC", "QTY (PCS) on hand"],
