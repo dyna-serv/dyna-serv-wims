@@ -227,20 +227,28 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
     ]);
     expect(detectSheetRole("ESD 2026", opening.headers)).toBe("opening_snapshot");
     expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
-      ["Supplier Inv Ref", "reference"], ["Supplier", "owner_party"], ["END-USER", "counterparty"],
+      ["Supplier Inv Ref", "commercial_invoice_no"], ["Supplier", "owner_party"], ["END-USER", "counterparty"],
       ["CUSTOMER ITEM CODE", "item_code"], ["ITEM DESCRIPTION", "item_name"], ["OHS 2026", "quantity"],
       ["LOT NO", "lot_number"], ["LOC", "location"],
     ]));
     expect(opening.mappingSuggestions.find(({ sourceHeader }) => sourceHeader === "DATE RECEIVED")?.canonicalField).toBeNull();
 
     const outgoing = inspectSheetMatrix("OUT", [
-      ["DATE", "END USER", "DR REFERENCE NUMBER", "ITEM CODE", "DESCRIPTION", "QTY OUT", "LOCATION", "SHIPPING LOT", "REMARKS"],
-      [46028, "C-10", "WR-1", "PART-100", "Static dissipative bag", 10, "A-01", "LOT-1", ""],
+      ["DATE", "END USER", "DR REFERENCE NUMBER", "INVOICE REF", "ITEM CODE", "DESCRIPTION", "QTY OUT", "LOCATION", "SHIPPING LOT", "REMARKS"],
+      [46028, "C-10", "WR-1", "AR-1", "PART-100", "Static dissipative bag", 10, "A-01", "LOT-1", ""],
     ]);
     expect(detectSheetRole("OUT", outgoing.headers)).toBe("outgoing_history");
     expect(outgoing.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
-      ["END USER", "counterparty"], ["DR REFERENCE NUMBER", "reference"], ["QTY OUT", "quantity"], ["SHIPPING LOT", "lot_number"],
+      ["END USER", "counterparty"], ["DR REFERENCE NUMBER", "ar_reference_no"], ["INVOICE REF", null], ["QTY OUT", "quantity"], ["SHIPPING LOT", "lot_number"],
     ]));
+
+    for (const header of ["Acknowledgement Receipt No", "Delivery Receipt No"]) {
+      const receiptReference = inspectSheetMatrix("Outbound History", [
+        ["Date", "Item Code", "Quantity", header],
+        ["2026-04-12", "PART-100", 2, "REF-1"],
+      ]);
+      expect(receiptReference.mappingSuggestions.find(({ sourceHeader }) => sourceHeader === header)?.canonicalField).toBe("ar_reference_no");
+    }
 
     const rejected = inspectSheetMatrix("REJECTHOLD", [
       ["Received Date", "Supplier", "ITEM CODE", "LOT NO", "LOC", "QTY (PCS) on hand"],

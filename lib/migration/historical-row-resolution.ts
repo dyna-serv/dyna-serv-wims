@@ -18,6 +18,8 @@ export type HistoricalRowResolved = {
   flowType: MigrationInventoryModel;
   ownerPartyId: string | null;
   counterpartyPartyId: string | null;
+  commercialInvoiceNo: string | null;
+  arReferenceNo: string | null;
 };
 
 function text(value: unknown): string { return typeof value === "string" || typeof value === "number" ? String(value).trim() : ""; }
@@ -54,6 +56,10 @@ export function resolveHistoricalRow<TItem extends { code: string }, TLot extend
   else if (!location) issues.push({ field: "location", code: candidates.locations.some((x) => x.value.label?.toLocaleLowerCase() === locationLabel.toLocaleLowerCase()) ? "ambiguous" : "not_found", message: "Choose one exact location." });
   const ownerSource = text(values.owner_party);
   const counterpartySource = text(values.counterparty);
+  const commercialInvoiceNo = text(values.commercial_invoice_no);
+  const arReferenceNo = text(values.ar_reference_no);
+  if (commercialInvoiceNo.length > 100) issues.push({ field: "commercial_invoice_no", code: "invalid", message: "The commercial invoice reference must be 100 characters or fewer." });
+  if (arReferenceNo.length > 100) issues.push({ field: "ar_reference_no", code: "invalid", message: "The accounts-receivable reference must be 100 characters or fewer." });
   let ownerPartyId: string | null = null;
   let counterpartyPartyId: string | null = null;
   if (input.flowType === "vmi") {
@@ -71,5 +77,5 @@ export function resolveHistoricalRow<TItem extends { code: string }, TLot extend
   }
   if (input.profileRole !== "opening_snapshot" && input.profileRole !== "incoming_history" && input.profileRole !== "outgoing_history") issues.push({ field: "profile_role", code: "invalid", message: "This sheet role does not create a historical inventory transaction." });
   if (issues.length || !item || !lot || !location || !dateValid || !Number.isSafeInteger(quantity)) return { ok: false, problems: issues };
-  return { ok: true, value: { itemId: item.id, lotId: lot.id, locationId: location.id, quantity, movementDate, movementType: input.profileRole === "opening_snapshot" ? "inventory_reconciliation" : input.profileRole === "incoming_history" ? "receiving" : "pick", flowType: input.flowType, ownerPartyId, counterpartyPartyId } };
+  return { ok: true, value: { itemId: item.id, lotId: lot.id, locationId: location.id, quantity, movementDate, movementType: input.profileRole === "opening_snapshot" ? "inventory_reconciliation" : input.profileRole === "incoming_history" ? "receiving" : "pick", flowType: input.flowType, ownerPartyId, counterpartyPartyId, commercialInvoiceNo: commercialInvoiceNo || null, arReferenceNo: arReferenceNo || null } };
 }

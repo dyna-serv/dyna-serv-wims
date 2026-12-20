@@ -49,7 +49,9 @@ const aliases: Record<string, string[]> = {
   position: ["position", "slot", "rack position", "bin position"],
   location_type: ["location type", "storage type"],
   max_cbm_capacity: ["max cbm capacity", "capacity cbm", "max capacity cbm", "capacity"],
-  reference: ["reference", "reference no", "document ref", "doc ref", "document no", "document number", "transaction no", "transaction number", "invoice ref", "invoice reference", "invoice no", "supplier invoice ref", "supplier invoice reference", "supplier inv ref", "dr reference number", "crf ref", "purchase order no", "po number"],
+  commercial_invoice_no: ["commercial invoice no", "commercial invoice number", "invoice ref", "invoice reference", "invoice no", "supplier invoice ref", "supplier invoice reference", "supplier inv ref", "cipl reference", "cipl ref"],
+  ar_reference_no: ["ar ref", "ar reference", "ar reference no", "ar reference number", "ack receipt", "ack receipt no", "ack receipt number", "acknowledgement receipt", "acknowledgement receipt no", "acknowledgement receipt number", "acknowledgment receipt", "acknowledgment receipt no", "acknowledgment receipt number", "delivery receipt", "delivery receipt no", "delivery receipt number", "dr ref", "dr reference", "dr reference number", "receivable reference"],
+  reference: ["reference", "reference no", "document ref", "doc ref", "document no", "document number", "transaction no", "transaction number", "crf ref", "purchase order no", "po number"],
   price: ["price", "unit price", "unit cost", "selling price", "sell price", "sales rate", "rate", "unit rate"],
 };
 
@@ -98,6 +100,11 @@ function suggestField(header: string, values: string[], sheetName: string, role?
   if (role === "opening_snapshot" && ["date received", "received date", "date arrived", "arrival date"].includes(normalized)) return null;
   if (role !== "master_data" && ["volume", "volume cbm", "cbm", "cbm per box", "cbm released", "cbm occupied"].includes(normalized)) return null;
   if (role === "incoming_history" && normalized === "end customer") return null;
+  if (role === "incoming_history" && /(?:supplier )?(?:inv|invoice) reference$/.test(normalized)) return { field: "commercial_invoice_no", confidence: "high", reason: "This is the supplier's invoice reference for an incoming movement." };
+  if (role === "incoming_history" && ["invoice ref", "invoice reference", "invoice number", "invoice no"].includes(normalized)) return { field: "commercial_invoice_no", confidence: "high", reason: "This is the commercial invoice reference for an incoming movement." };
+  if (role === "outgoing_history" && /^(?:ack(?:nowledg(?:e)?ment)?|delivery) receipt(?: reference| ref| number| no)?$/.test(normalized)) return { field: "ar_reference_no", confidence: "high", reason: "This is the acknowledgement receipt or delivery receipt reference for an outgoing movement." };
+  if (role === "outgoing_history" && /^(?:dr|ar)(?: reference| ref| number| no)?$/.test(normalized)) return { field: "ar_reference_no", confidence: "high", reason: "This is the acknowledgement receipt or delivery receipt reference for an outgoing movement." };
+  if (role === "outgoing_history" && /^(?:invoice|customer invoice)(?: reference| ref| number| no)?$/.test(normalized)) return null;
   if (role === "incoming_history" && normalized === "customer") return { field: "counterparty", confidence: "review", reason: "This is the primary party column on an incoming history sheet; its exact supplier/customer role is checked against the selected inventory model." };
   if (["incoming_history", "outgoing_history"].includes(role ?? "") && /^(supplier|vendor|consignor)( code| id| number)?$/.test(normalized)) return { field: "counterparty", confidence: "review", reason: "This identifies the source or destination party for a movement; the canonical party role is checked during staging." };
   if (role === "outgoing_history" && normalized === "customer") return { field: "counterparty", confidence: "review", reason: "This identifies the outgoing customer." };

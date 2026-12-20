@@ -1298,6 +1298,8 @@ export async function commitMigration(
               value.movementType === "receiving" ? value.locationId : null,
             qty: value.quantity,
             flowType: value.flowType,
+            commercialInvoiceNo: value.movementType === "receiving" ? value.commercialInvoiceNo : null,
+            arReferenceNo: value.movementType === "pick" ? value.arReferenceNo : null,
             originType: "historical_import",
             migrationBatchId: batchId,
             migrationSourceRowId: resolved.sourceRowId,
