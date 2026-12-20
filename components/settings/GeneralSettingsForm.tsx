@@ -19,6 +19,7 @@
 "use client";
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
 
 import { useMemo, useState } from "react";
 import {
@@ -44,7 +45,6 @@ import { generalSettingsSchema } from "@/lib/user-settings/settings-schemas";
 import { saveGeneralSettings, uploadFacilityLogo } from "@/app/(authenticated)/settings/general/actions";
 import { BRANDING_BUCKET, BRANDING_PATH_PREFIX } from "@/lib/user-settings/logo";
 import { formatSample, type DateFormat, type TimeClockFormat } from "@/lib/user-settings/format";
-import { PhoneInputField } from "@/components/global/PhoneInputField";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { MasterDocumentFooter } from "@/components/print/MasterDocumentFooter";
 import { Input } from "@/components/ui/Input";
@@ -217,7 +217,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
             value={draft.facility.companyName}
             onChange={(e) => update("facility", { companyName: e.target.value })}
             error={errorFor("facility.companyName")}
-            placeholder="Dyna-Serv Logistics Philippines Inc."
+            placeholder="Dyna-Serv Global Corporation"
           />
           <Input
             label="Warehouse facility name"
@@ -235,21 +235,14 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
               error={errorFor("facility.physicalAddress")}
             />
           </div>
-          <div>
-            <Label htmlFor="facility-phone">Operational contact phone</Label>
-            <div className="mt-1.5">
-              <PhoneInputField
-                value={draft.facility.contactPhone}
-                onChange={(value) => update("facility", { contactPhone: value })}
-                placeholder="49 541 2345"
-              />
-            </div>
-            {errorFor("facility.contactPhone") ? (
-              <Text size="sm" variant="error" className="mt-1" role="alert">
-                {errorFor("facility.contactPhone")}
-              </Text>
-            ) : null}
-          </div>
+          <Input
+            label="Operational contact phone"
+            type="tel"
+            value={draft.facility.contactPhone}
+            onChange={(e) => update("facility", { contactPhone: e.target.value })}
+            placeholder="+63 (49) 541-2345 / +63 917 555 8899"
+            error={errorFor("facility.contactPhone")}
+          />
           <Input
             label="Official operational email"
             type="email"
@@ -321,12 +314,10 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
       >
         <SettingsGroup title="Capture behavior">
           <div className="grid gap-3 sm:grid-cols-3">
-            <Switch
-              label="Continuous stream"
-              description="Keep decoding without re-tapping between scans."
-              checked={draft.scanner.continuousStream}
-              onChange={(e) => update("scanner", { continuousStream: e.target.checked })}
-            />
+            <div className="rounded-lg border border-border bg-surface p-4">
+              <Text weight="semibold">Scan behavior</Text>
+              <Text size="sm" variant="secondary">The mobile scanner pauses after each accepted scan to prevent duplicates.</Text>
+            </div>
             <Switch
               label="Torch on by default"
               description="Open the scanner with the device light already on."
@@ -344,10 +335,11 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
 
         <SettingsGroup
           title="Active symbologies"
+          forceOpen={hasFieldError("scanner.symbologies")}
           hint="Turning off an unused symbology speeds up decoding on older handsets."
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            {SYMBOLOGIES.map((symbology) => (
+            {SYMBOLOGIES.filter((symbology) => symbology.id !== "gs1128").map((symbology) => (
               <label
                 key={symbology.id}
                 className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 hover:bg-background"
@@ -377,6 +369,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
               </label>
             ))}
           </div>
+          <Text size="sm" variant="secondary">GS1-128 has no separate mobile scanner control. Code 128 decoding is limited to supported workflows.</Text>
           {errorFor("scanner.symbologies") ? (
             <Text size="sm" variant="error" role="alert">
               {errorFor("scanner.symbologies")}
@@ -686,6 +679,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
             className="max-w-[min(95vw,1200px)]"
           >
             <ModalBody className="p-3 sm:p-6">
+          <DocumentPrintStyles orientation={draft.printTemplate.previewOrientation} />
           <Text size="sm" variant="secondary" className="mb-3">
             On a smaller screen, scroll within the preview to review the full page.
           </Text>

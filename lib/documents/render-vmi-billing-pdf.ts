@@ -48,6 +48,40 @@ function fitText(content: string, font: PDFFont, size: number, maxWidth: number)
   return `${content.slice(0, end).trimEnd()}${ellipsis}`;
 }
 
+function wrapText(content: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of content.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+      line = candidate;
+      continue;
+    }
+    if (line) lines.push(line);
+    if (font.widthOfTextAtSize(word, size) <= maxWidth) {
+      line = word;
+      continue;
+    }
+    let chunk = "";
+    for (const character of word) {
+      const next = `${chunk}${character}`;
+      if (chunk && font.widthOfTextAtSize(next, size) > maxWidth) {
+        lines.push(chunk);
+        chunk = character;
+      } else chunk = next;
+    }
+    line = chunk;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function drawWrapped(page: PDFPage, content: string, x: number, y: number, width: number, font: PDFFont, size = PDF_FONT_SIZE, bold = false): number {
+  const lines = wrapText(content, font, size, width);
+  lines.forEach((part, index) => text(page, part, x, y - index * (size + 2), font, size, bold));
+  return y - lines.length * (size + 2);
+}
+
 async function embedDynaServLogo(pdf: PDFDocument, template: DocumentTemplate): Promise<PDFImage> {
   const logo = await loadDocumentLogo(template.logoUrl);
   if (!logo) throw new Error("The bundled document logo is unavailable.");
@@ -59,9 +93,11 @@ function header(page: PDFPage, title: string, period: VmiPdfPeriod, regular: PDF
   page.drawImage(logo, { x: LEFT, y: 744 - logoSize, width: logoSize, height: logoSize });
   const textLeft = LEFT + logoSize + 10;
   text(page, fitText(template.companyName, bold, PDF_TYPE_SCALE.section, 330), textLeft, 755, bold, PDF_TYPE_SCALE.section, true);
-  text(page, fitText(template.subtitle, regular, PDF_TYPE_SCALE.caption, 330), textLeft, 741, regular, PDF_TYPE_SCALE.caption);
+  if (template.subtitle) {
+    text(page, fitText(template.subtitle, regular, PDF_TYPE_SCALE.caption, 330), textLeft, 741, regular, PDF_TYPE_SCALE.caption);
+  }
   text(page, title.toUpperCase(), LEFT, 698, bold, PDF_TYPE_SCALE.title, true);
-  text(page, fitText(`${period.partyName} (${period.partyCode})`, regular, PDF_FONT_SIZE, RIGHT - LEFT), LEFT, 679, regular, PDF_FONT_SIZE);
+  drawWrapped(page, `${period.partyName} (${period.partyCode})`, LEFT, 679, RIGHT - LEFT, regular);
   text(page, `Reference: ${period.periodNumber}`, LEFT, 664, regular, PDF_FONT_SIZE);
   text(page, `Billing period: ${period.periodStartDate} to ${period.periodEndDate}`, LEFT, 650, regular, PDF_FONT_SIZE);
   line(page, 637);
@@ -116,26 +152,41 @@ export async function renderVmiBillingPdf(type: VmiDocumentType, data: VmiPdfDat
         text(page, "Payment history (continued)", LEFT, y, bold, PDF_TYPE_SCALE.section, true);
         y -= 18;
       }
-      text(page, fitText(`${payment.date} · ${payment.type}${payment.notes ? ` · ${payment.notes}` : ""}`, regular, PDF_FONT_SIZE, RIGHT - LEFT - 105), LEFT, y, regular, PDF_FONT_SIZE);
+      const description = `${payment.date} · ${payment.type}${payment.notes ? ` · ${payment.notes}` : ""}`;
+      const descriptionLines = wrapText(description, regular, PDF_FONT_SIZE, RIGHT - LEFT - 105);
+      if (y - descriptionLines.length * (PDF_FONT_SIZE + 2) < 65) {
+        page = pdf.addPage([WIDTH, HEIGHT]);
+        y = header(page, "Statement of Account (continued)", data.period, regular, bold, logo, template);
+        text(page, "Payment history (continued)", LEFT, y, bold, PDF_TYPE_SCALE.section, true);
+        y -= 18;
+      }
+      descriptionLines.forEach((part, index) => text(page, part, LEFT, y - index * (PDF_FONT_SIZE + 2), regular, PDF_FONT_SIZE));
       const amount = money(payment.amountUsd);
       text(page, amount, RIGHT - bold.widthOfTextAtSize(amount, PDF_FONT_SIZE), y, bold, PDF_FONT_SIZE);
-      y -= 16;
+      y -= Math.max(16, descriptionLines.length * (PDF_FONT_SIZE + 2));
     }
     if (data.payments.length === 0) text(page, "No payments recorded for this period.", LEFT, y, regular, PDF_FONT_SIZE);
   } else if (type === "vmi_letter_of_authority") {
     text(page, "Active permit details for the billing period", LEFT, y, bold, PDF_TYPE_SCALE.section, true); y -= 28;
     if (data.permits.length === 0) text(page, "No active permit records were found.", LEFT, y, regular, PDF_FONT_SIZE);
     for (const permit of data.permits) {
-      text(page, fitText(permit.permitNumber, bold, PDF_FONT_SIZE, RIGHT - LEFT), LEFT, y, bold, PDF_FONT_SIZE, true); y -= 15;
-      text(page, fitText(`Scope: ${permit.itemScope}`, regular, PDF_FONT_SIZE, RIGHT - LEFT), LEFT, y, regular, PDF_FONT_SIZE); y -= 14;
-      text(page, fitText(`Validity: ${permit.validFrom} to ${permit.validTo} · Monthly fee: ${money(permit.monthlyFeeUsd)}`, regular, PDF_FONT_SIZE, RIGHT - LEFT), LEFT, y, regular, PDF_FONT_SIZE); y -= 24;
+      if (y < 105) { page = pdf.addPage([WIDTH, HEIGHT]); y = header(page, "Letter of Authority (continued)", data.period, regular, bold, logo, template); }
+      y = drawWrapped(page, permit.permitNumber, LEFT, y, RIGHT - LEFT, bold, PDF_FONT_SIZE, true) - 4;
+      y = drawWrapped(page, `Scope: ${permit.itemScope}`, LEFT, y, RIGHT - LEFT, regular) - 4;
+      y = drawWrapped(page, `Validity: ${permit.validFrom} to ${permit.validTo} · Monthly fee: ${money(permit.monthlyFeeUsd)}`, LEFT, y, RIGHT - LEFT, regular) - 8;
     }
   } else {
     const headings = ["Date", "Beginning", "In", "Out", "Ending", "Rate", "Amount"];
     const x = [LEFT, 110, 185, 245, 305, 380, 455];
-    headings.forEach((heading, index) => text(page, heading, x[index], y, bold, PDF_TYPE_SCALE.table, true)); y -= 13; line(page, y + 5);
+    const drawDailyHeadings = () => {
+      headings.forEach((heading, index) => text(page, heading, x[index], y, bold, PDF_TYPE_SCALE.table, true));
+      y -= 13;
+      line(page, y + 5);
+      y -= 2;
+    };
+    drawDailyHeadings();
     for (const daily of data.dailyRows) {
-      if (y < 65) { page = pdf.addPage([WIDTH, HEIGHT]); y = header(page, "Warehousing Charges (continued)", data.period, regular, bold, logo, template); }
+      if (y < 65) { page = pdf.addPage([WIDTH, HEIGHT]); y = header(page, "Warehousing Charges (continued)", data.period, regular, bold, logo, template); drawDailyHeadings(); }
       const values = [daily.date, daily.beginningCbm.toFixed(2), daily.inboundCbm.toFixed(2), daily.outboundCbm.toFixed(2), daily.endingCbm.toFixed(2), `$${daily.rateUsd.toFixed(4)}`, money(daily.amountUsd)];
       values.forEach((value, index) => text(page, value, x[index], y, regular, PDF_TYPE_SCALE.table)); y -= 14;
     }

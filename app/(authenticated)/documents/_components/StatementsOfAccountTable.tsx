@@ -37,7 +37,7 @@ export function StatementsOfAccountTable({
 
   const handleDownload = useCallback((r: StatementOfAccountArchiveRow) => {
     if (typeof window !== "undefined") {
-      window.open(`/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`, "_blank");
+      window.location.assign(`/api/billing/vmi/${r.id}/documents/vmi_statement_of_account?download=1`);
     }
   }, []);
 
