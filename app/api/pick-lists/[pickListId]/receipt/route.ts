@@ -7,19 +7,18 @@ import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { vmiPermits } from "@/lib/db/schema/vmi_billing";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
-import { PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
+import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 import { loadDocumentLogo } from "@/lib/documents/logo-image";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
-import { applyOfficialPdfMetadata } from "@/lib/documents/pdf-metadata";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
 const { margin: MARGIN, ink: INK, muted: MUTED, grid: GRID, headerFill: HEADER_FILL } = PDF_THEME;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
-const RECEIPT_FONT_SIZE = 8;
-const RECEIPT_LINE_HEIGHT = 10;
-const RECEIPT_LABEL_SIZE = 7.5;
+const RECEIPT_FONT_SIZE = PDF_FONT_SIZE;
+const RECEIPT_LINE_HEIGHT = PDF_FONT_SIZE + 2;
+const RECEIPT_LABEL_SIZE = PDF_FONT_SIZE;
 
 function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
@@ -83,7 +82,7 @@ function drawCell(
   const blockHeight = lines.length * lineHeight;
   const startY = yTop - (height - blockHeight) / 2 - size;
 
-  lines.slice(0, 3).forEach((line, index) => {
+  lines.forEach((line, index) => {
     const textWidth = font.widthOfTextAtSize(line, size);
     const textX = align === "center" ? x + (width - textWidth) / 2 : x + 4;
     page.drawText(line, {
@@ -97,7 +96,7 @@ function drawCell(
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ pickListId: string }> },
 ) {
   const { pickListId } = await params;
@@ -124,11 +123,6 @@ export async function GET(
   const pezaPermitNo = permitRows[0]?.permitNumber ?? null;
   const drNumber = `DR-${pickList.pickListNumber.replace(/^PL-/, "")}`;
   const template = await getDocumentTemplate(db);
-  applyOfficialPdfMetadata(pdf, {
-    title: "Delivery Receipt and Acknowledgement Receipt ",
-    subject: "Dispatch receipt for ",
-    author: template.companyName,
-  });
   const formatPreferences = await getFormatPreferences();
 
   let logoImage: PDFImage | undefined;
@@ -152,15 +146,21 @@ export async function GET(
   const widths = isPricedFlow
     ? [34, 38, 32, 42, 50, 64, 90, 58, 45, 45, 75, 60, 70, 73.89]
     : [34, 42, 38, 54, 56, 74, 96, 62, 45, 45, 54, 60, 60, 65.89];
+  const tableHeaderHeight = Math.max(
+    28,
+    ...headings.map((heading, index) =>
+      wrapText(heading, bold, RECEIPT_LABEL_SIZE, widths[index]! - 8).length * RECEIPT_LINE_HEIGHT + 8,
+    ),
+  );
 
   // Helper to draw standard document header & table header
   function renderDocumentHeader(page: PDFPage, pageNum: number, totalPages: number): number {
     if (logoImage) {
-      page.drawImage(logoImage, { x: MARGIN, y: 522, width: 30, height: 30 });
+      page.drawImage(logoImage, { x: MARGIN, y: 526, width: 24, height: 24 });
     }
-    const headerX = MARGIN + (logoImage ? 38 : 0);
-    page.drawText("ACKNOWLEDGEMENT RECEIPT", { x: headerX, y: 540, size: 10, font: bold, color: INK });
-    page.drawText(`${template.companyName} - ${template.subtitle}`, { x: headerX, y: 526, size: RECEIPT_FONT_SIZE, font: bold, color: MUTED });
+    const headerX = MARGIN + (logoImage ? 32 : 0);
+    page.drawText("ACKNOWLEDGEMENT RECEIPT", { x: headerX, y: 540, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
+    page.drawText(template.subtitle ? `${template.companyName} · ${template.subtitle}` : template.companyName, { x: headerX, y: 526, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
 
     const meta = [
       ["DELIVERY RECEIPT NO.", drNumber],
@@ -186,54 +186,74 @@ export async function GET(
     // Table Column Headers
     let x = MARGIN;
     headings.forEach((heading, index) => {
-      drawCell(page, heading, x, 442, widths[index], 22, bold, RECEIPT_LABEL_SIZE, "center", HEADER_FILL);
+      drawCell(page, heading, x, 442, widths[index], tableHeaderHeight, bold, RECEIPT_LABEL_SIZE, "center", HEADER_FILL);
       x += widths[index];
     });
 
-    return 420; // returns top Y coordinate for line items
+    return 438 - tableHeaderHeight; // top Y below the table headings
   }
 
-  const ROW_HEIGHT = 18;
-  const ROWS_PER_PAGE_FULL = 18;
-  const ROWS_PER_PAGE_WITH_FOOTER = 11;
-
-  // Calculate total pages
-  let totalPages = 1;
-  if (lines.length > ROWS_PER_PAGE_WITH_FOOTER) {
-    const remaining = lines.length - ROWS_PER_PAGE_FULL;
-    totalPages = 1 + Math.ceil(Math.max(0, remaining) / ROWS_PER_PAGE_WITH_FOOTER) + (remaining <= 0 ? 1 : 0);
+  const preparedRows = lines.map((line, index) => {
+    const lineTotal = line.unitPrice == null ? null : Number(line.unitPrice) * line.qty;
+    const values = isPricedFlow
+      ? [
+          String(index + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
+          line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
+          line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", line.locationLabel,
+          line.unitPrice == null ? "—" : Number(line.unitPrice).toFixed(4),
+          lineTotal == null ? "—" : lineTotal.toFixed(2), "—",
+        ]
+      : [
+          String(index + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
+          line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
+          line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", "—", "—", "—", line.locationLabel,
+        ];
+    const height = Math.max(
+      22,
+      ...values.map((value, column) =>
+        wrapText(value, column === 4 ? bold : regular, RECEIPT_FONT_SIZE, widths[column]! - 8).length * RECEIPT_LINE_HEIGHT + 8,
+      ),
+    );
+    return { values, height };
+  });
+  if (preparedRows.some((row) => row.height > 340)) {
+    return NextResponse.json({ error: "A receipt line is too long to fit on a printable page. Review the line details before downloading again." }, { status: 409 });
   }
 
-  let currentPageIndex = 0;
-  let lineCursor = 0;
+  type ReceiptPdfRow = (typeof preparedRows)[number];
+  const rowPages: ReceiptPdfRow[][] = [];
+  let rowCursor = 0;
+  const finalPageCapacity = nonNullPickList.flowType === "vmi" ? 200 : 220;
+  while (rowCursor < preparedRows.length || rowPages.length === 0) {
+    const remainingHeight = preparedRows.slice(rowCursor).reduce((sum, row) => sum + row.height, 0);
+    if (remainingHeight <= finalPageCapacity) {
+      rowPages.push(preparedRows.slice(rowCursor));
+      rowCursor = preparedRows.length;
+      break;
+    }
+    const currentPage: ReceiptPdfRow[] = [];
+    let currentHeight = 0;
+    while (rowCursor < preparedRows.length) {
+      const next = preparedRows[rowCursor]!;
+      if (currentPage.length > 0 && currentHeight + next.height > 360) break;
+      currentPage.push(next);
+      currentHeight += next.height;
+      rowCursor += 1;
+      const remaining = preparedRows.slice(rowCursor).reduce((sum, row) => sum + row.height, 0);
+      if (remaining <= finalPageCapacity) break;
+    }
+    rowPages.push(currentPage);
+  }
+  const totalPages = rowPages.length;
 
-  while (lineCursor < lines.length || currentPageIndex === 0) {
-    currentPageIndex++;
-    const isFinalPage = (lines.length - lineCursor) <= ROWS_PER_PAGE_WITH_FOOTER || lineCursor >= lines.length;
+  for (const [pageOffset, pageRows] of rowPages.entries()) {
+    const currentPageIndex = pageOffset + 1;
+    const isFinalPage = currentPageIndex === totalPages;
     const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     let rowTop = renderDocumentHeader(page, currentPageIndex, totalPages);
 
-    const maxRowsThisPage = isFinalPage ? ROWS_PER_PAGE_WITH_FOOTER : ROWS_PER_PAGE_FULL;
-    const linesToRender = lines.slice(lineCursor, lineCursor + maxRowsThisPage);
-    lineCursor += linesToRender.length;
-
-    for (const [idxOffset, line] of linesToRender.entries()) {
-      const globalIndex = lineCursor - linesToRender.length + idxOffset;
+    for (const { values, height } of pageRows) {
       let x = MARGIN;
-      const lineTotal = line.unitPrice == null ? null : Number(line.unitPrice) * line.qty;
-      const values = isPricedFlow
-        ? [
-            String(globalIndex + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
-            line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
-            line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", line.locationLabel,
-            line.unitPrice == null ? "—" : Number(line.unitPrice).toFixed(4),
-            lineTotal == null ? "—" : lineTotal.toFixed(2), "—",
-          ]
-        : [
-            String(globalIndex + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
-            line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
-            line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", "—", "—", "—", line.locationLabel,
-          ];
       values.forEach((value, column) => {
         drawCell(
           page,
@@ -241,18 +261,18 @@ export async function GET(
           x,
           rowTop,
           widths[column],
-          ROW_HEIGHT,
+          height,
           column === 4 ? bold : regular,
           RECEIPT_FONT_SIZE,
           column < 4 ? "center" : "left"
         );
         x += widths[column];
       });
-      rowTop -= ROW_HEIGHT;
+      rowTop -= height;
     }
 
     // Render totals & footer only on final page
-    if (isFinalPage || lineCursor >= lines.length) {
+    if (isFinalPage) {
       let x = MARGIN;
       const totalQty = lines.reduce((sum, line) => sum + line.qty, 0);
       const totalBoxes = lines.reduce((sum, line) => sum + line.numberOfBoxes, 0);
@@ -289,7 +309,6 @@ export async function GET(
         page.drawText(label, { x: footerX + 6, y: footerTop - 12, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
         page.drawText("Signature / Printed Name / Date", { x: footerX + 6, y: footerTop - 40, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
       });
-      break;
     }
   }
 
@@ -297,7 +316,7 @@ export async function GET(
   return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${drNumber}.pdf"`,
+      "Content-Disposition": `${new URL(request.url).searchParams.get("download") === "1" ? "attachment" : "inline"}; filename="${drNumber}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

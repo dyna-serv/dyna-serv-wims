@@ -47,7 +47,7 @@ export type MigrationExceptionSummary = { id: string; severity: string; code: st
 export type MigrationSummaryResult =
   | {
       ok: true;
-      batch: { id: string; status: string; sourceFileName: string; openingDate: string; sourceRows: number };
+      batch: { id: string; status: string; sourceFileName: string; openingDate: string | null; sourceRows: number };
       exceptions: MigrationExceptionSummary[];
     }
   | { ok: false; error: string };
@@ -56,7 +56,7 @@ export type MigrationBatchListItem = {
   id: string;
   status: string;
   sourceFileName: string;
-  openingDate: string;
+  openingDate: string | null;
   createdAt: string;
   sourceRows: number;
   blockingIssues: number;
@@ -605,6 +605,8 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
       const existingContract = await db.select({ id: vmiContractTerms.id }).from(vmiContractTerms).where(eq(vmiContractTerms.partyId, partyId)).limit(1);
       if (existingContract.length > 0) throw new Error(`VMI contract terms already exist for ${partyName}; resolve the existing rate card before committing.`);
       const earliestEffectiveFrom = partyRates.map((rate) => rate.effectiveFrom).filter((value): value is string => Boolean(value)).sort()[0];
+      const contractEffectiveFrom = earliestEffectiveFrom ?? batch.openingDate;
+      if (!contractEffectiveFrom) throw new Error(`An opening date or effective date is required to commit rates for ${partyName}.`);
       await db.insert(vmiContractTerms).values({
         partyId,
         storageRatePerCbmDay: valueFor(/warehousing|storage/i, "0"),
@@ -615,7 +617,7 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
         documentationDefaultRateUsd: valueFor(/documentation/i, "0"),
         billingCurrency: currency,
         isActive: true,
-        effectiveFrom: earliestEffectiveFrom ? new Date(`${earliestEffectiveFrom}T00:00:00.000Z`) : new Date(batch.openingDate),
+        effectiveFrom: new Date(`${contractEffectiveFrom}T00:00:00.000Z`),
         createdByUserId: session.userId,
       });
 

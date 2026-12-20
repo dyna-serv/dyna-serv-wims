@@ -32,6 +32,7 @@ import { resolveHelpRoute } from "@/lib/help/resolver";
 import { filterVisibleHelpGuides } from "@/lib/help/visibility";
 import { PageGuideControl } from "@/components/help/PageGuideControl";
 import { AssistantLauncher } from "@/components/ai/AssistantLauncher";
+import { ThemeToggle } from "./ThemeToggle";
 
 const CONNECTIVITY_LABEL: Record<
   ReturnType<typeof useConnectivityStatus>,
@@ -338,7 +339,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             onClick={toggle}
             className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/5 text-primary transition-colors hover:bg-primary/10 active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
           >
-            <PanelLeftOpen size={25} strokeWidth={2} aria-hidden="true" />
+            <PanelLeftOpen size={18} strokeWidth={2} aria-hidden="true" />
           </button>
         )}
 
@@ -381,6 +382,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             )}
           </span>
           {pageGuide && <PageGuideControl guide={pageGuide} floor={tier === "floor"} />}
+          <ThemeToggle floor={tier === "floor"} />
           <button
             ref={mobileBellRef}
             type="button"
@@ -391,7 +393,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             onClick={() => setIsNotificationPanelOpen((open) => !open)}
             className="relative flex h-14 w-14 shrink-0 items-center justify-center text-text-primary active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <Bell size={20} aria-hidden="true" />
+            <Bell size={18} aria-hidden="true" />
             {unreadCount > 0 && (
               <span
                 data-testid="notification-badge"
@@ -415,7 +417,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/4 text-text-secondary shadow-xs transition-all hover:border-primary/30 hover:bg-primary/10 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               {isDesktopOpen ? (
-                <PanelLeftClose size={20} strokeWidth={2.2} aria-hidden="true" />
+                <PanelLeftClose size={18} strokeWidth={2.2} aria-hidden="true" />
               ) : (
                 <PanelLeftOpen size={20} strokeWidth={2.2} aria-hidden="true" />
               )}
@@ -461,7 +463,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               onClick={() => setIsNotificationPanelOpen((open) => !open)}
               className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <Bell size={22} aria-hidden="true" />
+              <Bell size={18} aria-hidden="true" />
               {unreadCount > 0 && (
                 <span
                   data-testid="notification-badge"
@@ -471,6 +473,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                 </span>
               )}
             </button>
+            <ThemeToggle />
             {pageGuide && <PageGuideControl guide={pageGuide} floor={tier === "floor"} />}
             {canManageAccess && (
               <Link
@@ -478,7 +481,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                 aria-label="Settings"
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <Settings size={21} aria-hidden="true" />
+                <Settings size={18} aria-hidden="true" />
               </Link>
             )}
             <div className="relative shrink-0">
@@ -489,7 +492,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                 onClick={() => setIsShortcutPanelOpen((open) => !open)}
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <Keyboard size={21} aria-hidden="true" />
+                <Keyboard size={18} aria-hidden="true" />
               </button>
               {isShortcutPanelOpen && (
                 <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[280px] rounded-xl border border-border bg-surface p-2 shadow-elevation-2">

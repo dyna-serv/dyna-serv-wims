@@ -19,7 +19,7 @@ Reviewed the shared theme, workflow alerts and badges, focus indicators, and das
 
 ## Verification
 
-`node scripts/audit-dark-appearance.mjs` compiles the application CSS and checks representative Chromium fixtures. Measured body text 15.21:1, muted text 10.72:1, links 9.30:1, solid action text 10.34:1, and shared status headings 8.89–11.07:1. Keyboard focus, forced-colors outlines, and representative print contrast passed. These measurements apply to the fixtures and their tested surfaces.
+`node scripts/audit-dark-appearance.mjs` compiles the application CSS and checks representative Chromium fixtures. With the metallic charcoal palette, measured body text 10.98:1, secondary text 9.14:1, links 7.08:1, solid action text 10.34:1, inputs 14.09:1, and shared status headings 8.89–11.07:1. The brightest simulated metallic card highlight keeps secondary text at 7.48:1 and links at 5.79:1. Keyboard focus, forced-colors outlines, increased contrast, and representative print contrast passed. These measurements apply to the tested fixtures and surfaces. See the [metallic charcoal design system](dark-mode-design-system.md) for tokens and motion behavior.
 
 Focused Alert, Badge, CardAlertFloor, and report modal tests passed, 38 tests total.
 

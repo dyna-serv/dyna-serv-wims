@@ -1050,63 +1050,63 @@ describe("ShellChrome desktop sidebar toggle (2026-08-17)", () => {
     expect(main.className).toContain("lg:pl-[264px]");
   });
 
-  it("renders a desktop navigation toggle button, collapsed by default", () => {
+  it("renders a desktop navigation toggle button, expanded by default", () => {
     render(
       <ShellChrome>
         <div>page</div>
       </ShellChrome>,
     );
-    const toggle = screen.getByRole("button", { name: /expand navigation/i });
+    const toggle = screen.getByRole("button", { name: /collapse navigation/i });
     expect(toggle).toBeInTheDocument();
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("ShellNavigation receives desktopOpen: false by default", () => {
+  it("ShellNavigation receives desktopOpen: true by default", () => {
     render(
       <ShellChrome>
         <div>page</div>
       </ShellChrome>,
     );
-    expect(screen.getByTestId("shell-navigation")).toHaveAttribute(
-      "data-desktop-open",
-      "false",
-    );
-  });
-
-  it("clicking the toggle expands the sidebar and forwards desktopOpen: true", async () => {
-    const user = userEvent.setup();
-    render(
-      <ShellChrome>
-        <div>page</div>
-      </ShellChrome>,
-    );
-    const toggle = screen.getByRole("button", { name: /expand navigation/i });
-    await user.click(toggle);
-
-    const expandedToggle = screen.getByRole("button", { name: /collapse navigation/i });
-    expect(expandedToggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("shell-navigation")).toHaveAttribute(
       "data-desktop-open",
       "true",
     );
   });
 
-  it("clicking the toggle twice returns to the collapsed state", async () => {
+  it("clicking the toggle collapses the sidebar and forwards desktopOpen: false", async () => {
     const user = userEvent.setup();
     render(
       <ShellChrome>
         <div>page</div>
       </ShellChrome>,
     );
-    const toggle = screen.getByRole("button", { name: /expand navigation/i });
+    const toggle = screen.getByRole("button", { name: /collapse navigation/i });
     await user.click(toggle);
-    await user.click(screen.getByRole("button", { name: /collapse navigation/i }));
 
     const collapsedToggle = screen.getByRole("button", { name: /expand navigation/i });
     expect(collapsedToggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByTestId("shell-navigation")).toHaveAttribute(
       "data-desktop-open",
       "false",
+    );
+  });
+
+  it("clicking the toggle twice returns to the expanded state", async () => {
+    const user = userEvent.setup();
+    render(
+      <ShellChrome>
+        <div>page</div>
+      </ShellChrome>,
+    );
+    const toggle = screen.getByRole("button", { name: /collapse navigation/i });
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: /expand navigation/i }));
+
+    const expandedToggle = screen.getByRole("button", { name: /collapse navigation/i });
+    expect(expandedToggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("shell-navigation")).toHaveAttribute(
+      "data-desktop-open",
+      "true",
     );
   });
 });

@@ -79,7 +79,7 @@ export function DocumentPreviewModal({
 
   // Resolve active document URLs and titles based on switcher
   const isWrrGroup = doc.documentType === "wrr" || doc.documentType === "inbound_receipt";
-  const isPickGroup = doc.documentType === "pick_list" || doc.documentType === "acknowledgement_receipt";
+  const isPickGroup = doc.documentType === "pick_list";
 
   let activeTitle = doc.title;
   let activeNumber = doc.documentNumber;
@@ -87,29 +87,41 @@ export function DocumentPreviewModal({
   let activeDownloadUrl = doc.downloadUrl;
 
   if (isWrrGroup) {
-    if (activeTab === "primary") {
+    if (doc.documentType === "inbound_receipt") {
+      activeTitle = "Inbound Goods Turnover Receipt";
+      activeNumber = `IGR-${doc.documentNumber.replace(/^WRR-/, "").replace(/^IGR-/, "")}`;
+      activePreviewUrl = `/receiving/${doc.id}/receipt`;
+      activeDownloadUrl = `/api/receiving/${doc.id}/receipt-pdf`;
+    } else if (activeTab === "primary") {
       activeTitle = "Warehouse Receiving Report (WRR)";
       activeNumber = doc.documentNumber.startsWith("IGR-") ? `WRR-${doc.documentNumber.replace(/^IGR-/, "")}` : doc.documentNumber;
       activePreviewUrl = `/receiving/${doc.id}/print`;
-      activeDownloadUrl = `/receiving/${doc.id}/print`;
+      activeDownloadUrl = `/api/receiving/${doc.id}/pdf`;
     } else {
       activeTitle = "Inbound Goods Turnover Receipt";
       activeNumber = `IGR-${doc.documentNumber.replace(/^WRR-/, "").replace(/^IGR-/, "")}`;
       activePreviewUrl = `/receiving/${doc.id}/receipt`;
-      activeDownloadUrl = `/receiving/${doc.id}/receipt`;
+      activeDownloadUrl = `/api/receiving/${doc.id}/receipt-pdf`;
     }
+  } else if (doc.documentType === "acknowledgement_receipt") {
+    activeTitle = "Delivery Receipt & Acknowledgement Receipt (DR / AR)";
+    const receiptPath = doc.downloadUrl?.match(/^\/pick-lists\/([^/]+)\/receipt$/);
+    activeDownloadUrl = receiptPath ? `/api/pick-lists/${receiptPath[1]}/receipt?download=1` : doc.downloadUrl;
   } else if (isPickGroup) {
     if (activeTab === "primary") {
       activeTitle = "Pick List Work Order";
       activeNumber = doc.documentNumber;
       activePreviewUrl = `/pick-lists/${doc.id}/print`;
-      activeDownloadUrl = `/pick-lists/${doc.id}/print`;
+      activeDownloadUrl = `/api/pick-lists/${doc.id}/work-order`;
     } else {
       activeTitle = "Imported Delivery Request Authorization (DRA)";
       activeNumber = `DRA-${doc.documentNumber.replace(/^PL-/, "")}`;
       activePreviewUrl = doc.downloadUrl?.startsWith("http") ? doc.downloadUrl : doc.previewUrl;
-      activeDownloadUrl = activePreviewUrl;
+      const receiptPath = doc.downloadUrl?.match(/^\/pick-lists\/([^/]+)\/receipt$/);
+      activeDownloadUrl = receiptPath ? `/api/pick-lists/${receiptPath[1]}/receipt?download=1` : activePreviewUrl;
     }
+  } else if (doc.documentType === "soa") {
+    activeDownloadUrl = `/api/billing/vmi/${doc.id}/documents/vmi_statement_of_account?download=1`;
   }
 
   const handlePrint = () => {
@@ -151,7 +163,7 @@ export function DocumentPreviewModal({
                 </span>
 
                 {/* In-Modal Document Switcher for WRR / Inbound Receipt */}
-                {isWrrGroup && (
+                {doc.documentType === "wrr" && (
                   <div className="ml-2 flex items-center rounded-xl border border-brand-navy/20 bg-brand-navy/5 p-0.5 text-xs font-bold">
                     <button
                       type="button"

@@ -1,6 +1,7 @@
 import { rgb } from "pdf-lib";
+import { DOCUMENT_FONT_SIZE } from "./document-contract";
 export const PDF_PAGE = {
-  portrait: { width: 612, height: 792 },
+  portrait: { width: 595.28, height: 841.89 },
   landscape: { width: 841.89, height: 595.28 },
 } as const;
 
@@ -8,18 +9,18 @@ export const PDF_PAGE = {
  * PDF points are not CSS pixels. Keep body copy readable while reserving
  * enough room for operational tables to wrap instead of colliding.
  */
-export const PDF_FONT_SIZE = 9;
+export const PDF_FONT_SIZE = DOCUMENT_FONT_SIZE;
 
 export const PDF_TYPE_SCALE = {
-  caption: 7,
-  table: 8,
+  caption: DOCUMENT_FONT_SIZE,
+  table: DOCUMENT_FONT_SIZE,
   body: PDF_FONT_SIZE,
-  section: 11,
-  title: 15,
+  section: DOCUMENT_FONT_SIZE,
+  title: DOCUMENT_FONT_SIZE,
 } as const;
 
 export const PDF_THEME = {
-  margin: 28,
+  margin: 22.68,
   ink: rgb(0.07, 0.1, 0.16),
   muted: rgb(0.39, 0.46, 0.58),
   grid: rgb(0.75, 0.8, 0.88),

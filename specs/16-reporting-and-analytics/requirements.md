@@ -82,3 +82,20 @@ of this feature's requirements, design, and tasks.
    generation or preview SHALL not be represented as functional.
 
 Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+## Pending card typography amendment (2026-12-20)
+
+Status: Approved. Product/Operations Lead and Technical Lead approval reported
+by the user on 2026-12-20. Report data, calculations, financial authorization,
+and chart interactions are unchanged.
+
+### R8 — Reports and Analytics card heading scale
+
+1. Card-level section headings in Reports and Analytics SHALL use 20px type
+   where the approved design currently uses 24px.
+2. Nested/secondary card headings SHALL use 16px type where they currently use
+   20px.
+3. Page titles, KPI values, chart axes, body copy, labels, and floor-screen
+   typography SHALL retain their existing roles and sizes.
+4. Headings SHALL wrap without overlap or clipping at supported viewport widths
+   and browser zoom.

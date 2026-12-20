@@ -34,7 +34,7 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
 
   const handleDownload = useCallback((r: AcknowledgementReceiptArchiveRow) => {
     if (typeof window !== "undefined") {
-      window.open(`/pick-lists/${r.pickListId}/receipt`, "_blank");
+      window.location.assign(`/api/pick-lists/${r.pickListId}/receipt?download=1`);
     }
   }, []);
 

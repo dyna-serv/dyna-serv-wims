@@ -259,7 +259,7 @@ export function VmiConsignmentSection({
       {/* ── Sell-Through Rate by Ownership Chart ─────────────────────────────── */}
       <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
         <div className="mb-4">
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             Sell-Through &amp; Depletion Velocity by Ownership
           </h3>
           <p className="font-body text-xs text-text-grey">
@@ -291,7 +291,7 @@ export function VmiConsignmentSection({
       {/* ── Consignment Liability Aging Report Table ─────────────────────────── */}
       <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
         <div className="mb-4">
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             Consignment Liability Aging Report
           </h3>
           <p className="font-body text-xs text-text-grey">
@@ -312,7 +312,7 @@ export function VmiConsignmentSection({
       {/* ── Vendor Scorecards Table ──────────────────────────────────────────── */}
       <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
         <div className="mb-4">
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             Vendor Scorecards (Fill Rate &amp; Inbound Accuracy)
           </h3>
           <p className="font-body text-xs text-text-grey">

@@ -1,17 +1,23 @@
 # One-Time Data Migration and Simulation Seeding - Requirements
-> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
-
 
 Status: Approved
 
-## Approved amendment — pallet-only turnover identity (2026-12-17)
+## Approved palletization timing amendment
 
-Data migration may import aggregate item/lot/location/carton quantities and historical identifiers as legacy audit data. It SHALL NOT fabricate per-carton QR identities from aggregate counts. Turnover palletization is a separate reviewed step that groups migrated quantities by physical pallet/rack, creates one unique Pallet ID per physical pallet, and records item/lot quantities and location. Migration source rows remain traceable to resulting pallet contents.
+The approved 2026-12-20 palletization amendment supersedes the 2026-12-17
+separate post-import turnover timing. Opening counts, source-linked physical
+pallet manifests, balances, and opening transactions are confirmed in one
+migration commit. Physical carton identities are not invented, and each live
+pallet occupies one storage position.
 
-Imported opening-balance lots SHALL remain staged and unavailable to pallet-based picking until turnover palletization is confirmed. The approved turnover plan groups all imported item/lot balances for one active storage position into one mixed pallet, preserving each source row as a separate item/lot content row. The operator SHALL confirm the physical count and rack assignment before one Pallet ID is issued for each occupied position. Palletization SHALL create no additional stock movement or quantity; the content total must equal the unchanged opening balance exactly.
+## Approved amendment notice
 
-- Product Owner: User, explicit approval in conversation, 2026-12-17.
-- Second approver: System standing approval convention, 2026-12-17.
+The approved [amendment-multi-organization-history-and-ux.md](amendment-multi-organization-history-and-ux.md)
+supersedes conflicting UBoT-only and reference-only historical clauses below.
+The required Specs 01, 04, 07, and 08 historical-import contract amendments
+are approved and linked from their parent specs. Historical pick-list or
+acknowledgement-receipt documents are not synthesized; Spec 10 is not a write
+dependency for the approved ledger-only history contract.
 
 ## Confirmed Initial Migration Decisions
 
@@ -153,6 +159,11 @@ resolution state. Failed rows SHALL not be silently discarded or committed.
    acknowledgement documents that do not exist in the source evidence.
 5. Unresolved ownership, lot, location, or quantity issues SHALL block commit or
    be explicitly approved as migration exceptions by an authorized user.
+6. Each batch SHALL include a Palletize review tab to record real physical pallet manifests after opening-stock counts are reviewed. Every manifest row SHALL link to the migration batch and source workbook row, item-scoped lot, exact location, carton count, and base-unit quantity.
+7. Pallet IDs SHALL be server-generated and committed with opening stock, pallet manifests, source links, and transactions in one idempotent batch. A pallet has one destination; physical splits create child pallet IDs and preserve row-level quantities.
+8. Migration SHALL not create synthetic WRRs. Quantities with no physical pallet remain explicit loose/unassigned values where the inventory model supports them; unresolved quantities block approval.
+
+The detailed batch Palletize flow is specified in [amendment-palletization.md](amendment-palletization.md).
 
 Historical sheets SHALL remain linked to the migration batch as reference
 evidence unless a separate historical-import mode is approved. A historical
@@ -193,7 +204,7 @@ not be treated as an active synchronization source.
 
 - continuous legacy-system synchronization;
 - importing every historical movement by default;
-- reconstructing missing carton identities from aggregate counts;
+- reconstructing individual physical identities from aggregate counts;
 - importing derived Excel billing ledgers as authoritative WIMS balances;
 - automatic invention of missing owners, lots, locations, dates, or prices; and
 - changing the approved receiving, withdrawal, inspection, or billing workflow.
@@ -210,6 +221,13 @@ not be treated as an active synchronization source.
   opening snapshot.
 - Replaying the same committed batch is idempotently rejected or recognized.
 - Subsequent simulation activity is created through normal WIMS workflows.
+
+## Approved amendment acceptance criteria (implementation gated)
+
+See the proposed amendment for multi-organization setup, per-party/model
+mapping, historical movement import boundaries, reconciliation, and the
+Setup → Review → Confirm flow. These criteria are approved by the amendment;
+implementation remains gated by the dependent contract approvals listed in it.
 
 ## Sign-off
 

@@ -116,12 +116,13 @@ export interface DesktopSidebarState {
 /**
  * Manages the DESKTOP (lg+) sidebar's collapsed/expanded state — distinct
  * from useShellSidebar above, which is the mobile drawer's open/close state
- * and only ever applies below the lg breakpoint. Defaults collapsed so the
- * content workspace receives the maximum width until the user expands it.
+ * and only ever applies below the lg breakpoint. Defaults expanded so every
+ * destination is labeled and discoverable; users can collapse it with the
+ * existing header control when they want more content width.
  * Same intentionally-simple useState-only pattern as useShellSidebar.
  */
 export function useDesktopSidebar(): DesktopSidebarState {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
 
   return {
     isOpen,

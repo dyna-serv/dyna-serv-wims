@@ -233,3 +233,41 @@ branding, mobile-first floor contracts, authorization, and data source
 contracts remain authoritative.
 
 Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+## Greeting, queue, card typography, and density amendment (2026-12-20)
+
+Approved by the Technical Lead and Product/Operations Lead as reported by the
+user on 2026-12-20.
+
+- Render an office-only greeting in the dashboard's existing heading area.
+  Resolve the display name from the authenticated server session/profile
+  already supplied to the page; do not add a new identity query or accept a
+  client-provided name. Fall back to a neutral greeting if no display name is
+  present. Format date/time with the established format settings and
+  Asia/Manila warehouse business timezone; show the timezone abbreviation.
+- Use a small client clock for live time updates, initialized from a
+  server-provided timestamp to avoid hydration mismatch. Update at minute
+  boundaries and pause/clean up timers on unmount. Date/time is presentation
+  context only and does not filter dashboard data.
+- Keep the four existing queue sources in Current Work. In Needs Attention,
+  render only low stock and overdue approvals. Do not load or re-render the
+  discrepancy source there; the Current Work row remains canonical for that
+  queue and retains its existing link and access checks.
+- Set card section headings to 20px/28px and nested/secondary card headings to
+  16px/24px using existing semantic type tokens/utilities where available.
+  Do not change page-level headings, KPI/value roles, body copy, labels, or
+  floor-screen scales. Keep long headings wrapping and verify at narrow
+  containers and browser zoom.
+- Use content-sized rows and a consistent 12px–16px dashboard gutter. Prevent
+  independent widgets from setting shared row height: where the CSS grid would
+  otherwise leave a large blank region beside a taller widget, use a
+  content-flow layout (for example, separate row groups or balanced columns)
+  while preserving the approved reading order and the user’s saved ordering.
+  View-mode widgets grow with content and do not create nested scroll areas.
+
+Apple HIG Typography, Layout, and Accessibility guidance reviewed on
+2026-12-20: use size and weight to communicate hierarchy, preserve legibility
+and text scaling, and adapt constrained inline content without truncation.
+Applied as accessible responsive web guidance; approved WIMS tokens and floor
+contracts remain authoritative. Local impeccable typeset/layout and craft-floor
+guidance reviewed.

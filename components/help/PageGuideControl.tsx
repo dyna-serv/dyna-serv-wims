@@ -87,7 +87,7 @@ export function PageGuideControl({
       onClick={() => setIsOpen((open) => !open)}
       className={`inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface text-text-primary shadow-xs transition-colors hover:bg-background active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${floor ? "h-14 w-14" : "h-11 w-11"}`}
     >
-      <BookOpen size={20} aria-hidden="true" />
+      <BookOpen size={18} aria-hidden="true" />
       <span className="sr-only">Page guide</span>
     </button>
   );

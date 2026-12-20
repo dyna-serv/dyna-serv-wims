@@ -1,0 +1,123 @@
+import * as XLSX from "xlsx";
+import type { MigrationSheetScopeInput } from "./types";
+import { inspectSheetMatrix } from "./workbook-structure";
+
+export type MappedWorkbookRow = {
+  sheetName: string;
+  sourceRowNumber: number;
+  organizationPartyId: string;
+  flowType: MigrationSheetScopeInput["flowType"];
+  profileRole: MigrationSheetScopeInput["profileRole"];
+  status: "ready" | "evidence_only";
+  sourceData: Record<string, unknown>;
+  normalizedData: Record<string, unknown>;
+};
+
+export type MappedWorkbookResult =
+  | { ok: true; rows: MappedWorkbookRow[] }
+  | { ok: false; errors: string[] };
+
+function cellText(value: unknown): string {
+  return value === null || value === undefined ? "" : String(value).trim();
+}
+
+function normalizeMappedValue(value: unknown, canonicalField: string): unknown {
+  if (canonicalField !== "movement_date") return value;
+  if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10);
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const parsed = XLSX.SSF.parse_date_code(value);
+    if (parsed) return `${String(parsed.y).padStart(4, "0")}-${String(parsed.m).padStart(2, "0")}-${String(parsed.d).padStart(2, "0")}`;
+  }
+  return cellText(value);
+}
+
+export function parseMappedWorkbook(
+  buffer: Buffer,
+  input: { profileKey: string; profileVersion: string; scopes: MigrationSheetScopeInput[] },
+): MappedWorkbookResult {
+  if (!input.profileKey.trim() || !input.profileVersion.trim()) return { ok: false, errors: ["A profile key and version are required."] };
+  const workbook = XLSX.read(buffer, { type: "buffer", cellDates: false, raw: true });
+  const errors: string[] = [];
+  const rows: MappedWorkbookRow[] = [];
+  const assignedSheets = new Set<string>();
+
+  for (const scope of input.scopes) {
+    if (!scope.organizationPartyId || !scope.flowType || !scope.profileRole || scope.sheetNames.length === 0) {
+      errors.push("Each sheet scope requires an organization, inventory model, profile role, and at least one sheet.");
+      continue;
+    }
+    for (const name of scope.sheetNames) {
+      if (assignedSheets.has(name)) {
+        errors.push(`Sheet '${name}' is assigned to more than one scope.`);
+        continue;
+      }
+      assignedSheets.add(name);
+      const sheet = workbook.Sheets[name];
+      if (!sheet) {
+        errors.push(`Mapped sheet '${name}' was not found in the workbook.`);
+        continue;
+      }
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "", raw: true });
+      const structure = inspectSheetMatrix(name, matrix);
+      const headers = structure.headers;
+      if (headers.length === 0 || structure.rowCount === 0) {
+        errors.push(`Sheet '${name}' has no readable header and data rows. Choose a populated sheet or check the workbook export.`);
+        continue;
+      }
+      const headerIndex = structure.headerRowNumber - 1;
+      const seenHeaders = new Set<string>();
+      for (const header of headers.filter(Boolean)) {
+        const key = header.toLocaleLowerCase();
+        if (seenHeaders.has(key)) errors.push(`Sheet '${name}' has an ambiguous duplicate header '${header}'.`);
+        seenHeaders.add(key);
+      }
+      const mappedIndexes = new Map<number, string>();
+      const usedCanonical = new Set<string>();
+      for (const mapping of scope.columnMappings) {
+        const matches = headers.flatMap((header, index) => header === mapping.sourceHeader ? [index] : []);
+        if (matches.length !== 1 || usedCanonical.has(mapping.canonicalField)) {
+          errors.push(`Sheet '${name}' has an ambiguous or duplicate mapping for '${mapping.sourceHeader}' → '${mapping.canonicalField}'.`);
+          continue;
+        }
+        mappedIndexes.set(matches[0], mapping.canonicalField);
+        usedCanonical.add(mapping.canonicalField);
+      }
+      for (const mapping of scope.columnMappings.filter((item) => item.required)) {
+        if (!headers.includes(mapping.sourceHeader)) errors.push(`Sheet '${name}' is missing required mapped column '${mapping.sourceHeader}'.`);
+      }
+      if (scope.profileRole !== "reconciliation_evidence" && scope.profileRole !== "archive_only") {
+        const mappedFields = new Set(scope.columnMappings.map((mapping) => mapping.canonicalField));
+        const requiredFields = scope.profileRole === "master_data"
+          ? mappedFields.has("party_name") ? ["party_name", "party_code", "party_role"]
+            : mappedFields.has("item_code") ? ["item_code", "item_name", "volume_cbm"]
+              : mappedFields.has("location") ? ["location", "zone", "location_type"] : []
+          : ["item_code", "quantity"];
+        for (const field of requiredFields) {
+          if (!usedCanonical.has(field)) errors.push(`Sheet '${name}' must explicitly map required field '${field}'.`);
+        }
+      }
+      if (errors.some((message) => message.includes(`Sheet '${name}'`))) continue;
+
+      for (let index = headerIndex + 1; index < matrix.length; index += 1) {
+        const values = matrix[index] ?? [];
+        if (!values.some((value) => cellText(value) !== "")) continue;
+        const sourceData = Object.fromEntries(headers.map((header, column) => [header || `column_${column + 1}`, values[column] ?? ""]));
+        const normalizedData: Record<string, unknown> = {};
+        for (const [column, canonicalField] of mappedIndexes) normalizedData[canonicalField] = normalizeMappedValue(values[column] ?? "", canonicalField);
+        rows.push({
+          sheetName: name,
+          sourceRowNumber: index + 1,
+          organizationPartyId: scope.organizationPartyId,
+          flowType: scope.flowType,
+          profileRole: scope.profileRole,
+          status: scope.profileRole === "reconciliation_evidence" || scope.profileRole === "archive_only" ? "evidence_only" : "ready",
+          sourceData,
+          normalizedData,
+        });
+      }
+    }
+  }
+  const unassigned = workbook.SheetNames.filter((name) => !assignedSheets.has(name));
+  if (unassigned.length > 0) errors.push(`Every workbook sheet needs an explicit scope or evidence-only mapping: ${unassigned.join(", ")}.`);
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, rows };
+}

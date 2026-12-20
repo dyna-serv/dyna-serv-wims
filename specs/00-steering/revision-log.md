@@ -1,4 +1,32 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-20 — Approval queue responsive review and action feedback
+
+The Approval Queue keeps the existing approval lifecycle: create a request,
+review its target snapshot, record an append-only approve/reject decision, and
+soft-archive expired requests while retaining their history. The UI now uses
+compact actionable queue counts, a single filter/action card, stacked request
+cards below the desktop table breakpoint, and the shared accessible modal for
+review, creation, and explicit archive confirmation. Approval results remain
+visible as persistent in-page status after the server confirms them; transient
+toasts are reserved for secondary, low-risk feedback. The global shell remains
+the breadcrumb/navigation source, and labeled controls do not get redundant
+tooltips or popovers.
+
+Reviewed Apple HIG Layout, Accessibility, Alerts, and Buttons guidance and the
+local `impeccable` Operate, Audit, and Craft Floor guidance. Applied responsive
+hierarchy, keyboard-operable dialogs, visible action state, clear destructive
+scope, and touch-sized controls without changing approval or retention rules.
+
+## 2026-12-20 — Dashboard zoom and card overflow correction
+
+The Product Owner supplied dashboard screenshots showing oversized stock
+figures, narrow-card overflow, and Recent Activity timestamps crowding long
+descriptions. Within the approved Spec 27 presentation contract, stock metric
+typography and columns now use a compact responsive scale, and activity entries
+stack timestamps when cards are narrow. Apple HIG Layout and Accessibility
+guidance was reviewed and translated to responsive web layout and readable
+text; brand and floor workflows remain unchanged.
+
 ## 2026-12-20 — Floating assistant docks to screen edges
 
 The Product Owner requested that the draggable assistant launcher not remain
@@ -3899,3 +3927,91 @@ Apple HIG Lists and Tables, Disclosure Controls, and Accessibility were reviewed
 ## 2026-12-20 — Dedicated Locations editing surface
 
 The Locations table retains Map and View actions and uses one Edit Locations entry point. The editor presents searchable rack selection beside single-rack configuration and selected-rack capacity updates. It reuses the versioned rack and bulk position save actions; blank bulk fields remain unchanged, and the user reviews affected racks and positions before applying changes. Apple HIG Lists and Tables, Layout, and Disclosure Controls were reviewed for clear selection feedback, responsive panels, and progressively shown defaults. These were applied as accessible web patterns without claiming Apple-platform conformance.
+
+## 2026-12-20 — Requester approval history and application audit-log review
+
+Unified the requester and reviewer experiences in `/approvals` with
+permission-aware **Review Queue** and **My Requests** tabs. Users with only
+`fifo_override.request` see their own FIFO override history; users who also
+have `fifo_override.approve` can switch to the reviewer queue. The legacy
+`/approvals/mine` path redirects to the My Requests tab. The single shell entry
+is visible with either capability so custom reviewer-only roles can still
+reach the queue. Request details retain the requester-only RLS boundary. No
+request cancellation action was added because the current approved UI/command
+surface does not provide one.
+
+The application audit review is documented in
+`application-audit-log-audit-2026-12-20.md`. The shared ledger covers selected
+security/admin and operational mutations, but it is not a record of every
+page/ledger/document view and mutation coverage is not uniform. Approval
+request/decision rows, inventory transactions, and document/domain events
+remain separate canonical histories. The typed `recordAudit()` helper has no
+current producer call sites. Follow-up should prioritize
+transaction-coupled mutation logging and selective access events for sensitive
+details, PDF downloads, and exports; routine list reads should not be logged by
+default. The review also records that the classification migration is present
+although the December 11 revision entry still describes it as drafted, and
+that permanent tiered-retention implementation/deployment was not verified.
+
+Apple HIG Tab Bars, Lists and Tables, and Design Principles were reviewed for
+related view navigation, list scannability, navigation feedback, consistent
+status presentation, and accessibility. These were applied as responsive web
+patterns with straight active underlines within the approved floor-first
+design; no Apple-platform conformance is claimed.
+`git diff --check` passes; no test suite was run.
+
+## 2026-12-20 — Sidebar discoverability and dark appearance
+
+The desktop sidebar now opens expanded so destination labels are immediately
+visible; the existing header control still lets users collapse it. In dark
+mode, the sidebar uses the metallic charcoal surface and a neutral raised
+active row, with a slim blue marker and icon to preserve the active cue. This
+keeps the active state distinguishable without making the whole sidebar a
+saturated navy block.
+
+Apple HIG Accessibility and Navigation and Search were reviewed. The change
+uses persistent destination labels, a distinct active marker, and readable
+contrast, translated to web navigation patterns alongside approved spec 05
+and the UI/UX design plan. Apple-platform conformance is not claimed.
+
+## 2026-12-20 — Dark component coverage and sidebar elevation
+
+Extended the metallic charcoal dark appearance to cover warehouse diagram SVG
+fills and outlines and the navy series used by scatter plots. The dark desktop
+sidebar now uses a directional shadow and a subtle inset edge highlight to
+separate navigation from content while retaining its solid surface.
+
+Reviewed Apple HIG Dark Mode, Materials, Color, and Accessibility guidance
+alongside the approved UI shell design plan: maintain legibility in both
+appearances, use contrast for text and controls, distinguish navigation with a
+restrained solid material, and keep meaning available beyond color alone.
+Applied those principles as accessible web patterns; no Apple-platform
+conformance is claimed.
+
+## 2026-12-20 — Multi-organization migration and opening-stock palletization
+
+Implemented the approved multi-organization Setup → Review → Palletize →
+Confirm flow. Opening stock, live pallets, source-linked manifests, balances,
+and audit transactions commit together. Historical movement imports remain
+ledger-only. The Palletize screen preserves the one-pallet-per-storage
+position and no-carton-identity rules from Spec 23. The design follows the
+approved WIMS UI plan and applies the Unslop UI craft guidance to sheet
+progressive disclosure, count review, and ID-only pallet label printing.
+
+## 2026-12-20 — Dashboard density, greeting, and card heading scale
+
+Applied the user-approved amendments in specs 27 and 16 to the office dashboard
+and Reports and Analytics. The dashboard now greets the authenticated user,
+shows a live weekday/date/time using the configured facility timezone and
+clock format, and no longer repeats receiving discrepancies under Needs
+Attention. Dashboard cards use content-driven sizing with compact, consistent
+gutters; featured cards balance Current Work and Needs Attention alongside the
+calendar, and view-mode widgets no longer impose independent scrolling. Card
+section headings use the approved 20px scale and nested headings use 16px;
+page headings, KPI values, and floor-screen typography retain their roles.
+
+Apple HIG Typography, Layout, and Accessibility were reviewed for hierarchy,
+legibility, constrained layout, and responsive text. The principles were
+applied as accessible web patterns alongside the approved specs, design plan,
+and local impeccable typeset/layout and craft-floor guidance. No Apple-platform
+conformance is claimed.

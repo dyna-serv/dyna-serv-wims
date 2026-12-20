@@ -305,3 +305,21 @@ reconciliation, 2026-12-18.
 Testing: no analytics calculations or query contracts change. Do not mark
 runtime/accessibility/PDF validation complete until the specified evidence is
 actually recorded.
+
+## Card typography amendment (2026-12-20)
+
+Status: Approved by both required leads, as reported by the user on
+2026-12-20.
+
+- [ ] Apply 20px/28px primary card headings and 16px/24px nested card headings
+  across Reports and Analytics, preserving page title, KPI, body, axis, legend,
+  and floor typography (requirements R8; design Pending amendment).
+- [ ] Verify card headings at 375px, 768px, 1280px, and browser zoom for
+  wrapping, contrast, keyboard/assistive structure, and no overlap.
+- [ ] Run focused tests, typecheck, lint, and build; obtain
+  `design-system-auditor` review.
+
+### Required amendment sign-offs
+
+- [x] Technical Lead: User-reported approval, 2026-12-20.
+- [x] Product/Operations Lead: User-reported approval, 2026-12-20.

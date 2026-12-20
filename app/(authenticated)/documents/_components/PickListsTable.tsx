@@ -34,7 +34,7 @@ export function PickListsTable({ rows, filters }: PickListsTableProps) {
 
   const handleDownload = useCallback((r: PickListArchiveRow) => {
     if (typeof window !== "undefined") {
-      window.open(`/pick-lists/${r.pickListId}/print`, "_blank");
+      window.location.assign(`/api/pick-lists/${r.pickListId}/work-order`);
     }
   }, []);
 

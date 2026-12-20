@@ -95,7 +95,7 @@ export function TemplateCardGrid({
   return (
     <div className="@container space-y-4">
       <div>
-        <h3 className="flex items-center gap-2 font-heading text-title-md font-bold text-brand-navy dark:text-zinc-100">
+        <h3 className="flex items-center gap-2 font-heading text-headline-sm font-bold text-brand-navy dark:text-zinc-100">
           <FileText size={18} className="text-brand-navy dark:text-blue-400" aria-hidden="true" />
           Pre-Built Report Templates &amp; Quick Runners
         </h3>
@@ -133,7 +133,7 @@ export function TemplateCardGrid({
                   </span>
                 </div>
 
-                <h4 className="mt-2.5 font-heading text-subgroup-title font-bold text-brand-navy @5xl:text-title-sm">
+                <h4 className="mt-2.5 font-heading text-body-md font-bold text-brand-navy">
                   {tpl.title}
                 </h4>
 

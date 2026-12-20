@@ -6,8 +6,8 @@
 //   specs/00-steering/ui-ux-design-plan.md §2 (typography), §6 (office Level 1
 //     elevation: bg-surface-white), §9 (office table pattern)
 //
-// Surface: Office. Capability gate: fifo_override.approve (supervisor, global scope).
-// Design.md §4: fifo_override.approve granted to supervisor only.
+// Surface: Shared. Requesters see their own requests; reviewers additionally
+// see the queue. Each view remains separately permission-gated.
 // Offline: approval queue operations are Tier 2 — online only, never cached.
 
 import Link from "next/link";
@@ -31,6 +31,29 @@ import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { eq, and, isNull, isNotNull, sql } from "drizzle-orm";
 import { ApprovalsFilterableTable } from "./_components/ApprovalsFilterableTable";
+import MyApprovalRequestsView from "./_components/MyApprovalRequestsView";
+
+function ApprovalCenterTabs({ active, showMyRequests }: { active: "review" | "mine"; showMyRequests: boolean }) {
+  if (!showMyRequests) return null;
+  return (
+    <nav aria-label="Approval sections" className="grid grid-cols-2 border-b border-outline-variant/40 sm:inline-flex sm:min-w-[24rem]">
+      <Link
+        href="/approvals"
+        aria-current={active === "review" ? "page" : undefined}
+        className={`inline-flex min-h-12 items-center justify-center border-b-[3px] px-4 text-center font-label text-label-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${active === "review" ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}
+      >
+        Review Queue
+      </Link>
+      <Link
+        href="/approvals?view=mine"
+        aria-current={active === "mine" ? "page" : undefined}
+        className={`inline-flex min-h-12 items-center justify-center border-b-[3px] px-4 text-center font-label text-label-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${active === "mine" ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}
+      >
+        My Requests
+      </Link>
+    </nav>
+  );
+}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -51,6 +74,7 @@ interface PageProps {
     type?: string;
     page?: string;
     tab?: string;
+    view?: string;
     error?: string;
     success?: string;
     q?: string;
@@ -62,6 +86,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     type: typeFilter,
     page: pageParam,
     tab: tabParam,
+    view: viewParam,
     error: actionError,
     success: successCode,
     q: searchQuery,
@@ -69,25 +94,38 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   const actionSuccess = successCode ? APPROVAL_SUCCESS_MESSAGES[successCode] ?? null : null;
 
   const resolver = await createPageResolver();
-
-  // Gate: fifo_override.approve required (supervisor, global scope).
-  const permResult = await requirePermission(resolver, "fifo_override.approve");
-  if (permResult.kind !== "authorized") {
+  const [reviewPermission, requestPermission] = await Promise.all([
+    requirePermission(resolver, "fifo_override.approve"),
+    requirePermission(resolver, "fifo_override.request"),
+  ]);
+  const canReview = reviewPermission.kind === "authorized";
+  const canRequest = requestPermission.kind === "authorized";
+  if (!canReview && !canRequest) {
     return (
       <div className="mx-auto max-w-container px-4 py-12 text-center">
         <p className="font-body text-body-md text-text-grey">
-          You do not have permission to view the approval queue.
+          Your account does not have access to approval requests or the review queue.
         </p>
         <p className="mt-2 font-body text-body-sm text-text-grey">
-          This page requires the{" "}
-          <span className="font-mono text-mono-md">fifo_override.approve</span>{" "}
-          capability.
+          Ask an administrator to review your assigned capabilities if you need this area.
         </p>
       </div>
     );
   }
 
-  const currentUserId = permResult.context.userId;
+  const activeView = viewParam === "mine" && canRequest ? "mine" : canReview ? "review" : "mine";
+  if (activeView === "mine") {
+    return (
+      <div className="mx-auto max-w-container space-y-4">
+        {canReview && <ApprovalCenterTabs active="mine" showMyRequests={canRequest} />}
+        <MyApprovalRequestsView pageParam={pageParam} />
+      </div>
+    );
+  }
+
+  // Queue data and actions remain behind the reviewer capability.
+  if (!canReview || reviewPermission.kind !== "authorized") return null;
+  const currentUserId = reviewPermission.context.userId;
   const showDeleted = tabParam === "deleted";
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
   const offset = (currentPage - 1) * PAGE_SIZE;
@@ -288,36 +326,29 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto max-w-container space-y-6">
+      {canRequest && <ApprovalCenterTabs active="review" showMyRequests />}
       {/* ── Page Header ────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-outline-variant/40 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-label text-label-xs font-bold uppercase tracking-wider text-brand-royal-blue bg-brand-royal-blue/10 px-2.5 py-0.5 rounded-full">
-              Operational Governance
-            </span>
-            <span className="text-text-grey text-xs">•</span>
-            <span className="font-body text-xs text-text-grey">
-              Warehouse Floor Controls
-            </span>
-          </div>
-          <h1 className="mt-1 font-heading font-extrabold text-headline-xl text-on-surface">
+          <h1 className="font-heading font-bold text-title-xl text-on-surface">
             {showDeleted ? "Archived Approvals" : "Approval Queue"}
           </h1>
-          <p className="mt-1 font-body text-body-sm text-text-grey max-w-2xl">
+          <p className="mt-1 max-w-2xl font-body text-body-sm text-text-grey">
             {showDeleted
               ? "Historical and archived approval decisions retained permanently for compliance and audit logs."
-              : "Review FIFO override requests, evaluate inventory allocation deviations, and govern warehouse compliance."}
+              : "Review FIFO override requests, confirm the target and reason, then record a decision."}
           </p>
         </div>
 
         {/* View Tabs */}
-        <div className="flex items-center gap-1 rounded-xl border border-outline-variant/30 bg-surface-white p-1">
+        <nav aria-label="Review queue views" className="flex min-h-11 items-center gap-5 self-start border-b border-outline-variant/40 sm:self-auto">
           <Link
             href={`/approvals${typeFilter ? `?type=${typeFilter}` : ""}`}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
+            aria-current={!showDeleted ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-2 border-b-[3px] px-3 font-label text-label font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${
               !showDeleted
-                ? "bg-brand-navy text-surface-white"
-                : "text-text-grey hover:text-on-surface hover:bg-surface-light-grey"
+                ? "border-brand-navy text-brand-navy"
+                : "border-transparent text-text-grey hover:text-on-surface"
             }`}
           >
             <span>Active Queue</span>
@@ -325,7 +356,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${
                   !showDeleted
-                    ? "bg-white/20 text-white"
+                    ? "bg-brand-navy/10 text-brand-navy"
                     : "bg-status-pending/20 text-status-pending font-bold"
                 }`}
               >
@@ -335,24 +366,25 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           </Link>
           <Link
             href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 font-label text-label font-bold transition-all ${
+            aria-current={showDeleted ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-2 border-b-[3px] px-3 font-label text-label font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${
               showDeleted
-                ? "bg-brand-navy text-surface-white"
-                : "text-text-grey hover:text-on-surface hover:bg-surface-light-grey"
+                ? "border-brand-navy text-brand-navy"
+                : "border-transparent text-text-grey hover:text-on-surface"
             }`}
           >
             <span>Archived</span>
             <span
               className={`rounded-full px-2 py-0.5 text-xs ${
-                showDeleted
-                  ? "bg-white/20 text-white"
+                  showDeleted
+                  ? "bg-brand-navy/10 text-brand-navy"
                   : "bg-surface-light-grey text-text-grey font-bold"
               }`}
             >
               {metricCounts.archived}
             </span>
           </Link>
-        </div>
+        </nav>
       </div>
 
       {/* ── Status Banner (Error or Success feedback) ───────────────── */}

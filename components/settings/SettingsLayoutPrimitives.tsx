@@ -89,13 +89,13 @@ export function SettingsSection({
       >
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3 active:scale-[0.97] active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-start gap-3">
-            {icon ? <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-background text-heading">{icon}</span> : null}
+            {icon ? <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-background text-heading [&>svg]:!h-4 [&>svg]:!w-4">{icon}</span> : null}
             <span className="min-w-0">
               <SectionHeading id={id ? `${id}-heading` : undefined} step="group-title" className={surface === "office" ? styles.sectionHeading : undefined}>{title}</SectionHeading>
               {description ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-1">{description}</Text> : null}
             </span>
           </span>
-          <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="space-y-6 border-t border-border p-4 sm:p-6">
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -120,7 +120,7 @@ export function SettingsSection({
             // not encode severity or category.
             <span
               aria-hidden="true"
-              className={`flex shrink-0 items-center justify-center rounded-lg bg-background text-heading ${surface === "floor" ? "h-12 w-12" : "h-10 w-10"}`}
+              className={`flex shrink-0 items-center justify-center rounded-lg bg-background text-heading ${surface === "floor" ? "h-12 w-12" : "h-8 w-8 [&>svg]:!h-4 [&>svg]:!w-4"}`}
             >
               {icon}
             </span>
@@ -170,7 +170,7 @@ export function SettingsGroup({
     <details open={forceOpen || defaultOpen ? true : undefined} className="group min-w-0 rounded-xl border border-border bg-surface">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
         <span className="min-w-0"><GroupHeading step="subgroup-title" className={styles.nestedHeading}>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</span>
-        <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
       <div className="space-y-4 border-t border-border p-4">{children}</div>
     </details>

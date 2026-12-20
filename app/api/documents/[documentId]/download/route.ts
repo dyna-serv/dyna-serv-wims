@@ -4,6 +4,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { generatedDocuments } from "@/lib/db/schema/documents";
+import { inventoryCommitments } from "@/lib/db/schema/commitments";
 import { getStorageClient } from "@/lib/supabase/storage";
 
 interface RouteParams {
@@ -37,10 +38,25 @@ export async function GET(request: Request, { params }: RouteParams) {
     );
   }
 
-  // If source is a pick list or withdrawal commitment, redirect to receipt stream if needed
-  if (doc.sourceType === "inventory_commitment" || doc.documentType === "acknowledgement_receipt" || doc.documentType === "pick_list") {
+  if (doc.documentType.startsWith("vmi_")) {
+    const financial = await requirePermission(resolver, "reporting.financial_read");
+    if (financial.kind !== "authorized") {
+      return NextResponse.json({ error: "You do not have access to this financial document." }, { status: 403 });
+    }
+  }
+
+  // Pick-list and acknowledgement downloads are rendered from the immutable
+  // committed pick-list source. Resolve the source once, then return PDF bytes.
+  if (doc.documentType === "acknowledgement_receipt" || doc.documentType === "pick_list") {
+    const [commitment] = await db
+      .select({ pickListId: inventoryCommitments.pickListId })
+      .from(inventoryCommitments)
+      .where(eq(inventoryCommitments.id, doc.sourceId))
+      .limit(1);
+    if (!commitment) return NextResponse.json({ error: "The source pick list was not found." }, { status: 404 });
     const origin = new URL(request.url).origin;
-    return NextResponse.redirect(`${origin}/api/pick-lists/${doc.sourceId}/receipt`);
+    const path = doc.documentType === "pick_list" ? "work-order" : "receipt?download=1";
+    return NextResponse.redirect(`${origin}/api/pick-lists/${commitment.pickListId}/${path}`);
   }
 
   if (doc.status !== "ready" || !doc.artifactPath) {
@@ -53,7 +69,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   return new NextResponse(body, {
     headers: {
       "Content-Type": doc.mimeType ?? "application/pdf",
-      "Content-Disposition": `inline; filename="${doc.documentNumber}.pdf"`,
+      "Content-Disposition": `attachment; filename="${doc.documentNumber}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });
