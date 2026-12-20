@@ -161,5 +161,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
   page.drawText("Prepared By: ____________________    Picked By: ____________________    Dispatched & Verified By: ____________________", { x: MARGIN, y: y - (showPrices ? 54 : 38), size: FONT_SIZE, font: regular, color: PDF_THEME.ink });
 
   const bytes = await pdf.save();
-  return new NextResponse(bytes, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${pickList.pickListNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
+  const body = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(body).set(bytes);
+  return new NextResponse(body, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${pickList.pickListNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
 }
