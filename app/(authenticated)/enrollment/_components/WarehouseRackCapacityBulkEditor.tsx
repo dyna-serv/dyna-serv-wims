@@ -12,9 +12,9 @@ type Changes = {
   maxWeightKg?: number | null; maxPalletCount?: number; maxStackHeightCm?: number | null;
 };
 
-export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose }: { layout: SavedWarehouseLayout; rows: LocationMapRow[]; onClose: () => void }) {
+export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selectedRackIds: externalRackIds }: { layout: SavedWarehouseLayout; rows: LocationMapRow[]; onClose?: () => void; selectedRackIds?: string[] }) {
   const router = useRouter();
-  const [scope, setScope] = useState<Scope>("all");
+  const [scope, setScope] = useState<Scope>(externalRackIds ? "racks" : "all");
   const [rackIds, setRackIds] = useState<string[]>(layout.racks.flatMap((rack) => rack.id ? [rack.id] : []));
   const [levelKeys, setLevelKeys] = useState<string[]>([]);
   const [onlyEmpty, setOnlyEmpty] = useState(false);
@@ -23,9 +23,10 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose }: { lay
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [resultMessage, setResultMessage] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const selectedRackIds = scope === "all" ? layout.racks.flatMap((rack) => rack.id ? [rack.id] : []) : rackIds;
+  const selectedRackIds = externalRackIds ?? (scope === "all" ? layout.racks.flatMap((rack) => rack.id ? [rack.id] : []) : rackIds);
   const levels = useMemo(() => scope === "levels" ? levelKeys.flatMap((key) => {
     const [rackId, level] = key.split(":");
     return rackId && level ? [{ rackId, level: Number(level) }] : [];
@@ -82,7 +83,7 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose }: { lay
   }, [layout, rows, selectedRackIds, levels, replaceOverrides, onlyEmpty, parsedChanges, recalculateCbm]);
 
   function toggle<T>(list: T[], value: T): T[] { return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]; }
-  function setField(name: string, value: string) { setFields((current) => ({ ...current, [name]: value })); setError(""); }
+  function setField(name: string, value: string) { setFields((current) => ({ ...current, [name]: value })); setError(""); setConfirming(false); }
   const hasValidScope = selectedRackIds.length > 0 && (scope !== "levels" || levels.length > 0);
   const hasChanges = Object.keys(parsedChanges).length > 0;
 
@@ -94,6 +95,8 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose }: { lay
         levels, onlyEmpty, changes: parsedChanges, replaceOverrides, recalculateCbm });
       if (!result.ok) { setError(result.error); return; }
       setResultMessage(`${result.updatedCount ?? 0} Storage position${result.updatedCount === 1 ? "" : "s"} updated.${result.skippedOverrides ? ` ${result.skippedOverrides} position${result.skippedOverrides === 1 ? "" : "s"} with existing overrides were preserved.` : ""}`);
+      setConfirming(false);
+      setFields({});
       router.refresh();
     });
   }
@@ -102,8 +105,10 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose }: { lay
   return <section className="mt-4 rounded-xl border border-brand-navy/20 bg-slate-50 p-4" aria-label="Bulk edit rack capacity">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h4 className="font-semibold text-on-surface">Bulk edit rack capacity</h4><p className="mt-1 text-sm text-text-grey">Edit configured Storage positions together. Blank fields stay unchanged; CBM changes only when entered or recalculated.</p></div>
-      <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-outline-variant bg-white px-3 text-sm font-semibold text-on-surface">Close</button>
+      {onClose && <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-outline-variant bg-white px-3 text-sm font-semibold text-on-surface">Close</button>}
     </div>
+    {externalRackIds && <p className="mt-2 text-sm font-semibold text-brand-navy">{externalRackIds.length} rack{externalRackIds.length === 1 ? "" : "s"} selected</p>}
+    {!externalRackIds && <>
     <fieldset className="mt-3">
       <legend className="text-sm font-semibold text-on-surface">Positions to update</legend>
       <div className="mt-2 flex flex-wrap gap-4 text-sm">
@@ -116,6 +121,7 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose }: { lay
         {scope === "levels" && selectedRackIds.includes(rack.id!) && <div className="mt-2 grid grid-cols-4 gap-1">{Array.from({ length: rack.levels }, (_, i) => i + 1).map((level) => { const key = `${rack.id}:${level}`; return <label key={key} className="flex min-h-9 items-center gap-1 text-xs"><input type="checkbox" checked={levelKeys.includes(key)} onChange={() => setLevelKeys((current) => toggle(current, key))} />Level {level}</label>; })}</div>}
       </fieldset>)}
     </div>}
+    </>}
     <label className="mt-3 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={onlyEmpty} onChange={(event) => setOnlyEmpty(event.target.checked)} />Only update positions with no stock, active pallets, or staged placements</label>
     <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {([["lengthCm", "Length (cm)"], ["widthCm", "Width (cm)"], ["heightCm", "Height (cm)"], ["maxCbm", "Maximum CBM"], ["maxWeightKg", "Maximum weight (kg)"], ["maxPalletCount", "Maximum pallets"], ["maxStackHeightCm", "Maximum stack height (cm)"]] as const).map(([key, label]) => {
@@ -143,6 +149,7 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose }: { lay
     </div>
     {error && <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
     {resultMessage && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{resultMessage}</p>}
-    <div className="mt-4 flex justify-end"><button type="button" disabled={isPending || !hasValidScope || !hasChanges || preview.updated.length === 0} onClick={save} className="min-h-11 rounded-lg bg-brand-navy px-4 text-sm font-semibold text-white disabled:opacity-50">{isPending ? "Saving…" : "Apply capacity changes"}</button></div>
+    {confirming && <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Apply the entered changes to {preview.updated.length} positions across {new Set(preview.updated.map(({ cell }) => cell.rack)).size} racks?</p>}
+    <div className="mt-4 flex justify-end gap-2">{confirming && <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface">Cancel</button>}<button type="button" disabled={isPending || !hasValidScope || !hasChanges || preview.updated.length === 0} onClick={confirming ? save : () => setConfirming(true)} className="min-h-11 rounded-lg bg-brand-navy px-4 text-sm font-semibold text-white disabled:opacity-50">{isPending ? "Saving…" : confirming ? "Confirm capacity changes" : "Review capacity changes"}</button></div>
   </section>;
 }

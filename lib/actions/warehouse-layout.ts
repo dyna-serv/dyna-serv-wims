@@ -56,7 +56,7 @@ export async function saveWarehouseRack(input: RackInput): Promise<SaveRackResul
     });
     if (result.kind === "unauthenticated") return { ok: false, error: "Your session has expired. Sign in and try again." };
     if (!result.value) return { ok: false, error: "The rack was not saved. Try again." };
-    revalidatePath("/enrollment");
+    revalidateLocationConsumers();
     return { ok: true, version: result.value.version };
   } catch (error) {
     const cause = error as { code?: string; cause?: { code?: string } };

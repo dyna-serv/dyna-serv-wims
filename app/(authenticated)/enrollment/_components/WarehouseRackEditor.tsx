@@ -11,7 +11,7 @@ import type { RackLayout } from "@/lib/location-map/layout";
 import { reflowWarehouseRacks, savedRackPositions, type RackMapPositions } from "@/lib/location-map/rack-reflow";
 import { WarehouseRackCapacityBulkEditor } from "./WarehouseRackCapacityBulkEditor";
 
-function draftForRack(rack: RackLayout | undefined, layout: SavedWarehouseLayout): RackInput {
+export function draftForRack(rack: RackLayout | undefined, layout: SavedWarehouseLayout): RackInput {
   return {
     expectedVersion: layout.version,
     id: rack?.id ?? null,
@@ -705,7 +705,7 @@ function WarehouseMapLinker({ layout, rows }: { layout: SavedWarehouseLayout; ro
   );
 }
 
-function WarehouseMergeEditor({ layout, rows, selectedCells }: { layout: SavedWarehouseLayout; rows: LocationMapRow[]; selectedCells: SavedMapCell[] }) {
+export function WarehouseMergeEditor({ layout, rows, selectedCells, selectionSource = "map" }: { layout: SavedWarehouseLayout; rows: LocationMapRow[]; selectedCells: SavedMapCell[]; selectionSource?: "map" | "list" }) {
   const router = useRouter();
   const [maxCbm, setMaxCbm] = useState("");
   const [lengthCm, setLengthCm] = useState("");
@@ -742,7 +742,7 @@ function WarehouseMergeEditor({ layout, rows, selectedCells }: { layout: SavedWa
         heightCm: heightCm ? Number(heightCm) : null,
       });
       if (!result.ok) { setError(result.error); return; }
-      setMessage("Selected levels merged. Review the new operational locations on the map.");
+      setMessage("Selected levels merged. Review the new operational locations in Table View or Map View.");
       setMaxCbm("");
       router.refresh();
     });
@@ -763,7 +763,7 @@ function WarehouseMergeEditor({ layout, rows, selectedCells }: { layout: SavedWa
   return (
     <section className="mt-5 rounded-xl border border-outline-variant bg-slate-50 p-4" aria-label="Merge or split rack levels">
       <h4 className="font-semibold text-on-surface">Merge or split levels</h4>
-      <p className="mt-1 text-sm text-text-grey">Select adjacent levels in the same position on the map. Hold Shift to select several cells; each selected position becomes one merged location.</p>
+      <p className="mt-1 text-sm text-text-grey">{selectionSource === "map" ? "Select adjacent levels in the same position on the map. Hold Shift to select several cells; each selected position becomes one merged location." : "Select adjacent levels in one position below. Each selected position becomes one merged location."}</p>
       <form onSubmit={merge} className="mt-3">
         <p className="text-sm text-on-surface">{selectedCells.length} cells selected across {byPosition.size} positions.</p>
         {selectedCells.length > 0 && !canMerge && <p className="mt-1 text-sm text-amber-900">Each position needs at least two adjacent, assigned levels from the same rack.</p>}

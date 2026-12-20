@@ -16,6 +16,7 @@ const pallet: PalletMonitorRow = {
   onHandCartons: 3,
   availableCartons: 2,
   reservedCartons: 1,
+  dispatchedCartons: 0,
   currentLocations: [
     { id: "location-a", label: "A1-01", cartons: 2 },
     { id: "location-b", label: "A1-02", cartons: 1 },
@@ -42,14 +43,14 @@ describe("PalletMonitoringTable", () => {
 
     expect(screen.getByText(pallet.palletId)).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("2 available")).toBeInTheDocument();
-    expect(screen.getByText("1 reserved")).toBeInTheDocument();
+    expect(screen.getByText("Available")).toBeInTheDocument();
     expect(screen.queryByText("Material A")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` }));
 
     expect(screen.getByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Locations: A1-01 \(2\) · A1-02 \(1\)/)).toBeInTheDocument();
+    expect(screen.getByText("1 carton reserved")).toBeInTheDocument();
     expect(screen.getByText("Pallet received and QR verified.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Pallet QR" })).toHaveAttribute(
       "href",
@@ -64,5 +65,16 @@ describe("PalletMonitoringTable", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("shows one status for partially and fully dispatched pallets", () => {
+    const partial = { ...pallet, id: "partial", palletId: "PALLET-PARTIAL", dispatchedCartons: 2 };
+    const complete = { ...pallet, id: "complete", palletId: "PALLET-COMPLETE", onHandCartons: 0, availableCartons: 0, reservedCartons: 0, dispatchedCartons: 5 };
+    render(<PalletMonitoringTable rows={[partial, complete]} events={{}} total={2} page={1} pageSize={10} query="" />);
+
+    expect(screen.getByText("Partially dispatched")).toBeInTheDocument();
+    expect(screen.getByText("Dispatched")).toBeInTheDocument();
+    expect(screen.queryByText(/\d+ available/)).not.toBeInTheDocument();
+    expect(screen.getByText("Showing 1 to 2 of 2 entries")).toBeInTheDocument();
   });
 });

@@ -22,12 +22,13 @@ export type PalletMonitorRow = {
   onHandCartons: number;
   availableCartons: number;
   reservedCartons: number;
+  dispatchedCartons: number;
   currentLocations: Array<{ id: string; label: string | null; cartons: number }>;
   locationAllocations: Array<{ itemId: string; itemCode: string; lotId: string; lotNumber: string; locationId: string; label: string | null; cartons: number }>;
   contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; expiryDate: string | null; cartons: number }>;
 };
 
-export type PalletMonitorFilter = "all" | "with-stock" | "split" | "reserved" | "inspection";
+export type PalletMonitorFilter = "all" | "with-stock" | "split" | "reserved" | "inspection" | "available" | "partially-dispatched" | "dispatched" | "no-stock" | "fully-reserved" | "unavailable";
 export type PalletMonitorSort = "received-desc" | "received-asc" | "pallet-asc" | "pallet-desc" | "cartons-desc" | "cartons-asc";
 export type PalletMonitorResult = {
   rows: PalletMonitorRow[];
@@ -166,6 +167,7 @@ function toPalletRow(row: RawRow): PalletMonitorRow {
     onHandCartons: Number(row.on_hand_cartons ?? row.on_hand ?? 0),
     availableCartons: Number(row.available_cartons ?? row.available ?? 0),
     reservedCartons: Number(row.reserved_cartons ?? row.reserved ?? 0),
+    dispatchedCartons: Number(row.dispatched_cartons ?? 0),
     currentLocations: parseJson(row.current_locations),
     locationAllocations: parseJson(row.location_allocations),
     contents: parseJson(row.contents),
@@ -440,6 +442,7 @@ export async function listPalletMonitoring(
         COALESCE(allocated.on_hand, origin.on_hand, current_units.on_hand, legacy.on_hand, 0)::int AS on_hand,
         COALESCE(allocated.available, origin.available, current_units.available, legacy.available, 0)::int AS available,
         COALESCE(allocated.reserved, origin.reserved, current_units.reserved, legacy.reserved, 0)::int AS reserved,
+        (SELECT count(*)::int FROM public.inventory_units dispatched_unit WHERE dispatched_unit.pallet_ref = p.id AND dispatched_unit.status = 'dispatched') AS dispatched_cartons,
         CASE WHEN p.handling_unit_type = 'pallet'
           THEN COALESCE(allocated_locations.locations, original_locations.locations, current_units.locations, legacy_locations.locations, '[]'::jsonb)
           ELSE COALESCE(current_units.locations, '[]'::jsonb) END AS current_locations,
@@ -542,7 +545,13 @@ export async function listPalletMonitoring(
           SELECT 1 FROM public.inventory_units held
           WHERE (held.pallet_ref = matched.id OR held.current_handling_unit_ref = matched.id)
             AND held.status = 'quarantined'
-        )))
+        ))
+        OR (${filter} = 'available' AND matched.on_hand > 0 AND matched.available > 0 AND matched.dispatched_cartons = 0)
+        OR (${filter} = 'partially-dispatched' AND matched.on_hand > 0 AND matched.dispatched_cartons > 0)
+        OR (${filter} = 'dispatched' AND matched.on_hand = 0 AND matched.dispatched_cartons > 0)
+        OR (${filter} = 'no-stock' AND matched.on_hand = 0 AND matched.dispatched_cartons = 0)
+        OR (${filter} = 'fully-reserved' AND matched.on_hand > 0 AND matched.available = 0 AND matched.reserved > 0 AND matched.dispatched_cartons = 0)
+        OR (${filter} = 'unavailable' AND matched.on_hand > 0 AND matched.available = 0 AND matched.reserved = 0 AND matched.dispatched_cartons = 0))
     )
     SELECT filtered.*, org.name AS organization_name,
       count(*) OVER () AS total_count,
