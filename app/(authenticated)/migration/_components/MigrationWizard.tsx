@@ -157,6 +157,10 @@ export function MigrationWizard() {
         }
         setDiscovery(response.discovery);
         setProfileKey(response.discovery.profiles[0]?.key ?? "");
+        setColumnMaps(Object.fromEntries(response.discovery.sheets.map((sheet) => {
+          const automatic = sheet.mappingSuggestions.filter((suggestion) => suggestion.confidence === "high");
+          return [sheet.name, Object.fromEntries(automatic.map((suggestion) => [suggestion.sourceHeader, suggestion.canonicalField]))];
+        })));
         setScopes(
           Object.fromEntries(
             response.discovery.sheets.map((sheet) => [
@@ -569,12 +573,26 @@ export function MigrationWizard() {
                             Map source columns
                           </summary>
                           <div className="mt-2 space-y-2">
-                            {sheet.headers.map((header) => (
+                            {sheet.headers.length === 0 && (
+                              <p className="rounded-lg border border-outline bg-surface-grey p-3 text-sm text-slate-600">
+                                {sheet.detectionNote}
+                              </p>
+                            )}
+                            {sheet.headers.map((header) => {
+                              const suggestion = sheet.mappingSuggestions.find((item) => item.sourceHeader === header);
+                              return (
                               <label
                                 key={header}
                                 className="grid gap-2 font-label text-label sm:grid-cols-2"
                               >
-                                {header}
+                                <span>
+                                  <span className="block">{header}</span>
+                                  {suggestion && (
+                                    <span className="mt-1 block text-xs text-slate-500">
+                                      Suggested: {suggestion.canonicalField.replaceAll("_", " ")} · {suggestion.confidence === "high" ? "high confidence" : "review"}. {suggestion.reason}
+                                    </span>
+                                  )}
+                                </span>
                                 <select
                                   aria-label={`${sheet.name} column ${header}`}
                                   value={columnMaps[sheet.name]?.[header] ?? ""}
@@ -597,7 +615,8 @@ export function MigrationWizard() {
                                   ))}
                                 </select>
                               </label>
-                            ))}
+                              );
+                            })}
                           </div>
                         </details>
                         <details>
@@ -605,11 +624,9 @@ export function MigrationWizard() {
                             Preview source rows
                           </summary>
                           <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-surface-grey p-2 text-xs">
-                            {JSON.stringify(
-                              sheet.sampleRows.slice(0, 3),
-                              null,
-                              2,
-                            )}
+                            {sheet.sampleRows.length
+                              ? JSON.stringify(sheet.sampleRows.slice(0, 3), null, 2)
+                              : sheet.detectionNote}
                           </pre>
                         </details>
                       </div>

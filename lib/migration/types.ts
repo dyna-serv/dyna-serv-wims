@@ -17,8 +17,15 @@ export type MigrationBoundary =
 export interface MigrationDiscoveredSheet {
   name: string;
   rowCount: number;
+  headerRowNumber: number;
   headers: string[];
   sampleRows: Array<Record<string, string>>;
+  mappingSuggestions: Array<{
+    sourceHeader: string;
+    canonicalField: string;
+    confidence: "high" | "review";
+    reason: string;
+  }>;
   detectedRole?: MigrationSheetRole;
   detectionNote?: string;
 }

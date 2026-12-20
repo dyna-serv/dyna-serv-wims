@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
 import { parseMappedWorkbook } from "../generic-workbook-adapter";
+import { inspectSheetMatrix } from "../workbook-structure";
 import type { MigrationSheetScopeInput } from "../types";
 
 function workbookBuffer(): Buffer {
@@ -59,6 +60,37 @@ const scopes: MigrationSheetScopeInput[] = [
 ];
 
 describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
+  it("finds a header row below title and blank rows, then suggests safe field mappings", () => {
+    const structure = inspectSheetMatrix("Opening Stock", [
+      ["UBoT Inventory Export", "", ""],
+      ["Exported 9 October", "", ""],
+      ["Part Number", "Lot No.", "On Hand Qty"],
+      ["ITEM-01", "LOT-A", 12],
+    ]);
+    expect(structure.headerRowNumber).toBe(3);
+    expect(structure.rowCount).toBe(1);
+    expect(structure.sampleRows[0]).toEqual({
+      "Part Number": "ITEM-01",
+      "Lot No.": "LOT-A",
+      "On Hand Qty": "12",
+    });
+    expect(structure.mappingSuggestions.map((suggestion) => [suggestion.canonicalField, suggestion.confidence])).toEqual([
+      ["item_code", "high"],
+      ["lot_number", "high"],
+      ["quantity", "high"],
+    ]);
+  });
+
+  it("reports a workbook sheet containing only formatted blank cells as empty", () => {
+    expect(inspectSheetMatrix("Empty", [["", ""], ["", ""]])).toEqual({
+      headerRowNumber: 0,
+      headers: [],
+      rowCount: 0,
+      sampleRows: [],
+      mappingSuggestions: [],
+    });
+  });
+
   it("applies explicit sheet roles, column mappings, and distinct organization/model scope", () => {
     const result = parseMappedWorkbook(workbookBuffer(), { profileKey: "generic-mapped-v1", profileVersion: "1", scopes });
     expect(result.ok).toBe(true);

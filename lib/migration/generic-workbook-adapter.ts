@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import type { MigrationSheetScopeInput } from "./types";
+import { inspectSheetMatrix } from "./workbook-structure";
 
 export type MappedWorkbookRow = {
   sheetName: string;
@@ -57,7 +58,13 @@ export function parseMappedWorkbook(
         continue;
       }
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "", raw: true });
-      const headers = (matrix[0] ?? []).map(cellText);
+      const structure = inspectSheetMatrix(name, matrix);
+      const headers = structure.headers;
+      if (headers.length === 0 || structure.rowCount === 0) {
+        errors.push(`Sheet '${name}' has no readable header and data rows. Choose a populated sheet or check the workbook export.`);
+        continue;
+      }
+      const headerIndex = structure.headerRowNumber - 1;
       const seenHeaders = new Set<string>();
       for (const header of headers.filter(Boolean)) {
         const key = header.toLocaleLowerCase();
@@ -91,7 +98,7 @@ export function parseMappedWorkbook(
       }
       if (errors.some((message) => message.includes(`Sheet '${name}'`))) continue;
 
-      for (let index = 1; index < matrix.length; index += 1) {
+      for (let index = headerIndex + 1; index < matrix.length; index += 1) {
         const values = matrix[index] ?? [];
         if (!values.some((value) => cellText(value) !== "")) continue;
         const sourceData = Object.fromEntries(headers.map((header, column) => [header || `column_${column + 1}`, values[column] ?? ""]));

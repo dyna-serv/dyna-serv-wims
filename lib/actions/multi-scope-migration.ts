@@ -26,6 +26,7 @@ import {
 } from "@/lib/db/schema/migrations";
 import { createClient } from "@/lib/supabase/server";
 import { parseMappedWorkbook } from "@/lib/migration/generic-workbook-adapter";
+import { detectSheetRole, inspectSheetMatrix } from "@/lib/migration/workbook-structure";
 import type {
   MigrationDiscoveryResult,
   MigrationProfileOption,
@@ -141,26 +142,16 @@ export async function discoverMigrationWorkbook(input: {
         workbook.Sheets[name],
         { header: 1, defval: "", raw: true },
       );
-      const headers = (matrix[0] ?? []).map((value) =>
-        String(value ?? "").trim(),
-      );
-      const sampleRows = matrix
-        .slice(1, 4)
-        .map((row) =>
-          Object.fromEntries(
-            headers.map((header, i) => [
-              header || `column_${i + 1}`,
-              String(row[i] ?? ""),
-            ]),
-          ),
-        );
+      const structure = inspectSheetMatrix(name, matrix);
       return {
         name,
-        rowCount: Math.max(0, matrix.length - 1),
-        headers,
-        sampleRows,
-        detectedRole: "archive_only" as const,
-        detectionNote: "Choose a sheet treatment and confirm its organization.",
+        ...structure,
+        detectedRole: detectSheetRole(name, structure.headers),
+        detectionNote: structure.rowCount === 0
+          ? "No readable header or data rows were found in this sheet. Check the selected sheet or workbook export."
+          : structure.mappingSuggestions.length
+          ? `Found the header row and suggested ${structure.mappingSuggestions.length} column mapping${structure.mappingSuggestions.length === 1 ? "" : "s"}. Review the suggestions before staging.`
+          : "Header row detected. Review the source columns and choose the fields they represent.",
       };
     });
     return {
