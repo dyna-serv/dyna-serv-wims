@@ -10,6 +10,9 @@
 
   --color-primary: #0a2fae;
   --color-primary-hover: #08248a;
+  --color-action-hover: #e5ebf8;
+  --color-action-hover-border: #536a99;
+  --color-action-hover-text: #08248a;
   --color-secondary: #071a63;
   --color-neutral: #8ca0e0;
   --color-background: #f3f6fe;
@@ -1225,6 +1228,10 @@ html[data-theme="dark"] {
   --color-heading: var(--dark-text);
   --color-border: #5b5c57;
   --color-outline-variant: #5b5c57;
+  --color-action-hover: #4a4b47;
+  --color-action-hover-border: #92938c;
+  --color-action-hover-text: #b9ccff;
+  --color-primary-hover: #3159c8;
 }
 
 html[data-theme="dark"] body,
@@ -2244,3 +2251,60 @@ html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[fill="#F8FAFC"] { fill: #41413f !important; }
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#475569"],
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#94A3B8"] { stroke: #9ba7b9 !important; }
+
+/* Action hover is a state, not a barely-there tint. Normalize the neutral
+ * utility variants used by older page-local controls to the same clear,
+ * appearance-aware surface and edge. Floor screens keep press-only feedback. */
+@media (hover: hover) {
+  html :is(button, a, [role="button"]):is(
+    [class~="hover:bg-background"],
+    [class~="hover:bg-surface"],
+    [class~="hover:bg-surface-white"],
+    [class~="hover:bg-surface-light-grey"],
+    [class~="hover:bg-surface-variant"],
+    [class~="hover:bg-white"],
+    [class~="hover:bg-slate-50"],
+    [class~="hover:bg-slate-50/80"],
+    [class~="hover:bg-slate-100"],
+    [class~="hover:bg-slate-200"],
+    [class~="hover:bg-slate-200/80"],
+    [class~="hover:bg-gray-50"],
+    [class~="hover:bg-gray-100"],
+    [class~="hover:bg-brand-navy/10"],
+    [class~="hover:bg-primary/5"],
+    [class~="hover:bg-primary/10"],
+    [class~="hover:bg-action-hover"]
+  ):not(:disabled):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
+    background-color: var(--color-action-hover) !important;
+    outline: 1px solid var(--color-action-hover-border);
+    outline-offset: -2px;
+  }
+}
+
+/* Text-only or otherwise unstyled action buttons still get a visible pointer
+ * state. A ring preserves the action's existing fill and text contrast. */
+@media (hover: hover) {
+  html button:not(:disabled):not([aria-disabled="true"]):not([class*="hover:"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover,
+  html [role="button"]:not(:disabled):not([aria-disabled="true"]):not([class*="hover:"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover,
+  html a:not([class*="hover:"]):is([class*="min-h-11"], [class*="min-h-12"], [class*="min-h-14"], [class*="min-h-16"], [class*="inline-flex"], [class*="rounded-lg"], [class*="rounded-xl"]):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
+    outline: 2px solid var(--color-action-hover-border);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-action-hover) 82%, transparent);
+  }
+}
+
+@media (hover: hover) {
+  html[data-theme="dark"] :is(button, a, [role="button"]):is(
+    [class~="hover:text-primary"],
+    [class~="hover:text-brand-navy"],
+    [class~="hover:text-brand-blue"],
+    [class~="hover:text-brand-royal-blue"]
+  ):not(:disabled):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
+    color: var(--color-action-hover-text) !important;
+  }
+}
+
+html[data-reduced-motion="true"] button:not([data-surface="floor"] *),
+html[data-reduced-motion="true"] [role="button"]:not([data-surface="floor"] *) {
+  transition: none !important;
+}

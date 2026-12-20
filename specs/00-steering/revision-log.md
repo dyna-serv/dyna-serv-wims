@@ -4065,3 +4065,18 @@ Reviewed Apple HIG Dark Mode, Color, Layout, and Accessibility guidance. Applied
 the relevant principles as accessible web patterns: distinct dark base and
 raised surfaces, readable foreground contrast, familiar controls, and responsive
 control placement. No Apple-platform conformance is claimed.
+
+## 2026-12-21 — Appearance-aware action hover states
+
+Added stronger neutral hover surface and border tokens for light and dark
+themes. Shared Button secondary, outline, and ghost variants now use those
+tokens; primary hover brightens in dark mode while keeping white label contrast.
+Common page-local neutral hover utilities are normalized to the same visible
+surface and edge, and office action controls without an explicit hover get a
+clear outline hover. Disabled controls and floor surfaces are excluded; floor
+controls keep their approved press feedback.
+
+Reviewed Apple HIG Buttons, Color, Dark Mode, and Accessibility. Applied the
+relevant guidance as accessible web patterns: consistent interactive color,
+separate adapted dark and light colors, and legible foreground contrast. No
+Apple-platform conformance is claimed.
