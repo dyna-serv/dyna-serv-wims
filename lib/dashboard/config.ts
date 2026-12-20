@@ -357,12 +357,10 @@ export const DEFAULT_DASHBOARD_CONFIGURATION: DashboardConfiguration = {
   widgets: [
     createDefaultWidget("work-queue", "Current Work", "work-queue-1", { x: 0, y: 0, w: 7, h: 8 }),
     createDefaultWidget("activity-calendar", "Calendar", "activity-calendar-1", { x: 7, y: 0, w: 5, h: 8 }),
-    createDefaultWidget("actionable-alerts", "Needs Attention", "actionable-alerts-1", { x: 7, y: 8, w: 5, h: 7 }),
     createDefaultWidget("movement-trend", "Inventory Overview", "movement-trend-1", { x: 0, y: 8, w: 7, h: 7 }),
     createDefaultWidget("stock-health", "Inventory Health & Operations", "stock-health-1", { x: 0, y: 15, w: 12, h: 7 }),
     createDefaultWidget("shift-summary", "Shift Summary", "shift-summary-1", { x: 0, y: 22, w: 6, h: 6 }),
     createDefaultWidget("period-comparison", "Period Comparison", "period-comparison-1", { x: 6, y: 22, w: 6, h: 6 }),
-    createDefaultWidget("low-stock", "Low Stock Items", "low-stock-1", { x: 0, y: 28, w: 4, h: 6 }),
     createDefaultWidget("personal-reminders", "My Reminders", "personal-reminders-1", { x: 4, y: 28, w: 4, h: 6 }),
     createDefaultWidget("location-occupancy", "Warehouse Occupancy", "location-occupancy-1", { x: 8, y: 28, w: 4, h: 7 }),
     createDefaultWidget("quick-access", "Quick Access", "quick-access-1", { x: 0, y: 41, w: 6, h: 6 }),

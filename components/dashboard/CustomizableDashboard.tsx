@@ -865,13 +865,12 @@ export function CustomizableDashboard({
   const hasCompactToolbar = Boolean(toolbarActions || dashboardSearch || workspaceControls);
   const workWidgetId = displayWidgets.find((widget) => widget.widgetKey === "work-queue")?.instanceId;
   const calendarWidgetId = displayWidgets.find((widget) => widget.widgetKey === "activity-calendar")?.instanceId;
-  const attentionWidgetId = displayWidgets.find((widget) => widget.widgetKey === "actionable-alerts")?.instanceId;
   const widgetCardById = new Map(widgetCards.map((card) => [
     (card as React.ReactElement<{ id?: string }>).props.id?.replace("dashboard-widget-", "") ?? "",
     card,
   ]));
-  const canShowFeaturedLayout = isRecommendedDefault && !isEditing && workWidgetId && calendarWidgetId && attentionWidgetId;
-  const featuredIds = new Set([workWidgetId, calendarWidgetId, attentionWidgetId]);
+  const canShowFeaturedLayout = isRecommendedDefault && !isEditing && workWidgetId && calendarWidgetId;
+  const featuredIds = new Set([workWidgetId, calendarWidgetId]);
   const remainingWidgetCards = canShowFeaturedLayout
     ? widgetCards.filter((card) => !featuredIds.has((card as React.ReactElement<{ id?: string }>).props.id?.replace("dashboard-widget-", "") ?? ""))
     : widgetCards;
@@ -984,7 +983,6 @@ export function CustomizableDashboard({
         {canShowFeaturedLayout ? <section className={styles.featuredLayout} aria-label="Featured dashboard widgets">
           <div className={styles.featuredWork}>{widgetCardById.get(workWidgetId!)}</div>
           <div className={styles.featuredCalendar}>{widgetCardById.get(calendarWidgetId!)}</div>
-          <div className={styles.featuredAttention}>{widgetCardById.get(attentionWidgetId!)}</div>
         </section> : null}
         <div className={styles.widgetMasonry}>{remainingWidgetCards}</div>
       </>

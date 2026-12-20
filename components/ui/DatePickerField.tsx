@@ -31,6 +31,7 @@ export function DatePickerField({
   surface = "office",
   min,
   max,
+  compact = false,
 }: {
   id: string;
   name: string;
@@ -42,6 +43,7 @@ export function DatePickerField({
   labelId?: string;
   min?: string;
   max?: string;
+  compact?: boolean;
   /** @deprecated React Aria Popover handles viewport placement automatically. */
   fitViewport?: boolean;
   surface?: "office" | "floor";
@@ -70,9 +72,9 @@ export function DatePickerField({
       aria-label={!labelId ? placeholder : undefined}
       className="relative min-w-0"
     >
-      <div className={`flex min-w-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 ${surface === "floor" ? "min-h-14" : "min-h-11"}`}>
+      <div className={`flex min-w-0 items-center border border-border bg-surface focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 ${compact && surface === "office" ? "gap-1 rounded-lg px-2" : "gap-2 rounded-xl px-3"} ${surface === "floor" ? "min-h-14" : "min-h-11"}`}>
         <DateInput
-          className="flex min-w-0 flex-1 items-center gap-0.5 font-body text-base text-text-primary outline-hidden"
+          className={`flex min-w-0 flex-1 items-center gap-0.5 font-body ${compact && surface === "office" ? "text-[13px]" : "text-base"} text-text-primary outline-hidden`}
         >
           {(segment) => <DateSegment segment={segment} className="rounded-sm px-0.5 outline-hidden focus:bg-primary/10 focus:text-text-primary" />}
         </DateInput>

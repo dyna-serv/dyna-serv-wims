@@ -10,7 +10,7 @@ import {
 import { canUseDashboardWidget } from "./authorization";
 
 export type DashboardTemplate = "Daily Operations" | "Inventory" | "Review";
-export const DASHBOARD_TEMPLATE_VERSION = 3;
+export const DASHBOARD_TEMPLATE_VERSION = 5;
 
 /** Approved widget sets used by new layouts and additive template upgrades. */
 export const DASHBOARD_TEMPLATE_WIDGETS: Record<DashboardTemplate, readonly WidgetKey[]> = {
@@ -89,14 +89,15 @@ export function parseDashboardWorkspace(input: unknown) {
 export function upgradeDashboardWorkspace(configuration: DashboardConfiguration): DashboardWorkspace {
   const isPriorDefault = isPriorDefaultDashboardConfiguration(configuration);
   const isPreviousRecommendedDefault = isPreviousRecommendedDashboardConfiguration(configuration);
+  const isRemovableCardsDefault = isPreviousCompactDashboardConfiguration(configuration);
   return {
     version: 1,
-    templateVersion: isPriorDefault ? 1 : isPreviousRecommendedDefault ? 2 : DASHBOARD_TEMPLATE_VERSION,
+    templateVersion: isPriorDefault ? 1 : isPreviousRecommendedDefault ? 2 : isRemovableCardsDefault ? 4 : DASHBOARD_TEMPLATE_VERSION,
     activeLayoutId: "daily-operations",
     layouts: [{
       id: "daily-operations",
       name: "Daily Operations",
-      templateVersion: isPriorDefault ? 1 : isPreviousRecommendedDefault ? 2 : DASHBOARD_TEMPLATE_VERSION,
+      templateVersion: isPriorDefault ? 1 : isPreviousRecommendedDefault ? 2 : isRemovableCardsDefault ? 4 : DASHBOARD_TEMPLATE_VERSION,
       configuration,
       pinnedWidgetIds: [],
     }],
@@ -115,7 +116,10 @@ export function upgradeDashboardTemplateLayouts(
 ): DashboardWorkspace {
   const upgradedLayouts = workspace.layouts.map((layout) => {
     if (layout.templateVersion >= DASHBOARD_TEMPLATE_VERSION) return layout;
-    if (layout.name === "Daily Operations" && isPreviousRecommendedDashboardConfiguration(layout.configuration)) {
+    if (layout.name === "Daily Operations" && (
+      isPreviousRecommendedDashboardConfiguration(layout.configuration) ||
+      isPreviousCompactDashboardConfiguration(layout.configuration)
+    )) {
       return {
         ...layout,
         templateVersion: DASHBOARD_TEMPLATE_VERSION,
@@ -282,6 +286,28 @@ function isPreviousRecommendedDashboardConfiguration(configuration: DashboardCon
     return widget?.widgetKey === widgetKey && widget.displayTitle === title &&
       Object.keys(widget.settings).length === 0 && widget.layout.x === x && widget.layout.y === y &&
       widget.layout.w === w && widget.layout.h === h;
+  });
+}
+
+/** Match the untouched previous recommended layouts that included removed cards. */
+function isPreviousCompactDashboardConfiguration(configuration: DashboardConfiguration): boolean {
+  const base = DEFAULT_DASHBOARD_CONFIGURATION.widgets;
+  const removable = [
+    { instanceId: "actionable-alerts-1", widgetKey: "actionable-alerts" as const, displayTitle: "Needs Attention", layout: { x: 7, y: 8, w: 5, h: 7 }, settings: {} },
+    { instanceId: "low-stock-1", widgetKey: "low-stock" as const, displayTitle: "Low Stock Items", layout: { x: 0, y: 28, w: 4, h: 6 }, settings: {} },
+  ];
+  const expected = [
+    ...base,
+    removable[1]!,
+    ...(configuration.widgets.some((widget) => widget.instanceId === removable[0].instanceId) ? [removable[0]] : []),
+  ];
+  if (configuration.title !== "Operations Dashboard" || configuration.description !== null || configuration.widgets.length !== expected.length) return false;
+  return expected.every(({ instanceId, widgetKey, displayTitle, layout, settings }) => {
+    const widget = configuration.widgets.find((entry) => entry.instanceId === instanceId);
+    return widget?.widgetKey === widgetKey && widget.displayTitle === displayTitle &&
+      JSON.stringify(widget.settings) === JSON.stringify(settings) &&
+      widget.layout.x === layout.x && widget.layout.y === layout.y &&
+      widget.layout.w === layout.w && widget.layout.h === layout.h;
   });
 }
 
