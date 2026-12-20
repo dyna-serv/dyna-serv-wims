@@ -38,7 +38,21 @@ function wrap(value: string, font: PDFFont, size: number, width: number) {
     if (font.widthOfTextAtSize(candidate, size) <= width) line = candidate;
     else {
       if (line) lines.push(line);
-      line = word;
+      if (font.widthOfTextAtSize(word, size) <= width) {
+        line = word;
+      } else {
+        let chunk = "";
+        for (const character of word) {
+          const next = `${chunk}${character}`;
+          if (chunk && font.widthOfTextAtSize(next, size) > width) {
+            lines.push(chunk);
+            chunk = character;
+          } else {
+            chunk = next;
+          }
+        }
+        line = chunk;
+      }
     }
   }
   if (line) lines.push(line);
@@ -93,20 +107,28 @@ export async function GET(_request: Request, { params }: RouteParams) {
     page.drawText("WAREHOUSE RECEIVING REPORT (WRR)", { x: MARGIN, y, size: PDF_TYPE_SCALE.section, font: bold, color: PDF_THEME.ink });
     y -= 20;
     const meta = [
-      `Vendor / Supplier: ${wrr.vendorPartyName ?? "—"} (${wrr.vendorPartyCode ?? "—"})`,
-      `Inventory Model: ${wrr.flowType.toUpperCase()}`,
-      `Commercial Invoice Ref.: ${wrr.commercialInvoiceNo ?? "—"}`,
-      `Import Permit (IP): ${wrr.ipNumber ?? "—"}`,
-      `MAWB / MBL Number: ${wrr.mawbMblNumber ?? "—"}`,
-    ];
-    for (const text of meta) {
-      const lines = wrap(text, font, BODY, usableWidth);
-      for (const line of lines) {
-        page.drawText(line, { x: MARGIN, y, size: BODY, font, color: PDF_THEME.ink });
-        y -= LINE;
-      }
+      ["VENDOR / SUPPLIER", `${wrr.vendorPartyName ?? "—"}${wrr.vendorPartyCode ? ` (${wrr.vendorPartyCode})` : ""}`],
+      ["INVENTORY MODEL", wrr.flowType.toUpperCase()],
+      ["COMMERCIAL INVOICE REF.", wrr.commercialInvoiceNo ?? "—"],
+      ["IMPORT PERMIT (IP)", wrr.ipNumber ?? "—"],
+      ["MAWB / MBL NUMBER", wrr.mawbMblNumber ?? "—"],
+    ] as const;
+    const metaWidth = usableWidth / meta.length;
+    const metaColumns = meta.map(([label, value]) => ({ label, value, width: metaWidth }));
+    const labelHeight = Math.max(22, ...metaColumns.map((column) => wrap(column.label, bold, BODY, column.width - 8).length * LINE + 8));
+    const valueHeight = Math.max(24, ...metaColumns.map((column) => wrap(column.value, font, BODY, column.width - 8).length * LINE + 8));
+    let metaX = MARGIN;
+    for (const column of metaColumns) {
+      drawCell(page, column.label, metaX, y, column.width, labelHeight, font, bold, true);
+      metaX += column.width;
     }
-    y -= 5;
+    y -= labelHeight;
+    metaX = MARGIN;
+    for (const column of metaColumns) {
+      drawCell(page, column.value, metaX, y, column.width, valueHeight, font, bold);
+      metaX += column.width;
+    }
+    y -= valueHeight + 8;
   };
 
   drawPageHeader();
@@ -159,13 +181,34 @@ export async function GET(_request: Request, { params }: RouteParams) {
   const expected = wrr.items.reduce((sum, item) => sum + item.expectedQty, 0);
   const cartons = wrr.items.reduce((sum, item) => sum + item.cartonCount, 0);
   const actualCartons = wrr.items.reduce((sum, item) => sum + item.scannedQty, 0);
-  if (y - 45 < MARGIN) {
+  const actualPieces = wrr.items.reduce((sum, item) => sum + (item.scannedQty > 0 ? boxesToPieces(item.scannedQty, Number(item.spq) || 1) : 0), 0);
+  const totalCbm = wrr.items.reduce((sum, item) => sum + item.unitCbm * item.cartonCount, 0);
+  const totalValues = [
+    `${expected.toLocaleString()} units / ${cartons.toLocaleString()} cartons`,
+    totalCbm.toFixed(4),
+    actualCartons > 0 ? `${actualPieces.toLocaleString()} units / ${actualCartons.toLocaleString()} cartons` : "—",
+    "",
+  ];
+  const totalLabelWidth = columns.slice(0, 7).reduce((sum, column) => sum + column.width, 0);
+  const totalsHeight = Math.max(
+    24,
+    wrap("TOTAL RECEIVING QUANTITIES:", bold, BODY, totalLabelWidth - 8).length * LINE + 8,
+    ...totalValues.map((value, index) => wrap(value || " ", bold, BODY, columns[index + 7].width - 8).length * LINE + 8),
+  );
+  if (y - totalsHeight < MARGIN + 55) {
     page = pdf.addPage([PAGE.width, PAGE.height]);
     y = PAGE.height - MARGIN;
     drawPageHeader(true);
+    drawHeadings();
   }
-  page.drawText(`TOTAL EXPECTED: ${expected.toLocaleString()} units / ${cartons.toLocaleString()} cartons   ACTUAL RECEIVED: ${actualCartons.toLocaleString()} cartons`, { x: MARGIN, y: y - 12, size: BODY, font: bold, color: PDF_THEME.ink });
-  page.drawText("Received By: ____________________     Checked & QC Verified By: ____________________     Authorized Supervisor: ____________________", { x: MARGIN, y: y - 38, size: BODY, font, color: PDF_THEME.ink });
+  drawCell(page, "TOTAL RECEIVING QUANTITIES:", MARGIN, y, totalLabelWidth, totalsHeight, font, bold, true);
+  let totalX = MARGIN + totalLabelWidth;
+  totalValues.forEach((value, index) => {
+    drawCell(page, value || " ", totalX, y, columns[index + 7].width, totalsHeight, font, bold, true);
+    totalX += columns[index + 7].width;
+  });
+  y -= totalsHeight;
+  page.drawText("Received By: ____________________     Checked & QC Verified By: ____________________     Authorized Supervisor: ____________________", { x: MARGIN, y: y - 18, size: BODY, font, color: PDF_THEME.ink });
 
   const bytes = await pdf.save();
   const body = new ArrayBuffer(bytes.byteLength);
