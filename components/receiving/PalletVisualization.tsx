@@ -15,12 +15,6 @@ export type PalletVisualizationRow = {
 const itemColors = ["#2F6BFF", "#E47A3B", "#22A06B", "#9B59B6", "#D94F70", "#C49A24"];
 const cartonColor = "#D8B487";
 
-function colorForItem(itemCode: string) {
-  let hash = 0;
-  for (const character of itemCode) hash = (hash * 31 + character.charCodeAt(0)) | 0;
-  return itemColors[(hash >>> 0) % itemColors.length];
-}
-
 export function PalletVisualization({ rows, label = "Pallet contents", compact = false }: { rows: PalletVisualizationRow[]; label?: string; compact?: boolean }) {
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const gradientId = `pallet-wood-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -30,9 +24,11 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
   const isRepresentative = totalCartons > (compact ? 12 : 24);
   const colors = useMemo(() => {
     const result = new Map<string, string>();
-    const isMixedPallet = new Set(rows.map((row) => row.itemCode)).size > 1;
-    rows.forEach((row) => {
-      if (!result.has(row.itemCode)) result.set(row.itemCode, isMixedPallet ? colorForItem(row.itemCode) : cartonColor);
+    const itemCodes = [...new Set(rows.map((row) => row.itemCode))];
+    itemCodes.forEach((itemCode, index) => {
+      // Assign colors by the items present in this pallet so two distinct
+      // items can never collide just because their codes hash alike.
+      result.set(itemCode, itemCodes.length === 1 ? cartonColor : itemColors[index % itemColors.length]);
     });
     return result;
   }, [rows]);
