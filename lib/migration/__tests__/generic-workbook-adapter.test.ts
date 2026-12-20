@@ -220,6 +220,35 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
     ]);
   });
 
+  it("distinguishes historical receipts from opening balances and outbound rows", () => {
+    const opening = inspectSheetMatrix("ESD 2026", [
+      ["DATE RECEIVED", "Supplier Inv Ref", "Supplier", "END-USER", "CUSTOMER ITEM CODE", "ITEM DESCRIPTION", "BEGINING BALANCE 2026", "OHS 2026", "LOT NO", "LOC", "CBM", "TOTAL CBM"],
+      [44939, "INV-1", "V-10", "C-10", "PART-100", "Static dissipative bag", 252, 252, "LOT-1", "A-01", 0.02, 0.02],
+    ]);
+    expect(detectSheetRole("ESD 2026", opening.headers)).toBe("opening_snapshot");
+    expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
+      ["Supplier Inv Ref", "reference"], ["Supplier", "owner_party"], ["END-USER", "counterparty"],
+      ["CUSTOMER ITEM CODE", "item_code"], ["ITEM DESCRIPTION", "item_name"], ["OHS 2026", "quantity"],
+      ["LOT NO", "lot_number"], ["LOC", "location"],
+    ]));
+    expect(opening.mappingSuggestions.find(({ sourceHeader }) => sourceHeader === "DATE RECEIVED")?.canonicalField).toBeNull();
+
+    const outgoing = inspectSheetMatrix("OUT", [
+      ["DATE", "END USER", "DR REFERENCE NUMBER", "ITEM CODE", "DESCRIPTION", "QTY OUT", "LOCATION", "SHIPPING LOT", "REMARKS"],
+      [46028, "C-10", "WR-1", "PART-100", "Static dissipative bag", 10, "A-01", "LOT-1", ""],
+    ]);
+    expect(detectSheetRole("OUT", outgoing.headers)).toBe("outgoing_history");
+    expect(outgoing.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
+      ["END USER", "counterparty"], ["DR REFERENCE NUMBER", "reference"], ["QTY OUT", "quantity"], ["SHIPPING LOT", "lot_number"],
+    ]));
+
+    const rejected = inspectSheetMatrix("REJECTHOLD", [
+      ["Received Date", "Supplier", "ITEM CODE", "LOT NO", "LOC", "QTY (PCS) on hand"],
+      [46024, "V-10", "PART-100", "LOT-2", "RCV", 30],
+    ]);
+    expect(detectSheetRole("REJECTHOLD", rejected.headers)).toBe("reconciliation_evidence");
+  });
+
   it("tracks the correct duplicate source column using its worksheet index", () => {
     const matrix = [
       ["DATE OUT", "CUSTOMER CODE", "ITEM CODE", "QTY OUT (PCS)", "CUSTOMER CODE"],

@@ -28,7 +28,7 @@ const aliases: Record<string, string[]> = {
   item_code: ["item code", "item id", "item ref", "item no", "item number", "sku", "part", "part no", "part number", "product code", "product no", "material code", "material no", "stock code", "article number"],
   item_name: ["item name", "item description", "item desc", "product name", "product description", "product desc", "description", "material name", "material description"],
   category: ["category", "item category", "product category", "product group", "item group"],
-  quantity: ["quantity", "qty", "on hand", "on hand qty", "stock qty", "stock balance", "current stock", "available qty", "ending stock", "ending balance", "closing stock", "closing balance", "opening stock", "opening balance", "received qty", "quantity received", "qty received", "issued qty", "quantity issued", "qty issued", "shipped qty", "quantity shipped", "pcs", "units"],
+  quantity: ["quantity", "qty", "quantity in", "qty in", "on hand", "on hand qty", "stock qty", "stock balance", "current stock", "available qty", "ending stock", "ending balance", "closing stock", "closing balance", "opening stock", "opening balance", "received qty", "quantity received", "qty received", "issued qty", "quantity issued", "qty issued", "shipped qty", "quantity shipped", "pcs", "units"],
   uom: ["uom", "unit", "unit of measure", "base unit", "stock unit", "measure"],
   volume_cbm: ["volume cbm", "item volume cbm", "cbm per unit", "cbm unit", "cbm/unit", "cbm per box", "cbm", "unit cbm", "volume per unit", "cubic metres", "cubic meters"],
   volume_cm3: ["volume", "volume cm3", "volume cm³", "gross volume cm3", "gross volume"],
@@ -38,10 +38,10 @@ const aliases: Record<string, string[]> = {
   boxes_per_pallet: ["boxes per pallet", "box per pallet", "no boxes per pallet", "number of boxes per pallet"],
   spq_meter: ["spq meter", "spq meters", "spq meter from roll", "meters per roll", "metres per roll", "roll length meter"],
   spq: ["spq", "standard pack quantity", "pack size", "units per carton", "units carton", "quantity carton", "pcs per carton", "pcs carton", "pieces per carton", "pieces carton", "pieces per box", "pcs per box", "units per box", "carton quantity"],
-  movement_date: ["date", "trans date", "transaction date", "movement date", "posting date", "document date", "received date", "date received", "received on", "receipt date", "date issued", "issued on", "issue date", "date shipped", "dispatch date", "delivery date", "date in", "date out", "event date", "movement timestamp"],
+  movement_date: ["date", "trans date", "transaction date", "movement date", "posting date", "document date", "received date", "date received", "received on", "receipt date", "date arrived", "arrival date", "date issued", "issued on", "issue date", "date shipped", "dispatch date", "delivery date", "date in", "date out", "event date", "movement timestamp"],
   owner_party: ["owner", "owner party", "stock owner", "inventory owner", "consigned by", "stock belongs to", "supplier", "vendor", "consignor"],
-  counterparty: ["counterparty", "customer", "buyer", "sold to", "ship to", "bill to", "recipient", "destination party", "supplier", "vendor", "consignor", "source party"],
-  lot_number: ["lot", "lot id", "lot no", "lot number", "batch", "batch no", "batch number"],
+  counterparty: ["counterparty", "customer", "end user", "buyer", "sold to", "ship to", "bill to", "recipient", "destination party", "supplier", "vendor", "consignor", "source party"],
+  lot_number: ["lot", "lot id", "lot no", "lot number", "shipping lot", "shipping lot no", "batch", "batch no", "batch number"],
   location: ["location", "location label", "storage location", "storage bin", "rack location", "warehouse location", "warehouse", "bin", "bin location"],
   zone: ["zone", "zone code", "warehouse zone", "area"],
   rack: ["rack", "rack no", "rack number", "rack code"],
@@ -49,7 +49,7 @@ const aliases: Record<string, string[]> = {
   position: ["position", "slot", "rack position", "bin position"],
   location_type: ["location type", "storage type"],
   max_cbm_capacity: ["max cbm capacity", "capacity cbm", "max capacity cbm", "capacity"],
-  reference: ["reference", "reference no", "document ref", "doc ref", "document no", "document number", "transaction no", "transaction number", "invoice no", "receipt no", "purchase order no", "po number"],
+  reference: ["reference", "reference no", "document ref", "doc ref", "document no", "document number", "transaction no", "transaction number", "invoice ref", "invoice reference", "invoice no", "supplier invoice ref", "supplier invoice reference", "supplier inv ref", "dr reference number", "crf ref", "purchase order no", "po number"],
   price: ["price", "unit price", "unit cost", "selling price", "sell price", "sales rate", "rate", "unit rate"],
 };
 
@@ -58,7 +58,7 @@ function text(value: unknown): string {
 }
 
 function key(value: string): string {
-  const tokenAliases: Record<string, string> = { no: "number", num: "number", nbr: "number", qty: "quantity", qnty: "quantity", qtty: "quantity", quantitiy: "quantity", quanitity: "quantity", descr: "description", desc: "description", descripton: "description", prod: "product", itm: "item", mat: "material", invt: "inventory", loc: "location", loction: "location", locaton: "location", ref: "reference", supp: "supplier", vend: "vendor", cust: "customer", trans: "transaction", mfg: "manufacture", exp: "expiry", pallets: "pallet", positions: "position", boxes: "box", cartons: "carton", units: "unit", pieces: "piece", codes: "code", customers: "customer", suppliers: "supplier", vendors: "vendor", items: "item" };
+  const tokenAliases: Record<string, string> = { no: "number", num: "number", nbr: "number", qty: "quantity", qnty: "quantity", qtty: "quantity", quantitiy: "quantity", quanitity: "quantity", begining: "beginning", descr: "description", desc: "description", descripton: "description", prod: "product", itm: "item", mat: "material", invt: "inventory", loc: "location", loction: "location", locaton: "location", ref: "reference", supp: "supplier", vend: "vendor", cust: "customer", trans: "transaction", mfg: "manufacture", exp: "expiry", pallets: "pallet", positions: "position", boxes: "box", cartons: "carton", units: "unit", pieces: "piece", codes: "code", customers: "customer", suppliers: "supplier", vendors: "vendor", items: "item" };
   const spaced = value.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
   const normalized = spaced.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/#/g, " number ").replace(/\bu\s*[/.-]\s*m\b/g, " uom ").replace(/[^a-z0-9]+/g, " ").trim();
   return normalized.split(/\s+/).map((token) => tokenAliases[token] ?? token).join(" ");
@@ -95,6 +95,7 @@ function suggestField(header: string, values: string[], sheetName: string, role?
   if (normalized === "name" && partyMaster) return { field: "party_name", confidence: "review", reason: "This is a name column on a party master sheet." };
   if (normalized === "name" && locationMaster) return { field: "location", confidence: "review", reason: "This is a name column on a location master sheet." };
   if (role === "master_data" && ["length cm", "width cm", "height cm", "volume", "volume cm3", "volume cm³", "gross volume", "cbm", "cbm per box", "spq meter", "spq meter from roll", "no boxes per pallet", "number of boxes per pallet"].includes(normalized) && !itemMaster) return null;
+  if (role === "opening_snapshot" && ["date received", "received date", "date arrived", "arrival date"].includes(normalized)) return null;
   if (role !== "master_data" && ["volume", "volume cbm", "cbm", "cbm per box", "cbm released", "cbm occupied"].includes(normalized)) return null;
   if (role === "incoming_history" && normalized === "end customer") return null;
   if (role === "incoming_history" && normalized === "customer") return { field: "counterparty", confidence: "review", reason: "This is the primary party column on an incoming history sheet; its exact supplier/customer role is checked against the selected inventory model." };
@@ -146,6 +147,8 @@ function suggestField(header: string, values: string[], sheetName: string, role?
   if (has("pack") && has("quantity", "unit", "piece", "carton", "box")) return { field: "spq", confidence: "review", reason: "Header indicates the standard quantity packed in a unit." };
   if (has("quantity") && has("pack")) return { field: "spq", confidence: "review", reason: "Header indicates the standard quantity packed in a unit." };
   if (has("pcs", "units") && has("hand", "balance")) return { field: "quantity", confidence: "review", reason: "Header indicates pieces or units currently on hand." };
+  if (role === "opening_snapshot" && /^ohs(?: \d{4})?$/.test(normalized) && values.some((value) => value !== "" && Number.isFinite(Number(value)))) return { field: "quantity", confidence: "review", reason: "OHS is used here as an on-hand stock balance alongside opening inventory columns." };
+  if (role === "opening_snapshot" && tokens.has("on") && tokens.has("hand") && tokens.has("stock") && values.some((value) => value !== "" && Number.isFinite(Number(value)))) return { field: "quantity", confidence: "review", reason: "Header and numeric values identify an on-hand stock quantity." };
   if (["incoming_history", "outgoing_history"].includes(role ?? "") && has("quantity")) return { field: "quantity", confidence: "review", reason: "The movement sheet's quantity field identifies units moved." };
   if (has("quantity", "stock", "balance") && !has("price", "cost", "rate", "basis", "billing", "cbm", "pallet", "box", "carton", "total")) return { field: "quantity", confidence: "review", reason: "Header indicates a stock quantity." };
   if (role === "opening_snapshot" && has("stock") && values.filter((value) => value !== "" && Number.isFinite(Number(value))).length >= 2) return { field: "quantity", confidence: "review", reason: "Numeric sample values under a stock column represent opening quantity." };
@@ -200,6 +203,10 @@ function inferMappings(headers: string[], dataRows: unknown[][], sheetName: stri
         if (role === "incoming_history" && header.includes("end customer")) score -= 20;
         if (role === "outgoing_history" && header.includes("end customer")) score += 8;
       }
+      if (field === "quantity" && role === "opening_snapshot") {
+        if (header.includes("on hand") || header.startsWith("ohs") || header.includes("current stock")) score += 16;
+        if (header.includes("beginning balance") || header.includes("opening balance")) score -= 6;
+      }
       if (field === "movement_date" && header.includes("next")) score -= 20;
       return { candidate, score };
     }).sort((a, b) => b.score - a.score);
@@ -230,14 +237,19 @@ function candidateScore(row: unknown[], nextRows: unknown[][]): number {
 export function detectSheetRole(name: string, headers: string[]): MigrationSheetRole | undefined {
   const source = key(`${name} ${headers.join(" ")}`);
   const headerSet = new Set(headers.map(key));
+  const nameKey = key(name);
+  if (/\b(reject|rejected|hold|quarantine|scrap|damage)\b/.test(nameKey) || /^(reject|rejected)hold(?: stock)?$/.test(nameKey)) return "reconciliation_evidence";
+  if (["beginning balance", "opening balance", "balance on hand", "on hand stock"].some((field) => [...headerSet].some((header) => header.startsWith(field))) || ([...headerSet].some((header) => /^ohs(?: \d{4})?$/.test(header)) && headerSet.has("item code")) || (headerSet.has("pcs on hand") && (headerSet.has("lot number") || headerSet.has("lot")))) return "opening_snapshot";
   if (/\b(outgoing|outbound|withdrawal|dispatch|shipment|sales history|issued stock|goods issue)\b/.test(source)) return "outgoing_history";
-  if (headerSet.has("date out") && [...headerSet].some((value) => value.includes("quantity out"))) return "outgoing_history";
-  if (/\b(incoming|inbound|receiving|received|receipt|grn|purchase receipt|goods receipt)\b/.test(source)) return "incoming_history";
-  if (headerSet.has("date in") && [...headerSet].some((value) => value.includes("quantity in"))) return "incoming_history";
-  if (["date received", "received date", "receipt date"].some((field) => headerSet.has(field)) && [...headerSet].some((value) => /quantity|received qty/.test(value))) return "incoming_history";
-  if (["date issued", "date shipped", "issue date", "dispatch date"].some((field) => headerSet.has(field)) && [...headerSet].some((value) => /quantity|issued qty|shipped qty/.test(value))) return "outgoing_history";
+  const hasOutQuantity = [...headerSet].some((value) => /^(quantity|qty) out(?:\b| )|^(quantity|qty) (issued|shipped)\b/.test(value));
+  const hasInQuantity = [...headerSet].some((value) => /^(quantity|qty) in(?:\b| )|^(quantity|qty) received\b/.test(value));
+  if ((headerSet.has("date out") || headerSet.has("date")) && hasOutQuantity) return "outgoing_history";
+  if (/\b(incoming|inbound|receiving|receipt|grn|purchase receipt|goods receipt)\b/.test(key(name))) return "incoming_history";
+  if ((headerSet.has("date in") || headerSet.has("date") || headerSet.has("date arrived")) && hasInQuantity) return "incoming_history";
+  if (["date received", "received date", "receipt date", "date arrived", "arrival date"].some((field) => headerSet.has(field)) && hasInQuantity) return "incoming_history";
+  if (["date issued", "date shipped", "issue date", "dispatch date"].some((field) => headerSet.has(field)) && hasOutQuantity) return "outgoing_history";
   if (/\b(rates|soa|storage ledger|cbm ledger|daily transactions|billing|invoice history)\b/.test(key(name)) || ["charge type", "billing basis", "warehousing amount"].some((header) => headerSet.has(header))) return "reconciliation_evidence";
-  if (/\b(opening|on hand|stock balance|inventory balance|ending stock)\b/.test(source)) return "opening_snapshot";
+  if (/\b(opening|on hand|stock balance|inventory balance|ending stock|beginning balance|balance on hand)\b/.test(source)) return "opening_snapshot";
   if (headerSet.has("pcs on hand") && (headerSet.has("lot number") || headerSet.has("lot")) && [...headerSet].some((value) => value === "location" || value === "location id") && [...headerSet].some((value) => value === "code" || value === "item code")) return "opening_snapshot";
   const hasItemIdentity = [...headerSet].some((value) => /\b(item|product|material|sku|part)\b/.test(value)) || headerSet.has("item code") || headerSet.has("product code");
   const hasMovementShape = [...headerSet].some((value) => ["quantity", "qty", "lot", "lot number", "batch", "location", "storage location"].includes(value));
