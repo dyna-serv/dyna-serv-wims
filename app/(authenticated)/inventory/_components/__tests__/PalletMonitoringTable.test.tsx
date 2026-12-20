@@ -41,18 +41,18 @@ describe("PalletMonitoringTable", () => {
   it("expands mixed pallet traceability, split item/lot locations, reservations, and QR access", () => {
     render(<PalletMonitoringTable rows={[pallet]} events={{ [pallet.palletId]: [event] }} total={1} page={1} pageSize={50} query="" />);
 
-    expect(screen.getByText(pallet.palletId)).toBeInTheDocument();
+    expect(screen.getAllByText(pallet.palletId).length).toBeGreaterThan(0);
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("Available")).toBeInTheDocument();
+    expect(screen.getAllByText("Available")).toHaveLength(2);
     expect(screen.queryByText("Material A")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` }));
+    fireEvent.click(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[1]);
 
-    expect(screen.getByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })[1]).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Locations: A1-01 \(2\) · A1-02 \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText("1 carton reserved")).toBeInTheDocument();
-    expect(screen.getByText("Pallet received and QR verified.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Pallet QR" })).toHaveAttribute(
+    expect(screen.getAllByText("1 carton reserved")).toHaveLength(2);
+    expect(screen.getAllByText(/Pallet received and QR verified\./).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "View Pallet QR" })[0]).toHaveAttribute(
       "href",
       `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`,
     );
@@ -60,7 +60,7 @@ describe("PalletMonitoringTable", () => {
 
   it("uses a native disclosure button with an accessible expanded state", () => {
     render(<PalletMonitoringTable rows={[pallet]} events={{}} total={1} page={1} pageSize={50} query="" />);
-    const button = screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` });
+    const button = screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[0];
     expect(button.tagName).toBe("BUTTON");
     expect(button).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(button);
@@ -72,8 +72,8 @@ describe("PalletMonitoringTable", () => {
     const complete = { ...pallet, id: "complete", palletId: "PALLET-COMPLETE", onHandCartons: 0, availableCartons: 0, reservedCartons: 0, dispatchedCartons: 5 };
     render(<PalletMonitoringTable rows={[partial, complete]} events={{}} total={2} page={1} pageSize={10} query="" />);
 
-    expect(screen.getByText("Partially dispatched")).toBeInTheDocument();
-    expect(screen.getByText("Dispatched")).toBeInTheDocument();
+    expect(screen.getAllByText("Partially dispatched")).toHaveLength(2);
+    expect(screen.getAllByText("Dispatched")).toHaveLength(2);
     expect(screen.queryByText(/\d+ available/)).not.toBeInTheDocument();
     expect(screen.getByText("Showing 1 to 2 of 2 entries")).toBeInTheDocument();
   });

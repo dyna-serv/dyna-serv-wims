@@ -11,6 +11,7 @@ import { assistantPageContextFromPath } from "@/lib/ai/auth/assistant-page-conte
 import { usePathname } from "next/navigation";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { assistantWorkModeDetails, ASSISTANT_WORK_MODES, defaultAssistantWorkMode, type AssistantWorkMode } from "@/lib/ai/work-modes";
+import { clampLauncherPosition, dockLauncherToEdge, type LauncherBounds, type LauncherEdge, type LauncherPosition } from "@/lib/ai/launcher-position";
 
 type AnswerSource = { title: string; href?: string; sourceType: "help" | "report" | "record"; asOf?: string };
 type AiDisclosure = { id: string; version: string; contentMarkdown: string };
@@ -20,23 +21,18 @@ const LAUNCHER_SIZE = 56;
 const EDGE_GAP = 8;
 const POSITION_STORAGE_KEY = "wims:assistant-launcher-position:v1";
 
-type LauncherPosition = { left: number; top: number };
-
-function clampLauncherPosition(position: LauncherPosition, safe: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }): LauncherPosition {
+function launcherBounds(safe: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }): LauncherBounds {
   const desktop = window.innerWidth >= 1024;
   const minLeft = desktop ? (safe.desktopSidebarOpen ? 280 : 80) : EDGE_GAP;
   const maxLeft = Math.max(minLeft, window.innerWidth - LAUNCHER_SIZE - EDGE_GAP);
   const minTop = safe.scanFlow ? EDGE_GAP : desktop ? 84 : 64;
   const bottomClearance = safe.floor && !desktop && !safe.scanFlow ? 128 : EDGE_GAP;
   const maxTop = Math.max(minTop, window.innerHeight - LAUNCHER_SIZE - bottomClearance);
-  return {
-    left: Math.max(minLeft, Math.min(position.left, maxLeft)),
-    top: Math.max(minTop, Math.min(position.top, maxTop)),
-  };
+  return { minLeft, maxLeft, minTop, maxTop };
 }
 
-function positionAnnouncement(position: LauncherPosition): string {
-  return `Assistant button moved to ${Math.round(position.left)} pixels from the left and ${Math.round(position.top)} pixels from the top.`;
+function positionAnnouncement(edge: LauncherEdge): string {
+  return `Assistant button docked to the ${edge} edge.`;
 }
 
 function chatErrorMessage(status: number, code: string | undefined): string {
@@ -83,6 +79,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   const [workMode, setWorkMode] = useState<AssistantWorkMode>(() => defaultAssistantWorkMode(pageContext));
   const [position, setPosition] = useState<LauncherPosition>({ left: 0, top: 0 });
   const [positionReady, setPositionReady] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [moveAnnouncement, setMoveAnnouncement] = useState("");
   const dragStart = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null);
   const didDrag = useRef(false);
@@ -97,14 +94,16 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
         if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) saved = { left: value.left!, top: value.top! };
       } catch { /* Use the default placement when storage is unavailable or malformed. */ }
       const bottomOffset = floor ? 136 : 24;
-      setPosition(clampLauncherPosition(saved ?? { left: window.innerWidth - LAUNCHER_SIZE - 24, top: window.innerHeight - LAUNCHER_SIZE - bottomOffset }, { floor, scanFlow, desktopSidebarOpen }));
+      const bounds = launcherBounds({ floor, scanFlow, desktopSidebarOpen });
+      setPosition(dockLauncherToEdge(saved ?? { left: window.innerWidth - LAUNCHER_SIZE - 24, top: window.innerHeight - LAUNCHER_SIZE - bottomOffset }, bounds).position);
       setPositionReady(true);
     }
   }, [floor, scanFlow, desktopSidebarOpen, positionReady]);
 
   useEffect(() => {
-    if (positionReady) setPosition((current) => clampLauncherPosition(current, { floor, scanFlow, desktopSidebarOpen }));
-    const onResize = () => setPosition((current) => clampLauncherPosition(current, { floor, scanFlow, desktopSidebarOpen }));
+    const settle = () => setPosition((current) => dockLauncherToEdge(current, launcherBounds({ floor, scanFlow, desktopSidebarOpen })).position);
+    if (positionReady) settle();
+    const onResize = () => settle();
     window.addEventListener("resize", onResize);
     window.visualViewport?.addEventListener("resize", onResize);
     return () => {
@@ -135,12 +134,27 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dx) + Math.abs(dy) > 5) didDrag.current = true;
-    if (didDrag.current) setPosition(clampLauncherPosition({ left: start.left + dx, top: start.top + dy }, { floor, scanFlow, desktopSidebarOpen }));
+    if (didDrag.current) {
+      setIsDragging(true);
+      setPosition(clampLauncherPosition({ left: start.left + dx, top: start.top + dy }, launcherBounds({ floor, scanFlow, desktopSidebarOpen })));
+    }
   }
 
   function endDrag(event: PointerEvent<HTMLButtonElement>) {
-    if (dragStart.current?.pointerId === event.pointerId) dragStart.current = null;
-    if (didDrag.current) setMoveAnnouncement(positionAnnouncement(position));
+    const start = dragStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    dragStart.current = null;
+    const moved = Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y) > 5;
+    if ((didDrag.current || moved) && event.type === "pointerup") {
+      const rawPosition = { left: start.left + event.clientX - start.x, top: start.top + event.clientY - start.y };
+      const docked = dockLauncherToEdge(rawPosition, launcherBounds({ floor, scanFlow, desktopSidebarOpen }));
+      setPosition(docked.position);
+      setMoveAnnouncement(positionAnnouncement(docked.edge));
+      didDrag.current = true;
+    } else if (event.type === "pointercancel") {
+      setPosition({ left: start.left, top: start.top });
+    }
+    setIsDragging(false);
     if (didDrag.current) window.setTimeout(() => { didDrag.current = false; }, 0);
   }
 
@@ -150,12 +164,23 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
       ArrowLeft: { left: -delta, top: 0 }, ArrowRight: { left: delta, top: 0 },
       ArrowUp: { left: 0, top: -delta }, ArrowDown: { left: 0, top: delta },
     };
-    const offset = offsets[event.key];
-    if (!offset) return;
+    if (!offsets[event.key]) return;
     event.preventDefault();
-    const next = clampLauncherPosition({ left: position.left + offset.left, top: position.top + offset.top }, { floor, scanFlow, desktopSidebarOpen });
-    setPosition(next);
-    setMoveAnnouncement(positionAnnouncement(next));
+    const bounds = launcherBounds({ floor, scanFlow, desktopSidebarOpen });
+    const currentEdge = dockLauncherToEdge(position, bounds).edge;
+    let next: { position: LauncherPosition; edge: LauncherEdge };
+    if (!event.shiftKey) {
+      const edgeByKey: Record<string, LauncherEdge> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" };
+      next = dockLauncherToEdge(position, bounds, edgeByKey[event.key]);
+    } else if (currentEdge === "left" || currentEdge === "right") {
+      const offset = event.key === "ArrowUp" ? -64 : event.key === "ArrowDown" ? 64 : 0;
+      next = dockLauncherToEdge({ ...position, top: position.top + offset }, bounds, currentEdge);
+    } else {
+      const offset = event.key === "ArrowLeft" ? -64 : event.key === "ArrowRight" ? 64 : 0;
+      next = dockLauncherToEdge({ ...position, left: position.left + offset }, bounds, currentEdge);
+    }
+    setPosition(next.position);
+    setMoveAnnouncement(positionAnnouncement(next.edge));
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -231,14 +256,14 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   return (
     <>
       {mounted && createPortal(
-        <div className="print:hidden fixed z-[45]" style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
+        <div className={`print:hidden fixed z-[45] ${isDragging ? "" : "transition-[left,top] duration-200 ease-out motion-reduce:transition-none"}`} style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
           <button
             type="button"
-            aria-label="Open WIMS assistant. Drag to move, or use arrow keys to reposition."
+            aria-label="Open WIMS assistant. Drag to move and dock to a screen edge. Use arrow keys to dock, or Shift and arrow keys to move along an edge."
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-describedby="assistant-launcher-help"
-            title="Open WIMS assistant; drag or use arrow keys to move"
+            title="Drag to move; release to dock to the nearest screen edge"
             onPointerDown={startDrag}
             onPointerMove={moveDrag}
             onPointerUp={endDrag}
@@ -252,7 +277,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
           >
             <Sparkles size={23} aria-hidden="true" />
           </button>
-          <span id="assistant-launcher-help" className="sr-only">Open the WIMS assistant.</span>
+          <span id="assistant-launcher-help" className="sr-only">Open the WIMS assistant. Drag it to a position and release to dock it to the nearest edge. Arrow keys dock it to an edge; hold Shift with an arrow key to move along an edge.</span>
           <span className="sr-only" aria-live="polite">{moveAnnouncement}</span>
         </div>,
         document.body,

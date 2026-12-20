@@ -42,7 +42,7 @@ function formatEventType(eventType: string): string {
 
 function formatEventDetails(eventData: Record<string, unknown>): string[] {
   return Object.entries(eventData)
-    .filter(([, value]) => value !== null && ["string", "number", "boolean"].includes(typeof value))
+    .filter(([key, value]) => !(/(?:Id|_id)$/.test(key) || key.toLowerCase() === "id") && value !== null && ["string", "number", "boolean"].includes(typeof value))
     .slice(0, 4)
     .map(([key, value]) => {
       const label = EVENT_FIELD_LABELS[key] ?? key.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
@@ -131,6 +131,43 @@ export function PalletMonitoringTable({
 
   return (
     <div>
+      <div className="space-y-3 p-3 md:hidden">
+        {rows.map((row) => {
+          const isOpen = expanded.has(row.palletId);
+          const status = row.onHandCartons <= 0
+            ? row.dispatchedCartons > 0 ? "Dispatched" : "No stock"
+            : row.dispatchedCartons > 0 ? "Partially dispatched"
+            : row.availableCartons <= 0 && row.reservedCartons > 0 ? "Reserved"
+            : row.availableCartons <= 0 ? "Unavailable" : "Available";
+          const locations = row.currentLocations.filter((location) => location.cartons > 0);
+          return <article key={row.id} className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-white">
+            <button type="button" onClick={() => toggle(row.palletId)} aria-expanded={isOpen} aria-controls={`mobile-pallet-details-${row.id}`} aria-label={`${isOpen ? "Collapse" : "Expand"} pallet ${row.palletId} details`} className="block min-h-11 w-full p-3 text-left focus-visible:outline-2 focus-visible:outline-brand-navy">
+              <span className="flex items-start justify-between gap-2">
+                <span className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</span>
+                <ChevronDown size={16} className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : "-rotate-90"}`} aria-hidden="true" />
+              </span>
+              <span className="mt-2 flex flex-wrap items-center gap-2 text-body-xs">
+                <span className={`rounded-full px-2 py-0.5 font-label font-semibold ${status === "Available" ? "bg-status-available/10 text-status-available" : status === "Dispatched" || status === "No stock" ? "bg-surface-light-grey text-text-grey" : "bg-status-pending/10 text-status-pending"}`}>{status}</span>
+                <span>{row.onHandCartons} cartons on hand</span>
+                <time dateTime={row.receivedAt.toISOString()}>{row.receivedAt.toLocaleDateString()}</time>
+              </span>
+              <span className="mt-1 block break-words font-body text-body-xs font-semibold text-brand-navy">{locations.length ? locations.map((location) => location.label ?? "Unlabeled").join(" · ") : "No current location"}</span>
+            </button>
+            {isOpen && <div id={`mobile-pallet-details-${row.id}`} className="space-y-2 border-t border-blue-100 bg-[#F8FAFF] p-3 text-body-xs">
+              <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-9 items-center rounded-lg border border-outline-variant bg-surface-white px-2 font-label font-semibold text-brand-navy">View Pallet QR</Link>
+              {row.contents.map((content, index) => <div key={`${content.itemId}:${content.lotId}:${index}`} className="border-t border-blue-100 pt-2">
+                <p className="font-semibold text-on-surface">{content.itemName} · {content.cartons} cartons</p>
+                <p className="font-mono text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
+                <p className="font-semibold text-brand-navy">{row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId).map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ") || "No current location allocation"}</p>
+              </div>)}
+              {row.reservedCartons > 0 && <p>{row.reservedCartons} {row.reservedCartons === 1 ? "carton" : "cartons"} reserved</p>}
+              <h3 className="border-t border-blue-100 pt-2 font-semibold text-on-surface">Movement history</h3>
+              {(events[row.palletId] ?? []).length ? (events[row.palletId] ?? []).map((event, index) => <p key={`${event.eventType}:${index}`} className="border-t border-blue-100 pt-1">{formatEventType(event.eventType)} <time className="text-text-grey" dateTime={event.createdAt.toISOString()}>{event.createdAt.toLocaleString()}</time></p>) : <p className="text-text-grey">No recorded pallet movements.</p>}
+            </div>}
+          </article>;
+        })}
+      </div>
+      <div className="hidden md:block">
       <table className="bui-table w-full">
         <caption className="sr-only">Pallet stock and location monitoring</caption>
         <thead>
@@ -260,6 +297,7 @@ export function PalletMonitoringTable({
           );
         })}
       </table>
+      </div>
       <nav aria-label="Pallet monitoring pages" className="flex flex-wrap items-center gap-3 border-t border-outline-variant/40 bg-[#F8FAFF] px-3 py-3 sm:px-4">
         <p className="font-mono text-mono-xs text-on-surface">Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, total)} of {total} entries</p>
         <label className="inline-flex items-center gap-2 font-body text-body-xs text-text-grey">Per page:

@@ -174,6 +174,14 @@ the approved contract. The implementation must also complete these additions:
 - [x] Record interface guidance reviewed: Apple HIG Accessibility, Layout, and
       Controls; translated to labeled native controls, keyboard/touch
       alternatives, viewport-safe placement, and screen-reader announcements.
+- [x] Dock the launcher to the nearest safe viewport edge after pointer/touch
+      drag, keep keyboard docking and along-edge movement. Unit coverage passes
+      for nearest-edge selection, all four docking edges, and clamping.
+- [ ] Verify pointer/touch drag, cancellation, edge snapping, and resize
+      behavior in a browser at mobile and desktop sizes.
+- [x] Product/Operations and Technical/Security scope sign-off — User
+      requested nearest-edge docking; it preserves the approved floating
+      launcher while preventing a persistent center position, 2026-12-20.
 - [x] Product/Operations sign-off — User requested five task-focused
       personalities, including Troubleshooting Guide, 2026-12-17.
 - [x] Technical/Security sign-off — System; modes do not add access or actions,
