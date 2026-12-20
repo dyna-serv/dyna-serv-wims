@@ -20,13 +20,14 @@
  * Seventeen files import this module's `content` / `position` shape, and the
  * triggers are plain `<span>`s and `<button>`s. Adopting BoardUI's API would
  * rewrite all of them, which is slice 8's scope — so this slice took the light
- * surface, the caret and the enter/exit motion, and kept our contract. Same
+ * surface, the caret and the fade-only entry, and kept our contract. Same
  * call slice 7 made for `Input`.
  *
  * What changed from the fetched source, and why:
  *
  *   - §10. The source's `blur-[4px]` on enter and exit is dropped; the guide
- *     retires glass and blur outright. Fade and scale remain.
+ *     retires glass and blur outright. The current treatment uses a short fade
+ *     only; scale and positional movement are intentionally absent.
  *   - §12/§13. A `motion-reduce:` stand-down on the transition; this repo has
  *     no global prefers-reduced-motion rule.
  *   - §13. BoardUI's 12px caption step becomes `text-body-sm` (14px), the
@@ -187,7 +188,7 @@ export function Tooltip({
           role="tooltip"
           id={tooltipId}
           style={tooltipPoint ? { position: "fixed", top: tooltipPoint.top, left: tooltipPoint.left, transform: tooltipPoint.transform } : { position: "fixed", top: 0, left: 0, visibility: "hidden" }}
-          className="z-(--z-tooltip) max-w-[min(240px,calc(100vw-16px))] select-none rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm font-medium text-text-primary shadow-elevation-1 pointer-events-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
+          className="z-(--z-tooltip) max-w-[min(240px,calc(100vw-16px))] select-none rounded-lg border border-border bg-surface px-3 py-2 font-body text-body-sm font-medium text-text-primary shadow-elevation-1 pointer-events-none animate-in fade-in duration-100 motion-reduce:animate-none"
         >
           <span
             aria-hidden="true"
