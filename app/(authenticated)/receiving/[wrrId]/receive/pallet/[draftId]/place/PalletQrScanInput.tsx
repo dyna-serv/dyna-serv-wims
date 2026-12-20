@@ -64,6 +64,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
           id="scanned-pallet-id"
           ref={inputRef}
           name="scannedPalletId"
+          aria-label="Pallet"
           type="text"
           autoFocus
           autoComplete="off"
