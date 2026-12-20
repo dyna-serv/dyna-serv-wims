@@ -3927,3 +3927,35 @@ Apple HIG Lists and Tables, Disclosure Controls, and Accessibility were reviewed
 ## 2026-12-20 — Dedicated Locations editing surface
 
 The Locations table retains Map and View actions and uses one Edit Locations entry point. The editor presents searchable rack selection beside single-rack configuration and selected-rack capacity updates. It reuses the versioned rack and bulk position save actions; blank bulk fields remain unchanged, and the user reviews affected racks and positions before applying changes. Apple HIG Lists and Tables, Layout, and Disclosure Controls were reviewed for clear selection feedback, responsive panels, and progressively shown defaults. These were applied as accessible web patterns without claiming Apple-platform conformance.
+
+## 2026-12-20 — Requester approval history and application audit-log review
+
+Unified the requester and reviewer experiences in `/approvals` with
+permission-aware **Review Queue** and **My Requests** tabs. Users with only
+`fifo_override.request` see their own FIFO override history; users who also
+have `fifo_override.approve` can switch to the reviewer queue. The legacy
+`/approvals/mine` path redirects to the My Requests tab. The single shell entry
+is visible with either capability so custom reviewer-only roles can still
+reach the queue. Request details retain the requester-only RLS boundary. No
+request cancellation action was added because the current approved UI/command
+surface does not provide one.
+
+The application audit review is documented in
+`application-audit-log-audit-2026-12-20.md`. The shared ledger covers selected
+security/admin and operational mutations, but it is not a record of every
+page/ledger/document view and mutation coverage is not uniform. Approval
+request/decision rows, inventory transactions, and document/domain events
+remain separate canonical histories. The typed `recordAudit()` helper has no
+current producer call sites. Follow-up should prioritize
+transaction-coupled mutation logging and selective access events for sensitive
+details, PDF downloads, and exports; routine list reads should not be logged by
+default. The review also records that the classification migration is present
+although the December 11 revision entry still describes it as drafted, and
+that permanent tiered-retention implementation/deployment was not verified.
+
+Apple HIG Tab Bars, Lists and Tables, and Design Principles were reviewed for
+related view navigation, list scannability, navigation feedback, consistent
+status presentation, and accessibility. These were applied as responsive web
+patterns with straight active underlines within the approved floor-first
+design; no Apple-platform conformance is claimed.
+`git diff --check` passes; no test suite was run.

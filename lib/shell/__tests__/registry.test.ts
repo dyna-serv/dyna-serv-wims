@@ -104,7 +104,7 @@ const EXPECTED_ROUTES: Array<{
   { id: "inventory-pick-list-execute", path: "/pick-lists/[pickListId]/pick", surface: "floor", capability: "pick_list.execute", featureSpecs: ["08-outgoing-withdrawal-and-two-stage-commitment"], launchStatus: "launch" },
   { id: "inventory-pick-list-dispatch", path: "/pick-lists/[pickListId]/dispatch", surface: "floor", capability: "dispatch.execute", featureSpecs: ["08-outgoing-withdrawal-and-two-stage-commitment"], launchStatus: "launch" },
   { id: "documents", path: "/documents", surface: "office", capability: "documents.read", featureSpecs: ["10-pick-list-and-acknowledgement-receipt"], launchStatus: "launch" },
-  { id: "approvals", path: "/approvals", surface: "office", capability: "fifo_override.approve", featureSpecs: ["09-approval-queue"], launchStatus: "launch" },
+  { id: "approvals", path: "/approvals", surface: "shared", capability: "fifo_override.request", featureSpecs: ["09-approval-queue"], launchStatus: "launch" },
   // 2026-08-17: 'transfers', 'inspection', and 'inspection-detail' rows were
   // removed from this fixture — the merged Transfer+Inspection queue
   // restructure retired their pages to redirects (see the second describe

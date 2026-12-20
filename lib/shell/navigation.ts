@@ -18,11 +18,14 @@ export function filterVisibleRoutes(
   registry: readonly RouteRegistryEntry[] = ROUTE_REGISTRY,
 ): readonly RouteRegistryEntry[] {
   return registry.filter((row) => {
-    if (row.capability === "none") return true;
-    const [resource, action] = row.capability.split(".");
-    return context.grants.some(
-      (grant) => grant.resource === resource && grant.action === action,
-    );
+    const capabilityKeys = [row.capability, ...(row.alternateCapabilities ?? [])];
+    return capabilityKeys.some((capability) => {
+      if (capability === "none") return true;
+      const [resource, action] = capability.split(".");
+      return context.grants.some(
+        (grant) => grant.resource === resource && grant.action === action,
+      );
+    });
   });
 }
 

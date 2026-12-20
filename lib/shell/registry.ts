@@ -34,6 +34,8 @@ export interface RouteRegistryEntry {
   path: string;
   surface: ShellSurface;
   capability: string;
+  /** Additional capabilities that can make the route visible in navigation. */
+  alternateCapabilities?: readonly string[];
   featureSpecs: readonly string[];
   launchStatus: RouteLaunchStatus;
   group: NavGroup;
@@ -127,8 +129,9 @@ export const ROUTE_REGISTRY: readonly RouteRegistryEntry[] = [
   {
     id: "approvals",
     path: "/approvals",
-    surface: "office",
-    capability: "fifo_override.approve",
+    surface: "shared",
+    capability: "fifo_override.request",
+    alternateCapabilities: ["fifo_override.approve"],
     featureSpecs: ["09-approval-queue"],
     launchStatus: "launch",
     group: "Main",

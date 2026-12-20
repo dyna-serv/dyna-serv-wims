@@ -48,18 +48,28 @@ export type RequesterFifoOverrideRow = {
   createdAt: Date;
   targetSnapshot: unknown;
   decisionId: string | null;
+  decisionOutcome: string | null;
+  decisionReason: string | null;
+  decidedAt: Date | null;
+  reviewerDisplayName: string | null;
   consumedAt: Date | null;
+  deletedAt: Date | null;
 };
 
-/** Recent FIFO override requests owned by one requester. The caller supplies
- * the authenticated user id; database RLS independently enforces the same
- * requester boundary when this query runs through an RLS transaction. */
+/** FIFO override requests owned by one requester, including their durable
+ * decision and archive state. The caller supplies the authenticated user id;
+ * database RLS independently enforces the same requester boundary when this
+ * query runs through an RLS transaction. */
 export async function listRequesterFifoOverrides(
   db: DbLike,
   requesterUserId: string,
-  limit = 10,
-): Promise<RequesterFifoOverrideRow[]> {
-  return (await db
+  opts: { limit: number; offset: number },
+): Promise<{ rows: RequesterFifoOverrideRow[]; total: number }> {
+  const whereClause = and(
+    eq(approvalRequests.requesterUserId, requesterUserId),
+    eq(approvalRequests.approvalType, "fifo_override"),
+  );
+  const [rows, countRows] = await Promise.all([db
     .select({
       id: approvalRequests.id,
       requestNumber: approvalRequests.requestNumber,
@@ -70,16 +80,23 @@ export async function listRequesterFifoOverrides(
       createdAt: approvalRequests.createdAt,
       targetSnapshot: approvalRequests.targetSnapshot,
       decisionId: approvalDecisions.id,
+      decisionOutcome: approvalDecisions.outcome,
+      decisionReason: approvalDecisions.reason,
+      decidedAt: approvalDecisions.decidedAt,
+      reviewerDisplayName: reviewerProfiles.displayName,
       consumedAt: approvalDecisions.consumedAt,
+      deletedAt: approvalRequests.deletedAt,
     })
     .from(approvalRequests)
     .leftJoin(approvalDecisions, eq(approvalDecisions.requestId, approvalRequests.id))
-    .where(and(
-      eq(approvalRequests.requesterUserId, requesterUserId),
-      eq(approvalRequests.approvalType, "fifo_override"),
-    ))
+    .leftJoin(reviewerProfiles, eq(reviewerProfiles.id, approvalDecisions.reviewerUserId))
+    .where(whereClause)
     .orderBy(desc(approvalRequests.createdAt))
-    .limit(limit)) as RequesterFifoOverrideRow[];
+    .limit(opts.limit)
+    .offset(opts.offset),
+    db.select({ count: sql<string>`count(*)` }).from(approvalRequests).where(whereClause),
+  ]);
+  return { rows: rows as RequesterFifoOverrideRow[], total: Number(countRows[0]?.count ?? 0) };
 }
 
 export type ApprovalDecisionRow = {

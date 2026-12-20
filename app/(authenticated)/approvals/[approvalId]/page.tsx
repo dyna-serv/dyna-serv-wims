@@ -162,19 +162,37 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "receiving_physical_fit.approve"),
   ]);
+  const requesterPermission = await requirePermission(resolver, "fifo_override.request");
+
+  const hasReviewerAccess = fifoPermission.kind === "authorized" || fitPermission.kind === "authorized";
+  const canLoadRequesterRecord = requesterPermission.kind === "authorized" && !hasReviewerAccess;
+  if (!hasReviewerAccess && !canLoadRequesterRecord) notFound();
 
   // Load request with decisions.
-  const request = await getApprovalRequest(db, approvalId);
+  const requestResult = canLoadRequesterRecord
+    ? await withRlsTransaction({ getAuthenticatedSession, pool: rlsPool }, async (tx) => {
+        if (!tx.db) return null;
+        return getApprovalRequest(tx.db as typeof db, approvalId);
+      })
+    : null;
+  const request = canLoadRequesterRecord
+    ? requestResult?.kind === "ok" ? requestResult.value : null
+    : await getApprovalRequest(db, approvalId);
   if (!request) {
     notFound();
   }
 
   const isPhysicalFit = request.approvalType === "receiving_physical_fit";
   const canReview = isPhysicalFit ? fitPermission.kind === "authorized" : fifoPermission.kind === "authorized";
-  if (!canReview) notFound();
+  const isRequesterView = !isPhysicalFit
+    && requesterPermission.kind === "authorized"
+    && requesterPermission.context.userId === request.requesterUserId;
+  if (!canReview && !isRequesterView) notFound();
   const reviewerUserId = isPhysicalFit && fitPermission.kind === "authorized"
     ? fitPermission.context.userId
-    : fifoPermission.kind === "authorized" ? fifoPermission.context.userId : "";
+    : fifoPermission.kind === "authorized"
+      ? fifoPermission.context.userId
+      : requesterPermission.kind === "authorized" ? requesterPermission.context.userId : "";
 
   if (isPhysicalFit) {
     const fitSnapshot = request.targetSnapshot as { palletId?: string; allocations?: Array<{ location?: string; cartons?: number; cbm?: number }>; measurements?: Record<string, number | null> };
@@ -223,7 +241,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   const now = new Date();
   const isExpired = request.expiryAt.getTime() <= now.getTime();
   const isDeleted = Boolean(request.deletedAt);
-  const canArchive = !isDeleted && (request.status === "expired" || (request.status === "pending" && isExpired));
+  const canArchive = canReview && !isDeleted && (request.status === "expired" || (request.status === "pending" && isExpired));
 
   // Self-approval and expiry guards are UX only. Server actions re-check both
   // conditions authoritatively before recording a decision.
@@ -239,8 +257,8 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   // establish the current version (no snapshot, or the balance row no longer
   // exists), we fail toward "stale" so a reviewer is never shown a false
   // all-clear.
-  let isStale = request.status === "pending";
-  if (snapshot && request.status === "pending") {
+  let isStale = canReview && request.status === "pending";
+  if (canReview && snapshot && request.status === "pending") {
     const [balanceRow] = await db
       .select({ version: lotLocationBalances.version })
       .from(lotLocationBalances)
@@ -265,7 +283,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   let systemRecommendation: SystemRecommendationLine[] = [];
   let systemRecommendationStrategy: "FIFO" | "FEFO" | null = null;
   let systemRecommendationUnavailable = false;
-  if (snapshot) {
+  if (canReview && snapshot) {
     const stockRows = await listStockView(db);
     const requestedQtyNum = Number(snapshot.requested_qty);
     const preview = buildStockAllocationPreview(
@@ -329,8 +347,8 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   return (
     <div className="mx-auto max-w-container">
       <PageBreadcrumb
-        backHref={isDeleted ? "/approvals?tab=deleted" : "/approvals"}
-        backLabel={isDeleted ? "Archived Approvals" : "Approval Queue"}
+        backHref={isRequesterView ? "/approvals?view=mine" : isDeleted ? "/approvals?tab=deleted" : "/approvals"}
+        backLabel={isRequesterView ? "My Requests" : isDeleted ? "Archived Approvals" : "Approval Queue"}
         currentLabel={request.requestNumber}
         monoCurrent
       />
@@ -780,8 +798,9 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
       {request.status === "pending" && isSelfApproval && (
         <div className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-light-grey p-6">
           <p className="font-body text-body-md text-text-grey">
-            You cannot approve your own request. Another supervisor must review
-            this request.
+            {isRequesterView
+              ? "Your request is waiting for an authorized supervisor. The decision and any review note will appear here when recorded."
+              : "You cannot approve your own request. Another supervisor must review this request."}
           </p>
         </div>
       )}

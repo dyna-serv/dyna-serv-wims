@@ -124,12 +124,12 @@ describe("lib/shell/navigation — filterVisibleRoutes (R3.4, R3.5)", () => {
     expect(visiblePaths).toContain("/enrollment");
   });
 
-  it("a warehouse_staff context cannot reach /approvals, /reports, or /portal/labels (capabilities it never holds)", async () => {
+  it("a warehouse_staff context reaches /approvals for My Requests, but not /reports or /portal/labels", async () => {
     const { filterVisibleRoutes } = await import("../navigation");
     const visible = filterVisibleRoutes(staffContext);
     const visiblePaths = visible.map((row) => row.path);
 
-    expect(visiblePaths).not.toContain("/approvals");
+    expect(visiblePaths).toContain("/approvals");
     expect(visiblePaths).not.toContain("/reports");
     expect(visiblePaths).not.toContain("/portal/labels");
     expect(visiblePaths).not.toContain("/portal/inventory");
