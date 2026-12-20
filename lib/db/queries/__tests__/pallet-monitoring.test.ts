@@ -55,6 +55,7 @@ describe("listPalletMonitoring original pallet view", () => {
     const query = new PgDialect().sqlToQuery(statement as Parameters<PgDialect["sqlToQuery"]>[0]);
 
     expect(query.sql).toContain("matched.handling_unit_type = 'pallet'");
+    expect(query.sql).toContain("matched.on_hand > 0 OR matched.dispatched_cartons = 0");
     expect(query.params).toContain(true);
     expect(result).toMatchObject({ total: 1, summary: { originalPallets: 1, cartonsOnHand: 3, reservedPallets: 1 } });
   });

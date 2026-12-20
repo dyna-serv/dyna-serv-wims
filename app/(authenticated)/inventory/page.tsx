@@ -26,7 +26,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listStockView } from "@/lib/db/queries/inventory";
-import { listPalletEventsForPallets, listPalletMonitoring, type PalletMonitorFilter, type PalletMonitorSort } from "@/lib/db/queries/pallet-monitoring";
+import { listPalletMonitoring, type PalletMonitorFilter, type PalletMonitorSort } from "@/lib/db/queries/pallet-monitoring";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
@@ -263,7 +263,7 @@ async function StockViewTab({ query }: { query?: string }) {
 async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { query?: string; page: number; pageSize: number; filter?: string; sort?: string }) {
   const safePageSize = [10, 25, 50, 100].includes(pageSize) ? pageSize : 10;
   const safePage = Math.max(1, page);
-  const allowedFilters: PalletMonitorFilter[] = ["all", "available", "partially-dispatched", "dispatched", "fully-reserved", "unavailable", "no-stock"];
+  const allowedFilters: PalletMonitorFilter[] = ["all", "available", "partially-dispatched", "fully-reserved", "unavailable", "no-stock"];
   const allowedSorts: PalletMonitorSort[] = ["received-desc", "received-asc", "pallet-asc", "pallet-desc", "cartons-desc", "cartons-asc"];
   const selectedFilter = allowedFilters.includes(filter as PalletMonitorFilter) ? filter as PalletMonitorFilter : "all";
   const selectedSort = allowedSorts.includes(sort as PalletMonitorSort) ? sort as PalletMonitorSort : "pallet-asc";
@@ -279,7 +279,6 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
     sort: selectedSort,
     originalPalletsOnly: true,
   });
-  const events = await listPalletEventsForPallets(db, result.rows.map((pallet) => pallet.palletId));
 
   return (
     <section aria-label="Pallet monitoring" className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
@@ -297,13 +296,12 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
             className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           />
         </label>
-        <label className="font-label text-label-sm font-semibold text-on-surface sm:w-52">
+        <label className={`font-label text-label-sm font-semibold text-on-surface sm:w-52 ${result.rows.length ? "md:hidden" : ""}`}>
           Status
           <select name="filter" defaultValue={selectedFilter} className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             <option value="all">All pallets</option>
             <option value="available">Available</option>
             <option value="partially-dispatched">Partially dispatched</option>
-            <option value="dispatched">Dispatched</option>
             <option value="fully-reserved">Reserved</option>
             <option value="unavailable">Unavailable</option>
             <option value="no-stock">No stock</option>
@@ -314,7 +312,7 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
         </button>
         {query && <Link href={`/inventory?${clearSearchParams.toString()}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Clear</Link>}
       </form>
-      <PalletMonitoringTable rows={result.rows} events={events} total={result.total} page={safePage} pageSize={safePageSize} query={query ?? ""} filter={selectedFilter} sort={selectedSort} />
+      <PalletMonitoringTable rows={result.rows} total={result.total} page={safePage} pageSize={safePageSize} query={query ?? ""} filter={selectedFilter} sort={selectedSort} />
     </section>
   );
 }

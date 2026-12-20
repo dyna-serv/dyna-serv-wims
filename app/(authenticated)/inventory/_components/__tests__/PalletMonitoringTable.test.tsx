@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PalletMonitoringTable } from "../PalletMonitoringTable";
-import type { PalletEventRow, PalletMonitorRow } from "@/lib/db/queries/pallet-monitoring";
+import type { PalletMonitorRow } from "@/lib/db/queries/pallet-monitoring";
 
 const pallet: PalletMonitorRow = {
   id: "pallet-db-id",
@@ -30,20 +30,13 @@ const pallet: PalletMonitorRow = {
   ],
 };
 
-const event: PalletEventRow = {
-  eventType: "receiving_placed",
-  eventData: { location: "A1-01" },
-  createdAt: new Date("2026-12-20T08:00:00Z"),
-  actorName: "Warehouse user",
-};
-
 describe("PalletMonitoringTable", () => {
-  it("expands mixed pallet traceability, split item/lot locations, reservations, and QR access", () => {
-    render(<PalletMonitoringTable rows={[pallet]} events={{ [pallet.palletId]: [event] }} total={1} page={1} pageSize={50} query="" />);
+  it("expands pallet contents, split item/lot locations, reservations, and details access", () => {
+    render(<PalletMonitoringTable rows={[pallet]} total={1} page={1} pageSize={50} query="" />);
 
     expect(screen.getAllByText(pallet.palletId).length).toBeGreaterThan(0);
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getAllByText("Available")).toHaveLength(2);
+    expect(screen.getAllByText("Available").filter((element) => element.tagName === "SPAN")).toHaveLength(2);
     expect(screen.queryByText("Material A")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[1]);
@@ -51,15 +44,15 @@ describe("PalletMonitoringTable", () => {
     expect(screen.getAllByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })[1]).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Locations: A1-01 \(2\) · A1-02 \(1\)/)).toBeInTheDocument();
     expect(screen.getAllByText("1 carton reserved")).toHaveLength(2);
-    expect(screen.getAllByText(/Pallet received and QR verified\./).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "View Pallet QR" })[0]).toHaveAttribute(
+    expect(screen.queryByText("Movement history")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "More details" })[0]).toHaveAttribute(
       "href",
       `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`,
     );
   });
 
   it("uses a native disclosure button with an accessible expanded state", () => {
-    render(<PalletMonitoringTable rows={[pallet]} events={{}} total={1} page={1} pageSize={50} query="" />);
+    render(<PalletMonitoringTable rows={[pallet]} total={1} page={1} pageSize={50} query="" />);
     const button = screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[0];
     expect(button.tagName).toBe("BUTTON");
     expect(button).toHaveAttribute("aria-expanded", "false");
@@ -70,11 +63,31 @@ describe("PalletMonitoringTable", () => {
   it("shows one status for partially and fully dispatched pallets", () => {
     const partial = { ...pallet, id: "partial", palletId: "PALLET-PARTIAL", dispatchedCartons: 2 };
     const complete = { ...pallet, id: "complete", palletId: "PALLET-COMPLETE", onHandCartons: 0, availableCartons: 0, reservedCartons: 0, dispatchedCartons: 5 };
-    render(<PalletMonitoringTable rows={[partial, complete]} events={{}} total={2} page={1} pageSize={10} query="" />);
+    render(<PalletMonitoringTable rows={[partial, complete]} total={2} page={1} pageSize={10} query="" />);
 
-    expect(screen.getAllByText("Partially dispatched")).toHaveLength(2);
-    expect(screen.getAllByText("Dispatched")).toHaveLength(2);
+    expect(screen.getAllByText("Partially dispatched").filter((element) => element.tagName === "SPAN")).toHaveLength(2);
+    expect(screen.getAllByText("Dispatched").filter((element) => element.tagName === "SPAN")).toHaveLength(2);
     expect(screen.queryByText(/\d+ available/)).not.toBeInTheDocument();
     expect(screen.getByText("Showing 1 to 2 of 2 entries")).toBeInTheDocument();
+  });
+
+  it("places status first while keeping the pallet ID disclosure", () => {
+    const { container } = render(<PalletMonitoringTable rows={[pallet]} total={1} page={1} pageSize={10} query="" />);
+    const headers = [...container.querySelectorAll("table thead th")].map((header) => header.textContent?.trim());
+    expect(headers[0]).toMatch(/^Status/);
+    expect(headers[1]).toContain("Pallet ID");
+    expect(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })).toHaveLength(2);
+    const statusFilter = screen.getByRole("combobox", { name: "Filter pallet status" });
+    expect(statusFilter).toHaveValue("all");
+    expect(statusFilter).toHaveTextContent("Available");
+    expect(statusFilter).toHaveTextContent("Partially dispatched");
+  });
+
+  it("uses two columns for multiple item and lot entries", () => {
+    const mixed = { ...pallet, contents: [...pallet.contents, { ...pallet.contents[0], itemId: "item-b", itemCode: "ITEM-B", itemName: "Material B", lotId: "lot-b", lotNumber: "LOT-B", cartons: 2 }] };
+    const { container } = render(<PalletMonitoringTable rows={[mixed]} total={1} page={1} pageSize={10} query="" />);
+    fireEvent.click(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[1]);
+    expect(screen.getAllByText("Material B").length).toBeGreaterThan(0);
+    expect(container.querySelector("#pallet-details-pallet-db-id ul")).toHaveClass("lg:grid-cols-2");
   });
 });

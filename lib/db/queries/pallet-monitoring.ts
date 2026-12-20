@@ -537,6 +537,7 @@ export async function listPalletMonitoring(
     ), filtered AS (
       SELECT matched.* FROM matched
       WHERE (NOT ${opts.originalPalletsOnly === true} OR matched.handling_unit_type = 'pallet')
+        AND (NOT ${opts.originalPalletsOnly === true} OR matched.on_hand > 0 OR matched.dispatched_cartons = 0)
         AND (${filter} = 'all'
         OR (${filter} = 'with-stock' AND matched.on_hand > 0)
         OR (${filter} = 'split' AND jsonb_array_length(matched.current_locations) > 1)
