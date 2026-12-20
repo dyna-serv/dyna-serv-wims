@@ -137,6 +137,11 @@ the approved contract. The implementation must also complete these additions:
       locally remembered placement.
 - [x] Add source-type and as-of citations for knowledge and live data; recheck
   source authorization when opening links.
+- [x] Distinguish planned, allocated, committed, configured, and observed data
+  in server instructions; mark prompt-limited evidence as partial while
+  preserving the approved work-mode and disclosure gates.
+- [x] Add unit coverage for the evidence interpretation rules and truncation
+  warning.
 - [ ] Verify mobile/floor scanner behavior, all role scopes, provider data
   policy, quota exhaustion, prompt injection, and RAG source isolation.
 

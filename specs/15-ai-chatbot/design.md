@@ -69,6 +69,13 @@ next_step: owning feature route or human-review guidance
 
 The server rejects malformed, overlong, uncited operational answers where a source is required, and claims of mutation completion. A refusal should be brief and should not disclose hidden policy text. High-risk requests—approval, price override, FIFO/allocation, inspection disposition, RBAC, billing, or inventory mutation—return a handoff to the owning feature.
 
+The server prompt distinguishes planned quantities, recorded allocations, and
+committed outcomes. It identifies point-in-time health as observation rather
+than root cause, configured capacity as distinct from live occupancy, and
+inspection/document status as distinct from findings/downloadability. If the
+serialized evidence exceeds the prompt limit, the prompt marks the projection
+as partial so the model does not treat omitted data as verified.
+
 ## 6. Authorization and privacy
 
 Every source adapter runs with the current user-bound authorization context and RLS. Conversation context is not authorization context: historic messages and source references are rechecked before reuse. Party-user prompts are limited to their active party and optional flow scopes. Internal users still require the relevant capability; an administrator role is not a blanket service-role bypass.
