@@ -562,9 +562,9 @@ export function LocationMapView({
                   Edit rack details
                 </Link>
               </div>}
-              {!canManage && <button type="button" disabled title="Location editing requires administrator access." className="mt-5 inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 font-label text-label text-text-grey/60">
-                <Pencil size={15} aria-hidden="true" /> Edit location requires administrator access
-              </button>}
+              {!canManage && <p role="note" className="mt-5 rounded-lg border border-outline-variant bg-surface-light-grey/60 px-3 py-2 font-body text-body-xs text-text-grey">
+                Administrator access is required to edit locations. Use Edit locations above for access guidance.
+              </p>}
               <Link href={`/master-data/locations/${selectedRow.id}`} className={`${canManage ? "mt-2" : "mt-5"} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant bg-white px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy/30`}>
                 Open location detail <ExternalLink size={15} aria-hidden="true" />
               </Link>

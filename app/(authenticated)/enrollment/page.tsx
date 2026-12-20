@@ -54,6 +54,7 @@ interface PageProps {
     view?: string;
     label?: string;
     id?: string;
+    edit?: string;
   }>;
 }
 
@@ -65,6 +66,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
     view: viewParam,
     label: selectedLabel,
     id: selectedLocationId,
+    edit: editParam,
   } = await searchParams;
 
   const activeTab: TabKey =
@@ -159,6 +161,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
           view={viewParam}
           selectedLabel={selectedLabel}
           selectedLocationId={selectedLocationId}
+          editMode={editParam === "1"}
         />
       )}
     </div>
@@ -257,12 +260,14 @@ async function LocationsTab({
   view,
   selectedLabel,
   selectedLocationId,
+  editMode,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
   view?: string;
   selectedLabel?: string;
   selectedLocationId?: string;
+  editMode?: boolean;
 }) {
   const [canManage, locReadResult] = await Promise.all([
     requirePermission(resolver, "locations.manage").then(
@@ -294,7 +299,7 @@ async function LocationsTab({
     const mapRows = withWarehouseMapCoordinates(rawMapRows, savedLayout);
     return (
       <div className="mt-4">
-        <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} selectedLocationId={selectedLocationId} />
+        <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} selectedLocationId={selectedLocationId} canManage={canManage} />
         <div className="mt-4">
           <LocationMapView
             rows={mapRows}
@@ -319,8 +324,15 @@ async function LocationsTab({
 
   return (
     <div className="mt-4">
-      <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} />
+      <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} canManage={canManage} editMode={editMode} />
       <div className="mt-4">
+      {editMode && (
+        <p role="status" className="mb-3 rounded-lg border border-outline-variant bg-surface-white px-3 py-2 text-sm text-text-grey">
+          {canManage
+            ? "Choose Edit in a location row to update its details. Saved changes are shared with Map View and location-based workflows."
+            : "Administrator access is required to edit locations. Ask an Administrator to grant access."}
+        </p>
+      )}
       <LocationsEnrollmentTable data={rows} canManage={canManage} search={search} />
       </div>
     </div>
@@ -352,11 +364,15 @@ function LocationViewSwitcher({
   search,
   selectedLabel,
   selectedLocationId,
+  canManage,
+  editMode,
 }: {
   view: "table" | "map";
   search?: string;
   selectedLabel?: string;
   selectedLocationId?: string;
+  canManage: boolean;
+  editMode?: boolean;
 }) {
   function href(nextView: "table" | "map") {
     const params = new URLSearchParams({ tab: "locations", view: nextView });
@@ -366,14 +382,33 @@ function LocationViewSwitcher({
     return `/enrollment?${params.toString()}`;
   }
 
+  function editHref() {
+    if (canManage && selectedLocationId) {
+      return `/master-data/locations/${encodeURIComponent(selectedLocationId)}/edit`;
+    }
+    const params = new URLSearchParams({ tab: "locations", view: "table", edit: "1" });
+    if (search) params.set("search", search);
+    return `/enrollment?${params.toString()}`;
+  }
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="inline-flex rounded-xl border border-outline-variant bg-surface-white p-1 shadow-xs" aria-label="Location view">
-        <Link href={href("table")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "table" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "table" ? "page" : undefined}>
-          Table View
-        </Link>
-        <Link href={href("map")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "map" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "map" ? "page" : undefined}>
-          Map View
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-xl border border-outline-variant bg-surface-white p-1 shadow-xs" aria-label="Location view">
+          <Link href={href("table")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "table" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "table" ? "page" : undefined}>
+            Table View
+          </Link>
+          <Link href={href("map")} className={`inline-flex h-10 items-center rounded-lg px-4 font-label text-label ${view === "map" ? "bg-brand-navy text-white" : "text-text-grey hover:text-on-surface"}`} aria-current={view === "map" ? "page" : undefined}>
+            Map View
+          </Link>
+        </div>
+        <Link
+          href={editHref()}
+          aria-current={editMode ? "page" : undefined}
+          title={canManage ? "Choose a location to edit or edit the selected location" : "Open location editing guidance"}
+          className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-4 font-label text-label font-semibold transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${editMode ? "border-brand-navy bg-brand-navy text-white" : "border-outline-variant bg-surface-white text-brand-navy hover:bg-surface-light-grey"}`}
+        >
+          Edit locations
         </Link>
       </div>
     </div>
