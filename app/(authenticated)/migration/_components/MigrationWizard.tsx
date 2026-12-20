@@ -77,9 +77,6 @@ export function MigrationWizard() {
   const [file, setFile] = useState<File | null>(null);
   const [profileKey, setProfileKey] = useState("");
   const [scopes, setScopes] = useState<Record<string, ScopeDraft>>({});
-  const [columnMaps, setColumnMaps] = useState<
-    Record<string, Record<string, string>>
-  >({});
   const [batchId, setBatchId] = useState<string | null>(null);
   const [review, setReview] = useState<MigrationReviewData | null>(null);
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
@@ -102,13 +99,14 @@ export function MigrationWizard() {
     for (const sheet of discovery.sheets) {
       const draft = scopes[sheet.name];
       if (!draft) continue;
-      const key = `${draft.organizationPartyId}:${draft.flowType}:${draft.profileRole}:${draft.boundaryMode}:${draft.cutoffDate}:${draft.endDate}:${JSON.stringify(columnMaps[sheet.name] ?? {})}`;
+      const inferred = sheet.mappingSuggestions.map(({ columnIndex, canonicalField }) => [columnIndex, canonicalField]);
+      const key = `${draft.organizationPartyId}:${draft.flowType}:${draft.profileRole}:${draft.boundaryMode}:${draft.cutoffDate}:${draft.endDate}:${JSON.stringify(inferred)}`;
       const found = grouped.get(key) ?? { draft, sheets: [] };
       found.sheets.push(sheet.name);
       grouped.set(key, found);
     }
     return [...grouped.values()];
-  }, [columnMaps, discovery, scopes]);
+  }, [discovery, scopes]);
 
   function discover() {
     if (!file) return;
@@ -132,10 +130,6 @@ export function MigrationWizard() {
         }
         setDiscovery(response.discovery);
         setProfileKey(response.discovery.profiles[0]?.key ?? "");
-        setColumnMaps(Object.fromEntries(response.discovery.sheets.map((sheet) => {
-          const automatic = sheet.mappingSuggestions.filter((suggestion) => suggestion.canonicalField !== null);
-          return [sheet.name, Object.fromEntries(automatic.map((suggestion) => [suggestion.sourceHeader, suggestion.canonicalField!]))];
-        })));
         setScopes(
           Object.fromEntries(
             response.discovery.sheets.map((sheet) => [
@@ -191,23 +185,14 @@ export function MigrationWizard() {
                 }
             : ({ kind: "evidence_only" } as MigrationBoundary),
         columnMappings: sheets.flatMap((name) =>
-          (
-            discovery.sheets.find((s) => s.name === name)?.headers ?? []
-          ).flatMap((header) =>
-            columnMaps[name]?.[header]
-              ? [
-                  {
-                    sourceHeader: header,
-                    canonicalField: columnMaps[name][header],
-                    required: [
-                      "item_code",
-                      "quantity",
-                      "movement_date",
-                    ].includes(columnMaps[name][header]),
-                  },
-                ]
-              : [],
-          ),
+          (discovery.sheets.find((sheet) => sheet.name === name)?.mappingSuggestions ?? [])
+            .filter((suggestion) => suggestion.canonicalField !== null)
+            .map((suggestion) => ({
+              sourceHeader: suggestion.sourceHeader,
+              sourceColumnIndex: suggestion.columnIndex,
+              canonicalField: suggestion.canonicalField!,
+              required: ["item_code", "quantity", "movement_date"].includes(suggestion.canonicalField!),
+            })),
         ),
       }),
     );
@@ -401,9 +386,7 @@ export function MigrationWizard() {
                   const model = models.find(
                     (option) => option.value === v?.flowType,
                   )?.label;
-                  const mappedColumnCount = Object.values(
-                    columnMaps[sheet.name] ?? {},
-                  ).filter(Boolean).length;
+                  const mappedColumnCount = sheet.mappingSuggestions.filter((suggestion) => suggestion.canonicalField !== null).length;
                   return (
                     <details
                       key={sheet.name}
@@ -556,15 +539,16 @@ export function MigrationWizard() {
                                 {sheet.detectionNote}
                               </p>
                             )}
-                            {sheet.headers.map((header) => {
-                              const suggestion = sheet.mappingSuggestions.find((item) => item.sourceHeader === header);
+                            {sheet.headers.map((header, columnIndex) => {
+                              const suggestion = sheet.mappingSuggestions.find((item) => item.columnIndex === columnIndex);
+                              const duplicateHeader = sheet.headers.filter((item) => item === header).length > 1;
                               return (
                               <label
-                                key={header}
+                                key={`${header}:${columnIndex}`}
                                 className="grid gap-2 font-label text-label sm:grid-cols-2"
                               >
                                 <span>
-                                  <span className="block">{header}</span>
+                                  <span className="block">{header}{duplicateHeader ? ` · column ${columnIndex + 1}` : ""}</span>
                                   {suggestion && suggestion.canonicalField && (
                                     <span className="mt-1 block text-xs text-slate-500">
                                       Mapped to {suggestion.canonicalField.replaceAll("_", " ")} · {suggestion.confidence === "high" ? "header match" : "inferred from header or sample values"}. {suggestion.reason}

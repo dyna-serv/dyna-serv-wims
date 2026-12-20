@@ -139,7 +139,7 @@ async function readOpeningRows(tx: Tx, batchId: string) {
     const owners = ownerName
       ? await run(
           tx,
-          "SELECT p.id,p.name FROM public.parties p WHERE lower(p.name)=lower($1) AND p.is_active=true AND ($2 <> 'vmi' OR EXISTS (SELECT 1 FROM public.party_roles pr WHERE pr.party_id=p.id AND pr.role='supplier'))",
+          "SELECT p.id,p.name FROM public.parties p WHERE (lower(p.name)=lower($1) OR lower(p.code)=lower($1)) AND p.is_active=true AND ($2 <> 'vmi' OR EXISTS (SELECT 1 FROM public.party_roles pr WHERE pr.party_id=p.id AND pr.role='supplier'))",
           [ownerName, row.flowType],
         )
       : [];

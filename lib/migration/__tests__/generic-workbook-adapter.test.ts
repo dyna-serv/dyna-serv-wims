@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
 import { parseMappedWorkbook } from "../generic-workbook-adapter";
-import { inspectSheetMatrix } from "../workbook-structure";
+import { detectSheetRole, inspectSheetMatrix } from "../workbook-structure";
 import type { MigrationSheetScopeInput } from "../types";
 
 function workbookBuffer(): Buffer {
@@ -103,6 +103,104 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       ["Posting Date", "movement_date"],
       ["Customer Name", "counterparty"],
     ]);
+  });
+
+  it("uses sheet context and abbreviations to map item master exports accurately", () => {
+    const structure = inspectSheetMatrix("Items", [
+      ["Item #", "Item Descr.", "U/M", "Units/Carton", "CBM/Unit", "Current Stock"],
+      ["P-1001", "Steel bolt", "PCS", 20, 0.004, 100],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["Item #", "item_code"],
+      ["Item Descr.", "item_name"],
+      ["U/M", "uom"],
+      ["Units/Carton", "spq"],
+      ["CBM/Unit", "volume_cbm"],
+      ["Current Stock", "quantity"],
+    ]);
+  });
+
+  it("maps supplier codes to opening-stock ownership and customer codes to movement counterparties", () => {
+    const opening = inspectSheetMatrix("Opening Stock", [
+      ["Item Code", "Supplier Code", "Lot No", "Storage Bin", "On Hand Qty"],
+      ["P-1001", "SUP-01", "LOT-9", "A-01", 20],
+    ]);
+    const movement = inspectSheetMatrix("Dispatch History", [
+      ["Item Code", "Customer ID", "Lot No", "Qty", "Transaction Date"],
+      ["P-1001", "CUS-01", "LOT-9", 5, "2026-10-09"],
+    ]);
+    expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toContainEqual(["Supplier Code", "owner_party"]);
+    expect(movement.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toContainEqual(["Customer ID", "counterparty"]);
+  });
+
+  it("uses sample shapes for generic item and stock columns without guessing bare monetary numbers", () => {
+    const structure = inspectSheetMatrix("Opening Stock", [
+      ["Item", "Stock", "Total Value"],
+      ["P-1001", 20, 1250],
+      ["P-1002", 15, 910],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["Item", "item_code"],
+      ["Stock", "quantity"],
+      ["Total Value", null],
+    ]);
+  });
+
+  it("normalizes camel-case and common ERP abbreviations before matching", () => {
+    const structure = inspectSheetMatrix("OpeningSnapshot", [
+      ["ItemCode", "LotNo", "OnHandQty", "TransactionDate"],
+      ["P-1001", "LOT-9", 20, "2026-10-09"],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["ItemCode", "item_code"],
+      ["LotNo", "lot_number"],
+      ["OnHandQty", "quantity"],
+      ["TransactionDate", "movement_date"],
+    ]);
+  });
+
+  it("maps UBoT inventory, movement, and billing sheets by their actual meaning", () => {
+    const items = inspectSheetMatrix("CODES", [
+      ["ITEM CODE", "CATEGORY", "DESCRIPTION", "LENGTH (cm)", "WIDTH (cm)", "HEIGHT (cm)", "SPQ (PCS/ROLL)", "NO. BOXES PER PALLET", "VOLUME", "CBM PER BOX", "SPQ METER (FROM ROLL)"],
+      ["A-100", "Film", "Film roll", 10, 20, 30, 4, 8, 6000, 0.006, 25],
+    ]);
+    expect(items.mappingSuggestions.map(({ canonicalField }) => canonicalField)).toEqual([
+      "item_code", "category", "item_name", "length_cm", "width_cm", "height_cm", "spq", "boxes_per_pallet", "volume_cm3", "volume_cbm", "spq_meter",
+    ]);
+
+    const opening = inspectSheetMatrix("Inventory", [
+      ["DESCRIPTION", "CODES", "LOT NO.", "LOCATION", "CUSTOMER", "TOTAL IN", "TOTAL OUT", "PCS ON HAND", "BOXES ON HAND", "CBM OCCUPIED"],
+      ["Film roll", "A-100", "LOT-1", "A-01", "Buyer A", 10, 2, 8, 1, 0.006],
+    ]);
+    expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toContainEqual(["CODES", "item_code"]);
+    expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toContainEqual(["PCS ON HAND", "quantity"]);
+    expect(opening.mappingSuggestions.find(({ sourceHeader }) => sourceHeader === "BOXES ON HAND")?.canonicalField).toBeNull();
+
+    const incoming = inspectSheetMatrix("IN", [
+      ["DATE IN", "INVOICE REF", "CUSTOMER", "CUSTOMER ITEM CODE", "QTY IN (pcs)", "MFG LOT NO.", "SHIPPING LOT NO.", "LOCATION", "END-CUSTOMER", "NO. OF PALLETS / POSITION USED", "CBM"],
+      ["2025-01-02", "I-1", "Buyer A", "A-100", 5, "", "LOT-1", "A-01", "Buyer A", 1, 0.006],
+    ]);
+    expect(incoming.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
+      ["CUSTOMER", "owner_party"], ["CUSTOMER ITEM CODE", "item_code"], ["SHIPPING LOT NO.", "lot_number"], ["LOCATION", "location"],
+    ]));
+    expect(incoming.mappingSuggestions.find(({ sourceHeader }) => sourceHeader.startsWith("MFG LOT"))?.canonicalField).toBeNull();
+    expect(incoming.mappingSuggestions.find(({ sourceHeader }) => sourceHeader.startsWith("NO. OF PALLETS"))?.canonicalField).toBeNull();
+    expect(incoming.mappingSuggestions.find(({ sourceHeader }) => sourceHeader === "CBM")?.canonicalField).toBeNull();
+
+    const billing = inspectSheetMatrix("Storage Ledger", [["DATE", "ITEM CODE", "LOT NO.", "CBM ON HAND", "WAREHOUSING RATE"], ["2025-01-02", "A-100", "LOT-1", 2, 0.1]]);
+    expect(detectSheetRole("Storage Ledger", billing.headers)).toBe("reconciliation_evidence");
+  });
+
+  it("tracks the correct duplicate source column using its worksheet index", () => {
+    const matrix = [
+      ["DATE OUT", "CUSTOMER CODE", "ITEM CODE", "QTY OUT (PCS)", "CUSTOMER CODE"],
+      ["2025-01-02", "UBOT", "A-100", 3, "C-01"],
+      ["2025-01-03", "UBOT", "A-200", 2, "C-02"],
+    ];
+    const structure = inspectSheetMatrix("OUT", matrix);
+    const customer = structure.mappingSuggestions.find((suggestion) => suggestion.canonicalField === "counterparty");
+    expect(customer?.columnIndex).toBe(4);
+    expect(structure.sampleRows[0]).toMatchObject({ "CUSTOMER CODE": "UBOT", "CUSTOMER CODE [column 5]": "C-01" });
   });
 
   it("applies explicit sheet roles, column mappings, and distinct organization/model scope", () => {
