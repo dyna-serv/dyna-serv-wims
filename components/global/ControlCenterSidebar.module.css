@@ -58,8 +58,13 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, white 42%, transparent) transparent;
+  /* Keep navigation scrollable while removing the distracting visible track. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.navScroll::-webkit-scrollbar {
+  display: none;
 }
 
 .navScroll:focus-visible {
