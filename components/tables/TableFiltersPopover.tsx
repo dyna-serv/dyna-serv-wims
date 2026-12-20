@@ -16,14 +16,16 @@ export function TableFiltersPopover<TData extends RowData>({
   table,
   extraActiveCount = 0,
   onClearAll,
+  label = "Filters",
 }: {
   columns: Column<TData, unknown>[];
   table: Table<TData>;
   extraActiveCount?: number;
   onClearAll?: () => void;
+  label?: string;
 }) {
   const activeCount = useMemo(() => columns.filter((column) => hasValue(column.getFilterValue())).length + extraActiveCount, [columns, extraActiveCount, table.getState().columnFilters]);
-  return <FilterPopover activeCount={activeCount} onClear={onClearAll ?? (() => columns.forEach((column) => column.setFilterValue(undefined)))}>
+  return <FilterPopover label={label} activeCount={activeCount} onClear={onClearAll ?? (() => columns.forEach((column) => column.setFilterValue(undefined)))}>
     <div className="grid min-w-0 gap-4 sm:grid-cols-2">
       {columns.map((column) => {
         const header = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;

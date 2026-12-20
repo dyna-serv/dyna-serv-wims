@@ -171,7 +171,6 @@ export function OperationsDashboard({
           showEditButton={false}
           toolbarActions={<DashboardHeader
             compact
-            showDateHorizon={false}
             dateHorizon={dateHorizon}
             onDateHorizonChange={setDateHorizon}
             onRefresh={handleRefresh}

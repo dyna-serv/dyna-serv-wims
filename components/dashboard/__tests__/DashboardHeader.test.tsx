@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardHeader } from "../DashboardHeader";
 
@@ -26,9 +27,26 @@ describe("DashboardHeader layout", () => {
     expect(header?.innerHTML).not.toContain("sm:text-");
   });
 
-  it("omits the legacy period switcher when widgets use their own filters", () => {
+  it("keeps the chart date range separate and groups secondary actions in one menu", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<DashboardHeader dateHorizon="30D MTD" onDateHorizonChange={vi.fn()} canCustomize onEdit={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Chart date range 30D MTD/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Filters/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Actions")).toBeInTheDocument();
+    const actionsDisclosure = container.querySelector("details");
+    expect(actionsDisclosure).not.toHaveAttribute("open");
+    await user.click(screen.getByText("Actions"));
+    expect(actionsDisclosure).toHaveAttribute("open");
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export report (PDF)" })).toBeInTheDocument();
+  });
+
+  it("omits the date filter when the caller disables it", async () => {
+    const user = userEvent.setup();
     render(<DashboardHeader dateHorizon="30D MTD" onDateHorizonChange={vi.fn()} showDateHorizon={false} />);
-    expect(screen.queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Chart date range/i })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Actions"));
     expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
   });
 });

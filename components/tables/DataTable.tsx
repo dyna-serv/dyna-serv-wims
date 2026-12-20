@@ -29,6 +29,7 @@ import {
   Database,
 } from "@/components/ui/icons";
 import { TableFiltersPopover } from "./TableFiltersPopover";
+import { ColumnFilter } from "./ColumnFilter";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
@@ -325,12 +326,15 @@ export function DataTable<TData>({
     />
   ) : null;
   const filtersControl = filterableHeaders?.length ? (
-    <TableFiltersPopover
-      columns={filterableHeaders.map((header) => header.column)}
-      table={table}
-      extraActiveCount={visibleGlobalFilter ? 1 : 0}
-      onClearAll={clearAllFilters}
-    />
+    <div className={stackedVisibility}>
+      <TableFiltersPopover
+        columns={filterableHeaders.map((header) => header.column)}
+        table={table}
+        label="Column filters"
+        extraActiveCount={visibleGlobalFilter ? 1 : 0}
+        onClearAll={clearAllFilters}
+      />
+    </div>
   ) : null;
   const groupingControl = enableGrouping ? (
     <button
@@ -438,7 +442,7 @@ export function DataTable<TData>({
             className={`bui-table ${stickyColumnIds.length > 0 ? "bui-table--sticky" : ""}`}
             aria-label={title ?? "Data table records"}
           >
-            {/* Header with Sorting & Google Sheets-Style Filter Popovers */}
+            {/* Header with sorting and per-column filters */}
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="select-none">
@@ -490,6 +494,7 @@ export function DataTable<TData>({
                                 />
                               )}
                             </div>
+                            {header.column.getCanFilter() && <ColumnFilter column={header.column} table={table} />}
 
                           </div>
                         )}
@@ -639,15 +644,34 @@ export function DataTable<TData>({
               >
                 {/* Mobile Card Header */}
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1 text-xs uppercase font-bold text-text-grey">
-                      <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
-                      {primaryCell?.column.columnDef.meta?.helpContent && (
-                        <BusinessTermHelp
-                          compact
-                          term={primaryCell.column.columnDef.meta.helpTerm ?? String(primaryCell.column.columnDef.header ?? primaryCell.column.id)}
-                          content={primaryCell.column.columnDef.meta.helpContent}
-                        />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-h-10 items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1 text-xs uppercase font-bold text-text-grey">
+                        <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
+                        {primaryCell?.column.columnDef.meta?.helpContent && (
+                          <BusinessTermHelp
+                            compact
+                            term={primaryCell.column.columnDef.meta.helpTerm ?? String(primaryCell.column.columnDef.header ?? primaryCell.column.id)}
+                            content={primaryCell.column.columnDef.meta.helpContent}
+                          />
+                        )}
+                      </div>
+                      {detailCells.length > 0 && (
+                        <button
+                          type="button"
+                          aria-label={detailsOpen ? "Hide details" : "View details"}
+                          aria-expanded={detailsOpen}
+                          aria-controls={mobileDetailsId}
+                          onClick={() => setMobileDetailsOpen((current) => {
+                            const next = new Set(current);
+                            if (next.has(row.id)) next.delete(row.id);
+                            else next.add(row.id);
+                            return next;
+                          })}
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          <ChevronDown size={18} aria-hidden="true" className={`transition-transform duration-150 ${detailsOpen ? "rotate-180" : ""}`} />
+                        </button>
                       )}
                     </div>
                     <div className="break-words text-sm font-bold text-brand-navy">
@@ -674,21 +698,6 @@ export function DataTable<TData>({
 
                 {detailCells.length > 0 && (
                   <>
-                    <button
-                      type="button"
-                      aria-expanded={detailsOpen}
-                      aria-controls={mobileDetailsId}
-                      onClick={() => setMobileDetailsOpen((current) => {
-                        const next = new Set(current);
-                        if (next.has(row.id)) next.delete(row.id);
-                        else next.add(row.id);
-                        return next;
-                      })}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-label text-label font-semibold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      {detailsOpen ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
-                      {detailsOpen ? "Hide details" : `View ${detailCells.length} details`}
-                    </button>
                     {detailsOpen && (
                       <div id={mobileDetailsId} className="grid grid-cols-1 gap-3 border-t border-border pt-3 text-sm sm:grid-cols-2">
                         {detailCells.map((cell) => {

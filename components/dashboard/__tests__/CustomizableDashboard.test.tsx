@@ -49,6 +49,7 @@ const kpis: DashboardKpiData = {
 function renderDashboard(
   canCustomize: boolean,
   access = { hasReceivingAccess: true, hasPickListAccess: true, hasReportingAccess: true },
+  dashboardSearch?: ReactNode,
 ) {
   return render(
     <CustomizableDashboard
@@ -65,11 +66,21 @@ function renderDashboard(
       recentActivity={[]}
       weeklyTrendData={[{ period: "Dec 14", qty: 5, cbm: 1 }]}
       monthlyOutgoingQty={5420}
+      dashboardSearch={dashboardSearch}
+      toolbarActions={dashboardSearch ? <div data-testid="dashboard-toolbar-actions">Filters and actions</div> : undefined}
     />,
   );
 }
 
 describe("CustomizableDashboard", () => {
+  it("places warehouse search outside the dashboard controls card", () => {
+    const { container } = renderDashboard(false, undefined, <section data-testid="dashboard-search">Warehouse search</section>);
+    const controls = container.querySelector('[aria-label="Dashboard controls"]');
+    const search = screen.getByTestId("dashboard-search");
+    expect(controls).not.toContainElement(search);
+    expect(search.parentElement).toBe(controls?.parentElement);
+  });
+
   it("keeps Current Work and Calendar while avoiding duplicated Needs Attention items", async () => {
     const { container, rerender } = renderDashboard(false);
     expect(container.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();

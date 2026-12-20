@@ -865,7 +865,7 @@ export function CustomizableDashboard({
     onApply={applyView}
   /> : null;
 
-  const hasCompactToolbar = Boolean(toolbarActions || dashboardSearch || workspaceControls);
+  const hasCompactToolbar = Boolean(toolbarActions || workspaceControls);
   const workWidgetId = displayWidgets.find((widget) => widget.widgetKey === "work-queue")?.instanceId;
   const calendarWidgetId = displayWidgets.find((widget) => widget.widgetKey === "activity-calendar")?.instanceId;
   const widgetCardById = new Map(widgetCards.map((card) => [
@@ -882,11 +882,9 @@ export function CustomizableDashboard({
 
   return <div className={`${styles.dashboard} font-body text-[14px] leading-5`}>
     {!isEditing && <DashboardGreeting firstName={firstName} initialTimestamp={initialTimestamp} />}
+    {dashboardSearch}
     {hasCompactToolbar ? <section aria-label="Dashboard controls" className={styles.dashboardToolbar}>
-      {(dashboardSearch || toolbarActions) && <div className={styles.toolbarPrimary}>
-        {dashboardSearch}
-        {toolbarActions}
-      </div>}
+      {toolbarActions && <div className={styles.toolbarPrimary}>{toolbarActions}</div>}
       {workspaceControls}
     </section> : workspaceControls}
     {!isEditing && pinnedIds.length > 0 && <nav aria-label="Pinned widgets" className="flex flex-wrap gap-2">

@@ -20,9 +20,11 @@
 }
 
 .toolbarPrimary {
-  display: grid;
+  display: flex;
   min-width: 0;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
   gap: 0.5rem;
 }
 
@@ -170,10 +172,6 @@
 }
 
 @container (min-width: 900px) {
-  .toolbarPrimary {
-    grid-template-columns: minmax(260px, 1fr) auto;
-  }
-
   .featuredLayout {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     grid-template-rows: minmax(0, 1fr);

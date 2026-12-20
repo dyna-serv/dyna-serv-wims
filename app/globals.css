@@ -1204,16 +1204,27 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
  * page-local utility output while preserving semantic brand/status colors.
  */
 html[data-theme="dark"] {
-  --dark-page: #0b1220;
-  --dark-shell: #111a2d;
-  --dark-surface: #162238;
-  --dark-surface-raised: #1d2b43;
-  --dark-input: #101b2e;
-  --dark-border: rgba(148, 163, 184, 0.24);
-  --dark-border-strong: rgba(148, 163, 184, 0.38);
-  --dark-text: #f8fafc;
-  --dark-text-secondary: #b6c4d8;
-  --dark-text-muted: #8fa1b9;
+  --dark-page: #242523;
+  --dark-shell: #2c2d2b;
+  --dark-surface: #343532;
+  --dark-surface-raised: #3e3f3c;
+  --dark-input: #2b2c2a;
+  --dark-border: rgba(205, 204, 197, 0.24);
+  --dark-border-strong: rgba(205, 204, 197, 0.4);
+  --dark-text: #f3f1ea;
+  --dark-text-secondary: #d1cfc8;
+  --dark-text-muted: #aaa9a2;
+  --color-background: var(--dark-page);
+  --color-surface: var(--dark-surface);
+  --color-surface-white: var(--dark-surface);
+  --color-surface-light-grey: var(--dark-surface-raised);
+  --color-text-primary: var(--dark-text);
+  --color-text-secondary: var(--dark-text-secondary);
+  --color-text-grey: var(--dark-text-muted);
+  --color-on-surface: var(--dark-text);
+  --color-heading: var(--dark-text);
+  --color-border: #5b5c57;
+  --color-outline-variant: #5b5c57;
 }
 
 html[data-theme="dark"] body,
@@ -1241,6 +1252,7 @@ html[data-theme="dark"] :is(
 
 html[data-theme="dark"] :is(
   [class*="bg-[#F8FAFC]"],
+  [class*="bg-[#F9F9F6]"],
   [class*="bg-[#FAFAFA]"],
   [class*="bg-[#F1F5F9]"],
   [class*="bg-slate-50/"],
@@ -1581,10 +1593,10 @@ html[data-theme="dark"] {
   --color-text-grey: var(--dark-text-muted);
   --color-on-surface: var(--dark-text);
   --color-heading: var(--dark-text);
-  --color-border: #455671;
-  --color-outline-variant: #455671;
-  --dark-text-muted: #a8b8cf;
-  --dark-border-strong: #71839c;
+  --color-border: #5b5c57;
+  --color-outline-variant: #5b5c57;
+  --dark-text-muted: #aaa9a2;
+  --dark-border-strong: #85857e;
   --dark-link: #a8c7ff;
   --dark-focus: #a8c7ff;
 }

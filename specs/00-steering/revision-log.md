@@ -4050,3 +4050,18 @@ legibility, constrained layout, and responsive text. The principles were
 applied as accessible web patterns alongside the approved specs, design plan,
 and local impeccable typeset/layout and craft-floor guidance. No Apple-platform
  conformance is claimed.
+
+## 2026-12-21 — Dark surfaces, table filters, and pagination
+
+Replaced the blue-heavy dark surface ramp with neutral charcoal layers and
+mapped dashboard surface tokens to dark variants, including the cream dashboard
+toolbar surface. Brand blue remains an interactive accent. Desktop tables expose
+column filters in their headings; stacked layouts keep one column-filter
+popover in the table header. Mobile row details use a collapsed chevron beside
+the primary identifier. Table page-size selection uses a native select instead
+of a searchable control with redundant search and clear affordances.
+
+Reviewed Apple HIG Dark Mode, Color, Layout, and Accessibility guidance. Applied
+the relevant principles as accessible web patterns: distinct dark base and
+raised surfaces, readable foreground contrast, familiar controls, and responsive
+control placement. No Apple-platform conformance is claimed.

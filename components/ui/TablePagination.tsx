@@ -7,7 +7,6 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "@/components/ui/icons";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 export interface TablePaginationProps {
   // Option 1: 0-indexed TanStack style
@@ -101,12 +100,11 @@ export function TablePagination({
         {onPageSizeChange && (
           <div className="flex shrink-0 items-center gap-2 font-label text-xs [[data-surface=floor]_&]:text-body-md">
             <span className="whitespace-nowrap text-text-grey">Per page</span>
-            <SearchableSelect
+            <select
               aria-label="Rows per page"
               value={pageSize}
-              options={pageSizeOptions.map((option) => ({ value: String(option), label: `${option} rows` }))}
-              onValueChange={(value) => {
-                const newSize = Number(value);
+              onChange={(event) => {
+                const newSize = Number(event.target.value);
                 onPageSizeChange(newSize);
                 if (is0Indexed) {
                   onPageChange(0);
@@ -114,15 +112,14 @@ export function TablePagination({
                   onPageChange(1);
                 }
               }}
-              wrapperClassName="w-32"
-              inputClassName="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 pr-20 font-mono text-xs font-bold text-slate-800 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              className="h-10 min-w-28 rounded-lg border border-border bg-surface-white px-3 pr-8 font-mono text-xs font-bold text-on-surface focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
                   {opt} rows
                 </option>
               ))}
-            </SearchableSelect>
+            </select>
           </div>
         )}
       </div>
