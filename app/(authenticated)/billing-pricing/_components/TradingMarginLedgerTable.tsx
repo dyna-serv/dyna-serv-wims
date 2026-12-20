@@ -5,12 +5,9 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import React, { useState, useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  Search,
-  X,
-} from "@/components/ui/icons";
 import type { TradingMarginRow } from "@/lib/billing/queries/trading-margin";
 import { DataTable } from "@/components/tables/DataTable";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 
 interface Props {
   rows: TradingMarginRow[];
@@ -147,38 +144,22 @@ export function TradingMarginLedgerTable({ rows, hasMarginView }: Props) {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {hasMarginView && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 py-1.5">
-              <span className="font-label text-label-xs uppercase text-text-grey">Margin:</span>
-              <SearchableSelect
-                value={marginFilter}
-                onChange={(e) => {
-                  setMarginFilter(e.target.value);
-                }}
-                className="bg-transparent font-body text-body-sm font-semibold text-on-surface focus:outline-hidden cursor-pointer"
-              >
-                <option value="all">All Tiers</option>
-                <option value="high_margin">High (&ge;30%)</option>
-                <option value="medium_margin">Medium (10–30%)</option>
-                <option value="low_margin">Low (&lt;10%)</option>
-              </SearchableSelect>
-            </div>
-          )}
-
-          {(searchQuery || marginFilter !== "all") && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setMarginFilter("all");
-              }}
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10"
+        {hasMarginView && <FilterPopover activeCount={marginFilter === "all" ? 0 : 1} onClear={() => setMarginFilter("all")}>
+          <label className="grid gap-1 font-label text-xs font-semibold text-text-secondary">
+            Margin tier
+            <SearchableSelect
+              aria-label="Margin tier"
+              value={marginFilter}
+              onChange={(e) => setMarginFilter(e.target.value)}
+              className="w-full rounded-lg border border-border bg-surface px-3 text-on-surface"
             >
-              Reset Filters
-            </button>
-          )}
-        </div>
+              <option value="all">All tiers</option>
+              <option value="high_margin">High (&ge;30%)</option>
+              <option value="medium_margin">Medium (10–30%)</option>
+              <option value="low_margin">Low (&lt;10%)</option>
+            </SearchableSelect>
+          </label>
+        </FilterPopover>}
       </div>
 
       {/* ── Summary Count Strip ────────────────────────────────────────── */}

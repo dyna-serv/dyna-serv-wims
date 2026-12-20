@@ -45,7 +45,6 @@ export function ColumnFilter<TData extends RowData>({
   table: Table<TData>;
 }) {
   const meta = column.columnDef.meta;
-  const filterVariant = meta?.filterVariant || "text";
   const columnHeader = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
   const filterLabel = meta?.filterLabel || columnHeader;
 
@@ -184,39 +183,36 @@ export function ColumnFilter<TData extends RowData>({
             )}
           </div>
 
-          {/* Context-Specific Filter Controls based on meta.filterVariant */}
-          <div className="max-w-full overflow-hidden">
-            {filterVariant === "text" && (
-              <TextFilterContent column={column} filterLabel={filterLabel} />
-            )}
-
-            {filterVariant === "numeric-range" && (
-              <NumericRangeFilterContent column={column} />
-            )}
-
-            {filterVariant === "date-range" && (
-              <DateRangeFilterContent column={column} />
-            )}
-
-            {filterVariant === "multi-select" && (
-              <MultiSelectFilterContent column={column} table={table} />
-            )}
-
-            {filterVariant === "dependent-multi-select" && (
-              <DependentMultiSelectFilterContent column={column} table={table} />
-            )}
-
-            {filterVariant === "status-pill" && (
-              <StatusPillFilterContent column={column} />
-            )}
-
-            {filterVariant === "boolean" && (
-              <BooleanFilterContent column={column} filterLabel={filterLabel} />
-            )}
-          </div>
+          <ColumnFilterControl column={column} table={table} />
         </div>,
         document.body,
       )}
+    </div>
+  );
+}
+
+/** Filter fields without an individual trigger, for the table-wide Filters panel. */
+export function ColumnFilterControl<TData extends RowData>({
+  column,
+  table,
+}: {
+  column: Column<TData, unknown>;
+  table: Table<TData>;
+}) {
+  const meta = column.columnDef.meta;
+  const filterVariant = meta?.filterVariant || "text";
+  const columnHeader = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
+  const filterLabel = meta?.filterLabel || columnHeader;
+
+  return (
+    <div className="min-w-0">
+      {filterVariant === "text" && <TextFilterContent column={column} filterLabel={filterLabel} />}
+      {filterVariant === "numeric-range" && <NumericRangeFilterContent column={column} />}
+      {filterVariant === "date-range" && <DateRangeFilterContent column={column} />}
+      {filterVariant === "multi-select" && <MultiSelectFilterContent column={column} table={table} />}
+      {filterVariant === "dependent-multi-select" && <DependentMultiSelectFilterContent column={column} table={table} />}
+      {filterVariant === "status-pill" && <StatusPillFilterContent column={column} />}
+      {filterVariant === "boolean" && <BooleanFilterContent column={column} filterLabel={filterLabel} />}
     </div>
   );
 }

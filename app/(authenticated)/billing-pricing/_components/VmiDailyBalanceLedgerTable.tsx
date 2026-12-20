@@ -5,12 +5,11 @@ import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Calculator,
-  Search,
-  X,
 } from "@/components/ui/icons";
 import type { VmiDailyBalanceRow, VmiCbmLedgerRow } from "@/lib/billing/queries/vmi-ledger";
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
 import { FilterSelect } from "@/components/ui/FilterSelect";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 import { DataTable } from "@/components/tables/DataTable";
 
 type Option = { id: string; name: string; code: string };
@@ -162,34 +161,19 @@ export function VmiDailyBalanceLedgerTable({
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <FilterPopover activeCount={activityFilter === "all" ? 0 : 1} onClear={() => setActivityFilter("all")}>
           <FilterSelect
             label="Activity"
-              value={activityFilter}
-              onChange={(value) => {
-                setActivityFilter(value);
-              }}
-              options={[
-                { value: "all", label: "All Days" },
-                { value: "has_activity", label: "Active Days (IN/OUT)" },
-                { value: "in_only", label: "Days with IN" },
-                { value: "out_only", label: "Days with OUT" },
-              ]}
+            value={activityFilter}
+            onChange={setActivityFilter}
+            options={[
+              { value: "all", label: "All Days" },
+              { value: "has_activity", label: "Active Days (IN/OUT)" },
+              { value: "in_only", label: "Days with IN" },
+              { value: "out_only", label: "Days with OUT" },
+            ]}
           />
-
-          {(searchQuery || activityFilter !== "all") && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setActivityFilter("all");
-              }}
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10"
-            >
-              Reset
-            </button>
-          )}
-        </div>
+        </FilterPopover>
       </div>
 
       {/* ── Summary Count Strip ────────────────────────────────────────── */}

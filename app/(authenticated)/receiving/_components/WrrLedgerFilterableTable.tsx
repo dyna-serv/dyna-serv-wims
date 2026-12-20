@@ -7,6 +7,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { FileSpreadsheet } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 import type { IncomingLedgerFilters, IncomingLedgerRow } from "@/lib/db/queries/receiving";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
@@ -86,25 +87,27 @@ export function WrrLedgerFilterableTable({
       onSearchValueChange={(q) => updateFilter({ q }, true)}
       sourceTotalCount={total}
       headerContent={
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <FilterDateInput label="From" name="from" value={filterState.from ?? ""} onChange={(event) => updateFilter({ from: event.target.value })} />
-          <FilterDateInput label="To" name="to" value={filterState.to ?? ""} onChange={(event) => updateFilter({ to: event.target.value })} />
-          <label className="grid min-w-0 gap-1 font-label text-xs font-bold uppercase tracking-[0.08em] text-text-secondary">
-            Inventory model
-            <select
-              name="flow"
-              aria-label="Inventory model"
-              value={filterState.flow ?? ""}
-              onChange={(event) => updateFilter({ flow: (event.target.value || undefined) as FilterState["flow"] })}
-              className="h-11 min-w-0 rounded-xl border border-border bg-surface px-3 font-body text-base font-normal normal-case tracking-normal text-text-primary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">All models</option>
-              <option value="vmi">VMI</option>
-              <option value="trading">Trading</option>
-              <option value="supplies">Supplies</option>
-            </select>
-          </label>
-        </div>
+        <FilterPopover activeCount={[filterState.from, filterState.to, filterState.flow].filter(Boolean).length} onClear={() => updateFilter({ from: undefined, to: undefined, flow: undefined })}>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <FilterDateInput label="From" name="from" value={filterState.from ?? ""} onChange={(event) => updateFilter({ from: event.target.value })} />
+            <FilterDateInput label="To" name="to" value={filterState.to ?? ""} onChange={(event) => updateFilter({ to: event.target.value })} />
+            <label className="grid min-w-0 gap-1 font-label text-xs font-bold uppercase tracking-[0.08em] text-text-secondary">
+              Inventory model
+              <select
+                name="flow"
+                aria-label="Inventory model"
+                value={filterState.flow ?? ""}
+                onChange={(event) => updateFilter({ flow: (event.target.value || undefined) as FilterState["flow"] })}
+                className="h-11 min-w-0 rounded-lg border border-border bg-surface px-3 font-body text-base font-normal normal-case tracking-normal text-text-primary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+              >
+                <option value="">All models</option>
+                <option value="vmi">VMI</option>
+                <option value="trading">Trading</option>
+                <option value="supplies">Supplies</option>
+              </select>
+            </label>
+          </div>
+        </FilterPopover>
       }
       initialSorting={[{ id: "createdAt", desc: true }]}
       enableGlobalSearch

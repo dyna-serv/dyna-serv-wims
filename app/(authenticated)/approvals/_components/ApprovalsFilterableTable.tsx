@@ -21,7 +21,6 @@ import {
   Info,
   ChevronRight,
   Trash2,
-  Filter,
 } from "@/components/ui/icons";
 import type { ApprovalRequestRow } from "@/lib/db/queries/approvals";
 import type { StockViewRow } from "@/lib/db/queries/inventory";
@@ -29,6 +28,7 @@ import { FilterSearchInput, FilterSelect } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/tables/DataTable";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 
 type ApprovalStatus =
   | "pending"
@@ -349,10 +349,6 @@ export function ApprovalsFilterableTable({
     },
   ], [archiveAction, currentUserId, now, showDeleted]);
 
-  const hasActiveFilters = Boolean(
-    searchQuery || selectedReason !== "all" || statusFilter !== "all"
-  );
-
   const resetAllFilters = () => {
     setSearchQuery("");
     setSelectedReason("all");
@@ -377,24 +373,26 @@ export function ApprovalsFilterableTable({
           />
         </div>
 
-        <FilterSelect
-          label="Reason"
-          value={selectedReason}
-          onChange={setSelectedReason}
-          options={[{ value: "all", label: "All Reasons" }, ...REASON_CATEGORIES]}
-          className="sm:w-[260px]"
-        />
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={resetAllFilters}
-            className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
-          >
-            <X size={13} />
-            Reset
-          </button>
-        )}
+        <FilterPopover activeCount={Number(selectedReason !== "all") + Number(statusFilter !== "all")} onClear={resetAllFilters}>
+          <div className="space-y-4">
+            <FilterSelect
+              label="Reason"
+              value={selectedReason}
+              onChange={setSelectedReason}
+              options={[{ value: "all", label: "All reasons" }, ...REASON_CATEGORIES]}
+              className="w-full sm:!min-w-0"
+            />
+            <fieldset className="space-y-2 border-t border-border pt-3">
+              <legend className="font-label text-xs font-semibold text-text-secondary">Status</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["all", "pending", "approved", "rejected", "expired", "self"] as const).map((value) => {
+                  const label = value === "all" ? "All" : value === "pending" ? "Pending review" : value === "self" ? "Requested by me" : value[0].toUpperCase() + value.slice(1);
+                  return <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)} className={`min-h-10 rounded-md border px-3 text-left text-sm font-semibold transition-colors ${statusFilter === value ? "border-primary bg-primary/10 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>{label}</button>;
+                })}
+              </div>
+            </fieldset>
+          </div>
+        </FilterPopover>
 
         {!showDeleted && metrics.expired > 0 && (
           <button
@@ -417,16 +415,7 @@ export function ApprovalsFilterableTable({
         </button>
       </div>
 
-      <div role="group" aria-label="Filter approval requests by status" className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 inline-flex min-h-11 items-center gap-1 font-body text-sm font-bold text-text-grey">
-            <Filter size={14} aria-hidden="true" /> Status
-          </span>
-          {(["all", "pending", "approved", "rejected", "expired", "self"] as const).map((value) => {
-            const label = value === "all" ? "All" : value === "pending" ? "Pending Review" : value === "self" ? "Requested By Me" : value[0].toUpperCase() + value.slice(1);
-            return <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)} className={`min-h-11 rounded-lg px-3 font-body text-body-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${statusFilter === value ? "bg-brand-navy text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>{label}</button>;
-          })}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
         <span className="font-body text-xs text-text-grey">Showing <strong className="text-on-surface">{filteredAndSorted.length}</strong> entries</span>
       </div>
     </div>

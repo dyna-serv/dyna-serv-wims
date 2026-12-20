@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { X } from "@/components/ui/icons";
 import { useCallback, useTransition } from "react";
 import { FilterDateInput, FilterSearchInput, FilterSelect } from "@/components/ui";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 
 export interface FilterPartyOption {
   id: string;
@@ -76,14 +76,12 @@ export function DocumentsFilterBar({
   }, [activeTab, pathname, router]);
 
   const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
-  const desktopGrid = showOrganizationFilter
-    ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_repeat(2,minmax(180px,.8fr))_auto]"
-    : "xl:grid-cols-[minmax(0,1.3fr)_repeat(2,minmax(180px,.9fr))_auto]";
+  const activeFilterCount = [currentParty, currentFrom, currentTo, showSearch ? currentSearch : ""].filter(Boolean).length;
 
   return (
-    <div className={`grid w-full min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2 ${desktopGrid}`}>
+    <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
       {showSearch && (
-        <div className="min-w-0 sm:col-span-2 xl:col-span-1">
+        <div className="min-w-0 flex-1">
           <FilterSearchInput
             aria-label="Search documents, references, lots, or organizations"
             placeholder="Search documents, references, lots, or organizations"
@@ -98,12 +96,10 @@ export function DocumentsFilterBar({
           />
         </div>
       )}
-      {/* Organization dropdown — only where the active document type has
-          a meaningful organization relationship and the user is not
-          already restricted to one organization by RBAC. */}
-      {showOrganizationFilter && (
-        <div className="min-w-0">
-          <FilterSelect
+      <FilterPopover activeCount={activeFilterCount} onClear={hasActiveFilters ? clearAllFilters : undefined}>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {/* Organization dropdown — only where the document type has an organization relationship and RBAC permits it. */}
+          {showOrganizationFilter && <FilterSelect
             label="Organization"
             value={currentParty}
             onChange={(value) => updateParam("partyId", value)}
@@ -112,35 +108,11 @@ export function DocumentsFilterBar({
               ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
             ]}
             className="w-full min-w-0 sm:!min-w-0"
-          />
+          />}
+          <FilterDateInput label="From" value={currentFrom} onChange={(e) => updateParam("from", e.target.value)} aria-label="Filter from date" className="w-full sm:w-full sm:min-w-0" />
+          <FilterDateInput label="To" value={currentTo} onChange={(e) => updateParam("to", e.target.value)} aria-label="Filter to date" className="w-full sm:w-full sm:min-w-0" />
         </div>
-      )}
-
-      <FilterDateInput
-        label="From"
-        value={currentFrom}
-        onChange={(e) => updateParam("from", e.target.value)}
-        aria-label="Filter from date"
-        className="w-full sm:w-full sm:min-w-0"
-      />
-      <FilterDateInput
-        label="To"
-        value={currentTo}
-        onChange={(e) => updateParam("to", e.target.value)}
-        aria-label="Filter to date"
-        className="w-full sm:w-full sm:min-w-0"
-      />
-      {hasActiveFilters && (
-        <button
-          type="button"
-          onClick={clearAllFilters}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-body text-sm font-semibold text-text-secondary hover:border-primary hover:text-text-primary transition-colors cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:col-span-2 xl:col-span-1"
-          title="Reset all filters"
-        >
-          <X size={14} />
-          <span>Reset</span>
-        </button>
-      )}
+      </FilterPopover>
     </div>
   );
 }
