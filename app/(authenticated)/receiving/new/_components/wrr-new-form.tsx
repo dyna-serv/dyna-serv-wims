@@ -153,21 +153,16 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
         </div>
 
         {importedLines.length > 0 && (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-medium text-emerald-900">
-            <span className="flex items-center gap-1.5 font-bold">
-              <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              {importedLines.length} line item(s) parsed and applied below from document
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setImportedLines([]);
-                setCiplFileUrl(null);
-              }}
-              className="text-emerald-800 underline hover:text-emerald-950 font-bold"
-            >
-              Clear Parsed Lines
-            </button>
+          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-medium text-emerald-900">
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-1.5 font-bold"><span className="h-2 w-2 rounded-full bg-emerald-600" />{importedLines.length} line item(s) parsed and applied below from document</span>
+              <button type="button" onClick={() => { setImportedLines([]); setCiplFileUrl(null); }} className="shrink-0 font-bold text-emerald-800 underline hover:text-emerald-950">Clear Parsed Lines</button>
+            </div>
+            {unmappedLineNumbers.length > 0 && <div role="group" className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Unmapped imported lines">
+              <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-red-700">{unmappedLineNumbers.length} Unmapped</span>
+              {(showAllUnmappedLines ? unmappedLineNumbers : unmappedLineNumbers.slice(0, 5)).map((lineNumber) => <button key={lineNumber} type="button" onClick={() => jumpToShipmentLine?.(`line-${lineNumber - 1}`)} className="inline-flex min-h-8 items-center rounded-md border border-red-200 bg-surface-white px-2 text-xs font-semibold text-brand-navy hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600">Line {lineNumber}</button>)}
+              {unmappedLineNumbers.length > 5 && <button type="button" onClick={() => setShowAllUnmappedLines((value) => !value)} aria-expanded={showAllUnmappedLines} className="min-h-8 px-2 text-xs font-semibold text-red-700 underline underline-offset-2">{showAllUnmappedLines ? "Show fewer" : `View all (${unmappedLineNumbers.length})`}</button>}
+            </div>}
           </div>
         )}
       </div>
@@ -412,11 +407,6 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
               <p className="mt-1 font-body text-body-sm text-text-grey">
                 At least one line is required. Specify the item, expected quantity, unit CBM, and UOM. Lot numbers are assigned during receiving.
               </p>
-              {importedLines.length > 0 && unmappedLineNumbers.length > 0 && <div role="group" className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Unmapped imported lines">
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-amber-800">{unmappedLineNumbers.length} Unmapped</span>
-                {(showAllUnmappedLines ? unmappedLineNumbers : unmappedLineNumbers.slice(0, 5)).map((lineNumber) => <button key={lineNumber} type="button" onClick={() => jumpToShipmentLine?.(`line-${lineNumber - 1}`)} className="inline-flex min-h-8 items-center rounded-md border border-amber-200/80 bg-surface-white px-2 text-xs font-semibold text-brand-navy hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Line {lineNumber}</button>)}
-                {unmappedLineNumbers.length > 5 && <button type="button" onClick={() => setShowAllUnmappedLines((value) => !value)} aria-expanded={showAllUnmappedLines} className="min-h-8 px-2 text-xs font-semibold text-brand-navy underline underline-offset-2">{showAllUnmappedLines ? "Show fewer" : `View all (${unmappedLineNumbers.length})`}</button>}
-              </div>}
               {importedLines.length > 0 && unmappedLineNumbers.length === 0 && <p role="status" className="mt-2 text-xs font-medium text-emerald-800">All items mapped.</p>}
             </div>
             {shipmentLineSuggestions.length > 0 && (
@@ -450,27 +440,26 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
 
       {/* Form actions */}
       <div className="flex flex-wrap items-center gap-3 pt-2">
+        <CreateWrrSubmitButton offline={offline} disabled={vendorParties.length === 0} />
         <button
           type="button"
+          aria-label="Scroll to top"
+          title="Scroll to top"
           onClick={() => {
-            const heading = shipmentDetailsHeadingRef.current;
-            if (!heading) return;
-            heading.focus({ preventScroll: true });
-            heading.scrollIntoView({
+            window.scrollTo({
               behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
                 ? "auto"
                 : "smooth",
-              block: "start",
+              top: 0,
             });
           }}
-          className="inline-flex min-h-14 items-center rounded-lg border border-outline-variant bg-surface-white px-4 font-body text-body-md font-bold text-brand-navy active:scale-[0.98] hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-outline-variant bg-surface-white text-xl font-bold leading-none text-brand-navy hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
         >
-          Jump to Incoming Shipment Details
+          <span aria-hidden="true">↑</span>
         </button>
-        <CreateWrrSubmitButton offline={offline} disabled={vendorParties.length === 0} />
         <Link
           href="/receiving"
-          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-6 font-label text-label text-slate-700 hover:bg-slate-50 transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+          className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-6 font-label text-label text-slate-700 transition-colors hover:bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
         >
           Cancel
         </Link>

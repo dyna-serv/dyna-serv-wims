@@ -384,6 +384,7 @@ export function WrrLineItems({
                     onSelectItem={(item) => chooseItem(index, item.id)}
                     onEnroll={(code) => setEnrollmentTarget({ index, code })}
                     canEnroll={canEnrollItems && flowType !== "supplies"}
+                    importedFromDocument={isCiplLine}
                     onInputValueChange={(value) => editItemCode(index, value)}
                     onRefresh={onRefresh}
                     disabled={isImported}

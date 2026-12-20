@@ -19,6 +19,7 @@ interface ItemSearchComboboxProps {
   label?: string;
   onEnroll?: (code: string) => void;
   canEnroll?: boolean;
+  importedFromDocument?: boolean;
 }
 
 export function ItemSearchCombobox({
@@ -36,6 +37,7 @@ export function ItemSearchCombobox({
   label = "Item code search",
   onEnroll,
   canEnroll = true,
+  importedFromDocument = false,
 }: ItemSearchComboboxProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState(selectedItemCode || "");
@@ -125,10 +127,10 @@ export function ItemSearchCombobox({
         </div>
       </div>
 
-      {!selectedItemId && !disabled && <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-amber-800">Unmapped</span>
-        <button type="button" onClick={() => { setIsOpen(true); inputRef.current?.focus(); }} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant/60 bg-surface-white px-2.5 text-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Select Existing Item</button>
-        {canEnroll && <button type="button" onClick={() => onEnroll?.(inputValue)} className="inline-flex min-h-9 items-center rounded-md bg-brand-navy px-2.5 text-xs font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Add to Master Data</button>}
+      {!selectedItemId && !disabled && importedFromDocument && <div className="mt-2 flex flex-nowrap items-center gap-1.5">
+        <span className="shrink-0 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-red-700">Unmapped</span>
+        <button type="button" onClick={() => { setIsOpen(true); inputRef.current?.focus(); }} className="inline-flex h-9 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-md border border-outline-variant/60 bg-surface-white px-2 text-[11px] font-semibold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Select Existing Item</button>
+        {canEnroll && <button type="button" onClick={() => onEnroll?.(inputValue)} className="inline-flex h-9 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-md bg-brand-navy px-2 text-[11px] font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Add to Master Data</button>}
       </div>}
       {!selectedItemId && !disabled && flowType === "supplies" && <p className="mt-1 text-xs leading-4 text-text-grey">New item enrollment requires a VMI Customer or Trading Supplier Organization.</p>}
 
