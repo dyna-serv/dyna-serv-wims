@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "@/components/ui/icons";
-import type { PalletEventRow, PalletMonitorRow } from "@/lib/db/queries/pallet-monitoring";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Filter } from "@/components/ui/icons";
+import type { PalletEventRow, PalletMonitorFilter, PalletMonitorRow, PalletMonitorSort } from "@/lib/db/queries/pallet-monitoring";
 
 const EVENT_LABELS: Record<string, string> = {
   received: "Pallet received and QR verified.",
@@ -66,6 +66,8 @@ export function PalletMonitoringTable({
   page,
   pageSize,
   query,
+  filter = "all",
+  sort = "pallet-asc",
 }: {
   rows: PalletMonitorRow[];
   events: Record<string, PalletEventRow[]>;
@@ -73,6 +75,8 @@ export function PalletMonitoringTable({
   page: number;
   pageSize: number;
   query: string;
+  filter?: PalletMonitorFilter;
+  sort?: PalletMonitorSort;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
@@ -83,6 +87,32 @@ export function PalletMonitoringTable({
       else next.add(palletId);
       return next;
     });
+  }
+
+  function hrefFor(changes: { page?: number; filter?: PalletMonitorFilter; sort?: PalletMonitorSort }) {
+    const params = new URLSearchParams({ tab: "pallet-monitoring" });
+    if (query) params.set("q", query);
+    if (changes.page && changes.page > 1) params.set("page", String(changes.page));
+    if (changes.filter && changes.filter !== "all") params.set("filter", changes.filter);
+    const nextSort = changes.sort ?? sort;
+    if (nextSort !== "pallet-asc") params.set("sort", nextSort);
+    return `/inventory?${params.toString()}`;
+  }
+
+  function sortLink(label: string, asc: PalletMonitorSort, desc: PalletMonitorSort) {
+    const active = sort === asc || sort === desc;
+    const nextSort = sort === asc ? desc : asc;
+    const Icon = sort === asc ? ArrowUp : sort === desc ? ArrowDown : ArrowUpDown;
+    return (
+      <Link
+        href={hrefFor({ page: 1, sort: nextSort })}
+        aria-label={`Sort by ${label} ${nextSort.endsWith("asc") ? "ascending" : "descending"}`}
+        className="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+      >
+        <span>{label}</span>
+        <Icon size={14} aria-hidden="true" className={active ? "shrink-0 text-brand-navy" : "shrink-0 opacity-60"} />
+      </Link>
+    );
   }
 
   if (rows.length === 0) {
@@ -104,10 +134,32 @@ export function PalletMonitoringTable({
         <caption className="sr-only">Pallet stock and location monitoring</caption>
         <thead>
           <tr className="select-none">
-            <th scope="col" className="w-[30%]">Pallet ID</th>
-            <th scope="col" data-align="right" data-numeric="" className="w-[16%]">Cartons on hand</th>
+            <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[30%]">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
+            <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} data-align="right" data-numeric="" className="w-[16%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
             <th scope="col" className="hidden w-[30%] md:table-cell">Locations</th>
-            <th scope="col" className="w-[20%]">Availability</th>
+            <th scope="col" className="w-[20%]">
+              <div className="flex items-center justify-between gap-1">
+                <span>Availability</span>
+                <details className="relative">
+                  <summary aria-label="Filter pallets" className={`inline-flex min-h-9 min-w-9 cursor-pointer list-none items-center justify-center rounded-md transition-colors [&::-webkit-details-marker]:hidden ${filter === "all" ? "text-text-grey hover:bg-surface-light-grey" : "bg-brand-navy/10 text-brand-navy"}`}>
+                    <Filter size={15} aria-hidden="true" />
+                  </summary>
+                  <div className="absolute right-0 z-20 mt-1 w-52 rounded-lg border border-outline-variant bg-surface-white p-1.5 shadow-elevation-2">
+                    {([
+                      ["all", "All pallets"],
+                      ["with-stock", "With stock"],
+                      ["split", "Split locations"],
+                      ["reserved", "Reserved cartons"],
+                      ["inspection", "Inspection hold"],
+                    ] as const).map(([value, label]) => (
+                      <Link key={value} href={hrefFor({ page: 1, filter: value })} aria-current={filter === value ? "true" : undefined} className={`block rounded-md px-2.5 py-2 font-label text-label-xs font-semibold ${filter === value ? "bg-brand-navy text-surface-white" : "text-on-surface hover:bg-surface-light-grey"}`}>
+                        {label}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            </th>
             <th scope="col" className="w-12"><span className="sr-only">Expand pallet details</span></th>
           </tr>
         </thead>
@@ -234,8 +286,8 @@ export function PalletMonitoringTable({
         <nav aria-label="Pallet monitoring pages" className="flex items-center justify-between border-t border-outline-variant/40 px-3 py-2">
           <p className="font-body text-body-xs text-text-grey">Page {page} of {Math.ceil(total / pageSize)}</p>
           <div className="flex gap-2">
-            {page > 1 && <Link href={`/inventory?tab=pallet-monitoring&page=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant px-3 font-label text-label-xs font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Previous</Link>}
-            {page < Math.ceil(total / pageSize) && <Link href={`/inventory?tab=pallet-monitoring&page=${page + 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant px-3 font-label text-label-xs font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Next</Link>}
+            {page > 1 && <Link href={hrefFor({ page: page - 1 })} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant px-3 font-label text-label-xs font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Previous</Link>}
+            {page < Math.ceil(total / pageSize) && <Link href={hrefFor({ page: page + 1 })} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant px-3 font-label text-label-xs font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Next</Link>}
           </div>
         </nav>
       )}
