@@ -1,17 +1,23 @@
 # One-Time Data Migration and Simulation Seeding - Design
-> **Current pallet-only contract (2026-12-17):** Physical cartons have no individual IDs, QR codes, labels, or scan workflow. Current operations identify a physical pallet by its Pallet ID QR and record carton quantities by item, lot, and location. Any older carton-identity or carton-scan language below is superseded and must not be implemented; retain deployed historical fields and audit data only.
-
 
 Status: Approved
 
-## Approved amendment — pallet-only turnover identity (2026-12-17)
+## Approved palletization timing amendment
 
-The import flow never creates physical carton IDs or labels. After import review/commit, a distinct palletization workflow assigns one Pallet ID to each confirmed physical pallet and links the pallet to the exact migrated item/lot/location quantities. Existing legacy carton IDs may be retained as source metadata but are not treated as active warehouse scan targets.
+The approved 2026-12-20 palletization amendment supersedes the 2026-12-17
+separate post-import turnover timing. Operators now count and palletize opening
+stock before batch approval; stock balances, Pallet IDs, manifests, source
+links, and opening transactions commit together. The no-carton-identity and
+one-active-pallet-per-storage-position rules remain in force.
 
-Imported lots remain `staged` until this step completes. The turnover workspace groups the committed opening-balance rows by storage location, showing every item and lot separately with its source-row reference, carton count, SPQ, and base-unit quantity. The administrator verifies the physical rack contents and confirms once; the server then creates one mixed Pallet ID per occupied location, adds pallet-content rows with the exact migration batch/source-row provenance, records append-only pallet events, and changes the imported lots to `available` in the same transaction. It does not change lot-location balances or write a second inventory transaction. A location already occupied by an active pallet, a changed balance, a non-storage location, or a quantity that is not a whole SPQ carton blocks the whole operation for reconciliation.
+## Approved amendment status
 
-- Product Owner: User, explicit approval in conversation, 2026-12-17.
-- Second approver: System standing approval convention, 2026-12-17.
+The approved
+[amendment-multi-organization-history-and-ux.md](amendment-multi-organization-history-and-ux.md)
+supersedes conflicting UBoT-only and reference-only historical clauses in
+this design. Required Specs 01, 04, 07, and 08 historical-import contract
+amendments are approved and linked from their parent specs. Spec 10 documents
+are not synthesized by the approved ledger-only history contract.
 
 ## Confirmed Initial Profile Decisions
 
@@ -153,9 +159,10 @@ reference evidence and may be viewed or exported with the migration batch.
 Opening balances represent the state at one explicit date; they are not
 pretended receiving documents. The implementation must use the core model's
 approved transaction/event convention so that stock totals, location balances,
-and audit history agree. Existing carton-level traceability rules remain in
-force: aggregate Excel box counts do not create fabricated individual carton
-identities. The initial UBoT date is `2026-10-09`. `RCV` balances are held as
+and audit history agree. Opening counts do not create fabricated physical
+identities from aggregate quantities. The initial UBoT date is `2026-10-09`.
+The approved Palletize tab records only pallets that physically exist and
+links each manifest to source rows. `RCV` balances are held as
 temporary receiving/holding stock according to the approved location semantics,
 not silently treated as ordinary storage.
 
@@ -176,6 +183,21 @@ server-side and must not rely on a client-only review screen.
 - Authorization tests for upload, review, approval, commit, and override.
 - Playwright coverage for dry-run preview, error review, approval, commit, and
   post-seed inventory verification.
+
+## Approved UX review record
+
+The approved three-step Setup → Review → Confirm flow applies progressive
+disclosure, a compact readiness/reconciliation summary, issue-first drilldown,
+and one primary action per step. Relevant Apple Human Interface Guidelines
+topics reviewed: Layout (visual hierarchy, progressive disclosure, adaptability),
+Accessibility (clear labels and status, information not conveyed by color alone),
+and Feedback (accurate progress and confirmed completion). Local impeccable
+guidance reviewed: distill and operate; reduce simultaneous controls and
+surface only the next useful decision while preserving access to detail. The
+repository `/ui-ux-pro-max` skill was applied: UX search covered visible
+keyboard focus, progress indicators, and inline error placement; Next.js search
+covered server-side validation and authorization. Apply these ideas as
+accessible web patterns; do not claim Apple-platform conformance.
 
 ## Sign-off
 

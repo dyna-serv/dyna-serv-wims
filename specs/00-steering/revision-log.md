@@ -3988,6 +3988,16 @@ restrained solid material, and keep meaning available beyond color alone.
 Applied those principles as accessible web patterns; no Apple-platform
 conformance is claimed.
 
+## 2026-12-20 — Multi-organization migration and opening-stock palletization
+
+Implemented the approved multi-organization Setup → Review → Palletize →
+Confirm flow. Opening stock, live pallets, source-linked manifests, balances,
+and audit transactions commit together. Historical movement imports remain
+ledger-only. The Palletize screen preserves the one-pallet-per-storage
+position and no-carton-identity rules from Spec 23. The design follows the
+approved WIMS UI plan and applies the Unslop UI craft guidance to sheet
+progressive disclosure, count review, and ID-only pallet label printing.
+
 ## 2026-12-20 — Dashboard density, greeting, and card heading scale
 
 Applied the user-approved amendments in specs 27 and 16 to the office dashboard

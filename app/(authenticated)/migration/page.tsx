@@ -1,6 +1,6 @@
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
-import { MigrationUploadForm } from "./_components/MigrationUploadForm";
+import { MigrationWizard } from "./_components/MigrationWizard";
 
 export default async function MigrationPage() {
   const resolver = await createPageResolver();
@@ -21,9 +21,9 @@ export default async function MigrationPage() {
     <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
       <div className="text-center">
         <h1 className="font-heading text-headline-lg font-bold text-on-surface">Data Migration</h1>
-        <p className="mx-auto mt-2 max-w-2xl font-body text-body-md text-text-grey">Move the approved UBoT VMI opening snapshot into the warehouse system in four controlled steps.</p>
+        <p className="mx-auto mt-2 max-w-2xl font-body text-body-md text-text-grey">Import workbook data for one or more organizations and inventory models. Review every sheet and resolve mappings before anything is committed.</p>
       </div>
-      <div className="mt-8"><MigrationUploadForm /></div>
+      <div className="mt-8"><MigrationWizard /></div>
     </div>
   );
 }
