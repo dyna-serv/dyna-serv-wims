@@ -38,6 +38,7 @@ import { MultiItemPickListDraft } from "./_components/MultiItemPickListDraft";
 import { ToPickQueue } from "./_components/ToPickQueue";
 import { StockViewFilterableRegister } from "./_components/StockViewFilterableRegister";
 import { PalletMonitoringTable } from "./_components/PalletMonitoringTable";
+import { PalletStatusFilter } from "./_components/PalletStatusFilter";
 import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction, createPickList, requestPickListOverride } from "./actions";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
 import { StockCountTab } from "./_components/StockCountTab";
@@ -279,34 +280,36 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
   });
 
   return (
-    <section aria-label="Pallet monitoring" className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
-      <form action="/inventory" method="get" className="flex flex-col gap-2 border-b border-slate-200/70 bg-[#F9F9F6] p-3.5 sm:flex-row sm:items-end">
-        <input type="hidden" name="tab" value="pallet-monitoring" />
-        {selectedSort !== "pallet-asc" && <input type="hidden" name="sort" value={selectedSort} />}
-        {safePageSize !== 10 && <input type="hidden" name="size" value={safePageSize} />}
-        <label className="min-w-0 flex-1 font-label text-label-sm font-semibold text-on-surface">
-          Search pallets
-          <input
-            type="search"
-            name="q"
-            defaultValue={query ?? ""}
-            placeholder="Pallet ID, item, lot, or location"
-            className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-          />
-        </label>
-        <label className="font-label text-label-sm font-semibold text-on-surface sm:w-52 md:hidden">
-          Status
-          <select name="filter" defaultValue={selectedFilter} className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
-            <option value="all">All pallets</option>
-            <option value="available">Available</option>
-            <option value="partially-dispatched">Partially dispatched</option>
-          </select>
-        </label>
-        <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">
-          Search
-        </button>
-        {query && <Link href={`/inventory?${clearSearchParams.toString()}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Clear</Link>}
-      </form>
+    <section aria-label="Pallet monitoring" className="mt-4 overflow-hidden rounded-xl border border-border bg-surface-white shadow-elevation-1">
+      <div className="border-b border-border p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-heading text-subgroup-title font-semibold text-on-surface">Pallet Monitoring</h2>
+            <p className="mt-1 max-w-2xl font-body text-body-sm text-text-grey">Search original pallet IDs, items, lots, or locations. Expand a row to review its contents and allocations.</p>
+          </div>
+        </div>
+        <div className="mt-4 flex min-w-0 flex-wrap items-end gap-2">
+          <form action="/inventory" method="get" className="flex min-w-0 flex-1 items-end gap-2">
+            <input type="hidden" name="tab" value="pallet-monitoring" />
+            {selectedFilter !== "all" && <input type="hidden" name="filter" value={selectedFilter} />}
+            {selectedSort !== "pallet-asc" && <input type="hidden" name="sort" value={selectedSort} />}
+            {safePageSize !== 10 && <input type="hidden" name="size" value={safePageSize} />}
+            <label className="min-w-0 flex-1 font-label text-label-sm font-semibold text-on-surface">
+              Search pallets
+              <input
+                type="search"
+                name="q"
+                defaultValue={query ?? ""}
+                placeholder="Pallet ID, item, lot, or location"
+                className="mt-1 block h-11 w-full rounded-lg border border-border bg-surface px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/30"
+              />
+            </label>
+            <button type="submit" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Search</button>
+          </form>
+          <PalletStatusFilter query={query ?? ""} filter={selectedFilter} sort={selectedSort} pageSize={safePageSize} />
+          {query && <Link href={`/inventory?${clearSearchParams.toString()}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Clear search</Link>}
+        </div>
+      </div>
       <PalletMonitoringTable rows={result.rows} total={result.total} page={safePage} pageSize={safePageSize} query={query ?? ""} filter={selectedFilter} sort={selectedSort} />
     </section>
   );

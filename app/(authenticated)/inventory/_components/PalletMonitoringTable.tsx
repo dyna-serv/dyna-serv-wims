@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, Filter } from "@/components/ui/icons";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "@/components/ui/icons";
+import { TablePagination } from "@/components/ui/TablePagination";
 import type { PalletMonitorFilter, PalletMonitorRow, PalletMonitorSort } from "@/lib/db/queries/pallet-monitoring";
 
 function shortenPalletId(palletId: string): string {
@@ -32,9 +33,8 @@ export function PalletMonitoringTable({
   sort?: PalletMonitorSort;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const pageSizeNavigation = useRef(false);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const pageNumbers = Array.from(new Set([1, page - 1, page, page + 1, pageCount].filter((value) => value >= 1 && value <= pageCount))).sort((a, b) => a - b);
-
   function toggle(palletId: string) {
     setExpanded((current) => {
       const next = new Set(current);
@@ -74,7 +74,12 @@ export function PalletMonitoringTable({
 
   return (
     <div>
-      {rows.length === 0 && <p role="status" className="sr-only">No pallets match the current search or filter.</p>}
+      {rows.length === 0 ? (
+        <div role="status" className="m-4 rounded-lg border border-border bg-background p-4">
+          <p className="font-body text-body-sm font-semibold text-on-surface">{query || filter !== "all" ? "No pallets match the current search or filters." : "No pallets are available to monitor yet."}</p>
+          {(query || filter !== "all") && <p className="mt-1 font-body text-body-xs text-text-grey">Clear the search or reset the status filter to see more pallets.</p>}
+        </div>
+      ) : <>
       <div className="space-y-3 p-3 md:hidden">
         {rows.map((row) => {
           const isOpen = expanded.has(row.palletId);
@@ -84,7 +89,7 @@ export function PalletMonitoringTable({
             : row.availableCartons <= 0 && row.reservedCartons > 0 ? "Reserved"
             : row.availableCartons <= 0 ? "Unavailable" : "Available";
           const locations = row.currentLocations.filter((location) => location.cartons > 0);
-          return <article key={row.id} className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-white">
+          return <article key={row.id} className="overflow-hidden rounded-xl border border-border bg-surface-white">
             <button type="button" onClick={() => toggle(row.palletId)} aria-expanded={isOpen} aria-controls={`mobile-pallet-details-${row.id}`} aria-label={`${isOpen ? "Collapse" : "Expand"} pallet ${row.palletId} details`} className="block min-h-11 w-full p-3 text-left focus-visible:outline-2 focus-visible:outline-brand-navy">
               <span className="flex items-start justify-between gap-2">
                 <span className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</span>
@@ -92,20 +97,19 @@ export function PalletMonitoringTable({
               <span className="mt-2 flex flex-wrap items-center gap-2 text-body-xs">
                 <span className={`rounded-full px-2 py-0.5 font-label font-semibold ${status === "Available" ? "bg-status-available/10 text-status-available" : status === "Dispatched" || status === "No stock" ? "bg-surface-light-grey text-text-grey" : "bg-status-pending/10 text-status-pending"}`}>{status}</span>
                 <span>{row.onHandCartons} cartons on hand</span>
-                <time dateTime={row.receivedAt.toISOString()}>{row.receivedAt.toLocaleDateString()}</time>
               </span>
+              <span className="mt-1 block font-body text-body-xs text-text-grey">{row.availableCartons} available · {row.reservedCartons} reserved</span>
               <span className="mt-1 block break-words font-body text-body-xs font-semibold text-brand-navy">{locations.length ? locations.map((location) => location.label ?? "Unlabeled").join(" · ") : "No current location"}</span>
             </button>
-            {isOpen && <div id={`mobile-pallet-details-${row.id}`} className="space-y-2 border-t border-blue-100 bg-[#F8FAFF] p-3 text-body-xs">
-              <div className="flex justify-end"><Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-9 items-center rounded-lg border border-outline-variant bg-surface-white px-2 font-label font-semibold text-brand-navy">More details</Link></div>
+            {isOpen && <div id={`mobile-pallet-details-${row.id}`} className="space-y-2 border-t border-border bg-background p-3 text-body-xs">
+              <div className="flex justify-end"><Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface-white px-3 font-label text-label-sm font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">More details</Link></div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {row.contents.map((content, index) => <div key={`${content.itemId}:${content.lotId}:${index}`} className="min-h-28 min-w-0 rounded-lg border border-blue-100 bg-surface-white p-3">
+              {row.contents.map((content, index) => <div key={`${content.itemId}:${content.lotId}:${index}`} className="min-h-28 min-w-0 rounded-lg border border-border bg-surface-white p-3">
                 <p className="font-semibold text-on-surface">{content.itemName} · {content.cartons} cartons</p>
                 <p className="font-mono text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
                 <p className="font-semibold text-brand-navy">{row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId).map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ") || "No current location allocation"}</p>
               </div>)}
               </div>
-              {row.reservedCartons > 0 && <p>{row.reservedCartons} {row.reservedCartons === 1 ? "carton" : "cartons"} reserved</p>}
             </div>}
           </article>;
         })}
@@ -115,23 +119,11 @@ export function PalletMonitoringTable({
         <caption className="sr-only">Pallet stock and location monitoring</caption>
         <thead>
           <tr className="select-none">
-            <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[20%] border-r border-slate-200">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
+            <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[20%] border-r border-border">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
             <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} className="w-[20.667%] min-[2000px]:w-[23.333%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
             <th scope="col" className="w-[20.667%] min-[2000px]:w-[23.333%]">Locations</th>
             <th scope="col" aria-sort={sort === "received-asc" ? "ascending" : sort === "received-desc" ? "descending" : "none"} className="w-[20.667%] min-[2000px]:w-[23.333%]">{sortLink("Date added", "received-asc", "received-desc")}</th>
-            <th scope="col" data-align="right" className="w-[18%] min-[2000px]:w-[10%]">
-              <span className="mr-1 inline-flex items-center gap-1.5 2xl:mr-8">
-                Status
-                <span className={`relative inline-flex h-9 w-9 items-center justify-center rounded-md focus-within:ring-2 focus-within:ring-brand-navy ${filter === "all" ? "text-text-grey" : "bg-brand-navy/10 text-brand-navy"}`}>
-                  <Filter size={15} aria-hidden="true" />
-                  <select aria-label="Filter pallet status" title="Filter pallet status" value={filter} onChange={(event) => { window.location.assign(hrefFor({ page: 1, filter: event.target.value as PalletMonitorFilter })); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-                    <option value="all">All pallets</option>
-                    <option value="available">Available</option>
-                    <option value="partially-dispatched">Partially dispatched</option>
-                  </select>
-                </span>
-              </span>
-            </th>
+            <th scope="col" data-align="right" className="w-[18%] min-[2000px]:w-[10%]">Status</th>
           </tr>
         </thead>
         {rows.map((row) => {
@@ -157,13 +149,16 @@ export function PalletMonitoringTable({
                 aria-label={`Pallet ${row.palletId}${isOpen ? ", details expanded" : ", details collapsed"}`}
                 className="cursor-pointer align-middle text-body-sm text-on-surface transition-colors hover:bg-background focus-within:bg-background"
               >
-                <th scope="row" className="border-r border-slate-200">
+                <th scope="row" className="border-r border-border">
                   <button type="button" onClick={(event) => { event.stopPropagation(); toggle(row.palletId); }} aria-expanded={isOpen} aria-controls={`pallet-details-${row.id}`} aria-label={`${isOpen ? "Collapse" : "Expand"} pallet ${row.palletId} details`} className="block min-h-11 w-full truncate text-left font-mono text-label-sm font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy" title={row.palletId}>
                     {shortenPalletId(row.palletId)}
                     <span className="sr-only">{row.palletId}</span>
                   </button>
                 </th>
-                <td className="text-left font-mono tabular-nums">{row.onHandCartons.toLocaleString()}</td>
+                <td className="text-left font-mono tabular-nums">
+                  <span className="block">{row.onHandCartons.toLocaleString()} cartons</span>
+                  <span className="mt-0.5 block font-body text-body-xs font-normal text-text-grey">{row.availableCartons.toLocaleString()} available · {row.reservedCartons.toLocaleString()} reserved</span>
+                </td>
                 <td className="max-w-[320px] text-body-xs font-semibold text-brand-navy">
                   <span className="block truncate" title={locationLabels.join(" · ")}>
                     {locationLabels.length ? <>{locationLabels[0]}{locationLabels.length > 1 ? ` +${locationLabels.length - 1}` : ""}</> : "No current location"}
@@ -179,10 +174,10 @@ export function PalletMonitoringTable({
               {isOpen && (
                 <tr>
                   <td id={`pallet-details-${row.id}`} colSpan={5} className="!h-auto !p-0">
-                    <div className="border-t border-blue-100 bg-[#F8FAFF] px-3 py-3 sm:px-4">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-2">
+                    <div className="border-t border-border bg-background px-3 py-3 sm:px-4">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2">
                       <p className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</p>
-                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="mr-1 inline-flex min-h-8 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-2.5 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy 2xl:mr-8">More details</Link>
+                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="mr-1 inline-flex min-h-11 shrink-0 items-center rounded-lg border border-border bg-surface-white px-3 font-label text-label-sm font-semibold text-brand-navy hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy 2xl:mr-8">More details</Link>
                     </div>
                     <section aria-labelledby={`contents-title-${row.id}`} className="min-w-0 max-w-[90rem]">
                         <h3 id={`contents-title-${row.id}`} className="font-label text-label-sm font-semibold text-on-surface">Items &amp; Lots</h3>
@@ -192,7 +187,7 @@ export function PalletMonitoringTable({
                             {row.contents.map((content, index) => {
                               const allocations = row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId);
                               return (
-                                <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-h-28 min-w-0 gap-x-3 gap-y-0.5 rounded-lg border border-blue-100 bg-surface-white p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                                <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-h-28 min-w-0 gap-x-3 gap-y-0.5 rounded-lg border border-border bg-surface-white p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                                   <div className="min-w-0">
                                     <p className="break-words font-label text-label-sm font-semibold text-on-surface">{content.itemName}</p>
                                     <p className="mt-0.5 break-all font-mono text-label-xs text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
@@ -218,21 +213,23 @@ export function PalletMonitoringTable({
         })}
       </table>
       </div>
-      <nav aria-label="Pallet monitoring pages" className="flex flex-wrap items-center gap-3 border-t border-outline-variant/40 bg-[#F8FAFF] px-3 py-3 sm:px-4">
-        <p className="font-mono text-mono-xs text-on-surface">Showing {total === 0 ? 0 : (page - 1) * pageSize + 1} to {Math.min(page * pageSize, total)} of {total} entries</p>
-        <label className="inline-flex items-center gap-2 font-body text-body-xs text-text-grey">Per page:
-          <select aria-label="Rows per page" value={pageSize} onChange={(event) => { window.location.assign(hrefFor({ page: 1, pageSize: Number(event.target.value) })); }} className="h-9 rounded-lg border border-outline-variant bg-surface-white px-2 text-on-surface">
-            {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size} rows</option>)}
-          </select>
-        </label>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          <Link aria-label="First page" aria-disabled={page === 1} href={hrefFor({ page: 1 })} className={`inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-2 text-label-xs ${page === 1 ? "pointer-events-none opacity-40" : "hover:bg-blue-50"}`}>«</Link>
-          <Link aria-label="Previous page" aria-disabled={page === 1} href={hrefFor({ page: Math.max(1, page - 1) })} className={`inline-flex min-h-9 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-2 text-label-xs ${page === 1 ? "pointer-events-none opacity-40" : "hover:bg-blue-50"}`}>Prev</Link>
-          {pageNumbers.map((number) => <Link key={number} aria-label={`Page ${number}`} aria-current={number === page ? "page" : undefined} href={hrefFor({ page: number })} className={`inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border px-2 font-mono text-mono-xs ${number === page ? "border-brand-navy bg-brand-navy text-surface-white" : "border-outline-variant bg-surface-white text-on-surface hover:bg-blue-50"}`}>{number}</Link>)}
-          <Link aria-label="Next page" aria-disabled={page >= pageCount} href={hrefFor({ page: Math.min(pageCount, page + 1) })} className={`inline-flex min-h-9 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-2 text-label-xs ${page >= pageCount ? "pointer-events-none opacity-40" : "hover:bg-blue-50"}`}>Next</Link>
-          <Link aria-label="Last page" aria-disabled={page >= pageCount} href={hrefFor({ page: pageCount })} className={`inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-2 text-label-xs ${page >= pageCount ? "pointer-events-none opacity-40" : "hover:bg-blue-50"}`}>»</Link>
-        </div>
-      </nav>
+      </>}
+      {total > 0 && <TablePagination
+        currentPage={page}
+        totalPages={pageCount}
+        totalItems={total}
+        pageSize={pageSize}
+        pageSizeOptions={[10, 25, 50, 100]}
+        onPageChange={(nextPage) => {
+          if (pageSizeNavigation.current) { pageSizeNavigation.current = false; return; }
+          window.location.assign(hrefFor({ page: nextPage }));
+        }}
+        onPageSizeChange={(nextSize) => {
+          pageSizeNavigation.current = true;
+          window.location.assign(hrefFor({ page: 1, pageSize: nextSize }));
+        }}
+        className="mt-0 rounded-none border-t border-border bg-background shadow-none"
+      />}
     </div>
   );
 }
