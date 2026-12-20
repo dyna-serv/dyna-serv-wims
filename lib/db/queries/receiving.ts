@@ -162,7 +162,8 @@ type RawJoinRow = {
 
 /**
  * Returns paginated wrr_documents rows, optionally filtered by status.
- * Orders by createdAt ASC (oldest first).
+ * Orders oldest-first for the floor queue unless newestFirst is requested by
+ * the WRR history tab, whose paged first page must include recent creations.
  * Returns { rows, total } where total is the unpaginated count.
  *
  * The total is returned by the same query using COUNT(*) OVER (). Keeping the
@@ -174,7 +175,7 @@ type RawJoinRow = {
  */
 export async function listWrrDocuments(
   db: DbLike,
-  opts: { limit: number; offset: number; status?: string },
+  opts: { limit: number; offset: number; status?: string; newestFirst?: boolean },
 ): Promise<{ rows: WrrDocumentRow[]; total: number }> {
   // Left-join to parties to resolve the human-readable vendor name for the
   // list-view display. getWrrDocument uses the same join for the detail view.
@@ -201,7 +202,7 @@ export async function listWrrDocuments(
     const whereExpr = eq(wrrDocuments.status, opts.status as any);
     const resultRows = await dataBase
       .where(whereExpr)
-      .orderBy(asc(wrrDocuments.createdAt))
+      .orderBy(opts.newestFirst ? desc(wrrDocuments.createdAt) : asc(wrrDocuments.createdAt), opts.newestFirst ? desc(wrrDocuments.id) : asc(wrrDocuments.id))
       .limit(opts.limit)
       .offset(opts.offset);
     const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
@@ -211,7 +212,7 @@ export async function listWrrDocuments(
     };
   } else {
     const resultRows = await dataBase
-      .orderBy(asc(wrrDocuments.createdAt))
+      .orderBy(opts.newestFirst ? desc(wrrDocuments.createdAt) : asc(wrrDocuments.createdAt), opts.newestFirst ? desc(wrrDocuments.id) : asc(wrrDocuments.id))
       .limit(opts.limit)
       .offset(opts.offset);
     const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;

@@ -428,6 +428,7 @@ async function WrrsTab({
       limit: QUEUE_PAGE_SIZE,
       offset,
       status,
+      newestFirst: true,
     }));
   } catch (error) {
     console.error("[receiving] WRR tab data failed", error);
@@ -460,23 +461,23 @@ async function LedgerTab({ filters, page }: { filters: IncomingLedgerFilters; pa
 
   return (
     <div className="mt-6">
-      <form action="/receiving" method="get" className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-outline-variant/30 bg-surface-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form action="/receiving" method="get" className="mb-4 grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-outline-variant/30 bg-surface-white p-4 sm:grid-cols-2 lg:grid-cols-[minmax(18rem,2fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_minmax(12rem,1.2fr)_auto] lg:items-end">
         <input type="hidden" name="tab" value="ledger" />
-        <label className="grid gap-1 text-sm font-medium text-on-surface">Search item, WRR, CIPL, lot, or organization
-          <input name="q" defaultValue={filters.q} maxLength={100} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
+        <label className="grid min-w-0 gap-1 text-sm font-medium leading-5 text-on-surface">Search item, WRR, CIPL, lot, or organization
+          <input name="q" defaultValue={filters.q} maxLength={100} placeholder="Enter a search term" className="h-11 w-full min-w-0 rounded-lg border border-outline-variant/50 bg-surface-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-navy" />
         </label>
-        <label className="grid gap-1 text-sm font-medium text-on-surface">From
-          <input type="date" name="from" defaultValue={filters.from} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
+        <label className="grid min-w-0 gap-1 text-sm font-medium leading-5 text-on-surface">From
+          <input type="date" name="from" defaultValue={filters.from} className="h-11 w-full min-w-0 rounded-lg border border-outline-variant/50 bg-surface-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-navy" />
         </label>
-        <label className="grid gap-1 text-sm font-medium text-on-surface">To
-          <input type="date" name="to" defaultValue={filters.to} className="h-11 rounded-lg border border-outline-variant/50 px-3" />
+        <label className="grid min-w-0 gap-1 text-sm font-medium leading-5 text-on-surface">To
+          <input type="date" name="to" defaultValue={filters.to} className="h-11 w-full min-w-0 rounded-lg border border-outline-variant/50 bg-surface-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-navy" />
         </label>
-        <label className="grid gap-1 text-sm font-medium text-on-surface">Inventory model
-          <select name="flow" defaultValue={filters.flow ?? ""} className="h-11 rounded-lg border border-outline-variant/50 bg-surface-white px-3">
+        <label className="grid min-w-0 gap-1 text-sm font-medium leading-5 text-on-surface">Inventory model
+          <select name="flow" defaultValue={filters.flow ?? ""} className="h-11 w-full min-w-0 rounded-lg border border-outline-variant/50 bg-surface-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-navy">
             <option value="">All models</option><option value="vmi">VMI</option><option value="trading">Trading</option><option value="supplies">Supplies</option>
           </select>
         </label>
-        <button type="submit" className="h-11 self-end rounded-lg bg-brand-navy px-4 font-semibold text-surface-white">Filter ledger</button>
+        <button type="submit" className="h-11 w-full whitespace-nowrap rounded-lg bg-brand-navy px-5 text-sm font-semibold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy sm:col-span-2 lg:col-span-1">Filter ledger</button>
       </form>
       <WrrLedgerFilterableTable rows={result.rows} total={result.total} />
       {result.total > 100 && <nav aria-label="Incoming ledger pages" className="mt-4 flex items-center justify-between">

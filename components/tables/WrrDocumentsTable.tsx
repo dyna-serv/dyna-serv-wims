@@ -155,7 +155,10 @@ export function WrrDocumentsTable({
       columns={columns}
       data={data}
       stickyColumnIds={["wrrNumber"]}
-      showHeader={false}
+      title="Search WRRs"
+      searchLabel="Search WRRs by number, organization, model, or status"
+      searchPlaceholder="Search WRR number or organization…"
+      showHeader
       initialSorting={[{ id: "createdAt", desc: true }]}
       emptyMessage="No WRR documents found."
     />

@@ -29,7 +29,7 @@ import { resolveReceivingDiscrepancy } from "@/lib/actions/receiving-discrepanci
 import { startReceiving, getCiplSignedUrl, cancelWrr } from "@/lib/actions/receiving";
 import { FlaskConical } from "@/components/ui/icons";
 import { CiplDocumentLink, type SignedUrlResult } from "./_components/CiplDocumentLink";
-import { JumpToShipmentDetailsButton, WrrDetailTabs } from "./_components/WrrDetailTabs";
+import { WrrDetailTabs } from "./_components/WrrDetailTabs";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { boxesToPieces } from "@/lib/inventory/quantities";
@@ -181,10 +181,6 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
         title={wrr.wrrNumber}
         badges={<span className={`inline-flex items-center rounded-full px-3 py-1 font-body text-sm uppercase ${STATUS_CLASSES[wrr.status] ?? "bg-status-neutral/10 text-status-neutral"}`}>{STATUS_LABELS[wrr.status] ?? wrr.status.toUpperCase()}</span>}
       />
-
-      <div className="mt-3">
-        <JumpToShipmentDetailsButton />
-      </div>
 
       {/* WRR summary card — Level 1 office elevation */}
       <DetailCard className="mt-6">
