@@ -27,6 +27,10 @@ along that edge. Stored positions and window-resize updates are edge-clamped.
 Reviewed Apple HIG Accessibility and Gestures guidance; keyboard repositioning
 provides an alternative to pointer/touch dragging. See `specs/15-ai-chatbot/design.md`.
 
+The user then requested more space from the edge, matching the provided
+reference. The standard safe inset is now 24 CSS pixels on each dockable edge;
+the floor mobile navigation clearance remains larger where needed.
+
 ## 2026-12-19 — Receiving continuation, shared stage layout, and fit approval handoff
 
 The Step 1 continuation bug came from using the filtered editable-line list as

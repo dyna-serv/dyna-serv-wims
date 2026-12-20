@@ -69,6 +69,13 @@ next_step: owning feature route or human-review guidance
 
 The server rejects malformed, overlong, uncited operational answers where a source is required, and claims of mutation completion. A refusal should be brief and should not disclose hidden policy text. High-risk requests—approval, price override, FIFO/allocation, inspection disposition, RBAC, billing, or inventory mutation—return a handoff to the owning feature.
 
+The server prompt distinguishes planned quantities, recorded allocations, and
+committed outcomes. It identifies point-in-time health as observation rather
+than root cause, configured capacity as distinct from live occupancy, and
+inspection/document status as distinct from findings/downloadability. If the
+serialized evidence exceeds the prompt limit, the prompt marks the projection
+as partial so the model does not treat omitted data as verified.
+
 ## 6. Authorization and privacy
 
 Every source adapter runs with the current user-bound authorization context and RLS. Conversation context is not authorization context: historic messages and source references are rechecked before reuse. Party-user prompts are limited to their active party and optional flow scopes. Internal users still require the relevant capability; an administrator role is not a blanket service-role bypass.
@@ -219,8 +226,10 @@ be dragged with pointer/touch, then docks to the nearest safe viewport edge on
 release; the user-selected position along that edge is preserved. It never
 persists in the middle of the screen. Arrow keys dock it to a chosen edge, and
 Shift plus arrow keys moves it along that edge. Position is clamped clear of
-shell navigation and floor controls, animated briefly when docking, and
-remembered locally. Reviewed Apple HIG Accessibility and Gestures guidance on
+shell navigation and floor controls, with a minimum 24px inset from the
+viewport edges except where floor navigation needs more clearance. It is
+animated briefly when docking and remembered locally. Reviewed Apple HIG
+Accessibility and Gestures guidance on
 2026-12-20: provide alternatives to gesture-only movement and use familiar,
 predictable interaction feedback. These principles are translated to
 accessible web patterns; Apple platform conformance is not claimed.
