@@ -2,6 +2,7 @@
   container-type: inline-size;
   display: flex;
   min-width: 0;
+  max-width: 100%;
   flex-direction: column;
   gap: 0.75rem;
 }
@@ -28,6 +29,7 @@
 .widgetGrid {
   display: grid;
   min-width: 0;
+  max-width: 100%;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 0.75rem;
@@ -81,6 +83,7 @@
 .widget {
   min-width: 0;
   min-height: min-content;
+  max-width: 100%;
   grid-column: auto;
   grid-row: auto;
 }
@@ -103,7 +106,43 @@
 
 .widgetBody > * {
   width: 100%;
+  min-height: 0;
   min-width: 0;
+}
+
+.activityList {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.activityRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.activityDescription {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.activityTime {
+  min-width: 0;
+  max-width: 100%;
+  text-align: right;
+}
+
+@container (max-width: 34rem) {
+  .activityRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .activityTime {
+    text-align: left;
+  }
 }
 
 .widgetContentEditing :global(h2),

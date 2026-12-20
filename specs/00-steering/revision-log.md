@@ -17,6 +17,16 @@ local `impeccable` Operate, Audit, and Craft Floor guidance. Applied responsive
 hierarchy, keyboard-operable dialogs, visible action state, clear destructive
 scope, and touch-sized controls without changing approval or retention rules.
 
+## 2026-12-20 — Dashboard zoom and card overflow correction
+
+The Product Owner supplied dashboard screenshots showing oversized stock
+figures, narrow-card overflow, and Recent Activity timestamps crowding long
+descriptions. Within the approved Spec 27 presentation contract, stock metric
+typography and columns now use a compact responsive scale, and activity entries
+stack timestamps when cards are narrow. Apple HIG Layout and Accessibility
+guidance was reviewed and translated to responsive web layout and readable
+text; brand and floor workflows remain unchanged.
+
 ## 2026-12-20 — Floating assistant docks to screen edges
 
 The Product Owner requested that the draggable assistant launcher not remain

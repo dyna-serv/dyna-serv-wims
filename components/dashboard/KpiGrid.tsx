@@ -20,9 +20,9 @@ interface KpiGridProps {
 }
 
 const cardClass = `${styles.card} min-w-0 p-4`;
-const valueClass = "font-body text-[28px] leading-9 font-semibold tabular-nums text-brand-navy";
+const valueClass = "min-w-0 max-w-full break-words font-body text-[22px] leading-7 font-semibold tabular-nums text-brand-navy";
 const labelClass = "font-body text-[14px] leading-5 font-semibold text-on-surface";
-const detailClass = "font-body text-[14px] leading-5 text-text-grey";
+const detailClass = "font-body text-[12px] leading-4 text-text-grey";
 
 function QueueCard({ label, value, detail, href, icon }: {
   label: string; value: number; detail: string; href: string; icon: ReactNode;
@@ -47,7 +47,7 @@ function HealthCard({ label, value, detail, icon, selected, onClick }: {
     <span className={valueClass}>{value}</span>
     <span className={detailClass}>{detail}</span>
   </>;
-  const classes = `${cardClass} flex min-h-28 flex-col items-start gap-1 text-left`;
+  const classes = `${cardClass} flex min-h-24 min-w-0 flex-col items-start gap-1 text-left`;
   return onClick ? <button type="button" aria-pressed={selected} onClick={onClick}
     className={`${classes} hover:border-brand-navy/40 focus-visible:outline-2 focus-visible:outline-brand-navy ${selected ? "border-brand-navy" : ""}`}>{content}</button>
     : <div className={classes}>{content}</div>;
@@ -74,10 +74,10 @@ export function KpiGrid({ data, title, hasReceivingAccess = false, hasPickListAc
     </div>
     <section className={cardClass} aria-labelledby="dashboard-stock-position-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="dashboard-stock-position-title" className="flex items-center gap-2 font-body text-[16px] leading-6 font-semibold text-on-surface">
+        <h2 id="dashboard-stock-position-title" className="flex min-w-0 items-center gap-2 font-body text-[16px] leading-6 font-semibold text-on-surface">
           <Layers size={18} aria-hidden="true" /> Current warehouse stock
         </h2>
-        <p className={detailClass}>Pickable stock · base quantity is pieces</p>
+        <p className={`${detailClass} max-w-full`}>Pickable stock · base quantity is pieces</p>
       </div>
       <dl className={styles.positionGrid}>
         {([
@@ -86,7 +86,7 @@ export function KpiGrid({ data, title, hasReceivingAccess = false, hasPickListAc
           ["Boxes", inventoryPosition.totalBoxes.toLocaleString()],
           ["Known pallet equivalent", inventoryPosition.knownPalletEquivalent.toFixed(1)],
         ] as const).map(([label, value]) => <div key={label} className={styles.positionMetric}>
-          <dt className={detailClass}>{label}</dt><dd className={valueClass}>{value}</dd>
+          <dt className={`${detailClass} break-words`}>{label}</dt><dd className={valueClass}>{value}</dd>
         </div>)}
       </dl>
       {inventoryPosition.rowsMissingPalletFactor > 0 && <p className="mt-3 rounded-lg bg-surface-light-grey px-3 py-2 font-body text-[14px] leading-5 text-on-surface">
