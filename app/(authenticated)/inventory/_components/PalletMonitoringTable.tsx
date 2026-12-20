@@ -100,15 +100,15 @@ export function PalletMonitoringTable({
         <p className="font-label text-label-sm font-semibold text-on-surface">Original pallets</p>
         <p className="font-mono text-mono-xs text-text-grey">Showing {total ? (page - 1) * pageSize + 1 : 0}–{(page - 1) * pageSize + rows.length} of {total}</p>
       </div>
-      <table className="w-full table-fixed border-collapse text-left">
+      <table className="bui-table w-full">
         <caption className="sr-only">Pallet stock and location monitoring</caption>
-        <thead className="bg-surface-light-grey/70">
-          <tr className="border-b border-outline-variant/50 font-label text-label-xs font-semibold text-text-grey">
-            <th scope="col" className="w-[38%] px-3 py-2 sm:w-[32%] md:w-[26%]">Pallet ID</th>
-            <th scope="col" className="w-[18%] px-3 py-2 text-right md:w-[14%]">Cartons on hand</th>
-            <th scope="col" className="hidden w-[24%] px-3 py-2 md:table-cell">Locations</th>
-            <th scope="col" className="w-[29%] px-3 py-2 sm:w-[27%] md:w-[21%]">Availability</th>
-            <th scope="col" className="w-11 px-1 py-2"><span className="sr-only">Expand pallet details</span></th>
+        <thead>
+          <tr className="select-none">
+            <th scope="col" className="w-[30%]">Pallet ID</th>
+            <th scope="col" data-align="right" data-numeric="" className="w-[16%]">Cartons on hand</th>
+            <th scope="col" className="hidden w-[30%] md:table-cell">Locations</th>
+            <th scope="col" className="w-[20%]">Availability</th>
+            <th scope="col" className="w-12"><span className="sr-only">Expand pallet details</span></th>
           </tr>
         </thead>
         {rows.map((row) => {
@@ -135,21 +135,21 @@ export function PalletMonitoringTable({
               <tr
                 onClick={() => toggle(row.palletId)}
                 aria-label={`Pallet ${row.palletId}${isOpen ? ", details expanded" : ", details collapsed"}`}
-                className="cursor-pointer align-middle text-body-sm text-on-surface transition-colors hover:bg-surface-light-grey/50 focus-within:bg-surface-light-grey/50"
+                className="cursor-pointer align-middle text-body-sm text-on-surface transition-colors hover:bg-background focus-within:bg-background"
               >
-                <th scope="row" className="px-3 py-2 font-normal">
+                <th scope="row">
                   <span className="block truncate font-mono text-label-sm font-semibold text-brand-navy" title={row.palletId}>
                     {shortenPalletId(row.palletId)}
                     <span className="sr-only">{row.palletId}</span>
                   </span>
                 </th>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">{row.onHandCartons.toLocaleString()}</td>
-                <td className="hidden max-w-[280px] px-3 py-2 text-body-xs text-text-grey md:table-cell">
+                <td data-align="right" data-numeric="" className="font-mono">{row.onHandCartons.toLocaleString()}</td>
+                <td className="hidden max-w-[320px] text-body-xs text-text-grey md:table-cell">
                   <span className="block truncate" title={locations.map((location) => `${location.label ?? "Unlabeled"} (${location.cartons})`).join(" · ")}>
                     {locations.length ? locations.map((location) => `${location.label ?? "Unlabeled"} (${location.cartons})`).join(" · ") : "No current location"}
                   </span>
                 </td>
-                <td className="px-3 py-2">
+                <td>
                   <span className={`inline-flex max-w-full truncate rounded-full px-2 py-0.5 font-label text-label-xs font-semibold ${availabilityClass}`}>
                     {availability}
                   </span>
@@ -157,7 +157,7 @@ export function PalletMonitoringTable({
                     {row.availableCartons} available{row.reservedCartons > 0 ? ` · ${row.reservedCartons} reserved` : ""}
                   </span>
                 </td>
-                <td className="px-1 py-2 text-right">
+                <td data-align="right">
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -171,20 +171,21 @@ export function PalletMonitoringTable({
               </tr>
               {isOpen && (
                 <tr>
-                  <td id={`pallet-details-${row.id}`} colSpan={5} className="bg-surface-light-grey/40 px-3 py-3 sm:px-4">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/50 pb-2">
+                  <td id={`pallet-details-${row.id}`} colSpan={5} className="!h-auto !p-0">
+                    <div className="border-t border-blue-100 bg-[#F8FAFF] px-3 py-3 sm:px-4">
+                    <div className="max-w-3xl">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 pb-2">
                       <p className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</p>
-                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-3 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">View Pallet QR</Link>
+                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-8 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-2.5 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">View Pallet QR</Link>
                     </div>
-                    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                      <section aria-labelledby={`contents-title-${row.id}`} className="min-w-0">
+                    <section aria-labelledby={`contents-title-${row.id}`} className="min-w-0">
                         <h3 id={`contents-title-${row.id}`} className="font-label text-label-sm font-semibold text-on-surface">Items &amp; Lots</h3>
                         {row.contents.length ? (
-                          <ul className="mt-1 divide-y divide-outline-variant/40">
+                          <ul className="mt-1 divide-y divide-blue-100 rounded-lg border border-blue-100 bg-surface-white px-3">
                             {row.contents.map((content, index) => {
                               const allocations = row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId);
                               return (
-                                <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-w-0 gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                                <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-w-0 gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                                   <div className="min-w-0">
                                     <p className="break-words font-label text-label-sm font-semibold text-on-surface">{content.itemName}</p>
                                     <p className="mt-0.5 break-all font-mono text-label-xs text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
@@ -200,27 +201,27 @@ export function PalletMonitoringTable({
                             })}
                           </ul>
                         ) : <p className="mt-1 py-2 font-body text-body-xs text-text-grey">No cartons are currently on hand for this pallet.</p>}
-                      </section>
-                      <section aria-labelledby={`history-title-${row.id}`} className="min-w-0 border-t border-outline-variant/50 pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+                    </section>
+                    <section aria-labelledby={`history-title-${row.id}`} className="mt-3 border-t border-blue-100 pt-2">
                         <h3 id={`history-title-${row.id}`} className="font-label text-label-sm font-semibold text-on-surface">Movement history</h3>
                         {palletEvents.length ? (
-                          <ol className="mt-1 max-h-56 space-y-0 overflow-y-auto">
+                          <ol className="mt-1 divide-y divide-blue-100">
                             {palletEvents.map((event, index) => {
                               const details = formatEventDetails(event.eventData);
                               return (
-                                <li key={`${event.createdAt.toISOString()}:${event.eventType}:${index}`} className="relative border-l border-outline-variant py-2 pl-3 first:pt-1 last:pb-0">
-                                  <span aria-hidden="true" className="absolute -left-[4px] top-[13px] h-2 w-2 rounded-full bg-brand-navy" />
+                                <li key={`${event.createdAt.toISOString()}:${event.eventType}:${index}`} className="grid gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto]">
                                   <p className="font-label text-label-xs font-semibold text-on-surface">{formatEventType(event.eventType)}</p>
-                                  <p className="mt-0.5 font-body text-body-xs text-text-grey">
+                                  <p className="font-body text-body-xs text-text-grey sm:text-right">
                                     <time dateTime={event.createdAt.toISOString()}>{event.createdAt.toLocaleString()}</time> · {event.actorName}
                                   </p>
-                                  {details.length > 0 && <p className="mt-0.5 break-words font-body text-body-xs text-text-grey">{details.join(" · ")}</p>}
+                                  {details.length > 0 && <p className="break-words font-body text-body-xs text-text-grey sm:col-span-2">{details.join(" · ")}</p>}
                                 </li>
                               );
                             })}
                           </ol>
                         ) : <p className="mt-1 py-2 font-body text-body-xs text-text-grey">No recorded pallet movements.</p>}
-                      </section>
+                    </section>
+                    </div>
                     </div>
                   </td>
                 </tr>
