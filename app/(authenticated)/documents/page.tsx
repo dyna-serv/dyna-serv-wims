@@ -32,6 +32,7 @@ import { PickListsTable } from "./_components/PickListsTable";
 import { AcknowledgementReceiptsTable } from "./_components/AcknowledgementReceiptsTable";
 import { StatementsOfAccountTable } from "./_components/StatementsOfAccountTable";
 import { ReportDocumentsTable } from "./_components/ReportDocumentsTable";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 
 interface PageProps {
   searchParams: Promise<{
@@ -191,7 +192,7 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
       <div
         role="tablist"
         aria-label="Document archive sections"
-        className="mb-6 flex w-full items-center gap-1 overflow-x-auto border-b border-slate-200/80 pb-px scrollbar-none sm:gap-2 lg:gap-1"
+        className={`mb-6 w-full ${tabListClassName} scrollbar-none sm:gap-2 lg:gap-1`}
       >
         {[
           { key: "wrr", label: "WRRs & Receipts", shortLabel: "WRRs", count: wrrRows.length },
@@ -208,11 +209,7 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
               href={`/documents?tab=${tab.key}`}
               role="tab"
               aria-selected={isActive}
-              className={`flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 text-center font-body text-xs sm:text-sm font-semibold transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy lg:flex-1 ${
-                isActive
-                  ? "border-brand-navy text-brand-navy font-bold -mb-px"
-                  : "border-transparent text-text-grey hover:border-slate-300 hover:text-on-surface -mb-px"
-              }`}
+              className={tabTriggerClassName(isActive, "justify-center px-3 text-center text-xs sm:text-sm lg:flex-1")}
             >
               <span>
                 <span className="sm:hidden">{tab.shortLabel}</span>

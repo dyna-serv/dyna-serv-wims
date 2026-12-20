@@ -5,6 +5,7 @@
 // separate Dispatch queue under /outgoing.
 
 import Link from "next/link";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { notFound } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { db } from "@/lib/db/client";
@@ -49,9 +50,9 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
         </Link>
       </div>
 
-      <nav className="mt-6 flex gap-1 border-b border-outline-variant/30" aria-label="Pick list views">
-        <Link href="/pick-lists" className={`border-b-2 px-4 py-3 font-label text-label font-bold ${!isDeleted ? "border-brand-primary text-brand-primary" : "border-transparent text-text-grey"}`}>Open</Link>
-        <Link href="/pick-lists?tab=deleted" className={`border-b-2 px-4 py-3 font-label text-label font-bold ${isDeleted ? "border-brand-primary text-brand-primary" : "border-transparent text-text-grey"}`}>Deleted</Link>
+      <nav className={`mt-6 ${tabListClassName}`} aria-label="Pick list views">
+        <Link href="/pick-lists" className={tabTriggerClassName(!isDeleted, "py-3")}>Open</Link>
+        <Link href="/pick-lists?tab=deleted" className={tabTriggerClassName(isDeleted, "py-3")}>Deleted</Link>
       </nav>
 
       <div className="mt-6">

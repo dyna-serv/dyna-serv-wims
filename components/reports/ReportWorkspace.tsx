@@ -5,6 +5,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { GridLayout, useContainerWidth, type Layout } from "react-grid-layout";
 import { Button } from "@/components/ui/Button";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import {
   defaultReportPanels, packReportPanels, parseReportPanels, reportPanelAllowed,
   reportWorkspaceStorageKey, REPORT_MAX_H, REPORT_MIN_H, REPORT_PANEL_KEYS,
@@ -147,11 +148,11 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
   };
   return <div className="space-y-4">
     <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-end md:justify-between">
-      {!editing && visible.length > 1 && <nav aria-label="Report sections" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto border-b border-border scrollbar-none">
+      {!editing && visible.length > 1 && <nav aria-label="Report sections" className={`${tabListClassName} flex-1 gap-2 border-border scrollbar-none`}>
         {ordered(visible).map((panel) => {
           const isActive = activeSection === panel.key;
           return <a key={panel.key} href={`#report-panel-${panel.key}`} aria-current={isActive ? "location" : undefined} onClick={() => setActiveSection(panel.key)}
-            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-none border-b-2 px-3 pb-2 pt-2 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy ${isActive ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}>
+            className={tabTriggerClassName(isActive, "px-3 text-[14px]")}>
             {REPORT_PANELS[panel.key].label}
           </a>;
         })}

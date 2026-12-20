@@ -10,6 +10,7 @@
 // are unaffected beyond their title string.
 
 import { useState } from "react";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import type { FlowType } from "./types";
 import { heatmapLegend, heatmapLevel } from "./utils";
 
@@ -57,9 +58,9 @@ export function ActivityHeatmap({ data, flowFilter, onFilterChange, title }: {
   const weeks = buildWeeks(values);
 
   return <section className="rounded-xl bg-surface-white p-6 shadow-elevation-1">
-    <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Heatmap flow filter">
+    <div className={`mb-4 ${tabListClassName} flex-wrap`} role="tablist" aria-label="Heatmap flow filter">
       {filters.map((filter) => <button key={filter.value} type="button" role="tab" aria-selected={flowFilter === filter.value}
-        onClick={() => onFilterChange(filter.value)} className={`rounded-full px-4 py-2 font-label text-label font-semibold ${flowFilter === filter.value ? "bg-primary text-surface-white" : "bg-surface-light-grey text-on-surface"}`}>
+        onClick={() => onFilterChange(filter.value)} className={tabTriggerClassName(flowFilter === filter.value, "px-3 py-2")}>
         {filter.label}
       </button>)}
     </div>

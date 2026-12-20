@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
+import { tabTriggerClassName } from "@/components/ui/tabStyles";
 import {
   X,
   Package,
@@ -321,11 +322,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             type="button"
             onClick={() => setActiveTab("specs")}
             data-tab-active={activeTab === "specs"}
-            className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-              activeTab === "specs"
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-slate-800"
-            }`}
+            className={tabTriggerClassName(activeTab === "specs", "snap-start px-3 py-3 text-[10px] uppercase tracking-wide sm:px-4 sm:text-xs sm:tracking-wider")}
           >
             <Info size={14} /> Master Specifications
           </button>
@@ -333,11 +330,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             type="button"
             onClick={() => setActiveTab("stock")}
             data-tab-active={activeTab === "stock"}
-            className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-              activeTab === "stock"
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-slate-800"
-            }`}
+            className={tabTriggerClassName(activeTab === "stock", "snap-start px-3 py-3 text-[10px] uppercase tracking-wide sm:px-4 sm:text-xs sm:tracking-wider")}
           >
             <Layers size={14} /> Live Stock & Lots ({groupedItem.lots.length})
           </button>
@@ -346,11 +339,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
               type="button"
               onClick={() => setActiveTab("movements")}
               data-tab-active={activeTab === "movements"}
-              className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-                activeTab === "movements"
-                  ? "border-brand-navy text-brand-navy"
-                  : "border-transparent text-text-grey hover:text-slate-800"
-              }`}
+              className={tabTriggerClassName(activeTab === "movements", "snap-start px-3 py-3 text-[10px] uppercase tracking-wide sm:px-4 sm:text-xs sm:tracking-wider")}
             >
               <History size={14} /> Movement History & Audit ({movements.length})
             </button>

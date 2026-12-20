@@ -19,6 +19,7 @@
 // Office styling: bg-surface-white shadow-elevation-1
 
 import Link from "next/link";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -115,7 +116,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
       {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
       <nav
         aria-label="Data Management sections"
-        className="flex min-w-0 gap-2 overflow-x-auto border-b border-outline-variant/30"
+        className={tabListClassName}
       >
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
@@ -128,11 +129,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
               key={tab.key}
               href={href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex h-11 shrink-0 items-center border-b-2 px-4 font-label text-label uppercase tracking-wider focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
-                isActive
-                  ? "border-brand-navy text-brand-navy"
-                  : "border-transparent text-text-grey hover:text-on-surface"
-              }`}
+              className={tabTriggerClassName(isActive, "uppercase tracking-wider")}
             >
               {tab.label}
             </Link>

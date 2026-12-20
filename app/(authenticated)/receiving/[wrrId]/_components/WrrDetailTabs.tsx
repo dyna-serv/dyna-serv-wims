@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Package, MapPin } from "@/components/ui/icons";
+import { tabTriggerClassName } from "@/components/ui/tabStyles";
 import type { WrrPutawayAllocationRow } from "@/lib/db/queries/receiving";
 import { PutawayRoutingChecklist } from "./PutawayRoutingChecklist";
 
@@ -31,11 +32,7 @@ export function WrrDetailTabs({
         <button
           type="button"
           onClick={() => setActiveTab("items")}
-          className={`flex items-center gap-2 border-b-2 px-5 py-3 font-label text-body-md font-bold transition-colors focus:outline-hidden ${
-            activeTab === "items"
-              ? "border-primary text-primary"
-              : "border-transparent text-text-grey hover:text-on-surface"
-          }`}
+          className={tabTriggerClassName(activeTab === "items", "py-3")}
         >
           <Package size={18} />
           <span>Shipment Line Items ({itemsCount})</span>
@@ -45,11 +42,7 @@ export function WrrDetailTabs({
           <button
             type="button"
             onClick={() => setActiveTab("putaway")}
-            className={`flex items-center gap-2 border-b-2 px-5 py-3 font-label text-body-md font-bold transition-colors focus:outline-hidden ${
-              activeTab === "putaway"
-                ? "border-primary text-primary"
-                : "border-transparent text-text-grey hover:text-on-surface"
-            }`}
+            className={tabTriggerClassName(activeTab === "putaway", "py-3")}
           >
             <MapPin size={18} />
             <span>Putaway Routing Checklist ({allocations.length})</span>

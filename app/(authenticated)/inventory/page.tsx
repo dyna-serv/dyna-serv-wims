@@ -44,6 +44,7 @@ import { StockCountTab } from "./_components/StockCountTab";
 import { AutoDismissNotice } from "./_components/AutoDismissNotice";
 import { getCycleCountSession, listCountLocations, listCycleCountSessions } from "@/lib/db/queries/cycle-count";
 import { groupStockByItem } from "./_lib/stockGrouping";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "stock-view", label: "Stock View" },
@@ -147,7 +148,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       <div
         role="tablist"
         aria-label="Inventory sections"
-        className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30"
+        className={`${tabListClassName} justify-between gap-3`}
       >
         <div className="flex gap-6 overflow-x-auto">
           {TABS.map((tab) => {
@@ -168,10 +169,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
                 href={href}
                 role="tab"
                 aria-selected={isActive}
-                className={`flex h-12 shrink-0 items-center border-b-2 px-1 font-label text-label font-semibold tracking-[0.03em] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${isActive
-                    ? "border-on-surface text-on-surface"
-                    : "border-transparent text-text-grey hover:text-on-surface"
-                  }`}
+                className={tabTriggerClassName(isActive, "px-1 tracking-[0.03em]")}
               >
                 {tab.label}
               </Link>

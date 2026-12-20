@@ -11,6 +11,7 @@
 // Offline: approval queue operations are Tier 2 — online only, never cached.
 
 import Link from "next/link";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -40,14 +41,14 @@ function ApprovalCenterTabs({ active, showMyRequests }: { active: "review" | "mi
       <Link
         href="/approvals"
         aria-current={active === "review" ? "page" : undefined}
-        className={`inline-flex min-h-12 items-center justify-center border-b-[3px] px-4 text-center font-label text-label-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${active === "review" ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}
+        className={tabTriggerClassName(active === "review", "min-w-0 flex-1 justify-center px-4 text-center text-label-sm")}
       >
         Review Queue
       </Link>
       <Link
         href="/approvals?view=mine"
         aria-current={active === "mine" ? "page" : undefined}
-        className={`inline-flex min-h-12 items-center justify-center border-b-[3px] px-4 text-center font-label text-label-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${active === "mine" ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}
+        className={tabTriggerClassName(active === "mine", "min-w-0 flex-1 justify-center px-4 text-center text-label-sm")}
       >
         My Requests
       </Link>
@@ -341,15 +342,11 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
         </div>
 
         {/* View Tabs */}
-        <nav aria-label="Review queue views" className="flex min-h-11 items-center gap-5 self-start border-b border-outline-variant/40 sm:self-auto">
+        <nav aria-label="Review queue views" className={`${tabListClassName} min-h-11 gap-5 self-start sm:self-auto`}>
           <Link
             href={`/approvals${typeFilter ? `?type=${typeFilter}` : ""}`}
             aria-current={!showDeleted ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-2 border-b-[3px] px-3 font-label text-label font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${
-              !showDeleted
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-on-surface"
-            }`}
+            className={tabTriggerClassName(!showDeleted, "px-3")}
           >
             <span>Active Queue</span>
             {metricCounts.pending > 0 && (
@@ -367,11 +364,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           <Link
             href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
             aria-current={showDeleted ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-2 border-b-[3px] px-3 font-label text-label font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${
-              showDeleted
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-on-surface"
-            }`}
+            className={tabTriggerClassName(showDeleted, "px-3")}
           >
             <span>Archived</span>
             <span

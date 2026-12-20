@@ -3,6 +3,7 @@
 import React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FileText, Truck } from "@/components/ui/icons";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { LogisticsRateMatrixTable } from "./LogisticsRateMatrixTable";
 import { ContractTableClient, type ContractItem } from "../contracts/_components/ContractTableClient";
 import type { VmiContractTermsRow } from "@/lib/db/queries/vmi-contracts";
@@ -37,17 +38,13 @@ export function ConfigurationTab({
     <div className="space-y-6">
       {/* Configuration Sub-tabs */}
       <div className="border-b border-outline-variant/30 pb-4">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Configuration views">
+        <div className={tabListClassName} role="tablist" aria-label="Configuration views">
           <button
             type="button"
             onClick={() => changeSubTab("contracts")}
             role="tab"
             aria-selected={subTab === "contracts"}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 font-label text-label font-bold transition-colors ${
-              subTab === "contracts"
-                ? "bg-brand-navy text-white shadow-xs"
-                : "border border-outline-variant/30 bg-surface-white text-text-grey hover:bg-surface-light-grey"
-            }`}
+            className={tabTriggerClassName(subTab === "contracts")}
           >
             <FileText size={16} /> Commercial Contracts (VMI &amp; Trading)
           </button>
@@ -56,11 +53,7 @@ export function ConfigurationTab({
             onClick={() => changeSubTab("logistics")}
             role="tab"
             aria-selected={subTab === "logistics"}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 font-label text-label font-bold transition-colors ${
-              subTab === "logistics"
-                ? "bg-brand-navy text-white shadow-xs"
-                : "border border-outline-variant/30 bg-surface-white text-text-grey hover:bg-surface-light-grey"
-            }`}
+            className={tabTriggerClassName(subTab === "logistics")}
           >
             <Truck size={16} /> Logistics &amp; Delivery Matrix
           </button>
