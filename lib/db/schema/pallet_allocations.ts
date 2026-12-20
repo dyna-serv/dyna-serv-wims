@@ -53,8 +53,6 @@ export const receivingPalletDraftAllocations = pgTable(
       .notNull(),
     cartonCount: integer("carton_count").notNull(),
     quantity: integer("quantity").notNull(),
-    looseQuantity: integer("loose_quantity").notNull().default(0),
-    looseQuantity: integer("loose_quantity").notNull().default(0),
     spqSnapshot: integer("spq_snapshot").notNull(),
     unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }).notNull(),
     createdByUserId: uuid("created_by_user_id")
@@ -147,6 +145,7 @@ export const palletLocationAllocations = pgTable(
       .notNull(),
     cartonCount: integer("carton_count").notNull(),
     quantity: integer("quantity").notNull(),
+    looseQuantity: integer("loose_quantity").notNull().default(0),
     spqSnapshot: integer("spq_snapshot").notNull(),
     unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }),
     committedByUserId: uuid("committed_by_user_id")
