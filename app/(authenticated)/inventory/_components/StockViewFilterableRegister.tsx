@@ -647,32 +647,23 @@ function PalletTraceDetails({ pallets, canOpenPalletDetails, unassigned }: {
   return <section className="border-t border-slate-200/60 pt-2" aria-label="Pallet contents and locations">
     <h3 className="font-semibold text-brand-navy">Pallets · {pallets.length}</h3>
     {!pallets.length ? <p className="mt-1 rounded-md bg-slate-50 p-2 text-xs text-text-grey">
-      No original Pallet ID is recorded for this stock. {unassigned.quantity.toLocaleString()} {unassigned.uom} on hand · locations: {unassigned.locations.join(", ") || "not recorded"}.
+      <span className="font-semibold text-on-surface">Unassigned to pallet.</span> {unassigned.quantity.toLocaleString()} {unassigned.uom} on hand · locations: {unassigned.locations.join(", ") || "not recorded"}.
     </p> : <div className="mt-1 space-y-2">
-      {pallets.map((pallet) => <article key={pallet.palletId} className="rounded-lg border border-slate-200 bg-white p-2.5">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <span className="mr-1 text-xs font-semibold text-text-grey">Original pallet</span>
-            {canOpenPalletDetails
-              ? <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="break-all font-mono text-sm font-bold text-brand-navy underline focus-visible:outline-2 focus-visible:outline-brand-navy">{pallet.palletId}</Link>
-              : <span className="break-all font-mono text-sm font-bold text-on-surface">{pallet.palletId}</span>}
-          </div>
-          <span className="shrink-0 rounded-full bg-surface-light-grey px-2 py-1 text-xs font-semibold text-on-surface">{pallet.cartonCount} cartons on hand</span>
+      {pallets.map((pallet) => <details key={pallet.palletId} className="group rounded-lg border border-slate-200 bg-white">
+        <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-2.5 py-2 marker:hidden focus-visible:outline-2 focus-visible:outline-brand-navy">
+          <span className="min-w-0 break-all font-mono text-sm font-bold text-brand-navy">{pallet.palletId}</span>
+          <span className="shrink-0 text-xs font-semibold text-on-surface">{pallet.cartonCount} cartons · {pallet.locations.length} {pallet.locations.length === 1 ? "location" : "locations"}</span>
+        </summary>
+        <div className="space-y-2 border-t border-slate-100 px-2.5 py-2 text-xs">
+          <p className="text-slate-700">{pallet.available} available · {pallet.reserved} reserved</p>
+          <ul className="space-y-1" aria-label={`Locations for pallet ${pallet.palletId}`}>
+            {pallet.locations.map((location) => <li key={location.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5">
+              <span>{location.label ?? "Unlabeled location"}</span><span className="font-mono">{location.cartons} cartons</span>
+            </li>)}
+          </ul>
+          {canOpenPalletDetails && <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="inline-flex min-h-11 items-center font-label text-label-sm font-semibold text-brand-navy underline">View carton details &amp; movement history</Link>}
         </div>
-        <p className="mt-1 text-xs text-slate-700">{pallet.available} available · {pallet.reserved} reserved</p>
-        {canOpenPalletDetails && <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="mt-1 inline-flex min-h-11 items-center font-label text-label-sm font-semibold text-brand-navy underline">Activity &amp; pallet details</Link>}
-        <div className="mt-1 space-y-2 border-t border-slate-100 pt-2">
-          {pallet.locations.map((location) => <div key={location.id} className="rounded-md bg-slate-50/70 px-2 py-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm font-semibold text-slate-700">
-              <span>Location · {location.label ?? "Unlabeled location"}</span>
-              <span className="font-mono text-xs">{location.cartons} cartons</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3">
-              <Link href={`/master-data/locations/${encodeURIComponent(location.id)}`} className="inline-flex min-h-11 items-center font-label text-label-sm text-brand-navy underline">Location details</Link>
-            </div>
-          </div>)}
-        </div>
-      </article>)}
+      </details>)}
     </div>
     }
   </section>;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import QRCode from "react-qr-code";
 import { and, eq, inArray } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -7,7 +7,6 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { items } from "@/lib/db/schema/items";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
-import { releaseReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { PrintPalletLabelButton } from "./PrintPalletLabelButton";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
@@ -16,7 +15,7 @@ import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import "./PalletLabelPrint.css";
 
-export default async function ReceivingPalletLabelPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ released?: string; releaseError?: string; location?: string; requestId?: string; batchTotal?: string }> }) {
+export default async function ReceivingPalletLabelPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ location?: string; requestId?: string; batchTotal?: string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
   const resolver = await createPageResolver();
@@ -40,18 +39,8 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
       ? "mx-auto grid w-full max-w-[45rem] grid-cols-1 gap-3 sm:grid-cols-2"
       : "mx-auto grid w-full max-w-[68rem] grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
-  async function releaseDraft() {
-    "use server";
-    const actionResolver = await createPageResolver();
-    const result = await releaseReceivingPalletDraft(actionResolver, { draftId });
-    if (result.ok) redirect(`/receiving/${wrrId}/receive/pallet/new?released=1`);
-    redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/label?releaseError=${result.code}`);
-  }
-
   return (
     <ReceivingPageLayout wrrNumber={wrr.wrrNumber} printHidden className="pallet-label-print-root">
-      {query.released === "1" && <p role="status" className="print:hidden mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">The staged pallet was released. Its cartons are available for a new pallet.</p>}
-      {query.releaseError && <p role="alert" className="print:hidden mb-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">The staged pallet could not be released. Refresh the page and try again.</p>}
       <div className="print:hidden"><ReceivingStepper current="qr" completed={["grouping", "location"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` }} /><ReceivingStepBackLink href={draft.status === "staged" ? `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` : `/receiving/${wrrId}/receive`} /></div>
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600 print:hidden">Pallet QR · Step 3 of 4</p>
       <h1 className="mt-1 text-2xl font-bold print:hidden sm:text-3xl">Print and apply the label</h1>
@@ -79,9 +68,6 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
         <PrintPalletLabelButton labelCount={labelDrafts.length} />
         {draft.status === "staged" && <>
           <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-12 items-center justify-center rounded-lg bg-primary px-4 text-sm font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Continue to scan the Pallet ID</Link>
-          <form action={releaseDraft}>
-            <button type="submit" className="flex min-h-11 w-full items-center justify-center rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-800 hover:bg-rose-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500">Release draft and recount</button>
-          </form>
         </>}
       </div>
     </ReceivingPageLayout>

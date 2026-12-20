@@ -26,7 +26,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listStockView } from "@/lib/db/queries/inventory";
-import { listPalletMonitoring, listStockPalletTraceability } from "@/lib/db/queries/pallet-monitoring";
+import { listStockPalletTraceability } from "@/lib/db/queries/pallet-monitoring";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
@@ -37,7 +37,6 @@ import { InspectionTab } from "./_components/InspectionTab";
 import { MultiItemPickListDraft } from "./_components/MultiItemPickListDraft";
 import { ToPickQueue } from "./_components/ToPickQueue";
 import { StockViewFilterableRegister } from "./_components/StockViewFilterableRegister";
-import { PalletMonitoringControls } from "./_components/PalletMonitoringControls";
 import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction, createPickList, requestPickListOverride } from "./actions";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
 import { StockCountTab } from "./_components/StockCountTab";
@@ -55,11 +54,11 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; q?: string; count?: string; error?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string; palletPage?: string; palletFilter?: string; palletSort?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; count?: string; error?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string }>;
 }
 
 export default async function InventoryPage({ searchParams }: PageProps) {
-  const { tab: tabParam, q, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated, palletPage, palletFilter, palletSort } = await searchParams;
+  const { tab: tabParam, q, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated } = await searchParams;
 
   const activeTab: TabKey = resolveInventoryTab(tabParam);
 
@@ -212,7 +211,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       )}
 
       {activeTab === "stock-view" ? (
-        <StockViewTab query={q} palletFilter={palletFilter} palletSort={palletSort} palletPage={palletPage} canOpenPalletDetails={canOpenPalletDetails} />
+        <StockViewTab query={q} canOpenPalletDetails={canOpenPalletDetails} />
       ) : activeTab === "pick-lists" ? (
         <PickListsTab
           createdPickListId={pickListCreated}
@@ -238,22 +237,11 @@ async function StockCountTabSection({ countId, error }: { countId?: string; erro
 
 // ─── Stock View tab (default) ─────────────────────────────────────────────────
 
-async function StockViewTab({ query, palletFilter, palletSort, palletPage, canOpenPalletDetails }: { query?: string; palletFilter?: string; palletSort?: string; palletPage?: string; canOpenPalletDetails: boolean }) {
-  const activeFilter = palletFilter === "with-stock" || palletFilter === "split" || palletFilter === "reserved" || palletFilter === "inspection" ? palletFilter : "all";
-  const activeSort = palletSort === "received-asc" || palletSort === "pallet-asc" || palletSort === "cartons-desc" ? palletSort : "received-desc";
-  const requestedPage = Math.max(1, Number(palletPage) || 1);
-  const [rows, palletTrace, initialMonitoring] = await Promise.all([
+async function StockViewTab({ query, canOpenPalletDetails }: { query?: string; canOpenPalletDetails: boolean }) {
+  const [rows, palletTrace] = await Promise.all([
     listStockView(db),
     listStockPalletTraceability(db),
-    canOpenPalletDetails
-      ? listPalletMonitoring(db, { search: query, limit: 50, offset: (requestedPage - 1) * 50, filter: activeFilter, sort: activeSort, originalPalletsOnly: true })
-      : Promise.resolve({ rows: [], total: 0, summary: { originalPallets: 0, cartonsOnHand: 0, splitPallets: 0, reservedPallets: 0 } }),
   ]);
-  const pageCount = Math.max(1, Math.ceil(initialMonitoring.total / 50));
-  const page = Math.min(requestedPage, pageCount);
-  const monitoring = !canOpenPalletDetails || page === requestedPage ? initialMonitoring : await listPalletMonitoring(db, {
-    search: query, limit: 50, offset: (page - 1) * 50, filter: activeFilter, sort: activeSort, originalPalletsOnly: true,
-  });
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
   const items = groupStockByItem(rows, palletTrace).filter((item) => !normalizedQuery
     || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => `${lot.lotNumber} ${lot.pallets?.map((pallet) => `${pallet.palletId} ${pallet.locations.map((location) => location.label ?? "").join(" ")}`).join(" ") ?? ""}`).join(" ")}`.toLowerCase().includes(normalizedQuery)
@@ -261,7 +249,6 @@ async function StockViewTab({ query, palletFilter, palletSort, palletPage, canOp
 
   return (
     <div className="mt-5 space-y-4">
-      {canOpenPalletDetails && <PalletMonitoringControls data={monitoring} search={query} page={page} filter={activeFilter} sort={activeSort} />}
       {items.length === 0 ? (
         <div className="rounded-xl border border-outline-variant bg-surface-white px-6 py-12 text-center shadow-elevation-1">
           <p className="font-body text-body-md text-text-grey">No stock rows match this search.</p>

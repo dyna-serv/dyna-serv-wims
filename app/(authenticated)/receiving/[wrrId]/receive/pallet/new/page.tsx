@@ -22,7 +22,10 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   if ((await requirePermission(resolver, "receiving.scan")).kind !== "authorized") notFound();
   const wrr = await getWrrDocument(db, wrrId);
   if (!wrr) notFound();
-  if (wrr.status !== "receiving_in_progress") redirect(`/receiving/${wrrId}`);
+  // The last successful placement confirms the WRR in the same transaction.
+  // Keep that success redirect on this page long enough to show the completion
+  // receipt instead of bouncing straight to the WRR detail page.
+  if (wrr.status !== "receiving_in_progress" && !(wrr.status === "confirmed" && result === "pallet_placed")) redirect(`/receiving/${wrrId}`);
   const editDraft = editDraftId ? (await db.select({ id: receivingPalletDrafts.id, status: receivingPalletDrafts.status }).from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, editDraftId), eq(receivingPalletDrafts.wrrId, wrrId))).limit(1))[0] : undefined;
   if (editDraftId && (!editDraft || editDraft.status !== "staged")) notFound();
   const editRows = editDraft ? await db.select({ wrrItemId: receivingPalletDraftContents.wrrItemId, itemId: receivingPalletDraftContents.itemId, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount }).from(receivingPalletDraftContents).where(eq(receivingPalletDraftContents.draftId, editDraft.id)) : [];
@@ -40,6 +43,10 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   const createdPalletRows = await db.select({ id: receivingPalletDrafts.id })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), inArray(receivingPalletDrafts.status, ["staged", "committed"])));
+  const committedPalletRows = await db.select({ palletId: receivingPalletDrafts.palletId })
+    .from(receivingPalletDrafts)
+    .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed")))
+    .orderBy(receivingPalletDrafts.createdAt);
   const stagedDraftRows = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
@@ -94,13 +101,19 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
         <p className="mt-2 max-w-prose font-body text-sm leading-5 text-emerald-950">
           {cartonProgress.expected} {cartonProgress.expected === 1 ? "carton is" : "cartons are"} posted in Inventory.
         </p>
+        <div className="mt-3 rounded-lg border border-emerald-200 bg-white/70 p-3">
+          <p className="font-label text-xs font-bold uppercase tracking-wide text-emerald-900">Verified pallets · {committedPalletRows.length}</p>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-sm font-semibold text-emerald-950">
+            {committedPalletRows.map((row) => <li key={row.palletId}>{row.palletId}</li>)}
+          </ul>
+        </div>
         {result === "pallet_placed" && (
           <p className="mt-2 font-body text-sm leading-5 text-emerald-950">
             Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}
           </p>
         )}
         <Link href="/receiving" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-label text-sm font-bold text-white">
-          Return to Receiving
+          Continue to Receiving Queue
         </Link>
       </section>
     </ReceivingPageLayout>
