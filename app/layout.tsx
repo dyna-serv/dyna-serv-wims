@@ -19,6 +19,10 @@ export const preferredRegion = "sin1";
 export const metadata: Metadata = {
   title: "Dyna-Serv WIMS",
   description: "Dyna-Serv Warehouse Inventory Management System",
+  icons: {
+    icon: "/logo-hd.png",
+    apple: "/logo-hd.png",
+  },
   manifest: "/manifest.webmanifest",
 };
 
