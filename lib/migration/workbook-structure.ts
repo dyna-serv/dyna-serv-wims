@@ -2,8 +2,8 @@ import type { MigrationSheetRole } from "./types";
 
 export type MappingSuggestion = {
   sourceHeader: string;
-  canonicalField: string;
-  confidence: "high" | "review";
+  canonicalField: string | null;
+  confidence: "high" | "review" | "unmapped";
   reason: string;
 };
 
@@ -53,21 +53,68 @@ for (const [field, names] of Object.entries(aliases)) {
   for (const name of [field, ...names]) aliasIndex.set(key(name), field);
 }
 
-function inferMappings(headers: string[]): MappingSuggestion[] {
-  const proposed = headers.flatMap((sourceHeader) => {
-    const canonicalField = aliasIndex.get(key(sourceHeader));
-    return canonicalField ? [{ sourceHeader, canonicalField }] : [];
-  });
+function looksLikeDate(value: string): boolean {
+  if (/^\d{4,5}(?:\.\d+)?$/.test(value)) {
+    const serial = Number(value);
+    return serial >= 20000 && serial <= 80000;
+  }
+  return /^(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})(?:\s+\d{1,2}:\d{2})?$/.test(value);
+}
+
+function suggestField(header: string, values: string[], sheetName: string, role?: MigrationSheetRole, allHeaders: string[] = []): { field: string; confidence: "high" | "review"; reason: string } | null {
+  const normalized = key(header);
+  const sheetKey = key(sheetName);
+  const headerKeys = allHeaders.map(key);
+  const partyMaster = role === "master_data" && (/party|supplier|vendor|customer|client|organization|organisation/.test(sheetKey) || headerKeys.some((value) => ["party role", "supplier type", "vendor type", "customer type", "party type", "role"].includes(value)));
+  const itemMaster = role === "master_data" && (/item|product|material|sku/.test(sheetKey) || headerKeys.some((value) => ["spq", "volume cbm", "unit of measure", "uom", "item code", "product code", "part number"].includes(value)));
+  const locationMaster = role === "master_data" && (/location|rack|warehouse|bin/.test(sheetKey) || headerKeys.some((value) => ["zone", "rack", "location type", "max cbm capacity", "capacity cbm"].includes(value)));
+  if (normalized === "code" && itemMaster) return { field: "item_code", confidence: "review", reason: "This is a code column on an item master sheet." };
+  if (normalized === "code" && partyMaster) return { field: "party_code", confidence: "review", reason: "This is a code column on a party master sheet." };
+  if (normalized === "name" && itemMaster) return { field: "item_name", confidence: "review", reason: "This is a name column on an item master sheet." };
+  if (normalized === "name" && partyMaster) return { field: "party_name", confidence: "review", reason: "This is a name column on a party master sheet." };
+  if (normalized === "name" && locationMaster) return { field: "location", confidence: "review", reason: "This is a name column on a location master sheet." };
+  if (role === "opening_snapshot" && /^(supplier|vendor|owner)( name)?$/.test(normalized)) return { field: "owner_party", confidence: "review", reason: "This identifies the owner of opening stock." };
+  if (["incoming_history", "outgoing_history"].includes(role ?? "") && /^(customer|buyer|recipient|supplier|vendor|counterparty) name$/.test(normalized)) {
+    return { field: "counterparty", confidence: "review", reason: "This identifies the other party on a movement history sheet." };
+  }
+  if (partyMaster && ["supplier", "vendor", "customer", "party", "organization", "organisation"].includes(normalized)) {
+    return { field: "party_name", confidence: "review", reason: "This column identifies a party on a party master sheet." };
+  }
+  const exact = aliasIndex.get(normalized);
+  if (exact) return { field: exact, confidence: "high", reason: `Header matches ${exact.replaceAll("_", " ")}.` };
+
+  const tokens = new Set(normalized.split(" "));
+  const has = (...words: string[]) => words.some((word) => tokens.has(word));
+  if (has("date", "dated", "postingdate", "transactiondate")) return { field: "movement_date", confidence: "review", reason: "Header indicates a date field." };
+  if (has("lot", "batch") && has("no", "number", "id", "ref", "code")) return { field: "lot_number", confidence: "review", reason: "Header indicates a lot or batch identifier." };
+  if (has("item", "sku", "part", "product", "material") && has("code", "no", "number", "id", "ref")) return { field: "item_code", confidence: "review", reason: "Header combines an item label with an identifier." };
+  if (has("item", "sku", "part", "product", "material") && has("name", "description", "desc")) return { field: "item_name", confidence: "review", reason: "Header combines an item label with a description." };
+  if (has("qty", "quantity", "stock", "onhand", "balance") && !has("price", "cost", "rate")) return { field: "quantity", confidence: "review", reason: "Header indicates a stock quantity." };
+  if (has("supplier", "vendor", "consignor", "owner")) return { field: "owner_party", confidence: "review", reason: "Header indicates the stock owner or supplier." };
+  if (has("customer", "buyer", "recipient", "consignee")) return { field: "counterparty", confidence: "review", reason: "Header indicates the customer or receiving party." };
+  if (has("price", "rate", "cost", "amount") && has("unit", "sell", "sale", "price", "rate")) return { field: "price", confidence: "review", reason: "Header indicates a unit price or rate." };
+  if (has("zone", "area")) return { field: "zone", confidence: "review", reason: "Header indicates a warehouse zone." };
+  if (has("rack", "bin", "location", "position", "slot")) return { field: "location", confidence: "review", reason: "Header indicates a storage location." };
+
+  const nonEmpty = values.filter(Boolean);
+  if (nonEmpty.length >= 2 && nonEmpty.filter(looksLikeDate).length / nonEmpty.length >= 0.8) {
+    return { field: "movement_date", confidence: "review", reason: "Sample values are consistently dates." };
+  }
+  return null;
+}
+
+function inferMappings(headers: string[], dataRows: unknown[][], sheetName: string): MappingSuggestion[] {
+  const role = detectSheetRole(sheetName, headers);
+  const proposed = headers.map((sourceHeader, column) => ({
+    sourceHeader,
+    match: suggestField(sourceHeader, dataRows.slice(0, 8).map((row) => text(row[column])), sheetName, role, headers),
+  }));
   const fieldCounts = new Map<string, number>();
-  for (const match of proposed) fieldCounts.set(match.canonicalField, (fieldCounts.get(match.canonicalField) ?? 0) + 1);
-  return proposed.map(({ sourceHeader, canonicalField }) => {
-    const ambiguous = fieldCounts.get(canonicalField) !== 1;
-    return {
-      sourceHeader,
-      canonicalField,
-      confidence: ambiguous ? "review" : "high",
-      reason: ambiguous ? "More than one source column looks like this field; choose the correct one." : `Header matches the ${canonicalField.replaceAll("_", " ")} field.`,
-    };
+  for (const match of proposed) if (match.match) fieldCounts.set(match.match.field, (fieldCounts.get(match.match.field) ?? 0) + 1);
+  return proposed.map(({ sourceHeader, match }) => {
+    if (!match) return { sourceHeader, canonicalField: null, confidence: "unmapped", reason: "No reliable WIMS field match; values will stay in the source record." };
+    if (fieldCounts.get(match.field) !== 1) return { sourceHeader, canonicalField: null, confidence: "review", reason: `Several columns could be ${match.field.replaceAll("_", " ")}; none is chosen automatically.` };
+    return { sourceHeader, canonicalField: match.field, confidence: match.confidence, reason: match.reason };
   });
 }
 
@@ -124,6 +171,6 @@ export function inspectSheetMatrix(name: string, matrix: unknown[][]): WorkbookS
     headers,
     rowCount: dataRows.length,
     sampleRows,
-    mappingSuggestions: inferMappings(headers),
+    mappingSuggestions: inferMappings(headers, dataRows, name),
   };
 }
