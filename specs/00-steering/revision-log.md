@@ -1,4 +1,13 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-20 — Floating assistant docks to screen edges
+
+The Product Owner requested that the draggable assistant launcher not remain
+in the middle of the screen. On pointer/touch release, it now animates to the
+nearest safe viewport edge while preserving its position along that edge.
+Keyboard arrows dock it to a chosen edge, and Shift plus arrow keys moves it
+along that edge. Stored positions and window-resize updates are edge-clamped.
+Reviewed Apple HIG Accessibility and Gestures guidance; keyboard repositioning
+provides an alternative to pointer/touch dragging. See `specs/15-ai-chatbot/design.md`.
 
 ## 2026-12-19 — Receiving continuation, shared stage layout, and fit approval handoff
 
@@ -118,7 +127,6 @@ accessible web patterns without claiming Apple-platform conformance.
 - The post-change local screenshot attempt could not connect because no app
   server was listening on port 3000; source review and the read-only
   design-system-auditor pass completed.
-
 ## 2026-12-17 — Development/staging Step 2 location load repaired
 
 The configured development/staging database lacked both receiving allocation
