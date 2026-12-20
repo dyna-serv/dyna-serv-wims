@@ -82,6 +82,12 @@ export function WrrDocumentsTable({
       meta: {
         filterVariant: "status-pill",
         filterLabel: "Status",
+        filterOptions: [
+          { label: "Staged / Pending Arrival", value: "staged_pending_arrival" },
+          { label: "Receiving in Progress", value: "receiving_in_progress" },
+          { label: "Confirmed", value: "confirmed" },
+          { label: "Cancelled", value: "cancelled" },
+        ],
       },
       cell: (info) => {
         const st = String(info.getValue());

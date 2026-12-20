@@ -622,16 +622,18 @@ function StatusPillFilterContent<TData extends RowData>({
 
   const options = [
     { value: "all", label: "All Statuses" },
-    { value: "in_stock", label: "In-Stock" },
-    { value: "low_stock", label: "Low Stock" },
-    { value: "out_of_stock", label: "Out of Stock" },
+    ...(column.columnDef.meta?.filterOptions ?? [
+      { value: "in_stock", label: "In-Stock" },
+      { value: "low_stock", label: "Low Stock" },
+      { value: "out_of_stock", label: "Out of Stock" },
+    ]),
   ];
 
   return (
     <div className="flex flex-col gap-1.5">
       {options.map((opt) => (
         <button
-          key={opt.value}
+          key={String(opt.value)}
           type="button"
           onClick={() => column.setFilterValue(opt.value === "all" ? undefined : opt.value)}
           className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
