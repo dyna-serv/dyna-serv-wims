@@ -195,6 +195,11 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
       return;
     }
 
+    if (res.parseResult.rows.length === 0) {
+      setError("No shipment line items were found in this document. Select another file or enter the lines manually.");
+      return;
+    }
+
     setParseResult(res.parseResult);
     setCiplFilePath(res.path ?? null);
     setEditedHeader({
@@ -270,7 +275,35 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
       };
     });
 
-    setEditedRows(mapped);
+    // Import directly into the WRR form. The WRR line editor is where the
+    // operator resolves unmapped items and any carton quantities that need a
+    // verified SPQ, so keep the source quantity and unit for that follow-up.
+    onApply(
+      res.parseResult.header,
+      mapped.map((row) => {
+        const { totalUnits, cartons } = resolveQuantity(row);
+        return {
+          itemId: row.itemId,
+          sourceItemCode: row.sourceItemCode,
+          customerItemCode: row.customerItemCode,
+          description: row.description,
+          lotNumber: row.lotNumber,
+          mfgDate: row.mfgDate,
+          expiryDate: row.expiryDate,
+          expectedQty: totalUnits !== undefined ? String(totalUnits) : "",
+          sourceQuantity: row.quantity,
+          quantityUnit: row.quantityUnit,
+          spq: row.spq,
+          packageCount: cartons !== undefined ? String(cartons) : undefined,
+          unitCbm: row.unitCbm,
+          uom: row.uom,
+          remarks: row.remarks,
+          disposition: row.disposition,
+        };
+      }),
+      res.path ?? null,
+    );
+    onClose();
   }
 
   function handleFileDrop(event: DragEvent<HTMLDivElement>) {
