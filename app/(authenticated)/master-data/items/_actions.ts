@@ -13,6 +13,7 @@ import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-me
 import { db as _db } from "@/lib/db/client";
 import { createItem, updateItem, deactivateItem } from "@/lib/actions/items";
 import { getItemOperationalRecords } from "@/lib/db/queries/items";
+import { listActiveWrrItemOptions, type WrrItemOption } from "@/lib/db/queries/items";
 
 // ---------------------------------------------------------------------------
 // FormState
@@ -22,6 +23,7 @@ export type ItemFormState = {
   ok?: boolean;
   error?: string;
   fieldErrors?: Record<string, string>;
+  createdItem?: WrrItemOption;
 };
 
 // ---------------------------------------------------------------------------
@@ -111,6 +113,39 @@ export async function createItemAction(
   revalidatePath("/master-data/items");
   revalidatePath("/enrollment");
   redirect(`/master-data/items/${result.data.id}?notice=created`);
+}
+
+/** Create an item through the canonical Master Data command for WRR mapping. */
+export async function createWrrItemAction(
+  _prevState: ItemFormState,
+  formData: FormData,
+): Promise<ItemFormState> {
+  if (!String(formData.get("spq") ?? "").trim()) {
+    return { fieldErrors: { spq: "Enter the verified standard package quantity (SPQ)." } };
+  }
+
+  const resolver = await createPageResolver();
+  const input = parseItemFormData(formData);
+  let result: Awaited<ReturnType<typeof createItem>>;
+  try {
+    result = await createItem(resolver, input);
+  } catch (error) {
+    console.error("WRR item enrollment failed", error);
+    return { error: enrollmentSaveFailure("material") };
+  }
+
+  if (!result.ok) {
+    if ("fieldErrors" in result) return { fieldErrors: result.fieldErrors };
+    return { error: enrollmentResultMessage(result.error, "material") };
+  }
+
+  revalidatePath("/master-data/items");
+  revalidatePath("/enrollment");
+  const createdItem = (await listActiveWrrItemOptions(_db)).find((item) => item.id === result.data.id);
+  if (!createdItem) {
+    return { error: "The item was created, but its details could not be loaded into this WRR line. Refresh the item catalog and select it to continue." };
+  }
+  return { ok: true, createdItem };
 }
 
 // ---------------------------------------------------------------------------

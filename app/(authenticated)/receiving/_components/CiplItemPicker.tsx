@@ -11,6 +11,7 @@ interface CiplItemPickerProps {
   sourceCode: string;
   rowNumber?: number;
   onChange: (id: string) => void;
+  showEnrollmentLink?: boolean;
 }
 
 function optionLabel(item: WrrItemOption) {
@@ -18,7 +19,7 @@ function optionLabel(item: WrrItemOption) {
     .map((value) => value?.trim()).filter(Boolean))].join(" · ");
 }
 
-export function CiplItemPicker({ options, value, organizationId, sourceCode, rowNumber, onChange }: CiplItemPickerProps) {
+export function CiplItemPicker({ options, value, organizationId, sourceCode, rowNumber, onChange, showEnrollmentLink = true }: CiplItemPickerProps) {
   const id = useId();
   const [search, setSearch] = useState("");
   const selected = options.find((item) => item.id === value);
@@ -44,7 +45,7 @@ export function CiplItemPicker({ options, value, organizationId, sourceCode, row
       <datalist id={`${id}-items`}>
         {options.map((item) => <option key={item.id} value={optionLabel(item)} />)}
       </datalist>
-      {!selected && (
+      {!selected && showEnrollmentLink && (
         <Link
           href={`/master-data/items/new?organizationId=${encodeURIComponent(organizationId)}&code=${encodeURIComponent(search || sourceCode)}`}
           target="_blank"

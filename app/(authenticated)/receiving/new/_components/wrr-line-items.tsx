@@ -14,7 +14,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // form inputs named `line_N_fieldName`. A hidden `lineCount` input tells the
 // server action how many lines to parse. The disposition is submitted as `store`.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "@/components/ui/icons";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import { exactCartonCount } from "@/lib/inventory/quantities";
@@ -22,6 +22,7 @@ import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
 import { DatePickerField } from "@/components/ui/DatePickerField";
 import { ItemSearchCombobox } from "./ItemSearchCombobox";
 import type { SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
+import { InlineItemEnrollmentModal } from "./InlineItemEnrollmentModal";
 
 export interface ImportedWrrLine {
   itemId: string;
@@ -32,11 +33,15 @@ export interface ImportedWrrLine {
   mfgDate: string;
   expiryDate: string;
   expectedQty: string;
+  sourceQuantity?: string;
+  quantityUnit?: "boxes" | "units";
+  spq?: string;
   packageCount?: string;
   unitCbm?: string;
   uom: string;
   remarks: string;
   disposition: "store" | "inspect";
+  itemWasMatched?: boolean;
 }
 
 interface LineState {
@@ -44,6 +49,9 @@ interface LineState {
   lotNumber: string;
   sourceItemCode: string;
   expectedQty: string;
+  sourceQuantity: string;
+  sourceQuantityUnit: "boxes" | "units";
+  sourceSpq: string;
   unitCbm: string;
   uom: string;
   itemCode: string;
@@ -54,6 +62,7 @@ interface LineState {
   remarks: string;
   itemId: string;
   disposition: "store" | "inspect";
+  importedLocked: boolean;
 }
 
 const EMPTY_LINE: LineState = {
@@ -61,6 +70,9 @@ const EMPTY_LINE: LineState = {
   lotNumber: "",
   sourceItemCode: "",
   expectedQty: "",
+  sourceQuantity: "",
+  sourceQuantityUnit: "units",
+  sourceSpq: "",
   unitCbm: "",
   uom: "",
   itemCode: "",
@@ -71,6 +83,7 @@ const EMPTY_LINE: LineState = {
   remarks: "",
   itemId: "",
   disposition: "store",
+  importedLocked: false,
 };
 
 const STANDARD_UOM_OPTIONS = [
@@ -90,15 +103,22 @@ export function WrrLineItems({
   importedLines,
   onRefresh,
   onLineNavigationReady,
+  onItemEnrolled,
+  canEnrollItems = true,
 }: {
   flowType: string;
   vendorPartyId: string;
   itemOptions: WrrItemOption[];
   importedLines?: ImportedWrrLine[];
   onRefresh?: () => void;
-  onLineNavigationReady?: (suggestions: SearchSuggestion[], jump: (id: string) => void) => void;
+  onLineNavigationReady?: (suggestions: SearchSuggestion[], jump: (id: string) => void, unmappedLineNumbers: number[]) => void;
+  onItemEnrolled?: (lineIndex: number, item: WrrItemOption) => void;
+  canEnrollItems?: boolean;
 }) {
   const [lines, setLines] = useState<LineState[]>([{ ...EMPTY_LINE }]);
+  const previousImportedLines = useRef<ImportedWrrLine[] | null>(null);
+  const [enrollmentTarget, setEnrollmentTarget] = useState<{ index: number; code: string } | null>(null);
+  const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
   const codeFor = useCallback((item: WrrItemOption): string => {
     return flowType === "trading"
       ? (item.dsgcItemNumber ?? item.code)
@@ -107,15 +127,20 @@ export function WrrLineItems({
 
   // Handle imported document lines automatically
   useEffect(() => {
+    if (previousImportedLines.current === importedLines) return;
+    previousImportedLines.current = importedLines ?? null;
     if (importedLines && importedLines.length > 0) {
       const mapped: LineState[] = importedLines.map((imp) => {
         const item = itemOptions.find((candidate) => candidate.id === imp.itemId);
         return {
-          cartonQty: imp.packageCount || (item ? String(exactCartonCount(Number(imp.expectedQty), item.spq) ?? "") : ""),
+          cartonQty: imp.packageCount || (imp.quantityUnit === "boxes" ? imp.sourceQuantity || "" : item ? String(exactCartonCount(Number(imp.expectedQty), item.spq) ?? "") : ""),
           lotNumber: imp.lotNumber || "",
           sourceItemCode: imp.sourceItemCode || "",
-          expectedQty: imp.expectedQty || "",
-          unitCbm: imp.unitCbm || (item ? item.volumeCbm : "0.001"),
+          expectedQty: imp.expectedQty || (item && imp.quantityUnit === "boxes" && Number(imp.sourceQuantity) > 0 ? String(Number(imp.sourceQuantity) * item.spq) : imp.quantityUnit !== "boxes" ? imp.sourceQuantity || "" : ""),
+          sourceQuantity: imp.sourceQuantity || "",
+          sourceQuantityUnit: imp.quantityUnit || "units",
+          sourceSpq: imp.spq || "",
+          unitCbm: imp.unitCbm || (item ? item.volumeCbm : ""),
           // Once an enrolled item is known, its UOM is authoritative. The
           // imported CIPL value is only a fallback for unresolved items.
           uom: item ? item.uom.toLowerCase() : (imp.uom || "BOX").toLowerCase(),
@@ -131,9 +156,12 @@ export function WrrLineItems({
           remarks: imp.remarks || "",
           itemId: imp.itemId || "",
           disposition: imp.disposition || "store",
+          importedLocked: Boolean(imp.itemWasMatched ?? item),
         };
       });
       setLines(mapped);
+    } else {
+      setLines([{ ...EMPTY_LINE }]);
     }
   }, [importedLines, itemOptions, flowType]);
 
@@ -191,29 +219,46 @@ export function WrrLineItems({
   const jumpToLine = useCallback((id: string) => {
     const target = document.querySelector<HTMLElement>(`[data-wrr-line="${id}"]`);
     if (!target) return;
+    const index = Number(id.replace("line-", ""));
+    setHighlightedLine(index);
+    window.setTimeout(() => setHighlightedLine((current) => current === index ? null : current), 1800);
     target.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "center",
+      block: "start",
     });
     target.focus({ preventScroll: true });
   }, []);
+  const unmappedLineNumbers = useMemo(
+    () => lines.flatMap((line, index) => importedLines?.[index] && !line.itemId ? [index + 1] : []),
+    [importedLines, lines],
+  );
   useEffect(() => {
-    onLineNavigationReady?.(lineSuggestions, jumpToLine);
-  }, [lineSuggestions, onLineNavigationReady, jumpToLine]);
+    onLineNavigationReady?.(lineSuggestions, jumpToLine, unmappedLineNumbers);
+  }, [lineSuggestions, onLineNavigationReady, jumpToLine, unmappedLineNumbers]);
 
   function chooseItem(index: number, itemId: string) {
     const item = availableItems.find((candidate) => candidate.id === itemId);
     if (!item) return;
+    applyItemToLine(index, item);
+  }
+
+  function applyItemToLine(index: number, item: WrrItemOption) {
     setLines((prev) => prev.map((line, i) => i === index ? {
       ...line,
-      cartonQty: line.cartonQty || String(exactCartonCount(Number(line.expectedQty), item.spq) ?? ""),
+      cartonQty: line.expectedQty
+        ? String(exactCartonCount(Number(line.expectedQty), item.spq) ?? "")
+        : line.sourceQuantityUnit === "boxes" && Number(line.sourceQuantity) > 0
+          ? line.sourceQuantity
+          : line.expectedQty,
       itemId: item.id,
       itemCode: codeFor(item),
       itemDescription: item.description?.trim() || item.name,
       customerItemCode: item.customerItemCode ?? "",
       uom: item.uom.toLowerCase(),
       unitCbm: item.volumeCbm,
-      expectedQty: line.expectedQty,
+      expectedQty: line.expectedQty || (line.sourceQuantityUnit === "boxes" && Number(line.sourceQuantity) > 0
+        ? String(Number(line.sourceQuantity) * item.spq)
+        : Number(line.cartonQty) > 0 ? String(Number(line.cartonQty) * item.spq) : ""),
       expiryDate: item.isPerishable ? line.expiryDate : "",
     } : line));
   }
@@ -224,11 +269,16 @@ export function WrrLineItems({
       itemId: "",
       // Search text is not an enrolled item code and is never written to WRR.
       itemCode: "",
-      itemDescription: "",
-      customerItemCode: "",
-      unitCbm: "",
-      uom: "",
-      expiryDate: "",
+      ...(importedLines?.[index] ? {
+        itemDescription: importedLines[index]?.description || line.itemDescription,
+        customerItemCode: importedLines[index]?.customerItemCode || line.customerItemCode,
+      } : {
+        itemDescription: "",
+        customerItemCode: "",
+        unitCbm: "",
+        uom: "",
+        expiryDate: "",
+      }),
     } : line));
   }
 
@@ -269,7 +319,8 @@ export function WrrLineItems({
       <input type="hidden" name="lineCount" value={lines.length} />
 
       {lines.map((line, index) => {
-        const isImported = Boolean(importedLines && importedLines.length > 0 && line.itemId);
+        const isCiplLine = Boolean(importedLines?.[index]);
+        const isImported = line.importedLocked;
         const selectedItem = itemOptions.find((item) => item.id === line.itemId);
         const isPerishable = Boolean(selectedItem?.isPerishable);
         return (
@@ -277,7 +328,7 @@ export function WrrLineItems({
             key={index}
             data-wrr-line={`line-${index}`}
             tabIndex={-1}
-            className="min-w-0 space-y-4 rounded-2xl border border-slate-200/80 bg-surface-light-grey/50 p-3 shadow-xs focus:outline-2 focus:outline-offset-2 focus:outline-brand-navy sm:p-4"
+            className={`min-w-0 scroll-mt-28 space-y-4 rounded-2xl border p-3 shadow-xs transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-brand-navy sm:p-4 ${highlightedLine === index ? "border-brand-navy bg-blue-50 ring-2 ring-brand-navy/40" : "border-slate-200/80 bg-surface-light-grey/50"}`}
           >
             {/* Line Card Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
@@ -293,8 +344,9 @@ export function WrrLineItems({
                     Auto-populated from CIPL (Locked)
                   </span>
                 )}
+                {isCiplLine && !isImported && <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-brand-navy">From CIPL</span>}
               </div>
-              {lines.length > 1 && !isImported && (
+              {lines.length > 1 && !isCiplLine && (
                 <button
                   type="button"
                   onClick={() => removeLine(index)}
@@ -330,6 +382,8 @@ export function WrrLineItems({
                     selectedItemCode={line.itemCode}
                     selectedItemDescription={line.itemDescription}
                     onSelectItem={(item) => chooseItem(index, item.id)}
+                    onEnroll={(code) => setEnrollmentTarget({ index, code })}
+                    canEnroll={canEnrollItems && flowType !== "supplies"}
                     onInputValueChange={(value) => editItemCode(index, value)}
                     onRefresh={onRefresh}
                     disabled={isImported}
@@ -537,6 +591,25 @@ export function WrrLineItems({
                 </p>
               </div>
             </div>
+            {enrollmentTarget?.index === index && <InlineItemEnrollmentModal
+              open
+              flowType={flowType}
+              organizationId={vendorPartyId}
+              itemCode={enrollmentTarget.code || line.sourceItemCode || line.itemCode}
+              customerItemCode={line.customerItemCode}
+              description={line.itemDescription}
+              uom={line.uom}
+              spq={line.sourceSpq || (line.expectedQty && line.cartonQty && Number(line.cartonQty) > 0
+                ? String(Number(line.expectedQty) / Number(line.cartonQty))
+                : "")}
+              unitCbm={line.unitCbm}
+              onCancel={() => setEnrollmentTarget(null)}
+              onCreated={(item) => {
+                applyItemToLine(index, item);
+                onItemEnrolled?.(index, item);
+                setEnrollmentTarget(null);
+              }}
+            />}
           </div>
         );
       })}

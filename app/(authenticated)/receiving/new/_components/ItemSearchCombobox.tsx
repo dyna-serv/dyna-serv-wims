@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import Link from "next/link";
-import { Search, PlusCircle, Check, ChevronDown, ExternalLink, AlertCircle } from "@/components/ui/icons";
+import { Search, Check, ChevronDown, AlertCircle } from "@/components/ui/icons";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 
 interface ItemSearchComboboxProps {
@@ -18,6 +17,8 @@ interface ItemSearchComboboxProps {
   onRefresh?: () => void;
   disabled?: boolean;
   label?: string;
+  onEnroll?: (code: string) => void;
+  canEnroll?: boolean;
 }
 
 export function ItemSearchCombobox({
@@ -33,10 +34,13 @@ export function ItemSearchCombobox({
   onRefresh,
   disabled = false,
   label = "Item code search",
+  onEnroll,
+  canEnroll = true,
 }: ItemSearchComboboxProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState(selectedItemCode || "");
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const listId = `receiving-item-options-${index ?? 0}`;
 
   // Sync external selection to local input value
@@ -79,6 +83,7 @@ export function ItemSearchCombobox({
         <div className="relative flex items-center">
           <Search className="absolute left-3 h-4 w-4 shrink-0 text-text-grey" />
           <input
+            ref={inputRef}
             id={`line-${index ?? 0}-itemCode`}
             type="text"
             disabled={disabled || !vendorPartyId}
@@ -119,6 +124,13 @@ export function ItemSearchCombobox({
           />
         </div>
       </div>
+
+      {!selectedItemId && !disabled && <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-amber-800">Unmapped</span>
+        <button type="button" onClick={() => { setIsOpen(true); inputRef.current?.focus(); }} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant/60 bg-surface-white px-2.5 text-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Select Existing Item</button>
+        {canEnroll && <button type="button" onClick={() => onEnroll?.(inputValue)} className="inline-flex min-h-9 items-center rounded-md bg-brand-navy px-2.5 text-xs font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Add to Master Data</button>}
+      </div>}
+      {!selectedItemId && !disabled && flowType === "supplies" && <p className="mt-1 text-xs leading-4 text-text-grey">New item enrollment requires a VMI Customer or Trading Supplier Organization.</p>}
 
       {/* Real-time Recommendations Dropdown */}
       {isOpen && vendorPartyId && (
@@ -193,8 +205,12 @@ export function ItemSearchCombobox({
                 </p>
                 <p className="mt-0.5 font-body text-body-sm text-text-grey">
                   {availableItems.length === 0
-                    ? "No active item is enrolled to this organization. Enroll it in Master Data, then refresh this list."
-                    : `No active item matches "${inputValue}" for this organization.`}
+                    ? flowType === "supplies"
+                      ? "New item enrollment requires a VMI Customer or Trading Supplier Organization."
+                      : canEnroll
+                      ? "No active item is enrolled to this Organization yet. Add one to Master Data or select a different Organization."
+                      : "No active item is enrolled to this Organization yet. Ask a Master Data administrator to add one."
+                    : `No active item matches "${inputValue}" for this Organization.`}
                 </p>
                 <div className="mt-3 flex flex-col gap-2">
                   {availableItems.length === 0 && onRefresh && (
@@ -211,23 +227,6 @@ export function ItemSearchCombobox({
             )}
           </div>
 
-          {/* Enroll New Item Redirect Link */}
-          <div className="border-t border-outline-variant/30 bg-[#F0F4FF] p-2.5">
-            <Link
-              href={`/master-data/items/new?organizationId=${encodeURIComponent(vendorPartyId)}${inputValue.trim() ? `&code=${encodeURIComponent(inputValue.trim())}` : ""}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 py-2 font-label text-label-xs font-bold text-brand-navy shadow-xs transition-colors hover:bg-brand-navy hover:text-surface-white"
-            >
-              <div className="flex min-w-0 items-center gap-1.5">
-                <PlusCircle className="h-4 w-4 text-brand-royal-blue group-hover:text-surface-white" />
-                <span className="truncate">
-                  {inputValue.trim() ? `Enroll item “${inputValue.trim()}” in Master Data` : "Enroll item in Master Data"}
-                </span>
-              </div>
-              <ExternalLink className="h-3.5 w-3.5 text-text-grey group-hover:text-surface-white" />
-            </Link>
-          </div>
         </div>
       )}
     </div>

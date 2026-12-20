@@ -58,21 +58,29 @@ interface WrrNewFormProps {
   action: (formData: FormData) => void;
   vendorParties: SupplierPartyOption[];
   itemOptions: WrrItemOption[];
+  canEnrollItems?: boolean;
 }
 
-export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormProps) {
+export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems = false }: WrrNewFormProps) {
   const router = useRouter();
   const [catalogItems, setCatalogItems] = useState(itemOptions);
+  const [importedLines, setImportedLines] = useState<ImportedWrrLine[]>([]);
   const shipmentDetailsHeadingRef = useRef<HTMLHeadingElement>(null);
   const [shipmentLineSuggestions, setShipmentLineSuggestions] = useState<SearchSuggestion[]>([]);
+  const [unmappedLineNumbers, setUnmappedLineNumbers] = useState<number[]>([]);
+  const [showAllUnmappedLines, setShowAllUnmappedLines] = useState(false);
   const [jumpToShipmentLine, setJumpToShipmentLine] = useState<((id: string) => void) | null>(null);
   const handleLineNavigationReady = useCallback(
-    (suggestions: SearchSuggestion[], jump: (id: string) => void) => {
+    (suggestions: SearchSuggestion[], jump: (id: string) => void, unmapped: number[]) => {
       setShipmentLineSuggestions(suggestions);
       setJumpToShipmentLine(() => jump);
+      setUnmappedLineNumbers(unmapped);
     },
     [],
   );
+  const handleItemEnrolled = useCallback((_lineIndex: number, item: WrrItemOption) => {
+    setCatalogItems((previous) => [...previous.filter((entry) => entry.id !== item.id), item]);
+  }, []);
   const [flowType, setFlowType] = useState("");
   const [vendorPartyId, setVendorPartyId] = useState("");
   const [vendorSearch, setVendorSearch] = useState("");
@@ -83,7 +91,6 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
   // deterministic imported-line flow.
   const [wrrId] = useState(() => crypto.randomUUID());
   const [showImportModal, setShowImportModal] = useState(false);
-  const [importedLines, setImportedLines] = useState<ImportedWrrLine[]>([]);
   // Storage path of the CIPL this form's lines were parsed from. Submitted
   // with the WRR so wrr_documents.cipl_file_url points at the source document
   // instead of the object being left unreferenced in the private bucket.
@@ -188,7 +195,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
               const mawbInput = document.getElementById("mawbMblNumber") as HTMLInputElement | null;
               if (mawbInput) mawbInput.value = header.mawbMbl;
             }
-            setImportedLines(lines);
+            setImportedLines(lines.map((line) => ({ ...line, itemWasMatched: Boolean(line.itemId) })));
             setCiplFileUrl(ciplFilePath);
           }}
         />
@@ -405,6 +412,12 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
               <p className="mt-1 font-body text-body-sm text-text-grey">
                 At least one line is required. Specify the item, expected quantity, unit CBM, and UOM. Lot numbers are assigned during receiving.
               </p>
+              {importedLines.length > 0 && unmappedLineNumbers.length > 0 && <div role="group" className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Unmapped imported lines">
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-amber-800">{unmappedLineNumbers.length} Unmapped</span>
+                {(showAllUnmappedLines ? unmappedLineNumbers : unmappedLineNumbers.slice(0, 5)).map((lineNumber) => <button key={lineNumber} type="button" onClick={() => jumpToShipmentLine?.(`line-${lineNumber - 1}`)} className="inline-flex min-h-8 items-center rounded-md border border-amber-200/80 bg-surface-white px-2 text-xs font-semibold text-brand-navy hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Line {lineNumber}</button>)}
+                {unmappedLineNumbers.length > 5 && <button type="button" onClick={() => setShowAllUnmappedLines((value) => !value)} aria-expanded={showAllUnmappedLines} className="min-h-8 px-2 text-xs font-semibold text-brand-navy underline underline-offset-2">{showAllUnmappedLines ? "Show fewer" : `View all (${unmappedLineNumbers.length})`}</button>}
+              </div>}
+              {importedLines.length > 0 && unmappedLineNumbers.length === 0 && <p role="status" className="mt-2 text-xs font-medium text-emerald-800">All items mapped.</p>}
             </div>
             {shipmentLineSuggestions.length > 0 && (
               <AutosuggestSearchInput
@@ -429,6 +442,8 @@ export function WrrNewForm({ action, vendorParties, itemOptions }: WrrNewFormPro
             importedLines={importedLines}
             onRefresh={() => router.refresh()}
             onLineNavigationReady={handleLineNavigationReady}
+            onItemEnrolled={handleItemEnrolled}
+            canEnrollItems={canEnrollItems}
           />
         </div>
       </div>

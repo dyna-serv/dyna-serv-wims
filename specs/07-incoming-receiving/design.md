@@ -431,6 +431,20 @@ keyboard file chooser alongside drag-and-drop, and retain legible type and focus
 states. This changes presentation only; the import workflow and field contract
 remain as specified above.
 
+**Inline item recovery pass — 2026-12-21.** Unmatched extracted rows may be
+applied to the WRR draft with their source values retained. The operator resolves
+each row by selecting an existing item or opening an in-context enrollment
+dialog. Enrollment calls `06`'s existing `createItem` command and item parser,
+including its `items.manage` check and duplicate-code/barcode validation; it
+does not create a receiving-side item record. A successful result selects that
+item on the same WRR line and uses its verified SPQ and volume. The compact
+unmapped-line navigator targets the existing line cards without changing the
+form's workflow. This pass consulted Apple HIG Sheets, Layout, and Accessibility
+topics alongside the approved `06`/`07` designs, the steering UI plan, and the
+local `/ui-ux-pro-max` guidance. The modal keeps the parent draft in place, uses
+an internally scrolling body and fixed action row, and provides keyboard and
+touch-accessible navigation and feedback.
+
 ### 5.2 Scan-line state and discrepancy
 
 Each `wrr_items` row tracks scanned physical cartons against the derived count `expected_qty / enrolled_item.spq`. The division must be exact before labels can be generated or the line committed. Discrepancy states:
