@@ -2209,3 +2209,9 @@ html[data-theme="dark"] [data-dashboard-surface] :is(h1, h2) {
 html[data-theme="dark"] [data-dashboard-surface="workspace"] label {
   color: var(--dark-text) !important;
 }
+html[data-theme="dark"] main[data-surface="office"] [data-wrr-line] {
+  background-color: var(--dark-surface-raised) !important;
+  background-image: none !important;
+  border-color: var(--dark-border) !important;
+  box-shadow: none !important;
+}

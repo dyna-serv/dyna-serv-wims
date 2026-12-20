@@ -277,10 +277,10 @@ export function WrrLineItems({
             key={index}
             data-wrr-line={`line-${index}`}
             tabIndex={-1}
-            className="min-w-0 space-y-4 rounded-2xl border border-slate-200/80 bg-surface-light-grey/50 p-3 shadow-xs focus:outline-2 focus:outline-offset-2 focus:outline-brand-navy sm:p-4"
+            className="min-w-0 space-y-4 rounded-xl border border-border bg-surface-light-grey p-3 focus:outline-2 focus:outline-offset-2 focus:outline-brand-navy sm:p-4"
           >
             {/* Line Card Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-navy font-mono text-xs font-bold text-surface-white">
                   {index + 1}
@@ -401,7 +401,7 @@ export function WrrLineItems({
                   required={isPerishable}
                   onChange={(value) => updateLine(index, "expiryDate", value)}
                 />
-                <div className="mt-1 min-h-10">
+                <div className="mt-1">
                   {isPerishable && <p className="font-body text-body-sm text-status-warning">Required for perishable inventory.</p>}
                 </div>
               </div>
@@ -441,7 +441,7 @@ export function WrrLineItems({
                       className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface ${isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"}`}
                     />
                     <input type="hidden" name={`line_${index}_expectedQty`} value={line.expectedQty} />
-                    <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
+                    <p className="mt-1 font-body text-body-sm leading-5 text-text-grey">
                       {line.cartonQty
                         ? `${line.expectedQty} total units (${line.cartonQty} cartons × SPQ ${selectedItem.spq}).`
                         : `Total units are calculated from cartons × SPQ ${selectedItem.spq}.`}
@@ -463,7 +463,7 @@ export function WrrLineItems({
                       onChange={(e) => updateLine(index, "expectedQty", e.target.value)}
                       className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-mono text-mono-md text-on-surface"
                     />
-                    <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
+                    <p className="mt-1 font-body text-body-sm leading-5 text-text-grey">
                       Total base units from the CIPL/WRR.
                     </p>
                   </>
@@ -474,7 +474,7 @@ export function WrrLineItems({
               <div>
                 <label className="block min-h-6 font-label text-label text-text-grey">Expected Total Units</label>
                 <div aria-live="polite" className="mt-1 flex h-11 items-center rounded-lg border border-outline-variant/40 bg-surface-white px-3 font-mono text-mono-md text-on-surface">{line.expectedQty || "Resolve item and SPQ"}</div>
-                <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
+                <p className="mt-1 font-body text-body-sm leading-5 text-text-grey">
                   {selectedItem ? `${line.cartonQty || "0"} cartons × SPQ ${selectedItem.spq}.` : "Select an enrolled item to validate total units against SPQ."}
                 </p>
               </div>
@@ -499,7 +499,7 @@ export function WrrLineItems({
                     isImported ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
                   }`}
                 />
-                <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
+                <p className="mt-1 font-body text-body-sm leading-5 text-text-grey">
                   Cubic meter volume per carton
                 </p>
               </div>
