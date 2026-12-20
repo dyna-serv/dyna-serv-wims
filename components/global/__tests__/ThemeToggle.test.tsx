@@ -22,7 +22,7 @@ function renderToggle() { return render(<ThemeToggle />); }
 describe("ThemeToggle", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    delete (document as Document & { startViewTransition?: unknown }).startViewTransition;
+    Reflect.deleteProperty(document, "startViewTransition");
   });
 
   beforeEach(() => {

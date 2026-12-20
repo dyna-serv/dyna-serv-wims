@@ -4,28 +4,83 @@ type DocumentPrintStylesProps = {
   orientation?: "portrait" | "landscape";
 };
 
-/** Shared print contract for all official warehouse documents. */
+/** Shared typography, density, and pagination contract for official documents. */
 export function DocumentPrintStyles({ orientation = "portrait" }: DocumentPrintStylesProps) {
   return (
     <style data-document-print-styles dangerouslySetInnerHTML={{
       __html: `
-        /* Official document typography applies to the live preview as well as print. */
         [data-document-root],
-        [data-document-root] :where(h1, h2, h3, h4, h5, h6, p, span, strong, em, label, dt, dd, li, td, th, caption, button) {
-          font-family: ${DOCUMENT_FONT_FAMILY} !important;
-        }
-        /* Keep the document's 11pt base size, but allow intentional compact
-           header/table utility sizes to control their own rhythm. */
-        [data-document-root] {
-          font-size: ${DOCUMENT_FONT_SIZE}pt !important;
-          line-height: 1.35;
-        }
         [data-document-root] * {
           font-family: ${DOCUMENT_FONT_FAMILY} !important;
         }
+        [data-document-root] {
+          width: 100%;
+          max-width: none;
+          background: #ffffff;
+          color: #121a29;
+          font-size: ${DOCUMENT_FONT_SIZE}pt !important;
+          line-height: 13pt !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+        }
+        [data-document-root] * {
+          font-size: ${DOCUMENT_FONT_SIZE}pt !important;
+          line-height: 13pt !important;
+          letter-spacing: normal !important;
+        }
+        [data-document-root] :where(h1, h2) {
+          font-size: ${DOCUMENT_FONT_SIZE}pt !important;
+          line-height: 13pt !important;
+          font-weight: 700 !important;
+        }
+        [data-document-root] table {
+          width: 100% !important;
+          min-width: 0 !important;
+          table-layout: auto !important;
+          border-collapse: collapse !important;
+          font-size: ${DOCUMENT_FONT_SIZE}pt !important;
+        }
+        [data-document-root] :is(th, td) {
+          padding: 4pt !important;
+          font-size: ${DOCUMENT_FONT_SIZE}pt !important;
+          line-height: 13pt !important;
+          vertical-align: top !important;
+          white-space: normal !important;
+          overflow-wrap: anywhere !important;
+          word-break: normal !important;
+        }
+        [data-document-root] th {
+          font-weight: 600 !important;
+        }
+        [data-document-root] :is(h1, h2, h3, h4, h5, h6) {
+          color: #121a29 !important;
+        }
+        [data-document-root] :is(th, thead) {
+          background-color: #ebf2fa !important;
+          color: #121a29 !important;
+        }
+        [data-document-root] :is(td, th) {
+          border-color: #bfcce0 !important;
+        }
+        [data-document-root] :is(small, caption, [data-document-muted]) {
+          color: #637594 !important;
+        }
+        [data-document-root] :is(div, section)[class*="rounded-"][class*="bg-"] {
+          border-color: transparent !important;
+          border-radius: 0 !important;
+          background-color: transparent !important;
+          box-shadow: none !important;
+        }
+        [data-document-root] [class*="shadow-"] {
+          box-shadow: none !important;
+        }
+        [data-document-root] :is(.rounded-sm, .rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full) {
+          border-radius: 0 !important;
+        }
         @page {
           size: ${orientation};
-          margin: 10mm 12mm 12mm 12mm;
+          margin: 8mm;
         }
         @media print {
           [data-testid="desktop-sidebar"],
@@ -39,14 +94,14 @@ export function DocumentPrintStyles({ orientation = "portrait" }: DocumentPrintS
           }
           html,
           body {
-            background: #ffffff !important;
-            color: #000000 !important;
-            font-family: ${DOCUMENT_FONT_FAMILY} !important;
+            width: 100% !important;
             margin: 0 !important;
             padding: 0 !important;
-            width: 100% !important;
+            background: #ffffff !important;
+            color: #121a29 !important;
+            font-family: ${DOCUMENT_FONT_FAMILY} !important;
             font-size: ${DOCUMENT_FONT_SIZE}pt !important;
-            line-height: 1.35 !important;
+            line-height: 13pt !important;
           }
           *,
           *::before,
@@ -55,61 +110,36 @@ export function DocumentPrintStyles({ orientation = "portrait" }: DocumentPrintS
           }
           main,
           [data-document-root] {
+            width: 100% !important;
+            max-width: none !important;
             margin: 0 !important;
             padding: 0 !important;
-            max-width: none !important;
-            width: 100% !important;
             background: #ffffff !important;
           }
-          thead {
+          [data-document-root] table {
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+          }
+          [data-document-root] thead {
             display: table-header-group !important;
           }
-          tfoot {
-            display: table-footer-group !important;
+          /* Totals must stay at the end; repeating them on every page is misleading. */
+          [data-document-root] tfoot {
+            display: table-row-group !important;
           }
-          tr,
+          [data-document-root] tbody tr,
           .print-avoid-break {
-            break-inside: avoid !important;
+            break-inside: avoid-page !important;
             page-break-inside: avoid !important;
           }
           .print-page-break {
             break-before: page !important;
             page-break-before: always !important;
           }
-          table {
-            width: 100% !important;
-            page-break-inside: auto;
-          }
-          [data-document-table] {
-            border-radius: 0 !important;
-            border-collapse: collapse !important;
-            table-layout: fixed !important;
-            min-width: 0 !important;
-          }
-          [data-document-table] th {
-            font-size: 7.5pt !important;
-            line-height: 1.2 !important;
-            white-space: normal !important;
-            overflow-wrap: anywhere !important;
-            vertical-align: middle !important;
-          }
-          [data-document-table] td {
-            font-size: 8.5pt !important;
-            line-height: 1.3 !important;
-            overflow-wrap: anywhere !important;
-            word-break: normal !important;
-            vertical-align: top !important;
-          }
-          /* Screen previews may ellipsize long names; the official document
-             must preserve that information and allow its row to grow. */
           [data-document-root] .truncate {
             overflow: visible !important;
             text-overflow: clip !important;
             white-space: normal !important;
-          }
-          [data-document-table] th,
-          [data-document-table] td {
-            border-radius: 0 !important;
           }
         }
       `,

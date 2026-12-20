@@ -1,4 +1,16 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-21 — WRR enrollment resumes from a persisted draft
+
+The Product Owner confirmed both approvals for replacing WRR's inline item
+enrollment popup with the complete Data Management Item Enrollment page. The
+approved design stores the WRR creation payload in a private, owner-scoped,
+non-inventory draft row, reuses the existing item creation/validation path,
+returns with a stable target-line key, and removes the saved payload in the
+successful WRR creation transaction. Item enrollment errors preserve the
+existing form; cancellation returns to the saved WRR. Reviewed Apple HIG
+Navigation, Entering Data, Feedback, and Layout guidance alongside the
+approved UI plan and receiving/enrollment specifications.
+
 ## 2026-12-20 — Approval queue responsive review and action feedback
 
 The Approval Queue keeps the existing approval lifecycle: create a request,
@@ -3983,3 +3995,58 @@ Apple-platform conformance is claimed. `git diff --check` passes; tests and
 visual browser QA were not run. TypeScript was attempted and is blocked by an
 unrelated existing `TS2790` error in `components/global/__tests__/ThemeToggle.test.tsx:25`
 (a `delete` operand is not optional); no form-change diagnostic was reported.
+## 2026-12-20 — Sidebar discoverability and dark appearance
+
+The desktop sidebar now opens expanded so destination labels are immediately
+visible; the existing header control still lets users collapse it. In dark
+mode, the sidebar uses the metallic charcoal surface and a neutral raised
+active row, with a slim blue marker and icon to preserve the active cue. This
+keeps the active state distinguishable without making the whole sidebar a
+saturated navy block.
+
+Apple HIG Accessibility and Navigation and Search were reviewed. The change
+uses persistent destination labels, a distinct active marker, and readable
+contrast, translated to web navigation patterns alongside approved spec 05
+and the UI/UX design plan. Apple-platform conformance is not claimed.
+
+## 2026-12-20 — Dark component coverage and sidebar elevation
+
+Extended the metallic charcoal dark appearance to cover warehouse diagram SVG
+fills and outlines and the navy series used by scatter plots. The dark desktop
+sidebar now uses a directional shadow and a subtle inset edge highlight to
+separate navigation from content while retaining its solid surface.
+
+Reviewed Apple HIG Dark Mode, Materials, Color, and Accessibility guidance
+alongside the approved UI shell design plan: maintain legibility in both
+appearances, use contrast for text and controls, distinguish navigation with a
+restrained solid material, and keep meaning available beyond color alone.
+Applied those principles as accessible web patterns; no Apple-platform
+conformance is claimed.
+
+## 2026-12-20 — Multi-organization migration and opening-stock palletization
+
+Implemented the approved multi-organization Setup → Review → Palletize →
+Confirm flow. Opening stock, live pallets, source-linked manifests, balances,
+and audit transactions commit together. Historical movement imports remain
+ledger-only. The Palletize screen preserves the one-pallet-per-storage
+position and no-carton-identity rules from Spec 23. The design follows the
+approved WIMS UI plan and applies the Unslop UI craft guidance to sheet
+progressive disclosure, count review, and ID-only pallet label printing.
+
+## 2026-12-20 — Dashboard density, greeting, and card heading scale
+
+Applied the user-approved amendments in specs 27 and 16 to the office dashboard
+and Reports and Analytics. The dashboard now greets the authenticated user,
+shows a live weekday/date/time using the configured facility timezone and
+clock format, and no longer repeats receiving discrepancies under Needs
+Attention. Dashboard cards use content-driven sizing with compact, consistent
+gutters; featured cards balance Current Work and Needs Attention alongside the
+calendar, and view-mode widgets no longer impose independent scrolling. Card
+section headings use the approved 20px scale and nested headings use 16px;
+page headings, KPI values, and floor-screen typography retain their roles.
+
+Apple HIG Typography, Layout, and Accessibility were reviewed for hierarchy,
+legibility, constrained layout, and responsive text. The principles were
+applied as accessible web patterns alongside the approved specs, design plan,
+and local impeccable typeset/layout and craft-floor guidance. No Apple-platform
+ conformance is claimed.

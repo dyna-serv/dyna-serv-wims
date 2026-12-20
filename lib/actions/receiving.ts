@@ -33,7 +33,7 @@ import { validateCreateWrr } from "@/lib/receiving/wrr-schema";
 import type { WrrLine } from "@/lib/receiving/scan-matcher";
 import { validateLineCommit, validateLotGroups } from "@/lib/receiving/commit-validation";
 import type { CommitLocation, LotGroupInput } from "@/lib/receiving/commit-validation";
-import { wrrDocuments, wrrItems, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
+import { wrrDocuments, wrrItems, wrrItemPutawayAllocations, wrrCreationDrafts } from "@/lib/db/schema/wrr";
 import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { items as itemCatalog } from "@/lib/db/schema/items";
@@ -157,6 +157,7 @@ type DbLike = {
   select: (...args: any[]) => any;
   insert: (...args: any[]) => any;
   update: (...args: any[]) => any;
+  delete: (...args: any[]) => any;
   transaction: (callback: (tx: DbLike) => Promise<unknown>) => Promise<unknown>;
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -513,6 +514,13 @@ export async function createWrr(
           putawayLocationId: line.putawayLocationId ?? null,
         })),
       );
+
+      if (data.id) {
+        await db.delete(wrrCreationDrafts).where(and(
+          eq(wrrCreationDrafts.id, data.id),
+          eq(wrrCreationDrafts.createdByUserId, userId),
+        ));
+      }
 
       return { ok: true, wrrId: inserted.id } satisfies CreateWrrActionResult;
     });

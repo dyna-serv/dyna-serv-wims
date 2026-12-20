@@ -28,6 +28,8 @@ import type { DashboardProductivity } from "@/lib/dashboard/productivity";
 import { toast, Toaster } from "@/components/ui/boardui/Toast";
 
 export interface OperationsDashboardProps {
+  firstName?: string;
+  initialTimestamp?: string;
   kpis?: DashboardKpiData;
   flowData?: Record<string, MonthlyFlowDatum[]>;
   occupancyData?: LocationOccupancyDatum[];
@@ -57,6 +59,8 @@ export interface OperationsDashboardProps {
 }
 
 export function OperationsDashboard({
+  firstName = "",
+  initialTimestamp = "2000-01-01T00:00:00.000Z",
   kpis,
   flowData,
   occupancyData,
@@ -138,6 +142,8 @@ export function OperationsDashboard({
       <div className="mx-auto max-w-container space-y-3 bg-background px-4 pt-4 pb-32 sm:px-6 lg:px-8 lg:pb-8">
         <Toaster />
         <CustomizableDashboard
+          firstName={firstName}
+          initialTimestamp={initialTimestamp}
           configuration={dashboardConfiguration}
           workspace={dashboardWorkspace}
           allowedWidgetKeys={allowedWidgetKeys}
@@ -224,7 +230,7 @@ export function OperationsDashboard({
 
       <section aria-labelledby="recent-activity-heading" className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="recent-activity-heading" className="font-heading text-title-md font-bold text-brand-navy">Recent activity</h2>
+          <h2 id="recent-activity-heading" className="font-heading text-headline-sm font-bold text-brand-navy">Recent activity</h2>
           <span className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Live feed</span>
         </div>
         {recentActivity.length > 0 ? (

@@ -577,6 +577,8 @@ export default async function Home() {
   // "office" and "party" tiers both receive the office content shape.
   return (
     <OfficeLanding
+      firstName={firstName}
+      initialTimestamp={now.toISOString()}
       dateString={dateString}
       openWrrs={openWrrs}
       openPickLists={openPickLists}

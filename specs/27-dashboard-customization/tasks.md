@@ -16,6 +16,32 @@ The approved contract is limited to personal office-dashboard customization at
 `/`. Do not add Organization Portal or floor-editor behavior in this feature.
 Preserve `/reports` as the separate analytics surface.
 
+## Pending amendment — greeting, queue deduplication, card typography
+
+Status: Approved by both required leads, as reported by the user on
+2026-12-20.
+
+- [x] Implement authenticated display-name greeting and live facility
+  date/time subtitle (requirements R12; design Pending amendment).
+- [x] Keep receiving discrepancies only in Current Work and remove the
+  repeated Needs Attention block without changing queue data or links
+  (requirements R13).
+- [x] Apply 20px/28px card section headings and 16px/24px nested card headings
+  on the dashboard, preserving page title, metric, body, and floor text roles
+  (requirements R14).
+- [x] Remove large empty grid row areas with content-sized layout and consistent
+  gutters; ensure widgets have no independent view-mode scroll containers.
+- [x] Add/update focused component tests for greeting fallback, localized
+  date/time formatting and update behavior, and non-duplicated queue content.
+- [ ] Verify dashboard at 375px, 768px, 1280px and browser zoom, then run
+  applicable tests, typecheck, lint, and build; obtain design-system-auditor
+  review.
+
+### Required amendment sign-offs
+
+- [x] Technical Lead: User-reported approval, 2026-12-20.
+- [x] Product/Operations Lead: User-reported approval, 2026-12-20.
+
 ## A. Schema and authorization
 
 - [x] Add migration `0084_dashboard_configurations.sql` after confirming the

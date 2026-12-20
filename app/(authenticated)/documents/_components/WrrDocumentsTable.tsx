@@ -32,7 +32,7 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
 
   const handleDownload = useCallback((r: WrrArchiveRow) => {
     if (typeof window !== "undefined") {
-      window.open(`/receiving/${r.id}/print`, "_blank");
+      window.location.assign(`/api/receiving/${r.id}/pdf`);
     }
   }, []);
 
@@ -60,7 +60,7 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
           organizationName: record.vendorPartyName,
           actorName: record.stagedByUserName,
           previewUrl: type === "wrr" ? `/receiving/${record.id}/print` : `/receiving/${record.id}/receipt`,
-          downloadUrl: type === "wrr" ? `/receiving/${record.id}/print` : `/receiving/${record.id}/receipt`,
+          downloadUrl: type === "wrr" ? `/api/receiving/${record.id}/pdf` : `/receiving/${record.id}/receipt`,
         });
         return <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => openPreview("wrr")} aria-label={`Preview WRR ${record.wrrNumber}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> WRR</button>

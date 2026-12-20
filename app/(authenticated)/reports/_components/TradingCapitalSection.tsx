@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { TrendingUp, PackageX, DollarSign, Activity } from "@/components/ui/icons";
-import { WaterfallChart, type WaterfallDatum } from "@/components/analytics/WaterfallChart";
 import { ScatterPlot, type ScatterPlotDatum } from "@/components/analytics/ScatterPlot";
 import type { GmroiSummary, AgingInventoryBucketRow } from "@/lib/analytics/queries/trading";
 import { DataTable } from "@/components/tables/DataTable";
@@ -173,7 +172,7 @@ export function TradingCapitalSection({
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 lg:col-span-6">
           <div className="mb-4">
-            <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+            <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
               Trading Landed Cost Build-Up
             </h3>
             <p className="font-body text-xs text-text-grey">
@@ -189,7 +188,7 @@ export function TradingCapitalSection({
 
         <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 lg:col-span-6">
           <div className="mb-4">
-            <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+            <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
               Capital Portfolio Matrix (Stars vs. Dogs)
             </h3>
             <p className="font-body text-xs text-text-grey">
@@ -211,7 +210,7 @@ export function TradingCapitalSection({
       <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+            <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
               Aging Capital Inventory Buckets
             </h3>
             <p className="font-body text-xs text-text-grey">

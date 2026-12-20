@@ -6,7 +6,7 @@ import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 
 // Exercise the compiled application stylesheet in Chromium without account data.
-const file = path.resolve("app/globals.css");
+const file = process.env.DARK_AUDIT_CSS ?? path.resolve("app/globals.css");
 const css = (await postcss([tailwind()]).process(await readFile(file, "utf8"), { from: file })).css;
 const browser = await chromium.launch();
 try {
@@ -37,6 +37,9 @@ try {
       <section id="metallic-input-shell" class="bg-surface">
         <input id="metallic-input" aria-label="Search inventory" value="Pallet 42" />
       </section>
+      <nav id="sidebar" data-testid="desktop-sidebar" aria-label="Primary navigation"><a id="sidebar-active" aria-current="page">Master Inventory</a></nav>
+      <svg id="warehouse-map" viewBox="0 0 10 10"><rect id="map-area" x="1" y="1" width="8" height="8" fill="#E2E8F0" stroke="#475569" /></svg>
+      <div class="recharts-wrapper"><svg class="recharts-surface"><path id="chart-series" fill="#2E4094" stroke="#2E4094" /></svg></div>
     </main></body></html>`);
   await page.addStyleTag({ content: css });
 
@@ -76,6 +79,13 @@ try {
     assert.ok(measured >= minimum, `${selector} requires ${minimum}:1`);
   }
   assert.match(await page.locator("#metallic-card").evaluate((el) => getComputedStyle(el).backgroundImage), /linear-gradient/);
+  assert.equal(await page.locator("#sidebar").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(44, 44, 43)");
+  assert.notEqual(await page.locator("#sidebar").evaluate((el) => getComputedStyle(el).boxShadow), "none");
+  assert.ok(await ratio("#sidebar-active") >= 7);
+  assert.equal(await page.locator("#map-area").evaluate((el) => getComputedStyle(el).fill), "rgb(65, 65, 63)");
+  assert.equal(await page.locator("#map-area").evaluate((el) => getComputedStyle(el).stroke), "rgb(155, 167, 185)");
+  assert.equal(await page.locator("#chart-series").evaluate((el) => getComputedStyle(el).fill), "rgb(147, 197, 253)");
+  assert.equal(await page.locator("#chart-series").evaluate((el) => getComputedStyle(el).stroke), "rgb(147, 197, 253)");
   assert.equal(await page.locator("main[data-surface=\"floor\"] .bg-surface").evaluate((el) => getComputedStyle(el).backgroundImage), "none");
   assert.equal(await page.locator("#metallic-card").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(54, 54, 52)");
   await page.locator("#metallic-card").evaluate((el) => {

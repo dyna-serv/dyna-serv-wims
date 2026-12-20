@@ -7,6 +7,7 @@ import { DatePickerField } from "@/components/ui/DatePickerField";
 
 export interface FilterDateInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
   label: string;
+  compact?: boolean;
 }
 
 export function FilterDateInput({
@@ -17,6 +18,7 @@ export function FilterDateInput({
   defaultValue,
   onChange,
   className = "",
+  compact = false,
   disabled,
   required,
   min,
@@ -48,8 +50,9 @@ export function FilterDateInput({
         onChange={handleChange}
         disabled={disabled}
         required={required}
-      min={typeof min === "string" ? min : undefined}
-      max={typeof max === "string" ? max : undefined}
+        min={typeof min === "string" ? min : undefined}
+        max={typeof max === "string" ? max : undefined}
+        compact={compact}
       />
     </div>
   );

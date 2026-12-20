@@ -12,6 +12,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-messages";
 import { db as _db } from "@/lib/db/client";
 import { createItem, updateItem, deactivateItem } from "@/lib/actions/items";
+import { loadWrrCreationDraft } from "../../receiving/new/_actions";
 import { getItemOperationalRecords } from "@/lib/db/queries/items";
 
 // ---------------------------------------------------------------------------
@@ -111,6 +112,44 @@ export async function createItemAction(
   revalidatePath("/master-data/items");
   revalidatePath("/enrollment");
   redirect(`/master-data/items/${result.data.id}?notice=created`);
+}
+
+/** Create an item through the canonical Master Data command for WRR mapping. */
+export async function createWrrItemAction(
+  _prevState: ItemFormState,
+  formData: FormData,
+): Promise<ItemFormState> {
+  if (!String(formData.get("spq") ?? "").trim()) {
+    return { fieldErrors: { spq: "Enter the verified standard package quantity (SPQ)." } };
+  }
+
+  const resolver = await createPageResolver();
+  const wrrDraftId = String(formData.get("wrrDraftId") ?? "").trim();
+  const wrrLineKey = String(formData.get("wrrLineKey") ?? "").trim();
+  if (!wrrDraftId || !/^line-\d+$/.test(wrrLineKey)) {
+    return { error: "The WRR line context is invalid. Return to the WRR and open item enrollment again." };
+  }
+  const input = parseItemFormData(formData);
+  const draft = await loadWrrCreationDraft(wrrDraftId);
+  if (!draft || draft.targetLineKey !== wrrLineKey || draft.vendorPartyId !== input.defaultSupplierPartyId) {
+    return { error: "This WRR draft or source Organization is no longer available. Return to the WRR and open item enrollment again." };
+  }
+  let result: Awaited<ReturnType<typeof createItem>>;
+  try {
+    result = await createItem(resolver, input);
+  } catch (error) {
+    console.error("WRR item enrollment failed", error);
+    return { error: enrollmentSaveFailure("material") };
+  }
+
+  if (!result.ok) {
+    if ("fieldErrors" in result) return { fieldErrors: result.fieldErrors };
+    return { error: enrollmentResultMessage(result.error, "material") };
+  }
+
+  revalidatePath("/master-data/items");
+  revalidatePath("/enrollment");
+  redirect(`/receiving/new?resumeDraftId=${encodeURIComponent(wrrDraftId)}&lineKey=${encodeURIComponent(wrrLineKey)}&itemId=${encodeURIComponent(result.data.id)}`);
 }
 
 // ---------------------------------------------------------------------------

@@ -1192,3 +1192,22 @@ Per `00-steering/testing.md`:
 
 - [x] Technical Lead: Andj ("we both approve"), 2026-12-12.
 - [x] Product/Operations Lead: Lauren ("we both approve"), 2026-12-12.
+
+## Approved amendment — WRR creation drafts for item enrollment (2026-12-21)
+
+Canonical schema for the resumable flow is `wrr_creation_drafts`: UUID `id`
+(primary key), `created_by_user_id` (FK to `auth.users`), `vendor_party_id` (FK
+to `parties`), `flow_type` (`flowTypeEnum`), `form_payload` (JSONB), nullable
+`target_line_key`, nullable `resolved_item_id` (FK to `items`), and created /
+updated timestamps. The payload is the WRR form's named fields and ordered
+line values including stable line keys; it may hold incomplete input and CIPL
+storage references. It is bounded and validated at the application boundary.
+The table is a form-resume store, not a WRR or inventory event. It has no
+warehouse column, no receiving status, no lot/pallet rows, and no relation to
+inventory ledgers. Its owner+ID upsert is idempotent. Successful `createWrr`
+removes that draft in the same transaction as WRR/document/line creation. A
+failed WRR create leaves the draft available for recovery.
+
+Migration/RLS/security dependencies are the explicit `02` amendment. Do not
+infer a new `wrr_status`; ordinary staged WRRs are still created only by the
+existing validated `createWrr` command.

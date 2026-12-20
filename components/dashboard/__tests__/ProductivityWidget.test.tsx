@@ -55,6 +55,20 @@ describe("productivity widget presentation", () => {
     expect(screen.getAllByText("Data is unavailable. Refresh the dashboard to try again.").length).toBeGreaterThan(0);
   });
 
+  it("keeps receiving discrepancies in Current Work instead of repeating them under Needs Attention", () => {
+    const data = fixture();
+    data.queue.discrepancies = { state: "empty", data: { total: 0, items: [] } };
+    data.alerts.lowStock = { state: "empty", data: [] };
+    data.alerts.overdueApprovals = { state: "empty", data: [] };
+
+    render(<>
+      <ProductivityWidget widgetKey="work-queue" title="Current Work" data={data} />
+      <ProductivityWidget widgetKey="actionable-alerts" title="Needs Attention" data={data} />
+    </>);
+
+    expect(screen.getAllByText("Receiving discrepancies")).toHaveLength(1);
+  });
+
   it("labels comparison periods and provides readable values", () => {
     const data = fixture();
     data.comparison.receiving = { state: "ready", data: { current: 8, previous: 5 } };

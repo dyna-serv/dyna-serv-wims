@@ -139,7 +139,7 @@ export function SpatialAnalyticsSection({
         {/* Total Distribution Cost (TDC) Line Graph */}
         <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
           <div className="mb-4">
-            <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+            <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
               Total Distribution Cost (TDC) Trend
             </h3>
             <p className="font-body text-xs text-text-grey">
@@ -184,7 +184,7 @@ export function SpatialAnalyticsSection({
         {/* Space Utilization Forecasting Chart */}
         <div className="rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
           <div className="mb-4">
-            <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+            <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
               Space Utilization &amp; Capacity Forecast
             </h3>
             <p className="font-body text-xs text-text-grey">

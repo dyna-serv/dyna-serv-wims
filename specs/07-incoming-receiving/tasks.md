@@ -1,6 +1,17 @@
 # Incoming Receiving — Implementation Plan
 
 Status: Approved
+
+## Approved amendment — resumable WRR item enrollment (2026-12-21)
+
+See [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md). This replaces the inline enrollment dialog recovery path.
+
+- [ ] Save the complete WRR form into an idempotent, server-side draft before item enrollment navigation; persist incomplete values and document references.
+- [ ] Prefill the existing Item Enrollment page from the selected source line and use its existing validation/`createItem` action; preserve direct-entry behavior.
+- [ ] Return/cancel to the saved draft, map the created item only to its origin line, recalculate from enrolled SPQ/UOM, and scroll/highlight the line.
+- [ ] Verify repeated clicks/callbacks, failed enrollment value retention, draft ownership/scope, and absence of inventory/pallet/receiving side effects.
+- [x] Product Owner approval — User, 2026-12-21 (“both parties approved”).
+- [x] Second approver approval — User, 2026-12-21 (“both parties approved”).
 Updated: 2026-11-04 (Product Owner carton destination authority amendment) — retires the floor Hold/Store toggle and makes carton placement authoritative.
 
 > **Current pallet-only identity (2026-12-17):** Receiving records carton quantities on item/lot manifest rows and uses one Pallet ID QR per physical pallet. The operator prints and applies the Pallet ID, scans it, assigns each item/lot quantity to one or more available Storage locations, confirms physical placement, then commits. Do not implement physical carton IDs, labels, or scans; older checklist items describing those are historical and superseded.

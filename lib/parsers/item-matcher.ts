@@ -341,10 +341,14 @@ export function matchItemAgainstCatalog<T extends MatchableItem>(
   const minThreshold = options.minScoreThreshold ?? 50;
   const maxCandidates = options.maxCandidates ?? 5;
 
+  // Supplier documents often use placeholder marks instead of item codes.
+  // Treat them as absent so an enrolled placeholder code cannot become a
+  // false exact identity; descriptions can still surface safe suggestions.
+  const placeholderCode = /^(?:n\s*\/\s*a|na|none|unknown|not\s+available|not\s+applicable|[-–—]+)$/i;
   const rawTokens = [
     query.itemCode?.trim(),
     query.customerItemCode?.trim(),
-  ].filter((t): t is string => Boolean(t && t.length > 0));
+  ].filter((t): t is string => Boolean(t && t.length > 0 && !placeholderCode.test(t)));
 
   // If no codes provided, check if description contains potential part number tokens
   if (rawTokens.length === 0 && query.description) {

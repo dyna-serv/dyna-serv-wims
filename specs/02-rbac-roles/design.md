@@ -995,3 +995,17 @@ This amendment **describes** the change. It performs none of it. No migration fi
 
 - [x] Technical Lead: Andj ("we both approve"), 2026-12-12.
 - [x] Product/Operations Lead: Lauren ("we both approve"), 2026-12-12.
+
+## Approved amendment — WRR creation draft authorization (2026-12-21)
+
+`wrr_creation_drafts` is default-deny. Direct authenticated reads and writes
+require `auth.uid() = created_by_user_id`, the existing `receiving.confirm`
+capability, and the current WRR authority. SELECT/INSERT/UPDATE/DELETE policies apply
+those checks; source Organization/Inventory Model relationship validation is
+repeated in the server action before mutation and resume. updates cannot change owner. No new capability is
+introduced. Server actions repeat permission, draft owner, payload, source
+relationship, and scope checks before upsert or resume. Enrollment remains
+independently gated by existing `items.manage`; draft context is not an
+authorization grant. The resume callback rejects a draft/line mismatch and
+requires the active enrolled item to match the source Organization and model.
+Draft mutation is online-only and is not available through offline sync.

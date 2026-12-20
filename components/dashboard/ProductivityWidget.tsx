@@ -15,10 +15,17 @@ function State({ state }: { state: ProductivitySource<unknown>["state"] }) {
   return <p className="text-[14px] leading-5 text-text-grey">{state === "forbidden" ? "Not available for your access." : state === "empty" ? "No matching records." : "Data is unavailable. Refresh the dashboard to try again."}</p>;
 }
 
-function Links({ title, source }: { title: string; source: ProductivitySource<ProductivityLink[]> }) {
+function Links({ title, source, compact = false }: { title: string; source: ProductivitySource<ProductivityLink[]>; compact?: boolean }) {
   if (source.state === "forbidden") return null;
   const AlertIcon = title === "Low stock" ? AlertTriangle : title === "Overdue approvals" ? ShieldCheck : ClipboardCheck;
   const tone = title === "Low stock" ? "text-status-pending bg-status-pending/10" : title === "Overdue approvals" ? "text-status-held bg-status-held/10" : "text-primary bg-primary/8";
+  if (compact) return <div className="min-w-0 border-b border-border/70 py-1 last:border-b-0">
+    <h3 className="flex min-h-8 items-center gap-2 text-[14px] font-semibold leading-5 text-on-surface"><span className={`flex h-6 w-6 items-center justify-center rounded-md ${tone}`}><AlertIcon size={14} aria-hidden="true" /></span>{title}</h3>
+    {source.state !== "ready" || !source.data?.length ? <State state={source.state} /> :
+      <ul className="divide-y divide-border">{source.data.map((item) => <li key={item.id}>
+        <Link href={item.href} className="group flex min-h-9 items-center justify-between gap-2 rounded-md px-1 text-[14px] leading-5 text-text-primary transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-navy"><span className="min-w-0 truncate">{item.label}</span><ArrowUpRight size={14} aria-hidden="true" className="shrink-0 text-text-grey" /></Link>
+      </li>)}</ul>}
+  </div>;
   return <div className={`${styles.workQueueCard} space-y-1`}>
     <h3 className="flex min-h-9 items-center gap-2 text-[14px] font-semibold leading-5 text-on-surface"><span className={`flex h-7 w-7 items-center justify-center rounded-lg ${tone}`}><AlertIcon size={16} aria-hidden="true" /></span>{title}</h3>
     {source.state !== "ready" || !source.data?.length ? <State state={source.state} /> :
@@ -58,11 +65,12 @@ function Queue({ title, source }: { title: WorkQueueKey; source: DashboardProduc
   </div>;
 }
 
-export function ProductivityWidget({ widgetKey, title, data, period = "today" }: {
+export function ProductivityWidget({ widgetKey, title, data, period = "today", compact = false }: {
   widgetKey: WidgetKey;
   title: string;
   data?: DashboardProductivity;
   period?: string;
+  compact?: boolean;
 }) {
   let content: React.ReactNode = <State state="unavailable" />;
   if (data) {
@@ -79,10 +87,9 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
         content = <Queue title="Open inspections" source={data.queue.inspections} />;
         break;
       case "actionable-alerts":
-        content = [data.alerts.lowStock, data.alerts.overdueApprovals, data.queue.discrepancies].every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="needs-attention-list" className="grid gap-3">
-          <Links title="Low stock" source={data.alerts.lowStock} />
-          <Links title="Overdue approvals" source={data.alerts.overdueApprovals} />
-          <Queue title="Receiving discrepancies" source={data.queue.discrepancies} />
+        content = [data.alerts.lowStock, data.alerts.overdueApprovals].every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="needs-attention-list" className={`grid ${compact ? "gap-0" : "gap-3"}`}>
+          <Links title="Low stock" source={data.alerts.lowStock} compact={compact} />
+          <Links title="Overdue approvals" source={data.alerts.overdueApprovals} compact={compact} />
         </div>;
         break;
       case "shift-summary":
@@ -157,8 +164,8 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
     }
   }
   const compactWidget = widgetKey === "work-queue" || widgetKey === "actionable-alerts";
-  return <section data-dashboard-widget={widgetKey} className={`flex ${compactWidget ? "" : "h-full"} min-w-0 flex-col gap-3 p-3 ${compactWidget ? "sm:p-3" : "sm:p-4"} rounded-xl border border-border bg-surface-white shadow-elevation-1 ${widgetKey === "work-queue" ? styles.workQueueWidget : ""}`}>
-    <h2 className="font-body text-[18px] font-semibold leading-6 text-on-surface">{title}</h2>
+  return <section data-dashboard-widget={widgetKey} className={`flex ${compactWidget ? "" : "h-full"} min-w-0 flex-col ${compact ? "gap-1 p-2 sm:p-2" : compactWidget ? "gap-3 p-3 sm:p-3" : "gap-3 p-3 sm:p-4"} rounded-xl border border-border bg-surface-white shadow-elevation-1 ${widgetKey === "work-queue" ? styles.workQueueWidget : ""}`}>
+    <h2 className="font-body text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
     {content}
   </section>;
 }

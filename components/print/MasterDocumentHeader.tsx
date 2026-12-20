@@ -80,7 +80,7 @@ export function MasterDocumentHeader({
           }
           @page {
             size: ${orientation === "landscape" ? "landscape" : "portrait"};
-            margin: 10mm 12mm 12mm 12mm;
+            margin: 8mm;
           }
         }
       `}</style>

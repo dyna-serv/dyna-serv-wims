@@ -9,7 +9,7 @@ import { getDocumentTemplate } from "@/lib/documents/document-template";
 
 interface RouteProps { params: Promise<{ periodId: string; type: string }>; }
 
-export async function GET(_request: Request, { params }: RouteProps) {
+export async function GET(request: Request, { params }: RouteProps) {
   const { periodId, type } = await params;
   if (!isVmiDocumentType(type)) return NextResponse.json({ error: "Unknown VMI document type." }, { status: 400 });
 
@@ -21,5 +21,6 @@ export async function GET(_request: Request, { params }: RouteProps) {
   if (!data) return NextResponse.json({ error: "Billing period not found." }, { status: 404 });
   const bytes = await renderVmiBillingPdf(type, data, await getDocumentTemplate(db));
   const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  return new NextResponse(body, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${data.period.periodNumber}-${type}.pdf"`, "Cache-Control": "private, no-store" } });
+  const disposition = new URL(request.url).searchParams.get("download") === "1" ? "attachment" : "inline";
+  return new NextResponse(body, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${disposition}; filename="${data.period.periodNumber}-${type}.pdf"`, "Cache-Control": "private, no-store" } });
 }

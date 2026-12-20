@@ -24,6 +24,7 @@ export interface ModalProps {
   closeOnBackdropClick?: boolean;
   closeOnEsc?: boolean;
   showCloseButton?: boolean;
+  compactHeader?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -47,6 +48,7 @@ export function Modal({
   closeOnBackdropClick = true,
   closeOnEsc = true,
   showCloseButton = true,
+  compactHeader = false,
   children,
   className = "",
 }: ModalProps) {
@@ -79,10 +81,10 @@ export function Modal({
           className="flex min-h-0 flex-1 flex-col outline-hidden"
         >
           {(title || description || showCloseButton) && (
-            <div className="flex items-start justify-between gap-4 border-b border-border/70 p-6 pb-4">
+            <div className={`flex items-start justify-between gap-3 border-b border-border/70 ${compactHeader ? "p-3" : "p-6 pb-4"}`}>
               <div className="min-w-0">
-                {title && <Heading slot="title" className="font-heading text-lg font-bold tracking-tight text-text-primary">{title}</Heading>}
-                {description && <Text slot="description" className={`mt-1 font-body text-text-secondary ${activeSurface === "floor" ? "text-body-md" : "text-sm"}`}>{description}</Text>}
+                {title && <Heading slot="title" className={`font-heading font-bold tracking-tight text-text-primary ${compactHeader ? "text-base" : "text-lg"}`}>{title}</Heading>}
+                {description && <Text slot="description" className={`mt-1 font-body text-text-secondary ${compactHeader ? "text-xs" : activeSurface === "floor" ? "text-body-md" : "text-sm"}`}>{description}</Text>}
               </div>
               {showCloseButton && (
                 <button

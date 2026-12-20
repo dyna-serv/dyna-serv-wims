@@ -183,3 +183,54 @@ customization persistence:
    unsupported forecasts, OTIF/on-time delivery, or estimated liability.
 
 Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+## Greeting, queue deduplication, and card typography amendment (2026-12-20)
+
+Status: Approved. Product/Operations Lead and Technical Lead approval reported
+by the user on 2026-12-20. This amendment does not change data, permissions,
+workflow actions, or widget persistence.
+
+### R12 — Dashboard greeting and date/time context
+
+1. The office dashboard SHALL show a time-of-day greeting using the
+   authenticated user's available display name, with a safe generic fallback
+   when no display name is available.
+2. The greeting subtitle SHALL show the current local date and time in the
+   warehouse business timezone (Asia/Manila), including the timezone label.
+3. The displayed time SHALL update while the dashboard remains open and SHALL
+   respect the user's configured date/time presentation where supported.
+
+### R13 — Non-duplicated work and attention content
+
+1. Current Work SHALL remain the source for approvals, inspections, receiving
+   discrepancies, and pick lists.
+2. Needs Attention SHALL show actionable low-stock and overdue-approval alerts
+   only. It SHALL NOT repeat receiving discrepancies already present in Current
+   Work.
+3. Removing this repeated presentation SHALL NOT remove or change the
+   discrepancy data source, route, count, permission, or direct links in
+   Current Work.
+
+### R14 — Office card heading scale
+
+1. Dashboard card section headings SHALL use 20px type where the existing role
+   is 24px; second-level/card headings SHALL use 16px where the existing role
+   is 20px.
+2. This scale applies to dashboard card headings and does not change page
+   titles, KPI values, body text, labels, or floor-screen typography.
+3. Dashboard cards SHALL use content-driven height and a consistent compact
+   gutter. Grid rows SHALL NOT stretch short cards to match unrelated tall
+   cards; widgets SHALL NOT use independent scroll containers in view mode.
+
+## Acceptance criteria for pending amendment
+
+- The greeting uses authenticated display-name data or the defined fallback,
+  and date/time is in Asia/Manila with a visible timezone label.
+- Needs Attention contains no receiving-discrepancy block, while Current Work
+  keeps its discrepancy queue and links.
+- Dashboard card headings use the specified 20px/16px hierarchy without
+  reducing KPI values or body copy.
+- Cards fit their content, use consistent gutters, and leave no large empty
+  row areas or per-card scrolling at supported desktop and tablet widths.
+- Mobile stacking, keyboard access, reduced motion, and existing role/data
+  boundaries remain intact.

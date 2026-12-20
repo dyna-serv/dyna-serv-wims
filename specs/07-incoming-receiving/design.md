@@ -422,6 +422,38 @@ contract): no browser or UAT verification of the rebuilt review modal, no
 `design-system-auditor` pass over it, no real CIPL PDF run end to end, and no
 scheduled sweep for unreferenced objects.
 
+**Review-surface UI pass — 2026-12-20.** The compact WRR line review follows the
+Stock View's dense table rhythm while retaining its own fields. The pass
+consulted Apple HIG Layout, Lists and Tables, and Accessibility topics alongside
+the steering UI plan and local `/ui-ux-pro-max` guidance: preserve clear column
+alignment, allow horizontal scrolling at constrained widths, keep a visible
+keyboard file chooser alongside drag-and-drop, and retain legible type and focus
+states. This changes presentation only; the import workflow and field contract
+remain as specified above.
+
+**Inline item recovery pass — 2026-12-21 (superseded by approved amendment).**
+The initial implementation used an in-context dialog and preserved the parent
+form in React state. This was superseded by the approved server-persisted resume
+contract in [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md).
+
+**Resumable item enrollment — 2026-12-21.** An unmapped imported line saves
+the complete WRR form into `wrr_creation_drafts` before navigating to the
+existing `/master-data/items/new` form. The saved draft is separate from
+`wrr_documents` and cannot create or count as receiving inventory. The page
+passes an opaque context containing draft ID and stable line key; server-side
+checks re-resolve ownership, `receiving.confirm`, source scope, and the
+`items.manage` gate. Existing item form validation and `createItem` remain
+authoritative. On success, return loads the saved payload, applies only the
+new item mapping, recalculates total units/carton conversion from enrolled SPQ
+and UOM, and scrolls/highlights the target line. Failed save remains on the
+item form with entered values; cancel returns to the draft with no item write.
+The draft is deleted only with successful WRR creation. Draft upsert and
+callback are idempotent; repeated clicks cannot create extra drafts or replace
+the resolved line item. RLS denies cross-user and out-of-scope access. Reviewed
+Apple HIG Navigation, Entering Data, and Feedback guidance alongside the approved UI
+plan and `06`/`07` specs; use accessible web navigation, visible return context,
+field-preserving validation, and confirmed success feedback.
+
 ### 5.2 Scan-line state and discrepancy
 
 Each `wrr_items` row tracks scanned physical cartons against the derived count `expected_qty / enrolled_item.spq`. The division must be exact before labels can be generated or the line committed. Discrepancy states:

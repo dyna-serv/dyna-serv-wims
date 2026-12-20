@@ -9,6 +9,15 @@
 - [ ] Add audit, RLS, unit, integration, and E2E coverage for custom roles.
 
 Status: Approved
+
+## Approved WRR item-enrollment resume amendment (2026-12-21)
+
+See [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md).
+
+- [ ] Add default-deny RLS for owner-only WRR creation drafts, requiring current `receiving.confirm` and source Organization/Inventory Model scope for read/write/delete.
+- [ ] Verify draft ownership, scope, and enrollment-context callback server-side; retain the independent `items.manage` gate for item creation.
+- [x] Product Owner approval — User, 2026-12-21 (“both parties approved”).
+- [x] Second approver approval — User, 2026-12-21 (“both parties approved”).
 Updated: 2026-10-22 — Organization / Inventory Model authorization amendment approved
 
 ## Scope and implementation gate

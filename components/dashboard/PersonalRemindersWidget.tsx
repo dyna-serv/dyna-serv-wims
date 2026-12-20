@@ -141,14 +141,14 @@ export function PersonalRemindersWidget({ title = "My Reminders" }: { title?: st
     ready: "",
   };
 
-  return <section ref={containerRef} aria-labelledby={`${id}-title`} className="min-w-0 rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
-    <div className="flex min-h-8 items-center justify-between gap-3 border-b border-border pb-3">
-      <h2 id={`${id}-title`} className="font-body text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
+  return <section ref={containerRef} aria-labelledby={`${id}-title`} className="min-w-0 rounded-xl border border-border bg-surface-white p-3 shadow-elevation-1">
+    <div className="flex min-h-8 items-center justify-between gap-3 border-b border-border pb-2">
+      <h2 id={`${id}-title`} className="font-body text-[15px] font-semibold leading-5 text-on-surface">{title}</h2>
       <span className="shrink-0 rounded-full bg-surface-light-grey px-2.5 py-1 font-body text-[12px] font-semibold leading-4 tabular-nums text-text-grey">{state === "ready" ? `${items.length} / 50` : "Personal"}</span>
     </div>
     {(notice || error) && <p className="mt-3 font-body text-[14px] leading-5 text-text-grey" role={error ? "alert" : "status"}>{error || notice}</p>}
-    {state !== "ready" && <div className="mt-3 rounded-lg bg-surface-light-grey px-3 py-3" role={state === "unavailable" || state === "forbidden" || state === "offline" ? "alert" : "status"}>
-      <p className="font-body text-[14px] leading-5 text-text-grey">{statusText[state]}</p>
+    {state !== "ready" && <div className="mt-2 rounded-lg bg-surface-light-grey px-3 py-2" role={state === "unavailable" || state === "forbidden" || state === "offline" ? "alert" : "status"}>
+      <p className="font-body text-[13px] leading-5 text-text-grey">{statusText[state]}</p>
       {state === "unavailable" && <button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-2 min-h-11 rounded-lg border border-border bg-surface-white px-3 font-body text-[14px] font-semibold text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Retry</button>}
     </div>}
     {state === "ready" && <ul className="mt-2 divide-y divide-border" aria-label="Personal reminders">
@@ -172,7 +172,7 @@ export function PersonalRemindersWidget({ title = "My Reminders" }: { title?: st
         </div>}
       </li>)}
     </ul>}
-    {(state === "empty" || state === "ready") && !editingId && connectivity === "online" && <form onSubmit={saveForm} className="mt-3 space-y-3 border-t border-border pt-3" aria-label="Add a personal reminder">
+    {(state === "empty" || state === "ready") && !editingId && connectivity === "online" && <form onSubmit={saveForm} className="mt-2 space-y-2 border-t border-border pt-2" aria-label="Add a personal reminder">
       <ReminderFields form={form} update={updateForm} disabled={busy} />
       <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-brand-navy px-4 font-body text-[14px] font-semibold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-60">{busy ? "Saving…" : "Add reminder"}</button>
     </form>}
@@ -180,13 +180,13 @@ export function PersonalRemindersWidget({ title = "My Reminders" }: { title?: st
 }
 
 function ReminderFields({ form, update, disabled }: { form: Input; update: (key: keyof Input, value: string) => void; disabled: boolean }) {
-  const fieldClass = "mt-1 min-h-11 w-full rounded-lg border border-border bg-surface-white px-3 font-body text-[14px] leading-5 text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-60";
-  return <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-    <label className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey sm:col-span-2">Reminder title
+  const fieldClass = "mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-surface-white px-3 font-body text-[13px] leading-5 text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-60";
+  return <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+    <label className="min-w-0 font-body text-[11px] font-semibold leading-4 text-text-grey sm:col-span-2">Reminder title
       <input required maxLength={160} value={form.title} onChange={(event) => update("title", event.currentTarget.value)} disabled={disabled} placeholder="What do you need to remember?" className={fieldClass} />
     </label>
-    <FilterDateInput label="Due date" value={form.dueDate} onChange={(event) => update("dueDate", event.currentTarget.value)} disabled={disabled} className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey" />
-    <label className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey">Priority
+    <FilterDateInput label="Due date" value={form.dueDate} onChange={(event) => update("dueDate", event.currentTarget.value)} disabled={disabled} compact className="min-w-0 font-body text-[11px] font-semibold leading-4 text-text-grey" />
+    <label className="min-w-0 font-body text-[11px] font-semibold leading-4 text-text-grey">Priority
       <select value={form.priority} onChange={(event) => update("priority", event.currentTarget.value)} disabled={disabled} className={fieldClass}>
         <option value="">No priority</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option>
       </select>

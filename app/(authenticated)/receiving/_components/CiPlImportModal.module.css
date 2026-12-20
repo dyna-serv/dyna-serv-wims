@@ -1,0 +1,97 @@
+.reviewTable [role="region"] {
+  max-height: min(56dvh, 38rem);
+  overflow: auto;
+  border-radius: 0.75rem;
+}
+
+.reviewTable :global(.bui-table) {
+  width: max-content;
+  min-width: 74rem;
+  table-layout: fixed;
+}
+
+.reviewTable :global(.bui-table thead th) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 2.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.035em;
+  background: var(--color-background);
+}
+
+.reviewTable :global(.bui-table tbody td) {
+  height: 3rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.reviewTable :global(.bui-table [data-sticky="start"]) {
+  z-index: 2;
+  background: var(--color-surface-white);
+}
+
+.reviewTable :global(.bui-table thead [data-sticky="start"]) {
+  z-index: 5;
+  background: var(--color-background);
+}
+
+/* Set widths by content so the short identifiers and quantities stay narrow
+   while the description and resolution retain room to explain themselves. */
+.reviewTable :global(.bui-table th:nth-child(1)),
+.reviewTable :global(.bui-table td:nth-child(1)) { width: 12rem; }
+.reviewTable :global(.bui-table th:nth-child(2)),
+.reviewTable :global(.bui-table td:nth-child(2)) { width: 7rem; }
+.reviewTable :global(.bui-table th:nth-child(3)),
+.reviewTable :global(.bui-table td:nth-child(3)) { width: 7rem; }
+.reviewTable :global(.bui-table th:nth-child(4)),
+.reviewTable :global(.bui-table td:nth-child(4)) { width: 12rem; }
+.reviewTable :global(.bui-table th:nth-child(5)),
+.reviewTable :global(.bui-table td:nth-child(5)) { width: 7rem; }
+.reviewTable :global(.bui-table th:nth-child(6)),
+.reviewTable :global(.bui-table td:nth-child(6)) { width: 6.5rem; }
+.reviewTable :global(.bui-table th:nth-child(7)),
+.reviewTable :global(.bui-table td:nth-child(7)) { width: 6.5rem; }
+.reviewTable :global(.bui-table th:nth-child(8)),
+.reviewTable :global(.bui-table td:nth-child(8)) { width: 7.5rem; }
+.reviewTable :global(.bui-table th:nth-child(9)),
+.reviewTable :global(.bui-table td:nth-child(9)) { width: 5rem; }
+.reviewTable :global(.bui-table th:nth-child(10)),
+.reviewTable :global(.bui-table td:nth-child(10)) { width: 10rem; }
+.reviewTable :global(.bui-table th:nth-child(11)),
+.reviewTable :global(.bui-table td:nth-child(11)) { width: 5rem; }
+
+.reviewTable :global(.bui-table td:nth-child(1)) {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+.reviewTable :global(.bui-table td:nth-child(2)) {
+  white-space: normal !important;
+}
+
+.reviewTable :global(.bui-table td:nth-child(4)) {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+@media (max-height: 700px) {
+  .reviewTable :global([role="region"]) {
+    max-height: 48dvh;
+  }
+}
+
+@media (max-width: 900px) {
+  .reviewTable :global(.bui-table thead th) {
+    height: 2.25rem;
+    padding-inline: 0.375rem;
+    font-size: 0.625rem;
+  }
+
+  .reviewTable :global(.bui-table tbody td) {
+    padding-inline: 0.375rem;
+  }
+}

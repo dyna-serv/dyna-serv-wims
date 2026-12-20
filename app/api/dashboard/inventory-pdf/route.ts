@@ -17,8 +17,26 @@ function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): 
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
+    if (font.widthOfTextAtSize(word, size) > maxWidth) {
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+      let chunk = "";
+      for (const character of word) {
+        const candidate = `${chunk}${character}`;
+        if (chunk && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+          lines.push(chunk);
+          chunk = character;
+        } else {
+          chunk = candidate;
+        }
+      }
+      line = chunk;
+      continue;
+    }
     const candidate = line ? `${line} ${word}` : word;
-    if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !line) {
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
       line = candidate;
     } else {
       lines.push(line);
@@ -56,7 +74,7 @@ function drawCell(
   const textBlockHeight = (lines.length - 1) * lineHeight + size;
   const startY = top - (height - textBlockHeight) / 2 - size;
 
-  lines.slice(0, 2).forEach((line, index) => {
+  lines.forEach((line, index) => {
     const lineWidth = font.widthOfTextAtSize(line, size);
     let drawX = x + 4;
     if (align === "center") {
@@ -82,14 +100,24 @@ export async function GET() {
   }
 
   const perm = await requirePermission(resolver, "reporting.read");
-  if (perm.kind !== "authorized") {
+  const exportPerm = await requirePermission(resolver, "reporting.export");
+  const financialPerm = await requirePermission(resolver, "reporting.financial_read");
+  if (perm.kind !== "authorized" || exportPerm.kind !== "authorized" || financialPerm.kind !== "authorized") {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  const [kpiData, inventoryData] = await Promise.all([
+  const [kpiData, firstInventoryPage] = await Promise.all([
     getDashboardKpis(),
-    getDashboardMasterInventory({ limit: 50 }),
+    getDashboardMasterInventory({ limit: 500, offset: 0 }),
   ]);
+  const allItems = [...firstInventoryPage.items];
+  const inventoryPageSize = 500;
+  for (let offset = inventoryPageSize; ; offset += inventoryPageSize) {
+    const nextPage = await getDashboardMasterInventory({ limit: inventoryPageSize, offset });
+    if (nextPage.items.length === 0) break;
+    allItems.push(...nextPage.items);
+    if (nextPage.items.length < inventoryPageSize) break;
+  }
   const template = await getDocumentTemplate(db);
 
   const pdf = await PDFDocument.create();
@@ -131,10 +159,11 @@ export async function GET() {
     }
     const headerX = MARGIN + (logoImage ? 44 : 0);
     page.drawText(template.companyName.slice(0, 56), { x: headerX, y: 542, size: PDF_TYPE_SCALE.section, font: bold, color: ACCENT_NAVY });
-    page.drawText((template.subtitle || "Warehouse Operations & Master Inventory Executive Summary Report").slice(0, 78), { x: headerX, y: 526, size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
+    if (template.subtitle) {
+      page.drawText(template.subtitle.slice(0, 78), { x: headerX, y: 526, size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
+    }
 
     page.drawText(`GENERATED: ${nowStr}`, { x: 610, y: 542, size: PDF_TYPE_SCALE.caption, font: bold, color: INK });
-    page.drawText("STATUS: AUTHORIZED REAL-TIME TELEMETRY", { x: 610, y: 528, size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
     if (totalPages > 1) {
       page.drawText(`PAGE ${pageNum} OF ${totalPages}`, { x: 740, y: 554, size: PDF_TYPE_SCALE.caption, font: bold, color: MUTED });
     }
@@ -170,68 +199,89 @@ export async function GET() {
         const cx = MARGIN + i * (cardW + 8);
         page.drawRectangle({
           x: cx,
-          y: kpiY - 44,
+          y: kpiY - 62,
           width: cardW,
-          height: 44,
+          height: 62,
           color: HEADER_FILL,
           borderColor: GRID,
           borderWidth: 0.6,
         });
         page.drawText(card.title, { x: cx + 6, y: kpiY - 12, size: PDF_TYPE_SCALE.caption, font: bold, color: ACCENT_NAVY });
         page.drawText(card.value, { x: cx + 6, y: kpiY - 26, size: PDF_FONT_SIZE, font: bold, color: INK });
-        page.drawText(card.sub.slice(0, 42), { x: cx + 6, y: kpiY - 38, size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
+        wrapText(card.sub, regular, PDF_TYPE_SCALE.caption, cardW - 12).forEach((line, index) => {
+          page.drawText(line, { x: cx + 6, y: kpiY - 38 - index * (PDF_TYPE_SCALE.caption + 1), size: PDF_TYPE_SCALE.caption, font: regular, color: MUTED });
+        });
       });
 
-      const tableTitleY = 448;
+      const tableTitleY = 438;
       page.drawText("LIVE MASTER INVENTORY POSITIONS & BALANCES", { x: MARGIN, y: tableTitleY, size: PDF_TYPE_SCALE.section, font: bold, color: ACCENT_NAVY });
       const colHeaderY = tableTitleY - 8;
       let x = MARGIN;
       headings.forEach((heading, index) => {
-        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
+        drawCell(page, heading, x, colHeaderY, widths[index], 28, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
         x += widths[index];
       });
-      return colHeaderY - 20;
+      return colHeaderY - 28;
     } else {
       const colHeaderY = 506;
       let x = MARGIN;
       headings.forEach((heading, index) => {
-        drawCell(page, heading, x, colHeaderY, widths[index], 20, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
+        drawCell(page, heading, x, colHeaderY, widths[index], 28, bold, PDF_TYPE_SCALE.table, index >= 4 && index <= 5 ? "right" : index === 2 || index === 6 ? "center" : "left", HEADER_FILL);
         x += widths[index];
       });
-      return colHeaderY - 20;
+      return colHeaderY - 28;
     }
   }
 
-  const allItems = inventoryData.items || [];
-  const ROWS_PAGE_1 = 14;
-  const ROWS_SUBSEQUENT_PAGE = 20;
-  const totalPages = allItems.length <= ROWS_PAGE_1 ? 1 : 1 + Math.ceil((allItems.length - ROWS_PAGE_1) / ROWS_SUBSEQUENT_PAGE);
+  const rowValues = (item: (typeof allItems)[number]) => [
+    item.itemCode,
+    item.description,
+    item.flowType.toUpperCase(),
+    item.partyName,
+    `${item.availableQty.toLocaleString()} ${item.uom}`,
+    `${item.reorderLevel.toLocaleString()} ${item.uom}`,
+    item.status === "available" ? "AVAILABLE" : item.status === "low_stock" ? "LOW STOCK" : "HELD",
+    item.primaryLocation,
+  ];
+  const rows = allItems.map((item) => {
+    const values = rowValues(item);
+    const rowHeight = Math.max(
+      18,
+      ...values.map((value, index) =>
+        wrapText(value, regular, PDF_TYPE_SCALE.table, widths[index]! - 8).length * (PDF_TYPE_SCALE.table + 2) + 8,
+      ),
+    );
+    return { item, values, height: rowHeight };
+  });
+  type InventoryPdfRow = (typeof rows)[number];
+  const pageRows: InventoryPdfRow[][] = [];
+  let rowCursor = 0;
+  while (rowCursor < rows.length || pageRows.length === 0) {
+    const maxHeight = pageRows.length === 0 ? 280 : 392;
+    const current: InventoryPdfRow[] = [];
+    let usedHeight = 0;
+    while (rowCursor < rows.length) {
+      const next = rows[rowCursor]!;
+      if (current.length > 0 && usedHeight + next.height > maxHeight) break;
+      current.push(next);
+      usedHeight += next.height;
+      rowCursor += 1;
+    }
+    pageRows.push(current);
+  }
+  const totalPages = pageRows.length;
 
-  let itemCursor = 0;
-  let pageIndex = 0;
+  if (pageRows.some((items, index) => items.some((row) => row.height > (index === 0 ? 280 : 392)))) {
+    return NextResponse.json({ error: "An inventory value is too long to fit on a printable report page. Review the source record before downloading again." }, { status: 409 });
+  }
 
-  while (itemCursor < allItems.length || pageIndex === 0) {
-    pageIndex++;
+  for (const [pageOffset, pageItems] of pageRows.entries()) {
+    const pageIndex = pageOffset + 1;
     const isFirst = pageIndex === 1;
     const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     let rowTop = renderPageHeader(page, pageIndex, totalPages, isFirst);
-
-    const pageSize = isFirst ? ROWS_PAGE_1 : ROWS_SUBSEQUENT_PAGE;
-    const pageItems = allItems.slice(itemCursor, itemCursor + pageSize);
-    itemCursor += pageItems.length;
-
-    for (const item of pageItems) {
+    for (const { values, height } of pageItems) {
       let x = MARGIN;
-      const values = [
-        item.itemCode,
-        item.description,
-        item.flowType.toUpperCase(),
-        item.partyName,
-        `${item.availableQty.toLocaleString()} ${item.uom}`,
-        `${item.reorderLevel.toLocaleString()} ${item.uom}`,
-        item.status === "available" ? "AVAILABLE" : item.status === "low_stock" ? "LOW STOCK" : "HELD",
-        item.primaryLocation,
-      ];
 
       values.forEach((value, col) => {
         drawCell(
@@ -240,7 +290,7 @@ export async function GET() {
           x,
           rowTop,
           widths[col],
-          18,
+          height,
           col === 0 ? bold : regular,
           PDF_TYPE_SCALE.table,
           col >= 4 && col <= 5 ? "right" : col === 2 || col === 6 ? "center" : "left"
@@ -248,11 +298,11 @@ export async function GET() {
         x += widths[col];
       });
 
-      rowTop -= 18;
+      rowTop -= height;
     }
 
     // On final page, render the signature footer
-    if (pageIndex === totalPages || itemCursor >= allItems.length) {
+    if (pageIndex === totalPages) {
       const footerY = 54;
       page.drawLine({ start: { x: MARGIN, y: footerY + 16 }, end: { x: PAGE_WIDTH - MARGIN, y: footerY + 16 }, thickness: 0.8, color: GRID });
       page.drawText("Confidential — Dyna-Serv WIMS Operations Report. Retention: Permanent hot/cold archival.", {
@@ -269,7 +319,6 @@ export async function GET() {
 
       page.drawText("VERIFIED BY:", { x: PAGE_WIDTH - MARGIN - sigW, y: footerY + 4, size: PDF_TYPE_SCALE.caption, font: bold, color: INK });
       page.drawLine({ start: { x: PAGE_WIDTH - MARGIN - sigW, y: footerY - 14 }, end: { x: PAGE_WIDTH - MARGIN, y: footerY - 14 }, thickness: 0.6, color: INK });
-      break;
     }
   }
 

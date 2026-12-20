@@ -68,7 +68,7 @@ export function WarehouseHeatmap({
     <div className="w-full rounded-xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
         <div>
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             {title}
           </h3>
           {subtitle && (

@@ -84,6 +84,7 @@ export type PickListItemRow = {
   lotStatus?: string;
   isPerishable?: boolean;
   unitPrice: string | null;
+  currency: string | null;
 };
 
 export type PalletPickAllocationRow = {
@@ -373,6 +374,7 @@ export async function getPickListItems(
       lotStatus: lots.status,
       isPerishable: items.isPerishable,
       unitPrice: pickListItems.unitPrice,
+      currency: items.currency,
     })
     .from(pickListItems)
     .leftJoin(items, eq(items.id, pickListItems.itemId))

@@ -1,5 +1,119 @@
 export type MigrationSeverity = "blocking" | "warning";
 
+export type MigrationInventoryModel = "vmi" | "trading" | "supplies";
+export type MigrationSheetRole =
+  | "master_data"
+  | "opening_snapshot"
+  | "incoming_history"
+  | "outgoing_history"
+  | "reconciliation_evidence"
+  | "archive_only";
+export type MigrationBoundary =
+  | { kind: "snapshot_cutoff"; cutoffDate: string; historyAfterCutoff: boolean }
+  | { kind: "movement_interval"; fromDate: string; throughDate: string }
+  | { kind: "evidence_only" };
+
+/** Workbook metadata returned by server-side discovery before any rows stage. */
+export interface MigrationDiscoveredSheet {
+  name: string;
+  rowCount: number;
+  headerRowNumber: number;
+  headers: string[];
+  sampleRows: Array<Record<string, string>>;
+  mappingSuggestions: Array<{
+    columnIndex: number;
+    sourceHeader: string;
+    canonicalField: string | null;
+    confidence: "high" | "review" | "unmapped";
+    reason: string;
+  }>;
+  detectedRole?: MigrationSheetRole;
+  detectionNote?: string;
+}
+
+export interface MigrationProfileOption {
+  key: string;
+  version: string;
+  label: string;
+  supported: boolean;
+  detectionNote?: string;
+}
+
+export interface MigrationDiscoveryResult {
+  sourceFileName: string;
+  sourcePath: string;
+  profiles: MigrationProfileOption[];
+  sheets: MigrationDiscoveredSheet[];
+}
+
+export interface MigrationColumnMapping {
+  sourceHeader: string;
+  /** Zero-based worksheet column index, required to distinguish duplicate headers. */
+  sourceColumnIndex?: number;
+  canonicalField: string;
+  required: boolean;
+}
+
+/** Explicit operator-confirmed target/mapping for one sheet or sheet group. */
+export interface MigrationSheetScopeInput {
+  sheetNames: string[];
+  organizationPartyId: string;
+  flowType: MigrationInventoryModel;
+  profileRole: MigrationSheetRole;
+  boundary: MigrationBoundary;
+  columnMappings: MigrationColumnMapping[];
+}
+
+export interface StageMigrationInput {
+  sourcePath: string;
+  sourceFileName: string;
+  profileKey: string;
+  profileVersion: string;
+  scopes: MigrationSheetScopeInput[];
+}
+
+export interface MigrationScopeSummary {
+  scopeId: string;
+  organizationPartyId: string;
+  organizationName: string;
+  flowType: MigrationInventoryModel;
+  profileKey: string;
+  profileVersion: string;
+  sheetNames: string[];
+  boundary: MigrationBoundary;
+  openingCount: number;
+  incomingCount: number;
+  outgoingCount: number;
+  masterDataCount: number;
+  evidenceCount: number;
+}
+
+export interface MigrationReconciliationSummary {
+  scopeId: string;
+  status: "not_reconciled" | "reconciled" | "blocked";
+  sourceRows: number;
+  stagedRows: number;
+  readyRows: number;
+  evidenceOnlyRows: number;
+  unresolvedRows: number;
+  openingQuantity: number;
+  incomingQuantity: number;
+  outgoingQuantity: number;
+  expectedEndingQuantity?: number;
+  difference?: number;
+}
+
+export type MigrationReviewRowStatus = "ready" | "needs_review" | "evidence_only" | "excluded" | "committed";
+export interface MigrationReviewRow {
+  sourceRowId: string;
+  sheetName: string;
+  sourceRowNumber: number;
+  scopeId: string;
+  status: MigrationReviewRowStatus;
+  sourceValues: Record<string, unknown>;
+  normalizedValues: Record<string, unknown>;
+}
+
 export interface MigrationIssue {
   severity: MigrationSeverity;
   code: string;
