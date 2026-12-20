@@ -72,6 +72,49 @@ describe("cipl-parser", () => {
     }
   });
 
+  it("stops at an HS-code summary table and keeps the CIPL item-column mapping", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Invoice");
+    worksheet.addRow(["Item", "UBoT", "Descriptions", "Cust P/N", "Cust PO#", "Unit Price", "Quantity", "UOM", "Amount"]);
+    worksheet.addRow([null, "P/N", null, null, null, "(USD)", null, null, "(USD)"]);
+    for (let index = 1; index <= 20; index++) {
+      worksheet.addRow([index, `PART-${index.toString().padStart(3, "0")}`, `Material ${index}`, `CUST-${index}`, "PO-1", 0.5, index * 100, "PC", index * 50]);
+    }
+    worksheet.addRow([null, null, "Item 01 - 02: Customer summary"]);
+    worksheet.addRow([null, null, null, "HS Code", "Description", "QTY", "Amount"]);
+    worksheet.addRow([null, null, null, 39239090000, "PLASTIC TRAY", 17300, 7210]);
+    worksheet.addRow([null, null, null, 39269099000, "CARRIER TAPE", 27000, 270]);
+    worksheet.addRow([null, null, null, null, "Total", 144926, 8608.76]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "summary-table-cipl.xlsx");
+
+    expect(result.ok).toBe(true);
+    expect(result.rows).toHaveLength(20);
+    expect(result.rows[0]).toMatchObject({
+      itemCode: "PART-001",
+      customerItemCode: "CUST-1",
+      description: "Material 1",
+      expectedQty: 100,
+      uom: "PC",
+    });
+    expect(result.rows[19]?.itemCode).toBe("PART-020");
+  });
+
+  it("ignores customer-code-only footer rows without a source line number", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Invoice");
+    worksheet.addRow(["Item", "UBoT", "Descriptions", "Cust P/N", "Quantity", "UOM"]);
+    worksheet.addRow([1, null, "Valid customer-coded item", "CUST-001", 500, "PC"]);
+    worksheet.addRow([null, null, null, 39239090000, 17300, "PC"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseCiplDocument(Buffer.from(buffer), "line-number-footer-cipl.xlsx");
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({ customerItemCode: "CUST-001", expectedQty: 500 });
+  });
+
   it("reads manufacture and expiry dates as calendar dates, not Excel serial numbers", async () => {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Sheet1");

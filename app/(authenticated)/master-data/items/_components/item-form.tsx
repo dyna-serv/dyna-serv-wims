@@ -50,6 +50,9 @@ interface ItemFormProps {
   initialPartyId?: string;
   suggestedDsgcCode?: string;
   suggestedGenericCode?: string;
+  initialValues?: { name?: string; customerItemCode?: string; description?: string; uom?: string; spq?: string; volumeCbm?: string };
+  wrrResumeContext?: { draftId: string; lineKey: string; submitLabel: string };
+  cancelLabel?: string;
 }
 
 function computeVolumeCbm(
@@ -79,6 +82,9 @@ export function ItemForm({
   initialPartyId = "",
   suggestedDsgcCode = "DSGC-TRD-0001",
   suggestedGenericCode = "ITM-00001",
+  initialValues = {},
+  wrrResumeContext,
+  cancelLabel = "Cancel",
 }: ItemFormProps) {
   const [state, formAction, isPending] = useActionState(action, {});
   const draft = useFormDraft();
@@ -170,7 +176,7 @@ export function ItemForm({
     : [];
 
   const suggestedDsgcPartNumber = suggestedDsgcCode;
-  const initialUom = item?.uom ?? "piece";
+  const initialUom = item?.uom ?? initialValues.uom ?? "piece";
   const isCustomInitialUom = !STANDARD_UOM_OPTIONS.includes(initialUom as (typeof STANDARD_UOM_OPTIONS)[number]) && !!initialUom;
   const [customUomMode, setCustomUomMode] = useState(isCustomInitialUom);
   const [customUomText, setCustomUomText] = useState(isCustomInitialUom ? initialUom : "");
@@ -514,7 +520,7 @@ export function ItemForm({
               type="text"
               required
               maxLength={255}
-              {...draft.bind("name", item?.name ?? "")}
+              {...draft.bind("name", item?.name ?? initialValues.name ?? "")}
               placeholder="e.g. Hex Bolt M8x25"
               className={inputClass("name")}
               {...ariaProps("name")}
@@ -549,7 +555,7 @@ export function ItemForm({
               name="customerItemCode"
               type="text"
               maxLength={100}
-              {...draft.bind("customerItemCode", item?.customerItemCode ?? "")}
+              {...draft.bind("customerItemCode", item?.customerItemCode ?? initialValues.customerItemCode ?? "")}
               placeholder="e.g. CUST-PART-001"
               className={inputClass("customerItemCode")}
             />
@@ -581,7 +587,7 @@ export function ItemForm({
               id="description"
               name="description"
               rows={2}
-              {...draft.bind("description", item?.description ?? "")}
+              {...draft.bind("description", item?.description ?? initialValues.description ?? "")}
               placeholder="Brief description or item specifications..."
               className={inputClass("description")}
             />
@@ -670,7 +676,7 @@ export function ItemForm({
               min="1"
               step="1"
               required
-              {...draft.bind("spq", item?.spq ?? 1)}
+              {...draft.bind("spq", item?.spq ?? initialValues.spq ?? 1)}
               placeholder="e.g. 100"
               className={inputClass("spq")}
               {...ariaProps("spq")}
@@ -914,7 +920,7 @@ export function ItemForm({
               type="number"
               min="0.0001"
               step="0.0001"
-              {...draft.bind("volumeCbm", item?.volumeCbm ?? "")}
+              {...draft.bind("volumeCbm", item?.volumeCbm ?? initialValues.volumeCbm ?? "")}
               className={inputClass("volumeCbm")}
               {...ariaProps("volumeCbm")}
             />
@@ -1076,18 +1082,20 @@ export function ItemForm({
 
       {/* Form actions */}
       <div className={MASTER_DATA_STICKY_FORM_ACTION_ROW}>
+        {wrrResumeContext && <input type="hidden" name="wrrDraftId" value={wrrResumeContext.draftId} />}
+        {wrrResumeContext && <input type="hidden" name="wrrLineKey" value={wrrResumeContext.lineKey} />}
         <Link
           href={cancelHref}
           className={MASTER_DATA_SECONDARY_ACTION}
         >
-          Cancel
+          {cancelLabel}
         </Link>
         <button
           type="submit"
           disabled={isPending}
           className={MASTER_DATA_PRIMARY_ACTION}
         >
-          {isPending ? "Saving…" : isEdit ? "Save Changes" : "Create Item"}
+          {isPending ? "Saving…" : wrrResumeContext?.submitLabel ?? (isEdit ? "Save Changes" : "Create Item")}
         </button>
       </div>
     </form>

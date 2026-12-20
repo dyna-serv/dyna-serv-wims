@@ -24,6 +24,7 @@ import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/A
 import { CiPlImportModal } from "../../_components/CiPlImportModal";
 import { ChevronDown, ExternalLink, FileSpreadsheet, PlusCircle, Search } from "@/components/ui/icons";
 import { useOfflineStatus } from "@/lib/offline/provider";
+import { saveWrrCreationDraft } from "../_actions";
 
 const BUSINESS_ROLE_LABELS: Record<string, string> = {
   supplier: "Supplier",
@@ -61,10 +62,38 @@ interface WrrNewFormProps {
   canEnrollItems?: boolean;
 }
 
-export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems = false }: WrrNewFormProps) {
+export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems = false, initialDraft }: WrrNewFormProps & { initialDraft?: { id: string; payload: Record<string, string>; targetLineKey: string | null; resolvedItemId: string | null } }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [catalogItems, setCatalogItems] = useState(itemOptions);
-  const [importedLines, setImportedLines] = useState<ImportedWrrLine[]>([]);
+  const [importedLines, setImportedLines] = useState<ImportedWrrLine[]>(() => {
+    if (!initialDraft) return [];
+    const count = Number(initialDraft.payload.lineCount) || 0;
+    return Array.from({ length: count }, (_, index) => {
+      const value = (name: string) => initialDraft.payload[`line_${index}_${name}`] ?? "";
+      const itemId = value("itemId");
+      return {
+        itemId,
+        sourceItemCode: value("sourceItemCode"),
+        customerItemCode: value("customerItemCode"),
+        description: value("itemDescription"),
+        lotNumber: value("lotNumber"),
+        mfgDate: value("manufactureDate"),
+        expiryDate: value("expiryDate"),
+        expectedQty: value("expectedQty"),
+        sourceQuantity: value("sourceQuantity"),
+        quantityUnit: value("sourceQuantityUnit") === "boxes" ? "boxes" as const : "units" as const,
+        spq: value("sourceSpq"),
+        packageCount: value("expectedCartonCount"),
+        unitCbm: value("unitCbm"),
+        uom: value("uom"),
+        remarks: value("remarks"),
+        disposition: "store" as const,
+        itemWasMatched: value("importedLocked") === "true",
+        isImportedSource: value("isImportedSource") === "true",
+      };
+    });
+  });
   const shipmentDetailsHeadingRef = useRef<HTMLHeadingElement>(null);
   const [shipmentLineSuggestions, setShipmentLineSuggestions] = useState<SearchSuggestion[]>([]);
   const [unmappedLineNumbers, setUnmappedLineNumbers] = useState<number[]>([]);
@@ -78,25 +107,64 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
     },
     [],
   );
-  const handleItemEnrolled = useCallback((_lineIndex: number, item: WrrItemOption) => {
-    setCatalogItems((previous) => [...previous.filter((entry) => entry.id !== item.id), item]);
-  }, []);
-  const [flowType, setFlowType] = useState("");
-  const [vendorPartyId, setVendorPartyId] = useState("");
-  const [vendorSearch, setVendorSearch] = useState("");
+  useEffect(() => {
+    if (!initialDraft?.resolvedItemId || !initialDraft.targetLineKey || !jumpToShipmentLine) return;
+    const targetLineKey = initialDraft.targetLineKey;
+    const timeout = window.setTimeout(() => jumpToShipmentLine(targetLineKey), 120);
+    return () => window.clearTimeout(timeout);
+  }, [initialDraft?.resolvedItemId, initialDraft?.targetLineKey, jumpToShipmentLine]);
+  const [flowType, setFlowType] = useState(initialDraft?.payload.flowType ?? "");
+  const [vendorPartyId, setVendorPartyId] = useState(initialDraft?.payload.vendorPartyId ?? "");
+  const [vendorSearch, setVendorSearch] = useState(() => {
+    const party = vendorParties.find((entry) => entry.id === initialDraft?.payload.vendorPartyId);
+    return party ? `${party.code} — ${party.name}` : "";
+  });
   const [isVendorOpen, setIsVendorOpen] = useState(false);
   const vendorSearchRef = useRef<HTMLDivElement>(null);
 
   // Reserved up front for the auto-parse modal's document context and the
   // deterministic imported-line flow.
-  const [wrrId] = useState(() => crypto.randomUUID());
+  const [wrrId] = useState(() => initialDraft?.id ?? crypto.randomUUID());
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftError, setDraftError] = useState("");
   const [showImportModal, setShowImportModal] = useState(false);
   // Storage path of the CIPL this form's lines were parsed from. Submitted
   // with the WRR so wrr_documents.cipl_file_url points at the source document
   // instead of the object being left unreferenced in the private bucket.
-  const [ciplFileUrl, setCiplFileUrl] = useState<string | null>(null);
+  const [ciplFileUrl, setCiplFileUrl] = useState<string | null>(initialDraft?.payload.ciplFileUrl || null);
+  useEffect(() => {
+    if (!initialDraft) return;
+    for (const id of ["commercialInvoiceNo", "ipNumber", "mawbMblNumber"]) {
+      const input = document.getElementById(id) as HTMLInputElement | null;
+      const key = id === "commercialInvoiceNo" ? id : id;
+      if (input) input.value = initialDraft.payload[key] ?? "";
+    }
+    setCiplFileUrl(initialDraft.payload.ciplFileUrl || null);
+  }, [initialDraft]);
   const { connectivity } = useOfflineStatus();
   const offline = connectivity === "offline";
+
+  async function handleEnrollImportedLine(lineIndex: number) {
+    if (!formRef.current || savingDraft) return;
+    setSavingDraft(true);
+    setDraftError("");
+    const formData = new FormData(formRef.current);
+    const lineKey = `line-${lineIndex}`;
+    const result = await saveWrrCreationDraft(wrrId, lineKey, formData);
+    if (!result.ok) {
+      setDraftError(result.error);
+      setSavingDraft(false);
+      return;
+    }
+    const line = importedLines[lineIndex];
+    const params = new URLSearchParams({
+      code: line?.sourceItemCode ?? "",
+      organizationId: vendorPartyId,
+      wrrDraftId: wrrId,
+      wrrLineKey: lineKey,
+    });
+    router.push(`/master-data/items/new?${params.toString()}`);
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -116,7 +184,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
   const inheritedModel = selectedVendor?.defaultInventoryModel ?? "";
 
   return (
-    <form action={action} className="mt-6 space-y-6">
+    <form ref={formRef} action={action} className="mt-6 space-y-6">
       {/* Client-generated WRR id */}
       <input type="hidden" name="id" value={wrrId} />
       <input type="hidden" name="ciplFileUrl" value={ciplFileUrl ?? ""} />
@@ -190,7 +258,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
               const mawbInput = document.getElementById("mawbMblNumber") as HTMLInputElement | null;
               if (mawbInput) mawbInput.value = header.mawbMbl;
             }
-            setImportedLines(lines.map((line) => ({ ...line, itemWasMatched: Boolean(line.itemId) })));
+            setImportedLines(lines.map((line) => ({ ...line, itemWasMatched: Boolean(line.itemId), isImportedSource: true })));
             setCiplFileUrl(ciplFilePath);
           }}
         />
@@ -350,6 +418,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
             <input
               id="commercialInvoiceNo"
               name="commercialInvoiceNo"
+                defaultValue={initialDraft?.payload.commercialInvoiceNo ?? ""}
               type="text"
               placeholder="CIPL / commercial invoice reference"
               className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
@@ -367,6 +436,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
             <input
               id="ipNumber"
               name="ipNumber"
+              defaultValue={initialDraft?.payload.ipNumber ?? ""}
               type="text"
               placeholder="Import permit number"
               className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
@@ -384,6 +454,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
             <input
               id="mawbMblNumber"
               name="mawbMblNumber"
+              defaultValue={initialDraft?.payload.mawbMblNumber ?? ""}
               type="text"
               placeholder="Master Air Waybill / Bill of Lading number"
               className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
@@ -432,11 +503,14 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
             importedLines={importedLines}
             onRefresh={() => router.refresh()}
             onLineNavigationReady={handleLineNavigationReady}
-            onItemEnrolled={handleItemEnrolled}
+            onEnrollItem={handleEnrollImportedLine}
+            onImportedLinesChange={setImportedLines}
             canEnrollItems={canEnrollItems}
           />
         </div>
       </div>
+      {draftError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{draftError}</p>}
+      {savingDraft && <p role="status" className="text-sm text-text-grey">Saving WRR progress before opening item enrollment…</p>}
 
       {/* Form actions */}
       <div className="flex flex-wrap items-center gap-3 pt-2">

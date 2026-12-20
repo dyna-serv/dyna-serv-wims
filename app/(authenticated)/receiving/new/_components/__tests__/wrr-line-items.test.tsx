@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WrrLineItems } from "../wrr-line-items";
 
@@ -60,7 +60,7 @@ describe("WrrLineItems mobile item selection", () => {
     fireEvent.click(screen.getByRole("option", { name: /DSGC-ITEM-1/ }));
 
     expect(input).toHaveValue("DSGC-ITEM-1");
-    expect(screen.getByDisplayValue("Test material description")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Item Description" })).toHaveValue("Test material description");
     expect(screen.getByDisplayValue("piece")).toBeInTheDocument();
     expect(screen.getByText("0 cartons × SPQ 100.")).toBeInTheDocument();
   });
@@ -136,5 +136,23 @@ describe("WrrLineItems mobile item selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh item catalog" }));
 
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("deletes a selected imported line and keeps remaining source rows aligned", async () => {
+    const onImportedLinesChange = vi.fn();
+    const importedLines = [
+      { itemId: "", sourceItemCode: "SOURCE-1", customerItemCode: "CUST-1", lotNumber: "", mfgDate: "", expiryDate: "", expectedQty: "100", unitCbm: "0.1", uom: "piece", remarks: "", disposition: "store" as const, isImportedSource: true },
+      { itemId: "", sourceItemCode: "SOURCE-2", customerItemCode: "CUST-2", lotNumber: "", mfgDate: "", expiryDate: "", expectedQty: "200", unitCbm: "0.2", uom: "piece", remarks: "", disposition: "store" as const, isImportedSource: true },
+    ];
+    render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[]} importedLines={importedLines} onImportedLinesChange={onImportedLinesChange} />);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete line 1" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Delete line 1" }));
+
+    expect(onImportedLinesChange).toHaveBeenCalledOnce();
+    expect(onImportedLinesChange.mock.calls[0][0]).toHaveLength(1);
+    expect(onImportedLinesChange.mock.calls[0][0][0].sourceItemCode).toBe("SOURCE-2");
+    expect(screen.getByRole("combobox", { name: "DSGC Item Number" })).toHaveValue("SOURCE-2");
+    expect(screen.queryByRole("button", { name: "Delete line 2" })).not.toBeInTheDocument();
   });
 });

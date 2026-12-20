@@ -110,6 +110,15 @@ function isSummaryRow(row: unknown[]): boolean {
   });
 }
 
+/** Identifies a secondary, aggregated footer table beneath the item table. */
+function isSecondarySummaryHeader(row: unknown[]): boolean {
+  const labels = row.map((cell) => String(cell ?? "").trim().toLowerCase().replace(/\s+/g, " "));
+  const hasHsCode = labels.some((label) => /^(?:hs\s*code|harmonized\s+system\s+code)$/.test(label));
+  const hasDescription = labels.some((label) => /^(?:description|descriptions|goods\s+description)$/.test(label));
+  const hasQuantity = labels.some((label) => /^(?:qty|quantity|total\s+qty|total\s+quantity)$/.test(label));
+  return hasHsCode && hasDescription && hasQuantity;
+}
+
 export type CiplColumn =
   | "lineNo" | "itemCode" | "customerItemCode" | "description" | "lotNumber"
   | "mfgDate" | "expiryDate" | "cbm" | "spq" | "noOfPackages" | "expectedQty"
@@ -432,6 +441,11 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       const row = rawRows[r];
       if (!row || row.length === 0) continue;
 
+      // Invoices may append an HS-code/amount breakdown after the CIPL item
+      // table. It can reuse the customer's part-number and quantity columns,
+      // so stop before those aggregate rows can be mistaken for more items.
+      if (isSecondarySummaryHeader(row)) break;
+
       // Some files label their only code column "Item". Accept a textual
       // code there, while keeping numeric line indexes out of item identity.
       const itemColumnValue = colMap["lineNo"] !== undefined ? row[colMap["lineNo"]] : undefined;
@@ -446,6 +460,12 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       const packageCountRaw = colMap["noOfPackages"] !== undefined ? row[colMap["noOfPackages"]] : undefined;
       const spqRaw = colMap["spq"] !== undefined ? row[colMap["spq"]] : undefined;
       const cbmRaw = colMap["cbm"] !== undefined ? row[colMap["cbm"]] : undefined;
+
+      // When a real supplier part-number column is present, a row with no
+      // supplier code and no line number is not an item row. This excludes
+      // HS-code detail rows whose numeric HS code happens to occupy Cust P/N.
+      const lineNumber = colMap["lineNo"] !== undefined ? numberFrom(itemColumnValue, "line number", r + 1, []) : undefined;
+      if (colMap["itemCode"] !== undefined && !itemCodeRaw && lineNumber === undefined) continue;
 
       // Skip summary, footer, or HS Code breakdown rows
       if (isSummaryRow(row)) continue;

@@ -4,7 +4,7 @@
 // independently `db-migration-verifier`-verified schema amendment and is
 // intentionally NOT scaffolded here — it is added once its own
 // verification pass is complete.
-import { pgTable, uuid, varchar, text, integer, decimal, date, timestamp, index, unique, check } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, integer, decimal, date, timestamp, index, unique, check, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { flowTypeEnum, wrrStatusEnum, conformanceStatusEnum, nonConformanceReasonEnum } from "./enums";
 import { parties } from "./parties";
@@ -28,6 +28,21 @@ export const wrrDocuments = pgTable("wrr_documents", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/** Private, non-inventory form state used while an operator enrolls an unmapped item. */
+export const wrrCreationDrafts = pgTable("wrr_creation_drafts", {
+  id: uuid("id").primaryKey(),
+  createdByUserId: uuid("created_by_user_id").notNull(),
+  vendorPartyId: uuid("vendor_party_id").references(() => parties.id).notNull(),
+  flowType: flowTypeEnum("flow_type").notNull(),
+  formPayload: jsonb("form_payload").$type<Record<string, unknown>>().notNull(),
+  targetLineKey: varchar("target_line_key", { length: 100 }),
+  resolvedItemId: uuid("resolved_item_id").references(() => items.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  ownerIdIndex: index("wrr_creation_drafts_owner_id_idx").on(table.createdByUserId, table.id),
+}));
 
 export const wrrItems = pgTable("wrr_items", {
   id: uuid("id").primaryKey().defaultRandom(),

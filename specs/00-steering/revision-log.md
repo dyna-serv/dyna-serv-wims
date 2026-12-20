@@ -1,4 +1,16 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-21 — WRR enrollment resumes from a persisted draft
+
+The Product Owner confirmed both approvals for replacing WRR's inline item
+enrollment popup with the complete Data Management Item Enrollment page. The
+approved design stores the WRR creation payload in a private, owner-scoped,
+non-inventory draft row, reuses the existing item creation/validation path,
+returns with a stable target-line key, and removes the saved payload in the
+successful WRR creation transaction. Item enrollment errors preserve the
+existing form; cancellation returns to the saved WRR. Reviewed Apple HIG
+Navigation, Entering Data, Feedback, and Layout guidance alongside the
+approved UI plan and receiving/enrollment specifications.
+
 ## 2026-12-20 — Approval queue responsive review and action feedback
 
 The Approval Queue keeps the existing approval lifecycle: create a request,

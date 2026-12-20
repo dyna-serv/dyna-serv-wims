@@ -431,19 +431,28 @@ keyboard file chooser alongside drag-and-drop, and retain legible type and focus
 states. This changes presentation only; the import workflow and field contract
 remain as specified above.
 
-**Inline item recovery pass — 2026-12-21.** Unmatched extracted rows may be
-applied to the WRR draft with their source values retained. The operator resolves
-each row by selecting an existing item or opening an in-context enrollment
-dialog. Enrollment calls `06`'s existing `createItem` command and item parser,
-including its `items.manage` check and duplicate-code/barcode validation; it
-does not create a receiving-side item record. A successful result selects that
-item on the same WRR line and uses its verified SPQ and volume. The compact
-unmapped-line navigator targets the existing line cards without changing the
-form's workflow. This pass consulted Apple HIG Sheets, Layout, and Accessibility
-topics alongside the approved `06`/`07` designs, the steering UI plan, and the
-local `/ui-ux-pro-max` guidance. The modal keeps the parent draft in place, uses
-an internally scrolling body and fixed action row, and provides keyboard and
-touch-accessible navigation and feedback.
+**Inline item recovery pass — 2026-12-21 (superseded by approved amendment).**
+The initial implementation used an in-context dialog and preserved the parent
+form in React state. This was superseded by the approved server-persisted resume
+contract in [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md).
+
+**Resumable item enrollment — 2026-12-21.** An unmapped imported line saves
+the complete WRR form into `wrr_creation_drafts` before navigating to the
+existing `/master-data/items/new` form. The saved draft is separate from
+`wrr_documents` and cannot create or count as receiving inventory. The page
+passes an opaque context containing draft ID and stable line key; server-side
+checks re-resolve ownership, `receiving.confirm`, source scope, and the
+`items.manage` gate. Existing item form validation and `createItem` remain
+authoritative. On success, return loads the saved payload, applies only the
+new item mapping, recalculates total units/carton conversion from enrolled SPQ
+and UOM, and scrolls/highlights the target line. Failed save remains on the
+item form with entered values; cancel returns to the draft with no item write.
+The draft is deleted only with successful WRR creation. Draft upsert and
+callback are idempotent; repeated clicks cannot create extra drafts or replace
+the resolved line item. RLS denies cross-user and out-of-scope access. Reviewed
+Apple HIG Navigation, Entering Data, and Feedback guidance alongside the approved UI
+plan and `06`/`07` specs; use accessible web navigation, visible return context,
+field-preserving validation, and confirmed success feedback.
 
 ### 5.2 Scan-line state and discrepancy
 

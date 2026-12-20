@@ -2,6 +2,10 @@
 
 Status: Approved
 
+## Approved amendment — resumable WRR creation during item enrollment (2026-12-21)
+
+See [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md). For an imported unmapped line, the operator can save the entire in-progress WRR form as a private server-side draft and continue in the existing Master Data item enrollment page. Draft save has no inventory, pallet, or receiving side effects. The enrollment page uses the existing validation and item creation command. Success returns to the same draft and maps only the originating line; cancel returns without creating an item; failure preserves the enrollment form values. Draft ownership/scope, callback idempotency, quantity conversion from enrolled SPQ/UOM, and removal only after successful WRR creation are required.
+
 ## Approved amendment — shared Storage position capacity (2026-12-18)
 
 Receiving location assignments SHALL count each original pallet once per

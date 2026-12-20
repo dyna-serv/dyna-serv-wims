@@ -4,6 +4,15 @@
 
 Status: Approved
 
+## Approved WRR item-enrollment resume amendment (2026-12-21)
+
+See [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md).
+
+- [ ] Add `wrr_creation_drafts` with owner, source Organization/Inventory Model, JSONB form payload, target line key/item, timestamps, validation constraints, and idempotent draft ID.
+- [ ] Delete a completed creation draft transactionally when its WRR is successfully created; leave it intact when validation or creation fails.
+- [x] Product Owner approval — User, 2026-12-21 (“both parties approved”).
+- [x] Second approver approval — User, 2026-12-21 (“both parties approved”).
+
 ## Superseding amendment — pallet scanning with internal digital carton identities (2026-12-18)
 
 - [x] Product Owner approved the attached Master Inventory implementation plan — User, 2026-12-18.

@@ -22,7 +22,7 @@ import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
 import { DatePickerField } from "@/components/ui/DatePickerField";
 import { ItemSearchCombobox } from "./ItemSearchCombobox";
 import type { SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
-import { InlineItemEnrollmentModal } from "./InlineItemEnrollmentModal";
+import { Trash2 } from "@/components/ui/icons";
 
 export interface ImportedWrrLine {
   itemId: string;
@@ -42,6 +42,7 @@ export interface ImportedWrrLine {
   remarks: string;
   disposition: "store" | "inspect";
   itemWasMatched?: boolean;
+  isImportedSource?: boolean;
 }
 
 interface LineState {
@@ -103,7 +104,8 @@ export function WrrLineItems({
   importedLines,
   onRefresh,
   onLineNavigationReady,
-  onItemEnrolled,
+  onEnrollItem,
+  onImportedLinesChange,
   canEnrollItems = true,
 }: {
   flowType: string;
@@ -112,12 +114,12 @@ export function WrrLineItems({
   importedLines?: ImportedWrrLine[];
   onRefresh?: () => void;
   onLineNavigationReady?: (suggestions: SearchSuggestion[], jump: (id: string) => void, unmappedLineNumbers: number[]) => void;
-  onItemEnrolled?: (lineIndex: number, item: WrrItemOption) => void;
+  onEnrollItem?: (lineIndex: number) => void;
+  onImportedLinesChange?: (lines: ImportedWrrLine[]) => void;
   canEnrollItems?: boolean;
 }) {
   const [lines, setLines] = useState<LineState[]>([{ ...EMPTY_LINE }]);
   const previousImportedLines = useRef<ImportedWrrLine[] | null>(null);
-  const [enrollmentTarget, setEnrollmentTarget] = useState<{ index: number; code: string } | null>(null);
   const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
   const codeFor = useCallback((item: WrrItemOption): string => {
     return flowType === "trading"
@@ -229,7 +231,7 @@ export function WrrLineItems({
     target.focus({ preventScroll: true });
   }, []);
   const unmappedLineNumbers = useMemo(
-    () => lines.flatMap((line, index) => importedLines?.[index] && !line.itemId ? [index + 1] : []),
+    () => lines.flatMap((line, index) => importedLines?.[index]?.isImportedSource && !line.itemId ? [index + 1] : []),
     [importedLines, lines],
   );
   useEffect(() => {
@@ -287,6 +289,11 @@ export function WrrLineItems({
   }
 
   function removeLine(index: number) {
+    if (importedLines) {
+      const remainingImportedLines = importedLines.filter((_, lineIndex) => lineIndex !== index);
+      previousImportedLines.current = remainingImportedLines;
+      onImportedLinesChange?.(remainingImportedLines);
+    }
     setLines((prev) => prev.filter((_, i) => i !== index));
   }
 
@@ -319,7 +326,7 @@ export function WrrLineItems({
       <input type="hidden" name="lineCount" value={lines.length} />
 
       {lines.map((line, index) => {
-        const isCiplLine = Boolean(importedLines?.[index]);
+        const isCiplLine = Boolean(importedLines?.[index]?.isImportedSource);
         const isImported = line.importedLocked;
         const selectedItem = itemOptions.find((item) => item.id === line.itemId);
         const isPerishable = Boolean(selectedItem?.isPerishable);
@@ -346,13 +353,15 @@ export function WrrLineItems({
                 )}
                 {isCiplLine && !isImported && <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-brand-navy">From CIPL</span>}
               </div>
-              {lines.length > 1 && !isCiplLine && (
+              {lines.length > 1 && (
                 <button
                   type="button"
                   onClick={() => removeLine(index)}
-                  className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors focus:outline-hidden focus:ring-2 focus:ring-rose-500"
+                  aria-label={`Delete line ${index + 1}`}
+                  title="Delete line"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 transition-colors hover:bg-rose-100 focus:outline-hidden focus:ring-2 focus:ring-rose-500"
                 >
-                  Remove Line
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -363,6 +372,12 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_lotNumber`} value={line.lotNumber} />
             <input type="hidden" name={`line_${index}_expectedCartonCount`} value={line.cartonQty} />
             <input type="hidden" name={`line_${index}_disposition`} value="store" />
+            <input type="hidden" name={`line_${index}_itemDescription`} value={line.itemDescription} />
+            <input type="hidden" name={`line_${index}_sourceQuantity`} value={line.sourceQuantity} />
+            <input type="hidden" name={`line_${index}_sourceQuantityUnit`} value={line.sourceQuantityUnit} />
+            <input type="hidden" name={`line_${index}_sourceSpq`} value={line.sourceSpq} />
+            <input type="hidden" name={`line_${index}_isImportedSource`} value={isCiplLine ? "true" : "false"} />
+            <input type="hidden" name={`line_${index}_importedLocked`} value={isImported ? "true" : "false"} />
 
             {/* Let fields wrap according to the space inside the form card. */}
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
@@ -382,7 +397,7 @@ export function WrrLineItems({
                     selectedItemCode={line.itemCode}
                     selectedItemDescription={line.itemDescription}
                     onSelectItem={(item) => chooseItem(index, item.id)}
-                    onEnroll={(code) => setEnrollmentTarget({ index, code })}
+                    onEnroll={() => onEnrollItem?.(index)}
                     canEnroll={canEnrollItems && flowType !== "supplies"}
                     importedFromDocument={isCiplLine}
                     onInputValueChange={(value) => editItemCode(index, value)}
@@ -592,25 +607,6 @@ export function WrrLineItems({
                 </p>
               </div>
             </div>
-            {enrollmentTarget?.index === index && <InlineItemEnrollmentModal
-              open
-              flowType={flowType}
-              organizationId={vendorPartyId}
-              itemCode={enrollmentTarget.code || line.sourceItemCode || line.itemCode}
-              customerItemCode={line.customerItemCode}
-              description={line.itemDescription}
-              uom={line.uom}
-              spq={line.sourceSpq || (line.expectedQty && line.cartonQty && Number(line.cartonQty) > 0
-                ? String(Number(line.expectedQty) / Number(line.cartonQty))
-                : "")}
-              unitCbm={line.unitCbm}
-              onCancel={() => setEnrollmentTarget(null)}
-              onCreated={(item) => {
-                applyItemToLine(index, item);
-                onItemEnrolled?.(index, item);
-                setEnrollmentTarget(null);
-              }}
-            />}
           </div>
         );
       })}

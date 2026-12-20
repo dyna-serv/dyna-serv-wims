@@ -12,8 +12,8 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-messages";
 import { db as _db } from "@/lib/db/client";
 import { createItem, updateItem, deactivateItem } from "@/lib/actions/items";
+import { loadWrrCreationDraft } from "../../receiving/new/_actions";
 import { getItemOperationalRecords } from "@/lib/db/queries/items";
-import { listActiveWrrItemOptions, type WrrItemOption } from "@/lib/db/queries/items";
 
 // ---------------------------------------------------------------------------
 // FormState
@@ -23,7 +23,6 @@ export type ItemFormState = {
   ok?: boolean;
   error?: string;
   fieldErrors?: Record<string, string>;
-  createdItem?: WrrItemOption;
 };
 
 // ---------------------------------------------------------------------------
@@ -125,7 +124,16 @@ export async function createWrrItemAction(
   }
 
   const resolver = await createPageResolver();
+  const wrrDraftId = String(formData.get("wrrDraftId") ?? "").trim();
+  const wrrLineKey = String(formData.get("wrrLineKey") ?? "").trim();
+  if (!wrrDraftId || !/^line-\d+$/.test(wrrLineKey)) {
+    return { error: "The WRR line context is invalid. Return to the WRR and open item enrollment again." };
+  }
   const input = parseItemFormData(formData);
+  const draft = await loadWrrCreationDraft(wrrDraftId);
+  if (!draft || draft.targetLineKey !== wrrLineKey || draft.vendorPartyId !== input.defaultSupplierPartyId) {
+    return { error: "This WRR draft or source Organization is no longer available. Return to the WRR and open item enrollment again." };
+  }
   let result: Awaited<ReturnType<typeof createItem>>;
   try {
     result = await createItem(resolver, input);
@@ -141,11 +149,7 @@ export async function createWrrItemAction(
 
   revalidatePath("/master-data/items");
   revalidatePath("/enrollment");
-  const createdItem = (await listActiveWrrItemOptions(_db)).find((item) => item.id === result.data.id);
-  if (!createdItem) {
-    return { error: "The item was created, but its details could not be loaded into this WRR line. Refresh the item catalog and select it to continue." };
-  }
-  return { ok: true, createdItem };
+  redirect(`/receiving/new?resumeDraftId=${encodeURIComponent(wrrDraftId)}&lineKey=${encodeURIComponent(wrrLineKey)}&itemId=${encodeURIComponent(result.data.id)}`);
 }
 
 // ---------------------------------------------------------------------------
