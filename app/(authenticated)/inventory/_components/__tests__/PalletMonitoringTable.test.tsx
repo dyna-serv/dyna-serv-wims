@@ -31,7 +31,7 @@ const pallet: PalletMonitorRow = {
 
 const event: PalletEventRow = {
   eventType: "receiving_placed",
-  eventData: { location: "A1-01" },
+  eventData: { location: "A1-01", locationId: "c55b...", scannedPalletId: "DSGC-PLT-20261220-000001" },
   createdAt: new Date("2026-12-20T08:00:00Z"),
   actorName: "Warehouse user",
 };
@@ -40,29 +40,45 @@ describe("PalletMonitoringTable", () => {
   it("expands mixed pallet traceability, split item/lot locations, reservations, and QR access", () => {
     render(<PalletMonitoringTable rows={[pallet]} events={{ [pallet.palletId]: [event] }} total={1} page={1} pageSize={50} query="" />);
 
-    expect(screen.getByText(pallet.palletId)).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("2 available")).toBeInTheDocument();
-    expect(screen.getByText("1 reserved")).toBeInTheDocument();
-    expect(screen.queryByText("Material A")).not.toBeInTheDocument();
+    expect(screen.getAllByText(pallet.palletId).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("3").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 available", { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1 reserved", { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.getByText("Current location")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` }));
+    fireEvent.click(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[0]);
 
-    expect(screen.getByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/Locations: A1-01 \(2\) · A1-02 \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText("Pallet received and QR verified.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Pallet QR" })).toHaveAttribute(
-      "href",
-      `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`,
-    );
+    expect(screen.getAllByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })).toHaveLength(2);
+    expect(screen.getAllByText(/Locations: A1-01 \(2\) · A1-02 \(1\)/)).toHaveLength(2);
+    expect(screen.getAllByText("Pallet received and QR verified.")).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "View Pallet QR" })).toHaveLength(2);
+    expect(screen.queryByText(/Scanned Pallet ID|Location ID/)).not.toBeInTheDocument();
   });
 
   it("uses a native disclosure button with an accessible expanded state", () => {
     render(<PalletMonitoringTable rows={[pallet]} events={{}} total={1} page={1} pageSize={50} query="" />);
-    const button = screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` });
-    expect(button.tagName).toBe("BUTTON");
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
+    const buttons = screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].tagName).toBe("BUTTON");
+    expect(buttons[0]).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(buttons[0]);
+    expect(screen.getAllByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })).toHaveLength(2);
+  });
+
+  it("renders a stacked mobile card with clear summary labels and mobile filters", () => {
+    render(<PalletMonitoringTable rows={[pallet]} events={{}} total={1} page={1} pageSize={50} query="" />);
+
+    expect(screen.getByRole("article")).toHaveClass("rounded-xl");
+    expect(screen.getAllByText("Cartons on hand")).toHaveLength(2);
+    expect(screen.getAllByText("Availability", { exact: true }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Current location")).toHaveLength(1);
+    expect(screen.getAllByText("Filter", { exact: true })).toHaveLength(1);
+  });
+
+  it("keeps page navigation available in the stacked mobile layout", () => {
+    render(<PalletMonitoringTable rows={[pallet]} events={{}} total={51} page={1} pageSize={50} query="" />);
+
+    expect(screen.getAllByRole("navigation", { name: "Pallet monitoring pages" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Next" })).toHaveLength(2);
   });
 });

@@ -42,12 +42,75 @@ function formatEventType(eventType: string): string {
 
 function formatEventDetails(eventData: Record<string, unknown>): string[] {
   return Object.entries(eventData)
-    .filter(([, value]) => value !== null && ["string", "number", "boolean"].includes(typeof value))
+    .filter(([key, value]) => {
+      const isInternalId = key.toLowerCase() === "id" || /(?:Id|_id)$/.test(key);
+      return !isInternalId && value !== null && ["string", "number", "boolean"].includes(typeof value);
+    })
     .slice(0, 4)
     .map(([key, value]) => {
       const label = EVENT_FIELD_LABELS[key] ?? key.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
       return `${label}: ${String(value)}`;
     });
+}
+
+function PalletDetails({ row, events, id }: { row: PalletMonitorRow; events: PalletEventRow[]; id: string }) {
+  return (
+    <div id={id} className="border-t border-blue-100 bg-[#F8FAFF] px-3 py-3 sm:px-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h3 className="font-heading text-title-sm font-semibold text-on-surface">Items and lots</h3>
+        <Link
+          href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`}
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-3 font-label text-label-sm font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy sm:w-auto"
+        >
+          View Pallet QR
+        </Link>
+      </div>
+      {row.contents.length ? (
+        <ul className="mt-3 divide-y divide-blue-100 rounded-lg border border-blue-100 bg-surface-white px-3">
+          {row.contents.map((content, index) => {
+            const allocations = row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId);
+            return (
+              <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-w-0 gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                <div className="min-w-0">
+                  <p className="break-words font-label text-label-sm font-semibold text-on-surface">{content.itemName}</p>
+                  <p className="mt-1 break-words font-mono text-body-xs text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
+                </div>
+                <p className="font-body text-body-sm font-semibold tabular-nums text-on-surface sm:text-right">{content.cartons.toLocaleString()} cartons</p>
+                <p className="min-w-0 break-words font-body text-body-sm text-text-grey sm:col-span-2">
+                  {allocations.length
+                    ? `Location${allocations.length === 1 ? "" : "s"}: ${allocations.map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ")}`
+                    : "No current location allocation."}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-2 rounded-lg border border-blue-100 bg-surface-white px-3 py-3 font-body text-body-sm text-text-grey">No cartons are currently on hand for this pallet.</p>
+      )}
+      <section aria-labelledby={`history-title-${id}`} className="mt-4 border-t border-blue-100 pt-3">
+        <h3 id={`history-title-${id}`} className="font-heading text-title-sm font-semibold text-on-surface">Movement history</h3>
+        {events.length ? (
+          <ol className="mt-2 divide-y divide-blue-100">
+            {events.map((event, index) => {
+              const details = formatEventDetails(event.eventData);
+              return (
+                <li key={`${event.createdAt.toISOString()}:${event.eventType}:${index}`} className="grid gap-x-3 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <p className="font-label text-label-sm font-semibold text-on-surface">{formatEventType(event.eventType)}</p>
+                  <p className="font-body text-body-sm text-text-grey sm:text-right">
+                    <time dateTime={event.createdAt.toISOString()}>{event.createdAt.toLocaleString()}</time> · {event.actorName ?? "Unknown user"}
+                  </p>
+                  {details.length > 0 && <p className="break-words font-body text-body-sm text-text-grey sm:col-span-2">{details.join(" · ")}</p>}
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="mt-2 font-body text-body-sm text-text-grey">No recorded pallet movements.</p>
+        )}
+      </section>
+    </div>
+  );
 }
 
 function shortenPalletId(palletId: string): string {
@@ -57,6 +120,26 @@ function shortenPalletId(palletId: string): string {
     return `${palletId.slice(0, lastSeparator)}…${palletId.slice(lastSeparator + 1)}`;
   }
   return `${palletId.slice(0, 17)}…${palletId.slice(-6)}`;
+}
+
+function getAvailability(row: PalletMonitorRow) {
+  if (row.onHandCartons <= 0) return "No stock";
+  if (row.availableCartons <= 0 && row.reservedCartons > 0) return "Reserved";
+  if (row.availableCartons <= 0) return "Unavailable";
+  return row.reservedCartons > 0 ? "Partly available" : "Available";
+}
+
+function availabilityClass(availability: string) {
+  if (availability === "Available" || availability === "Partly available") return "bg-status-available/10 text-status-available";
+  if (availability === "No stock") return "bg-surface-light-grey text-text-grey";
+  return "bg-status-pending/10 text-status-pending";
+}
+
+function locationSummary(row: PalletMonitorRow) {
+  const locations = row.currentLocations.filter((location) => location.cartons > 0);
+  return locations.length
+    ? locations.map((location) => `${location.label ?? "Unlabeled"} (${location.cartons})`).join(" · ")
+    : "No current location";
 }
 
 export function PalletMonitoringTable({
@@ -126,10 +209,69 @@ export function PalletMonitoringTable({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 border-b border-outline-variant/40 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/40 px-3 py-2.5">
         <p className="font-label text-label-sm font-semibold text-on-surface">Original pallets</p>
-        <p className="font-mono text-mono-xs text-text-grey">Showing {total ? (page - 1) * pageSize + 1 : 0}–{(page - 1) * pageSize + rows.length} of {total}</p>
+        <div className="flex items-center gap-2">
+          <p className="font-body text-body-sm text-text-grey">Showing {total ? (page - 1) * pageSize + 1 : 0}–{(page - 1) * pageSize + rows.length} of {total}</p>
+          <details className="relative md:hidden">
+            <summary aria-label="Filter pallets" className={`inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1 rounded-lg border border-outline-variant px-2.5 transition-colors [&::-webkit-details-marker]:hidden ${filter === "all" ? "bg-surface-white text-text-grey" : "bg-brand-navy/10 text-brand-navy"}`}>
+              <Filter size={15} aria-hidden="true" />
+              <span className="font-label text-label-xs font-semibold">Filter</span>
+            </summary>
+            <div className="absolute right-0 z-20 mt-1 w-52 rounded-lg border border-outline-variant bg-surface-white p-1.5 shadow-elevation-2">
+              {(["all", "with-stock", "split", "reserved", "inspection"] as const).map((value) => {
+                const label = value === "all" ? "All pallets" : value === "with-stock" ? "With stock" : value === "split" ? "Split locations" : value === "reserved" ? "Reserved cartons" : "Inspection hold";
+                return <Link key={value} href={hrefFor({ page: 1, filter: value })} aria-current={filter === value ? "true" : undefined} className={`block rounded-md px-3 py-2.5 font-label text-label-sm font-semibold ${filter === value ? "bg-brand-navy text-surface-white" : "text-on-surface hover:bg-surface-light-grey"}`}>{label}</Link>;
+              })}
+            </div>
+          </details>
+        </div>
       </div>
+      <div className="space-y-3 p-3 md:hidden">
+        {rows.map((row) => {
+          const isOpen = expanded.has(row.palletId);
+          const availability = getAvailability(row);
+          const locations = locationSummary(row);
+          const detailsId = `mobile-pallet-details-${row.id}`;
+          return (
+            <article key={row.id} className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-white shadow-xs">
+              <button
+                type="button"
+                onClick={() => toggle(row.palletId)}
+                aria-expanded={isOpen}
+                aria-controls={detailsId}
+                aria-label={`${isOpen ? "Collapse" : "Expand"} pallet ${row.palletId} details`}
+                className="block min-h-11 w-full p-3.5 text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-navy"
+              >
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 break-all font-mono text-body-md font-semibold leading-snug text-brand-navy">{row.palletId}</span>
+                  <span className={`inline-flex min-h-7 shrink-0 items-center rounded-full px-2.5 py-1 font-label text-label-xs font-semibold ${availabilityClass(availability)}`}>{availability}</span>
+                </span>
+                <span className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-outline-variant/40 pt-3 text-left">
+                  <span className="min-w-0">
+                    <span className="block font-label text-label-xs font-semibold uppercase tracking-wide text-text-grey">Cartons on hand</span>
+                    <span className="mt-0.5 block font-mono text-body-md font-semibold tabular-nums text-on-surface">{row.onHandCartons.toLocaleString()}</span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-label text-label-xs font-semibold uppercase tracking-wide text-text-grey">Availability</span>
+                    <span className="mt-0.5 block break-words font-body text-body-sm font-medium text-on-surface">{row.availableCartons.toLocaleString()} available{row.reservedCartons > 0 ? ` · ${row.reservedCartons.toLocaleString()} reserved` : ""}</span>
+                  </span>
+                  <span className="col-span-2 min-w-0 border-t border-outline-variant/30 pt-2">
+                    <span className="block font-label text-label-xs font-semibold uppercase tracking-wide text-text-grey">Current location</span>
+                    <span className="mt-0.5 block break-words font-body text-body-sm text-on-surface">{locations}</span>
+                  </span>
+                </span>
+                <span className="mt-3 flex min-h-11 items-center justify-between border-t border-outline-variant/40 pt-2 font-label text-label-sm font-semibold text-brand-navy">
+                  {isOpen ? "Hide pallet details" : "View pallet details"}
+                  <ChevronDown size={18} className={`transition-transform ${isOpen ? "rotate-180" : "rotate-0"}`} aria-hidden="true" />
+                </span>
+              </button>
+              {isOpen && <PalletDetails row={row} events={events[row.palletId] ?? []} id={detailsId} />}
+            </article>
+          );
+        })}
+      </div>
+      <div className="hidden md:block">
       <table className="bui-table w-full">
         <caption className="sr-only">Pallet stock and location monitoring</caption>
         <thead>
@@ -165,22 +307,8 @@ export function PalletMonitoringTable({
         </thead>
         {rows.map((row) => {
           const isOpen = expanded.has(row.palletId);
-          const palletEvents = events[row.palletId] ?? [];
           const locations = row.currentLocations.filter((location) => location.cartons > 0);
-          const availability = row.onHandCartons <= 0
-            ? "No stock"
-            : row.availableCartons <= 0 && row.reservedCartons > 0
-              ? "Reserved"
-              : row.availableCartons <= 0
-                ? "Unavailable"
-                : row.reservedCartons > 0
-                  ? "Partly available"
-                  : "Available";
-          const availabilityClass = availability === "Available" || availability === "Partly available"
-            ? "bg-status-available/10 text-status-available"
-            : availability === "No stock"
-              ? "bg-surface-light-grey text-text-grey"
-              : "bg-status-pending/10 text-status-pending";
+          const availability = getAvailability(row);
 
           return (
             <tbody key={row.id} className="border-b border-outline-variant/40 last:border-b-0">
@@ -202,7 +330,7 @@ export function PalletMonitoringTable({
                   </span>
                 </td>
                 <td>
-                  <span className={`inline-flex max-w-full truncate rounded-full px-2 py-0.5 font-label text-label-xs font-semibold ${availabilityClass}`}>
+                  <span className={`inline-flex max-w-full truncate rounded-full px-2 py-0.5 font-label text-label-xs font-semibold ${availabilityClass(availability)}`}>
                     {availability}
                   </span>
                   <span className="mt-0.5 block truncate font-mono text-mono-xs text-text-grey">
@@ -213,7 +341,7 @@ export function PalletMonitoringTable({
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    aria-controls={`pallet-details-${row.id}`}
+                  aria-controls={`desktop-pallet-details-${row.id}`}
                     aria-label={`${isOpen ? "Collapse" : "Expand"} pallet ${row.palletId} details`}
                     className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-text-grey transition-colors hover:bg-surface-light-grey hover:text-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
                   >
@@ -223,58 +351,8 @@ export function PalletMonitoringTable({
               </tr>
               {isOpen && (
                 <tr>
-                  <td id={`pallet-details-${row.id}`} colSpan={5} className="!h-auto !p-0">
-                    <div className="border-t border-blue-100 bg-[#F8FAFF] px-3 py-3 sm:px-4">
-                    <div className="max-w-3xl">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 pb-2">
-                      <p className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</p>
-                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-8 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-2.5 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">View Pallet QR</Link>
-                    </div>
-                    <section aria-labelledby={`contents-title-${row.id}`} className="min-w-0">
-                        <h3 id={`contents-title-${row.id}`} className="font-label text-label-sm font-semibold text-on-surface">Items &amp; Lots</h3>
-                        {row.contents.length ? (
-                          <ul className="mt-1 divide-y divide-blue-100 rounded-lg border border-blue-100 bg-surface-white px-3">
-                            {row.contents.map((content, index) => {
-                              const allocations = row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId);
-                              return (
-                                <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-w-0 gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                                  <div className="min-w-0">
-                                    <p className="break-words font-label text-label-sm font-semibold text-on-surface">{content.itemName}</p>
-                                    <p className="mt-0.5 break-all font-mono text-label-xs text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
-                                  </div>
-                                  <p className="font-mono text-label-xs font-semibold tabular-nums text-on-surface sm:text-right">{content.cartons.toLocaleString()} cartons</p>
-                                  <p className="min-w-0 break-words font-body text-body-xs text-text-grey sm:col-span-2">
-                                    {allocations.length
-                                      ? `Location${allocations.length === 1 ? "" : "s"}: ${allocations.map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ")}`
-                                      : "No current location allocation."}
-                                  </p>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        ) : <p className="mt-1 py-2 font-body text-body-xs text-text-grey">No cartons are currently on hand for this pallet.</p>}
-                    </section>
-                    <section aria-labelledby={`history-title-${row.id}`} className="mt-3 border-t border-blue-100 pt-2">
-                        <h3 id={`history-title-${row.id}`} className="font-label text-label-sm font-semibold text-on-surface">Movement history</h3>
-                        {palletEvents.length ? (
-                          <ol className="mt-1 divide-y divide-blue-100">
-                            {palletEvents.map((event, index) => {
-                              const details = formatEventDetails(event.eventData);
-                              return (
-                                <li key={`${event.createdAt.toISOString()}:${event.eventType}:${index}`} className="grid gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto]">
-                                  <p className="font-label text-label-xs font-semibold text-on-surface">{formatEventType(event.eventType)}</p>
-                                  <p className="font-body text-body-xs text-text-grey sm:text-right">
-                                    <time dateTime={event.createdAt.toISOString()}>{event.createdAt.toLocaleString()}</time> · {event.actorName}
-                                  </p>
-                                  {details.length > 0 && <p className="break-words font-body text-body-xs text-text-grey sm:col-span-2">{details.join(" · ")}</p>}
-                                </li>
-                              );
-                            })}
-                          </ol>
-                        ) : <p className="mt-1 py-2 font-body text-body-xs text-text-grey">No recorded pallet movements.</p>}
-                    </section>
-                    </div>
-                    </div>
+                  <td colSpan={5} className="!h-auto !p-0">
+                    <PalletDetails row={row} events={events[row.palletId] ?? []} id={`desktop-pallet-details-${row.id}`} />
                   </td>
                 </tr>
               )}
@@ -288,6 +366,16 @@ export function PalletMonitoringTable({
           <div className="flex gap-2">
             {page > 1 && <Link href={hrefFor({ page: page - 1 })} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant px-3 font-label text-label-xs font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Previous</Link>}
             {page < Math.ceil(total / pageSize) && <Link href={hrefFor({ page: page + 1 })} className="inline-flex min-h-9 items-center rounded-md border border-outline-variant px-3 font-label text-label-xs font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Next</Link>}
+          </div>
+        </nav>
+      )}
+      </div>
+      {total > pageSize && (
+        <nav aria-label="Pallet monitoring pages" className="flex items-center justify-between gap-3 border-t border-outline-variant/40 px-3 py-3 md:hidden">
+          <p className="font-body text-body-sm text-text-grey">Page {page} of {Math.ceil(total / pageSize)}</p>
+          <div className="flex gap-2">
+            {page > 1 && <Link href={hrefFor({ page: page - 1 })} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-3 font-label text-label-sm font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Previous</Link>}
+            {page < Math.ceil(total / pageSize) && <Link href={hrefFor({ page: page + 1 })} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-3 font-label text-label-sm font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Next</Link>}
           </div>
         </nav>
       )}
