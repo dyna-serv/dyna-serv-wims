@@ -1113,7 +1113,7 @@ export async function commitMigration(
               ? db
                   .select({ id: parties.id, name: parties.name })
                   .from(parties)
-                  .where(sql`lower(${parties.name}) = lower(${ownerName})`)
+                  .where(sql`lower(${parties.name}) = lower(${ownerName}) OR lower(${parties.code}) = lower(${ownerName})`)
               : Promise.resolve([]),
           ]);
           const itemId = itemRows.length === 1 ? itemRows[0].id : null;
@@ -1143,7 +1143,7 @@ export async function commitMigration(
                   .innerJoin(partyRoles, eq(partyRoles.partyId, parties.id))
                   .where(
                     and(
-                      sql`lower(${parties.name}) = lower(${counterpartyName})`,
+                      sql`(lower(${parties.name}) = lower(${counterpartyName}) OR lower(${parties.code}) = lower(${counterpartyName}))`,
                       scope.profileRole === "incoming_history"
                         ? eq(partyRoles.role, "supplier")
                         : scope.flowType === "supplies"

@@ -105,6 +105,60 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
     ]);
   });
 
+  it("uses sheet context and abbreviations to map item master exports accurately", () => {
+    const structure = inspectSheetMatrix("Items", [
+      ["Item #", "Item Descr.", "U/M", "Units/Carton", "CBM/Unit", "Current Stock"],
+      ["P-1001", "Steel bolt", "PCS", 20, 0.004, 100],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["Item #", "item_code"],
+      ["Item Descr.", "item_name"],
+      ["U/M", "uom"],
+      ["Units/Carton", "spq"],
+      ["CBM/Unit", "volume_cbm"],
+      ["Current Stock", "quantity"],
+    ]);
+  });
+
+  it("maps supplier codes to opening-stock ownership and customer codes to movement counterparties", () => {
+    const opening = inspectSheetMatrix("Opening Stock", [
+      ["Item Code", "Supplier Code", "Lot No", "Storage Bin", "On Hand Qty"],
+      ["P-1001", "SUP-01", "LOT-9", "A-01", 20],
+    ]);
+    const movement = inspectSheetMatrix("Dispatch History", [
+      ["Item Code", "Customer ID", "Lot No", "Qty", "Transaction Date"],
+      ["P-1001", "CUS-01", "LOT-9", 5, "2026-10-09"],
+    ]);
+    expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toContainEqual(["Supplier Code", "owner_party"]);
+    expect(movement.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toContainEqual(["Customer ID", "counterparty"]);
+  });
+
+  it("uses sample shapes for generic item and stock columns without guessing bare monetary numbers", () => {
+    const structure = inspectSheetMatrix("Opening Stock", [
+      ["Item", "Stock", "Total Value"],
+      ["P-1001", 20, 1250],
+      ["P-1002", 15, 910],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["Item", "item_code"],
+      ["Stock", "quantity"],
+      ["Total Value", null],
+    ]);
+  });
+
+  it("normalizes camel-case and common ERP abbreviations before matching", () => {
+    const structure = inspectSheetMatrix("OpeningSnapshot", [
+      ["ItemCode", "LotNo", "OnHandQty", "TransactionDate"],
+      ["P-1001", "LOT-9", 20, "2026-10-09"],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["ItemCode", "item_code"],
+      ["LotNo", "lot_number"],
+      ["OnHandQty", "quantity"],
+      ["TransactionDate", "movement_date"],
+    ]);
+  });
+
   it("applies explicit sheet roles, column mappings, and distinct organization/model scope", () => {
     const result = parseMappedWorkbook(workbookBuffer(), { profileKey: "generic-mapped-v1", profileVersion: "1", scopes });
     expect(result.ok).toBe(true);
