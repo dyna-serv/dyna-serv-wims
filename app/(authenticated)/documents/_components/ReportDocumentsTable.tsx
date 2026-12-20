@@ -5,7 +5,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   Download,
   Share2,
-  Archive,
   User,
   Eye,
 } from "@/components/ui/icons";
@@ -13,6 +12,7 @@ import type { ReportArchiveRow } from "@/lib/db/queries/documents";
 import { DataTable } from "@/components/tables/DataTable";
 import { PdfPreviewModal } from "@/components/reports/PdfPreviewModal";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface ReportDocumentsTableProps {
@@ -33,9 +33,11 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
   const handleShare = useCallback(async (row: ReportArchiveRow) => {
     if (typeof window !== "undefined") {
       const copied = await copyTextToClipboard(window.location.origin + `/documents?tab=reports&docId=${row.id}`);
-      alert(copied
-        ? `Secure link for ${row.reportName} copied. Paste it where you need it.`
-        : `Could not copy the secure link for ${row.reportName}. Open the report and copy its address instead.`);
+      if (copied) {
+        toast.success(`Secure link for ${row.reportName} copied. Paste it where you need it.`);
+      } else {
+        toast.error(`Could not copy the secure link for ${row.reportName}. Open the report and copy its address instead.`);
+      }
     }
   }, []);
 
@@ -62,24 +64,10 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
     { id: "actions", header: "Actions", enableSorting: false, meta: { align: "right" }, cell: ({ row }) => <div className="flex flex-wrap items-center justify-end gap-2"><button type="button" onClick={() => setSelectedReport(row.original)} aria-label={`Preview ${row.original.reportName}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> Preview</button><button type="button" onClick={() => handleShare(row.original)} aria-label={`Share ${row.original.reportName}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 text-text-grey hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Share2 size={14} /><span className="sm:hidden">Share</span></button><button type="button" onClick={() => handleDownload(row.original)} aria-label={`Download ${row.original.reportName}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3 text-surface-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Download size={14} /><span className="sm:hidden">Download</span></button></div> },
   ], [handleDownload, handleShare]);
 
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
-          <Archive size={24} aria-hidden="true" />
-        </div>
-        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Archived Reports Found</h3>
-        <p className="mt-1 max-w-md font-body text-body-sm text-text-grey">
-          All generated audit reports, periodic statements, and operational snapshots will be preserved here permanently.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <>
       <DataTable
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}
@@ -90,7 +78,7 @@ export function ReportDocumentsTable({ rows, filters }: ReportDocumentsTableProp
         initialPageSize={10}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["reportName"]}
-        emptyMessage="No archived reports are available."
+        emptyMessage="No archived reports match the current filters. Generated audit reports, statements, and snapshots appear here after creation."
       />
       {selectedReport && (
         <PdfPreviewModal

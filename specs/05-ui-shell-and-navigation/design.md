@@ -464,3 +464,25 @@ Feature specs `06`–`22` consume this shell design for:
 - [x] Confirm Auth session integration against `04-services-and-infrastructure`.
 - [x] Confirm offline indicator semantics against `03-offline-mode-and-client-storage`.
 - [x] Reconcile this design with `requirements.md` and `tasks.md`.
+
+## Shared control, feedback, and document consistency amendment (2026-12-18)
+
+Apply `specs/00-steering/ui-unification-amendment-2026-12-18.md` to the
+existing shell contracts:
+
+- Use React Aria as the common dialog/date interaction foundation, migrating
+  only the dashboard and Reports surfaces in this delivery. Preserve explicit
+  non-modal workflow patterns and task-specific calendar/heatmap purpose.
+- Keep TanStack Table/DataTable as the office list default and align shared
+  loading, empty, unavailable, error, and row-action presentation in the
+  migrated surfaces.
+- Keep the established toast service. Feedback type and wording must follow
+  `error-message-writing-guide.md`; only confirmed outcomes use success toast.
+- Keep renderer-specific PDF adapters and physical label formats. Standardize
+  compatible report document metadata, styling, pagination, naming, and output
+  checks without claiming parity before output inspection.
+
+HIG topics reviewed: Feedback, Pickers, Buttons, Text Fields, Layout, and
+Accessibility. Apply as accessible web patterns, preserving product behavior.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

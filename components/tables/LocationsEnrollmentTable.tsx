@@ -149,7 +149,7 @@ export function LocationsEnrollmentTable({
     // 7. Actions
     {
       id: "actions",
-      header: "Action",
+      header: "Actions",
       meta: {
         align: "right",
       },
@@ -162,7 +162,7 @@ export function LocationsEnrollmentTable({
                 href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(loc.id)}`}
                 aria-label={`Locate ${loc.label} on map`}
                 title="Locate on map"
-                className="inline-flex items-center gap-1 rounded bg-blue-50 inline-flex min-h-11 items-center px-3 text-sm font-semibold text-brand-navy transition-colors shadow-xs hover:bg-brand-navy hover:text-white"
+                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
               >
                 <MapPinned size={13} aria-hidden="true" />
                 Map
@@ -170,7 +170,7 @@ export function LocationsEnrollmentTable({
             )}
             <Link
               href={`/master-data/locations/${loc.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               View
             </Link>
@@ -190,6 +190,7 @@ export function LocationsEnrollmentTable({
       onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["label"]}
       title="Warehouse Location Grid"
+      headerToolbarPlacement="below-title"
       subtitle="All locations, including those outside the saved map. Capacity reflects current stock."
       icon={<MapPin size={18} />}
       enableGrouping={true}
@@ -219,13 +220,13 @@ export function LocationsEnrollmentTable({
             <>
               <Link
                 href="/master-data/locations/bulk"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-all shadow-xs"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
               >
                 <Layers size={14} /> Bulk Generate
               </Link>
               <Link
                 href="/master-data/locations/new"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2"
               >
                 <Plus size={14} /> New Location
               </Link>

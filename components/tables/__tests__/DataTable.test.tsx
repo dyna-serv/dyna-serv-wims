@@ -226,6 +226,26 @@ describe("DataTable empty states", () => {
   });
 });
 
+describe("DataTable header toolbar placement", () => {
+  it("keeps search, grouping, and page actions together below the title when requested", () => {
+    render(
+      <DataTable
+        columns={[{ accessorKey: "name", header: "Name" }]}
+        data={[]}
+        title="Catalog"
+        enableGlobalSearch
+        enableGrouping
+        headerToolbarPlacement="below-title"
+        actions={<button type="button">New record</button>}
+      />,
+    );
+
+    const toolbar = screen.getByRole("button", { name: "New record" }).closest("div.border-t");
+    expect(toolbar).toContainElement(screen.getByRole("combobox", { name: "Search records" }));
+    expect(toolbar).toContainElement(screen.getByRole("button", { name: "Group" }));
+  });
+});
+
 describe("DataTable contextual column help", () => {
   it("keeps a term tooltip beside the column label and outside the sort button", () => {
     render(

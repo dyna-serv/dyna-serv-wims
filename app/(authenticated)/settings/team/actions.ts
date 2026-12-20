@@ -73,15 +73,15 @@ async function getInviteRedirectUrl(): Promise<string> {
 
 function getInvitationConfigurationError(): string | null {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY === "placeholder-service-key") {
-    return "Invitation email is not configured on the server. Add SUPABASE_SERVICE_ROLE_KEY in the deployment environment.";
+    return "Invitations cannot be sent right now. Contact an administrator to finish setting up email.";
   }
 
   if (!process.env.DATABASE_URL_RUNTIME && !process.env.DATABASE_URL && !process.env.POSTGRES_URL) {
-    return "Invitation setup is not configured on the server. Add DATABASE_URL_RUNTIME, DATABASE_URL, or POSTGRES_URL in the deployment environment.";
+    return "Invitations cannot be sent right now. Contact an administrator to finish setting up email.";
   }
 
   if (getInvitationEmailProvider() === "resend" && (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL)) {
-    return "Invitation email is not configured on the server. Add RESEND_API_KEY and RESEND_FROM_EMAIL in the deployment environment.";
+    return "Invitations cannot be sent right now. Contact an administrator to finish setting up email.";
   }
 
   return null;
@@ -110,13 +110,13 @@ async function generateAndSendInvitationEmail({
 
   const actionLink = linkData?.properties?.action_link;
   if (linkError || !actionLink) {
-    return { ok: false as const, error: linkError?.message ?? "Failed to generate the invitation link." };
+    return { ok: false as const, error: "The invitation link could not be prepared. Try again or contact an administrator." };
   }
 
   const resendApiKey = process.env.RESEND_API_KEY;
   const resendFrom = process.env.RESEND_FROM_EMAIL;
   if (!resendApiKey || !resendFrom) {
-    return { ok: false as const, error: "Invitation email is not configured on the server." };
+    return { ok: false as const, error: "Invitations cannot be sent right now. Contact an administrator to finish setting up email." };
   }
 
   const resend = new Resend(resendApiKey);
@@ -131,7 +131,7 @@ async function generateAndSendInvitationEmail({
     }),
   });
 
-  if (sendError) return { ok: false as const, error: sendError.message };
+  if (sendError) return { ok: false as const, error: "The invitation email could not be sent. Try again or contact an administrator." };
   return { ok: true as const };
 }
 
@@ -188,7 +188,7 @@ export interface ActivePartyOption {
 export async function listActiveParties(): Promise<ActionResult<ActivePartyOption[]>> {
   const permission = await requireUsersCapability("read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied." };
+    return { ok: false, error: "You do not have permission to manage these users. Ask an administrator for access." };
   }
 
   try {
@@ -353,7 +353,7 @@ function refreshAccessViews() {
 
 export async function listPermissionCatalog(): Promise<ActionResult<PermissionOption[]>> {
   const permission = await requireAccessAdministration(false);
-  if (permission.kind !== "authorized") return { ok: false, error: "Access denied." };
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to manage access. Ask an administrator for access." };
   try {
     const rows = await runRbacCommand<Array<{ permission_id: string; resource: string; action: string; description: string | null; scope_kind: "global" | "assigned_party" }>>(
       permission.context.userId, sql`select * from rbac_internal.admin_permission_catalog()`,
@@ -364,7 +364,7 @@ export async function listPermissionCatalog(): Promise<ActionResult<PermissionOp
 
 export async function listRoles(): Promise<ActionResult<DynamicRole[]>> {
   const permission = await requireAccessAdministration(false);
-  if (permission.kind !== "authorized") return { ok: false, error: "Access denied." };
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to manage access. Ask an administrator for access." };
   try {
     const rows = await runRbacCommand<Array<{ data: Array<Omit<DynamicRole, "color" | "capabilities">> }>>(
       permission.context.userId, sql`select rbac_internal.admin_list_roles() as data`,
@@ -375,9 +375,9 @@ export async function listRoles(): Promise<ActionResult<DynamicRole[]>> {
 
 export async function saveDynamicRole(input: SaveRoleInput): Promise<ActionResult> {
   const permission = await requireAccessAdministration(true);
-  if (permission.kind !== "authorized") return { ok: false, error: "Access denied." };
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to manage access. Ask an administrator for access." };
   const parsed = saveRoleSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid role" };
+  if (!parsed.success) return { ok: false, error: "Review the role details and try again." };
   const role = parsed.data;
   try {
     await runRbacCommand(permission.context.userId, sql`select rbac_internal.admin_save_role(
@@ -390,9 +390,9 @@ export async function saveDynamicRole(input: SaveRoleInput): Promise<ActionResul
 
 export async function deleteDynamicRole(roleId: string, reason: string): Promise<ActionResult> {
   const permission = await requireAccessAdministration(true);
-  if (permission.kind !== "authorized") return { ok: false, error: "Access denied." };
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to manage access. Ask an administrator for access." };
   const parsed = roleChangeSchema.safeParse({ roleId, reason });
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid role change" };
+  if (!parsed.success) return { ok: false, error: "Review the role change and try again." };
   try {
     await runRbacCommand(permission.context.userId, sql`select rbac_internal.admin_deactivate_role(${parsed.data.roleId}::uuid, ${parsed.data.reason})`);
     refreshAccessViews();
@@ -402,20 +402,20 @@ export async function deleteDynamicRole(roleId: string, reason: string): Promise
 
 export async function getUserAccess(userId: string): Promise<ActionResult<UserAccess>> {
   const permission = await requireAccessAdministration(false);
-  if (permission.kind !== "authorized") return { ok: false, error: "Access denied." };
-  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "Invalid account" };
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to manage access. Ask an administrator for access." };
+  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "This account is no longer available. Refresh the user list and try again." };
   try {
     const rows = await runRbacCommand<Array<{ data: UserAccess }>>(permission.context.userId, sql`select rbac_internal.admin_get_user_access(${userId}::uuid) as data`);
-    if (!rows[0]?.data) return { ok: false, error: "User not found." };
+    if (!rows[0]?.data) return { ok: false, error: "This account is no longer available. Refresh the user list and try again." };
     return { ok: true, data: rows[0].data };
   } catch (error) { return { ok: false, error: rbacError(error) }; }
 }
 
 export async function replaceUserRoles(input: { userId: string; roleIds: string[]; reason: string }): Promise<ActionResult> {
   const permission = await requireAccessAdministration(true);
-  if (permission.kind !== "authorized") return { ok: false, error: "Access denied." };
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to assign roles. Ask an administrator for access." };
   const parsed = replaceUserRolesSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid role assignment" };
+  if (!parsed.success) return { ok: false, error: "Review the account roles and try again." };
   try {
     await runRbacCommand(permission.context.userId, sql`select rbac_internal.admin_replace_user_roles(
       ${parsed.data.userId}::uuid, ARRAY[${sql.join(parsed.data.roleIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[] , ${parsed.data.reason}
@@ -444,7 +444,7 @@ function formatTeamActionLabel(rawAction: string): string {
 export async function getUserAuditTrail(userId: string): Promise<ActionResult<UserAuditItem[]>> {
   const permission = await requireUsersCapability("read");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "Access denied." };
+    return { ok: false, error: "You do not have permission to view this account history. Ask an administrator for access." };
   }
 
   try {
@@ -501,7 +501,7 @@ export async function getUserAuditTrail(userId: string): Promise<ActionResult<Us
 
 export async function revokeUserSession(userId: string): Promise<ActionResult> {
   const permission = await requireUsersCapability("deactivate");
-  if (permission.kind !== "authorized" || !z.string().uuid().safeParse(userId).success) return { ok: false, error: "Access denied." };
+  if (permission.kind !== "authorized" || !z.string().uuid().safeParse(userId).success) return { ok: false, error: "You cannot end this session. Refresh the account and try again, or ask an administrator for help." };
   // Supabase's admin signOut accepts an access token, not an account ID.
   // Never claim successful revocation for a request that cannot perform it.
   return { ok: false, error: "Session-only revocation is unavailable. Suspend the account to block its next protected request." };
@@ -509,17 +509,16 @@ export async function revokeUserSession(userId: string): Promise<ActionResult> {
 export async function inviteUser(input: InviteUserInput): Promise<ActionResult<{ userId: string }>> {
   const permission = await requireUsersCapability("invite");
   if (permission.kind !== "authorized") {
-    return { ok: false, error: "You don't have access to invite team members." };
+    return { ok: false, error: "You do not have permission to invite team members. Ask an administrator for access." };
   }
 
   const access = await requireAccessAdministration(true);
-  if (access.kind !== "authorized") return { ok: false, error: "Only an access administrator can invite and assign account roles." };
+  if (access.kind !== "authorized") return { ok: false, error: "Only an access administrator can invite users or assign roles. Ask an administrator for access." };
 
   const parsed = inviteUserSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { ok: false, error: "Review the invitation details and try again." };
   }
-
   const configurationError = getInvitationConfigurationError();
   if (configurationError) return { ok: false, error: configurationError };
 
@@ -539,8 +538,8 @@ export async function inviteUser(input: InviteUserInput): Promise<ActionResult<{
   let redirectTo: string;
   try {
     redirectTo = await getInviteRedirectUrl();
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "The invitation redirect URL is invalid." };
+  } catch {
+    return { ok: false, error: "The invitation link could not be prepared. Contact an administrator and try again." };
   }
 
   const serviceClient = createServiceRoleClient();
@@ -562,7 +561,7 @@ export async function inviteUser(input: InviteUserInput): Promise<ActionResult<{
   const { data: authData, error: authError } = inviteResult;
 
   if (authError || !authData?.user) {
-    return { ok: false, error: authError?.message ?? "Failed to create the invited account." };
+    return { ok: false, error: "The invitation could not be created. Check the email address and try again. If it still fails, contact an administrator." };
   }
 
   if (provider === "resend") {
@@ -608,9 +607,9 @@ export async function inviteUser(input: InviteUserInput): Promise<ActionResult<{
       await tx.execute(sql`select set_config('role', ${"authenticated"}, true)`);
       await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({ sub: permission.context.userId })}, true)`);
       await tx.execute(sql`select rbac_internal.admin_replace_user_roles(${newUserId}::uuid, ARRAY[${roleRow.id}::uuid], ${"Initial administrator invitation assignment"})`);
-    });  } catch (error) {
+    });  } catch {
     await serviceClient.auth.admin.deleteUser(newUserId).catch(() => {});
-    return { ok: false, error: error instanceof Error ? error.message : "Unable to finish setting up the invited account." };
+    return { ok: false, error: "The invitation could not be completed. Try again. If the problem continues, contact an administrator." };
   }
 
   revalidatePath("/settings/team");
@@ -619,9 +618,9 @@ export async function inviteUser(input: InviteUserInput): Promise<ActionResult<{
 
 export async function suspendUser(input: { userId: string; reason: string }): Promise<ActionResult> {
   const permission = await requireUsersCapability("deactivate");
-  if (permission.kind !== "authorized" || !permission.context.activeRoleKeys.includes("administrator")) return { ok: false, error: "Access denied." };
+  if (permission.kind !== "authorized" || !permission.context.activeRoleKeys.includes("administrator")) return { ok: false, error: "You do not have permission to manage accounts. Ask an administrator for access." };
   const parsed = suspendUserSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  if (!parsed.success) return { ok: false, error: "Review the account details and try again." };
   try {
     await runRbacCommand(permission.context.userId, sql`select rbac_internal.admin_set_user_active(${parsed.data.userId}::uuid, false, ${parsed.data.reason})`);
     // Database profile checks deny the next protected request immediately;
@@ -633,8 +632,8 @@ export async function suspendUser(input: { userId: string; reason: string }): Pr
 
 export async function reactivateUser(userId: string): Promise<ActionResult> {
   const permission = await requireUsersCapability("activate");
-  if (permission.kind !== "authorized" || !permission.context.activeRoleKeys.includes("administrator")) return { ok: false, error: "Access denied." };
-  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "Invalid account" };
+  if (permission.kind !== "authorized" || !permission.context.activeRoleKeys.includes("administrator")) return { ok: false, error: "You do not have permission to manage accounts. Ask an administrator for access." };
+  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "This account is no longer available. Refresh the user list and try again." };
   try {
     await runRbacCommand(permission.context.userId, sql`select rbac_internal.admin_set_user_active(${userId}::uuid, true, ${"Administrator reactivated account"})`);
     refreshAccessViews();
@@ -657,20 +656,20 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
     .limit(1);
 
   if (!profile || profile.status !== "invited") {
-    return { ok: false, error: "Only pending invitations can be resent." };
+    return { ok: false, error: "This invitation is no longer pending. Refresh the user list to check its status." };
   }
 
   const serviceClient = createServiceRoleClient();
   const { data: authUser, error: getUserError } = await serviceClient.auth.admin.getUserById(userId);
   if (getUserError || !authUser?.user?.email) {
-    return { ok: false, error: "Could not locate user account to resend invite." };
+    return { ok: false, error: "This account could not be found. Refresh the user list and try again." };
   }
 
   let redirectTo: string;
   try {
     redirectTo = await getInviteRedirectUrl();
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "The invitation redirect URL is invalid." };
+  } catch {
+    return { ok: false, error: "The invitation link could not be prepared. Contact an administrator and try again." };
   }
 
   // If Supabase has already confirmed the email, use a recovery action link
@@ -697,7 +696,7 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
           },
           redirectTo,
         });
-    if (emailError) return { ok: false, error: emailError.message };
+    if (emailError) return { ok: false, error: "The invitation email could not be sent. Try again or contact an administrator." };
   } else {
     const inviteEmail = await generateAndSendInvitationEmail({
       serviceClient,
@@ -733,8 +732,8 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
 
 export async function cancelInvite(userId: string): Promise<ActionResult> {
   const permission = await requireAccessAdministration(true);
-  if (permission.kind !== "authorized") return { ok: false, error: "Access denied." };
-  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "Invalid account" };
+  if (permission.kind !== "authorized") return { ok: false, error: "You do not have permission to manage invitations. Ask an administrator for access." };
+  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "This account is no longer available. Refresh the user list and try again." };
   try {
     await runRbacCommand(permission.context.userId, sql`select rbac_internal.admin_cancel_invite(${userId}::uuid, ${"Administrator cancelled pending invitation"})`);
     refreshAccessViews();

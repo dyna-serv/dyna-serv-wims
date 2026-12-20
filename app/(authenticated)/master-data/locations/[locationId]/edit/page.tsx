@@ -11,6 +11,7 @@ import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 import { WarehouseCapacityEditor } from "@/app/(authenticated)/enrollment/_components/WarehouseRackEditor";
 import { LocationForm } from "../../_components/location-form";
+import { MASTER_DATA_FORM_PANEL } from "../../../_components/presentation";
 import { updateLocationAction } from "../../_actions";
 
 interface PageProps {
@@ -60,7 +61,7 @@ export default async function EditLocationPage({ params }: PageProps) {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white p-4 shadow-elevation-1 sm:p-6">
+      <div className={MASTER_DATA_FORM_PANEL}>
         <LocationForm
           key={`${location.id}:${location.maxCbmCapacity}`}
           action={updateLocationAction}

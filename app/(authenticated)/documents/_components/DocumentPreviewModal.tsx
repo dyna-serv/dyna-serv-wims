@@ -13,7 +13,9 @@ import {
   RotateCw,
 } from "@/components/ui/icons";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export interface PreviewDocData {
   id: string;
@@ -258,9 +260,11 @@ export function DocumentPreviewModal({
                   : "";
                 if (linkToCopy) {
                   const copied = await copyTextToClipboard(linkToCopy);
-                  alert(copied
-                    ? `Document ${activeNumber} link copied. Paste it where you need it.`
-                    : `Could not copy the link for ${activeNumber}. Open the document and copy its address instead.`);
+                  if (copied) {
+                    toast.success(`Document ${activeNumber} link copied. Paste it where you need it.`);
+                  } else {
+                    toast.error(`Could not copy the link for ${activeNumber}. Open the document and copy its address instead.`);
+                  }
                 }
               }}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy transition-colors"
@@ -291,6 +295,7 @@ export function DocumentPreviewModal({
               </a>
             )}
 
+            <Tooltip content="Close preview modal">
             <button
               type="button"
               onClick={onClose}
@@ -299,6 +304,7 @@ export function DocumentPreviewModal({
             >
               <X size={18} />
             </button>
+            </Tooltip>
           </div>
         </div>
 

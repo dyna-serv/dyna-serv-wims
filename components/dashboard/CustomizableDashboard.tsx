@@ -20,6 +20,7 @@ import {
   Ellipsis,
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { Modal, ModalBody, ModalFooter } from "./DashboardModal";
 import { Dropdown, DropdownItem, DropdownPopover, DropdownTrigger } from "@/components/ui/boardui/Dropdown";
 import { FlowMovementChart } from "./FlowMovementChart";
@@ -152,7 +153,7 @@ function nextAvailableRow(widgets: DashboardWidget[]): number {
 }
 
 function widgetTitle(widget: DashboardWidget): string {
-  if (widget.widgetKey === "delivery-performance" && widget.displayTitle === "Delivery Performance & OTIF") return "Delivery Conformance";
+  if (widget.widgetKey === "delivery-performance" && widget.displayTitle === "Delivery Performance & OTIF") return "Receipt Conformance";
   return widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label;
 }
 
@@ -328,10 +329,7 @@ function WidgetSettings({
       )}
       {widget.widgetKey === "shift-summary" && widget.settings.period === "custom" && (
         <>
-          {(["from", "to"] as const).map((field) => <label key={field} className="font-body text-[14px] leading-5 text-on-surface">
-            {field === "from" ? "Start date" : "End date"}
-            <input type="date" className={selectClass} value={String(widget.settings[field] ?? "")} onChange={(event) => onUpdateSetting(field, event.target.value)} />
-          </label>)}
+          {(["from", "to"] as const).map((field) => <FilterDateInput key={field} label={field === "from" ? "Start date" : "End date"} className="font-body text-[14px] leading-5 text-on-surface" value={String(widget.settings[field] ?? "")} onChange={(event) => onUpdateSetting(field, event.target.value)} />)}
           <p className="text-[14px] leading-5 text-text-grey sm:col-span-2">Choose up to 90 days in the warehouse timezone.</p>
         </>
       )}

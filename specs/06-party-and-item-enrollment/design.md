@@ -191,7 +191,7 @@ The following rules are derived from the approved `01-core-data-model` precision
 
 ### Material Origin Organization and inherited Inventory Model
 
-The Material Origin Organization selector queries active authorized Organizations with an active `party_flow_relationships.relationship` of either `trading_supplier` or `vmi_customer`. It stores the selected source organization and inherited Inventory Model on the Material record. `trading_supplier` maps to `trading`; `vmi_customer` maps to `vmi`. The UI must show the inherited Inventory Model as read-only and must not allow a conflicting manual selection.
+The Material Origin Organization selector queries active authorized Organizations with an active `party_flow_relationships.relationship` of either `trading_supplier` or `vmi_customer`. It stores the selected source organization and inherited Inventory Model on the Material record. `trading_supplier` maps to `trading`; `vmi_customer` maps to `vmi`. The create/edit form order is Material Origin Organization → inherited Inventory Model (read-only) → Category → Subcategory → Material identity/code. The Organization is the source of truth for the derived model; do not place the read-only model before the Organization selector or offer a conflicting manual selection. This order resolves the earlier generic Inventory Model-first wording in R2 and the UI plan, by Product Owner decision dated 2026-12-18.
 
 Trading Customer, End-Customer, Internal Supplies, and Dyna-Serv internal organizations must not appear in this selector. The selector must not accept free-text organization identifiers or create an Organization inline. The source organization/default model is an enrollment default, not the final physical stock-owner decision: after receiving, Trading lots are Dyna-Serv-owned and VMI lots are owned by the selected VMI Customer.
 
@@ -355,3 +355,18 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Expose Block release / Allow with acknowledgement as an explicit item policy independent of perishability, including audited changes and conservative legacy defaults.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Shared CRUD presentation contract (2026-12-18)
+
+Apply the approved `specs/00-steering/ui-unification-amendment-2026-12-18.md`
+to existing Organization, Item, and Location office CRUD surfaces. Use shared
+list/form/state/dialog/date/feedback components where the domain contract fits.
+Retain separate create/detail/edit workflows where they communicate different
+business tasks. Do not reorder approved fields, weaken validation, change
+server-side authorization, or alter deactivate semantics.
+
+Reviewed Apple HIG: Layout, Accessibility, Feedback, Pickers, Buttons, and
+Text Fields. Apply accessible keyboard and screen-reader patterns, predictable
+hierarchy, adequate target sizes, and responsive layouts to the WIMS web UI.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

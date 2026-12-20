@@ -5,6 +5,8 @@ import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "@/components/analytics/chart-primitives";
+import { ChartFrame } from "@/components/analytics/ChartFrame";
+import { ChartState } from "@/components/analytics/ChartState";
 import type { FlowTypeFilter, MonthlyFlowDatum } from "./types";
 
 interface FlowMovementChartProps {
@@ -39,20 +41,15 @@ export function FlowMovementChart({ initialData, format = "line", title = "Month
     <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 14 }} />
   </>;
 
-  return <section className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1">
-    <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-      <div className="min-w-0">
-        <h2 className="text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
-        <p className="mt-1 text-[14px] leading-5 text-text-grey">Inbound and outbound volumes from the live movement ledger</p>
-      </div>
+  return <ChartFrame title={title} description="Inbound and outbound movement quantities from the live ledger, grouped by month." action={
       <div role="group" aria-label="Inventory model" className="flex max-w-full flex-wrap gap-1 rounded-xl bg-surface-light-grey p-1">
         {flowTabs.map(({ key, label }) => <button key={key} type="button" aria-pressed={activeFlow === key}
           onClick={() => setActiveFlow(key)}
-          className={`min-h-11 rounded-lg px-3 text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-9 ${activeFlow === key ? "bg-surface-white text-brand-navy" : "text-text-grey hover:text-on-surface"}`}>
+          className={`min-h-11 rounded-lg px-3 text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${activeFlow === key ? "bg-surface-white text-brand-navy" : "text-text-grey hover:text-on-surface"}`}>
           {label}
         </button>)}
       </div>
-    </div>
+    }>
     <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2" aria-label="Chart series totals for selected periods">
       {([
         ["Inbound Receiving", totals.inbound, "bg-brand-navy"],
@@ -66,7 +63,7 @@ export function FlowMovementChart({ initialData, format = "line", title = "Month
       </li>)}
     </ul>
     <div className="mt-3 h-[clamp(9rem,24vh,14rem)] min-h-36 min-w-0 flex-1">
-      {!data.length ? <p role="status" className="flex h-full min-h-36 items-center justify-center rounded-lg bg-surface-light-grey px-4 text-center text-[14px] leading-5 text-text-grey">No live movement data is available for this period.</p> :
+      {initialData === undefined ? <ChartState kind="unavailable" title="Movement data is unavailable" description="Refresh the dashboard to try again." /> : !data.length ? <ChartState kind="empty" title="No movement data for this period" description="No movements match the selected inventory model and period." /> :
         <ResponsiveContainer width="100%" height="100%">
           {displayFormat === "line" ? <LineChart data={data} margin={margin}>
             {axes}
@@ -85,5 +82,5 @@ export function FlowMovementChart({ initialData, format = "line", title = "Month
     </div>
     {data.length > 0 && <table className="sr-only"><caption>{title}</caption><thead><tr><th>Month</th><th>Inbound Receiving</th><th>Outbound Dispatch</th></tr></thead>
       <tbody>{data.map((row) => <tr key={row.month}><td>{row.month}</td><td>{row.inbound}</td><td>{row.outbound}</td></tr>)}</tbody></table>}
-  </section>;
+  </ChartFrame>;
 }

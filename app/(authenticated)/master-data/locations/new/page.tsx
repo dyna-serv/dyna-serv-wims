@@ -6,6 +6,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { LocationForm } from "../_components/location-form";
 import { createLocationAction } from "../_actions";
+import { MASTER_DATA_FORM_PANEL } from "../../_components/presentation";
 
 export default async function NewLocationPage() {
   const resolver = await createPageResolver();
@@ -28,7 +29,7 @@ export default async function NewLocationPage() {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className={MASTER_DATA_FORM_PANEL}>
         <LocationForm
           action={createLocationAction}
           cancelHref="/enrollment?tab=locations"

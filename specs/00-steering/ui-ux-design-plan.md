@@ -70,6 +70,11 @@ Scan results combine wording, iconography, and a short success/error signal. Sta
 Always show the current line, completed/total count, item/location/lot identity, and safe recovery path. Users should never need to infer whether a physical action was successfully committed.
 3.6 Progressive disclosure for office density
 Office screens may use search, filters, tabs, data tables, expandable rows, and inline drill-downs. Dense desktop patterns should not be carried into floor workflows.
+All tab bars use square tab edges and a flat, square-ended underline for the active tab. Do not use rounded pills, enclosed active tabs, or shadows on the active indicator.
+Reports section navigation keeps that same flat underline treatment and shares its row with Customize reports on wide screens. Reporting date/model controls align in a responsive grid with Apply filters; stack controls when the available width requires it.
+For data-list pages, keep search, filters, and list actions together inside the list's primary cream card. Do not render a second toolbar above the card or duplicate status filters elsewhere on the page.
+Place filter controls in a full-width region inside the card, separate from the title row when the controls cannot fit beside it. Use content-driven responsive grids that wrap or stack controls; never clip fields or create horizontal overflow in the card.
+For data tables with multiple page actions, keep the title and description in a dedicated row, then place search and grouping at the leading side of one shared toolbar row with page actions at the trailing side. Let the toolbar wrap as a unit when space is limited.
 3.7 Authorization is part of the experience
 Navigation is capability-filtered and server authorization remains authoritative. Unavailable access should be explained without exposing protected records.
 3.8 External context stays external
@@ -107,7 +112,7 @@ Outgoing Ledger: Read-only dispatched history. Filters by DR/AR reference, date,
 Logistics: Delivery and PEZA references, uploaded supporting documents, delivery status, manual updates. Includes Add Charges action (charge reason, amount, supporting evidence) and links to DR. 
 4.6 Master-Data
 Organizations: Organization name/code, organization role, registered country, shipping origin, contacts, addresses, registration/billing details.
-Items: The first field is Inventory Model. Form order: Inventory Model → Category (dropdown) → Subcategory (dropdown) → Item identity/code and the other information in the fields of our database.
+Items: The first field is Material Origin Organization. Show the Inventory Model derived from that Organization as read-only, then Category → Subcategory → Item identity/code and the other information in the fields of our database. This resolves the previous Inventory Model-first order per the Product Owner decision recorded 2026-12-18.
 Locations: Add bulk location generator, naming-convention configuration, preview, duplicate/error report, capacity, occupancy, and rejects-location fields.
 4.7 Billing and Pricing
 VMI Billing: Add daily VMI accrual featuring contract start/end dates, daily CBM calculation (Beginning, Inbound, Outbound, Ending, Chargeable), and fixed warehousing/delivery/handling charges.

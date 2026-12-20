@@ -36,6 +36,12 @@ horizontal overflow. The on-screen QR preview SHALL be compact while remaining
 square, high-contrast, and scannable. The existing 50mm single-label print
 format and printed QR dimensions SHALL remain unchanged.
 
+The print screen SHALL provide separate actions to print only the currently
+selected pallet label or to print every staged pallet label in one browser
+print job. Bulk output SHALL retain one 50mm × 50mm page per pallet label;
+single-label output SHALL omit all other pallet labels. Reprints SHALL retain
+the same Pallet IDs and QR payloads.
+
 ## Approved pallet handling-unit integration — 2026-12-15
 
 See [`../23-carton-level-traceability/requirements.md`](../23-carton-level-traceability/requirements.md). Preserve mixed-pallet receipt, one server-issued Pallet ID QR per physical pallet, and atomic placement. The operator prints and applies the staged label, scans that Pallet ID, then assigns each item/lot quantity across one or more active Storage locations from live availability. The server SHALL compare the Pallet ID and every destination/count allocation to the staged draft during placement. A missing or different pallet scan SHALL post no inventory.

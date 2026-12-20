@@ -339,22 +339,89 @@ export function ApprovalsFilterableTable({
     setStatusFilter("all");
   };
 
+  const approvalToolbar = (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-[220px] flex-1">
+          <FilterSearchInput
+            aria-label="Search approvals"
+            placeholder="Search request, item, lot, requester, or reason"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onClear={() => setSearchQuery("")}
+            suggestions={rows.slice(0, 20).map((request) => ({
+              id: request.id,
+              label: request.requestNumber,
+              description: [request.requesterDisplayName ?? request.requesterUserId, request.approvalType, getSnapshotItemLotRef(request.targetSnapshot), request.reason].filter(Boolean).join(" · "),
+            }))}
+          />
+        </div>
+
+        <FilterSelect
+          label="Reason"
+          value={selectedReason}
+          onChange={setSelectedReason}
+          options={[{ value: "all", label: "All Reasons" }, ...REASON_CATEGORIES]}
+          className="sm:w-[260px]"
+        />
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
+          >
+            <X size={13} />
+            Reset
+          </button>
+        )}
+
+        {!showDeleted && metrics.expired > 0 && (
+          <form action={archiveAllAction} className="inline-block">
+            <button
+              type="submit"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all cursor-pointer"
+              title="Move all expired requests to archived records"
+            >
+              <Archive size={14} />
+              <span>Archive Expired ({metrics.expired})</span>
+            </button>
+          </form>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setIsCreateModalOpen(true)}
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue active:scale-95 transition-all cursor-pointer shrink-0"
+        >
+          <Plus size={15} />
+          <span>Request Override</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 inline-flex items-center gap-1 font-body text-sm font-bold uppercase text-text-grey">
+            <Filter size={11} /> STATUS:
+          </span>
+          <button type="button" onClick={() => setStatusFilter("all")} className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${statusFilter === "all" ? "bg-slate-900 text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>All</button>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")} className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${statusFilter === "pending" ? "bg-brand-navy text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>Pending Review</button>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === "approved" ? "all" : "approved")} className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${statusFilter === "approved" ? "bg-brand-navy text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>Approved</button>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === "rejected" ? "all" : "rejected")} className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${statusFilter === "rejected" ? "bg-brand-navy text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>Rejected</button>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === "expired" ? "all" : "expired")} className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${statusFilter === "expired" ? "bg-brand-navy text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>Expired</button>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === "self" ? "all" : "self")} className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${statusFilter === "self" ? "bg-brand-navy text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>Requested By Me</button>
+        </div>
+        <span className="font-body text-xs text-text-grey">Showing <strong className="text-on-surface">{filteredAndSorted.length}</strong> entries</span>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       {/* ── Metric Summary Cards ───────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {/* Pending Card */}
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter(statusFilter === "pending" ? "all" : "pending");
-          }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-400/50 cursor-pointer ${
-            statusFilter === "pending"
-              ? "border-amber-400 bg-surface ring-2 ring-amber-400/30"
-              : "border-border bg-surface hover:border-amber-300"
-          }`}
-        >
+        <div className="flex min-h-[124px] flex-col rounded-2xl border border-border bg-surface p-4 text-left">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
               Pending Review
@@ -367,20 +434,10 @@ export function ApprovalsFilterableTable({
             </span>
             <span className="font-body text-xs text-amber-700 font-semibold">Active Queue</span>
           </div>
-        </button>
+        </div>
 
         {/* Approved Card */}
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter(statusFilter === "approved" ? "all" : "approved");
-          }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-400/50 cursor-pointer ${
-            statusFilter === "approved"
-              ? "border-emerald-400 bg-surface ring-2 ring-emerald-400/30"
-              : "border-border bg-surface hover:border-emerald-300"
-          }`}
-        >
+        <div className="flex min-h-[124px] flex-col rounded-2xl border border-border bg-surface p-4 text-left">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
               Approved
@@ -393,20 +450,10 @@ export function ApprovalsFilterableTable({
             </span>
             <span className="font-body text-xs font-semibold text-emerald-600">Authorized</span>
           </div>
-        </button>
+        </div>
 
         {/* Expired / Stale Card */}
-        <button
-          type="button"
-          onClick={() => {
-            setStatusFilter(statusFilter === "expired" ? "all" : "expired");
-          }}
-          className={`flex min-h-[124px] flex-col rounded-2xl border p-4 text-left transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-400/50 cursor-pointer ${
-            statusFilter === "expired"
-              ? "border-rose-400 bg-surface ring-2 ring-rose-400/30"
-              : "border-border bg-surface hover:border-rose-300"
-          }`}
-        >
+        <div className="flex min-h-[124px] flex-col rounded-2xl border border-border bg-surface p-4 text-left">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">
               Expired Requests
@@ -419,7 +466,7 @@ export function ApprovalsFilterableTable({
             </span>
             <span className="font-body text-xs text-rose-600 font-semibold">Needs Archive</span>
           </div>
-        </button>
+        </div>
 
         {/* Archived Audit Card */}
         <Link
@@ -442,160 +489,13 @@ export function ApprovalsFilterableTable({
         </Link>
       </div>
 
-      {/* ── Toolbar & Filter Bar ───────────────────────────────────────── */}
-      <div className="mb-4 space-y-2.5 rounded-xl border border-slate-200/80 bg-surface-white p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Omni Search */}
-          <div className="min-w-[220px] flex-1">
-            <FilterSearchInput
-              aria-label="Search approvals"
-              placeholder="Search request, item, lot, requester, or reason"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onClear={() => setSearchQuery("")}
-              suggestions={rows.slice(0, 20).map((request) => ({
-                id: request.id,
-                label: request.requestNumber,
-                description: [request.requesterDisplayName ?? request.requesterUserId, request.approvalType, getSnapshotItemLotRef(request.targetSnapshot), request.reason].filter(Boolean).join(" · "),
-              }))}
-            />
-          </div>
-
-          {/* Reason Filter Dropdown */}
-          <FilterSelect
-            label="Reason"
-            value={selectedReason}
-            onChange={setSelectedReason}
-            options={[
-              { value: "all", label: "All Reasons" },
-              ...REASON_CATEGORIES,
-            ]}
-            className="sm:w-[260px]"
-          />
-
-          {/* Reset Filters CTA */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
-            >
-              <X size={13} />
-              Reset
-            </button>
-          )}
-
-          {/* Bulk Archive Expired Button */}
-          {!showDeleted && metrics.expired > 0 && (
-            <form action={archiveAllAction} className="inline-block">
-              <button
-                type="submit"
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all cursor-pointer"
-                title="Move all expired requests to archived records"
-              >
-                <Archive size={14} />
-                <span>Archive Expired ({metrics.expired})</span>
-              </button>
-            </form>
-          )}
-
-          {/* + Request FIFO Override Modal Trigger */}
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue active:scale-95 transition-all cursor-pointer shrink-0"
-          >
-            <Plus size={15} />
-            <span>Request Override</span>
-          </button>
-        </div>
-
-        {/* Status filter pills */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 inline-flex items-center gap-1 font-body text-sm font-bold uppercase text-text-grey">
-              <Filter size={11} /> STATUS:
-            </span>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("all")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "all"
-                  ? "bg-slate-900 text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "pending"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Pending Review
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "approved" ? "all" : "approved")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "approved"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Approved
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "rejected" ? "all" : "rejected")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "rejected"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Rejected
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "expired" ? "all" : "expired")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "expired"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Expired
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === "self" ? "all" : "self")}
-              className={`h-8 rounded-full px-3 font-body text-sm transition-colors cursor-pointer ${
-                statusFilter === "self"
-                  ? "bg-brand-navy text-surface-white font-bold"
-                  : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"
-              }`}
-            >
-              Requested By Me
-            </button>
-          </div>
-
-          <span className="font-body text-xs text-text-grey">
-            Showing <strong className="text-on-surface">{filteredAndSorted.length}</strong> entries
-          </span>
-        </div>
-      </div>
-
       <DataTable
         columns={approvalColumns}
         data={filteredAndSorted}
         title="Approval Requests"
         enableGlobalSearch={false}
         enablePagination={false}
+        headerContent={approvalToolbar}
         initialSorting={[{ id: "createdAt", desc: true }]}
         stickyColumnIds={["requestNumber"]}
         emptyMessage="There are no approval queue requests matching the current filters."

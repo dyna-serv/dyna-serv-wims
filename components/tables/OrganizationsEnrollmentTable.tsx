@@ -166,7 +166,7 @@ export function OrganizationsEnrollmentTable({
     // 6. Action
     {
       id: "actions",
-      header: "Action",
+      header: "Actions",
       meta: {
         align: "right",
       },
@@ -176,7 +176,7 @@ export function OrganizationsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             <Link
               href={`/master-data/parties/${party.id}`}
-              className="rounded bg-slate-100 hover:bg-brand-navy hover:text-white inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-800 transition-colors shadow-xs"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface shadow-xs transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
             >
               View
             </Link>
@@ -196,6 +196,7 @@ export function OrganizationsEnrollmentTable({
       onSearchValueChange={tableSearch.onSearchValueChange}
       stickyColumnIds={["code"]}
       title="Organizations Directory"
+      headerToolbarPlacement="below-title"
       subtitle="Master directory of Suppliers, Customers, End-Customers, and Internal Supplies organizations"
       icon={<Building2 size={18} />}
       actions={
@@ -218,7 +219,7 @@ export function OrganizationsEnrollmentTable({
           {canManage && (
             <Link
               href="/master-data/parties/new"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-surface-white hover:bg-primary/90 transition-all shadow-xs"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2"
             >
               <Plus size={14} /> New Organization
             </Link>

@@ -88,7 +88,7 @@ export function TradingRateCardsTable({ rows, parties, items }: Props) {
             onSearch={setSearchQuery}
             suggestions={rows.slice(0, 20).map((row) => ({ id: `${row.partyCode}-${row.itemCode}`, label: row.itemCode, description: `${row.partyName} · ${row.itemName}` }))}
             placeholder="Search by customer, item code, item name…"
-            inputClassName="min-h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 px-3 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
+            inputClassName="min-h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
         </div>
 

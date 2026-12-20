@@ -3,11 +3,12 @@
 import { useState, useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Lock, FileText, Download, Share2, Eye } from "@/components/ui/icons";
+import { Lock, Download, Share2, Eye } from "@/components/ui/icons";
 import type { StatementOfAccountArchiveRow } from "@/lib/db/queries/documents";
 import { DocumentPreviewModal, type PreviewDocData } from "./DocumentPreviewModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 
 interface StatementsOfAccountTableProps {
@@ -26,9 +27,11 @@ export function StatementsOfAccountTable({
   const handleShare = useCallback(async (r: StatementOfAccountArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
       const copied = await copyTextToClipboard(`${window.location.origin}/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`);
-      alert(copied
-        ? `Statement of Account ${r.periodNumber} link copied. Paste it where you need it.`
-        : `Could not copy the Statement of Account ${r.periodNumber} link. Open the statement and copy its address instead.`);
+      if (copied) {
+        toast.success(`Statement of Account ${r.periodNumber} link copied. Paste it where you need it.`);
+      } else {
+        toast.error(`Could not copy the Statement of Account ${r.periodNumber} link. Open the statement and copy its address instead.`);
+      }
     }
   }, []);
 
@@ -65,24 +68,10 @@ export function StatementsOfAccountTable({
     );
   }
 
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline-variant/60 bg-surface-white p-10 text-center">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-navy/20 bg-brand-navy/10 text-brand-navy">
-          <FileText size={24} aria-hidden="true" />
-        </div>
-        <h3 className="font-heading text-title-sm font-bold text-on-surface">No Statements of Account</h3>
-        <p className="mt-1 max-w-md font-body text-body-sm text-text-grey">
-          No monthly or periodic billing statements match the active filters. Generated statements from Billing &amp; Pricing will populate here.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <>
       <DataTable
-        actions={filters}
+        headerContent={filters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}
@@ -93,7 +82,7 @@ export function StatementsOfAccountTable({
         initialPageSize={10}
         initialSorting={[{ id: "periodStartDate", desc: true }]}
         stickyColumnIds={["periodNumber"]}
-        emptyMessage="No Statements of Account are available."
+        emptyMessage="No Statements of Account match the active filters. Generated statements from Billing & Pricing will appear here."
       />
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
     </>

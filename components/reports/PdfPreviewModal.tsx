@@ -11,8 +11,10 @@ import {
 } from "@/components/ui/icons";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
+import { toast } from "@/components/ui/boardui/Toast";
 import { MasterDocumentHeader } from "@/components/print/MasterDocumentHeader";
 import { DocumentPrintStyles } from "@/components/print/DocumentPrintStyles";
+import { Tooltip } from "@/components/ui/Tooltip";
 import type { DocumentTemplate } from "@/lib/documents/document-template";
 
 export interface ReportLineRow {
@@ -100,9 +102,11 @@ export function PdfPreviewModal({
 
   const handleShare = async () => {
     const copied = await copyTextToClipboard(window.location.href);
-    alert(copied
-      ? `Secure report link for ${reportRefNumber} copied. Paste it where you need it.`
-      : `Could not copy the secure report link for ${reportRefNumber}. Copy the address from your browser instead.`);
+    if (copied) {
+      toast.success(`Secure report link for ${reportRefNumber} copied. Paste it where you need it.`);
+    } else {
+      toast.error(`Could not copy the secure report link for ${reportRefNumber}. Copy the address from your browser instead.`);
+    }
   };
 
   return (
@@ -193,6 +197,7 @@ export function PdfPreviewModal({
           <div className="flex items-center gap-2">
             {/* Zoom Controls */}
             <div className="hidden sm:flex items-center rounded-xl border border-outline-variant/30 bg-surface-light-grey/40 px-1 py-0.5">
+              <Tooltip content="Zoom Out">
               <button
                 type="button"
                 onClick={() => setZoomLevel((z) => Math.max(70, z - 10))}
@@ -201,9 +206,11 @@ export function PdfPreviewModal({
               >
                 -
               </button>
+              </Tooltip>
               <span className="px-2 font-mono text-mono-xs text-text-grey font-bold">
                 {zoomLevel}%
               </span>
+              <Tooltip content="Zoom In">
               <button
                 type="button"
                 onClick={() => setZoomLevel((z) => Math.min(130, z + 10))}
@@ -212,6 +219,7 @@ export function PdfPreviewModal({
               >
                 +
               </button>
+              </Tooltip>
             </div>
 
             <button
@@ -241,6 +249,7 @@ export function PdfPreviewModal({
               Download CSV
             </button>
 
+            <Tooltip content="Close preview modal">
             <button
               type="button"
               onClick={onClose}
@@ -249,6 +258,7 @@ export function PdfPreviewModal({
             >
               <X size={18} />
             </button>
+            </Tooltip>
           </div>
         </div>
 

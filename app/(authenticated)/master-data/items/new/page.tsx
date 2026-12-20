@@ -8,6 +8,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { getActiveSupplierParties, getItemCategories, getNextSuggestedItemCodes } from "@/lib/db/queries/items";
 import { ItemForm } from "../_components/item-form";
 import { createItemAction } from "../_actions";
+import { MASTER_DATA_FORM_PANEL } from "../../_components/presentation";
 
 interface PageProps {
   searchParams: Promise<{ code?: string; organizationId?: string }>;
@@ -41,7 +42,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className={MASTER_DATA_FORM_PANEL}>
         <ItemForm
           action={createItemAction}
           categories={categories}

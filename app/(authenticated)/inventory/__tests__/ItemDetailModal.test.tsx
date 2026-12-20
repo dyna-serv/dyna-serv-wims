@@ -129,9 +129,10 @@ describe("ItemDetailModal — movement date filter", () => {
 
     await user.click(screen.getByRole("button", { name: "Today" }));
 
-    const input = screen.getByLabelText("Filter by specific date") as HTMLInputElement;
-    expect(input.value).toBe(formatDateKey(NOW, DEFAULT_FORMAT_PREFERENCES));
-    expect(input.value).toBe("2027-01-02");
+    expect(screen.getByRole("spinbutton", { name: /month/ })).toHaveTextContent("1");
+    expect(screen.getByRole("spinbutton", { name: /day/ })).toHaveTextContent("2");
+    expect(screen.getByRole("spinbutton", { name: /year/ })).toHaveTextContent("2027");
+    expect(formatDateKey(NOW, DEFAULT_FORMAT_PREFERENCES)).toBe("2027-01-02");
   });
 
   it("keeps the movements the warehouse made today and drops the rest", async () => {

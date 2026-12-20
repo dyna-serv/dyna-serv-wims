@@ -75,12 +75,10 @@ export function DocumentsFilterBar({
     });
   }, [activeTab, pathname, router]);
 
-  // When records are present, DataTable owns the quick-search reset action.
-  // Keep a reset here for the empty-result toolbar where DataTable is not rendered.
   const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
   const desktopGrid = showOrganizationFilter
-    ? "xl:grid-cols-[minmax(260px,1fr)_minmax(320px,1.25fr)_minmax(230px,.9fr)_minmax(230px,.9fr)_auto]"
-    : "xl:grid-cols-[minmax(320px,1.3fr)_minmax(230px,.9fr)_minmax(230px,.9fr)_auto]";
+    ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_repeat(2,minmax(180px,.8fr))_auto]"
+    : "xl:grid-cols-[minmax(0,1.3fr)_repeat(2,minmax(180px,.9fr))_auto]";
 
   return (
     <div className={`grid w-full min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-2 ${desktopGrid}`}>
@@ -113,7 +111,7 @@ export function DocumentsFilterBar({
               { value: "", label: "All Organizations" },
               ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
             ]}
-            className="w-full sm:min-w-0"
+            className="w-full min-w-0 sm:!min-w-0"
           />
         </div>
       )}

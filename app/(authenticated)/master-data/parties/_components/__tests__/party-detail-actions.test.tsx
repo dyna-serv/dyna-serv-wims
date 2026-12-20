@@ -39,7 +39,7 @@ describe("PartyDetailActions email composer", () => {
     expect(within(dialog).getByRole("button", { name: "Send email" })).toBeInTheDocument();
 
     const composer = dialog.querySelector("[data-email-composer]");
-    expect(composer).toHaveClass("max-w-2xl");
+    expect(dialog.parentElement).toHaveClass("max-w-2xl");
     expect(within(dialog).getByRole("button", { name: "Close composer" })).toHaveClass("h-11", "w-11");
   });
 });

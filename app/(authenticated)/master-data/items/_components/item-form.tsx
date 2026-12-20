@@ -15,8 +15,10 @@ import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useFormDraft } from "@/lib/enrollment/use-form-draft";
 import { RefreshCw } from "@/components/ui/icons";
+import { MASTER_DATA_FIELD, MASTER_DATA_STICKY_FORM_ACTION_ROW } from "../../_components/presentation";
 import type { ItemFormState } from "../_actions";
 import type { ItemDetail, CategoryOption, SupplierPartyOption } from "@/lib/db/queries/items";
+import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
 
 const STANDARD_UOM_OPTIONS = [
   "piece",
@@ -245,10 +247,9 @@ export function ItemForm({
     ) : null;
 
   const inputClass = (name: string) =>
-    `mt-1 block w-full rounded border ${state.fieldErrors?.[name]
+    `${MASTER_DATA_FIELD} ${state.fieldErrors?.[name]
       ? "border-brand-red"
-      : "border-outline-variant/30"
-    } bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
+      : ""}`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -256,7 +257,7 @@ export function ItemForm({
       : {};
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} noValidate className="pb-28">
       {isEdit && (
         <>
           <input type="hidden" name="id" value={item.id} />
@@ -1074,17 +1075,17 @@ export function ItemForm({
       </section>
 
       {/* Form actions */}
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
+      <div className={MASTER_DATA_STICKY_FORM_ACTION_ROW}>
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
+          className={MASTER_DATA_SECONDARY_ACTION}
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className={MASTER_DATA_PRIMARY_ACTION}
         >
           {isPending ? "Saving…" : isEdit ? "Save Changes" : "Create Item"}
         </button>

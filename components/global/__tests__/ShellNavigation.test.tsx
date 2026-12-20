@@ -513,7 +513,11 @@ describe("ShellNavigation (surface.ts tier -> presentation split)", () => {
         onCloseMobileNav={onCloseMobileNav}
       />,
     );
-    await user.click(screen.getByRole("button", { name: /close navigation menu/i }));
+    const closeButton = screen.getByRole("button", { name: /close navigation menu/i });
+    await user.hover(closeButton);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Close navigation menu");
+    expect(closeButton).toHaveAttribute("aria-describedby");
+    await user.click(closeButton);
     expect(onCloseMobileNav).toHaveBeenCalled();
   });
 

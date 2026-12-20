@@ -330,3 +330,26 @@ remain circular.
   independent card and circular-indicator shapes.
 - [ ] Review representative floor and office screens at mobile and desktop
   widths.
+
+## Shared UI consistency amendment (2026-12-18)
+
+Status: Approved. Product Owner approval: User, explicit instruction to
+implement, 2026-12-18. Technical/design sign-off: System after component audit
+and HIG reconciliation, 2026-12-18.
+
+- [ ] Consolidate duplicate dashboard/report dialogs on shared React Aria
+  primitives; verify focus entry, containment/restoration, accessible name,
+  escape/cancel, and 44px office targets.
+- [ ] Standardize dashboard/report single-date and date-range filters on shared
+  React Aria controls with visible labels, formatting, keyboard operation,
+  field-level validation, and consistent focus behavior.
+- [ ] Normalize chart/table state and tooltip/legend framing on migrated
+  dashboard and report components; preserve shared toast semantics.
+- [ ] Align compatible PDF metadata and presentation contracts across
+  dashboard/report downloads and stored-document paths while retaining their
+  render adapters and physical label sizes.
+- [ ] Read-only `design-system-auditor` review of modified shared components.
+
+No server, schema, capability, analytics-math, or physical-operation changes.
+Tests and PDF output comparison remain release verification and must not be
+reported as passed until performed.

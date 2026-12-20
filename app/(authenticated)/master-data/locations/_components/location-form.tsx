@@ -17,6 +17,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { locationEditVersion } from "@/lib/enrollment/location-version";
 import type { LocationFormState } from "../_actions";
 import type { LocationDetail } from "@/lib/db/queries/locations";
+import { MASTER_DATA_FORM_ACTION_ROW, MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
 
 const LOCATION_TYPES = [
   { value: "receiving_bay", label: "Receiving Bay" },
@@ -95,11 +96,11 @@ export function LocationForm({
     ) : null;
 
   const inputClass = (name: string) =>
-    `mt-1 block w-full rounded border ${
+    `mt-1 block min-h-11 w-full rounded-lg border px-3.5 py-2 font-body text-sm leading-5 text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy/30 disabled:cursor-not-allowed disabled:bg-surface-variant disabled:text-text-grey ${
       state.fieldErrors?.[name]
         ? "border-brand-red"
-        : "border-outline-variant/30"
-    } ${isStorage ? "bg-surface-white" : "cursor-not-allowed bg-slate-100"} px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-navy`;
+        : "border-outline-variant"
+    } ${isStorage ? "bg-surface-white" : "cursor-not-allowed bg-surface-variant"}`;
 
   const ariaProps = (name: string) =>
     state.fieldErrors?.[name]
@@ -107,7 +108,7 @@ export function LocationForm({
       : {};
 
   return (
-    <form action={formAction} noValidate onReset={(event) => event.preventDefault()}>
+    <form action={formAction} noValidate onReset={(event) => event.preventDefault()} className="space-y-6 pb-6">
       {isEdit && (
         <>
           <input type="hidden" name="id" value={location.id} />
@@ -352,17 +353,17 @@ export function LocationForm({
       </div>
 
       {/* Form actions */}
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-end">
+      <div className={MASTER_DATA_FORM_ACTION_ROW}>
         <Link
           href={cancelHref}
-          className="flex h-11 items-center justify-center rounded bg-brand-navy px-6 font-label text-label text-surface-white hover:opacity-90 active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-red"
+          className={MASTER_DATA_SECONDARY_ACTION}
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={isPending}
-          className="flex h-11 items-center justify-center rounded bg-primary px-6 font-label text-label text-surface-white hover:bg-primary-hover active:scale-[0.97] focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:opacity-50"
+          className={MASTER_DATA_PRIMARY_ACTION}
         >
           {isPending
             ? "Saving…"

@@ -62,6 +62,7 @@ export function LogisticsLedgerClientTable() {
   const [fxRate, setFxRate] = useState<number>(61.71); // Daily Forex Rate (USD -> PHP)
   const [isSyncingFx, setIsSyncingFx] = useState<boolean>(false);
   const [fxSourceLabel, setFxSourceLabel] = useState<string>("June Baseline Contract Rate");
+  const [fxSyncError, setFxSyncError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageIndex, setPageIndex] = useState<number>(0);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -80,16 +81,17 @@ export function LogisticsLedgerClientTable() {
 
   const handleSyncLiveBspRate = async () => {
     setIsSyncingFx(true);
+    setFxSyncError(null);
     try {
       const res = await syncLiveBspRateAction();
       if (res.ok && res.rate) {
         setFxRate(res.rate);
         setFxSourceLabel(`BSP Live Market API (${res.date})`);
       } else {
-        alert(`Failed to fetch live BSP rate: ${res.error}`);
+        setFxSyncError("The live BSP exchange rate could not be loaded. The current rate remains in use; retry when the service is available.");
       }
     } catch {
-      alert("Error contacting live BSP Forex server.");
+      setFxSyncError("The live BSP exchange rate could not be loaded. The current rate remains in use; retry when the service is available.");
     } finally {
       setIsSyncingFx(false);
     }
@@ -203,6 +205,7 @@ export function LogisticsLedgerClientTable() {
           </button>
         </div>
       </div>
+      {fxSyncError && <p role="alert" className="mx-4 mt-2 rounded-lg border border-status-held/30 bg-status-held/5 px-3 py-2 text-sm text-status-held">{fxSyncError}</p>}
 
       {/* Summary Widget */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

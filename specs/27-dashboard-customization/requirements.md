@@ -162,3 +162,24 @@ and SHALL not enter the Tier 1 offline mutation queue.
 
 - Technical Lead: User / System, 2026-12-10
 - Product/Operations Lead: User / System, 2026-12-10
+
+## Visualization amendment (2026-12-18)
+
+The approved [UI unification amendment](../00-steering/ui-unification-amendment-2026-12-18.md)
+adds these requirements without changing dashboard data, permissions, or
+customization persistence:
+
+### R11 — Operational dashboard hierarchy and chart integrity
+
+1. The default office dashboard SHALL prioritize current work and exceptions,
+   followed by movement, capacity, confirmed activity, and personal reminders.
+2. The default configuration SHALL NOT repeat the same movement measure in
+   multiple widgets when one clear visualization serves the need.
+3. Dashboard charts SHALL include a purpose-oriented title, unit/context,
+   accessible values, and a non-color-only series distinction.
+4. Dashboard visualizations SHALL honor reduced-motion preferences and
+   distinguish unavailable data from a successful empty result.
+5. Dashboard metrics SHALL use approved live sources and SHALL NOT imply
+   unsupported forecasts, OTIF/on-time delivery, or estimated liability.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

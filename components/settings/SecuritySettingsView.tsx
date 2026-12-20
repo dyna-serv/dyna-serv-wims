@@ -119,6 +119,7 @@ export function SecuritySettingsView({
     defaults: DEFAULT_SECURITY_SETTINGS,
     schema: securitySettingsSchema as never,
     save: saveSecuritySettings,
+    settingsArea: "security settings",
     successMessage: "Security policy saved. It applies to the next protected request from every device.",
   });
   const { draft, update, errorFor } = form;
@@ -416,7 +417,7 @@ export function SecuritySettingsView({
           <Alert
             variant="info"
             title="Security settings are read-only"
-            description="You can view security policy and audit history, but settings.security_manage access is required to change policy or disconnect sessions."
+            description="You can view security policy and audit history, but cannot change policy or disconnect sessions. Ask an administrator for access."
           />
         ) : null}
         <fieldset disabled={!canManageSecurity} className="contents">
@@ -689,7 +690,7 @@ export function SecuritySettingsView({
                 label: `${event.actor} · ${event.action}`,
                 description: [event.targetEntity, event.targetId, event.deviceContext].filter(Boolean).join(" · "),
               }))}
-              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface px-3 font-body text-body-md text-text-primary placeholder:text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-body-md text-text-primary placeholder:text-text-secondary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             />
           </div>
           <Select

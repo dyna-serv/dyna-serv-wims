@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   deleteDynamicRole,
   listPermissionCatalog,
@@ -60,7 +61,7 @@ export function AccessDialog({ title, onClose, busy = false, children }: { title
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy} className="max-h-full w-full max-w-4xl overflow-y-auto rounded-xl border border-border bg-surface shadow-elevation-2 outline-hidden">
         <div className="flex items-center justify-between gap-4 border-b border-border p-4 sm:px-6">
           <h2 id={titleId} className="font-heading text-headline-sm text-heading">{title}</h2>
-          <Button type="button" variant="ghost" size="sm" aria-label="Close access editor" onClick={onClose} disabled={busy}><X className="h-5 w-5" /></Button>
+          <Tooltip content="Close access editor"><Button type="button" variant="ghost" size="sm" aria-label="Close access editor" onClick={onClose} disabled={busy}><X className="h-5 w-5" /></Button></Tooltip>
         </div>
         {children}
       </div>

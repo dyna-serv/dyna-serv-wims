@@ -3,6 +3,7 @@ import type { VmiDocumentType } from "./vmi-artifacts";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME, PDF_TYPE_SCALE } from "./pdf-theme";
 import { DEFAULT_DOCUMENT_TEMPLATE, type DocumentTemplate } from "./document-template";
 import { loadDocumentLogo } from "./logo-image";
+import { applyOfficialPdfMetadata } from "./pdf-metadata";
 
 export type VmiPdfPeriod = {
   periodNumber: string;
@@ -75,6 +76,11 @@ function row(page: PDFPage, y: number, label: string, value: string, regular: PD
 
 export async function renderVmiBillingPdf(type: VmiDocumentType, data: VmiPdfData, template: DocumentTemplate = DEFAULT_DOCUMENT_TEMPLATE): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
+  applyOfficialPdfMetadata(pdf, {
+    title: `${type} ${data.period.periodNumber}`,
+    subject: `VMI billing document for ${data.period.partyName}, ${data.period.periodStartDate} to ${data.period.periodEndDate}`,
+    author: template.companyName,
+  });
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const logo = await embedDynaServLogo(pdf, template);

@@ -62,7 +62,7 @@ Across all user-facing enrollment forms, tables, headers, and UI screens:
 
 ### R2. Item enrollment & Inventory Model hierarchy
 
-1. Item creation SHALL follow the mandatory form order: **Inventory Model** (dropdown: VMI, Trading, Supplies) → Category (dropdown) → Subcategory (dropdown) → Item identity/code.
+1. Item creation SHALL follow the mandatory form order: **Material Origin Organization** (active authorized Trading Supplier or VMI Customer) → **Inventory Model** (derived from the selected Organization and displayed read-only) → Category (dropdown) → Subcategory (dropdown) → Item identity/code. The Organization is the source of truth for the inherited Inventory Model; the form SHALL NOT offer a conflicting manual model selection.
 2. Internal `code` and barcode SHALL be unique.
 3. Form SHALL validate positive packaging and dimensional metrics (`spq`, `volume_cbm`, weight, reorder level).
 4. Conditional fields (`spq_meter`, `boxes_per_pallet`, perishability data) SHALL show only when applicable to the selected Inventory Model and UOM.
@@ -125,3 +125,14 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Expose Block release / Allow with acknowledgement as an explicit item policy independent of perishability, including audited changes and conservative legacy defaults.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Documents and CRUD consistency amendment (2026-12-18)
+
+The shared UI consistency amendment covers the existing Documents archive and
+Master Data list/form consumers. Adopt shared office date controls, React Aria
+dialogs, toast/inline feedback, and coherent list/create/edit/deactivate
+states. Preserve feature-owned field order, authorization, server queries,
+retention, and mutation contracts. Browser alerts are reserved for cases where
+a browser-native security confirmation is unavoidable, not normal feedback.
+
+Approval: Product Owner User and System, 2026-12-18, per linked amendment.

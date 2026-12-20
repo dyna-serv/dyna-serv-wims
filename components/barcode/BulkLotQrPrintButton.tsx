@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "react-qr-code";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { Printer, X } from "@/components/ui/icons";
 import type { MigratedLotQrLabel } from "@/lib/actions/data-migration";
 import { scheduleThermalPrint } from "@/lib/barcode/thermal-print";
@@ -145,9 +146,11 @@ export function BulkLotQrPrintButton({ labels }: { labels: MigratedLotQrLabel[] 
                   {labels.length} unique labels. Each QR resolves to its existing inventory lot.
                 </p>
               </div>
+              <Tooltip content="Close">
               <button type="button" onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded border border-outline-variant text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-blue" aria-label="Close">
                 <X size={18} aria-hidden="true" />
               </button>
+              </Tooltip>
             </div>
 
             <div id="bulk-lot-qr-sheet" className="grid grid-cols-2 gap-4 overflow-y-auto py-4 print:block print:overflow-visible print:py-0">

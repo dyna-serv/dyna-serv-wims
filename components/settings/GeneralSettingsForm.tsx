@@ -109,6 +109,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
     schema: generalSettingsSchema as never,
     save: saveGeneralSettings,
     successMessage: "General settings saved. They apply to new scans, alerts, and printed documents right away.",
+    settingsArea: "general settings",
   });
 
   const { draft, update, errorFor } = form;
@@ -194,7 +195,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
         <Alert
           variant="info"
           title="General settings are read-only"
-          description="You can view the current configuration, but settings.manage access is required to change it."
+          description="You can view these settings, but cannot change them. Ask an administrator for access."
         />
       ) : null}
       <fieldset disabled={!canEdit} className="contents">

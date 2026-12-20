@@ -24,10 +24,9 @@ import { DeliveryPerformanceReport } from "./DeliveryPerformanceReport";
 import { MonthlyHeatmap } from "@/components/dashboard/MonthlyHeatmap";
 import { TemplateCardGrid } from "./TemplateCardGrid";
 import { ReportArchiveTable } from "./ReportArchiveTable";
-import { CustomReportBuilderModal } from "./CustomReportBuilderModal";
 import { VmiAuditModal } from "./VmiAuditModal";
 import { toast, Toaster } from "@/components/ui/boardui/Toast";
-import { exportRawTransactionsCsvAction, generateCustomReportAction } from "@/lib/actions/reports";
+import { exportRawTransactionsCsvAction } from "@/lib/actions/reports";
 import type { DocumentTemplate } from "@/lib/documents/document-template";
 import { ReportWorkspace } from "./ReportWorkspace";
 import { reportRangeFromParams, type ReportRange } from "@/lib/reports/filters";
@@ -80,29 +79,12 @@ export function WarehouseReportsHub({
   const activeDeliverySla = deliverySla;
 
   const activeVmiBillingRows = vmiBillingRows;
-  const customReportPreviewData = React.useMemo<Record<string, CustomReportPreviewRow[]>>(
-    () => ({
-      "Consignor / Vendor Organization": (activeVmiBillingRows ?? []).map((row) => ({
-        name: row.clientName,
-        flow: "VMI",
-        cbm: row.occupiedCbm,
-        valuation: null,
-        marginPct: null,
-        volumeQty: null,
-        otifPct: null,
-        dwellDays: row.unbilledDays,
-        accrualUsd: row.mtdAccruedStorage,
-      })),
-    }),
-    [activeVmiBillingRows]
-  );
 
   // Modal States
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [auditRow, setAuditRow] = useState<VmiBillingRow | null>(null);
 
-  const [isBuilderOpen, setIsBuilderOpen] = useState(false);
-  const isReportOverlayOpen = isBuilderOpen || isAuditModalOpen;
+  const isReportOverlayOpen = isAuditModalOpen;
 
   // BoardUI slice 9: these used to be two pieces of local state plus inline
   // banner markup, with a copy of the same markup in OperationsDashboard that
@@ -199,26 +181,6 @@ export function WarehouseReportsHub({
     }
   };
 
-  const handleCustomBuildComplete = async (config: {
-    title: string;
-    category: ReportCategory;
-    format: ReportFormat;
-    metrics: string[];
-    dimensions: string[];
-  }) => {
-    try {
-      const res = await generateCustomReportAction(config);
-      if (res.success) {
-        showToast(res.message);
-      } else {
-        showError(res.message);
-      }
-    } catch (err) {
-      console.error(err);
-      showError("Failed to build custom report.");
-    }
-  };
-
   return (
     <div className="space-y-5">
       {/* ── 1. Global Header & Control Toolbar ────────────────────────────── */}
@@ -229,7 +191,6 @@ export function WarehouseReportsHub({
         onApplyRange={applyRange}
         canExport={canExport}
         canReadFinancial={canReadFinancial}
-        onOpenReportBuilder={() => setIsBuilderOpen(true)}
         onQuickGeneratePdf={handleQuickGeneratePdf}
         onExportRawData={handleExportRawData}
       />
@@ -254,14 +215,6 @@ export function WarehouseReportsHub({
           </section>,
         }}
       />}
-
-      {/* ── 9. Interactive Custom Report Builder Modal ────────────────────── */}
-      <CustomReportBuilderModal
-        isOpen={isBuilderOpen}
-        onClose={() => setIsBuilderOpen(false)}
-        onBuildComplete={handleCustomBuildComplete}
-        previewData={customReportPreviewData}
-      />
 
       {/* ── 10. VMI Daily CBM & Dwell Time Audit Modal ────────────────────── */}
       <VmiAuditModal

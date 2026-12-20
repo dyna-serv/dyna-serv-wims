@@ -8,6 +8,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { getPartyWithRoles } from "@/lib/db/queries/parties";
 import { PartyForm } from "../../_components/party-form";
 import { updatePartyAction } from "../../_actions";
+import { MASTER_DATA_FORM_PANEL } from "../../../_components/presentation";
 
 interface PageProps {
   params: Promise<{ partyId: string }>;
@@ -40,7 +41,7 @@ export default async function EditPartyPage({ params }: PageProps) {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className={MASTER_DATA_FORM_PANEL}>
         <PartyForm
           action={updatePartyAction}
           party={party}

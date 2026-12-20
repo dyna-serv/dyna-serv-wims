@@ -81,6 +81,7 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
   const [selected, setSelected] = useState<ReportPanelKey | null>(null);
   const [addKey, setAddKey] = useState<ReportPanelKey | "">("");
   const [message, setMessage] = useState("");
+  const [activeSection, setActiveSection] = useState<ReportPanelKey | null>(null);
   const storageKey = accountId.trim() ? reportWorkspaceStorageKey(accountId) : null;
 
   useEffect(() => {
@@ -98,6 +99,19 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
   }, [storageKey, available, canReadFinancial, defaults]);
 
   const visible = saved.filter((panel) => reportPanelAllowed(panel.key, canReadFinancial, available));
+  const visibleKeySignature = visible.map((panel) => panel.key).join(",");
+  useEffect(() => {
+    const visibleKeys = visibleKeySignature.split(",").filter(Boolean) as ReportPanelKey[];
+    const fallbackSection = visibleKeys[0] ?? null;
+    const syncActiveSection = () => {
+      const hashKey = window.location.hash.replace(/^#report-panel-/, "");
+      const selectedSection = visibleKeys.find((key) => key === hashKey);
+      setActiveSection(selectedSection ?? fallbackSection);
+    };
+    syncActiveSection();
+    window.addEventListener("hashchange", syncActiveSection);
+    return () => window.removeEventListener("hashchange", syncActiveSection);
+  }, [visibleKeySignature]);
   const draftVisible = ordered(draft.filter((panel) => reportPanelAllowed(panel.key, canReadFinancial, available)));
   const remaining = available.filter((key) => !draftVisible.some((panel) => panel.key === key));
   const selectedIndex = draftVisible.findIndex((panel) => panel.key === selected);
@@ -132,18 +146,23 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
     } catch { setMessage("The layout could not be reset. Check browser storage and try again."); }
   };
   return <div className="space-y-4">
-    {!editing && visible.length > 1 && <nav aria-label="Report sections" className="flex flex-wrap items-center gap-2">
-      {ordered(visible).map((panel) => <a key={panel.key} href={`#report-panel-${panel.key}`}
-        className="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface-white px-3 text-[14px] font-semibold text-text-grey hover:border-brand-navy hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
-        {REPORT_PANELS[panel.key].label}
-      </a>)}
-    </nav>}
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-end md:justify-between">
+      {!editing && visible.length > 1 && <nav aria-label="Report sections" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto border-b border-border scrollbar-none">
+        {ordered(visible).map((panel) => {
+          const isActive = activeSection === panel.key;
+          return <a key={panel.key} href={`#report-panel-${panel.key}`} aria-current={isActive ? "location" : undefined} onClick={() => setActiveSection(panel.key)}
+            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-none border-b-2 px-3 pb-2 pt-2 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy ${isActive ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}>
+            {REPORT_PANELS[panel.key].label}
+          </a>;
+        })}
+      </nav>}
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
       {editing ? <>
         <Button size="sm" variant="outline" onClick={reset}>Reset</Button>
         <Button size="sm" variant="outline" onClick={() => { setDraft(saved); setEditing(false); setMessage(""); }}>Cancel</Button>
         <Button size="sm" onClick={save}>Save layout</Button>
       </> : <Button size="sm" variant="outline" disabled={!storageKey} onClick={() => { setDraft(visible); setSelected(visible[0]?.key ?? null); setEditing(true); setMessage(""); }}>Customize reports</Button>}
+      </div>
     </div>
     {message && <p role="status" className="rounded-lg border border-border bg-surface-white p-3 text-[14px] text-on-surface">{message}</p>}
     {editing ? <>

@@ -2,6 +2,7 @@
 
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { useState } from "react";
 import Link from "next/link";
 import { Save, AlertCircle, Loader2 } from "@/components/ui/icons";
@@ -191,27 +192,11 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
-              Effective Date <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="date"
-              name="effectiveDate"
-              required
-              defaultValue={new Date().toISOString().split("T")[0]}
-              className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm font-mono"
-            />
+            <FilterDateInput name="effectiveDate" label="Effective date *" required defaultValue={new Date().toISOString().split("T")[0]} className="font-body text-body-xs font-semibold text-text-grey" />
           </div>
 
           <div>
-            <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
-              Expiration Date (Optional)
-            </label>
-            <input
-              type="date"
-              name="expirationDate"
-              className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm font-mono"
-            />
+            <FilterDateInput name="expirationDate" label="Expiration date (optional)" className="font-body text-body-xs font-semibold text-text-grey" />
           </div>
         </div>
 
@@ -405,32 +390,14 @@ export function NewContractForm({ partiesList, onSubmitAction }: NewContractForm
               </div>
 
               <div>
-                <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
-                  LOA Start Date
-                </label>
-                <input
-                  type="date"
-                  name="loaStartDate"
-                  value={loaStartDate}
-                  onChange={(e) => handleLoaStartDateChange(e.target.value)}
-                  className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm font-mono"
-                />
+                <FilterDateInput name="loaStartDate" label="LOA start date" value={loaStartDate} onChange={(e) => handleLoaStartDateChange(e.target.value)} className="font-body text-body-xs font-semibold text-text-grey" />
                 <p className="mt-1 font-body text-[10px] text-text-grey">
                   Sets initial 1-year LOA authority term.
                 </p>
               </div>
 
               <div>
-                <label className="block font-body text-body-xs font-semibold text-text-grey mb-1">
-                  LOA Expiration Date (1-Year Validity)
-                </label>
-                <input
-                  type="date"
-                  name="loaExpirationDate"
-                  value={loaExpirationDate}
-                  onChange={(e) => setLoaExpirationDate(e.target.value)}
-                  className="w-full rounded-btn border border-border-medium bg-surface-white px-3 py-2 font-body text-body-sm font-mono"
-                />
+                <FilterDateInput name="loaExpirationDate" label="LOA expiration date (1-year validity)" value={loaExpirationDate} onChange={(e) => setLoaExpirationDate(e.target.value)} className="font-body text-body-xs font-semibold text-text-grey" />
                 <p className="mt-1 font-body text-[10px] text-text-grey">
                   Auto-calculated 1-year validity (strictly 12 months).
                 </p>

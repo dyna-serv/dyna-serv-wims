@@ -60,6 +60,7 @@ import { boardUiSidebar, SidebarCollapsible } from "./BoardUiSidebar";
 import controlCenterSidebar from "./ControlCenterSidebar.module.css";
 import { Counter } from "@/components/ui/Counter";
 import { Kbd } from "@/components/ui/Kbd";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { cx } from "@/lib/ui/cx";
 
 // Icon map keyed by route id.
@@ -1023,14 +1024,16 @@ function MoreOverlay({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label="Close navigation menu"
-            onClick={onClose}
-            className={`flex ${floorText ? "h-14 w-14" : "h-11 w-11"} items-center justify-center rounded-full text-text-secondary transition-[background-color,color,transform] duration-200 hover:bg-primary/5 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary active:scale-95 motion-reduce:transition-none`}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
+          <Tooltip content="Close navigation menu">
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={onClose}
+              className={`flex ${floorText ? "h-14 w-14" : "h-11 w-11"} items-center justify-center rounded-full text-text-secondary transition-[background-color,color,transform] duration-200 hover:bg-primary/5 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary active:scale-95 motion-reduce:transition-none`}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </Tooltip>
         </div>
 
         {/* Scrollable Navigation List */}

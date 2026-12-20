@@ -110,6 +110,7 @@ export interface DataTableProps<TData> {
   enableGlobalSearch?: boolean;
   searchLabel?: string;
   searchPlaceholder?: string;
+  searchMaxLength?: number;
   /** Controlled search state for server-backed tables. */
   searchValue?: string;
   onSearchValueChange?: (value: string) => void;
@@ -123,6 +124,10 @@ export interface DataTableProps<TData> {
   renderMobileCard?: (props: { row: Row<TData> }) => ReactNode;
   /** Custom summary/footer rows, kept inside the semantic desktop table. */
   renderFooter?: ReactNode;
+  /** Contextual search filters rendered within the table header card. */
+  headerContent?: ReactNode;
+  /** Places list controls on a full-width row below the title when toolbars are dense. */
+  headerToolbarPlacement?: "inline" | "below-title";
   /** Equivalent summary content for the stacked layout, if the table needs it. */
   renderMobileFooter?: ReactNode;
   actions?: ReactNode;
@@ -150,6 +155,7 @@ export function DataTable<TData>({
   enableGlobalSearch = true,
   searchLabel = "Search records",
   searchPlaceholder = "Quick search records…",
+  searchMaxLength,
   searchValue,
   onSearchValueChange,
   enablePagination = true,
@@ -160,6 +166,8 @@ export function DataTable<TData>({
   isRowExpanded,
   renderMobileCard,
   renderFooter,
+  headerContent,
+  headerToolbarPlacement = "inline",
   renderMobileFooter,
   actions,
   emptyMessage = "No records found matching current criteria.",
@@ -304,6 +312,79 @@ export function DataTable<TData>({
   const desktopVisibility = tableBreakpoint === "md" ? "md:block" : "lg:block";
   const stackedVisibility = tableBreakpoint === "md" ? "md:hidden" : "lg:hidden";
   const isStickyColumn = (columnId: string) => stickyColumnIds.includes(columnId);
+  const searchControl = enableGlobalSearch ? (
+    <AutosuggestSearchInput
+      value={visibleGlobalFilter}
+      onSearch={handleGlobalSearchChange}
+      onClear={() => handleGlobalSearchChange("")}
+      suggestions={searchSuggestions}
+      aria-label={searchLabel}
+      placeholder={searchPlaceholder}
+      maxLength={searchMaxLength}
+      suggestionsLabel={`${title ?? "Table"} search suggestions`}
+      emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
+      containerClassName={headerToolbarPlacement === "below-title" ? "w-full min-w-0 sm:w-80" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
+      inputClassName="h-11 w-full rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+    />
+  ) : null;
+  const mobileFilterControl = filterableHeaders && filterableHeaders.length > 0 ? (
+    <button
+      type="button"
+      onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
+      className="md:hidden inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
+    >
+      <SlidersHorizontal size={13} />
+      Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
+    </button>
+  ) : null;
+  const groupingControl = enableGrouping ? (
+    <button
+      type="button"
+      onClick={toggleGrouping}
+      className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all shadow-xs ${
+        isGrouped
+          ? "bg-brand-navy border-brand-navy text-surface-white"
+          : "bg-surface-white border-slate-200 text-slate-800 hover:bg-slate-50"
+      }`}
+    >
+      <Layers size={13} />
+      {isGrouped ? "Ungroup" : "Group"}
+    </button>
+  ) : null;
+  const resetControl = hasActiveFilters ? (
+    <button
+      type="button"
+      onClick={clearAllFilters}
+      className="inline-flex h-11 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
+    >
+      <RotateCcw size={11} /> Reset ({columnFilters.length + (!onSearchValueChange && visibleGlobalFilter ? 1 : 0)})
+    </button>
+  ) : null;
+  const headerToolbar = (
+    <div className={`flex min-w-0 flex-wrap items-center gap-2 ${headerToolbarPlacement === "below-title" ? "w-full" : "flex-1 justify-end"}`}>
+      {headerToolbarPlacement === "below-title" ? (
+        <>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {searchControl}
+            {mobileFilterControl}
+            {groupingControl}
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:ml-auto">
+            {actions}
+            {resetControl}
+          </div>
+        </>
+      ) : (
+        <>
+          {searchControl}
+          {mobileFilterControl}
+          {groupingControl}
+          {actions}
+          {resetControl}
+        </>
+      )}
+    </div>
+  );
 
   return (
     <div className={`min-w-0 w-full space-y-3 ${className}`}>
@@ -328,67 +409,11 @@ export function DataTable<TData>({
               </div>
             </div>
 
-          {/* Action Toolbar */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-            {/* Global Omni-Search */}
-            {enableGlobalSearch && (
-              <AutosuggestSearchInput
-                value={visibleGlobalFilter}
-                onSearch={handleGlobalSearchChange}
-                onClear={() => handleGlobalSearchChange("")}
-                suggestions={searchSuggestions}
-                aria-label={searchLabel}
-                placeholder={searchPlaceholder}
-                suggestionsLabel={`${title ?? "Table"} search suggestions`}
-                emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
-                containerClassName="min-w-[180px] grow sm:min-w-[220px] sm:grow-0"
-                inputClassName="h-11 w-full rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
-              />
-            )}
-
-            {/* Mobile Filter Sheet Trigger (Visible only on Mobile) */}
-            {filterableHeaders && filterableHeaders.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-                className="md:hidden inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
-              >
-                <SlidersHorizontal size={13} />
-                Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
-              </button>
-            )}
-
-            {/* Grouping Toggle */}
-            {enableGrouping && (
-              <button
-                type="button"
-                onClick={toggleGrouping}
-                className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all shadow-xs ${
-                  isGrouped
-                    ? "bg-brand-navy border-brand-navy text-surface-white"
-                    : "bg-surface-white border-slate-200 text-slate-800 hover:bg-slate-50"
-                }`}
-              >
-                <Layers size={13} />
-                {isGrouped ? "Ungroup" : "Group"}
-              </button>
-            )}
-
-            {/* Custom Header Actions */}
-            {actions}
-
-            {/* Clear All Filters */}
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={clearAllFilters}
-                className="inline-flex h-11 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
-              >
-                <RotateCcw size={11} /> Reset ({columnFilters.length + (!onSearchValueChange && visibleGlobalFilter ? 1 : 0)})
-              </button>
-            )}
-          </div>
+          {headerToolbarPlacement === "inline" && headerToolbar}
         </div>
+
+        {headerToolbarPlacement === "below-title" && <div className="border-t border-slate-200/60 pt-3">{headerToolbar}</div>}
+        {headerContent && <div className="border-t border-slate-200/60 pt-3">{headerContent}</div>}
 
         {/* Mobile Filter Drawer Dropdown (when toggled on mobile screens) */}
         {mobileFilterDrawerOpen && filterableHeaders && (

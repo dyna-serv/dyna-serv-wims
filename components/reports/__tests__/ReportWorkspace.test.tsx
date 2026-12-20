@@ -32,6 +32,9 @@ describe("report workspace", () => {
   it("links to visible panels only", () => {
     render(<ReportWorkspace accountId="account" canReadFinancial={false}
       panels={{ overview: <p>Overview data</p>, throughput: <p>Movement data</p>, vmi: <p>Financial data</p> }} />);
+    const overviewLink = screen.getByRole("link", { name: "Overview" });
+    expect(overviewLink).toHaveAttribute("aria-current", "location");
+    expect(overviewLink).toHaveClass("rounded-none", "border-b-2");
     expect(screen.getByRole("link", { name: "Movement throughput" })).toHaveAttribute("href", "#report-panel-throughput");
     expect(screen.queryByRole("link", { name: "VMI billing" })).not.toBeInTheDocument();
   });

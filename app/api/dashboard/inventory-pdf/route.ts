@@ -7,6 +7,7 @@ import { db } from "@/lib/db/client";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME, PDF_TYPE_SCALE } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 import { loadDocumentLogo } from "@/lib/documents/logo-image";
+import { applyOfficialPdfMetadata } from "@/lib/documents/pdf-metadata";
 
 const { width: PAGE_WIDTH, height: PAGE_HEIGHT } = PDF_PAGE.landscape;
 const { margin: MARGIN, ink: INK, muted: MUTED, grid: GRID, headerFill: HEADER_FILL, accentNavy: ACCENT_NAVY } = PDF_THEME;
@@ -92,6 +93,11 @@ export async function GET() {
   const template = await getDocumentTemplate(db);
 
   const pdf = await PDFDocument.create();
+  applyOfficialPdfMetadata(pdf, {
+    title: "Warehouse Operations and Master Inventory Report",
+    subject: "Current authorized inventory positions and operational summary",
+    author: template.companyName,
+  });
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
 

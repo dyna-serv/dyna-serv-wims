@@ -16,6 +16,7 @@
   --color-surface: #ffffff;
   --color-text-primary: #33414f;
   --color-text-secondary: #5a6787;
+  --color-document-preview-ink: #334155;
   --color-heading: #071a63;
   --color-border: #dde4f7;
   --color-success: #10b981;
@@ -1831,7 +1832,7 @@ html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root])
   border-color: #cbd5e1 !important;
 }
 html[data-theme="dark"] :is(#custom-report-document-sheet, [data-document-root]) [data-ui-tone] :is(h4, svg, button, a) {
-  color: #334155 !important;
+  color: var(--color-document-preview-ink) !important;
 }
 
 /* Table cells and legacy panels use explicit light fills outside Tailwind's
@@ -1980,8 +1981,9 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
   bottom: 0;
   left: 0;
   height: 2px;
+  border-radius: 0 !important;
   background: currentColor;
-  box-shadow: 0 2px 3px color-mix(in srgb, currentColor 28%, transparent);
+  box-shadow: none;
   content: "";
   pointer-events: none;
 }
