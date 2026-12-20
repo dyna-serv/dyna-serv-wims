@@ -181,8 +181,8 @@ export function PersonalRemindersWidget({ title = "My Reminders" }: { title?: st
 
 function ReminderFields({ form, update, disabled }: { form: Input; update: (key: keyof Input, value: string) => void; disabled: boolean }) {
   const fieldClass = "mt-1 min-h-11 w-full rounded-lg border border-border bg-surface-white px-3 font-body text-[14px] leading-5 text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-60";
-  return <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
-    <label className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey sm:col-span-3">Reminder title
+  return <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+    <label className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey sm:col-span-2">Reminder title
       <input required maxLength={160} value={form.title} onChange={(event) => update("title", event.currentTarget.value)} disabled={disabled} placeholder="What do you need to remember?" className={fieldClass} />
     </label>
     <FilterDateInput label="Due date" value={form.dueDate} onChange={(event) => update("dueDate", event.currentTarget.value)} disabled={disabled} className="min-w-0 font-body text-[12px] font-semibold leading-4 text-text-grey" />
