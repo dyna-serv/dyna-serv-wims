@@ -88,7 +88,7 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-heading text-title-md font-bold text-brand-navy">
+                <h3 className="font-heading text-headline-sm font-bold text-brand-navy">
                   VMI CBM &amp; Dwell Time Audit Ledger
                 </h3>
                 <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
@@ -152,7 +152,7 @@ export function VmiAuditModal({ isOpen, onClose, row }: VmiAuditModalProps) {
             </div>
           </div>
 
-          <h4 className="border-b border-slate-200 pb-2 font-heading text-subgroup-title text-brand-navy">Day-by-Day CBM Ledger · Current Month</h4>
+          <h4 className="border-b border-slate-200 pb-2 font-heading text-body-md font-semibold text-brand-navy">Day-by-Day CBM Ledger · Current Month</h4>
 
           {/* Content Views */}
             <DataTable

@@ -46,7 +46,7 @@ export function ScatterPlot({
     <div className="w-full rounded-xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-heading text-headline-md font-semibold text-on-surface">
+          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
             {title}
           </h3>
           <p className="mt-1 font-body text-sm text-text-grey">

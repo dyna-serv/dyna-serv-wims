@@ -746,3 +746,20 @@ HIG topics reviewed: Charts, Charting Data, Layout, Accessibility, Feedback,
 Pickers, and Design Principles; translate principles to accessible web UI.
 
 Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+## Card typography amendment (2026-12-20)
+
+Approved by the Technical Lead and Product/Operations Lead as reported by the
+user on 2026-12-20. Restrict the amendment to card-level headings on `/reports` and
+`/reports/inventory`: primary card/section headings use 20px/28px; nested or
+secondary card headings use 16px/24px. Keep page-level headings, KPI values,
+body text, labels, chart axis/legend text, and floor surfaces at their existing
+roles. Use the existing approved font family, semantic tokens, and weight
+roles, and preserve wrapping at 375px, 768px, and 1280px plus browser zoom.
+No report data, calculations, permissions, or financial visibility change.
+
+Apple HIG Typography, Layout, and Accessibility reviewed 2026-12-20: maintain
+legible hierarchical text, use size/weight deliberately, and adapt constrained
+layouts while minimizing truncation. Apply this as accessible web guidance;
+the WIMS design system remains authoritative. Local impeccable typeset/layout
+and craft-floor guidance reviewed.

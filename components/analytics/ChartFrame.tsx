@@ -29,7 +29,7 @@ export function ChartFrame({
     >
       <header className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={titleId} className="font-heading text-lg font-semibold leading-6 text-text-primary sm:text-xl">
+          <h2 id={titleId} className="font-heading text-headline-sm font-semibold leading-6 text-text-primary">
             {title}
           </h2>
           <p id={descriptionId} className="mt-1 max-w-prose font-body text-sm leading-5 text-text-secondary">

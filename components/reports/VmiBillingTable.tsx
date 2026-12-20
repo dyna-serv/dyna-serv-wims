@@ -9,7 +9,6 @@ import {
   FileText,
   Clock,
   Receipt,
-  Search,
 } from "@/components/ui/icons";
 import type { VmiBillingRow } from "./types";
 import { Badge } from "@/components/ui/Badge";
@@ -191,7 +190,7 @@ export function VmiBillingTable({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-border pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="font-heading text-lg font-bold text-text-primary flex items-center gap-2">
+            <h3 className="font-heading text-headline-sm font-bold text-text-primary flex items-center gap-2">
               <Receipt size={18} className="text-primary" />
               VMI Client Storage &amp; CBM Billing Reconciliation
             </h3>

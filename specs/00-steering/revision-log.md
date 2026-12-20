@@ -3987,3 +3987,21 @@ appearances, use contrast for text and controls, distinguish navigation with a
 restrained solid material, and keep meaning available beyond color alone.
 Applied those principles as accessible web patterns; no Apple-platform
 conformance is claimed.
+
+## 2026-12-20 — Dashboard density, greeting, and card heading scale
+
+Applied the user-approved amendments in specs 27 and 16 to the office dashboard
+and Reports and Analytics. The dashboard now greets the authenticated user,
+shows a live weekday/date/time using the configured facility timezone and
+clock format, and no longer repeats receiving discrepancies under Needs
+Attention. Dashboard cards use content-driven sizing with compact, consistent
+gutters; featured cards balance Current Work and Needs Attention alongside the
+calendar, and view-mode widgets no longer impose independent scrolling. Card
+section headings use the approved 20px scale and nested headings use 16px;
+page headings, KPI values, and floor-screen typography retain their roles.
+
+Apple HIG Typography, Layout, and Accessibility were reviewed for hierarchy,
+legibility, constrained layout, and responsive text. The principles were
+applied as accessible web patterns alongside the approved specs, design plan,
+and local impeccable typeset/layout and craft-floor guidance. No Apple-platform
+conformance is claimed.

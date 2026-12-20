@@ -41,6 +41,8 @@ export type RecentActivityItem = {
 };
 
 export function OfficeLanding({
+  firstName,
+  initialTimestamp,
   dateString: _dateString,
   openWrrs: _openWrrs,
   openPickLists: _openPickLists,
@@ -76,6 +78,8 @@ export function OfficeLanding({
   canCustomizeDashboard,
   dataUnavailable,
 }: {
+  firstName?: string;
+  initialTimestamp?: string;
   dateString: string;
   openWrrs: number | null;
   openPickLists: number | null;
@@ -119,6 +123,8 @@ export function OfficeLanding({
     <div className="space-y-4">
       {/* ── Direct WMS Operations Dashboard Suite ─────────────────────────────── */}
       <OperationsDashboard
+        firstName={firstName}
+        initialTimestamp={initialTimestamp}
         kpis={dashboardKpis}
         flowData={dashboardMonthlyFlow}
         occupancyData={dashboardLocationOccupancy}

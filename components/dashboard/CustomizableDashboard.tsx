@@ -2,7 +2,7 @@
 
 
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,6 +51,7 @@ import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
 import { canUseDashboardWidget } from "@/lib/dashboard/authorization";
 import { DashboardWorkspaceControls } from "./DashboardWorkspaceControls";
 import { ProductivityWidget } from "./ProductivityWidget";
+import { DashboardGreeting } from "./DashboardGreeting";
 import type { DashboardProductivity } from "@/lib/dashboard/productivity";
 import {
   DASHBOARD_TEMPLATE_VERSION,
@@ -91,6 +92,8 @@ export type DashboardWidgetData = {
 };
 
 type Props = {
+  firstName?: string;
+  initialTimestamp?: string;
   configuration: DashboardConfiguration;
   workspace?: DashboardWorkspace;
   allowedWidgetKeys?: WidgetKey[];
@@ -155,70 +158,6 @@ function nextAvailableRow(widgets: DashboardWidget[]): number {
 function widgetTitle(widget: DashboardWidget): string {
   if (widget.widgetKey === "delivery-performance" && widget.displayTitle === "Delivery Performance & OTIF") return "Receipt Conformance";
   return widget.displayTitle || WIDGET_REGISTRY[widget.widgetKey].label;
-}
-
-const VIEW_MINIMUM_ROWS: Partial<Record<WidgetKey, number>> = {
-  "stock-health": 7,
-  "work-queue": 6,
-  "shift-summary": 6,
-  "actionable-alerts": 6,
-  "period-comparison": 6,
-  "low-stock": 6,
-  "activity-calendar": 8,
-  "personal-reminders": 8,
-  "movement-trend": 7,
-  "location-occupancy": 7,
-  "quick-access": 5,
-  "outgoing-volume": 5,
-  "weekly-outgoing-trend": 6,
-  "delivery-performance": 6,
-  "recent-activity": 5,
-};
-
-function viewLayout(widgets: DashboardWidget[]): Map<string, { x: number; y: number; w: number; h: number }> {
-  const groups = new Map<number, DashboardWidget[]>();
-  for (const widget of [...widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)) {
-    const group = groups.get(widget.layout.y) ?? [];
-    group.push(widget);
-    groups.set(widget.layout.y, group);
-  }
-
-  const display = new Map<string, { x: number; y: number; w: number; h: number }>();
-  let nextRow = 0;
-  for (const group of groups.values()) {
-    // Cards that share a row get one height. Content-heavy widgets receive
-    // enough view-only rows to contain their calendar/chart; saved geometry
-    // remains untouched and is still used by the editor.
-    const height = Math.max(...group.map((widget) => Math.max(
-      widget.layout.h,
-      VIEW_MINIMUM_ROWS[widget.widgetKey] ?? WIDGET_REGISTRY[widget.widgetKey].minSize.h,
-    )));
-    const minimumWidths = group.map((widget) => WIDGET_REGISTRY[widget.widgetKey].minSize.w);
-    const minimumTotal = minimumWidths.reduce((sum, width) => sum + width, 0);
-    const totalOriginalWidth = group.reduce((sum, widget) => sum + widget.layout.w, 0);
-    const widths = minimumWidths.map((minimum, index) => Math.max(
-      minimum,
-      Math.floor((group[index].layout.w / totalOriginalWidth) * 12),
-    ));
-    let remaining = 12 - widths.reduce((sum, width) => sum + width, 0);
-    while (remaining > 0) {
-      const nextIndex = group
-        .map((widget, index) => ({ index, remainder: (widget.layout.w / totalOriginalWidth) * 12 - Math.floor((widget.layout.w / totalOriginalWidth) * 12) }))
-        .sort((a, b) => b.remainder - a.remainder || a.index - b.index)[0].index;
-      widths[nextIndex] += 1;
-      remaining -= 1;
-    }
-    // Valid saved layouts guarantee their peer minimum widths fit within the
-    // 12-column grid. Keep a safe fallback if old data predates that contract.
-    if (minimumTotal > 12) widths.splice(0, widths.length, ...group.map(() => Math.floor(12 / group.length)));
-    let nextColumn = 0;
-    for (const [index, widget] of group.entries()) {
-      display.set(widget.instanceId, { x: nextColumn, y: nextRow, w: widths[index], h: height });
-      nextColumn += widths[index];
-    }
-    nextRow += height;
-  }
-  return display;
 }
 
 function isRecommendedDefaultLayout(widgets: DashboardWidget[]): boolean {
@@ -475,6 +414,8 @@ function ActivityList({ title, items, empty, format = "activity", limit = 10 }: 
 }
 
 export function CustomizableDashboard({
+  firstName = "",
+  initialTimestamp = "2000-01-01T00:00:00.000Z",
   configuration,
   workspace,
   allowedWidgetKeys,
@@ -818,7 +759,6 @@ export function CustomizableDashboard({
   };
 
   const pinnedIds = mergedWorkspace.layouts.find((layout) => layout.id === mergedWorkspace.activeLayoutId)?.pinnedWidgetIds ?? [];
-  const displayLayoutByWidget = isEditing ? null : viewLayout(draft.widgets);
   const togglePin = (id: string) => {
     setWorkspaceDraft({ ...mergedWorkspace, layouts: mergedWorkspace.layouts.map((layout) =>
       layout.id === mergedWorkspace.activeLayoutId
@@ -848,14 +788,8 @@ export function CustomizableDashboard({
         id={`dashboard-widget-${widget.instanceId}`}
         data-widget-key={widget.widgetKey}
         className={`${styles.widget} min-w-0`}
-        style={{
-          "--grid-x": (displayLayoutByWidget?.get(widget.instanceId)?.x ?? widget.layout.x) + 1,
-          "--grid-y": ((displayLayoutByWidget?.get(widget.instanceId)?.y ?? widget.layout.y) + 1),
-          "--grid-w": displayLayoutByWidget?.get(widget.instanceId)?.w ?? widget.layout.w,
-          "--grid-h": displayLayoutByWidget?.get(widget.instanceId)?.h ?? widget.layout.h,
-        } as CSSProperties}
       >
-        <div className="relative flex h-full min-w-0 flex-col rounded-xl">
+        <div className={`relative flex min-w-0 flex-col rounded-xl ${isEditing ? "h-full" : ""}`}>
           {isEditing && (
             <div className="mb-2 flex min-h-12 min-w-0 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface-white px-2 py-1 shadow-elevation-1">
               <button type="button" className="dashboard-widget-drag-handle flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-text-grey hover:bg-background" aria-label={`Drag ${widgetTitle(widget)} to reposition`}>
@@ -944,6 +878,7 @@ export function CustomizableDashboard({
   const settingsWidget = draft.widgets.find((widget) => widget.instanceId === settingsWidgetId) ?? null;
 
   return <div className={`${styles.dashboard} font-body text-[14px] leading-5`}>
+    {!isEditing && <DashboardGreeting firstName={firstName} initialTimestamp={initialTimestamp} />}
     {hasCompactToolbar ? <section aria-label="Dashboard controls" className={styles.dashboardToolbar}>
       {(dashboardSearch || toolbarActions) && <div className={styles.toolbarPrimary}>
         {dashboardSearch}
@@ -1046,13 +981,11 @@ export function CustomizableDashboard({
     ) : (
       <>
         {canShowFeaturedLayout ? <section className={styles.featuredLayout} aria-label="Featured dashboard widgets">
-          {widgetCardById.get(workWidgetId!)}
-          <div className={styles.attentionFrame} data-testid="dashboard-right-frame">
-            {widgetCardById.get(calendarWidgetId!)}
-            {widgetCardById.get(attentionWidgetId!)}
-          </div>
+          <div className={styles.featuredWork}>{widgetCardById.get(workWidgetId!)}</div>
+          <div className={styles.featuredCalendar}>{widgetCardById.get(calendarWidgetId!)}</div>
+          <div className={styles.featuredAttention}>{widgetCardById.get(attentionWidgetId!)}</div>
         </section> : null}
-        <div className={styles.widgetGrid}>{remainingWidgetCards}</div>
+        <div className={styles.widgetMasonry}>{remainingWidgetCards}</div>
       </>
     )}
   </div>;

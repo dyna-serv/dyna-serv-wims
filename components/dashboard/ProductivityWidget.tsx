@@ -79,10 +79,9 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
         content = <Queue title="Open inspections" source={data.queue.inspections} />;
         break;
       case "actionable-alerts":
-        content = [data.alerts.lowStock, data.alerts.overdueApprovals, data.queue.discrepancies].every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="needs-attention-list" className="grid gap-3">
+        content = [data.alerts.lowStock, data.alerts.overdueApprovals].every((source) => source.state === "forbidden") ? <State state="forbidden" /> : <div data-testid="needs-attention-list" className="grid gap-3">
           <Links title="Low stock" source={data.alerts.lowStock} />
           <Links title="Overdue approvals" source={data.alerts.overdueApprovals} />
-          <Queue title="Receiving discrepancies" source={data.queue.discrepancies} />
         </div>;
         break;
       case "shift-summary":
