@@ -3959,3 +3959,27 @@ status presentation, and accessibility. These were applied as responsive web
 patterns with straight active underlines within the approved floor-first
 design; no Apple-platform conformance is claimed.
 `git diff --check` passes; no test suite was run.
+
+## 2026-12-20 — Form save spacing and phone field correction
+
+The Organization and Item forms each had a sticky save/cancel row plus an
+unneeded `pb-28` form spacer, leaving excess blank space after the actions.
+Removed the duplicate spacer and tightened the shared sticky action row while
+preserving safe-area padding and 44px controls. Tightened the normal-flow
+Location action row to match the spacing while keeping it at the end of the
+shorter form. The form audit also found that
+the phone input's transparent searchable country selector left its search,
+clear, and disclosure icons visible over the national-number field. Replaced
+that overlay with a labeled native select over the flag/dial-code trigger.
+Location, Settings, Billing, Receiving, floor workflow, Profile, Dashboard,
+and Reports form action patterns were reviewed; intentional inline and
+workflow-safe sticky actions were left in place. Findings and guidance are in
+`form-action-spacing-audit-2026-12-20.md`.
+
+Reviewed Apple HIG Layout, Text Fields, and Design Principles alongside
+approved feature specifications, the steering UI plan, and local UI/UX Pro Max
+guidance. Applied the relevant principles as responsive web patterns. No
+Apple-platform conformance is claimed. `git diff --check` passes; tests and
+visual browser QA were not run. TypeScript was attempted and is blocked by an
+unrelated existing `TS2790` error in `components/global/__tests__/ThemeToggle.test.tsx:25`
+(a `delete` operand is not optional); no form-change diagnostic was reported.

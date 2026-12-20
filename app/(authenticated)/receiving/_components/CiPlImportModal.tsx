@@ -342,6 +342,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
   // A source CIPL code is preserved as evidence, but it cannot stand in for
   // an enrolled organization-owned item on a WRR line.
   const rowsWithIdentity = editedRows.filter((r) => Boolean(r.itemId));
+  const unmappedRows = editedRows.filter((r) => !r.itemId);
   const unresolvedRows = editedRows.filter((r) => resolveQuantity(r).totalUnits === undefined && !(r.quantityUnit === "boxes" && Number.isInteger(Number(r.quantity)) && Number(r.quantity) > 0));
   const canApply = rowsWithIdentity.length === editedRows.length && editedRows.length > 0 && unresolvedRows.length === 0;
 
@@ -499,6 +500,18 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                 </div>
               )}
 
+              {editedRows.length === 0 ? (
+                <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-on-surface">
+                  <p className="font-semibold">No line items were found in this document.</p>
+                  <p className="mt-1 text-text-grey">Check the detected header and upload a clearer CIPL file, or close this window and enter the expected lines manually.</p>
+                </div>
+              ) : unmappedRows.length > 0 ? (
+                <div role="status" aria-live="polite" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-on-surface">
+                  <p className="font-semibold">{unmappedRows.length} {unmappedRows.length === 1 ? "line needs" : "lines need"} an item mapping.</p>
+                  <p className="mt-1 text-text-grey">For each row marked Unmapped, choose an enrolled item in the Master item field. You can also request item suggestions or refresh the organization’s item catalog.</p>
+                </div>
+              ) : null}
+
               <section className="rounded-lg border border-outline-variant/40 bg-surface-variant/20 p-3" aria-label="AI item suggestions">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><p className="font-label text-label-sm font-bold text-on-surface">AI item suggestions</p><p className="mt-1 font-body text-body-sm text-text-grey">Suggestions use this WRR’s authorized item catalog. Review each match before using it.</p></div>
@@ -514,14 +527,15 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
 
               {unresolvedRows.length > 0 && (
                 <div role="status" className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 font-body text-body-xs text-amber-800">
-                  {unresolvedRows.length} mapped line(s) have no resolved quantity yet. Set the quantity, how it is counted, and the units per carton on each, then apply the lines.
+                  <p className="font-semibold">{unresolvedRows.length} {unresolvedRows.length === 1 ? "line has" : "lines have"} an unresolved quantity.</p>
+                  <p className="mt-1">Enter a whole quantity. If it is counted in cartons, also enter the units per carton (SPQ) for each affected row.</p>
                 </div>
               )}
 
               {/* Table preview */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <span className="text-[11px] text-text-grey font-mono">Review and confirm item code mappings</span>
+                  <span className="text-[11px] text-text-grey font-mono">Review each extracted row, then resolve any Unmapped items below.</span>
                   <button type="button" disabled={refreshing} onClick={refreshItems} className="min-h-11 rounded-lg border border-outline-variant/50 px-3 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">
                     {refreshing ? "Refreshing items…" : "Refresh item catalog"}
                   </button>
@@ -574,12 +588,17 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
               <button
                 onClick={handleApply}
                 disabled={!canApply}
+                aria-describedby={`${fieldId}-apply-help`}
+                title={!editedRows.length ? "No extracted lines to apply" : unmappedRows.length ? "Map every line to an enrolled item first" : unresolvedRows.length ? "Resolve each line quantity first" : undefined}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-navy px-5 py-2 font-label text-label-sm text-surface-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
               >
                 <Check className="h-4 w-4" />
                 Apply Lines to WRR Form
               </button>
             </div>
+            {!canApply && <p id={`${fieldId}-apply-help`} role="status" className="w-full text-right text-xs text-text-grey">
+              {!editedRows.length ? "No lines were extracted. Upload another file or enter lines manually." : unmappedRows.length ? `Map all ${unmappedRows.length} unmapped ${unmappedRows.length === 1 ? "line" : "lines"} to an enrolled item to continue.` : `Resolve ${unresolvedRows.length} ${unresolvedRows.length === 1 ? "line’s" : "lines’"} quantity to continue.`}
+            </p>}
           </div>
         )}
     </Modal>

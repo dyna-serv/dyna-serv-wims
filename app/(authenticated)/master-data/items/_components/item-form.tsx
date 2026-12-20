@@ -257,7 +257,7 @@ export function ItemForm({
       : {};
 
   return (
-    <form action={formAction} noValidate className="pb-28">
+    <form action={formAction} noValidate>
       {isEdit && (
         <>
           <input type="hidden" name="id" value={item.id} />
