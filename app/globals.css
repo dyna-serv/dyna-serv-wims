@@ -2233,3 +2233,183 @@ html[data-theme="dark"] main[data-surface="office"] [data-wrr-line] {
   border-color: var(--dark-border) !important;
   box-shadow: none !important;
 }
+
+/* Dark-mode interaction states. Keep neutral controls on one raised graphite
+ * hover surface, let semantic actions keep their color, and give square tabs
+ * a quiet underline cue that matches the shared tab contract. */
+html[data-theme="dark"] {
+  --dark-surface-hover: #293a55;
+}
+
+html[data-theme="dark"] :is(button, [role="button"], a[role="button"]):is(
+  [class~="bg-primary"],
+  [class~="bg-brand-blue"],
+  [class~="bg-brand-navy"],
+  [class~="bg-brand-royal-blue"]
+):not(:disabled) {
+  background-color: #1d4ed8 !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="dark"] :is(button, [role="button"], a[role="button"]):is(
+    [class~="hover:bg-primary-hover"],
+    [class~="hover:bg-primary/90"],
+    [class~="hover:bg-brand-blue"],
+    [class~="hover:bg-brand-blue-dark"],
+    [class~="hover:bg-brand-navy"],
+    [class~="hover:bg-brand-navy/90"],
+    [class~="hover:bg-brand-navy/95"],
+    [class~="hover:bg-brand-royal-blue"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: #2563eb !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="dark"] :is(button, [role="button"], a[role="button"]):is(
+    [class~="hover:bg-brand-red/90"],
+    [class~="hover:bg-error/90"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: #e11d48 !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:bg-background"],
+    [class~="hover:bg-surface"],
+    [class~="hover:bg-surface-white"],
+    [class~="hover:bg-surface-light-grey"],
+    [class~="hover:bg-surface-variant"],
+    [class~="hover:bg-surface-container"],
+    [class~="hover:bg-surface-background"],
+    [class~="hover:bg-slate-50"],
+    [class~="hover:bg-slate-50/70"],
+    [class~="hover:bg-slate-50/80"],
+    [class~="hover:bg-slate-100"],
+    [class~="hover:bg-slate-100/60"],
+    [class~="hover:bg-slate-100/80"],
+    [class~="hover:bg-slate-200"],
+    [class~="hover:bg-slate-200/70"],
+    [class~="hover:bg-slate-200/80"],
+    [class~="hover:bg-blue-50"],
+    [class~="hover:bg-blue-50/30"],
+    [class~="hover:bg-blue-50/60"],
+    [class~="hover:bg-blue-100"],
+    [class~="hover:bg-blue-100/70"],
+    [class~="hover:bg-blue-200"],
+    [class~="hover:bg-white"],
+    [class~="hover:bg-black/5"],
+    [class~="hover:bg-outline-variant/20"],
+    [class~="hover:bg-outline-variant/30"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--dark-surface-hover) !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:bg-primary/5"],
+    [class~="hover:bg-primary/6"],
+    [class~="hover:bg-primary/8"],
+    [class~="hover:bg-primary/10"],
+    [class~="hover:bg-brand-blue/5"],
+    [class~="hover:bg-brand-blue/10"],
+    [class~="hover:bg-brand-navy/2"],
+    [class~="hover:bg-brand-navy/5"],
+    [class~="hover:bg-brand-navy/10"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: color-mix(in srgb, var(--dark-link) 16%, var(--dark-surface)) !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:bg-error/5"],
+    [class~="hover:bg-error/10"],
+    [class~="hover:bg-rose-50"],
+    [class~="hover:bg-rose-100"],
+    [class~="hover:bg-rose-100/70"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: color-mix(in srgb, #fb7185 17%, var(--dark-surface)) !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:bg-amber-50"],
+    [class~="hover:bg-amber-100"],
+    [class~="hover:bg-amber-100/70"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: color-mix(in srgb, #fbbf24 17%, var(--dark-surface)) !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:bg-emerald-100/70"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: color-mix(in srgb, #34d399 17%, var(--dark-surface)) !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:text-brand-navy"],
+    [class~="hover:text-primary"],
+    [class~="hover:text-brand-blue"],
+    [class~="hover:text-brand-blue-dark"],
+    [class~="hover:text-brand-royal-blue"],
+    [class~="hover:text-primary-hover"],
+    [class~="hover:text-blue-600"],
+    [class~="hover:text-blue-700"],
+    [class~="hover:text-slate-700"],
+    [class~="hover:text-slate-800"],
+    [class~="hover:text-slate-900"],
+    [class~="hover:text-gray-700"],
+    [class~="hover:text-gray-800"],
+    [class~="hover:text-gray-900"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--dark-link) !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:text-text-dark"],
+    [class~="hover:text-text-main"],
+    [class~="hover:text-text-primary"],
+    [class~="hover:text-heading"],
+    [class~="hover:text-on-surface"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--dark-text) !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [class~="hover:text-brand-red"],
+    [class~="hover:text-error"],
+    [class~="hover:text-rose-600"],
+    [class~="hover:text-rose-700"],
+    [class~="hover:text-rose-800"],
+    [class~="hover:text-rose-900"],
+    [class~="hover:text-status-held"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    color: #fda4af !important;
+  }
+
+  html[data-theme="dark"] [class~="hover:text-amber-700"]:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: #fcd34d !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [role="tablist"] [role="tab"],
+    nav[aria-label$="sections"] > a,
+    [data-tab-navigation] button,
+    [data-tab-navigation] a
+  ):hover:not([aria-selected="true"]):not([aria-current="page"]):not([data-tab-active="true"]):not(:disabled) {
+    color: var(--dark-text) !important;
+    background-color: transparent !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [role="tablist"] [role="tab"],
+    nav[aria-label$="sections"] > a,
+    [data-tab-navigation] button,
+    [data-tab-navigation] a
+  ):hover:not([aria-selected="true"]):not([aria-current="page"]):not([data-tab-active="true"]):not(:disabled)::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    background-color: var(--dark-border-strong);
+    content: "";
+    pointer-events: none;
+  }
+}
