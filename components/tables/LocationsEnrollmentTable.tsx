@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MapPin, MapPinned, Plus, Layers } from "@/components/ui/icons";
+import { MapPin, MapPinned, Plus, Layers, Pencil } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
@@ -157,6 +157,16 @@ export function LocationsEnrollmentTable({
         const loc = info.row.original;
         return (
           <div className="flex items-center justify-end gap-1.5">
+            {canManage && (
+              <Link
+                href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(loc.id)}`}
+                aria-label={`Edit location ${loc.label ?? "location"}`}
+                title="Edit location"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-grey transition-colors hover:bg-brand-navy/5 hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+              >
+                <Pencil size={15} aria-hidden="true" />
+              </Link>
+            )}
             {loc.label && loc.isMapped && (
               <Link
                 href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(loc.id)}`}
@@ -178,7 +188,7 @@ export function LocationsEnrollmentTable({
         );
       },
     },
-  ], []);
+  ], [canManage]);
 
   return (
     <DataTable
