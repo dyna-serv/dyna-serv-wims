@@ -313,10 +313,11 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
         </div>
 
         {/* ── Tab Navigation ── */}
-        <div className="flex min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain border-b border-slate-200 bg-surface-white px-2 sm:px-6">
+        <div data-tab-navigation className="flex min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain border-b border-slate-200 bg-surface-white px-2 sm:px-6">
           <button
             type="button"
             onClick={() => setActiveTab("specs")}
+            data-tab-active={activeTab === "specs"}
             className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
               activeTab === "specs"
                 ? "border-brand-navy text-brand-navy"
@@ -328,6 +329,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
           <button
             type="button"
             onClick={() => setActiveTab("stock")}
+            data-tab-active={activeTab === "stock"}
             className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
               activeTab === "stock"
                 ? "border-brand-navy text-brand-navy"
@@ -340,6 +342,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             <button
               type="button"
               onClick={() => setActiveTab("movements")}
+              data-tab-active={activeTab === "movements"}
               className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
                 activeTab === "movements"
                   ? "border-brand-navy text-brand-navy"

@@ -1935,14 +1935,22 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
   margin: 0;
 }
 
-/* Keep page and filter tabs flat, with selection shown by one underline. */
+/* Keep page and filter tabs flat, including tabs nested in layout wrappers. */
 [role="tablist"] {
   background: transparent !important;
   border-radius: 0 !important;
   padding: 0 !important;
 }
 
-[role="tablist"] > [role="tab"] {
+[role="tablist"] [role="tab"] {
+  position: relative;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+  isolation: isolate;
+}
+
+:is([data-tab-navigation] button, [data-tab-navigation] a) {
   position: relative;
   border-radius: 0 !important;
   background: transparent !important;
@@ -1951,8 +1959,9 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
 }
 
 :is(
-  [role="tablist"] > [role="tab"][aria-selected="true"],
-  nav[aria-label$="sections"] > a[aria-current="page"]
+  [role="tablist"] [role="tab"][aria-selected="true"],
+  nav[aria-label$="sections"] > a[aria-current="page"],
+  [data-tab-navigation] [data-tab-active="true"]
 ) {
   position: relative;
   border-radius: 0 !important;
@@ -1962,8 +1971,9 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
 }
 
 :is(
-  [role="tablist"] > [role="tab"][aria-selected="true"],
-  nav[aria-label$="sections"] > a[aria-current="page"]
+  [role="tablist"] [role="tab"][aria-selected="true"],
+  nav[aria-label$="sections"] > a[aria-current="page"],
+  [data-tab-navigation] [data-tab-active="true"]
 )::after {
   position: absolute;
   right: 0;
@@ -1976,13 +1986,14 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
   pointer-events: none;
 }
 
-:is([role="tablist"] > [role="tab"]):focus-visible {
+:is([role="tablist"] [role="tab"], [data-tab-navigation] button, [data-tab-navigation] a):focus-visible {
   z-index: 1;
 }
 
 html[data-theme="dark"] :is(
-  [role="tablist"] > [role="tab"][aria-selected="true"],
-  nav[aria-label$="sections"] > a[aria-current="page"]
+  [role="tablist"] [role="tab"][aria-selected="true"],
+  nav[aria-label$="sections"] > a[aria-current="page"],
+  [data-tab-navigation] [data-tab-active="true"]
 ) {
   color: var(--dark-link) !important;
 }
