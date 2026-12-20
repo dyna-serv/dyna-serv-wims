@@ -46,11 +46,11 @@ describe("PalletMonitoringTable", () => {
     expect(screen.getByText("1 reserved")).toBeInTheDocument();
     expect(screen.queryByText("Material A")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    fireEvent.click(screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` }));
 
-    expect(screen.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: `Collapse pallet ${pallet.palletId} details` })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Locations: A1-01 \(2\) · A1-02 \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText("receiving placed")).toBeInTheDocument();
+    expect(screen.getByText("Pallet received and QR verified.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Pallet QR" })).toHaveAttribute(
       "href",
       `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`,
@@ -59,7 +59,7 @@ describe("PalletMonitoringTable", () => {
 
   it("uses a native disclosure button with an accessible expanded state", () => {
     render(<PalletMonitoringTable rows={[pallet]} events={{}} total={1} page={1} pageSize={50} query="" />);
-    const button = screen.getByRole("button", { name: "Details" });
+    const button = screen.getByRole("button", { name: `Expand pallet ${pallet.palletId} details` });
     expect(button.tagName).toBe("BUTTON");
     expect(button).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(button);

@@ -31,4 +31,19 @@ describe("StorageAllocationEditor", () => {
     expect(screen.getByRole("button", { name: "Proceed to Step 3" })).toBeEnabled();
     expect(document.querySelector<HTMLInputElement>('input[name="allocations"]')).toHaveValue(JSON.stringify([{ draftContentId: contentId, locationId, cartonCount: 2 }]));
   });
+
+  it("shows the current pallet first in the batch status list", () => {
+    const currentDraftId = baseProps.currentDraftId;
+    render(<form><StorageAllocationEditor
+      {...baseProps}
+      batchPallets={[
+        { id: "11111111-1111-4111-8111-111111111111", palletId: "DSGC-PLT-000016", completed: false },
+        { id: currentDraftId, palletId: "DSGC-PLT-000017", completed: false },
+      ]}
+    /></form>);
+
+    const status = screen.getByRole("region", { name: "Pallet location status" });
+    const firstPallet = status.querySelector("li");
+    expect(firstPallet).toHaveTextContent("DSGC-PLT-000017 · Current");
+  });
 });

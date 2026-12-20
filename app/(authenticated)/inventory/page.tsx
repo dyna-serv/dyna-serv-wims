@@ -273,8 +273,8 @@ async function PalletMonitoringTab({ query, page }: { query?: string; page: numb
   const events = await listPalletEventsForPallets(db, result.rows.map((pallet) => pallet.palletId));
 
   return (
-    <div className="mt-5 space-y-3">
-      <form action="/inventory" method="get" className="flex flex-col gap-2 rounded-lg border border-outline-variant/50 bg-surface-white p-3 sm:flex-row sm:items-end">
+    <section aria-label="Pallet monitoring" className="mt-4 overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-white shadow-elevation-1">
+      <form action="/inventory" method="get" className="flex flex-col gap-2 border-b border-outline-variant/40 bg-surface-white p-3 sm:flex-row sm:items-end">
         <input type="hidden" name="tab" value="pallet-monitoring" />
         <label className="min-w-0 flex-1 font-label text-label-sm font-semibold text-on-surface">
           Search pallets
@@ -286,13 +286,13 @@ async function PalletMonitoringTab({ query, page }: { query?: string; page: numb
             className="mt-1 block h-10 w-full rounded-md border border-outline-variant bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           />
         </label>
-        <button type="submit" className="inline-flex h-10 items-center justify-center rounded-md bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">
+        <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">
           Search
         </button>
-        {query && <Link href="/inventory?tab=pallet-monitoring" className="inline-flex h-10 items-center justify-center rounded-md border border-outline-variant px-3 font-label text-label-sm font-semibold text-on-surface">Clear</Link>}
+        {query && <Link href="/inventory?tab=pallet-monitoring" className="inline-flex min-h-11 items-center justify-center rounded-md border border-outline-variant px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Clear</Link>}
       </form>
       <PalletMonitoringTable rows={result.rows} events={events} total={result.total} page={safePage} pageSize={pageSize} query={query ?? ""} />
-    </div>
+    </section>
   );
 }
 

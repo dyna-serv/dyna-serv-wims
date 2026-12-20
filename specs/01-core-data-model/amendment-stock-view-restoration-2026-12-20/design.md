@@ -22,3 +22,13 @@ Reuse the existing pallet monitoring read model and balance-backed Stock View qu
 ## Review guidance
 
 Apply repository `specs/00-steering/ui-ux-design-plan.md` and existing accessible table/disclosure patterns. Relevant Apple HIG topics for web translation: Lists and Tables, Disclosure Controls, and Accessibility. Use semantic controls, keyboard-operable expansion, visible focus, and responsive overflow/wrapping; no Apple-platform conformance is claimed.
+
+UI polish review, 2026-12-20: consulted the current Apple HIG topics Lists and
+Tables, Disclosure Controls, Accessibility, and Layout. The search and table
+share one surface; rows remain compact with a full-ID disclosure label and
+responsive columns; expansion uses progressive disclosure and a 60/40 desktop
+split that stacks on smaller screens. Movement event names are presented in
+plain language while their recorded values and ordering remain unchanged.
+Also reviewed `.claude/skills/ui-ux-pro-max/SKILL.md`, its UX search results,
+and the accessibility, touch, responsive-layout, typography, truncation, and
+spacing guidance in `references/quick-reference.md`.
