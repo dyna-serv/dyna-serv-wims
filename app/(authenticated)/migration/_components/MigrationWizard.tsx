@@ -69,31 +69,6 @@ type MigrationReviewData = {
     outgoingQuantity: number;
   }>;
 };
-const canonicalFields = [
-  "party_code",
-  "party_name",
-  "party_role",
-  "item_code",
-  "item_name",
-  "quantity",
-  "uom",
-  "volume_cbm",
-  "spq",
-  "movement_date",
-  "owner_party",
-  "counterparty",
-  "lot_number",
-  "location",
-  "zone",
-  "rack",
-  "level",
-  "position",
-  "location_type",
-  "max_cbm_capacity",
-  "reference",
-  "price",
-];
-
 export function MigrationWizard() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [discovery, setDiscovery] = useState<MigrationDiscoveryResult | null>(
@@ -158,8 +133,8 @@ export function MigrationWizard() {
         setDiscovery(response.discovery);
         setProfileKey(response.discovery.profiles[0]?.key ?? "");
         setColumnMaps(Object.fromEntries(response.discovery.sheets.map((sheet) => {
-          const automatic = sheet.mappingSuggestions.filter((suggestion) => suggestion.confidence === "high");
-          return [sheet.name, Object.fromEntries(automatic.map((suggestion) => [suggestion.sourceHeader, suggestion.canonicalField]))];
+          const automatic = sheet.mappingSuggestions.filter((suggestion) => suggestion.canonicalField !== null);
+          return [sheet.name, Object.fromEntries(automatic.map((suggestion) => [suggestion.sourceHeader, suggestion.canonicalField!]))];
         })));
         setScopes(
           Object.fromEntries(
@@ -570,9 +545,12 @@ export function MigrationWizard() {
                           )}
                         <details>
                           <summary className="cursor-pointer font-label text-label text-brand-blue">
-                            Map source columns
+                            Automatically detected columns
                           </summary>
                           <div className="mt-2 space-y-2">
+                            <p className="text-sm text-slate-600">
+                              WIMS reads the headers and sample values to map known fields. Unclear columns stay attached to the source rows for review.
+                            </p>
                             {sheet.headers.length === 0 && (
                               <p className="rounded-lg border border-outline bg-surface-grey p-3 text-sm text-slate-600">
                                 {sheet.detectionNote}
@@ -587,33 +565,18 @@ export function MigrationWizard() {
                               >
                                 <span>
                                   <span className="block">{header}</span>
-                                  {suggestion && (
+                                  {suggestion && suggestion.canonicalField && (
                                     <span className="mt-1 block text-xs text-slate-500">
-                                      Suggested: {suggestion.canonicalField.replaceAll("_", " ")} · {suggestion.confidence === "high" ? "high confidence" : "review"}. {suggestion.reason}
+                                      Mapped to {suggestion.canonicalField.replaceAll("_", " ")} · {suggestion.confidence === "high" ? "header match" : "inferred from header or sample values"}. {suggestion.reason}
                                     </span>
                                   )}
+                                  {suggestion && !suggestion.canonicalField && (
+                                    <span className="mt-1 block text-xs text-slate-500">Kept with source data. {suggestion.reason}</span>
+                                  )}
                                 </span>
-                                <select
-                                  aria-label={`${sheet.name} column ${header}`}
-                                  value={columnMaps[sheet.name]?.[header] ?? ""}
-                                  onChange={(e) =>
-                                    setColumnMaps((current) => ({
-                                      ...current,
-                                      [sheet.name]: {
-                                        ...current[sheet.name],
-                                        [header]: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="min-h-11 rounded-lg border border-outline px-2"
-                                >
-                                  <option value="">Do not map</option>
-                                  {canonicalFields.map((field) => (
-                                    <option key={field} value={field}>
-                                      {field}
-                                    </option>
-                                  ))}
-                                </select>
+                                <span className="self-center rounded-lg border border-outline bg-white px-3 py-2 text-sm text-slate-700">
+                                  {suggestion?.canonicalField?.replaceAll("_", " ") ?? "Preserved as source data"}
+                                </span>
                               </label>
                               );
                             })}

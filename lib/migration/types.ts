@@ -22,8 +22,8 @@ export interface MigrationDiscoveredSheet {
   sampleRows: Array<Record<string, string>>;
   mappingSuggestions: Array<{
     sourceHeader: string;
-    canonicalField: string;
-    confidence: "high" | "review";
+    canonicalField: string | null;
+    confidence: "high" | "review" | "unmapped";
     reason: string;
   }>;
   detectedRole?: MigrationSheetRole;

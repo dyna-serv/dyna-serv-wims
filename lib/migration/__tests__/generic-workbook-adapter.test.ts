@@ -91,6 +91,20 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
     });
   });
 
+  it("infers familiar ERP variations without manual field selection", () => {
+    const structure = inspectSheetMatrix("Dispatch History", [
+      ["Item Ref", "Batch No", "Total Qty", "Posting Date", "Customer Name"],
+      ["P-1001", "B-9", 24, "2026-10-09", "Buyer A"],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["Item Ref", "item_code"],
+      ["Batch No", "lot_number"],
+      ["Total Qty", "quantity"],
+      ["Posting Date", "movement_date"],
+      ["Customer Name", "counterparty"],
+    ]);
+  });
+
   it("applies explicit sheet roles, column mappings, and distinct organization/model scope", () => {
     const result = parseMappedWorkbook(workbookBuffer(), { profileKey: "generic-mapped-v1", profileVersion: "1", scopes });
     expect(result.ok).toBe(true);
