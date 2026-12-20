@@ -72,17 +72,9 @@ export function PalletMonitoringTable({
     );
   }
 
-  if (rows.length === 0) {
-    return (
-      <div className="px-4 py-7 text-center">
-        <p className="font-body text-body-sm font-semibold text-on-surface">No pallets match this search.</p>
-        <p className="mt-1 font-body text-body-xs text-text-grey">Stock without an original Pallet ID remains available in Stock View.</p>
-      </div>
-    );
-  }
-
   return (
     <div>
+      {rows.length === 0 && <p role="status" className="sr-only">No pallets match the current search or filter.</p>}
       <div className="space-y-3 p-3 md:hidden">
         {rows.map((row) => {
           const isOpen = expanded.has(row.palletId);
@@ -124,10 +116,10 @@ export function PalletMonitoringTable({
         <thead>
           <tr className="select-none">
             <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[20%] border-r border-slate-200">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
-            <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} className="w-[20%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
-            <th scope="col" className="w-[20%]">Locations</th>
-            <th scope="col" aria-sort={sort === "received-asc" ? "ascending" : sort === "received-desc" ? "descending" : "none"} className="w-[20%]">{sortLink("Date added", "received-asc", "received-desc")}</th>
-            <th scope="col" data-align="right" className="w-[20%]">
+            <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} className="w-[20.667%] min-[2000px]:w-[23.333%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
+            <th scope="col" className="w-[20.667%] min-[2000px]:w-[23.333%]">Locations</th>
+            <th scope="col" aria-sort={sort === "received-asc" ? "ascending" : sort === "received-desc" ? "descending" : "none"} className="w-[20.667%] min-[2000px]:w-[23.333%]">{sortLink("Date added", "received-asc", "received-desc")}</th>
+            <th scope="col" data-align="right" className="w-[18%] min-[2000px]:w-[10%]">
               <span className="mr-1 inline-flex items-center gap-1.5 2xl:mr-8">
                 Status
                 <span className={`relative inline-flex h-9 w-9 items-center justify-center rounded-md focus-within:ring-2 focus-within:ring-brand-navy ${filter === "all" ? "text-text-grey" : "bg-brand-navy/10 text-brand-navy"}`}>
@@ -227,7 +219,7 @@ export function PalletMonitoringTable({
       </table>
       </div>
       <nav aria-label="Pallet monitoring pages" className="flex flex-wrap items-center gap-3 border-t border-outline-variant/40 bg-[#F8FAFF] px-3 py-3 sm:px-4">
-        <p className="font-mono text-mono-xs text-on-surface">Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, total)} of {total} entries</p>
+        <p className="font-mono text-mono-xs text-on-surface">Showing {total === 0 ? 0 : (page - 1) * pageSize + 1} to {Math.min(page * pageSize, total)} of {total} entries</p>
         <label className="inline-flex items-center gap-2 font-body text-body-xs text-text-grey">Per page:
           <select aria-label="Rows per page" value={pageSize} onChange={(event) => { window.location.assign(hrefFor({ page: 1, pageSize: Number(event.target.value) })); }} className="h-9 rounded-lg border border-outline-variant bg-surface-white px-2 text-on-surface">
             {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size} rows</option>)}

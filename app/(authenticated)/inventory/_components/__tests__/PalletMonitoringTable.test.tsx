@@ -31,6 +31,14 @@ const pallet: PalletMonitorRow = {
 };
 
 describe("PalletMonitoringTable", () => {
+  it("keeps the table headers and filters when no pallets match", () => {
+    const { container } = render(<PalletMonitoringTable rows={[]} total={0} page={1} pageSize={10} query="" filter="partially-dispatched" />);
+    expect(container.querySelectorAll("table thead th")).toHaveLength(5);
+    expect(container.querySelectorAll("table tbody tr")).toHaveLength(0);
+    expect(screen.getByRole("combobox", { name: "Filter pallet status" })).toHaveValue("partially-dispatched");
+    expect(screen.getByText("Showing 0 to 0 of 0 entries")).toBeInTheDocument();
+  });
+
   it("expands pallet contents, split item/lot locations, reservations, and details access", () => {
     render(<PalletMonitoringTable rows={[pallet]} total={1} page={1} pageSize={50} query="" />);
 
