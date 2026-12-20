@@ -45,11 +45,11 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600 print:hidden">Pallet QR · Step 3 of 4</p>
       <h1 className="mt-1 text-2xl font-bold print:hidden sm:text-3xl">Print and apply the label</h1>
       <p className="mt-4 text-sm font-semibold text-slate-600 print:hidden">Pallet labels · {labelDrafts.length}</p>
-      <p className="mt-1 text-sm text-slate-700 print:hidden">One QR label is shown for each pallet. Print them together or reprint the batch as needed.</p>
+      <p className="mt-1 text-sm text-slate-700 print:hidden">{labelDrafts.length > 1 ? "Print this pallet’s label by itself, or print all staged pallet labels together in one job. Each label uses its own 2 × 2 inch page." : "Print this pallet label on its own 2 × 2 inch page. Reprinting keeps the same Pallet ID."}</p>
       <section className={`mt-2 ${labelGalleryClassName} print:block`}>
         {labelDrafts.map((labelDraft) => {
           const labelRows = allRows.filter((row) => row.draftId === labelDraft.id);
-          return <article key={labelDraft.id} className="pallet-label-print-card w-full max-w-[22rem] justify-self-center rounded-2xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
+          return <article key={labelDraft.id} data-current-pallet-label={labelDraft.id === draft.id ? "true" : "false"} className="pallet-label-print-card w-full max-w-[22rem] justify-self-center rounded-2xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
             <p className="pallet-label-print-brand text-xs font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
             <div className="pallet-label-print-qr mx-auto my-2 flex w-fit items-center justify-center bg-white p-1"><QRCode value={labelDraft.palletId} size={128} level="M" /></div>
             <p className="pallet-label-print-id break-all font-mono text-base font-bold">{labelDraft.palletId}</p>

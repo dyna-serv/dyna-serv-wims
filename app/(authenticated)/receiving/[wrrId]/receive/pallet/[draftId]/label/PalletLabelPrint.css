@@ -82,6 +82,15 @@
     line-height: 7pt !important;
   }
 
+  body[data-pallet-label-print-mode="current"] .pallet-label-print-card:not([data-current-pallet-label="true"]) {
+    display: none !important;
+  }
+
+  body[data-pallet-label-print-mode="current"] .pallet-label-print-card[data-current-pallet-label="true"] {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
   .pallet-label-print-qr {
     flex: 0 0 15mm !important;
     width: 15mm !important;

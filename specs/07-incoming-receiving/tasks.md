@@ -335,6 +335,13 @@ uses a centered two-column group; batches of three or more use up to three
 columns at `xl`, with one column on narrow screens. TypeScript and targeted
 ESLint pass. Print CSS retains one 50mm label per page and a 15mm printed QR.
 
+### Pallet label single and bulk print controls — 2026-12-20
+
+- [x] Provide a single-label print action for the currently selected pallet.
+- [x] Provide a separate bulk action that prints all staged pallet labels in
+  one print job, with one 50mm × 50mm page for each label.
+- [x] Preserve the same Pallet ID and QR payload when reprinting.
+
 **Sign-offs for this amendment:**
 
 - [x] Storage-only location-split amendment approval — Product Owner: User,
