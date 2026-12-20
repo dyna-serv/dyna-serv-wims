@@ -234,8 +234,9 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
           <Button
             type="submit"
             data-testid="save-display-name"
-            variant="floor-primary"
-            size="floor"
+            variant="primary"
+            size="lg"
+            className="font-bold tracking-wide uppercase"
             disabled={isSaving}
           >
             {isSaving ? "Saving..." : "Save Identity Changes"}

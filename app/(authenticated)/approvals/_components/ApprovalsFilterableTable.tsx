@@ -294,8 +294,8 @@ export function ApprovalsFilterableTable({
         const reason = row.original.reason;
         const snapshot = getSnapshotData(row.original.targetSnapshot);
         return (
-          <div className="flex flex-col gap-1 max-w-[240px]">
-            <span className="inline-flex w-fit items-center rounded-md bg-surface-light-grey px-2 py-1 font-label text-[10px] font-bold text-on-surface uppercase tracking-wider">{REASON_CATEGORY_LABELS[reason] ?? reason}</span>
+          <div className="flex min-w-0 max-w-[240px] flex-col gap-1">
+            <span className="inline-flex max-w-full items-center whitespace-normal break-words rounded-md bg-surface-light-grey px-2 py-1 font-label text-[10px] font-bold text-on-surface uppercase tracking-wider">{REASON_CATEGORY_LABELS[reason] ?? reason}</span>
             {snapshot.reason_note && <span className="break-words text-xs text-text-grey">{snapshot.reason_note}</span>}
           </div>
         );
