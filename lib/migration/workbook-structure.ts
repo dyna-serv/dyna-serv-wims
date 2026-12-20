@@ -17,9 +17,9 @@ export type WorkbookSheetStructure = {
 };
 
 const aliases: Record<string, string[]> = {
-  party_code: ["party code", "supplier code", "supplier no", "vendor code", "vendor id", "customer code", "customer id", "client code", "company code", "party id"],
-  party_name: ["party name", "supplier name", "vendor name", "customer name", "client name", "account name", "company name", "organization name", "organisation name"],
-  party_role: ["party role", "supplier type", "vendor type", "customer type", "party type", "account type", "role"],
+  party_code: ["party code", "supplier code", "supplier no", "supplier number", "supplier ref", "vendor code", "vendor id", "vendor ref", "customer code", "customer id", "client code", "client ref", "account code", "account no", "account number", "trading partner id", "company code", "party id", "external party id"],
+  party_name: ["party name", "supplier name", "vendor name", "customer name", "client name", "account name", "account", "company name", "organization name", "organisation name", "trading partner", "legal entity"],
+  party_role: ["party role", "supplier type", "vendor type", "customer type", "party type", "partner type", "account type", "role"],
   address_1: ["address 1", "address line 1", "address1", "primary address"],
   address_2: ["address 2", "address line 2", "address2", "secondary address"],
   payment_terms: ["payment terms", "terms", "credit terms"],
@@ -28,7 +28,7 @@ const aliases: Record<string, string[]> = {
   item_code: ["item code", "item id", "item ref", "item no", "item number", "sku", "part", "part no", "part number", "product code", "product no", "material code", "material no", "stock code", "article number"],
   item_name: ["item name", "item description", "item desc", "product name", "product description", "product desc", "description", "material name", "material description"],
   category: ["category", "item category", "product category", "product group", "item group"],
-  quantity: ["quantity", "qty", "on hand", "on hand qty", "stock qty", "stock balance", "current stock", "available qty", "ending stock", "ending balance", "received qty", "issued qty", "pcs", "units"],
+  quantity: ["quantity", "qty", "on hand", "on hand qty", "stock qty", "stock balance", "current stock", "available qty", "ending stock", "ending balance", "closing stock", "closing balance", "opening stock", "opening balance", "received qty", "quantity received", "qty received", "issued qty", "quantity issued", "qty issued", "shipped qty", "quantity shipped", "pcs", "units"],
   uom: ["uom", "unit", "unit of measure", "base unit", "stock unit", "measure"],
   volume_cbm: ["volume cbm", "item volume cbm", "cbm per unit", "cbm unit", "cbm/unit", "cbm per box", "cbm", "unit cbm", "volume per unit", "cubic metres", "cubic meters"],
   volume_cm3: ["volume", "volume cm3", "volume cm³", "gross volume cm3", "gross volume"],
@@ -38,9 +38,9 @@ const aliases: Record<string, string[]> = {
   boxes_per_pallet: ["boxes per pallet", "box per pallet", "no boxes per pallet", "number of boxes per pallet"],
   spq_meter: ["spq meter", "spq meters", "spq meter from roll", "meters per roll", "metres per roll", "roll length meter"],
   spq: ["spq", "standard pack quantity", "pack size", "units per carton", "units carton", "quantity carton", "pcs per carton", "pcs carton", "pieces per carton", "pieces carton", "pieces per box", "pcs per box", "units per box", "carton quantity"],
-  movement_date: ["date", "trans date", "transaction date", "movement date", "posting date", "document date", "received date", "receipt date", "issue date", "dispatch date", "delivery date", "date in", "date out", "event date"],
-  owner_party: ["owner", "owner party", "stock owner", "inventory owner", "supplier", "vendor", "consignor"],
-  counterparty: ["counterparty", "customer", "buyer", "recipient", "destination party"],
+  movement_date: ["date", "trans date", "transaction date", "movement date", "posting date", "document date", "received date", "date received", "received on", "receipt date", "date issued", "issued on", "issue date", "date shipped", "dispatch date", "delivery date", "date in", "date out", "event date", "movement timestamp"],
+  owner_party: ["owner", "owner party", "stock owner", "inventory owner", "consigned by", "stock belongs to", "supplier", "vendor", "consignor"],
+  counterparty: ["counterparty", "customer", "buyer", "sold to", "ship to", "bill to", "recipient", "destination party", "supplier", "vendor", "consignor", "source party"],
   lot_number: ["lot", "lot id", "lot no", "lot number", "batch", "batch no", "batch number"],
   location: ["location", "location label", "storage location", "storage bin", "rack location", "warehouse location", "warehouse", "bin", "bin location"],
   zone: ["zone", "zone code", "warehouse zone", "area"],
@@ -86,8 +86,8 @@ function suggestField(header: string, values: string[], sheetName: string, role?
   const normalized = key(header);
   const sheetKey = key(sheetName);
   const headerKeys = allHeaders.map(key);
-  const partyMaster = role === "master_data" && (/party|supplier|vendor|customer|client|organization|organisation/.test(sheetKey) || headerKeys.some((value) => ["party role", "supplier type", "vendor type", "customer type", "party type", "role"].includes(value)));
-  const itemMaster = role === "master_data" && (/item|product|material|sku|codes/.test(sheetKey) || (headerKeys.some((value) => ["item code", "product code", "part number"].includes(value)) && headerKeys.some((value) => ["spq", "volume", "volume cbm", "cbm per box", "length cm", "width cm", "height cm"].includes(value))));
+  const partyMaster = role === "master_data" && (/party|supplier|vendor|customer|client|organization|organisation|account/.test(sheetKey) || headerKeys.some((value) => ["party role", "supplier type", "vendor type", "customer type", "party type", "role"].includes(value)));
+  const itemMaster = role === "master_data" && (/item|product|material|sku/.test(sheetKey) || (headerKeys.some((value) => ["item code", "product code", "part number", "item number", "product number"].includes(value)) && headerKeys.some((value) => ["spq", "volume", "volume cbm", "cbm per box", "length cm", "width cm", "height cm"].includes(value))));
   const locationMaster = role === "master_data" && (/location|rack|warehouse|bin/.test(sheetKey) || headerKeys.some((value) => ["zone", "rack", "location type", "max cbm capacity", "capacity cbm"].includes(value)));
   if (normalized === "code" && itemMaster) return { field: "item_code", confidence: "review", reason: "This is a code column on an item master sheet." };
   if (normalized === "code" && partyMaster) return { field: "party_code", confidence: "review", reason: "This is a code column on a party master sheet." };
@@ -97,15 +97,15 @@ function suggestField(header: string, values: string[], sheetName: string, role?
   if (role === "master_data" && ["length cm", "width cm", "height cm", "volume", "volume cm3", "volume cm³", "gross volume", "cbm", "cbm per box", "spq meter", "spq meter from roll", "no boxes per pallet", "number of boxes per pallet"].includes(normalized) && !itemMaster) return null;
   if (role !== "master_data" && ["volume", "volume cbm", "cbm", "cbm per box", "cbm released", "cbm occupied"].includes(normalized)) return null;
   if (role === "incoming_history" && normalized === "end customer") return null;
-  if (role === "incoming_history" && normalized === "customer" && headerKeys.includes("end customer")) return { field: "owner_party", confidence: "review", reason: "The sheet separates CUSTOMER from END-CUSTOMER, so CUSTOMER identifies the stock-owning VMI party." };
   if (role === "incoming_history" && normalized === "customer") return { field: "counterparty", confidence: "review", reason: "This is the primary party column on an incoming history sheet; its exact supplier/customer role is checked against the selected inventory model." };
+  if (["incoming_history", "outgoing_history"].includes(role ?? "") && /^(supplier|vendor|consignor)( code| id| number)?$/.test(normalized)) return { field: "counterparty", confidence: "review", reason: "This identifies the source or destination party for a movement; the canonical party role is checked during staging." };
   if (role === "outgoing_history" && normalized === "customer") return { field: "counterparty", confidence: "review", reason: "This identifies the outgoing customer." };
   if (role === "outgoing_history" && /^customer (code|id|number)$/.test(normalized)) return { field: "counterparty", confidence: "review", reason: "This identifies the outgoing customer by its source code." };
   if (role === "opening_snapshot" && ["customer", "supplier", "vendor", "owner"].includes(normalized)) return { field: "owner_party", confidence: "review", reason: "This identifies the party that owns the opening stock." };
   if (role === "opening_snapshot" && /^(supplier|vendor|owner)( name| code| id| number)?$/.test(normalized)) return { field: "owner_party", confidence: "review", reason: "This identifies the owner of opening stock." };
   if (role === "opening_snapshot" && normalized === "code") return { field: "item_code", confidence: "review", reason: "This code column identifies stock items on an opening inventory sheet." };
-  if (normalized === "code" && /inventory|codes/.test(sheetKey) && headerKeys.includes("description") && values.filter(looksLikeItemCode).length > 0) return { field: "item_code", confidence: "review", reason: "The inventory sheet's code values match item identifier patterns." };
-  if (["incoming_history", "outgoing_history"].includes(role ?? "") && /^(customer|buyer|recipient|supplier|vendor|counterparty|party)( code| id| number)$/.test(normalized)) {
+  if (normalized === "code" && /inventory/.test(sheetKey) && headerKeys.includes("description") && values.filter(looksLikeItemCode).length > 0) return { field: "item_code", confidence: "review", reason: "The inventory sheet's code values match item identifier patterns." };
+  if (["incoming_history", "outgoing_history"].includes(role ?? "") && /^(customer|buyer|recipient|supplier|vendor|counterparty|party)( code| id| number| reference)$/.test(normalized)) {
     return { field: "counterparty", confidence: "review", reason: "This identifies the other party by its code on a movement history sheet." };
   }
   if (["incoming_history", "outgoing_history"].includes(role ?? "") && /^(customer|buyer|recipient|supplier|vendor|counterparty|party) name$/.test(normalized)) {
@@ -230,17 +230,22 @@ function candidateScore(row: unknown[], nextRows: unknown[][]): number {
 export function detectSheetRole(name: string, headers: string[]): MigrationSheetRole | undefined {
   const source = key(`${name} ${headers.join(" ")}`);
   const headerSet = new Set(headers.map(key));
-  if (/\b(outgoing|withdrawal|dispatch|shipment|sales history|issued stock)\b/.test(source)) return "outgoing_history";
+  if (/\b(outgoing|outbound|withdrawal|dispatch|shipment|sales history|issued stock|goods issue)\b/.test(source)) return "outgoing_history";
   if (headerSet.has("date out") && [...headerSet].some((value) => value.includes("quantity out"))) return "outgoing_history";
-  if (/\b(incoming|receiving|receipt|grn|purchase receipt)\b/.test(source)) return "incoming_history";
+  if (/\b(incoming|inbound|receiving|received|receipt|grn|purchase receipt|goods receipt)\b/.test(source)) return "incoming_history";
   if (headerSet.has("date in") && [...headerSet].some((value) => value.includes("quantity in"))) return "incoming_history";
+  if (["date received", "received date", "receipt date"].some((field) => headerSet.has(field)) && [...headerSet].some((value) => /quantity|received qty/.test(value))) return "incoming_history";
+  if (["date issued", "date shipped", "issue date", "dispatch date"].some((field) => headerSet.has(field)) && [...headerSet].some((value) => /quantity|issued qty|shipped qty/.test(value))) return "outgoing_history";
   if (/\b(rates|soa|storage ledger|cbm ledger|daily transactions|billing|invoice history)\b/.test(key(name)) || ["charge type", "billing basis", "warehousing amount"].some((header) => headerSet.has(header))) return "reconciliation_evidence";
   if (/\b(opening|on hand|stock balance|inventory balance|ending stock)\b/.test(source)) return "opening_snapshot";
   if (headerSet.has("pcs on hand") && (headerSet.has("lot number") || headerSet.has("lot")) && [...headerSet].some((value) => value === "location" || value === "location id") && [...headerSet].some((value) => value === "code" || value === "item code")) return "opening_snapshot";
   const hasItemIdentity = [...headerSet].some((value) => /\b(item|product|material|sku|part)\b/.test(value)) || headerSet.has("item code") || headerSet.has("product code");
   const hasMovementShape = [...headerSet].some((value) => ["quantity", "qty", "lot", "lot number", "batch", "location", "storage location"].includes(value));
   if (hasMovementShape && hasItemIdentity && ![...headerSet].some((value) => /\b(date|dated)\b/.test(value))) return "opening_snapshot";
-  if (/\b(parties|suppliers|vendors|customers|items|products|locations|racks|master data)\b/.test(key(name))) return "master_data";
+  if (/\b(party|supplier|vendor|customer|client|account|item|product|material|location|rack|master data)\b/.test(key(name))) return "master_data";
+  const hasPartyIdentity = [...headerSet].some((value) => ["party name", "supplier name", "vendor name", "customer name", "client name", "account name", "company name", "trading partner"].includes(value));
+  const hasPartyDetails = [...headerSet].some((value) => ["address 1", "address line 1", "payment terms", "party role", "partner type", "customer type", "supplier type", "active", "is active"].includes(value));
+  if (hasPartyIdentity && hasPartyDetails) return "master_data";
   if (headerSet.has("role") && [...headerSet].some((value) => ["code", "party code", "supplier code", "customer code"].includes(value)) && [...headerSet].some((value) => ["name", "party name", "supplier name", "customer name"].includes(value))) return "master_data";
   if (["spq", "volume cbm", "unit of measure", "uom"].some((value) => headerSet.has(value)) && [...headerSet].some((value) => ["code", "item code", "product code", "item number", "product number"].includes(value))) return "master_data";
   if (["item code", "description", "spq pcs roll", "cbm per box", "no boxes per pallet"].some((value) => headerSet.has(value)) && headerSet.has("item code")) return "master_data";
