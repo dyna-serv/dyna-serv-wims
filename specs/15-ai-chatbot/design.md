@@ -214,11 +214,13 @@ application logs unless an authorized source explicitly supplies them, and it
 must never ask for passwords, API keys, or access tokens.
 
 The mode selector is a labeled native select in the assistant panel. Its
-description states that WIMS role permissions remain in force. The draggable
-launcher supports pointer/touch movement and keyboard arrow movement, remains
-inside the viewport, preserves clearance for shell navigation and active floor
-work, and remembers its position locally. Reviewed Apple HIG Accessibility,
-Layout, and Controls guidance on 2026-12-17: use familiar labeled controls,
-clear focus order and announcements, adequate touch targets, and more than one
-interaction method. These principles are translated to accessible web patterns;
-Apple platform conformance is not claimed.
+description states that WIMS role permissions remain in force. The launcher can
+be dragged with pointer/touch, then docks to the nearest safe viewport edge on
+release; the user-selected position along that edge is preserved. It never
+persists in the middle of the screen. Arrow keys dock it to a chosen edge, and
+Shift plus arrow keys moves it along that edge. Position is clamped clear of
+shell navigation and floor controls, animated briefly when docking, and
+remembered locally. Reviewed Apple HIG Accessibility and Gestures guidance on
+2026-12-20: provide alternatives to gesture-only movement and use familiar,
+predictable interaction feedback. These principles are translated to
+accessible web patterns; Apple platform conformance is not claimed.
