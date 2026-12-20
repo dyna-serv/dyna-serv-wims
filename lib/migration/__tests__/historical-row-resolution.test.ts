@@ -31,4 +31,12 @@ describe("historical row resolution", () => {
     expect(opening.ok && opening.value.movementType).toBe("inventory_reconciliation");
     expect(outgoing.ok && outgoing.value.movementType).toBe("pick");
   });
+  it("retains incoming supplier invoice references and outgoing AR references", () => {
+    const incoming = resolveHistoricalRow({ ...base, values: { ...base.values, commercial_invoice_no: "SUP-INV-100" } }, candidates);
+    const outgoing = resolveHistoricalRow({ ...base, profileRole: "outgoing_history", values: { ...base.values, ar_reference_no: "AR-200" } }, candidates);
+    expect(incoming.ok && incoming.value.commercialInvoiceNo).toBe("SUP-INV-100");
+    expect(incoming.ok && incoming.value.arReferenceNo).toBeNull();
+    expect(outgoing.ok && outgoing.value.arReferenceNo).toBe("AR-200");
+    expect(outgoing.ok && outgoing.value.commercialInvoiceNo).toBeNull();
+  });
 });
