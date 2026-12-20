@@ -32,6 +32,7 @@ import { resolveHelpRoute } from "@/lib/help/resolver";
 import { filterVisibleHelpGuides } from "@/lib/help/visibility";
 import { PageGuideControl } from "@/components/help/PageGuideControl";
 import { AssistantLauncher } from "@/components/ai/AssistantLauncher";
+import { ThemeToggle } from "./ThemeToggle";
 
 const CONNECTIVITY_LABEL: Record<
   ReturnType<typeof useConnectivityStatus>,
@@ -381,6 +382,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             )}
           </span>
           {pageGuide && <PageGuideControl guide={pageGuide} floor={tier === "floor"} />}
+          <ThemeToggle floor={tier === "floor"} />
           <button
             ref={mobileBellRef}
             type="button"
@@ -471,6 +473,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                 </span>
               )}
             </button>
+            <ThemeToggle />
             {pageGuide && <PageGuideControl guide={pageGuide} floor={tier === "floor"} />}
             {canManageAccess && (
               <Link

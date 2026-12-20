@@ -27,6 +27,16 @@ try {
         <p id="paper-title" class="text-slate-900">Receiving record</p>
         <div class="bg-slate-100"><span id="paper-detail" class="text-slate-600">Record details</span></div>
       </div>
+    </main>
+    <main data-surface="office">
+      <section id="metallic-card" class="bg-surface">
+        <p id="metallic-body" class="text-text-primary">Inventory overview</p>
+        <p id="metallic-secondary" class="text-text-secondary">Updated this shift</p>
+        <a id="metallic-link" href="#">Open inventory</a>
+      </section>
+      <section id="metallic-input-shell" class="bg-surface">
+        <input id="metallic-input" aria-label="Search inventory" value="Pallet 42" />
+      </section>
     </main></body></html>`);
   await page.addStyleTag({ content: css });
 
@@ -58,11 +68,26 @@ try {
     ["#body", 7], ["#muted", 7], ["#link", 7], ["#action", 4.5],
     ["#success h4", 4.5], ["#warning h4", 4.5], ["#error h4", 4.5],
     ["#info h4", 4.5], ["#legacy span", 4.5],
+    ["#metallic-body", 7], ["#metallic-secondary", 7], ["#metallic-link", 4.5],
+    ["#metallic-input", 7],
   ]) {
     const measured = await ratio(selector);
     console.log(`${selector}: ${measured.toFixed(2)}:1`);
     assert.ok(measured >= minimum, `${selector} requires ${minimum}:1`);
   }
+  assert.match(await page.locator("#metallic-card").evaluate((el) => getComputedStyle(el).backgroundImage), /linear-gradient/);
+  assert.equal(await page.locator("main[data-surface=\"floor\"] .bg-surface").evaluate((el) => getComputedStyle(el).backgroundImage), "none");
+  assert.equal(await page.locator("#metallic-card").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(54, 54, 52)");
+  await page.locator("#metallic-card").evaluate((el) => {
+    el.style.setProperty("background-color", "#434342", "important");
+    el.style.setProperty("background-image", "none", "important");
+  });
+  assert.ok(await ratio("#metallic-body") >= 7, "Primary card text should retain AAA contrast over the gradient highlight");
+  assert.ok(await ratio("#metallic-secondary") >= 7, "Secondary card text should retain AAA contrast over the gradient highlight");
+  assert.ok(await ratio("#metallic-link") >= 4.5, "Links should retain AA contrast over the gradient highlight");
+  await page.locator("html").evaluate((el) => el.setAttribute("data-high-contrast", "true"));
+  assert.ok(await ratio("#metallic-secondary") >= 7, "High-contrast text should retain AAA contrast");
+  await page.locator("html").evaluate((el) => el.removeAttribute("data-high-contrast"));
   await page.keyboard.press("Tab");
   assert.equal(await page.locator("#link").evaluate((el) => getComputedStyle(el).outlineStyle), "solid");
   await page.emulateMedia({ forcedColors: "active" });
