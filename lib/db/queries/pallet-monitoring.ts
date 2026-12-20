@@ -28,7 +28,7 @@ export type PalletMonitorRow = {
 };
 
 export type PalletMonitorFilter = "all" | "with-stock" | "split" | "reserved" | "inspection";
-export type PalletMonitorSort = "received-desc" | "received-asc" | "pallet-asc" | "cartons-desc";
+export type PalletMonitorSort = "received-desc" | "received-asc" | "pallet-asc" | "pallet-desc" | "cartons-desc" | "cartons-asc";
 export type PalletMonitorResult = {
   rows: PalletMonitorRow[];
   total: number;
@@ -556,7 +556,9 @@ export async function listPalletMonitoring(
       CASE WHEN ${sort} = 'received-desc' THEN filtered.created_at END DESC,
       CASE WHEN ${sort} = 'received-asc' THEN filtered.created_at END ASC,
       CASE WHEN ${sort} = 'pallet-asc' THEN filtered.pallet_id END ASC,
+      CASE WHEN ${sort} = 'pallet-desc' THEN filtered.pallet_id END DESC,
       CASE WHEN ${sort} = 'cartons-desc' THEN filtered.on_hand END DESC,
+      CASE WHEN ${sort} = 'cartons-asc' THEN filtered.on_hand END ASC,
       filtered.pallet_id ASC
     LIMIT ${limit} OFFSET ${offset}
   `));
