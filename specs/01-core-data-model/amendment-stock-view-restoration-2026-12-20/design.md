@@ -42,4 +42,6 @@ surface on-hand, available, and reserved quantities before expansion. The
 detail view uses the shared neutral card surfaces and compact section headings.
 The QR is progressively disclosed through a View QR dialog, which explains
 the payload and offers printing. Its 2 × 2 inch label encodes the raw original
-Pallet ID, also printed as readable text below the code.
+Pallet ID, also printed as readable text below the code. The Recorded contents
+table uses the dark surface and high-contrast text tokens in dark appearance,
+so light-theme rows cannot remain white behind light text.

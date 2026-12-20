@@ -1892,6 +1892,24 @@ table.sr-only {
 html[data-theme="dark"] .bui-table tbody tr:hover :is(td, th) {
   background-color: var(--dark-surface-raised);
 }
+/* Pallet detail contents use a compact semantic table outside `.bui-table`.
+ * Give its body and header explicit dark surfaces so the browser/legacy table
+ * defaults cannot leave a white row under light text. */
+html[data-theme="dark"] table[data-pallet-contents-table],
+html[data-theme="dark"] table[data-pallet-contents-table] tbody,
+html[data-theme="dark"] table[data-pallet-contents-table] tbody tr,
+html[data-theme="dark"] table[data-pallet-contents-table] tbody td {
+  background-color: var(--dark-surface) !important;
+  color: var(--dark-text-secondary) !important;
+  border-color: var(--dark-border-strong) !important;
+}
+html[data-theme="dark"] table[data-pallet-contents-table] thead,
+html[data-theme="dark"] table[data-pallet-contents-table] thead tr,
+html[data-theme="dark"] table[data-pallet-contents-table] thead th {
+  background-color: var(--dark-shell) !important;
+  color: var(--dark-text) !important;
+  border-color: var(--dark-border-strong) !important;
+}
 html[data-theme="dark"] :is([class~="bg-surface-light-grey/60"], [class~="bg-brand-navy/10"]):not([data-document-root] *) {
   background-color: var(--dark-surface-raised) !important;
 }

@@ -52,7 +52,7 @@ export default async function PalletDetailPage({ params }: PageProps) {
           <p className="mt-4 font-body text-body-sm text-text-grey">No current contents are assigned to this handling unit.</p>
         ) : (
           <div className="mt-4 overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[640px] text-left">
+            <table data-pallet-contents-table className="w-full min-w-[640px] text-left">
               <thead className="bg-surface-light-grey"><tr className="font-label text-label font-semibold text-on-surface"><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lot</th><th className="px-4 py-3">Expiry</th><th className="px-4 py-3">{pallet.handlingUnitType === "tote" ? "Cartons in tote" : "Cartons remaining"}</th></tr></thead>
               <tbody className="divide-y divide-outline-variant/30">{pallet.contents.map((content) => <tr key={`${content.itemId}-${content.lotId}`} className="font-body text-body-sm text-on-surface"><td className="px-4 py-3"><span className="font-semibold">{content.itemCode}</span> · {content.itemName}</td><td className="px-4 py-3">{content.lotNumber}</td><td className="px-4 py-3">{content.expiryDate ?? "Not recorded"}</td><td className="px-4 py-3">{content.cartons}</td></tr>)}</tbody>
             </table>
