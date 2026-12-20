@@ -30,6 +30,8 @@ import { exportRawTransactionsCsvAction } from "@/lib/actions/reports";
 import type { DocumentTemplate } from "@/lib/documents/document-template";
 import { ReportWorkspace } from "./ReportWorkspace";
 import { reportRangeFromParams, type ReportRange } from "@/lib/reports/filters";
+import { ModelMonetizationPanel } from "@/components/reports/ModelMonetizationPanel";
+import type { ModelMonetizationReport } from "@/lib/analytics/queries/monetization";
 
 export interface WarehouseReportsHubProps {
   kpis?: ReportKpisProps["kpis"];
@@ -47,6 +49,7 @@ export interface WarehouseReportsHubProps {
   canExport?: boolean;
   accountId?: string;
   reportRange?: ReportRange;
+  monetization?: ModelMonetizationReport;
   documentTemplate?: DocumentTemplate;
 }
 
@@ -63,6 +66,7 @@ export function WarehouseReportsHub({
   canExport = false,
   accountId = "",
   reportRange = reportRangeFromParams({}),
+  monetization,
 }: WarehouseReportsHubProps) {
   const router = useRouter();
   const applyRange = useCallback((range: ReportRange) => {
@@ -247,6 +251,7 @@ export function WarehouseReportsHub({
           throughput: <ThroughputSection initialData={activeThroughput} />,
           conformance: <DeliveryPerformanceReport initialData={activeDeliverySla} />,
           heatmap: <MonthlyHeatmap initialGrid={heatmap} selectedMonth={heatmapMonth} />,
+          ...(canReadFinancial ? { monetization: <ModelMonetizationPanel report={monetization} range={reportRange} /> } : {}),
           ...(canReadFinancial ? {
             vmi: <VmiBillingTable initialData={activeVmiBillingRows} onAuditDwellTime={handleAuditDwellTime} />,
             trading: <TradingMarginSection initialData={activeTradingMargin} />,

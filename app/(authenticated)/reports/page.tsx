@@ -29,6 +29,7 @@ import {
 } from "@/lib/db/queries/reports";
 import { getDashboardHeatmapData } from "@/lib/db/queries/dashboard";
 import { reportRangeFromParams } from "@/lib/reports/filters";
+import { getModelMonetizationReport } from "@/lib/analytics/queries/monetization";
 
 const REPORT_QUERY_TIMEOUT_MS = 8_000;
 
@@ -104,6 +105,7 @@ export default async function ReportsPage({
     deliverySla,
     archiveItems,
     heatmap,
+    monetization,
     documentTemplate,
   ] = await Promise.all([
     loadReport(() => getReportsExecutiveKpis(canReadFinancial)),
@@ -117,6 +119,7 @@ export default async function ReportsPage({
     loadReport(() => getDeliveryPerformanceReport(reportRange)),
     loadReport(() => getReportArchiveList(canReadFinancial)),
     loadReport(() => getDashboardHeatmapData(heatmapMonth)),
+    canReadFinancial ? loadReport(() => getModelMonetizationReport(reportRange)) : Promise.resolve(undefined),
     getDocumentTemplate(db),
   ]);
 
@@ -132,6 +135,7 @@ export default async function ReportsPage({
         heatmap={heatmap}
         heatmapMonth={heatmapMonth}
         canReadFinancial={canReadFinancial}
+        monetization={monetization}
         canExport={exportPerm.kind === "authorized"}
         reportRange={reportRange}
         accountId={permResult.kind === "authorized" ? permResult.context.userId : financialPerm.kind === "authorized" ? financialPerm.context.userId : ""}
