@@ -3,6 +3,7 @@
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -93,6 +94,7 @@ export function LocationMapView({
     () => Array.from(new Set(suppliedOrganizationOptions)).sort((a, b) => a.localeCompare(b)),
     [suppliedOrganizationOptions],
   );
+  const activeMapFilterCount = Number(statusFilter !== "all") + Number(rackFilter !== "all") + Number(organizationFilter !== "all");
 
   const filteredRows = useMemo(() => rows.filter((row) => {
     const searchable = [
@@ -198,19 +200,19 @@ export function LocationMapView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-end lg:justify-between">
+      <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-elevation-1">
         <div>
           <div className="flex items-center gap-2">
             <MapPinned size={20} className="text-primary" aria-hidden="true" />
-            <h2 className="font-heading text-headline-md font-semibold text-on-surface">Warehouse map</h2>
+            <h2 className="font-heading text-lg font-semibold text-on-surface">Warehouse map</h2>
           </div>
           <p className="mt-1 font-body text-body-sm text-text-grey">
             Live location occupancy from the saved warehouse layout. CBM capacity and stock status come from canonical locations.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 font-label text-label">
-          <label className="relative min-w-[220px] flex-1 lg:flex-none">
-            <span className="sr-only">Search map</span>
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Search warehouse locations</span>
             <AutosuggestSearchInput
               aria-label="Search warehouse map locations"
               value={search}
@@ -220,66 +222,58 @@ export function LocationMapView({
                 label: row.label || `${row.zone} ${row.mapRack ?? row.rack ?? ""}`.trim(),
                 description: [row.itemCodes.slice(0, 3).join(", "), row.lotNumbers.slice(0, 2).join(", "), row.organizationNames.slice(0, 2).join(", ")].filter(Boolean).join(" · "),
               }))}
-              placeholder="Search label, item, lot, organization"
+              placeholder="Search locations, items, lots, or organizations"
               inputClassName="min-h-11 w-full rounded-xl border border-outline-variant bg-surface-white pl-9 pr-10 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </label>
-          <label>
-            <span className="sr-only">Filter by status</span>
-            <SearchableSelect
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="all">All statuses</option>
-              {Object.entries(STATUS_META).filter(([value]) => value !== "unavailable").map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
-            </SearchableSelect>
-          </label>
-          <label>
-            <span className="sr-only">Focus rack</span>
-            <SearchableSelect
-              value={rackFilter}
-              onChange={(event) => setRackFilter(event.target.value)}
-              className="h-11 rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="all">All racks</option>
-              {rackLabels.map((rack) => <option key={rack} value={rack}>Rack {rack}</option>)}
-            </SearchableSelect>
-          </label>
-          <label>
-            <span className="sr-only">Filter by organization</span>
-            <SearchableSelect
-              value={organizationFilter}
-              onChange={(event) => setOrganizationFilter(event.target.value)}
-              className="h-11 max-w-[240px] rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="all">All organizations</option>
-              {organizationOptions.map((organization) => (
-                <option key={organization} value={organization}>{organization}</option>
-              ))}
-            </SearchableSelect>
-          </label>
+          <FilterPopover
+            label="Map filters"
+            activeCount={activeMapFilterCount}
+            onClear={activeMapFilterCount ? () => { setStatusFilter("all"); setRackFilter("all"); setOrganizationFilter("all"); } : undefined}
+          >
+            <div className="grid min-w-0 gap-3">
+              <label className="grid gap-1.5 text-sm font-semibold text-text-primary">Status
+                <SearchableSelect value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-11 w-full rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20">
+                  <option value="all">All statuses</option>
+                  {Object.entries(STATUS_META).filter(([value]) => value !== "unavailable").map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}
+                </SearchableSelect>
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-text-primary">Rack
+                <SearchableSelect value={rackFilter} onChange={(event) => setRackFilter(event.target.value)} className="h-11 w-full rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20">
+                  <option value="all">All racks</option>
+                  {rackLabels.map((rack) => <option key={rack} value={rack}>Rack {rack}</option>)}
+                </SearchableSelect>
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-text-primary">Organization
+                <SearchableSelect value={organizationFilter} onChange={(event) => setOrganizationFilter(event.target.value)} className="h-11 w-full rounded-xl border border-outline-variant bg-surface-white px-3 text-body-sm text-on-surface outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/20">
+                  <option value="all">All organizations</option>
+                  {organizationOptions.map((organization) => <option key={organization} value={organization}>{organization}</option>)}
+                </SearchableSelect>
+              </label>
+            </div>
+          </FilterPopover>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2" aria-label="Map status legend">
-        {Object.entries(STATUS_META).filter(([value]) => value !== "unavailable").map(([value, meta]) => (
-          <span key={value} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-label text-label ${meta.className}`}>
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: meta.color }} aria-hidden="true" />
-            {meta.label}
-          </span>
-        ))}
-        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-label text-label text-slate-600">
-          {mappedRows.length} mapped rack locations{unmappedRows.length > 0 ? ` · ${unmappedRows.length} unmapped locations (${unmappedStockCount} with stock)` : ""}
-        </span>
-        <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 font-label text-label text-blue-800" aria-label={palletPositionDescription}>
-          {palletPositionDescription}
-        </span>
-        {layout.merges.length > 0 && <span className="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 font-label text-label text-violet-900">{new Set(renderedCells.filter((cell) => cell.locationId && !cell.isDisabled).map((cell) => cell.locationId)).size} assigned operational locations · {layout.merges.length} merged locations</span>}
-      </div>
-      <p className="font-body text-xs text-text-grey">
-        Empty assigned cells are <span className="font-semibold text-emerald-800">Available</span>; cells containing stock are <span className="font-semibold text-blue-800">Occupied</span>. Unassigned or disabled cells are grey. Locations outside the layout appear below.
-      </p>
+      <section className="rounded-xl border border-border bg-surface p-3" aria-label="Map legend and summary">
+        <div className="flex flex-wrap items-center gap-2">
+          {Object.entries(STATUS_META).filter(([value]) => value !== "unavailable").map(([value, meta]) => (
+            <span key={value} className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 font-label text-label ${meta.className}`}>
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} aria-hidden="true" />{meta.label}
+            </span>
+          ))}
+          <details className="group relative ml-auto">
+            <summary className="inline-flex min-h-10 cursor-pointer list-none items-center rounded-lg px-2 font-label text-label font-semibold text-brand-navy underline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">Map details</summary>
+            <div className="absolute right-0 top-full z-20 mt-1 w-[min(22rem,calc(100vw-2rem))] space-y-2 rounded-xl border border-border bg-surface p-3 text-sm text-text-primary shadow-elevation-2">
+              <p>{mappedRows.length} mapped locations{unmappedRows.length > 0 ? ` · ${unmappedRows.length} outside the layout (${unmappedStockCount} with stock)` : ""}</p>
+              <p>{palletPositionDescription}</p>
+              {layout.merges.length > 0 && <p>{new Set(renderedCells.filter((cell) => cell.locationId && !cell.isDisabled).map((cell) => cell.locationId)).size} assigned locations · {layout.merges.length} merged locations</p>}
+              <p className="border-t border-border pt-2 text-text-secondary">Empty assigned cells are available. Cells with stock are occupied. Disabled or unassigned cells are unavailable.</p>
+              <p className="text-text-secondary">Hold Shift and select cells to compare their stock.</p>
+            </div>
+          </details>
+        </div>
+      </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 rounded-2xl bg-surface-white p-3 shadow-elevation-1 sm:p-5" aria-label="Interactive warehouse rack map">
@@ -287,8 +281,6 @@ export function LocationMapView({
             <div>
               <p className="font-label text-label uppercase tracking-wider text-text-grey">{layout.version === 0 ? "Reference layout — migration pending" : `Layout version ${layout.version}`}</p>
               <p className="font-body text-body-sm text-text-grey">Select a cell to inspect its live details.</p>
-              <p className="mt-1 font-body text-xs font-semibold text-brand-navy">{palletPositionDescription} · 1 cell = 1 pallet position</p>
-              <p className="mt-1 font-body text-xs text-text-grey">Tip: Hold Shift and click to compare cells.</p>
             </div>
             <div className="flex flex-wrap items-center gap-1" aria-label="Map navigation">
               <button type="button" onClick={() => zoomMap(1.5)} aria-label="Zoom in" className="min-h-11 min-w-11 rounded-lg border border-outline-variant bg-white px-2 font-semibold text-on-surface">+</button>
@@ -539,21 +531,28 @@ export function LocationMapView({
                 </span>
               </div>
               <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 font-body text-body-sm">
-                <div><dt className="text-text-grey">Map rack / level / position</dt><dd className="mt-1 font-semibold text-on-surface">{selectedRow.mapRack ?? selectedRow.rack} / {selectedRow.mapLevel ?? selectedRow.level} / {selectedRow.mapPosition ?? selectedRow.position}</dd></div>
-                <div><dt className="text-text-grey">Location type</dt><dd className="mt-1 font-semibold text-on-surface">{LOCATION_TYPE_LABELS[selectedRow.locationType] ?? selectedRow.locationType}</dd></div>
-                <div><dt className="text-text-grey">Occupied CBM</dt><dd className="mt-1 font-semibold text-on-surface">{formatNumber(selectedRow.occupiedCbm, 4)} m³</dd></div>
-                <div><dt className="text-text-grey">Maximum CBM</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.capacityCbm === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.capacityCbm ?? 0, 4)} m³`}</dd></div>
-                <div><dt className="text-text-grey">Available CBM</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.availableCbm === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.availableCbm ?? 0, 4)} m³`}</dd></div>
-                <div><dt className="text-text-grey">Over capacity</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.excessCbm === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.excessCbm ?? 0, 4)} m³`}</dd></div>
-                <div><dt className="text-text-grey">Utilization</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.utilizationPct === null ? "Capacity missing" : `${formatNumber(selectedCapacity?.utilizationPct ?? 0, 1)}%`}</dd></div>
-                <div><dt className="text-text-grey">Items / lots</dt><dd className="mt-1 font-semibold text-on-surface">{selectedRow.itemCount} / {selectedRow.lotCount}</dd></div>
-                <div><dt className="text-text-grey">Units</dt><dd className="mt-1 font-semibold text-on-surface">{formatNumber(selectedRow.totalUnits, 0)}</dd></div>
+                <div><dt className="text-text-grey">Rack / level / position</dt><dd className="mt-1 font-semibold text-on-surface">{[selectedRow.mapRack ?? selectedRow.rack, selectedRow.mapLevel ?? selectedRow.level, selectedRow.mapPosition ?? selectedRow.position].filter(Boolean).join(" / ") || "Not mapped"}</dd></div>
+                <div><dt className="text-text-grey">Location type</dt><dd className="mt-1 font-semibold text-on-surface">{LOCATION_TYPE_LABELS[selectedRow.locationType] ?? selectedRow.locationType ?? "Not set"}</dd></div>
+                <div><dt className="text-text-grey">Occupied</dt><dd className="mt-1 font-semibold text-on-surface">{formatNumber(selectedRow.occupiedCbm, 4)} m³</dd></div>
+                <div><dt className="text-text-grey">Available</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.availableCbm == null ? "Capacity not set" : `${formatNumber(selectedCapacity.availableCbm, 4)} m³`}</dd></div>
               </dl>
-              <div className="mt-5 space-y-3 border-t border-outline-variant/70 pt-4 font-body text-body-sm">
-                <div><p className="text-text-grey">Item codes</p><p className="mt-1 font-semibold text-on-surface">{selectedRow.itemCodes.length ? selectedRow.itemCodes.join(", ") : "No stock"}</p></div>
-                <div><p className="text-text-grey">Lots</p><p className="mt-1 font-semibold text-on-surface">{selectedRow.lotNumbers.length ? selectedRow.lotNumbers.join(", ") : "No stock"}</p></div>
-                {selectedRow.organizationNames.length > 0 && <div><p className="text-text-grey">Organizations</p><p className="mt-1 font-semibold text-on-surface">{selectedRow.organizationNames.join(", ")}</p></div>}
-              </div>
+              <details className="mt-4 border-t border-outline-variant/70 pt-3 font-body text-body-sm">
+                <summary className="cursor-pointer font-label text-label font-semibold text-brand-navy">Capacity details</summary>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                  <div><dt className="text-text-grey">Maximum</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.capacityCbm == null ? "Not set" : `${formatNumber(selectedCapacity.capacityCbm, 4)} m³`}</dd></div>
+                  <div><dt className="text-text-grey">Over capacity</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.excessCbm == null ? "Not set" : `${formatNumber(selectedCapacity.excessCbm, 4)} m³`}</dd></div>
+                  <div><dt className="text-text-grey">Utilization</dt><dd className="mt-1 font-semibold text-on-surface">{selectedCapacity?.utilizationPct == null ? "Not set" : `${formatNumber(selectedCapacity.utilizationPct, 1)}%`}</dd></div>
+                </dl>
+              </details>
+              <details className="mt-3 border-t border-outline-variant/70 pt-3 font-body text-body-sm">
+                <summary className="cursor-pointer font-label text-label font-semibold text-brand-navy">Stock contents · {selectedRow.itemCount} items · {selectedRow.lotCount} lots</summary>
+                <dl className="mt-3 space-y-3">
+                  <div><dt className="text-text-grey">Units</dt><dd className="mt-1 font-semibold text-on-surface">{formatNumber(selectedRow.totalUnits, 0)}</dd></div>
+                  <div><dt className="text-text-grey">Item codes</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.itemCodes.length ? selectedRow.itemCodes.join(", ") : "No stock"}</dd></div>
+                  <div><dt className="text-text-grey">Lots</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.lotNumbers.length ? selectedRow.lotNumbers.join(", ") : "No stock"}</dd></div>
+                  {selectedRow.organizationNames.length > 0 && <div><dt className="text-text-grey">Organizations</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.organizationNames.join(", ")}</dd></div>}
+                </dl>
+              </details>
               {canManage && <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Link href={`/enrollment/locations/edit?rack=${encodeURIComponent(selectedRow.mapRack ?? selectedRow.rack ?? "")}`} title="Edit location" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-3 font-label text-label-sm font-semibold text-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
                   <Pencil size={15} aria-hidden="true" /> Edit location

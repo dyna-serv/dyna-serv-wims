@@ -187,6 +187,7 @@ export function DataTable<TData>({
   // Rows start collapsed; expandable detail panels should only appear after
   // the user explicitly opens the row.
   const [expanded, setExpanded] = useState<ExpandedState>({});
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState<Set<string>>(() => new Set());
 
   // Auto-attach appropriate filterFn based on meta.filterVariant if not explicitly defined
   const enrichedColumns = useMemo(() => {
@@ -348,16 +349,16 @@ export function DataTable<TData>({
   const headerToolbar = (
     <div className={`flex min-w-0 flex-wrap items-center gap-2 ${headerToolbarPlacement === "below-title" ? "w-full" : "flex-1 justify-end"}`}>
       {headerToolbarPlacement === "below-title" ? (
-        <>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {searchControl}
             {filtersControl}
             {groupingControl}
           </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:ml-auto">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
             {actions}
           </div>
-        </>
+        </div>
       ) : (
         <>
           {searchControl}
@@ -623,6 +624,8 @@ export function DataTable<TData>({
             const detailCells = cells.filter(
               (c) => c.column.id !== primaryCell?.column.id && c.column.id !== "actions"
             );
+            const detailsOpen = mobileDetailsOpen.has(row.id);
+            const mobileDetailsId = `mobile-row-details-${row.id}`;
 
             return (
               <div
@@ -652,36 +655,59 @@ export function DataTable<TData>({
                     </div>
                   </div>
                   {actionCell && (
-                    <div className="min-w-0 max-w-full">
-                      {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
-                    </div>
+                    actionCell.column.columnDef.meta?.mobileActionDisclosure === false ? (
+                      <div className="min-w-0 max-w-full">{flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}</div>
+                    ) : (
+                      <div className="relative min-w-0 max-w-full">
+                        <details className="group relative">
+                          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-surface px-3 font-label text-label font-semibold text-brand-navy shadow-xs hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                            Actions <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                          </summary>
+                          <div className="absolute right-0 top-full z-20 mt-2 min-w-48 rounded-xl border border-border bg-surface p-2 shadow-elevation-2 [&_a]:w-full [&_a]:justify-start [&_button]:w-full [&_button]:justify-start [&_div:first-child]:!flex-col [&_div:first-child]:!items-stretch">
+                            {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
+                          </div>
+                        </details>
+                      </div>
+                    )
                   )}
                 </div>
 
-                {/* Mobile Card Grid Details */}
-                <div className="grid grid-cols-2 gap-2.5 text-sm">
-                  {detailCells.map((cell) => {
-                    const colHeader = cell.column.columnDef.header;
-                    const label = typeof colHeader === "string" ? colHeader : cell.column.id;
-                    return (
-                      <div key={cell.id} className="min-w-0">
-                        <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
-                          <span>{label}</span>
-                          {cell.column.columnDef.meta?.helpContent && (
-                            <BusinessTermHelp
-                              compact
-                              term={cell.column.columnDef.meta.helpTerm ?? label}
-                              content={cell.column.columnDef.meta.helpContent}
-                            />
-                          )}
-                        </div>
-                        <div className="break-words font-semibold text-on-surface">
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </div>
+                {detailCells.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-expanded={detailsOpen}
+                      aria-controls={mobileDetailsId}
+                      onClick={() => setMobileDetailsOpen((current) => {
+                        const next = new Set(current);
+                        if (next.has(row.id)) next.delete(row.id);
+                        else next.add(row.id);
+                        return next;
+                      })}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-label text-label font-semibold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {detailsOpen ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+                      {detailsOpen ? "Hide details" : `View ${detailCells.length} details`}
+                    </button>
+                    {detailsOpen && (
+                      <div id={mobileDetailsId} className="grid grid-cols-1 gap-3 border-t border-border pt-3 text-sm sm:grid-cols-2">
+                        {detailCells.map((cell) => {
+                          const colHeader = cell.column.columnDef.header;
+                          const label = typeof colHeader === "string" ? colHeader : cell.column.id;
+                          return (
+                            <div key={cell.id} className="min-w-0">
+                              <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
+                                <span>{label}</span>
+                                {cell.column.columnDef.meta?.helpContent && <BusinessTermHelp compact term={cell.column.columnDef.meta.helpTerm ?? label} content={cell.column.columnDef.meta.helpContent} />}
+                              </div>
+                              <div className="break-words font-semibold text-on-surface">{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
+                  </>
+                )}
 
                 {/* Optional Expandable Details */}
                 {(row.getIsExpanded() || isRowExpanded?.(row)) && renderRowSubComponent && (

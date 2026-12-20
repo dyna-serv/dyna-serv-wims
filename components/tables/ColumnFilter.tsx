@@ -33,6 +33,8 @@ declare module "@tanstack/react-table" {
     helpContent?: string;
     textMode?: "contains" | "startsWith" | "equals";
     align?: "left" | "center" | "right";
+    /** Keep one high-value action visible in compact record cards. */
+    mobileActionDisclosure?: boolean;
   }
 }
 

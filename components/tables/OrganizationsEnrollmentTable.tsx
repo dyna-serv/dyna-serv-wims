@@ -169,6 +169,7 @@ export function OrganizationsEnrollmentTable({
       header: "Actions",
       meta: {
         align: "right",
+        mobileActionDisclosure: false,
       },
       cell: (info) => {
         const party = info.row.original;
