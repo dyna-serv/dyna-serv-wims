@@ -71,23 +71,25 @@ describe("PalletMonitoringTable", () => {
     expect(screen.getByText("Showing 1 to 2 of 2 entries")).toBeInTheDocument();
   });
 
-  it("places status first while keeping the pallet ID disclosure", () => {
+  it("places status at the far right while keeping the pallet ID disclosure", () => {
     const { container } = render(<PalletMonitoringTable rows={[pallet]} total={1} page={1} pageSize={10} query="" />);
     const headers = [...container.querySelectorAll("table thead th")].map((header) => header.textContent?.trim());
-    expect(headers[0]).toMatch(/^Status/);
-    expect(headers[1]).toContain("Pallet ID");
+    expect(headers[0]).toContain("Pallet ID");
+    expect(headers.at(-1)).toMatch(/^Status/);
     expect(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })).toHaveLength(2);
     const statusFilter = screen.getByRole("combobox", { name: "Filter pallet status" });
     expect(statusFilter).toHaveValue("all");
     expect(statusFilter).toHaveTextContent("Available");
     expect(statusFilter).toHaveTextContent("Partially dispatched");
+    expect(statusFilter.querySelectorAll("option")).toHaveLength(3);
   });
 
-  it("uses two columns for multiple item and lot entries", () => {
+  it("uses equal three-column slots for item and lot cards", () => {
     const mixed = { ...pallet, contents: [...pallet.contents, { ...pallet.contents[0], itemId: "item-b", itemCode: "ITEM-B", itemName: "Material B", lotId: "lot-b", lotNumber: "LOT-B", cartons: 2 }] };
     const { container } = render(<PalletMonitoringTable rows={[mixed]} total={1} page={1} pageSize={10} query="" />);
     fireEvent.click(screen.getAllByRole("button", { name: `Expand pallet ${pallet.palletId} details` })[1]);
     expect(screen.getAllByText("Material B").length).toBeGreaterThan(0);
-    expect(container.querySelector("#pallet-details-pallet-db-id ul")).toHaveClass("lg:grid-cols-2");
+    expect(container.querySelector("#pallet-details-pallet-db-id ul")).toHaveClass("lg:grid-cols-3");
+    expect(container.querySelectorAll("#pallet-details-pallet-db-id li")).toHaveLength(2);
   });
 });

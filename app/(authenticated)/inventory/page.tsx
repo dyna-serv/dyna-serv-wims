@@ -263,7 +263,7 @@ async function StockViewTab({ query }: { query?: string }) {
 async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { query?: string; page: number; pageSize: number; filter?: string; sort?: string }) {
   const safePageSize = [10, 25, 50, 100].includes(pageSize) ? pageSize : 10;
   const safePage = Math.max(1, page);
-  const allowedFilters: PalletMonitorFilter[] = ["all", "available", "partially-dispatched", "fully-reserved", "unavailable", "no-stock"];
+  const allowedFilters: PalletMonitorFilter[] = ["all", "available", "partially-dispatched"];
   const allowedSorts: PalletMonitorSort[] = ["received-desc", "received-asc", "pallet-asc", "pallet-desc", "cartons-desc", "cartons-asc"];
   const selectedFilter = allowedFilters.includes(filter as PalletMonitorFilter) ? filter as PalletMonitorFilter : "all";
   const selectedSort = allowedSorts.includes(sort as PalletMonitorSort) ? sort as PalletMonitorSort : "pallet-asc";
@@ -302,9 +302,6 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
             <option value="all">All pallets</option>
             <option value="available">Available</option>
             <option value="partially-dispatched">Partially dispatched</option>
-            <option value="fully-reserved">Reserved</option>
-            <option value="unavailable">Unavailable</option>
-            <option value="no-stock">No stock</option>
           </select>
         </label>
         <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">

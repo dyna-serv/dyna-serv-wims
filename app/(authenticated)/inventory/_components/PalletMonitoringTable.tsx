@@ -65,7 +65,7 @@ export function PalletMonitoringTable({
       <Link
         href={hrefFor({ page: 1, sort: nextSort })}
         aria-label={`Sort by ${label} ${nextSort.endsWith("asc") ? "ascending" : "descending"}`}
-        className="inline-block min-h-11 rounded-sm text-left hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+        className="inline-flex min-h-11 items-center rounded-sm text-left align-middle hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
       >
         {label === "Cartons on hand" ? <>Cartons on <span className="inline-flex items-center gap-1 whitespace-nowrap">hand <Icon size={14} aria-hidden="true" className={active ? "shrink-0 text-brand-navy" : "shrink-0 opacity-60"} /></span></> : <span className="inline-flex items-center gap-1"><span>{label}</span><Icon size={14} aria-hidden="true" className={active ? "shrink-0 text-brand-navy" : "shrink-0 opacity-60"} /></span>}
       </Link>
@@ -105,9 +105,9 @@ export function PalletMonitoringTable({
               <span className="mt-1 block break-words font-body text-body-xs font-semibold text-brand-navy">{locations.length ? locations.map((location) => location.label ?? "Unlabeled").join(" · ") : "No current location"}</span>
             </button>
             {isOpen && <div id={`mobile-pallet-details-${row.id}`} className="space-y-2 border-t border-blue-100 bg-[#F8FAFF] p-3 text-body-xs">
-              <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-9 items-center rounded-lg border border-outline-variant bg-surface-white px-2 font-label font-semibold text-brand-navy">More details</Link>
-              <div className={`grid gap-2 ${row.contents.length > 1 ? "sm:grid-cols-2" : ""}`}>
-              {row.contents.map((content, index) => <div key={`${content.itemId}:${content.lotId}:${index}`} className="border-t border-blue-100 pt-2">
+              <div className="flex justify-end"><Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-9 items-center rounded-lg border border-outline-variant bg-surface-white px-2 font-label font-semibold text-brand-navy">More details</Link></div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {row.contents.map((content, index) => <div key={`${content.itemId}:${content.lotId}:${index}`} className="min-h-28 min-w-0 rounded-lg border border-blue-100 bg-surface-white p-3">
                 <p className="font-semibold text-on-surface">{content.itemName} · {content.cartons} cartons</p>
                 <p className="font-mono text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
                 <p className="font-semibold text-brand-navy">{row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId).map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ") || "No current location allocation"}</p>
@@ -123,6 +123,10 @@ export function PalletMonitoringTable({
         <caption className="sr-only">Pallet stock and location monitoring</caption>
         <thead>
           <tr className="select-none">
+            <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[28%] border-r border-slate-200">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
+            <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} className="w-[18%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
+            <th scope="col" className="w-[18%]">Locations</th>
+            <th scope="col" aria-sort={sort === "received-asc" ? "ascending" : sort === "received-desc" ? "descending" : "none"} className="w-[18%]">{sortLink("Date added", "received-asc", "received-desc")}</th>
             <th scope="col" className="w-[18%]">
               <span className="inline-flex items-center gap-1.5">
                 Status
@@ -132,17 +136,10 @@ export function PalletMonitoringTable({
                     <option value="all">All pallets</option>
                     <option value="available">Available</option>
                     <option value="partially-dispatched">Partially dispatched</option>
-                    <option value="fully-reserved">Reserved</option>
-                    <option value="unavailable">Unavailable</option>
-                    <option value="no-stock">No stock</option>
                   </select>
                 </span>
               </span>
             </th>
-            <th scope="col" aria-sort={sort === "pallet-asc" ? "ascending" : sort === "pallet-desc" ? "descending" : "none"} className="w-[28%] border-r border-slate-200">{sortLink("Pallet ID", "pallet-asc", "pallet-desc")}</th>
-            <th scope="col" aria-sort={sort === "cartons-asc" ? "ascending" : sort === "cartons-desc" ? "descending" : "none"} className="w-[18%]">{sortLink("Cartons on hand", "cartons-asc", "cartons-desc")}</th>
-            <th scope="col" className="w-[18%]">Locations</th>
-            <th scope="col" aria-sort={sort === "received-asc" ? "ascending" : sort === "received-desc" ? "descending" : "none"} className="w-[18%]">{sortLink("Date added", "received-asc", "received-desc")}</th>
           </tr>
         </thead>
         {rows.map((row) => {
@@ -167,11 +164,6 @@ export function PalletMonitoringTable({
                 aria-label={`Pallet ${row.palletId}${isOpen ? ", details expanded" : ", details collapsed"}`}
                 className="cursor-pointer align-middle text-body-sm text-on-surface transition-colors hover:bg-background focus-within:bg-background"
               >
-                <td>
-                  <span className={`inline-flex max-w-full truncate rounded-full px-2 py-0.5 font-label text-label-xs font-semibold ${availabilityClass}`}>
-                    {availability}
-                  </span>
-                </td>
                 <th scope="row" className="border-r border-slate-200">
                   <button type="button" onClick={(event) => { event.stopPropagation(); toggle(row.palletId); }} aria-expanded={isOpen} aria-controls={`pallet-details-${row.id}`} aria-label={`${isOpen ? "Collapse" : "Expand"} pallet ${row.palletId} details`} className="block min-h-11 w-full truncate text-left font-mono text-label-sm font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy" title={row.palletId}>
                     {shortenPalletId(row.palletId)}
@@ -185,25 +177,30 @@ export function PalletMonitoringTable({
                   </span>
                 </td>
                 <td className="text-body-xs text-on-surface"><time dateTime={row.receivedAt.toISOString()}>{row.receivedAt.toLocaleDateString()}</time></td>
+                <td>
+                  <span className={`inline-flex max-w-full truncate rounded-full px-2 py-0.5 font-label text-label-xs font-semibold ${availabilityClass}`}>
+                    {availability}
+                  </span>
+                </td>
               </tr>
               {isOpen && (
                 <tr>
                   <td id={`pallet-details-${row.id}`} colSpan={5} className="!h-auto !p-0">
                     <div className="border-t border-blue-100 bg-[#F8FAFF] px-3 py-3 sm:px-4">
                     <div className="max-w-5xl">
-                    <div className="mb-2 flex flex-wrap items-center gap-3 border-b border-blue-100 pb-2">
-                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-8 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-2.5 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">More details</Link>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-2">
                       <p className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</p>
+                      <Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-8 shrink-0 items-center rounded-md border border-outline-variant bg-surface-white px-2.5 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">More details</Link>
                     </div>
                     <section aria-labelledby={`contents-title-${row.id}`} className="min-w-0">
                         <h3 id={`contents-title-${row.id}`} className="font-label text-label-sm font-semibold text-on-surface">Items &amp; Lots</h3>
                         {row.reservedCartons > 0 && <p className="font-body text-body-xs text-text-grey">{row.reservedCartons} {row.reservedCartons === 1 ? "carton" : "cartons"} reserved</p>}
                         {row.contents.length ? (
-                          <ul className={`mt-1 grid gap-2 ${row.contents.length > 1 ? "lg:grid-cols-2" : ""}`}>
+                          <ul className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {row.contents.map((content, index) => {
                               const allocations = row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId);
                               return (
-                                <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-w-0 gap-x-3 gap-y-0.5 rounded-lg border border-blue-100 bg-surface-white px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                                <li key={`${content.itemId}:${content.lotId}:${index}`} className="grid min-h-28 min-w-0 gap-x-3 gap-y-0.5 rounded-lg border border-blue-100 bg-surface-white p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                                   <div className="min-w-0">
                                     <p className="break-words font-label text-label-sm font-semibold text-on-surface">{content.itemName}</p>
                                     <p className="mt-0.5 break-all font-mono text-label-xs text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
