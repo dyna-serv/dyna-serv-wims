@@ -18,7 +18,7 @@ type AiDisclosure = { id: string; version: string; contentMarkdown: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; sources?: AnswerSource[] };
 const ERROR_COPY = "The assistant is temporarily unavailable. Continue with the page’s normal workflow or try again later.";
 const LAUNCHER_SIZE = 56;
-const EDGE_GAP = 8;
+const EDGE_GAP = 24;
 const POSITION_STORAGE_KEY = "wims:assistant-launcher-position:v1";
 
 function launcherBounds(safe: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }): LauncherBounds {
