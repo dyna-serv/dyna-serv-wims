@@ -356,7 +356,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             </button>
           )}
           <span className="brand-logo-badge flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-            <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="h-8 w-8 object-contain" />
+            <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="brand-logo-image h-8 w-8 object-contain" />
           </span>
           <span className={`min-w-0 flex-1 wrap-break-word font-body font-semibold leading-[1.1] tracking-normal text-text-primary ${tier === "floor" ? "text-[10px]" : "text-sm"}`}>
             {pathname !== "/" ? pageTitle : "Dyna-Serv WIMS"}

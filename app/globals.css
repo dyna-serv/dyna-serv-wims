@@ -1392,8 +1392,13 @@ html[data-theme="dark"] svg[data-brand-logo] {
 }
 
 /* Keep the original blue and red brand mark legible on dark shell surfaces. */
-html[data-theme="dark"] .brand-logo-badge {
+.brand-logo-badge {
   background-color: #fff !important;
+}
+.brand-logo-image {
+  filter: none !important;
+  opacity: 1 !important;
+  mix-blend-mode: normal !important;
 }
 
 /* BoardUI slice 4 — table + pagination (2026-12-11).

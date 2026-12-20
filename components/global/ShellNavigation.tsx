@@ -799,7 +799,7 @@ export function ShellNavigation({
                 width={40}
                 height={40}
                 priority
-                className="h-10 w-10 shrink-0 object-contain"
+                className="brand-logo-image h-10 w-10 shrink-0 object-contain"
               />
             </span>
             <SidebarCollapsible collapsed={!desktopOpen} className="shrink-0">
