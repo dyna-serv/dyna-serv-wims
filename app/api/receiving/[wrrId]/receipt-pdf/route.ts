@@ -129,6 +129,8 @@ export async function GET(_request: Request, { params }: RouteParams) {
   page.drawText(`GRAND TOTAL RECEIVED: ${totalCartons.toLocaleString()} cartons    ${totalPieces.toLocaleString()} pcs`, { x: MARGIN, y: y - 12, size: SIZE, font: bold, color: PDF_THEME.accentNavy });
   page.drawText("Delivered By: ____________________________    Received By: ____________________________", { x: MARGIN, y: y - 48, size: SIZE, font: regular, color: PDF_THEME.ink });
   const bytes = await pdf.save();
+  const body = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(body).set(bytes);
   const receiptNumber = `IGR-${wrr.wrrNumber.replace(/^WRR-/, "")}`;
-  return new NextResponse(bytes, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${receiptNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
+  return new NextResponse(body, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${receiptNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
 }

@@ -168,7 +168,9 @@ export async function GET(_request: Request, { params }: RouteParams) {
   page.drawText("Received By: ____________________     Checked & QC Verified By: ____________________     Authorized Supervisor: ____________________", { x: MARGIN, y: y - 38, size: BODY, font, color: PDF_THEME.ink });
 
   const bytes = await pdf.save();
-  return new NextResponse(bytes, {
+  const body = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(body).set(bytes);
+  return new NextResponse(body, {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename=\"${wrr.wrrNumber}.pdf\"`,
