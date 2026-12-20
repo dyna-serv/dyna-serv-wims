@@ -6,7 +6,10 @@ import {
   FileDown,
   Settings2,
   AlertTriangle,
+  Filter,
+  CalendarDays,
 } from "@/components/ui/icons";
+import { Modal, ModalBody, ModalFooter } from "./DashboardModal";
 
 export type DateHorizon = "Today" | "7D" | "30D MTD" | "90D QTD" | "Custom";
 
@@ -35,6 +38,7 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const presets: DateHorizon[] = ["Today", "7D", "30D MTD", "90D QTD", "Custom"];
 
@@ -61,28 +65,13 @@ export function DashboardHeader({
   };
 
   return (
-    <header className={compact ? "min-w-0" : "min-w-0 rounded-xl border border-border bg-surface p-3"}>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {/* Global Toolbar Controls */}
-        <div className={compact ? "flex min-w-0 flex-wrap items-center gap-2" : "flex w-full min-w-0 flex-wrap items-center gap-2"}>
-          {/* Date Horizon Switcher */}
-          {showDateHorizon && <div className="flex min-h-11 min-w-0 w-full items-center gap-1 overflow-x-auto rounded-lg bg-surface-light-grey p-1 font-label text-[14px] leading-5 font-semibold sm:w-auto">
-            {presets.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => onDateHorizonChange(preset)}
-                aria-pressed={dateHorizon === preset}
-                className={`flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 transition-all ${
-                  dateHorizon === preset
-                    ? "bg-brand-navy text-white shadow-xs font-semibold"
-                    : "text-text-grey hover:text-on-surface hover:bg-surface/60"
-                }`}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>}
+    <header data-dashboard-surface="header" className={compact ? "grid min-w-0 gap-3" : "grid min-w-0 gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"}>
+      <div className="min-w-0">
+        <h1 className="font-heading text-[18px] leading-6 font-semibold text-heading">Warehouse overview</h1>
+        <p className="mt-1 font-body text-base leading-6 text-text-grey">Current operations</p>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+        {showDateHorizon && <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-3 font-label text-[14px] font-semibold text-on-surface hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-primary"><Filter size={16} aria-hidden="true" />Filters</button>}
 
           {/* Refresh Button */}
           <button
@@ -138,7 +127,10 @@ export function DashboardHeader({
             )}
           </button>
         </div>
-      </div>
+      <Modal isOpen={showDateHorizon && filtersOpen} onClose={() => setFiltersOpen(false)} title="Dashboard filters" size="sm">
+        <ModalBody><div role="group" aria-label="Dashboard date range" className="grid grid-cols-1 gap-2 sm:grid-cols-2">{presets.map((preset) => <button key={preset} type="button" aria-pressed={dateHorizon === preset} onClick={() => onDateHorizonChange(preset)} className={`min-h-11 rounded-lg border px-3 text-left font-body text-[14px] font-semibold ${dateHorizon === preset ? "border-primary bg-primary text-white" : "border-border bg-surface text-on-surface hover:bg-surface-light-grey"}`}><CalendarDays size={16} className="mr-2 inline" aria-hidden="true" />{preset}</button>)}</div></ModalBody>
+        <ModalFooter><button type="button" onClick={() => setFiltersOpen(false)} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-white">Done</button></ModalFooter>
+      </Modal>
     </header>
   );
 }

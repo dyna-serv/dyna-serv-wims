@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DashboardHeader } from "../DashboardHeader";
 
 describe("DashboardHeader layout", () => {
-  it("keeps the toolbar free of a duplicate page heading and lets controls wrap", () => {
+  it("shows a compact page heading and lets toolbar controls wrap", () => {
     const { container } = render(
       <DashboardHeader
         dateHorizon="30D MTD"
@@ -19,10 +19,10 @@ describe("DashboardHeader layout", () => {
     const header = container.querySelector("header");
     expect(header).toBeTruthy();
     expect(header).toHaveClass("min-w-0");
-    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Warehouse overview" })).toBeInTheDocument();
     expect(header?.innerHTML).toContain("flex-wrap");
     expect(header?.innerHTML).not.toContain("lg:flex-nowrap");
-    expect(header?.innerHTML).toContain("text-[14px]");
+    expect(header?.innerHTML).toContain("text-[18px]");
     expect(header?.innerHTML).not.toContain("sm:text-");
   });
 

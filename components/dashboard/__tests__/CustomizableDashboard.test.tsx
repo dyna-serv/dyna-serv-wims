@@ -70,16 +70,11 @@ function renderDashboard(
 }
 
 describe("CustomizableDashboard", () => {
-  it("groups Current Work beside Calendar and Needs Attention only for the recommended default", async () => {
+  it("keeps Current Work and Calendar while avoiding duplicated Needs Attention items", async () => {
     const { container, rerender } = renderDashboard(false);
-    const frame = screen.getByTestId("dashboard-right-frame");
-    const featured = screen.getByRole("region", { name: "Featured dashboard widgets" });
-    expect(featured.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
-    expect(frame.querySelector('[data-widget-key="activity-calendar"]')).toBeInTheDocument();
-    expect(frame.querySelector('[data-widget-key="actionable-alerts"]')).toBeInTheDocument();
-    expect(frame.querySelector('[data-widget-key="activity-calendar"]')?.compareDocumentPosition(
-      frame.querySelector('[data-widget-key="actionable-alerts"]')!,
-    )).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(container.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-widget-key="activity-calendar"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-widget-key="actionable-alerts"]')).not.toBeInTheDocument();
 
     const customized = {
       ...DEFAULT_DASHBOARD_CONFIGURATION,
@@ -89,7 +84,7 @@ describe("CustomizableDashboard", () => {
     };
     rerender(<CustomizableDashboard configuration={customized} updatedAt={null} canCustomize={false}
       hasReceivingAccess hasPickListAccess hasReportingAccess openWrrs={0} openPickLists={0} recentActivity={[]} />);
-    await waitFor(() => expect(screen.queryByTestId("dashboard-right-frame")).not.toBeInTheDocument());
+    await waitFor(() => expect(container.querySelector('[data-widget-key="actionable-alerts"]')).not.toBeInTheDocument());
     expect(container.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
   });
 

@@ -825,7 +825,10 @@ export function CustomizableDashboard({
         ? { ...layout, pinnedWidgetIds: layout.pinnedWidgetIds.includes(id) ? layout.pinnedWidgetIds.filter((pin) => pin !== id) : [...layout.pinnedWidgetIds, id] }
         : layout) });
   };
-  const orderedWidgets = [...draft.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+  const visibleWidgets = !isEditing && draft.widgets.some((widget) => widget.widgetKey === "work-queue")
+    ? draft.widgets.filter((widget) => widget.widgetKey !== "actionable-alerts")
+    : draft.widgets;
+  const orderedWidgets = [...visibleWidgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
   const isRecommendedDefault = !isEditing && pinnedIds.length === 0 && isRecommendedDefaultLayout(draft.widgets);
   const mobilePriority: Partial<Record<WidgetKey, number>> = {
     "work-queue": 0,
@@ -833,7 +836,7 @@ export function CustomizableDashboard({
     "actionable-alerts": 2,
     "movement-trend": 3,
   };
-  const displayWidgets = isEditing ? orderedWidgets : [
+  const displayWidgets = isEditing ? [...draft.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x) : [
     ...pinnedIds.flatMap((id) => orderedWidgets.filter((widget) => widget.instanceId === id)),
     ...orderedWidgets.filter((widget) => !pinnedIds.includes(widget.instanceId)).sort((a, b) =>
       isRecommendedDefault

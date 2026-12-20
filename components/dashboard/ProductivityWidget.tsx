@@ -158,7 +158,7 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today" }:
   }
   const compactWidget = widgetKey === "work-queue" || widgetKey === "actionable-alerts";
   return <section data-dashboard-widget={widgetKey} className={`flex ${compactWidget ? "" : "h-full"} min-w-0 flex-col gap-3 p-3 ${compactWidget ? "sm:p-3" : "sm:p-4"} rounded-xl border border-border bg-surface-white shadow-elevation-1 ${widgetKey === "work-queue" ? styles.workQueueWidget : ""}`}>
-    <h2 className="font-body text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
+    <h2 className="font-body text-[18px] font-semibold leading-6 text-on-surface">{title}</h2>
     {content}
   </section>;
 }

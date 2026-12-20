@@ -77,8 +77,10 @@ export function DashboardOmniSearch() {
 
   return (
     <>
-      <section aria-label="Warehouse search" className="hidden min-w-0 sm:block">
-        <form onSubmit={handleSubmit} className="flex min-w-0 items-center gap-2 sm:gap-3">
+      <section data-dashboard-surface="search" aria-labelledby="dashboard-search-title" className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
+        <h2 id="dashboard-search-title" className="font-heading text-[18px] leading-6 font-semibold text-heading">Warehouse search</h2>
+        <p className="mt-1 mb-3 font-body text-base leading-6 text-text-grey">Find an item, lot, or location.</p>
+        <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <div className="min-w-0 flex-1">
           <FilterSearchInput
             value={value}
@@ -97,7 +99,7 @@ export function DashboardOmniSearch() {
         <button
           type="submit"
           disabled={isVerifying || !value.trim()}
-          className="inline-flex h-11 shrink-0 items-center rounded-xl bg-primary px-5 font-label text-label font-bold text-white shadow-none transition-colors hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 w-full shrink-0 items-center justify-center rounded-lg bg-primary px-5 font-label text-label font-semibold text-white shadow-none transition-colors hover:bg-primary-hover active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           {isVerifying ? "Checking..." : "Search"}
         </button>
