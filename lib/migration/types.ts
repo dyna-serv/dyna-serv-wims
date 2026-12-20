@@ -21,6 +21,7 @@ export interface MigrationDiscoveredSheet {
   headers: string[];
   sampleRows: Array<Record<string, string>>;
   mappingSuggestions: Array<{
+    columnIndex: number;
     sourceHeader: string;
     canonicalField: string | null;
     confidence: "high" | "review" | "unmapped";
@@ -47,6 +48,8 @@ export interface MigrationDiscoveryResult {
 
 export interface MigrationColumnMapping {
   sourceHeader: string;
+  /** Zero-based worksheet column index, required to distinguish duplicate headers. */
+  sourceColumnIndex?: number;
   canonicalField: string;
   required: boolean;
 }

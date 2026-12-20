@@ -27,7 +27,7 @@ function uniqueExact<T>(values: ExactCandidate<T>[], source: string, get: (value
 }
 
 /** Resolve only unique exact matches. Caller must supply candidates already constrained by role/model. */
-export function resolveHistoricalRow<TItem extends { code: string }, TLot extends { lotNumber: string; itemId: string; flowType: MigrationInventoryModel; ownerPartyId: string | null }, TLocation extends { label: string }, TParty extends { name: string }>(input: HistoricalRowInput, candidates: { items: ExactCandidate<TItem>[]; lots: ExactCandidate<TLot>[]; locations: ExactCandidate<TLocation>[]; owners: ExactCandidate<TParty>[]; counterparties: ExactCandidate<TParty>[] }): { ok: true; value: HistoricalRowResolved } | { ok: false; problems: HistoricalRowProblem[] } {
+export function resolveHistoricalRow<TItem extends { code: string }, TLot extends { lotNumber: string; itemId: string; flowType: MigrationInventoryModel; ownerPartyId: string | null }, TLocation extends { label: string }, TParty extends { name: string; code?: string }>(input: HistoricalRowInput, candidates: { items: ExactCandidate<TItem>[]; lots: ExactCandidate<TLot>[]; locations: ExactCandidate<TLocation>[]; owners: ExactCandidate<TParty>[]; counterparties: ExactCandidate<TParty>[] }): { ok: true; value: HistoricalRowResolved } | { ok: false; problems: HistoricalRowProblem[] } {
   const issues: HistoricalRowProblem[] = [];
   const values = input.values;
   const itemCode = text(values.item_code);
@@ -57,14 +57,16 @@ export function resolveHistoricalRow<TItem extends { code: string }, TLot extend
   let ownerPartyId: string | null = null;
   let counterpartyPartyId: string | null = null;
   if (input.flowType === "vmi") {
-    const owner = uniqueExact(candidates.owners, ownerSource, (value) => value.name);
-    if (!ownerSource || !owner) issues.push({ field: "owner_party", code: !ownerSource ? "missing" : candidates.owners.some((x) => x.value.name.toLocaleLowerCase() === ownerSource.toLocaleLowerCase()) ? "ambiguous" : "not_found", message: "Choose one exact VMI owner party." });
+    const ownerMatches = candidates.owners.filter((entry) => [entry.value.name, entry.value.code ?? ""].some((candidate) => candidate.toLocaleLowerCase() === ownerSource.toLocaleLowerCase()));
+    const owner = ownerMatches.length === 1 ? ownerMatches[0] : null;
+    if (!ownerSource || !owner) issues.push({ field: "owner_party", code: !ownerSource ? "missing" : ownerMatches.length > 1 ? "ambiguous" : "not_found", message: "Choose one exact VMI owner party." });
     else ownerPartyId = owner.id;
     if (lot && ownerPartyId && lot.value.ownerPartyId !== ownerPartyId) issues.push({ field: "owner_party", code: "invalid", message: "The selected lot belongs to a different owner." });
   }
   if (input.profileRole === "incoming_history" || input.profileRole === "outgoing_history") {
-    const counterparty = uniqueExact(candidates.counterparties, counterpartySource, (value) => value.name);
-    if (!counterpartySource || !counterparty) issues.push({ field: "counterparty", code: !counterpartySource ? "missing" : candidates.counterparties.some((x) => x.value.name.toLocaleLowerCase() === counterpartySource.toLocaleLowerCase()) ? "ambiguous" : "not_found", message: "Choose one exact counterparty." });
+    const counterpartyMatches = candidates.counterparties.filter((entry) => [entry.value.name, entry.value.code ?? ""].some((candidate) => candidate.toLocaleLowerCase() === counterpartySource.toLocaleLowerCase()));
+    const counterparty = counterpartyMatches.length === 1 ? counterpartyMatches[0] : null;
+    if (!counterpartySource || !counterparty) issues.push({ field: "counterparty", code: !counterpartySource ? "missing" : counterpartyMatches.length > 1 ? "ambiguous" : "not_found", message: "Choose one exact counterparty." });
     else counterpartyPartyId = counterparty.id;
   }
   if (input.profileRole !== "opening_snapshot" && input.profileRole !== "incoming_history" && input.profileRole !== "outgoing_history") issues.push({ field: "profile_role", code: "invalid", message: "This sheet role does not create a historical inventory transaction." });

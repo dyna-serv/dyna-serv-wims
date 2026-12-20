@@ -65,16 +65,12 @@ export function parseMappedWorkbook(
         continue;
       }
       const headerIndex = structure.headerRowNumber - 1;
-      const seenHeaders = new Set<string>();
-      for (const header of headers.filter(Boolean)) {
-        const key = header.toLocaleLowerCase();
-        if (seenHeaders.has(key)) errors.push(`Sheet '${name}' has an ambiguous duplicate header '${header}'.`);
-        seenHeaders.add(key);
-      }
       const mappedIndexes = new Map<number, string>();
       const usedCanonical = new Set<string>();
       for (const mapping of scope.columnMappings) {
-        const matches = headers.flatMap((header, index) => header === mapping.sourceHeader ? [index] : []);
+        const matches = mapping.sourceColumnIndex !== undefined
+          ? headers[mapping.sourceColumnIndex] === mapping.sourceHeader ? [mapping.sourceColumnIndex] : []
+          : headers.flatMap((header, index) => header === mapping.sourceHeader ? [index] : []);
         if (matches.length !== 1 || usedCanonical.has(mapping.canonicalField)) {
           errors.push(`Sheet '${name}' has an ambiguous or duplicate mapping for '${mapping.sourceHeader}' → '${mapping.canonicalField}'.`);
           continue;
@@ -83,7 +79,10 @@ export function parseMappedWorkbook(
         usedCanonical.add(mapping.canonicalField);
       }
       for (const mapping of scope.columnMappings.filter((item) => item.required)) {
-        if (!headers.includes(mapping.sourceHeader)) errors.push(`Sheet '${name}' is missing required mapped column '${mapping.sourceHeader}'.`);
+        const present = mapping.sourceColumnIndex !== undefined
+          ? headers[mapping.sourceColumnIndex] === mapping.sourceHeader
+          : headers.includes(mapping.sourceHeader);
+        if (!present) errors.push(`Sheet '${name}' is missing required mapped column '${mapping.sourceHeader}'.`);
       }
       if (scope.profileRole !== "reconciliation_evidence" && scope.profileRole !== "archive_only") {
         const mappedFields = new Set(scope.columnMappings.map((mapping) => mapping.canonicalField));
@@ -101,7 +100,11 @@ export function parseMappedWorkbook(
       for (let index = headerIndex + 1; index < matrix.length; index += 1) {
         const values = matrix[index] ?? [];
         if (!values.some((value) => cellText(value) !== "")) continue;
-        const sourceData = Object.fromEntries(headers.map((header, column) => [header || `column_${column + 1}`, values[column] ?? ""]));
+        const sourceData = Object.fromEntries(headers.map((header, column) => {
+          const duplicatesBefore = headers.slice(0, column).filter((candidate) => candidate === header).length;
+          const sourceKey = duplicatesBefore === 0 ? header : `${header} [column ${column + 1}]`;
+          return [sourceKey || `Column ${column + 1}`, values[column] ?? ""];
+        }));
         const normalizedData: Record<string, unknown> = {};
         for (const [column, canonicalField] of mappedIndexes) normalizedData[canonicalField] = normalizeMappedValue(values[column] ?? "", canonicalField);
         rows.push({

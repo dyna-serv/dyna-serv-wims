@@ -14,7 +14,7 @@ import {
   partyRoles,
   partyFlowRelationships,
 } from "@/lib/db/schema/parties";
-import { items } from "@/lib/db/schema/items";
+import { items, itemCategories } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
@@ -228,9 +228,10 @@ export async function stageMigration(input: StageMigrationInput): Promise<
           (field) => String(values[field] ?? "").trim() === "",
         );
       if ("item_code" in values)
-        return ["item_code", "item_name", "volume_cbm"].filter(
-          (field) => String(values[field] ?? "").trim() === "",
-        );
+        return [
+          ...["item_code", "item_name"].filter((field) => String(values[field] ?? "").trim() === ""),
+          ...(Number(values.volume_cbm) > 0 || Number(values.volume_cm3) > 0 || [values.length_cm, values.width_cm, values.height_cm].every((value) => Number(value) > 0) ? [] : ["volume_cbm"]),
+        ];
       if ("location" in values) {
         const fields = ["location", "zone", "location_type"];
         if (String(values.location_type ?? "storage").trim() === "storage")
@@ -899,11 +900,20 @@ export async function commitMigration(
               const code = String(values.item_code ?? "").trim();
               const name = String(values.item_name ?? "").trim();
               const uom = String(values.uom ?? "piece").trim() || "piece";
-              const volumeCbm = Number(values.volume_cbm);
+              const dimension = (field: string) => String(values[field] ?? "").trim() ? Number(values[field]) : null;
+              const lengthCm = dimension("length_cm");
+              const widthCm = dimension("width_cm");
+              const heightCm = dimension("height_cm");
+              const volumeCm3 = dimension("volume_cm3") ?? (lengthCm !== null && widthCm !== null && heightCm !== null ? lengthCm * widthCm * heightCm : null);
+              const suppliedVolumeCbm = Number(values.volume_cbm);
+              const volumeCbm = suppliedVolumeCbm > 0 ? suppliedVolumeCbm : volumeCm3 === null ? 0 : volumeCm3 / 1_000_000;
               const spq =
                 values.spq === undefined || String(values.spq).trim() === ""
                   ? 1
                   : Number(values.spq);
+              const boxesPerPallet = dimension("boxes_per_pallet");
+              const spqMeter = dimension("spq_meter");
+              const categoryName = String(values.category ?? "").trim();
               if (
                 !code ||
                 code.length > 100 ||
@@ -913,7 +923,9 @@ export async function commitMigration(
                 !Number.isFinite(volumeCbm) ||
                 volumeCbm <= 0 ||
                 !Number.isSafeInteger(spq) ||
-                spq <= 0
+                spq <= 0 ||
+                [lengthCm, widthCm, heightCm, volumeCm3, boxesPerPallet, spqMeter].some((value) => value !== null && (!Number.isFinite(value) || value <= 0)) ||
+                (boxesPerPallet !== null && !Number.isSafeInteger(boxesPerPallet))
               ) {
                 evidenceRows.push({
                   id: row.id,
@@ -924,6 +936,10 @@ export async function commitMigration(
                 });
                 continue;
               }
+              const categoryMatches = categoryName
+                ? await db.select({ id: itemCategories.id }).from(itemCategories).where(and(eq(itemCategories.name, categoryName), eq(itemCategories.flowType, scope.flowType))).limit(1)
+                : [];
+              let categoryId = categoryMatches[0]?.id ?? null;
               const itemMatches = await db
                 .select({
                   id: items.id,
@@ -931,6 +947,13 @@ export async function commitMigration(
                   uom: items.uom,
                   volumeCbm: items.volumeCbm,
                   spq: items.spq,
+                  categoryId: items.categoryId,
+                  spqMeter: items.spqMeter,
+                  lengthCm: items.lengthCm,
+                  widthCm: items.widthCm,
+                  heightCm: items.heightCm,
+                  volumeCm3: items.volumeCm3,
+                  boxesPerPallet: items.boxesPerPallet,
                 })
                 .from(items)
                 .where(sql`lower(${items.code}) = lower(${code})`);
@@ -942,7 +965,14 @@ export async function commitMigration(
                     itemMatches[0].uom.trim().toLocaleLowerCase() !==
                       uom.toLocaleLowerCase() ||
                     Number(itemMatches[0].volumeCbm) !== volumeCbm ||
-                    Number(itemMatches[0].spq) !== spq))
+                    Number(itemMatches[0].spq) !== spq ||
+                    (categoryName && categoryId !== itemMatches[0].categoryId) ||
+                    (spqMeter !== null && Number(itemMatches[0].spqMeter ?? 0) !== spqMeter) ||
+                    (lengthCm !== null && Number(itemMatches[0].lengthCm ?? 0) !== lengthCm) ||
+                    (widthCm !== null && Number(itemMatches[0].widthCm ?? 0) !== widthCm) ||
+                    (heightCm !== null && Number(itemMatches[0].heightCm ?? 0) !== heightCm) ||
+                    (volumeCm3 !== null && Number(itemMatches[0].volumeCm3 ?? 0) !== volumeCm3) ||
+                    (boxesPerPallet !== null && Number(itemMatches[0].boxesPerPallet ?? 0) !== boxesPerPallet)))
               ) {
                 evidenceRows.push({
                   id: row.id,
@@ -969,6 +999,10 @@ export async function commitMigration(
                   });
                   continue;
                 }
+                if (categoryName && !categoryId) {
+                  const [insertedCategory] = await db.insert(itemCategories).values({ name: categoryName, flowType: scope.flowType }).returning({ id: itemCategories.id });
+                  categoryId = insertedCategory?.id ?? null;
+                }
                 await db.insert(items).values({
                   code,
                   name,
@@ -978,6 +1012,13 @@ export async function commitMigration(
                   currency: "USD",
                   spq,
                   volumeCbm: volumeCbm.toFixed(4),
+                  ...(categoryId ? { categoryId } : {}),
+                  ...(spqMeter !== null ? { spqMeter: spqMeter.toFixed(2) } : {}),
+                  ...(lengthCm !== null ? { lengthCm: lengthCm.toFixed(2) } : {}),
+                  ...(widthCm !== null ? { widthCm: widthCm.toFixed(2) } : {}),
+                  ...(heightCm !== null ? { heightCm: heightCm.toFixed(2) } : {}),
+                  ...(volumeCm3 !== null ? { volumeCm3: volumeCm3.toFixed(2) } : {}),
+                  ...(boxesPerPallet !== null ? { boxesPerPallet } : {}),
                   isActive: true,
                 });
               }
@@ -1111,7 +1152,7 @@ export async function commitMigration(
               : Promise.resolve([]),
             ownerName
               ? db
-                  .select({ id: parties.id, name: parties.name })
+                  .select({ id: parties.id, name: parties.name, code: parties.code })
                   .from(parties)
                   .where(sql`lower(${parties.name}) = lower(${ownerName}) OR lower(${parties.code}) = lower(${ownerName})`)
               : Promise.resolve([]),
@@ -1138,7 +1179,7 @@ export async function commitMigration(
               : Promise.resolve([]),
             counterpartyName
               ? db
-                  .selectDistinct({ id: parties.id, name: parties.name })
+                  .selectDistinct({ id: parties.id, name: parties.name, code: parties.code })
                   .from(parties)
                   .innerJoin(partyRoles, eq(partyRoles.partyId, parties.id))
                   .where(
