@@ -93,9 +93,36 @@ export function WarehouseReportsHub({
   const showToast = (msg: string) => toast.success(msg);
   const showError = (msg: string) => toast.error(msg);
 
-  // Quick PDF Generator
-  const handleQuickGeneratePdf = () => {
-    window.open("/api/dashboard/inventory-pdf", "_blank", "noopener,noreferrer");
+  // Download the generated file in this tab so authorization and server errors
+  // are handled here instead of opening a blank tab with an invisible failure.
+  const handleQuickGeneratePdf = async () => {
+    try {
+      const response = await fetch("/api/dashboard/inventory-pdf");
+      if (!response.ok) {
+        showError(response.status === 401 || response.status === 403
+          ? "You do not have access to generate this inventory PDF. Contact an administrator if you need access."
+          : "The inventory PDF could not be generated. Try again.");
+        return;
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/pdf")) {
+        showError("The inventory PDF could not be generated. Try again.");
+        return;
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `wms-operations-inventory-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast("The inventory PDF download has started. Check your downloads.");
+    } catch (error) {
+      console.error("Unable to generate inventory PDF:", error);
+      showError("The inventory PDF could not be generated. Check your connection and try again.");
+    }
   };
 
   const handleAuditDwellTime = (row: VmiBillingRow) => {
@@ -105,7 +132,7 @@ export function WarehouseReportsHub({
 
   const handleRunTemplate = (template: PreBuiltTemplate, format: ReportFormat) => {
     if (template.id === "tpl-01" && format === "PDF" && canReadFinancial && canExport) {
-      handleQuickGeneratePdf();
+      void handleQuickGeneratePdf();
     } else {
       showError(`${format} export for this template is unavailable. Use the transaction export or an available report panel.`);
     }
