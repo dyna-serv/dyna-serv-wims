@@ -153,8 +153,10 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
       const errorCode = result.errors[0] ?? "unknown";
       redirect(`/receiving/${wrrId}?startError=${encodeURIComponent(errorCode)}`);
     }
-    // Revalidate by redirecting back to this page so the updated status renders.
-    redirect(`/receiving/${wrrId}`);
+    // Starting receiving should take the operator straight into the active
+    // pallet workflow. The legacy receive route forwards to the pallet builder,
+    // but linking to its canonical route avoids an unnecessary redirect.
+    redirect(`/receiving/${wrrId}/receive/pallet/new`);
   }
 
   // ─── Inline server action: getCiplSignedUrl ────────────────────────────────

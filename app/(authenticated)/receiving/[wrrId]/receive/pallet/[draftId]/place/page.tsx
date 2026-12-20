@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -24,6 +24,7 @@ import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackL
 import { StorageAllocationEditor } from "./StorageAllocationEditor";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 import { assessReceivingLocation } from "@/lib/receiving/location-recommendations";
+import { countUngroupedCartons } from "@/lib/receiving/pallet-progress";
 
 const messages: Record<string, string> = {
   pallet_scan_mismatch: "The scanned value did not match this pallet after normalization. The pallet has not been placed; scan its label again or check that the open pallet is the one on the physical load.",
@@ -45,6 +46,28 @@ const messages: Record<string, string> = {
   commit_failed: "The Pallet ID was verified, but placement did not complete. Nothing was posted. Your scanned Pallet ID is kept so you can retry; if it fails again, ask a supervisor to check the receiving error log.",
 };
 
+async function getUngroupedCartonCount(wrrId: string): Promise<number> {
+  const wrr = await getWrrDocument(db, wrrId);
+  if (!wrr) return 0;
+  const rows = await db.select({
+    wrrItemId: receivingPalletDraftContents.wrrItemId,
+    cartonCount: receivingPalletDraftContents.cartonCount,
+  }).from(receivingPalletDraftContents)
+    .innerJoin(receivingPalletDrafts, eq(receivingPalletDrafts.id, receivingPalletDraftContents.draftId))
+    .where(and(eq(receivingPalletDrafts.wrrId, wrrId), inArray(receivingPalletDrafts.status, ["staged", "committed"])));
+  const groupedByLine = new Map<string, number>();
+  for (const row of rows) {
+    if (row.wrrItemId) groupedByLine.set(row.wrrItemId, (groupedByLine.get(row.wrrItemId) ?? 0) + row.cartonCount);
+  }
+  return countUngroupedCartons(
+    wrr.items.map((line) => ({
+      id: line.id,
+      expected: line.expectedCartonCount ?? (line.spq ? line.expectedQty / line.spq : 0),
+    })),
+    groupedByLine,
+  );
+}
+
 export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; reference?:string; scannedPalletId?:string; split?:string; edit?:string; batchTotal?:string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
@@ -52,6 +75,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   if ((await requirePermission(resolver, "receiving.confirm")).kind !== "authorized") notFound();
   const wrr = await getWrrDocument(db, wrrId);
   if (!wrr) notFound();
+  const ungroupedCartons = await getUngroupedCartonCount(wrrId);
+  if (ungroupedCartons > 0) redirect(`/receiving/${wrrId}/receive/pallet/new?needs_pallets=1`);
   const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id,draftId),eq(receivingPalletDrafts.wrrId,wrrId))).limit(1))[0];
   if (!draft || draft.status !== "staged") notFound();
@@ -191,6 +216,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     const scannedPallet = String(formData.get("scannedPalletId") ?? "").trim();
     const requestKey = String(formData.get("idempotencyKey") ?? "");
     const batchTotalParam = String(formData.get("batchTotal") ?? "");
+    if (await getUngroupedCartonCount(wrrId) > 0) redirect(`/receiving/${wrrId}/receive/pallet/new?needs_pallets=1`);
     if (flowAction === "save_location") {
       const targetDraftId = String(formData.get("targetDraftId") ?? "");
       let allocations: unknown[] = [];

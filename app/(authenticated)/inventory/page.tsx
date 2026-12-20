@@ -1,4 +1,4 @@
-// Inventory — Stock View with consolidated pallet monitoring, Pick Lists, and Inspection.
+// Inventory — Stock View, Pallet Monitoring, Pick Lists, and Inspection.
 //
 // Traceability:
 //   specs/08-outgoing-withdrawal-and-two-stage-commitment/design.md §3 (route),
@@ -26,7 +26,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listStockView } from "@/lib/db/queries/inventory";
-import { listStockPalletTraceability } from "@/lib/db/queries/pallet-monitoring";
+import { listPalletEventsForPallets, listPalletMonitoring } from "@/lib/db/queries/pallet-monitoring";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
@@ -37,6 +37,7 @@ import { InspectionTab } from "./_components/InspectionTab";
 import { MultiItemPickListDraft } from "./_components/MultiItemPickListDraft";
 import { ToPickQueue } from "./_components/ToPickQueue";
 import { StockViewFilterableRegister } from "./_components/StockViewFilterableRegister";
+import { PalletMonitoringTable } from "./_components/PalletMonitoringTable";
 import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction, createPickList, requestPickListOverride } from "./actions";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
 import { StockCountTab } from "./_components/StockCountTab";
@@ -46,6 +47,7 @@ import { groupStockByItem } from "./_lib/stockGrouping";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "stock-view", label: "Stock View" },
+  { key: "pallet-monitoring", label: "Pallet Monitoring" },
   { key: "pick-lists", label: "Pick Lists" },
   { key: "inspection", label: "Inspection" },
   { key: "stock-count", label: "Stock Count" },
@@ -54,11 +56,11 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; q?: string; count?: string; error?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; page?: string; count?: string; error?: string; pickListView?: string; pickListError?: string; overrideRequested?: string; pickListCreated?: string }>;
 }
 
 export default async function InventoryPage({ searchParams }: PageProps) {
-  const { tab: tabParam, q, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated } = await searchParams;
+  const { tab: tabParam, q, page: palletPageParam, count: countId, error: countError, pickListView, pickListError, overrideRequested, pickListCreated } = await searchParams;
 
   const activeTab: TabKey = resolveInventoryTab(tabParam);
 
@@ -115,20 +117,18 @@ export default async function InventoryPage({ searchParams }: PageProps) {
 
   const resolver = await createPageResolver();
 
-  // Each Master Inventory surface uses its own capability. Pallet visibility
-  // remains available through either existing stock or inventory read access.
-  let canOpenPalletDetails = false;
   if (activeTab === "stock-view") {
-    const [stockPermission, palletPermission] = await Promise.all([
+    const [stockPermission, inventoryPermission] = await Promise.all([
       requirePermission(resolver, "pick_list.read"),
       requirePermission(resolver, "inventory.read"),
     ]);
-    if (stockPermission.kind !== "authorized" && palletPermission.kind !== "authorized") notFound();
-    canOpenPalletDetails = palletPermission.kind === "authorized";
+    if (stockPermission.kind !== "authorized" && inventoryPermission.kind !== "authorized") notFound();
   }
   const requiredPermission = activeTab === "stock-view"
     ? null
-    : activeTab === "stock-count"
+    : activeTab === "pallet-monitoring"
+      ? "inventory.read"
+      : activeTab === "stock-count"
       ? "cycle_count.view"
       : activeTab === "inspection"
         ? null // InspectionTabSection checks its transfer/inspection capabilities.
@@ -142,7 +142,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
     <PageContainer>
       <PageHeader
         title="Master Inventory"
-        description="Review stock, pallets, pick lists, and inspection work."
+        description="Review stock, original pallets, pick lists, and inspection work."
       />
       <div
         role="tablist"
@@ -155,6 +155,8 @@ export default async function InventoryPage({ searchParams }: PageProps) {
             const href =
               tab.key === "stock-view"
                 ? "/inventory"
+                : tab.key === "pallet-monitoring"
+                  ? "/inventory?tab=pallet-monitoring"
                 : tab.key === "pick-lists"
                   ? "/inventory?tab=pick-lists"
                   : tab.key === "inspection"
@@ -211,7 +213,9 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       )}
 
       {activeTab === "stock-view" ? (
-        <StockViewTab query={q} canOpenPalletDetails={canOpenPalletDetails} />
+        <StockViewTab query={q} />
+      ) : activeTab === "pallet-monitoring" ? (
+        <PalletMonitoringTab query={q} page={Number(palletPageParam) || 1} />
       ) : activeTab === "pick-lists" ? (
         <PickListsTab
           createdPickListId={pickListCreated}
@@ -237,14 +241,11 @@ async function StockCountTabSection({ countId, error }: { countId?: string; erro
 
 // ─── Stock View tab (default) ─────────────────────────────────────────────────
 
-async function StockViewTab({ query, canOpenPalletDetails }: { query?: string; canOpenPalletDetails: boolean }) {
-  const [rows, palletTrace] = await Promise.all([
-    listStockView(db),
-    listStockPalletTraceability(db),
-  ]);
+async function StockViewTab({ query }: { query?: string }) {
+  const rows = await listStockView(db);
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
-  const items = groupStockByItem(rows, palletTrace).filter((item) => !normalizedQuery
-    || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => `${lot.lotNumber} ${lot.pallets?.map((pallet) => `${pallet.palletId} ${pallet.locations.map((location) => location.label ?? "").join(" ")}`).join(" ") ?? ""}`).join(" ")}`.toLowerCase().includes(normalizedQuery)
+  const items = groupStockByItem(rows).filter((item) => !normalizedQuery
+    || `${item.itemCode} ${item.itemName} ${item.lotNumbers} ${item.locationLabels}`.toLowerCase().includes(normalizedQuery)
   );
 
   return (
@@ -252,9 +253,45 @@ async function StockViewTab({ query, canOpenPalletDetails }: { query?: string; c
       {items.length === 0 ? (
         <div className="rounded-xl border border-outline-variant bg-surface-white px-6 py-12 text-center shadow-elevation-1">
           <p className="font-body text-body-md text-text-grey">No stock rows match this search.</p>
-          <p className="mt-2 font-body text-body-sm text-text-grey">Clear the search or adjust the pallet filters. Stock calculations are unchanged by these display filters.</p>
+          <p className="mt-2 font-body text-body-sm text-text-grey">Clear the search or adjust the item, lot, or location filters. Stock calculations are unchanged by these display filters.</p>
         </div>
-      ) : <StockViewFilterableRegister items={items} canOpenPalletDetails={canOpenPalletDetails} />}
+      ) : <StockViewFilterableRegister items={items} />}
+    </div>
+  );
+}
+
+async function PalletMonitoringTab({ query, page }: { query?: string; page: number }) {
+  const pageSize = 50;
+  const safePage = Math.max(1, page);
+  const result = await listPalletMonitoring(db, {
+    search: query,
+    limit: pageSize,
+    offset: (safePage - 1) * pageSize,
+    sort: "pallet-asc",
+    originalPalletsOnly: true,
+  });
+  const events = await listPalletEventsForPallets(db, result.rows.map((pallet) => pallet.palletId));
+
+  return (
+    <div className="mt-5 space-y-3">
+      <form action="/inventory" method="get" className="flex flex-col gap-2 rounded-lg border border-outline-variant/50 bg-surface-white p-3 sm:flex-row sm:items-end">
+        <input type="hidden" name="tab" value="pallet-monitoring" />
+        <label className="min-w-0 flex-1 font-label text-label-sm font-semibold text-on-surface">
+          Search pallets
+          <input
+            type="search"
+            name="q"
+            defaultValue={query ?? ""}
+            placeholder="Pallet ID, item, lot, or location"
+            className="mt-1 block h-10 w-full rounded-md border border-outline-variant bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+          />
+        </label>
+        <button type="submit" className="inline-flex h-10 items-center justify-center rounded-md bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">
+          Search
+        </button>
+        {query && <Link href="/inventory?tab=pallet-monitoring" className="inline-flex h-10 items-center justify-center rounded-md border border-outline-variant px-3 font-label text-label-sm font-semibold text-on-surface">Clear</Link>}
+      </form>
+      <PalletMonitoringTable rows={result.rows} events={events} total={result.total} page={safePage} pageSize={pageSize} query={query ?? ""} />
     </div>
   );
 }

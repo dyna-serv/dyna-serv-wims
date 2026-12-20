@@ -5,6 +5,15 @@ export type ReceivingCartonLineProgress = {
   committedAtLine: boolean;
 };
 
+/** Returns WRR cartons that have not yet been assigned to a saved pallet. */
+export function countUngroupedCartons(
+  lines: Array<{ id: string; expected: number }>,
+  groupedCartonsByLine: ReadonlyMap<string, number>,
+): number {
+  return lines.reduce((total, line) =>
+    total + Math.max(0, line.expected - (groupedCartonsByLine.get(line.id) ?? 0)), 0);
+}
+
 export function summarizeReceivingCartons(
   lines: ReceivingCartonLineProgress[],
   stagedPalletCount: number,

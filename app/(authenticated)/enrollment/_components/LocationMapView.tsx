@@ -6,7 +6,7 @@ import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ExternalLink, MapPinned, X } from "@/components/ui/icons";
+import { ExternalLink, MapPinned, Pencil, X } from "@/components/ui/icons";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { operationalMapCells, type SavedWarehouseLayout } from "@/lib/db/queries/warehouse-layout";
 import {
@@ -554,7 +554,18 @@ export function LocationMapView({
                 <div><p className="text-text-grey">Lots</p><p className="mt-1 font-semibold text-on-surface">{selectedRow.lotNumbers.length ? selectedRow.lotNumbers.join(", ") : "No stock"}</p></div>
                 {selectedRow.organizationNames.length > 0 && <div><p className="text-text-grey">Organizations</p><p className="mt-1 font-semibold text-on-surface">{selectedRow.organizationNames.join(", ")}</p></div>}
               </div>
-              <Link href={`/master-data/locations/${selectedRow.id}`} className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-label text-label text-white hover:bg-primary/90 focus:outline-hidden focus:ring-2 focus:ring-primary/30">
+              {canManage && <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                <Link href={`/master-data/locations/${selectedRow.id}/edit`} title="Edit location" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-3 font-label text-label-sm font-semibold text-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+                  <Pencil size={15} aria-hidden="true" /> Edit location
+                </Link>
+                <Link href="#warehouse-layout-controls" title="Edit rack details" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant bg-white px-3 font-label text-label-sm font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+                  Edit rack details
+                </Link>
+              </div>}
+              {!canManage && <button type="button" disabled title="Location editing requires administrator access." className="mt-5 inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 font-label text-label text-text-grey/60">
+                <Pencil size={15} aria-hidden="true" /> Edit location requires administrator access
+              </button>}
+              <Link href={`/master-data/locations/${selectedRow.id}`} className={`${canManage ? "mt-2" : "mt-5"} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant bg-white px-4 font-label text-label text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus:ring-2 focus:ring-brand-navy/30`}>
                 Open location detail <ExternalLink size={15} aria-hidden="true" />
               </Link>
             </>

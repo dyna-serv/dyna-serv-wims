@@ -17,16 +17,23 @@ describe("PalletContentsForm allocation limits",()=>{
     expect(screen.getByRole("listbox")).toHaveClass("top-full");
     fireEvent.keyDown(search,{key:"Enter"});
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    expect(submit).toBeEnabled();
-    expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue(1);
-    expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveAttribute("max", "9");
-    expect(document.body.textContent).toMatch(/Remaining\s+8/);
+    expect(submit).toBeDisabled();
+    expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue("1");
+    expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveAttribute("pattern", "[0-9]*");
+    expect(document.body.textContent).toContain("Remaining8");
+    const cartonInput = screen.getByLabelText(/Cartons on this pallet/i);
+    fireEvent.change(cartonInput, { target: { value: "03" } });
+    expect(cartonInput).toHaveValue("3");
+    expect(screen.getByRole("button", { name: /Save pallet contents/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Save & build another pallet/i })).toBeEnabled();
+    fireEvent.change(cartonInput, { target: { value: "9" } });
+    expect(screen.getByRole("button", { name: /Save pallet contents/i })).toBeEnabled();
   });
 
   it("prefills saved pallet quantities for an in-place edit without adding a new draft",()=>{
-    render(<PalletContentsForm lines={[{id:"line-1",itemId:"item-1",itemCode:"MAT-A",itemName:"Material A",lot:"LOT-A",spq:12,uom:"piece",expectedCartons:9,allocatedCartons:0,remainingCartons:7,unitCbm:0.1}]} save={vi.fn(async()=>{})} initialContents={[{wrrItemId:"line-1",itemId:"item-1",lotNumber:"LOT-A",cartonCount:2}]} editDraftId="draft-1"/>);
-    expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue(2);
-    expect(screen.getByRole("button", {name:/Save pallet contents/i})).toBeEnabled();
+    render(<PalletContentsForm lines={[{id:"line-1",itemId:"item-1",itemCode:"MAT-A",itemName:"Material A",lot:"LOT-A",spq:12,uom:"piece",expectedCartons:9,allocatedCartons:0,remainingCartons:9,unitCbm:0.1}]} save={vi.fn(async()=>{})} initialContents={[{wrrItemId:"line-1",itemId:"item-1",lotNumber:"LOT-A",cartonCount:2}]} editDraftId="draft-1"/>);
+    expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue("2");
+    expect(screen.getByRole("button", {name:/Save pallet contents/i})).toBeDisabled();
     expect(screen.getByDisplayValue(/draft-1/)).toBeInTheDocument();
     expect(document.body.textContent).toContain("On this pallet2 cartons");
   });

@@ -1,6 +1,6 @@
 # Design — Stock View Restoration and Pallet Monitoring Tab
 
-Status: Draft — second approval required
+Status: Approved for implementation
 
 ## Dependencies and data ownership
 

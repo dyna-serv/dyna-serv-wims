@@ -7,6 +7,9 @@ import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getLocation } from "@/lib/db/queries/locations";
+import { listLocationMapRows } from "@/lib/db/queries/locations";
+import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
+import { WarehouseCapacityEditor } from "@/app/(authenticated)/enrollment/_components/WarehouseRackEditor";
 import { LocationForm } from "../../_components/location-form";
 import { updateLocationAction } from "../../_actions";
 
@@ -23,8 +26,13 @@ export default async function EditLocationPage({ params }: PageProps) {
     notFound();
   }
 
-  const location = await getLocation(db, locationId);
+  const [location, layout, mapRows] = await Promise.all([
+    getLocation(db, locationId),
+    getSavedWarehouseLayout(db),
+    listLocationMapRows(db),
+  ]);
   if (!location) notFound();
+  const mapLocation = withWarehouseMapCoordinates(mapRows, layout).find((row) => row.id === locationId);
   if (!["storage", "rcv", "hold"].includes(location.zone)) {
     return (
       <section className="mx-auto max-w-2xl rounded-xl border border-outline-variant bg-surface-white p-6">
@@ -52,13 +60,26 @@ export default async function EditLocationPage({ params }: PageProps) {
         </p>
       </div>
 
-      <div className="rounded-xl bg-surface-white shadow-elevation-1 p-6">
+      <div className="rounded-xl bg-surface-white p-4 shadow-elevation-1 sm:p-6">
         <LocationForm
+          key={`${location.id}:${location.maxCbmCapacity}`}
           action={updateLocationAction}
           location={location}
           cancelHref={`/master-data/locations/${locationId}`}
+          capacityManagedByLayout
         />
       </div>
+      {location.locationType === "storage" && mapLocation && (
+        layout.editingReady ? (
+          <div className="mt-5">
+            <WarehouseCapacityEditor layout={layout} location={mapLocation} />
+          </div>
+        ) : (
+          <section className="mt-5 rounded-xl border border-outline-variant bg-surface-white p-4 text-body-sm text-text-grey">
+            Storage capacity editing is unavailable until the warehouse layout database update is applied.
+          </section>
+        )
+      )}
     </div>
   );
 }

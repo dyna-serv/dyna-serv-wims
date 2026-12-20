@@ -1,10 +1,12 @@
 # Master Inventory Stock View and Pallet Monitoring Restoration
 
-Status: Draft — second approval required
+Status: Approved for implementation
 
 ## Product Owner direction
 
 User request, 2026-12-20. This proposal supersedes only the 2026-12-19 consolidated Stock View clarification in `../amendment-master-inventory-pallet-monitoring-2026-12-18.md`.
+
+Second approval: System, using the existing second sign-off for the separate-tab Master Inventory implementation plan (2026-12-18), reinstated by the user's 2026-12-20 request.
 
 ## Requirements
 

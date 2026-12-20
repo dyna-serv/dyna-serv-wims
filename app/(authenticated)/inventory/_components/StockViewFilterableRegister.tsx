@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { StockPalletTrace } from "@/lib/db/queries/pallet-monitoring";
 import { ChevronDown, Package, Layers, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { ItemDetailModal } from "./ItemDetailModal";
@@ -26,7 +24,6 @@ export type AggregatedLot = {
   expiryAcknowledgementRequiredQty: number;
   qualityUnavailableQty: number;
   priority: number;
-  pallets?: StockPalletTrace[];
 };
 
 export type GroupedItem = {
@@ -70,8 +67,7 @@ function getOldestReceivedAt(item: GroupedItem): Date | null {
       return !oldest || receivedAt < oldest ? receivedAt : oldest;
     }, null);
 }
-
-export function StockViewFilterableRegister({ items, canOpenPalletDetails = false }: { items: GroupedItem[]; canOpenPalletDetails?: boolean }) {
+export function StockViewFilterableRegister({ items }: { items: GroupedItem[] }) {
   const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [selectedItemForView, setSelectedItemForView] = useState<GroupedItem | null>(null);
@@ -454,12 +450,11 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
                         <ChevronDown size={14} className="shrink-0 text-text-grey transition-transform group-open:rotate-180" />
                         <span className="truncate" title={lot.lotNumber}>{lot.lotNumber}</span>
                       </span>
-                      <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-brand-navy">{lot.pallets?.length ? `${lot.pallets.length} ${lot.pallets.length === 1 ? "pallet" : "pallets"}` : "No pallet ID"}</span>
                     </summary>
                     <div className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs">
-                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} unassigned={{ quantity: lot.onHandQty, uom: item.uom, locations: lot.locationLabels }} />
                       <div className="flex justify-between gap-2 text-text-grey"><span>Manufactured:</span><span className="font-mono text-slate-800">{lot.manufactureDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Expiry:</span><span className="font-mono text-slate-800">{lot.expiryDate || "Not dated"}</span></div>
+                      <div className="flex justify-between gap-2 text-text-grey"><span>Locations:</span><span className="text-right font-mono text-slate-800">{[...new Set(lot.locationLabels.filter(Boolean))].join(", ") || "Not recorded"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>On hand:</span><span className="font-mono text-slate-800">{lot.onHandQty.toLocaleString()} {item.uom}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Committed:</span><span className="font-mono text-slate-800">{lot.committedQty.toLocaleString()} {item.uom}</span></div>
                       {lot.expiryBlockedQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-rose-800"><span>Past expiry — release blocked:</span><span className="font-mono">{lot.expiryBlockedQty.toLocaleString()} {item.uom}</span></div>}
@@ -611,9 +606,9 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
                           {lot.lotStatus}
                         </span>
                       </div>
-                      <PalletTraceDetails pallets={lot.pallets ?? []} canOpenPalletDetails={canOpenPalletDetails} unassigned={{ quantity: lot.onHandQty, uom: item.uom, locations: lot.locationLabels }} />
                       <div className="grid grid-cols-1 gap-2 text-xs text-slate-600 font-mono">
                         <div><span className="text-[10px] uppercase text-text-grey block">Available Qty</span><strong className="text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</strong></div>
+                        <div><span className="text-[10px] uppercase text-text-grey block">Locations</span><strong className="break-words text-brand-navy">{[...new Set(lot.locationLabels.filter(Boolean))].join(", ") || "Not recorded"}</strong></div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-text-grey font-mono">
                         <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
@@ -637,34 +632,4 @@ export function StockViewFilterableRegister({ items, canOpenPalletDetails = fals
 
     </div>
   );
-}
-
-function PalletTraceDetails({ pallets, canOpenPalletDetails, unassigned }: {
-  pallets: StockPalletTrace[];
-  canOpenPalletDetails: boolean;
-  unassigned: { quantity: number; uom: string; locations: string[] };
-}) {
-  return <section className="border-t border-slate-200/60 pt-2" aria-label="Pallet contents and locations">
-    <h3 className="font-semibold text-brand-navy">Pallets · {pallets.length}</h3>
-    {!pallets.length ? <p className="mt-1 rounded-md bg-slate-50 p-2 text-xs text-text-grey">
-      <span className="font-semibold text-on-surface">Unassigned to pallet.</span> {unassigned.quantity.toLocaleString()} {unassigned.uom} on hand · locations: {unassigned.locations.join(", ") || "not recorded"}.
-    </p> : <div className="mt-1 space-y-2">
-      {pallets.map((pallet) => <details key={pallet.palletId} className="group rounded-lg border border-slate-200 bg-white">
-        <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-2.5 py-2 marker:hidden focus-visible:outline-2 focus-visible:outline-brand-navy">
-          <span className="min-w-0 break-all font-mono text-sm font-bold text-brand-navy">{pallet.palletId}</span>
-          <span className="shrink-0 text-xs font-semibold text-on-surface">{pallet.cartonCount} cartons · {pallet.locations.length} {pallet.locations.length === 1 ? "location" : "locations"}</span>
-        </summary>
-        <div className="space-y-2 border-t border-slate-100 px-2.5 py-2 text-xs">
-          <p className="text-slate-700">{pallet.available} available · {pallet.reserved} reserved</p>
-          <ul className="space-y-1" aria-label={`Locations for pallet ${pallet.palletId}`}>
-            {pallet.locations.map((location) => <li key={location.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5">
-              <span>{location.label ?? "Unlabeled location"}</span><span className="font-mono">{location.cartons} cartons</span>
-            </li>)}
-          </ul>
-          {canOpenPalletDetails && <Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="inline-flex min-h-11 items-center font-label text-label-sm font-semibold text-brand-navy underline">View carton details &amp; movement history</Link>}
-        </div>
-      </details>)}
-    </div>
-    }
-  </section>;
 }

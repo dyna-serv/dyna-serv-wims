@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { summarizeReceivingCartons } from "../pallet-progress";
+import { countUngroupedCartons, summarizeReceivingCartons } from "../pallet-progress";
 
 describe("receiving pallet progress", () => {
+  it("counts cartons that still need to be assigned to a saved pallet", () => {
+    expect(countUngroupedCartons([
+      { id: "line-a", expected: 10 },
+      { id: "line-b", expected: 5 },
+    ], new Map([["line-a", 10], ["line-b", 2]]))).toBe(3);
+  });
+
+  it("does not return negative ungrouped cartons when allocations exceed expected", () => {
+    expect(countUngroupedCartons([
+      { id: "line-a", expected: 3 },
+    ], new Map([["line-a", 4]]))).toBe(0);
+  });
+
   it("keeps fully allocated staged pallets resumable and out of committed totals", () => {
     expect(summarizeReceivingCartons([
       { expected: 12, committed: 0, staged: 12, committedAtLine: false },

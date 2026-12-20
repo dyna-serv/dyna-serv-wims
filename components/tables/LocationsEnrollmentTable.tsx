@@ -159,13 +159,24 @@ export function LocationsEnrollmentTable({
           <div className="flex items-center justify-end gap-1.5">
             {canManage && (
               <Link
-                href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(loc.id)}`}
+                href={`/master-data/locations/${encodeURIComponent(loc.id)}/edit`}
                 aria-label={`Edit location ${loc.label ?? "location"}`}
                 title="Edit location"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-grey transition-colors hover:bg-brand-navy/5 hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
               >
                 <Pencil size={15} aria-hidden="true" />
               </Link>
+            )}
+            {!canManage && (
+              <button
+                type="button"
+                disabled
+                aria-label={`Edit location ${loc.label ?? "location"} requires administrator access`}
+                title="Location editing requires administrator access."
+                className="inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg text-text-grey/50"
+              >
+                <Pencil size={15} aria-hidden="true" />
+              </button>
             )}
             {loc.label && loc.isMapped && (
               <Link

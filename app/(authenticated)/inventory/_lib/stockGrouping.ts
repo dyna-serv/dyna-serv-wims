@@ -1,11 +1,10 @@
 import { piecesToBoxes } from "@/lib/inventory/quantities";
 import { evaluateExpiry } from "@/lib/inventory/expiry-policy";
 import type { StockViewRow } from "@/lib/db/queries/inventory";
-import type { StockPalletTrace } from "@/lib/db/queries/pallet-monitoring";
 import type { AggregatedLot, GroupedItem } from "../_components/StockViewFilterableRegister";
 
-/** Groups authoritative balance rows without turning pallet trace into a second balance source. */
-export function groupStockByItem(rows: StockViewRow[], palletTrace: Record<string, StockPalletTrace[]>): GroupedItem[] {
+/** Groups authoritative balance rows for the item → lot Stock View. */
+export function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
   const itemMap = new Map<string, {
     itemId: string; itemCode: string; itemName: string; organizationName: string | null; categoryName: string | null; subcategoryName: string | null; inventoryModel: string; uom: string; isPerishable: boolean; flowType: "vmi" | "trading" | "supplies"; organizationId: string | null;
     codes: string; customerName: string | null; totalIn: number; totalOut: number; spq: number; pcsOnHand: number; boxesOnHand: number; cbmOccupied: number;
@@ -49,7 +48,7 @@ export function groupStockByItem(rows: StockViewRow[], palletTrace: Record<strin
         manufactureDate: row.manufactureDate ?? null, expiryDate: row.expiryDate,
         receivedAt: row.receivedAt, locationLabels: [], availableQty: 0, onHandQty: 0,
         committedQty: 0, expiryBlockedQty: 0, expiryAcknowledgementRequiredQty: 0,
-        qualityUnavailableQty: 0, priority: 0, pallets: palletTrace[row.lotId] ?? [],
+        qualityUnavailableQty: 0, priority: 0,
       } };
       itemEntry.lotMap.set(row.lotId, lotEntry);
     }

@@ -23,6 +23,7 @@ export type PalletMonitorRow = {
   availableCartons: number;
   reservedCartons: number;
   currentLocations: Array<{ id: string; label: string | null; cartons: number }>;
+  locationAllocations: Array<{ itemId: string; itemCode: string; lotId: string; lotNumber: string; locationId: string; label: string | null; cartons: number }>;
   contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; expiryDate: string | null; cartons: number }>;
 };
 
@@ -166,6 +167,7 @@ function toPalletRow(row: RawRow): PalletMonitorRow {
     availableCartons: Number(row.available_cartons ?? row.available ?? 0),
     reservedCartons: Number(row.reserved_cartons ?? row.reserved ?? 0),
     currentLocations: parseJson(row.current_locations),
+    locationAllocations: parseJson(row.location_allocations),
     contents: parseJson(row.contents),
   };
 }
@@ -238,6 +240,24 @@ export async function listPalletMonitoring(
           'lotId', lot_id, 'lotNumber', lot_number, 'expiryDate', expiry_date, 'cartons', cartons
         ) ORDER BY item_code, lot_number) AS contents
       FROM allocation_content_rows GROUP BY pallet_uuid
+    ), allocation_detail_rows AS (
+      SELECT ar.pallet_uuid, i.id AS item_id, i.code AS item_code,
+        lt.id AS lot_id, lt.lot_number, l.id AS location_id, l.label,
+        sum(ar.on_hand_cartons)::int AS cartons
+      FROM allocation_rows ar
+      JOIN public.items i ON i.id = ar.item_id
+      JOIN public.lots lt ON lt.id = ar.lot_id
+      JOIN public.locations l ON l.id = ar.location_id
+      WHERE ar.on_hand_cartons > 0
+      GROUP BY ar.pallet_uuid, i.id, i.code, lt.id, lt.lot_number, l.id, l.label
+    ), allocation_detail_summary AS (
+      SELECT pallet_uuid,
+        jsonb_agg(jsonb_build_object(
+          'itemId', item_id, 'itemCode', item_code,
+          'lotId', lot_id, 'lotNumber', lot_number,
+          'locationId', location_id, 'label', label, 'cartons', cartons
+        ) ORDER BY item_code, lot_number, label) AS details
+      FROM allocation_detail_rows GROUP BY pallet_uuid
     ),
     location_rows AS (
       SELECT current_handling_unit_ref, l.id AS location_id, l.label, count(*)::int AS cartons
@@ -320,6 +340,82 @@ export async function listPalletMonitoring(
           'lotId', lot_id, 'lotNumber', lot_number, 'expiryDate', expiry_date, 'cartons', cartons
         ) ORDER BY item_code, lot_number) AS contents
       FROM original_content_rows GROUP BY pallet_ref
+    ), original_detail_rows AS (
+      SELECT iu.pallet_ref, i.id AS item_id, i.code AS item_code,
+        lt.id AS lot_id, lt.lot_number, l.id AS location_id, l.label,
+        count(*)::int AS cartons
+      FROM public.inventory_units iu
+      JOIN public.lots lt ON lt.id = iu.lot_id
+      JOIN public.items i ON i.id = lt.item_id
+      JOIN public.locations l ON l.id = iu.location_id
+      WHERE iu.pallet_ref IS NOT NULL
+        AND iu.status IN ('available','reserved','selected','quarantined')
+      GROUP BY iu.pallet_ref, i.id, i.code, lt.id, lt.lot_number, l.id, l.label
+    ), original_detail_summary AS (
+      SELECT pallet_ref,
+        jsonb_agg(jsonb_build_object(
+          'itemId', item_id, 'itemCode', item_code,
+          'lotId', lot_id, 'lotNumber', lot_number,
+          'locationId', location_id, 'label', label, 'cartons', cartons
+        ) ORDER BY item_code, lot_number, label) AS details
+      FROM original_detail_rows GROUP BY pallet_ref
+    ), current_detail_rows AS (
+      SELECT iu.current_handling_unit_ref AS handling_unit_id, i.id AS item_id,
+        i.code AS item_code, lt.id AS lot_id, lt.lot_number,
+        l.id AS location_id, l.label, count(*)::int AS cartons
+      FROM public.inventory_units iu
+      JOIN public.lots lt ON lt.id = iu.lot_id
+      JOIN public.items i ON i.id = lt.item_id
+      JOIN public.locations l ON l.id = iu.location_id
+      WHERE iu.current_handling_unit_ref IS NOT NULL
+        AND iu.status IN ('available','reserved','selected','quarantined')
+      GROUP BY iu.current_handling_unit_ref, i.id, i.code, lt.id, lt.lot_number, l.id, l.label
+    ), current_detail_summary AS (
+      SELECT handling_unit_id,
+        jsonb_agg(jsonb_build_object(
+          'itemId', item_id, 'itemCode', item_code,
+          'lotId', lot_id, 'lotNumber', lot_number,
+          'locationId', location_id, 'label', label, 'cartons', cartons
+        ) ORDER BY item_code, lot_number, label) AS details
+      FROM current_detail_rows GROUP BY handling_unit_id
+    ), legacy_rows AS (
+      SELECT p.id AS pallet_uuid, item.id AS item_id, item.code AS item_code,
+        item.name AS item_name, lot.id AS lot_id, lot.lot_number, lot.expiry_date,
+        p.location_id, location.label AS location_label,
+        COALESCE(pc.carton_count, p.carton_count)::int AS cartons
+      FROM public.pallets p
+      LEFT JOIN public.pallet_contents pc ON pc.pallet_id = p.id
+      JOIN public.items item ON item.id = COALESCE(pc.item_id, p.item_id)
+      JOIN public.lots lot ON lot.id = COALESCE(pc.lot_id, p.lot_id)
+      JOIN public.locations location ON location.id = p.location_id
+      WHERE p.handling_unit_type = 'pallet'
+        AND p.status = 'active'
+        AND p.location_id IS NOT NULL
+    ), legacy_summary AS (
+      SELECT pallet_uuid, sum(cartons)::int AS on_hand,
+        sum(cartons)::int AS available, 0::int AS reserved
+      FROM legacy_rows GROUP BY pallet_uuid
+    ), legacy_location_summary AS (
+      SELECT pallet_uuid,
+        jsonb_agg(jsonb_build_object('id', location_id, 'label', location_label,
+          'cartons', cartons) ORDER BY location_label) AS locations
+      FROM legacy_rows GROUP BY pallet_uuid
+    ), legacy_content_summary AS (
+      SELECT pallet_uuid,
+        jsonb_agg(jsonb_build_object(
+          'itemId', item_id, 'itemCode', item_code, 'itemName', item_name,
+          'lotId', lot_id, 'lotNumber', lot_number, 'expiryDate', expiry_date,
+          'cartons', cartons
+        ) ORDER BY item_code, lot_number) AS contents
+      FROM legacy_rows GROUP BY pallet_uuid
+    ), legacy_detail_summary AS (
+      SELECT pallet_uuid,
+        jsonb_agg(jsonb_build_object(
+          'itemId', item_id, 'itemCode', item_code,
+          'lotId', lot_id, 'lotNumber', lot_number,
+          'locationId', location_id, 'label', location_label, 'cartons', cartons
+        ) ORDER BY item_code, lot_number, location_label) AS details
+      FROM legacy_rows GROUP BY pallet_uuid
     ), original_manifest AS (
       SELECT pc.pallet_id,
         COALESCE(jsonb_agg(jsonb_build_object(
@@ -341,28 +437,43 @@ export async function listPalletMonitoring(
         COALESCE(manifest.organization_id, direct_wrr.vendor_party_id) AS organization_id,
         COALESCE(manifest.wrr_number, direct_wrr.wrr_number) AS wrr_number,
         COALESCE(manifest.cartons, p.carton_count)::int AS original_cartons,
-        COALESCE(allocated.on_hand, origin.on_hand, current_units.on_hand, 0)::int AS on_hand,
-        COALESCE(allocated.available, origin.available, current_units.available, 0)::int AS available,
-        COALESCE(allocated.reserved, origin.reserved, current_units.reserved, 0)::int AS reserved,
+        COALESCE(allocated.on_hand, origin.on_hand, current_units.on_hand, legacy.on_hand, 0)::int AS on_hand,
+        COALESCE(allocated.available, origin.available, current_units.available, legacy.available, 0)::int AS available,
+        COALESCE(allocated.reserved, origin.reserved, current_units.reserved, legacy.reserved, 0)::int AS reserved,
         CASE WHEN p.handling_unit_type = 'pallet'
-          THEN COALESCE(allocated_locations.locations, original_locations.locations, '[]'::jsonb)
+          THEN COALESCE(allocated_locations.locations, original_locations.locations, current_units.locations, legacy_locations.locations, '[]'::jsonb)
           ELSE COALESCE(current_units.locations, '[]'::jsonb) END AS current_locations,
+        CASE WHEN p.handling_unit_type = 'pallet'
+          THEN CASE WHEN allocated.pallet_uuid IS NOT NULL
+            THEN COALESCE(allocated_details.details, '[]'::jsonb)
+            WHEN origin.pallet_ref IS NOT NULL
+            THEN COALESCE(original_details.details, '[]'::jsonb)
+            ELSE COALESCE(current_details.details, legacy_details.details, '[]'::jsonb)
+          END
+          ELSE '[]'::jsonb END AS location_allocations,
         CASE WHEN p.handling_unit_type = 'pallet'
           THEN CASE WHEN allocated.pallet_uuid IS NOT NULL
             THEN COALESCE(allocated_contents.contents, '[]'::jsonb)
             WHEN origin.pallet_ref IS NOT NULL
             THEN COALESCE(original_contents.contents, '[]'::jsonb)
-            ELSE COALESCE(manifest.contents, current_units.contents, '[]'::jsonb)
+            ELSE COALESCE(manifest.contents, current_units.contents, legacy_contents.contents, '[]'::jsonb)
           END
           ELSE COALESCE(current_units.contents, '[]'::jsonb) END AS contents
       FROM public.pallets p
       LEFT JOIN allocation_summary allocated ON allocated.pallet_uuid = p.id
       LEFT JOIN allocation_location_summary allocated_locations ON allocated_locations.pallet_uuid = p.id
       LEFT JOIN allocation_content_summary allocated_contents ON allocated_contents.pallet_uuid = p.id
+      LEFT JOIN allocation_detail_summary allocated_details ON allocated_details.pallet_uuid = p.id
       LEFT JOIN unit_summary current_units ON current_units.handling_unit_id = p.id
+      LEFT JOIN current_detail_summary current_details ON current_details.handling_unit_id = p.id
       LEFT JOIN original_summary origin ON origin.pallet_ref = p.id
       LEFT JOIN original_location_summary original_locations ON original_locations.pallet_ref = p.id
       LEFT JOIN original_content_summary original_contents ON original_contents.pallet_ref = p.id
+      LEFT JOIN original_detail_summary original_details ON original_details.pallet_ref = p.id
+      LEFT JOIN legacy_summary legacy ON legacy.pallet_uuid = p.id
+      LEFT JOIN legacy_location_summary legacy_locations ON legacy_locations.pallet_uuid = p.id
+      LEFT JOIN legacy_content_summary legacy_contents ON legacy_contents.pallet_uuid = p.id
+      LEFT JOIN legacy_detail_summary legacy_details ON legacy_details.pallet_uuid = p.id
       LEFT JOIN original_manifest manifest ON manifest.pallet_id = p.id
       LEFT JOIN public.wrr_items wi ON wi.id = p.wrr_item_id
       LEFT JOIN public.wrr_documents direct_wrr ON direct_wrr.id = wi.wrr_id
@@ -634,6 +745,46 @@ export async function listLocationHandlingUnits(db: DbLike, locationId: string) 
   }));
 }
 
+export type PalletEventRow = {
+  eventType: string;
+  eventData: Record<string, unknown>;
+  createdAt: Date;
+  actorName: string;
+};
+
+function toPalletEvent(row: RawRow): PalletEventRow {
+  return {
+    eventType: String(row.event_type),
+    eventData: typeof row.event_data === "object" && row.event_data !== null ? row.event_data as Record<string, unknown> : {},
+    createdAt: row.created_at instanceof Date ? row.created_at : new Date(String(row.created_at)),
+    actorName: typeof row.actor_name === "string" ? row.actor_name : "Warehouse user",
+  };
+}
+
+export async function listPalletEventsForPallets(db: DbLike, palletIds: string[]): Promise<Record<string, PalletEventRow[]>> {
+  const ids = [...new Set(palletIds)].filter(Boolean);
+  if (ids.length === 0) return {};
+  const result = rowsOf(await db.execute(sql`
+    WITH ranked_events AS (
+      SELECT pallet.pallet_id, event.event_type, event.event_data, event.created_at,
+        profile.display_name AS actor_name,
+        row_number() OVER (PARTITION BY pallet.pallet_id ORDER BY event.created_at DESC) AS position
+      FROM public.pallet_events event
+      JOIN public.pallets pallet ON pallet.id = event.pallet_id
+      LEFT JOIN public.user_profiles profile ON profile.id = event.actor_user_id
+      WHERE pallet.pallet_id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+    )
+    SELECT * FROM ranked_events WHERE position <= 100
+    ORDER BY pallet_id, created_at DESC
+  `));
+  const output: Record<string, PalletEventRow[]> = {};
+  for (const row of result) {
+    const palletId = String(row.pallet_id);
+    (output[palletId] ??= []).push(toPalletEvent(row));
+  }
+  return output;
+}
+
 export async function listPalletEvents(db: DbLike, palletId: string) {
   const result = rowsOf(await db.execute(sql`
     SELECT event.event_type, event.event_data, event.created_at,
@@ -645,10 +796,5 @@ export async function listPalletEvents(db: DbLike, palletId: string) {
     ORDER BY event.created_at DESC
     LIMIT 100
   `));
-  return result.map((row) => ({
-    eventType: String(row.event_type),
-    eventData: typeof row.event_data === "object" && row.event_data !== null ? row.event_data as Record<string, unknown> : {},
-    createdAt: row.created_at instanceof Date ? row.created_at : new Date(String(row.created_at)),
-    actorName: typeof row.actor_name === "string" ? row.actor_name : "Warehouse user",
-  }));
+  return result.map(toPalletEvent);
 }

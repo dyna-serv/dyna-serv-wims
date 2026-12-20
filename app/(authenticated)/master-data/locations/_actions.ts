@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-messages";
+import { revalidateLocationConsumers } from "@/lib/location-map/revalidate-location-consumers";
 import {
   createLocation,
   updateLocation,
@@ -78,6 +79,7 @@ export async function createLocationAction(
 
   revalidatePath("/master-data/locations");
   revalidatePath("/enrollment");
+  revalidateLocationConsumers();
   redirect(`/master-data/locations/${result.data.id}?notice=created`);
 }
 
@@ -129,6 +131,7 @@ export async function updateLocationAction(
   revalidatePath("/master-data/locations");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/locations/${id}`);
+  revalidateLocationConsumers();
   redirect(`/master-data/locations/${id}?notice=updated`);
 }
 
@@ -175,6 +178,7 @@ export async function bulkGenerateLocationsAction(
 
     revalidatePath("/master-data/locations");
     revalidatePath("/enrollment");
+    revalidateLocationConsumers();
     return { result: result.data };
   } catch {
     return { error: "The locations could not be generated. Check your connection and try again." };
@@ -207,5 +211,6 @@ export async function deactivateLocationAction(
   revalidatePath("/master-data/locations");
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/locations/${id}`);
+  revalidateLocationConsumers();
   redirect(`/master-data/locations/${id}?notice=deactivated`);
 }

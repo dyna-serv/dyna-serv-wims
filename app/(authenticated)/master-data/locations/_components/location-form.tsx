@@ -44,6 +44,7 @@ interface LocationFormProps {
   action: LocationFormAction;
   location?: LocationDetail;
   cancelHref: string;
+  capacityManagedByLayout?: boolean;
 }
 
 function previewLabel(rack: string, level: string, position: string): string {
@@ -65,6 +66,7 @@ export function LocationForm({
   action,
   location,
   cancelHref,
+  capacityManagedByLayout = false,
 }: LocationFormProps) {
   const [state, formAction, isPending] = useActionState(action, {});
   const isEdit = !!location;
@@ -260,8 +262,12 @@ export function LocationForm({
           {fieldError("position")}
         </div>
 
-        {/* Max CBM Capacity */}
-        <div>
+        {/* Storage capacity for existing positions is edited through the shared
+            Map View capacity editor so Receiving and Dispatch use its guarded
+            canonical update path. */}
+        {capacityManagedByLayout && isStorage && location?.zone === "storage" ? (
+          <input type="hidden" name="maxCbmCapacity" value={maxCbmCapacity} />
+        ) : <div>
           <label
             htmlFor="maxCbmCapacity"
             className="block font-label text-label text-on-surface"
@@ -284,7 +290,7 @@ export function LocationForm({
             {...ariaProps("maxCbmCapacity")}
           />
           {fieldError("maxCbmCapacity")}
-        </div>
+        </div>}
 
         {/* Active */}
         <div className="flex items-center gap-3">

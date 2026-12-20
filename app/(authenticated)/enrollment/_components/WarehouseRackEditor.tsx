@@ -55,7 +55,7 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
   const emptyCell = emptyCells.find((cell) => cell.id === emptyCellId);
 
   if (!layout.editingReady) return (
-    <section className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse layout controls">
+    <section id="warehouse-layout-controls" className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse layout controls">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-heading text-lg font-semibold text-on-surface">Warehouse layout</h3>
@@ -71,7 +71,7 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
   );
 
   if (!isEditing) return (
-    <section className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse layout controls">
+    <section id="warehouse-layout-controls" className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse layout controls">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-heading text-lg font-semibold text-on-surface">Warehouse layout</h3>
@@ -79,7 +79,7 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => { setRackPositions(savedRackPositions(layout.racks)); setIsEditing(true); setShowBulkCapacity(true); setMessage(""); }} className="min-h-11 rounded-lg border border-brand-navy px-4 font-semibold text-brand-navy">Bulk Edit Rack Capacity</button>
-          <button type="button" onClick={() => { setRackPositions(savedRackPositions(layout.racks)); setIsEditing(true); setMessage(""); }} className="min-h-11 rounded-lg bg-brand-navy px-4 font-semibold text-white">Edit layout</button>
+          <button type="button" onClick={() => { setRackPositions(savedRackPositions(layout.racks)); setIsEditing(true); setMessage(""); }} className="min-h-11 rounded-lg bg-brand-navy px-4 font-semibold text-white">Edit rack details</button>
         </div>
       </div>
       {message && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{message}</p>}
@@ -261,7 +261,7 @@ export function WarehouseRackEditor({ layout, rows, selectedCells, selectedLocat
   };
 
   return (
-    <section className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse rack editor">
+    <section id="warehouse-layout-controls" className="rounded-2xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1 sm:p-5" aria-label="Warehouse rack editor">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-heading text-lg font-semibold text-on-surface">Rack layout</h3>
@@ -493,7 +493,7 @@ function RackFootprintPreview({ length, height, levels, positions }: { length: n
   );
 }
 
-function WarehouseCapacityEditor({ layout, location }: { layout: SavedWarehouseLayout; location: LocationMapRow }) {
+export function WarehouseCapacityEditor({ layout, location }: { layout: SavedWarehouseLayout; location: LocationMapRow }) {
   const router = useRouter();
   const settings = layout.capacitySettings.find((item) => item.locationId === location.id);
   const limits = layout.physicalLimits?.find((item) => item.locationId === location.id);

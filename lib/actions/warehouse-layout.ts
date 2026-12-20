@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
+import { revalidateLocationConsumers } from "@/lib/location-map/revalidate-location-consumers";
 
 const rackInput = z.object({
   expectedVersion: z.number().int().positive(),
@@ -34,11 +35,6 @@ const rackInput = z.object({
 
 export type RackInput = z.input<typeof rackInput>;
 export type SaveRackResult = { ok: true; version: number } | { ok: false; error: string; conflict?: boolean };
-
-function revalidateLocationConsumers() {
-  for (const path of ["/enrollment", "/master-data/locations", "/inventory", "/receiving", "/transfers", "/pick-lists", "/outgoing", "/dashboard", "/reports"]) revalidatePath(path);
-  for (const path of ["/inventory/pallets/[palletId]", "/receiving/[wrrId]/receive", "/transfers/[transferId]", "/pick-lists/[pickListId]/pick"]) revalidatePath(path, "page");
-}
 
 export async function saveWarehouseRack(input: RackInput): Promise<SaveRackResult> {
   const parsed = rackInput.safeParse(input);
