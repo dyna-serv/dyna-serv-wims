@@ -17,6 +17,7 @@ export function useDocumentsArchiveSearch() {
   const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
   const searchValue = searchParams.get("q") ?? "";
+  const activeFilterCount = ["partyId", "from", "to"].filter((key) => Boolean(searchParams.get(key))).length;
   const onSearchValueChange = useCallback((value: string) => {
     const params = new URLSearchParams(searchParams.toString());
     if (value.trim()) params.set("q", value);
@@ -25,7 +26,14 @@ export function useDocumentsArchiveSearch() {
     startTransition(() => router.replace(`${pathname}?${params.toString()}`));
   }, [pathname, router, searchParams]);
 
-  return { searchValue, onSearchValueChange };
+  const clearAllFilters = useCallback(() => {
+    const params = new URLSearchParams();
+    const activeTab = searchParams.get("tab");
+    if (activeTab) params.set("tab", activeTab);
+    startTransition(() => router.replace(`${pathname}?${params.toString()}`));
+  }, [pathname, router, searchParams]);
+
+  return { searchValue, onSearchValueChange, activeFilterCount, clearAllFilters };
 }
 
 interface DocumentsFilterBarProps {
@@ -33,6 +41,7 @@ interface DocumentsFilterBarProps {
   activeTab: string;
   showOrganizationFilter: boolean;
   showSearch?: boolean;
+  mode?: "trigger" | "fields";
 }
 
 export function DocumentsFilterBar({
@@ -40,6 +49,7 @@ export function DocumentsFilterBar({
   activeTab,
   showOrganizationFilter,
   showSearch = false,
+  mode = "trigger",
 }: DocumentsFilterBarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -78,6 +88,25 @@ export function DocumentsFilterBar({
   const hasActiveFilters = Boolean(currentParty || currentFrom || currentTo || (showSearch && currentSearch));
   const activeFilterCount = [currentParty, currentFrom, currentTo, showSearch ? currentSearch : ""].filter(Boolean).length;
 
+  const filterFields = (
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+      {showOrganizationFilter && <FilterSelect
+        label="Organization"
+        value={currentParty}
+        onChange={(value) => updateParam("partyId", value)}
+        options={[
+          { value: "", label: "All Organizations" },
+          ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
+        ]}
+        className="w-full min-w-0 sm:!min-w-0"
+      />}
+      <FilterDateInput label="From" value={currentFrom} onChange={(e) => updateParam("from", e.target.value)} aria-label="Filter from date" className="w-full sm:w-full sm:min-w-0" />
+      <FilterDateInput label="To" value={currentTo} onChange={(e) => updateParam("to", e.target.value)} aria-label="Filter to date" className="w-full sm:w-full sm:min-w-0" />
+    </div>
+  );
+
+  if (mode === "fields") return filterFields;
+
   return (
     <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
       {showSearch && (
@@ -96,23 +125,11 @@ export function DocumentsFilterBar({
           />
         </div>
       )}
-      <FilterPopover activeCount={activeFilterCount} onClear={hasActiveFilters ? clearAllFilters : undefined}>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {/* Organization dropdown — only where the document type has an organization relationship and RBAC permits it. */}
-          {showOrganizationFilter && <FilterSelect
-            label="Organization"
-            value={currentParty}
-            onChange={(value) => updateParam("partyId", value)}
-            options={[
-              { value: "", label: "All Organizations" },
-              ...organizations.map((org) => ({ value: org.id, label: `${org.name} (${org.code})` })),
-            ]}
-            className="w-full min-w-0 sm:!min-w-0"
-          />}
-          <FilterDateInput label="From" value={currentFrom} onChange={(e) => updateParam("from", e.target.value)} aria-label="Filter from date" className="w-full sm:w-full sm:min-w-0" />
-          <FilterDateInput label="To" value={currentTo} onChange={(e) => updateParam("to", e.target.value)} aria-label="Filter to date" className="w-full sm:w-full sm:min-w-0" />
-        </div>
-      </FilterPopover>
+      <div className="hidden lg:block">
+        <FilterPopover activeCount={activeFilterCount} onClear={hasActiveFilters ? clearAllFilters : undefined}>
+          {filterFields}
+        </FilterPopover>
+      </div>
     </div>
   );
 }

@@ -157,6 +157,14 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
       showSearch
     />
   );
+  const compactTableFilters = (
+    <DocumentsFilterBar
+      organizations={organizationOptions}
+      activeTab={activeTab}
+      showOrganizationFilter={organizationFilterVisible}
+      mode="fields"
+    />
+  );
 
   const tabLabelMap: Record<DocTab, string> = {
     wrr: "WRR (Receiving Report)",
@@ -231,20 +239,21 @@ export default async function DocumentsPage({ searchParams }: PageProps) {
 
       {/* Tab Table Body */}
       <div>
-        {activeTab === "wrr" && <WrrDocumentsTable rows={wrrRows} filters={tableFilters} />}
-        {activeTab === "cipl" && <CiplDocumentsTable rows={ciplRows} filters={tableFilters} />}
-        {activeTab === "pick-lists" && <PickListsTable rows={pickListRows} filters={tableFilters} />}
+        {activeTab === "wrr" && <WrrDocumentsTable rows={wrrRows} filters={tableFilters} compactFilters={compactTableFilters} />}
+        {activeTab === "cipl" && <CiplDocumentsTable rows={ciplRows} filters={tableFilters} compactFilters={compactTableFilters} />}
+        {activeTab === "pick-lists" && <PickListsTable rows={pickListRows} filters={tableFilters} compactFilters={compactTableFilters} />}
         {activeTab === "acknowledgement-receipts" && (
-          <AcknowledgementReceiptsTable rows={arRows} filters={tableFilters} />
+          <AcknowledgementReceiptsTable rows={arRows} filters={tableFilters} compactFilters={compactTableFilters} />
         )}
         {activeTab === "soa" && (
           <StatementsOfAccountTable
             rows={soaRows}
             canReadFinancial={canReadFinancial}
             filters={tableFilters}
+            compactFilters={compactTableFilters}
           />
         )}
-        {activeTab === "reports" && <ReportDocumentsTable rows={reportRows} filters={tableFilters} />}
+        {activeTab === "reports" && <ReportDocumentsTable rows={reportRows} filters={tableFilters} compactFilters={compactTableFilters} />}
       </div>
     </div>
   );

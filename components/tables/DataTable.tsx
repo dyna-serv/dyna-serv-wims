@@ -126,6 +126,10 @@ export interface DataTableProps<TData> {
   renderFooter?: ReactNode;
   /** Contextual search filters rendered within the table header card. */
   headerContent?: ReactNode;
+  /** Filters that supplement column filters on stacked layouts. */
+  compactFilterContent?: ReactNode;
+  compactFilterActiveCount?: number;
+  onClearCompactFilters?: () => void;
   /** Places list controls on a full-width row below the title when toolbars are dense. */
   headerToolbarPlacement?: "inline" | "below-title";
   /** Equivalent summary content for the stacked layout, if the table needs it. */
@@ -168,6 +172,9 @@ export function DataTable<TData>({
   renderMobileCard,
   renderFooter,
   headerContent,
+  compactFilterContent,
+  compactFilterActiveCount = 0,
+  onClearCompactFilters,
   headerToolbarPlacement = "inline",
   renderMobileFooter,
   actions,
@@ -303,13 +310,14 @@ export function DataTable<TData>({
     setColumnFilters([]);
     if (onSearchValueChange) onSearchValueChange("");
     else setGlobalFilter("");
+    onClearCompactFilters?.();
   };
 
   const filterableHeaders = table
     .getHeaderGroups()[0]
     ?.headers.filter((header) => header.column.getCanFilter());
 
-  const shouldRenderHeader = showHeader ?? Boolean(title || subtitle || actions || filterableHeaders?.length || enableGrouping || hasActiveFilters);
+  const shouldRenderHeader = showHeader ?? Boolean(title || subtitle || actions || filterableHeaders?.length || compactFilterContent || enableGrouping || hasActiveFilters);
   const desktopVisibility = tableBreakpoint === "md" ? "md:block" : "lg:block";
   const stackedVisibility = tableBreakpoint === "md" ? "md:hidden" : "lg:hidden";
   const isStickyColumn = (columnId: string) => stickyColumnIds.includes(columnId);
@@ -328,15 +336,17 @@ export function DataTable<TData>({
       inputClassName="h-11 w-full rounded-lg border border-border bg-surface pl-10 pr-10 text-sm text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
     />
   ) : null;
-  const filtersControl = filterableHeaders?.length ? (
+  const filtersControl = filterableHeaders?.length || compactFilterContent ? (
     <div className={stackedVisibility}>
       <TableFiltersPopover
-        columns={filterableHeaders.map((header) => header.column)}
+        columns={(filterableHeaders ?? []).map((header) => header.column)}
         table={table}
-        label="Column filters"
-        extraActiveCount={visibleGlobalFilter ? 1 : 0}
+        label="Filters"
+        extraActiveCount={(visibleGlobalFilter ? 1 : 0) + compactFilterActiveCount}
         onClearAll={clearAllFilters}
-      />
+      >
+        {compactFilterContent}
+      </TableFiltersPopover>
     </div>
   ) : null;
   const groupingControl = enableGrouping ? (

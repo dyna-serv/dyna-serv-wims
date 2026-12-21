@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { Column, RowData, Table } from "@tanstack/react-table";
 import { FilterPopover } from "@/components/ui/FilterPopover";
 import { ColumnFilterControl } from "./ColumnFilter";
@@ -17,16 +17,19 @@ export function TableFiltersPopover<TData extends RowData>({
   extraActiveCount = 0,
   onClearAll,
   label = "Filters",
+  children,
 }: {
   columns: Column<TData, unknown>[];
   table: Table<TData>;
   extraActiveCount?: number;
   onClearAll?: () => void;
   label?: string;
+  children?: ReactNode;
 }) {
   const activeCount = useMemo(() => columns.filter((column) => hasValue(column.getFilterValue())).length + extraActiveCount, [columns, extraActiveCount, table.getState().columnFilters]);
   return <FilterPopover label={label} activeCount={activeCount} onClear={onClearAll ?? (() => columns.forEach((column) => column.setFilterValue(undefined)))}>
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+    {children}
+    {columns.length > 0 && <div className={`${children ? "mt-4 border-t border-border pt-4" : ""} grid min-w-0 gap-4 sm:grid-cols-2`}>
       {columns.map((column) => {
         const header = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
         const label = column.columnDef.meta?.filterLabel ?? header;
@@ -35,6 +38,6 @@ export function TableFiltersPopover<TData extends RowData>({
           <ColumnFilterControl column={column} table={table} />
         </section>;
       })}
-    </div>
+    </div>}
   </FilterPopover>;
 }

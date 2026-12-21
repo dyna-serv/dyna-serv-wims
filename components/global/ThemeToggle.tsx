@@ -85,7 +85,7 @@ export function ThemeToggle({ floor = false }: { floor?: boolean }) {
           aria-busy={saving}
           disabled={saving}
           onClick={toggleTheme}
-          className={`group flex shrink-0 items-center justify-center border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:opacity-70 ${floor ? "h-14 w-14 rounded-2xl" : "h-11 w-11 rounded-xl"}`}
+          className={`group flex shrink-0 items-center justify-center border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary hover:shadow-elevation-1 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-70 ${floor ? "h-14 w-14 rounded-2xl" : "h-11 w-11 rounded-xl"}`}
         >
           <span className="sr-only">Appearance</span>
           {isDark ? (
