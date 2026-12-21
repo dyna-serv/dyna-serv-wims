@@ -28,6 +28,10 @@ supersedes that three-step operator flow with five progressive stages. Its
 tasks below are the current UX implementation contract; earlier safeguard
 tasks remain binding.
 
+The approved [field-based automatic detection amendment](amendment-field-based-automatic-detection.md)
+supersedes the sheet-card presentation. Its checklist is the current operator
+mapping contract; existing backend safeguards remain binding.
+
 ## Confirmed Initial Decisions
 
 - [x] Organization is UBoT Incorporated Limited.
@@ -232,4 +236,21 @@ Approval amendment sign-off:
 
 - Technical Lead: System — approved 2026-12-22.
 - Product/Operations Lead: User — approved by five-step redesign request,
+  2026-12-22.
+
+## Approved Field-Based Automatic Detection amendment
+
+- [x] Replace sheet-card selection with field-based automatic mapping rows.
+- [x] Preselect unique high-confidence suggestions and focus unresolved fields.
+- [x] Add relevant-candidate filtering, samples, manual override, and view-all.
+- [x] Keep organization mappings sheet-specific and support multiple parties.
+- [x] Preserve Customer Item Code separation and inventory overlap safeguards.
+- [x] Summarize optional billing references without displaying all sheets.
+- [x] Preserve server staging, review, correction, confirmation, and integrity.
+- [ ] Update mapping, overlap, authorization, and wizard coverage.
+
+Approval amendment sign-off:
+
+- Technical Lead: System — approved 2026-12-22.
+- Product/Operations Lead: User — approved by field-based detection request,
   2026-12-22.

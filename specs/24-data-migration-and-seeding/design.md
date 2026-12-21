@@ -26,6 +26,12 @@ detection, sheet-specific mapping, and progressive disclosure. Opening pallet
 counts, location checks, and manifest reconciliation remain required in Review
 & Import. Unsupported billing data remains linked source evidence.
 
+The approved [field-based automatic detection amendment](amendment-field-based-automatic-detection.md)
+supersedes only that amendment's sheet-card presentation. The current UI shows
+compact required-field mapping rows, expands unresolved fields, and exposes
+sheet/column selection only for manual changes. Existing detection and backend
+integrity contracts remain in effect.
+
 ## Confirmed Initial Profile Decisions
 
 The first simulation seed is for UBoT Incorporated Limited under the VMI

@@ -4295,3 +4295,13 @@ data stays source evidence. HIG topics reviewed: Layout, Accessibility,
 Entering Data, Text Fields, Feedback, Design Principles, and Writing. Local
 `/ui-ux-pro-max` review covers inline validation, labelled forms, submit
 feedback, responsive no-overflow layouts, and progressive disclosure.
+# 2026-12-22 — Migration mapping UI switched to field-based detection
+
+Approved `specs/24-data-migration-and-seeding/amendment-field-based-automatic-detection.md`.
+It supersedes the Receiving-style amendment's sheet-card UI while retaining
+its five workflow stages and all server-side migration safeguards. Product
+sign-off came from the user's field-based detection request; technical review
+approved implementation against the existing discovery and staging contracts.
+The design review records Apple HIG Layout, Accessibility, Entering Data, Text
+Fields, Feedback, Design Principles, and Writing topics plus local
+`/ui-ux-pro-max` guidance.

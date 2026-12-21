@@ -2,6 +2,10 @@
 
 Status: Approved
 
+The approved [field-based automatic detection amendment](amendment-field-based-automatic-detection.md)
+supersedes the sheet-card operator presentation while retaining the guided
+wizard's backend and integrity requirements.
+
 ## Approved palletization timing amendment
 
 The approved 2026-12-20 palletization amendment supersedes the 2026-12-17
