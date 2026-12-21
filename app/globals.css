@@ -2289,6 +2289,9 @@ html[data-theme="dark"] [data-testid="desktop-sidebar"] :is([data-active="true"]
 html[data-theme="dark"] [data-testid="desktop-sidebar"] [data-active="true"]::before {
   background-color: #a8c7ff !important;
 }
+html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"] {
+  border-radius: 9999px !important;
+}
 /* Sidebar hover must stay dark enough for white labels. A translucent white
  * wash on the navy panel made hovered rows look pale and weakened contrast. */
 @media (hover: hover) {
@@ -2310,7 +2313,7 @@ html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entr
   outline: none !important;
   outline-offset: -2px !important;
   box-shadow: inset 0 0 0 2px var(--dark-focus) !important;
-  border-radius: var(--radius-2lg) !important;
+  border-radius: 9999px !important;
 }
 
 
