@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/lib/db/schema";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
@@ -86,7 +86,7 @@ export async function getPickListStatus(
       lotNumber: pickListItems.lotNumber,
       qty: pickListItems.qty,
     }).from(pickListItems)
-      .where(inArray(pickListItems.pickListId, headers.map((header) => header.id)))
+      .where(and(inArray(pickListItems.pickListId, headers.map((header) => header.id)), isNull(pickListItems.supersededAt)))
       .orderBy(pickListItems.createdAt)
       .limit(MAX_LISTS * MAX_LINES_PER_LIST + 1);
     return headers.flatMap((header) => lines

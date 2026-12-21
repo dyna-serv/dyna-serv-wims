@@ -5,8 +5,9 @@ import { items } from "@/lib/db/schema/items";
 import { locations } from "@/lib/db/schema/locations";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { lots } from "@/lib/db/schema/lots";
+import { pallets } from "@/lib/db/schema/pallets";
 
-export type DbLike = { select: (...args: any[]) => any };
+export type DbLike = { select: (...args: any[]) => any; execute: (...args: any[]) => any };
 
 export type CycleCountSessionRow = {
   id: string;
@@ -20,6 +21,7 @@ export type CycleCountSessionRow = {
   lineCount: number;
   countedLineCount: number;
   totalVariance: number;
+  varianceLineCount: number;
 };
 
 export type CycleCountLineRow = {
@@ -35,7 +37,12 @@ export type CycleCountLineRow = {
   lotNumber: string;
   locationId: string;
   locationLabel: string | null;
-  systemQty: number;
+  lineKind: string;
+  palletId: string | null;
+  systemCartons: number | null;
+  countedCartons: number | null;
+  spqSnapshot: number | null;
+  systemQty: number | null;
   countedQty: number | null;
   variance: number | null;
   status: string;
@@ -62,7 +69,7 @@ export async function listCycleCountSessions(db: DbLike): Promise<CycleCountSess
     const existing = grouped.get(row.id) ?? {
       id: row.id, countNumber: row.countNumber, locationId: row.locationId, locationLabel: row.locationLabel,
       status: row.status, snapshotAt: row.snapshotAt, createdAt: row.createdAt, createdByUserId: row.createdByUserId,
-      lineCount: 0, countedLineCount: 0, totalVariance: 0,
+      lineCount: 0, countedLineCount: 0, totalVariance: 0, varianceLineCount: 0,
     };
     if (row.lineCount) existing.lineCount += 1;
     grouped.set(row.id, existing);
@@ -72,7 +79,9 @@ export async function listCycleCountSessions(db: DbLike): Promise<CycleCountSess
     const lines = await db.select({ status: cycleCountLines.status, variance: cycleCountLines.variance })
       .from(cycleCountLines).where(eq(cycleCountLines.sessionId, session.id));
     session.countedLineCount = lines.filter((line: any) => line.status !== "uncounted").length;
-    session.totalVariance = lines.reduce((sum: number, line: any) => sum + Number(line.variance ?? 0), 0);
+    const canReviewVariance = !["counting", "rejected"].includes(session.status);
+    session.totalVariance = canReviewVariance ? lines.reduce((sum: number, line: any) => sum + Math.abs(Number(line.variance ?? 0)), 0) : 0;
+    session.varianceLineCount = canReviewVariance ? lines.filter((line: any) => Number(line.variance ?? 0) !== 0).length : 0;
   }
   return [...grouped.values()];
 }
@@ -103,6 +112,11 @@ export async function getCycleCountSession(db: DbLike, sessionId: string) {
     lotNumber: lots.lotNumber,
     locationId: cycleCountLines.locationId,
     locationLabel: locations.label,
+    lineKind: cycleCountLines.lineKind,
+    palletId: pallets.palletId,
+    systemCartons: cycleCountLines.systemCartons,
+    countedCartons: cycleCountLines.countedCartons,
+    spqSnapshot: cycleCountLines.spqSnapshot,
     systemQty: cycleCountLines.systemQty,
     countedQty: cycleCountLines.countedQty,
     variance: cycleCountLines.variance,
@@ -111,8 +125,16 @@ export async function getCycleCountSession(db: DbLike, sessionId: string) {
     .innerJoin(items, eq(items.id, cycleCountLines.itemId))
     .innerJoin(lots, eq(lots.id, cycleCountLines.lotId))
     .innerJoin(locations, eq(locations.id, cycleCountLines.locationId))
-    .where(eq(cycleCountLines.sessionId, sessionId)).orderBy(asc(items.code), asc(lots.lotNumber));
-  return { session, lines: lines as CycleCountLineRow[] };
+    .leftJoin(pallets, eq(pallets.id, cycleCountLines.sourcePalletId))
+    .where(eq(cycleCountLines.sessionId, sessionId)).orderBy(asc(items.code), asc(lots.lotNumber), asc(pallets.palletId));
+  const floorEntry = session.status === "counting" || session.status === "rejected";
+  const countLines = (lines as CycleCountLineRow[]).map((line) => ({
+    ...line,
+    systemQty: floorEntry ? null : line.systemQty,
+    systemCartons: floorEntry ? null : line.systemCartons,
+    variance: floorEntry ? null : line.variance,
+  }));
+  return { session, lines: countLines };
 }
 
 export async function listCountLocations(db: DbLike) {
@@ -124,7 +146,6 @@ export async function listCountLocations(db: DbLike) {
     level: locations.level,
     position: locations.position,
     stockLineCount: sql<number>`coalesce((select count(*)::int from ${lotLocationBalances} where ${lotLocationBalances.locationId} = ${locations.id} and ${lotLocationBalances.qtyRemaining} > 0), 0)`,
-    systemQty: sql<number>`coalesce((select sum(${lotLocationBalances.qtyRemaining})::int from ${lotLocationBalances} where ${lotLocationBalances.locationId} = ${locations.id} and ${lotLocationBalances.qtyRemaining} > 0), 0)`,
     activeSessionCount: sql<number>`coalesce((select count(*)::int from ${cycleCountSessions} where ${cycleCountSessions.locationId} = ${locations.id} and ${cycleCountSessions.status} in ('counting', 'submitted', 'rejected')), 0)`,
   })
     .from(locations)

@@ -64,8 +64,17 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
       SELECT pallet_content_id, location_id,
         sum(cartons_removed)::int AS cartons_removed,
         sum(quantity_removed)::int AS quantity_removed
-      FROM public.pallet_allocation_movements
+      FROM (
+        SELECT pallet_content_id, location_id, cartons_removed, quantity_removed
+        FROM public.pallet_allocation_movements
+        UNION ALL
+        SELECT source_pallet_content_id, source_location_id, carton_count, quantity
+        FROM public.inbound_pallet_disposition_movements
+      ) all_movements
       GROUP BY pallet_content_id, location_id
+    ), count_adjustments AS (
+      SELECT pallet_location_allocation_id, sum(cartons_delta)::int AS cartons_delta
+      FROM public.pallet_count_adjustments GROUP BY pallet_location_allocation_id
     ), reservation_totals AS (
       SELECT pallet_content_id, source_location_id AS location_id,
         sum(cartons_reserved)::int AS cartons_reserved
@@ -74,9 +83,9 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
       GROUP BY pallet_content_id, source_location_id
     ), allocation_rows AS (
       SELECT pla.pallet_uuid, pla.pallet_content_id, pla.lot_id, pla.location_id,
-        GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0), 0)::int AS cartons,
+        GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0) + COALESCE(ca.cartons_delta, 0), 0)::int AS cartons,
         LEAST(
-          GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0), 0),
+          GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0) + COALESCE(ca.cartons_delta, 0), 0),
           COALESCE(rt.cartons_reserved, 0)
         )::int AS reserved
       FROM public.pallet_location_allocations pla
@@ -84,6 +93,7 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
         AND p.status = 'active' AND p.handling_unit_type = 'pallet'
       LEFT JOIN movement_totals mt
         ON mt.pallet_content_id = pla.pallet_content_id AND mt.location_id = pla.location_id
+      LEFT JOIN count_adjustments ca ON ca.pallet_location_allocation_id = pla.id
       LEFT JOIN reservation_totals rt
         ON rt.pallet_content_id = pla.pallet_content_id AND rt.location_id = pla.location_id
     ), allocation_locations AS (
@@ -188,8 +198,18 @@ export async function listPalletMonitoring(
       SELECT pallet_content_id, location_id,
         sum(cartons_removed)::int AS cartons_removed,
         sum(quantity_removed)::int AS quantity_removed
-      FROM public.pallet_allocation_movements
+      FROM (
+        SELECT pallet_content_id, location_id, cartons_removed, quantity_removed
+        FROM public.pallet_allocation_movements
+        UNION ALL
+        SELECT source_pallet_content_id, source_location_id, carton_count, quantity
+        FROM public.inbound_pallet_disposition_movements
+      ) all_movements
       GROUP BY pallet_content_id, location_id
+    ), count_adjustments AS (
+      SELECT pallet_location_allocation_id, sum(cartons_delta)::int AS cartons_delta,
+        sum(quantity_delta)::int AS quantity_delta
+      FROM public.pallet_count_adjustments GROUP BY pallet_location_allocation_id
     ), reservation_totals AS (
       SELECT pallet_content_id, source_location_id AS location_id,
         sum(cartons_reserved)::int AS cartons_reserved,
@@ -200,15 +220,16 @@ export async function listPalletMonitoring(
     ), allocation_rows AS (
       SELECT pla.pallet_uuid, pla.pallet_content_id, pla.location_id,
         pla.item_id, pla.lot_id, pla.spq_snapshot,
-        GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0), 0)::int AS on_hand_cartons,
-        GREATEST(pla.quantity - COALESCE(mt.quantity_removed, 0), 0)::int AS on_hand_quantity,
-        LEAST(GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0), 0),
+        GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0) + COALESCE(ca.cartons_delta,0), 0)::int AS on_hand_cartons,
+        GREATEST(pla.quantity - COALESCE(mt.quantity_removed, 0) + COALESCE(ca.quantity_delta,0), 0)::int AS on_hand_quantity,
+        LEAST(GREATEST(pla.carton_count - COALESCE(mt.cartons_removed, 0) + COALESCE(ca.cartons_delta,0), 0),
           COALESCE(rt.cartons_reserved, 0))::int AS reserved_cartons,
-        LEAST(GREATEST(pla.quantity - COALESCE(mt.quantity_removed, 0), 0),
+        LEAST(GREATEST(pla.quantity - COALESCE(mt.quantity_removed, 0) + COALESCE(ca.quantity_delta,0), 0),
           COALESCE(rt.quantity_reserved, 0))::int AS reserved_quantity
       FROM public.pallet_location_allocations pla
       JOIN public.pallets p ON p.id = pla.pallet_uuid AND p.status = 'active'
       LEFT JOIN movement_totals mt ON mt.pallet_content_id = pla.pallet_content_id AND mt.location_id = pla.location_id
+      LEFT JOIN count_adjustments ca ON ca.pallet_location_allocation_id = pla.id
       LEFT JOIN reservation_totals rt ON rt.pallet_content_id = pla.pallet_content_id AND rt.location_id = pla.location_id
     ), allocation_summary AS (
       SELECT pallet_uuid,

@@ -76,9 +76,15 @@ The `01` canonical `lot_history_export` read-model contract refreshes daily, ret
    - **Amended 2026-08-20, pending reapproval:** `wrr_items.putaway_location_id` MAY remain null and is not authoritative for a split receipt. `store`-disposition lines use one or more staged `wrr_item_putaway_allocations`; their positive quantities must total the line's expected quantity and target active `storage` locations before receipt confirmation. `inspect` lines leave it null and are posted to one active `inspection` location by `07`'s confirmation command.
    - **Amended 2026-08-24, pending reapproval:** `wrr_items` MUST retain optional `manufacture_date` and `remarks` entered during WRR staging. On receipt commit, `manufacture_date` MUST be copied to `lots.manufacture_date`. `remarks` remains WRR evidence and MUST NOT alter inventory quantity or availability.
 
-7. **Partition-Based Withdrawal SPQ Enforcement**:
-   - Validation engines MUST reject withdrawal requests for `vmi` or `trading` lots if the requested piece quantity is not an exact multiple of `items.spq` ($\text{qty} \pmod{\text{spq}} = 0$).
-   - `supplies` partition MUST allow individual piece-level withdrawals ($\text{qty} \ge 1$).
+7. **Item Pack Policy and Canonical Quantity**:
+   - `items.spq` is the positive integer number of canonical base units in one item pack. It is packaging metadata, not a second inventory quantity, stock ledger, or ownership rule.
+   - A model-specific item withdrawal pack policy SHALL be stored in `item_withdrawal_pack_policies(item_id, flow_type, policy)` with one row per item/model and values `required`, `advisory`, or `loose_allowed`. Missing rows preserve the approved model contract: Supplies defaults to `loose_allowed`; VMI and Trading default to `required`.
+   - `loose_allowed` accepts integer base-unit withdrawals without an SPQ-multiple requirement. `required` rejects non-multiples, except an authorized one-time `pick_list.loose_unit_override` with a reason when the applicable item policy permits loose issue. `advisory` shows pack equivalence but accepts integer base-unit quantities. Item policy changes require `items.manage` and are audited.
+   - VMI SPQ is the vendor pack size and, by default, a release multiple. An explicit item policy may make it advisory. It SHALL NOT change ownership or VMI document pricing semantics; a document price remains a per-release reference only.
+   - Trading SPQ is, by default, a release multiple. An explicit item policy may make it advisory. It SHALL NOT change ownership or final document price semantics.
+   - Every inventory transaction SHALL store integer canonical base units. Enforced pack withdrawals SHALL satisfy `quantity % spq = 0`; pack count and the SPQ used SHALL be snapshotted on the withdrawal document. SPQ 1 is one base unit per pack. Missing/non-positive SPQ blocks pack conversion and any enforced withdrawal until corrected; fractional base units are rejected.
+   - Drafts SHALL snapshot item policy and SPQ. At the authoritative commitment transaction, current policy/SPQ, stock, and reservations SHALL be re-read. A changed value is accepted only when the draft quantity remains valid under the current policy; otherwise commitment SHALL fail without writes and require the draft to be revised.
+   - SPQ changes SHALL NOT rewrite existing stock quantities or historical document snapshots. Changes affecting existing drafts require the commit-time revalidation above.
 
 8. **Daily Forex Valuation**:
    - `forex_rates` MUST store daily exchange rates (`effective_date`, `usd_to_php_rate`) to calculate real-time PHP inventory valuation from USD unit prices.

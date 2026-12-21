@@ -585,9 +585,9 @@ async function parseCiplExcel(buffer: Buffer, fileName: string, options: CiplImp
       result.warnings.push("No valid line item rows were extracted from the Excel sheet.");
     }
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.error("CIPL spreadsheet parsing failed", err);
     result.ok = false;
-    result.errors.push(`Failed to parse Excel file: ${errorMsg}`);
+    result.errors.push("The Excel file could not be read. Check that it is a valid CIPL workbook and try again.");
   }
 
   return result;

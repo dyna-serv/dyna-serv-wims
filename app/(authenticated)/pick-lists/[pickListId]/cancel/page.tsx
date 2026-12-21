@@ -1,0 +1,42 @@
+import { redirect, notFound } from "next/navigation";
+import { and, desc, eq } from "drizzle-orm";
+import { createPageResolver } from "@/lib/auth/page-resolver";
+import { requirePermission } from "@/lib/rbac/guard";
+import { db } from "@/lib/db/client";
+import { pickLists } from "@/lib/db/schema/pick_lists";
+import { pickCancellationReconciliations, pickCancellationReconciliationLines } from "@/lib/db/schema/pick_cancellation_reconciliations";
+import { requestPickCancellationReconciliation, recordPickCancellationCount, submitPickCancellationReconciliation, reviewPickCancellationReconciliation, postPickCancellationReconciliation } from "@/lib/actions/pick-cancellation-reconciliation";
+
+export default async function PickCancellationPage({ params, searchParams }: { params: Promise<{ pickListId: string }>; searchParams: Promise<{ error?: string }> }) {
+  const { pickListId } = await params;
+  const query = await searchParams;
+  const resolver = await createPageResolver();
+  if ((await requirePermission(resolver, "pick_list.execute")).kind !== "authorized") notFound();
+  const [list] = await db.select({ id: pickLists.id, number: pickLists.pickListNumber, deletedAt: pickLists.deletedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1);
+  if (!list) notFound();
+  if (list.deletedAt) redirect("/pick-lists?view=deleted");
+  const [reconciliation] = await db.select().from(pickCancellationReconciliations).where(eq(pickCancellationReconciliations.pickListId, pickListId)).orderBy(desc(pickCancellationReconciliations.createdAt)).limit(1);
+  const lines = reconciliation ? await db.select().from(pickCancellationReconciliationLines).where(eq(pickCancellationReconciliationLines.reconciliationId, reconciliation.id)) : [];
+
+  async function begin(formData: FormData) { "use server"; const r = await requestPickCancellationReconciliation(await createPageResolver(), pickListId, String(formData.get("reason") ?? "")); redirect(`/pick-lists/${pickListId}/cancel${r.ok ? "" : `?error=${r.errors[0]}`}`); }
+  async function count(formData: FormData) { "use server"; const r = await recordPickCancellationCount(await createPageResolver(), String(formData.get("reconciliationId") ?? ""), String(formData.get("lineId") ?? ""), Number(formData.get("cartonsReturned"))); redirect(`/pick-lists/${pickListId}/cancel${r.ok ? "" : `?error=${r.errors[0]}`}`); }
+  async function submit() { "use server"; if (!reconciliation) return; const r = await submitPickCancellationReconciliation(await createPageResolver(), reconciliation.id); redirect(`/pick-lists/${pickListId}/cancel${r.ok ? "" : `?error=${r.errors[0]}`}`); }
+  async function review(formData: FormData) { "use server"; if (!reconciliation) return; const r = await reviewPickCancellationReconciliation(await createPageResolver(), reconciliation.id, String(formData.get("decision")) as "approved" | "rejected", String(formData.get("reason") ?? "")); redirect(`/pick-lists/${pickListId}/cancel${r.ok ? "" : `?error=${r.errors[0]}`}`); }
+  async function post() { "use server"; if (!reconciliation) return; const r = await postPickCancellationReconciliation(await createPageResolver(), reconciliation.id); redirect(r.ok ? "/pick-lists?view=deleted" : `/pick-lists/${pickListId}/cancel?error=${r.errors[0]}`); }
+
+  const errors: Record<string, string> = { recount_must_match_picked_quantity: "The returned carton count must match the picked source quantity.", recount_incomplete: "Count every picked source pallet and submit the complete recount.", independent_review_required: "A different supervisor must review this cancellation.", damaged_stock_disposition_pending: "Resolve damaged stock inspection before cancelling.", missing_source_reconciliation_pending: "Complete the missing-stock recount and approved FIFO or FEFO recovery before cancelling.", no_physical_pick_exception_pending: "This list has no settled physical-pick exception to reconcile. Return to the pick list and review its current state.", outbound_manifest_exists: "This list already has an outbound pallet. Resolve or dispatch it before cancellation.", reservation_changed: "A stock reservation changed during review. Refresh the pick list and recount before continuing.", allocation_changed: "The picked source records changed during review. Refresh the pick list and start a new recount.", approved_reviewer_required: "The supervisor who approved this recount must post it." };
+  return <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6" aria-labelledby="cancel-heading">
+    <a className="inline-flex min-h-11 items-center text-base font-semibold underline" href={`/pick-lists/${pickListId}/dispatch`}>Back to pick list</a>
+    <header><p className="text-sm font-bold uppercase tracking-wide text-text-secondary">Pick list cancellation</p><h1 id="cancel-heading" className="text-2xl font-bold">Physical return recount · {list.number}</h1><p className="mt-2 text-base">Count the cartons physically returned to each original source pallet. A supervisor must independently approve the matching recount before reservations are released.</p></header>
+    {query.error && <p role="alert" className="rounded-xl border border-red-700 bg-red-50 p-4 font-semibold text-red-950">{errors[query.error] ?? "This step could not be saved. Refresh the list and try again."}</p>}
+    {!reconciliation || reconciliation.status === "rejected" ? <>
+      {reconciliation?.status === "rejected" && <p role="status" className="rounded-xl border border-amber-500 bg-amber-50 p-4 text-amber-950">The previous cancellation recount was rejected. Reservations remain in place. Correct the issue, then start a new physical recount.</p>}
+      <form action={begin} className="space-y-4 rounded-xl border p-4"><label className="grid gap-2 text-base font-semibold">Why are you cancelling this pick list?<textarea name="reason" required maxLength={1000} className="min-h-24 rounded-lg border p-3" /></label><button className="min-h-12 rounded-lg bg-brand-navy px-5 font-bold text-white">Start physical recount</button></form>
+    </> : null}
+    {reconciliation && <section className="space-y-4 rounded-xl border p-4" aria-label="Cancellation recount status"><p className="font-bold">Status: {reconciliation.status}</p>{lines.length === 0 && <p className="rounded-lg bg-slate-50 p-3 text-base">No good cartons were picked. This review checks that all shortage and inspection exceptions are settled before releasing reservations.</p>}<ul className="space-y-3">{lines.map((line) => <li key={line.id} className="rounded-lg border p-3"><p className="font-semibold">Pallet {line.sourcePalletIdSnapshot} · {line.sourceLocationLabelSnapshot}</p><p className="text-sm">Expected return: {line.cartonsExpectedReturned} cartons</p>{reconciliation.status === "counting" && <form action={count} className="mt-2 flex flex-wrap items-end gap-2"><input type="hidden" name="reconciliationId" value={reconciliation.id} /><input type="hidden" name="lineId" value={line.id} /><label className="grid gap-1 font-semibold">Cartons physically returned<input required type="number" min={0} step={1} name="cartonsReturned" defaultValue={line.cartonsReturned ?? ""} className="min-h-12 w-36 rounded-lg border px-3" /></label><button className="min-h-12 rounded-lg border px-4 font-bold">Save count</button></form>}</li>)}</ul>
+      {reconciliation.status === "counting" && <form action={submit}><button className="min-h-12 rounded-lg bg-brand-navy px-5 font-bold text-white">Submit recount for supervisor review</button></form>}
+      {reconciliation.status === "submitted" && <form action={review} className="grid gap-3"><label className="grid gap-1 font-semibold">Supervisor review note<input required name="reason" maxLength={1000} className="min-h-12 rounded-lg border px-3" /></label><div className="flex flex-wrap gap-3"><button name="decision" value="approved" className="min-h-12 rounded-lg bg-brand-navy px-5 font-bold text-white">Approve recount</button><button name="decision" value="rejected" className="min-h-12 rounded-lg border px-5 font-bold">Reject and keep reservations</button></div></form>}
+      {reconciliation.status === "approved" && <form action={post}><p className="mb-3">Recount approved. Posting releases remaining reservations and cancels the pick list.</p><button className="min-h-12 rounded-lg bg-brand-navy px-5 font-bold text-white">Post cancellation</button></form>}
+    </section>}
+  </main>;
+}

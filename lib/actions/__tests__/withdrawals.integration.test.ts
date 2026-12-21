@@ -121,6 +121,10 @@ describe.skipIf(!hasLiveDb)("outbound commitment and dispatch — real Postgres"
     for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
       await sql.unsafe(readFileSync(path.join(migrationsDir, file), "utf8"));
     }
+    // SPQ policy schema is still a candidate pending production-ledger
+    // reconciliation. Apply it only to this disposable integration database.
+    const spqCandidatePath = path.resolve(migrationsDir, "../migration-candidates/20261221170000_item_withdrawal_pack_policies.sql");
+    await sql.unsafe(readFileSync(spqCandidatePath, "utf8"));
     await sql`INSERT INTO user_profiles (id, display_name, status) VALUES (${userId}, 'Outbound Test User', 'active')`;
     await sql`INSERT INTO user_roles (user_id, role_id) SELECT ${userId}, id FROM roles WHERE key = 'supervisor'`;
   }, 60_000);

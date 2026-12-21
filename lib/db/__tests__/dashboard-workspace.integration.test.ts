@@ -1,7 +1,7 @@
 // R2/R3/R7 and acceptance 1–3. Run only against a disposable TEST_DATABASE_URL.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
-import { allMigrations, applyMigrations, asUser, connect, findMigration, resetDatabase, seedCapabilityUser } from "./helpers/real-postgres";
+import { applyMigrations, asUser, connect, findMigration, migrationsBefore, resetDatabase, seedCapabilityUser } from "./helpers/real-postgres";
 
 const OWNER = "eeeeeeee-0126-4000-8000-000000000001";
 const OTHER = "eeeeeeee-0126-4000-8000-000000000002";
@@ -17,7 +17,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("R2/R3/R7: workspace owner isola
     sql = connect();
     const migration = target();
     await resetDatabase(sql);
-    await applyMigrations(sql, allMigrations().filter((file) => file < migration));
+    await applyMigrations(sql, migrationsBefore(migration));
     await seedCapabilityUser(sql, OWNER, "workspace_owner", [["dashboard", "customize"]]);
     await seedCapabilityUser(sql, OTHER, "workspace_other", [["dashboard", "customize"]]);
     await sql`INSERT INTO dashboard_configurations (user_id, title, widgets) VALUES (${OWNER}, 'Legacy', '[]'::jsonb)`;

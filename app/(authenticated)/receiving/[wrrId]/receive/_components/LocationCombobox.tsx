@@ -8,6 +8,7 @@ export type LocationOption = {
   detail?: string;
   capacity?: { occupied: number; maximum: number; remaining?: number };
   disabled?: boolean;
+  kind?: "storage" | "inspection";
 };
 
 export function LocationCombobox({
@@ -172,7 +173,7 @@ export function LocationCombobox({
           setScanMessage("");
           setQuery(selected?.label ?? "");
         }}
-        className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
+        className="h-14 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2"
       />
       {open && filtered.length > 0 && (
         <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3">

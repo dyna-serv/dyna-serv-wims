@@ -19,7 +19,7 @@ import type { AuthorizationContext, RequestAuthorizationResolver } from "@/lib/r
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import {
   MIGRATIONS_DIR,
-  allMigrations,
+  replayMigrations,
   applyMigrations,
   connect,
   findMigration,
@@ -61,7 +61,7 @@ describe.skipIf(!hasLiveDb)("location shortage report end to end through RLS (00
     sql = connect();
     await resetDatabase(sql);
     findMigration(/^0093_audit_log_insert_policies_narrowed\.sql$/, "audit_log insert policies narrowed");
-    await applyMigrations(sql, allMigrations());
+    await applyMigrations(sql, replayMigrations());
 
     for (const [id, role] of [[SUPERVISOR, "supervisor"], [PICKER, "warehouse_staff"]]) {
       await sql`INSERT INTO user_profiles (id, display_name, status) VALUES (${id}, ${role}, 'active')`;

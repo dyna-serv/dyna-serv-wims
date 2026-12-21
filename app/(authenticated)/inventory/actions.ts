@@ -6,6 +6,24 @@ import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { commitWithdrawal, requestFifoOverride } from "@/lib/actions/withdrawals";
 import { approveCycleCount, createCycleCount, postCycleCount, recordCycleCount, rejectCycleCount, requestCycleCountRecount, submitCycleCount } from "@/lib/actions/cycle-count";
+import { db } from "@/lib/db/client";
+import { getPalletMonitoringDetail } from "@/lib/db/queries/pallet-monitoring";
+import { requirePermission } from "@/lib/rbac/guard";
+import { withdrawalValidationMessages } from "@/lib/ui/user-messages";
+
+export async function lookupPalletForScan(palletId: string) {
+  const code = palletId.trim();
+  if (!code || code.length > 100) return { ok: false as const, reason: "invalid_scan" as const };
+  const permission = await requirePermission(await createPageResolver(), "inventory.read");
+  if (permission.kind !== "authorized") return { ok: false as const, reason: "forbidden" as const };
+  try {
+    const pallet = await getPalletMonitoringDetail(db, code);
+    return pallet ? { ok: true as const, pallet } : { ok: false as const, reason: "not_found" as const };
+  } catch (error) {
+    console.error("Pallet scan lookup failed", error);
+    return { ok: false as const, reason: "lookup_failed" as const };
+  }
+}
 
 export async function createPickList(formData: FormData): Promise<void> {
   const raw = formData.get("request");
@@ -21,7 +39,7 @@ export async function createPickList(formData: FormData): Promise<void> {
   }
 
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(result.errors.join(","))}`);
+    redirect(`/inventory?pickListError=${encodeURIComponent(withdrawalValidationMessages(result.errors))}`);
   }
 
   // Refresh the queues before returning to the Pick Lists confirmation. The
@@ -50,7 +68,7 @@ export async function requestPickListOverride(formData: FormData): Promise<void>
     redirect("/inventory?pickListError=override_request_failed");
   }
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(result.errors.join(","))}`);
+    redirect(`/inventory?pickListError=${encodeURIComponent(withdrawalValidationMessages(result.errors))}`);
   }
 
   revalidatePath("/inventory");
@@ -69,7 +87,7 @@ export async function createApprovedPickList(formData: FormData): Promise<void> 
     redirect("/inventory?pickListError=approval_unavailable");
   }
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(result.errors.join(","))}`);
+    redirect(`/inventory?pickListError=${encodeURIComponent(withdrawalValidationMessages(result.errors))}`);
   }
 
   revalidatePath("/inventory");

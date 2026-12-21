@@ -181,6 +181,8 @@ The exact downstream matrix is completed as each dependent feature is approved. 
 
 The RBAC design owns canonical capability identifiers. The operational capability catalog — covering `receiving`, `inspection`, `inventory`, `locations`, `pick_list`, `fifo_override`, `dispatch`, `transfers`, `documents`, `reporting`, `parties`, `items`, `forex_rates`, and `notifications` — is enumerated in `design.md` §3.2 with stable resource keys, action vocabularies, scope kinds, and default role assignments. Downstream specs reference those identifiers and may propose additions within established resource keys; they do not create role-name checks and do not rename resource identifiers.
 
+The `pick_list.loose_unit_override` global capability is restricted to Supervisors and Administrators. It authorizes a one-time non-SPQ-multiple exception when the effective item/model policy is `required`; `loose_allowed` and `advisory` policies do not need this exception. The capability does not change item policy or bypass stock, reservation, model, audit, or commit-time checks.
+
 ## 6. Non-functional requirements
 
 ### Security

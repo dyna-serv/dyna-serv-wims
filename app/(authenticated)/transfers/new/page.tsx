@@ -23,6 +23,7 @@ import { and, eq, asc, or } from "drizzle-orm";
 import { createTransfer } from "@/lib/actions/transfers";
 import { TransferLineItems } from "./_components/transfer-line-items";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { workflowValidationSummary } from "@/lib/ui/user-messages";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -86,7 +87,7 @@ async function handleCreateTransfer(formData: FormData): Promise<void> {
   }
 
   if (lineErrors.length > 0) {
-    redirect(`/transfers/new?errors=${encodeURIComponent(lineErrors.join("|"))}`);
+    redirect(`/transfers/new?errors=${encodeURIComponent(workflowValidationSummary("transfer", lineErrors))}`);
   }
 
   const rawRequiresApproval = formData.get("requiresApproval");
@@ -109,7 +110,7 @@ async function handleCreateTransfer(formData: FormData): Promise<void> {
     redirect(`/transfers/${result.transferId}`);
   }
 
-  const encodedErrors = encodeURIComponent(result.errors.join("|"));
+  const encodedErrors = encodeURIComponent(workflowValidationSummary("transfer", result.errors));
   redirect(`/transfers/new?errors=${encodedErrors}`);
 }
 
@@ -147,9 +148,7 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
     notFound();
   }
 
-  const errors = encodedErrors
-    ? decodeURIComponent(encodedErrors).split("|").filter(Boolean)
-    : [];
+  const errors = encodedErrors ? [decodeURIComponent(encodedErrors)] : [];
 
   const locationList = await db
     .select({
@@ -337,8 +336,10 @@ export default async function NewTransferPage({ searchParams }: PageProps) {
             Transfer Lines
           </h2>
           <p className="mt-1 font-body text-body-sm text-text-grey">
-            At least one line is required. Scan or enter the lot number and item
-            code/barcode, then enter the quantity to transfer.
+            Add one line for each item and lot. Enter the quantity being moved;
+            the item’s pack size is used to validate whole cartons. Pallet IDs
+            identify physical pallets, and cartons do not receive individual QR
+            codes.
           </p>
           <div className="mt-4">
             {/* TransferLineItems is a client component — handles dynamic add/remove. */}

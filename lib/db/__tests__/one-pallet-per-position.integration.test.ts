@@ -29,7 +29,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
 import {
-  allMigrations,
+  replayMigrations,
   applyMigrations,
   connect,
   findMigration,
@@ -68,7 +68,7 @@ describe.skipIf(!hasLiveDb)("one pallet per position (real Postgres)", () => {
 
     // Everything else first (sorted), then pallets, then the constraint, so
     // either numbering of 0079/0080 works.
-    const rest = allMigrations().filter((f) => f !== palletsFile && f !== constraintFile);
+    const rest = replayMigrations().filter((f) => f !== palletsFile && f !== constraintFile);
     const beforePallets = rest.filter((f) => f < palletsFile && f < constraintFile);
     const after = rest.filter((f) => !beforePallets.includes(f));
     await applyMigrations(sql, [...beforePallets, palletsFile, constraintFile, ...after]);

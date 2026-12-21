@@ -41,7 +41,7 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     const source = pageSource();
     expect(source).toContain("Pick List Approval Gate");
     expect(source).toContain("approvePickList");
-    expect(source).toContain("Approve &amp; Move to Dispatch");
+    expect(source).toContain("Approve &amp; Start Pick Checklist");
     expect(source).not.toContain("Scan QR for dispatch");
   });
 

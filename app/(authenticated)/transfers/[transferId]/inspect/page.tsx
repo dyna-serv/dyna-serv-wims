@@ -32,6 +32,7 @@ import {
   resolveInspectionCase,
 } from "@/lib/actions/transfers";
 import type { TransferLineRow } from "@/lib/db/queries/transfers";
+import { workflowValidationSummary } from "@/lib/ui/user-messages";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -145,7 +146,7 @@ export default async function InspectTransferPage({
       redirect(`/transfers/${transferId}/inspect?result=resolved&caseId=${encodeURIComponent(caseIdToResolve)}`);
     }
     const encodedErrors = encodeURIComponent(
-      resolveResult.errors.join("|")
+      workflowValidationSummary("inspection", resolveResult.errors)
     );
     redirect(
       `/transfers/${transferId}/inspect?result=error&reason=${encodedErrors}`

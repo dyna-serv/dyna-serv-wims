@@ -7,6 +7,7 @@
 // URL to link to directly.
 
 import { useState } from "react";
+import { userFacingError } from "@/lib/ui/user-messages";
 
 export type SignedUrlResult = { ok: true; url: string } | { ok: false; error: string };
 
@@ -27,7 +28,7 @@ export function CiplDocumentLink({
       setStatus("idle");
     } else {
       setStatus("error");
-      setError(result.error);
+      setError(userFacingError(result.error, "The CIPL could not be opened. Refresh the WRR and try again."));
     }
   }
 

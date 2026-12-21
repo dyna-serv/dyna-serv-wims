@@ -3,6 +3,7 @@
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { evaluateExpiry, type ExpiryPolicy, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
+import { PackConversionSummary } from "@/components/inventory/PackConversionSummary";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
@@ -1252,7 +1253,7 @@ export function MultiItemPickListDraft({
                         </div>
                       </label>
                     </div>
-                    {item && <p className="font-body text-xs text-slate-500">Enter complete boxes. Units are calculated from SPQ {item.spq}.</p>}
+                    {item && <PackConversionSummary packCount={requestedBoxes} spq={item.spq} />}
                     <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700">
                       <div className="flex items-center justify-between gap-2">
                         <span>Location allocation</span>

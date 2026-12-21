@@ -108,6 +108,7 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     cartons: palletPickAllocations.cartonsReserved,
     spq: palletPickAllocations.spqSnapshot,
     pickedCartons: palletPickAllocations.cartonsPicked,
+    releasedCartons: palletPickAllocations.cartonsReleased,
     pickedQty: palletPickAllocations.quantityPicked,
     status: palletPickAllocations.status,
     sourceRemaining: palletContents.remainingCartonCount,
@@ -139,13 +140,14 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     locationId: String(row.locationId), locationLabel: String(row.locationLabel), palletId: String(row.palletId),
     allocatedCartons: Number(row.cartons), allocatedUnits: Number(row.allocatedQty),
     pickedCartons: Number(row.pickedCartons ?? 0),
+    releasedCartons: Number(row.releasedCartons ?? 0),
     sourceRemainingCartons: Number(row.sourceRemaining), status: String(row.status),
     });
   });
 }
 
 export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
-  type OutboundSource = { manifestLineId: string; manifestSourceId: string; allocationId: string; sourcePalletId: string; palletContentId: string; sourceLocationId: string; sourcePalletLabel: string; sourceLocationLabel: string; cartons: number; discrepancyId?: string; discrepancyStatus?: string; discrepancyCondition?: string; expectedCartons?: number; observedCartons?: number | null; approvalRequestId?: string | null };
+  type OutboundSource = { manifestLineId: string; manifestSourceId: string; allocationId: string; sourcePalletId: string; palletContentId: string; sourceLocationId: string; sourcePalletLabel: string; sourceLocationLabel: string; cartons: number; discrepancyId?: string; discrepancyStatus?: string; discrepancyCondition?: string; expectedCartons?: number; observedCartons?: number | null; goodCartons?: number | null; pickedCartons?: number | null; damagedCartons?: number | null; missingCartons?: number | null; physicalDispositionAppliedAt?: Date | null; approvalRequestId?: string | null; discrepancyVersion?: number };
   type OutboundRow = { id: string; customerItemCode: string; itemName: string; lotNumber: string; sourceLocation: string; sourcePalletId: string; cartonCount: number; quantity: number; state: "expected" | "matched" | "missing" | "extra"; observedCartons?: number | null; observationState?: "pending" | "matched" | "mismatch"; sources: OutboundSource[] };
   type OutboundGroup = { palletId: string; status: "waiting" | "verified" | "mismatch"; manifest: OutboundRow[] };
   const rows: Array<Record<string, unknown>> = await db.select({
@@ -161,6 +163,10 @@ export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
     discrepancyId: outboundPalletDiscrepancies.id, discrepancyStatus: outboundPalletDiscrepancies.status,
     discrepancyCondition: outboundPalletDiscrepancies.condition, discrepancyExpectedCartons: outboundPalletDiscrepancies.expectedCartons,
     discrepancyObservedCartons: outboundPalletDiscrepancies.observedCartons, approvalRequestId: outboundPalletDiscrepancies.approvalRequestId,
+    discrepancyGoodCartons: outboundPalletDiscrepancies.goodCartons, discrepancyPickedCartons: outboundPalletDiscrepancies.pickedCartons,
+    discrepancyDamagedCartons: outboundPalletDiscrepancies.damagedCartons, discrepancyMissingCartons: outboundPalletDiscrepancies.missingCartons,
+    physicalDispositionAppliedAt: outboundPalletDiscrepancies.physicalDispositionAppliedAt,
+    discrepancyVersion: outboundPalletDiscrepancies.version,
     observedCartons: outboundPalletObservations.cartonsObserved, observedQuantity: outboundPalletObservations.quantityObserved,
     observationCondition: outboundPalletObservations.condition,
   }).from(outboundPalletManifests)
@@ -173,7 +179,7 @@ export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
     .leftJoin(palletPickAllocations, eq(palletPickAllocations.id, outboundPalletManifestSources.palletPickAllocationId))
     .leftJoin(outboundPalletDiscrepancies, and(eq(outboundPalletDiscrepancies.manifestSourceId, outboundPalletManifestSources.id), ne(outboundPalletDiscrepancies.status, "resolved")))
     .leftJoin(outboundPalletObservations, and(eq(outboundPalletObservations.manifestId, outboundPalletManifests.id), eq(outboundPalletObservations.itemId, outboundPalletManifestLines.itemId), eq(outboundPalletObservations.lotId, outboundPalletManifestLines.lotId)))
-    .where(eq(outboundPalletManifests.pickListId, pickListId))
+    .where(and(eq(outboundPalletManifests.pickListId, pickListId), ne(outboundPalletManifests.status, "void")))
     .orderBy(asc(outboundPalletManifests.createdAt), asc(pickListItems.customerItemCode));
   const groups = new Map<string, OutboundGroup>();
   const itemLotRows = new Map<string, { group: OutboundGroup; row: OutboundRow; itemId: string; lotId: string; seenLineIds: Set<string>; observedCartons: number | null; observedQuantity: number | null; condition: string | null }>();
@@ -198,7 +204,7 @@ export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
       }
       const currentEntry = itemLotRows.get(itemLotKey)!;
       if (row.manifestSourceId && !currentEntry.row.sources.some((source) => source.manifestSourceId === String(row.manifestSourceId))) {
-        currentEntry.row.sources.push({ manifestLineId: String(row.rowId), manifestSourceId: String(row.manifestSourceId), allocationId: String(row.allocationId), sourcePalletId: String(row.sourcePalletUuid), palletContentId: String(row.palletContentId), sourceLocationId: String(row.sourceLocationId), sourcePalletLabel: String(row.sourcePalletId ?? ""), sourceLocationLabel: String(row.sourceLocation ?? ""), cartons: Number(row.sourceCartons), discrepancyId: row.discrepancyId ? String(row.discrepancyId) : undefined, discrepancyStatus: row.discrepancyStatus ? String(row.discrepancyStatus) : undefined, discrepancyCondition: row.discrepancyCondition ? String(row.discrepancyCondition) : undefined, expectedCartons: row.discrepancyExpectedCartons === null || row.discrepancyExpectedCartons === undefined ? undefined : Number(row.discrepancyExpectedCartons), observedCartons: row.discrepancyObservedCartons === null || row.discrepancyObservedCartons === undefined ? null : Number(row.discrepancyObservedCartons), approvalRequestId: row.approvalRequestId ? String(row.approvalRequestId) : null });
+        currentEntry.row.sources.push({ manifestLineId: String(row.rowId), manifestSourceId: String(row.manifestSourceId), allocationId: String(row.allocationId), sourcePalletId: String(row.sourcePalletUuid), palletContentId: String(row.palletContentId), sourceLocationId: String(row.sourceLocationId), sourcePalletLabel: String(row.sourcePalletId ?? ""), sourceLocationLabel: String(row.sourceLocation ?? ""), cartons: Number(row.sourceCartons), discrepancyId: row.discrepancyId ? String(row.discrepancyId) : undefined, discrepancyStatus: row.discrepancyStatus ? String(row.discrepancyStatus) : undefined, discrepancyCondition: row.discrepancyCondition ? String(row.discrepancyCondition) : undefined, expectedCartons: row.discrepancyExpectedCartons === null || row.discrepancyExpectedCartons === undefined ? undefined : Number(row.discrepancyExpectedCartons), observedCartons: row.discrepancyObservedCartons === null || row.discrepancyObservedCartons === undefined ? null : Number(row.discrepancyObservedCartons), goodCartons: row.discrepancyGoodCartons === null || row.discrepancyGoodCartons === undefined ? null : Number(row.discrepancyGoodCartons), pickedCartons: row.discrepancyPickedCartons === null || row.discrepancyPickedCartons === undefined ? null : Number(row.discrepancyPickedCartons), damagedCartons: row.discrepancyDamagedCartons === null || row.discrepancyDamagedCartons === undefined ? null : Number(row.discrepancyDamagedCartons), missingCartons: row.discrepancyMissingCartons === null || row.discrepancyMissingCartons === undefined ? null : Number(row.discrepancyMissingCartons), physicalDispositionAppliedAt: row.physicalDispositionAppliedAt ? new Date(String(row.physicalDispositionAppliedAt)) : null, approvalRequestId: row.approvalRequestId ? String(row.approvalRequestId) : null, discrepancyVersion: Number(row.discrepancyVersion ?? 0) });
       }
     }
     groups.set(id, group);

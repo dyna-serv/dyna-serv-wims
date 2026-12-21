@@ -127,11 +127,11 @@ export async function GET(
   const nonNullPickList = pickList;
   const isPricedFlow = nonNullPickList.flowType === "trading" || nonNullPickList.flowType === "vmi";
   const headings = isPricedFlow
-    ? ["NO.", "QTY", "SPQ", "BOXES", "CUSTOMER PART NO.", "ITEM CODE", "DESCRIPTION", "LOT", "MFG DATE", "EXPIRY DATE", "LOCATION", "UNIT PRICE", "LINE TOTAL", "REMARKS"]
-    : ["NO.", "QTY", "SPQ", "NO. OF BOXES", "CUSTOMER PART NO.", "ITEM CODE", "ITEM DESCRIPTION", "LOT NUMBER", "MFG DATE", "EXPIRY DATE", "PO NUMBER", "INVOICE NO.", "REMARKS", "LOCATION"];
+    ? ["NO.", "CUSTOMER PART NO.", "ITEM CODE", "DESCRIPTION", "LOT", "MFG DATE", "EXPIRY DATE", "LOCATION", "SPQ", "BOXES", "QTY", "UNIT PRICE", "LINE TOTAL", "REMARKS"]
+    : ["NO.", "CUSTOMER PART NO.", "ITEM CODE", "ITEM DESCRIPTION", "LOT NUMBER", "MFG DATE", "EXPIRY DATE", "LOCATION", "SPQ", "NO. OF BOXES", "QTY", "PO NUMBER", "INVOICE NO.", "REMARKS"];
   const widths = isPricedFlow
-    ? [34, 38, 32, 42, 50, 64, 90, 58, 45, 45, 75, 60, 70, 73.89]
-    : [34, 42, 38, 54, 56, 74, 96, 62, 45, 45, 54, 60, 60, 65.89];
+    ? [34, 50, 64, 90, 58, 45, 45, 75, 32, 42, 38, 60, 70, 73.89]
+    : [34, 56, 74, 96, 62, 45, 45, 65.89, 38, 54, 42, 54, 60, 60];
   const tableHeaderHeight = Math.max(
     28,
     ...headings.map((heading, index) =>
@@ -180,16 +180,16 @@ export async function GET(
     const lineTotal = line.unitPrice == null ? null : Number(line.unitPrice) * line.qty;
     const values = isPricedFlow
       ? [
-          String(index + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
-          line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
+          String(index + 1), line.customerItemCode ?? "—", line.itemCode,
           line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", line.locationLabel,
+          line.spq.toLocaleString(), line.numberOfBoxes.toLocaleString(), line.qty.toLocaleString(),
           line.unitPrice == null ? "—" : Number(line.unitPrice).toFixed(4),
           lineTotal == null ? "—" : lineTotal.toFixed(2), "—",
         ]
       : [
-          String(index + 1), line.qty.toLocaleString(), line.spq.toLocaleString(),
-          line.numberOfBoxes.toLocaleString(), line.customerItemCode ?? "—", line.itemCode,
-          line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", "—", "—", "—", line.locationLabel,
+          String(index + 1), line.customerItemCode ?? "—", line.itemCode,
+          line.itemDescription ?? "—", line.lotNumber, line.manufactureDate ?? "—", line.expiryDate ?? "—", line.locationLabel,
+          line.spq.toLocaleString(), line.numberOfBoxes.toLocaleString(), line.qty.toLocaleString(), "—", "—", "—",
         ];
     const height = Math.max(
       22,

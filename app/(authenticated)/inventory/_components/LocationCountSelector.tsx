@@ -13,7 +13,6 @@ type CountLocation = {
   level: string | null;
   position: string | null;
   stockLineCount: number;
-  systemQty: number;
   activeSessionCount: number;
 };
 
@@ -72,7 +71,7 @@ export function LocationCountSelector({
   const suggestions = filteredLocations.slice(0, 8).map((location) => ({
     id: location.id,
     label: location.label ?? location.id,
-    description: `Zone ${location.zone} · ${location.stockLineCount} item/lot lines · ${location.systemQty.toLocaleString()} units`,
+    description: `Zone ${location.zone} · ${location.stockLineCount} item/lot balances`,
   }));
 
   useEffect(() => {
@@ -167,9 +166,7 @@ export function LocationCountSelector({
                   {location.activeSessionCount > 0 ? "Count active" : `${location.stockLineCount} lines`}
                 </span>
               </div>
-              <p className="mt-3 font-mono text-body-sm font-semibold text-brand-navy">
-                {location.systemQty.toLocaleString()} system units
-              </p>
+              <p className="mt-3 font-body text-body-sm font-semibold text-brand-navy">Ready for physical count</p>
             </button>
           );
               })}
@@ -189,7 +186,7 @@ export function LocationCountSelector({
           <div>
             <p className="font-label text-label font-bold uppercase text-brand-navy">Selected location</p>
             <p className="mt-1 font-mono text-body-md font-bold text-on-surface">{selected.label ?? selected.id} · Zone {selected.zone}</p>
-            <p className="mt-1 font-body text-body-sm text-text-grey">{selected.stockLineCount} item/lot lines · {selected.systemQty.toLocaleString()} system units</p>
+            <p className="mt-1 font-body text-body-sm text-text-grey">{selected.stockLineCount} item/lot balances to check</p>
           </div>
           <input type="hidden" name="locationId" value={selected.id} />
           <button type="submit" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand-navy px-5 font-label text-label font-semibold text-surface-white">

@@ -10,6 +10,14 @@
 
 Status: Approved
 
+## Approved SPQ loose-unit override amendment
+
+- [ ] Add `pick_list.loose_unit_override` to the persistent capability catalog with global scope and Supervisor/Administrator grants only.
+- [ ] Enforce the capability in the authoritative withdrawal commit and matching RLS/transaction boundary; require `items.withdrawal_pack_policy = 'loose_allowed'` and audit actor, reason, policy/SPQ snapshot, and base-unit quantity.
+- [ ] Verify warehouse staff cannot use the override, while they can complete normal required-pack withdrawals; prove RLS deny and retry/idempotency behavior in real Postgres.
+
+Approval: Product Owner User, explicit request to design and implement SPQ withdrawal, 2026-12-21; second approver System standing approval convention, 2026-12-21.
+
 ## Approved WRR item-enrollment resume amendment (2026-12-21)
 
 See [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md).

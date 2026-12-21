@@ -223,15 +223,19 @@ export const palletAllocationMovements = pgTable(
     destinationLocationId: uuid("destination_location_id"),
     inspectionCaseId: uuid("inspection_case_id"),
     cycleCountSessionId: uuid("cycle_count_session_id"),
+    outboundDiscrepancyId: uuid("outbound_discrepancy_id"),
   },
   (table) => ({
     quantityConserved: check("pallet_allocation_movement_quantity_conserved", sql`${table.cartonsRemoved} > 0 AND ${table.quantityRemoved} = ${table.cartonsRemoved} * ${table.spqSnapshot} AND ${table.spqSnapshot} > 0`),
-    destinationValid: check("pallet_allocation_movement_destination_check", sql`(${table.movementType} = 'dispatch' AND ${table.destinationPalletId} IS NULL AND ${table.destinationLocationId} IS NULL AND ${table.inspectionCaseId} IS NULL AND ${table.cycleCountSessionId} IS NULL) OR (${table.movementType} = 'inspection_hold' AND ${table.destinationPalletId} IS NOT NULL AND ${table.destinationLocationId} IS NOT NULL AND ${table.inspectionCaseId} IS NOT NULL AND ${table.cycleCountSessionId} IS NULL) OR (${table.movementType} = 'source_reconciliation' AND ${table.destinationPalletId} IS NULL AND ${table.destinationLocationId} IS NULL AND ${table.inspectionCaseId} IS NULL AND ${table.cycleCountSessionId} IS NOT NULL)`),
+    destinationValid: check("pallet_allocation_movement_destination_check", sql`(${table.movementType} = 'dispatch' AND ${table.destinationPalletId} IS NULL AND ${table.destinationLocationId} IS NULL AND ${table.inspectionCaseId} IS NULL AND ${table.cycleCountSessionId} IS NULL AND ${table.outboundDiscrepancyId} IS NULL) OR (${table.movementType} = 'inspection_hold' AND ${table.destinationPalletId} IS NOT NULL AND ${table.destinationLocationId} IS NOT NULL AND ${table.inspectionCaseId} IS NOT NULL AND ${table.cycleCountSessionId} IS NULL AND ${table.outboundDiscrepancyId} IS NULL) OR (${table.movementType} = 'source_reconciliation' AND ${table.destinationPalletId} IS NULL AND ${table.destinationLocationId} IS NULL AND ${table.inspectionCaseId} IS NULL AND ${table.cycleCountSessionId} IS NOT NULL AND ${table.outboundDiscrepancyId} IS NULL) OR (${table.movementType} = 'outbound_discrepancy_hold' AND ${table.destinationPalletId} IS NOT NULL AND ${table.destinationLocationId} IS NOT NULL AND ${table.inspectionCaseId} IS NOT NULL AND ${table.cycleCountSessionId} IS NULL AND ${table.outboundDiscrepancyId} IS NOT NULL)`),
     allocationTypeUnique: uniqueIndex("pallet_allocation_movements_allocation_type_unique")
       .on(table.palletPickAllocationId, table.movementType)
       .where(sql`${table.movementType} IN ('dispatch', 'inspection_hold')`),
     cycleCountUnique: uniqueIndex("pallet_allocation_movements_cycle_count_unique")
       .on(table.cycleCountSessionId)
       .where(sql`${table.cycleCountSessionId} IS NOT NULL`),
+    outboundDiscrepancyUnique: uniqueIndex("pallet_allocation_movements_outbound_discrepancy_unique")
+      .on(table.outboundDiscrepancyId)
+      .where(sql`${table.outboundDiscrepancyId} IS NOT NULL`),
   }),
 );

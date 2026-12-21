@@ -309,6 +309,16 @@ function makeWithdrawalDb(
         if (tableName === "forex_rates") {
           return makeSelectChain([], forCalls);
         }
+        if (tableName === "pallet_contents") {
+          return makeSelectChain([{
+            palletUuid: "source-pallet-uuid-1", palletId: "PAL-0001", createdAt: new Date("2026-08-01T00:00:00Z"),
+            contentId: "pallet-content-uuid-1", contentCartons: 20, contentQty: 100,
+            contentCartonsRemaining: 20, spqSnapshot: 5,
+          }], forCalls);
+        }
+        if (tableName === "pallet_pick_allocations") {
+          return makeSelectChain([], forCalls);
+        }
         if (tableName === "locations") {
           if (selection && Object.keys(selection).length === 1 && "id" in selection) {
             return makeSelectChain(sourceLocationRows, forCalls);

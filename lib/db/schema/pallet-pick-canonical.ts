@@ -155,6 +155,15 @@ export const outboundPalletDiscrepancies = pgTable("outbound_pallet_discrepancie
   expectedQuantity: integer("expected_quantity").notNull(),
   observedCartons: integer("observed_cartons"),
   observedQuantity: integer("observed_quantity"),
+  goodCartons: integer("good_cartons"),
+  pickedCartons: integer("picked_cartons"),
+  damagedCartons: integer("damaged_cartons"),
+  missingCartons: integer("missing_cartons"),
+  inspectionCaseId: uuid("inspection_case_id"),
+  alternateAllocationId: uuid("alternate_allocation_id").references(() => palletPickAllocations.id, { onDelete: "restrict" }),
+  replacementManifestId: uuid("replacement_manifest_id").references(() => outboundPalletManifests.id, { onDelete: "restrict" }),
+  physicalDispositionRequestId: uuid("physical_disposition_request_id"),
+  physicalDispositionAppliedAt: timestamp("physical_disposition_applied_at", { withTimezone: true }),
   condition: text("condition").$type<"missing" | "damaged" | "wrong_lot" | "extra">().notNull(),
   status: text("status").$type<"open" | "recounted" | "approved" | "rejected" | "resolved">().notNull().default("open"),
   openedByUserId: uuid("opened_by_user_id").references(() => userProfiles.id).notNull(),
@@ -177,6 +186,7 @@ export const outboundPalletDiscrepancies = pgTable("outbound_pallet_discrepancie
 }, (table) => ({
   expectedNonnegative: check("outbound_discrepancy_expected_nonnegative", sql`${table.expectedCartons} >= 0 AND ${table.expectedQuantity} >= 0`),
   observedPair: check("outbound_discrepancy_observed_pair", sql`(${table.observedCartons} IS NULL AND ${table.observedQuantity} IS NULL) OR (${table.observedCartons} >= 0 AND ${table.observedQuantity} >= 0)`),
+  cartonConservation: check("outbound_discrepancy_carton_conservation", sql`(${table.goodCartons} IS NULL AND ${table.pickedCartons} IS NULL AND ${table.damagedCartons} IS NULL AND ${table.missingCartons} IS NULL) OR (${table.goodCartons} >= 0 AND ${table.pickedCartons} >= 0 AND ${table.damagedCartons} >= 0 AND ${table.missingCartons} >= 0 AND ${table.pickedCartons} <= ${table.goodCartons} AND ${table.goodCartons} + ${table.damagedCartons} + ${table.missingCartons} = ${table.expectedCartons})`),
   independentApproval: check("outbound_discrepancy_independent_approval", sql`${table.approvedByUserId} IS NULL OR ${table.approvedByUserId} <> ${table.recountByUserId}`),
   sourceIdx: index("outbound_discrepancy_source_idx").on(table.allocationId, table.status),
 }));

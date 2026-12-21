@@ -15,6 +15,7 @@ export const rbeClassificationEnum = pgEnum("rbe_classification", [
 ]);
 
 export const flowTypeEnum = pgEnum("flow_type", ["vmi", "trading", "supplies"]);
+export const withdrawalPackPolicyEnum = pgEnum("withdrawal_pack_policy", ["required", "advisory", "loose_allowed"]);
 
 export const locationTypeEnum = pgEnum("location_type", [
   "receiving_bay", // Unloading dock (separate from storage racks)

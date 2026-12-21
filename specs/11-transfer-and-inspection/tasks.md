@@ -79,8 +79,15 @@ Testing: Unit inspection state/validation tests; real-Postgres constraints/RLS i
 Testing: Unit scan/commit tests; Playwright simulated scanner/real IndexedDB; real-Postgres transaction/idempotency/RLS integration.
 
 - [ ] Build floor execution/inspection at 375px first with source scan, destination scan, one task per screen, full-width primary action, and solid high-contrast surfaces.
-- [ ] Match source scans against expected item/barcode/lot/location/quantity.
-- [ ] Match destination scans against approved destination/item/lot context.
+- [ ] Resolve source and destination from searchable active-storage location
+  labels; do not assume location QR codes exist.
+- [ ] Scan one exact source Pallet ID per request and bind each line to the
+  matching pallet content, item, lot, location, and whole-carton quantity.
+- [ ] Preserve the Pallet ID for an intact whole-pallet move; create a child
+  Pallet ID with parent lineage only for a physical split.
+- [ ] Require separate requests when several source pallets must move to a
+  storage position; allow multiple lines only when they match the one source
+  pallet scanned for that request.
 - [ ] Reject wrong, duplicate, over-quantity, stale, insufficient-source, and invalid-destination scans recoverably.
 - [ ] Define and implement the approved physical-observation Tier 1 policy with `03`.
 - [ ] Implement final online completion command with current Auth/capability/scope, approval, inspection, quantity, capacity, scan, version, and idempotency checks.
@@ -141,6 +148,22 @@ Testing: Full matrix below.
 - [ ] Verify concurrent completion cannot move the same quantity twice.
 - [ ] Verify failed completion rolls back and reversal creates a new transaction.
 - [ ] Verify evidence access is private and scope-bound.
+
+## Approved pallet transfer clarification (2026-12-21)
+
+- [ ] Require one exact source Pallet ID scan per transfer request; every line
+  must match content on that pallet. Multiple source pallets require separate
+  requests.
+- [ ] Use searchable autosuggest for source/destination location labels. This
+  warehouse has no location QR codes.
+- [ ] Keep the original Pallet ID when an intact pallet moves; issue a child ID
+  only when stock is physically split, with parent lineage.
+- [ ] Record pallet allocation movement and conservation atomically and
+  idempotently under approved authorization/RLS; verify only after disposable
+  PostgreSQL replay.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21;
+second approver System standing approval convention.
 
 ### E2E tests (Playwright)
 

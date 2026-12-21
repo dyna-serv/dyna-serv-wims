@@ -17,6 +17,7 @@ import { db } from "@/lib/db/client";
 import { getActiveWrrOrganizations, listActiveWrrItemOptions } from "@/lib/db/queries/items";
 import { WrrNewForm } from "./_components/wrr-new-form";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { receivingValidationMessages } from "@/lib/ui/user-messages";
 
 // ─── Inline server action ─────────────────────────────────────────────────────
 
@@ -95,7 +96,7 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
   }
 
   // Redirect with encoded errors. The page re-reads them via searchParams.
-  const encodedErrors = encodeURIComponent(result.errors.join("|"));
+  const encodedErrors = encodeURIComponent(receivingValidationMessages(result.errors));
   redirect(`/receiving/new?errors=${encodedErrors}`);
 }
 
@@ -129,9 +130,7 @@ export default async function NewWrrPage({ searchParams }: PageProps) {
     listActiveWrrItemOptions(db),
   ]);
 
-  const errors = encodedErrors
-    ? decodeURIComponent(encodedErrors).split("|").filter(Boolean)
-    : [];
+  const errors = encodedErrors ? [decodeURIComponent(encodedErrors)] : [];
 
   return (
     <div className="mx-auto max-w-container">

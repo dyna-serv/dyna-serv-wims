@@ -41,6 +41,9 @@ import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { pallets } from "@/lib/db/schema/pallets";
+import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { palletLocationAllocations } from "@/lib/db/schema/pallet_allocations";
+import { palletTransferMovements } from "@/lib/db/schema/pallet_transfer_movements";
 import { palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { getTransferRequest } from "@/lib/db/queries/transfers";
@@ -85,7 +88,7 @@ export type OpenCaseResult =
   | { ok: false; reason: string };
 
 export type ResolveCaseResult =
-  | { ok: true }
+  | { ok: true; pendingReview?: true }
   | { ok: false; errors: string[] };
 
 // ---------------------------------------------------------------------------
@@ -98,7 +101,8 @@ const PASSING_DISPOSITIONS = new Set([
   "return_to_origin",
 ]);
 
-function terminalStatusForDisposition(dispositionType: string): "passed" | "failed" {
+function terminalStatusForDisposition(dispositionType: string): "passed" | "failed" | null {
+  if (dispositionType === "hold" || dispositionType === "quarantine") return null;
   return PASSING_DISPOSITIONS.has(dispositionType) ? "passed" : "failed";
 }
 
@@ -261,27 +265,42 @@ export type CompleteTransferResult =
   | { ok: false; reason: string };
 
 /**
- * Atomically confirms both physical location identifiers and moves the
- * requested stock. Carton rows retain pallet_ref; a location split clears
- * only current_handling_unit_ref through the 0120 guard.
+ * Atomically confirms both searchable location labels and the exact source
+ * Pallet ID, then records the pallet allocation movement with the balance and
+ * inventory transaction. Requests that would physically split the remaining
+ * pallet contents fail closed until the child-pallet RLS path is replayed.
  */
 export async function completeTransfer(
   resolver: RequestAuthorizationResolver,
   transferId: string,
-  scans: { sourceLocation: string; destinationLocation: string },
+  scans: { sourceLocation: string; destinationLocation: string; sourcePalletId: string },
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<CompleteTransferResult> {
   const perm = await requirePermission(resolver, "transfer.execute");
   if (perm.kind !== "authorized") return { ok: false, reason: "forbidden" };
   const sourceScan = scans.sourceLocation.trim();
   const destinationScan = scans.destinationLocation.trim();
+  const sourcePalletScan = scans.sourcePalletId.trim();
   if (!sourceScan || !destinationScan) return { ok: false, reason: "both_locations_required" };
+  if (!sourcePalletScan) return { ok: false, reason: "source_pallet_required" };
 
-  const result = await withRlsTransaction(rlsDeps, async (tx) => {
+  let result: Awaited<ReturnType<typeof withRlsTransaction<CompleteTransferResult>>>;
+  try {
+    result = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
     const [request] = (await db.select().from(transferRequests)
       .where(eq(transferRequests.id, transferId)).for("update")) as AnyRecord[];
     if (!request) return { ok: false as const, reason: "not_found" };
+    if (request.status === "completed") {
+      const completedLines = (await db.select({ qtyTransferred: transferLines.qtyTransferred })
+        .from(transferLines)
+        .where(eq(transferLines.transferRequestId, transferId))) as AnyRecord[];
+      return {
+        ok: true as const,
+        movedLines: completedLines.length,
+        movedQuantity: completedLines.reduce((sum, line) => sum + Number(line.qtyTransferred ?? 0), 0),
+      };
+    }
     if (request.status !== "in_progress") return { ok: false as const, reason: "invalid_status" };
     if (request.requiresApproval) {
       if (!request.approvalRequestId) return { ok: false as const, reason: "approval_required" };
@@ -341,6 +360,49 @@ export async function completeTransfer(
     }
     if (lines.some((line) => line.lotStatus !== "available")) {
       return { ok: false as const, reason: "lot_unavailable" };
+    }
+    const [sourcePallet] = (await db.select({
+      id: pallets.id,
+      palletId: pallets.palletId,
+      status: pallets.status,
+      locationId: pallets.locationId,
+      cartonCount: pallets.cartonCount,
+    }).from(pallets)
+      .where(eq(pallets.palletId, sourcePalletScan)).for("update")) as AnyRecord[];
+    if (!sourcePallet || sourcePallet.status !== "active" || sourcePallet.locationId !== request.fromLocationId) {
+      return { ok: false as const, reason: "source_pallet_mismatch" };
+    }
+    const sourceAllocations = (await db.select().from(palletLocationAllocations)
+      .where(and(
+        eq(palletLocationAllocations.palletUuid, String(sourcePallet.id)),
+        eq(palletLocationAllocations.locationId, String(request.fromLocationId)),
+      )).for("update")) as AnyRecord[];
+    const sourceContents = (await db.select().from(palletContents)
+      .where(eq(palletContents.palletId, String(sourcePallet.id))).for("update")) as AnyRecord[];
+    if (sourceAllocations.length !== lines.length || sourceContents.length !== lines.length) {
+      return { ok: false as const, reason: "pallet_split_requires_movement_support" };
+    }
+    const allocationByLine = new Map<string, AnyRecord>();
+    for (const line of lines) {
+      const matches = sourceAllocations.filter((allocation) =>
+        String(allocation.itemId) === String(line.itemId) && String(allocation.lotId) === String(line.lotId));
+      if (matches.length !== 1) return { ok: false as const, reason: "source_pallet_content_mismatch" };
+      const allocation = matches[0];
+      const content = sourceContents.find((row) => String(row.id) === String(allocation.palletContentId));
+      const requestedQuantity = Number(line.qtyRequested);
+      const requestedCartons = requestedQuantity / Number(line.spqSnapshot);
+      if (!content || content.itemId !== line.itemId || content.lotId !== line.lotId ||
+          Number(allocation.cartonCount) < requestedCartons || Number(allocation.quantity) < requestedQuantity ||
+          Number(allocation.spqSnapshot) !== Number(line.spqSnapshot) ||
+          Number(content.remainingCartonCount) !== requestedCartons ||
+          Number(content.remainingQuantity) !== requestedQuantity) {
+        return { ok: false as const, reason: "pallet_split_requires_movement_support" };
+      }
+      allocationByLine.set(String(line.id), allocation);
+    }
+    if (sourceAllocations.some((allocation) => !lines.some((line) =>
+      String(line.itemId) === String(allocation.itemId) && String(line.lotId) === String(allocation.lotId)))) {
+      return { ok: false as const, reason: "pallet_split_requires_movement_support" };
     }
     const inspectionIds = lines.map((line) => line.inspectionCaseId).filter((id): id is string => typeof id === "string");
     if (inspectionIds.length > 0) {
@@ -416,10 +478,14 @@ export async function completeTransfer(
         .where(and(
           eq(inventoryUnits.lotId, String(line.lotId)),
           eq(inventoryUnits.locationId, String(request.fromLocationId)),
+          eq(inventoryUnits.palletRef, String(sourcePallet.id)),
           eq(inventoryUnits.status, "available"),
           sql`${inventoryUnits.pickListItemId} IS NULL`,
         )).orderBy(asc(inventoryUnits.unitIndex), asc(inventoryUnits.id)).for("update")) as AnyRecord[];
-      const selectedRows = cartonRows.slice(0, boxes);
+      if (cartonRows.length !== boxes) {
+        return { ok: false as const, reason: "pallet_carton_records_mismatch" };
+      }
+      const selectedRows = cartonRows;
       unitMoves.push(...selectedRows.map((row) => ({
         id: String(row.id), lotId: String(line.lotId),
         itemId: String(line.itemId), unitIndex: Number(row.unitIndex),
@@ -441,12 +507,71 @@ export async function completeTransfer(
         )).for("update")) as AnyRecord[];
       if (huRows.length > 0 && huRows.every((row) => movedUnitIds.has(String(row.id)))) {
         fullyMovedHus.add(huId);
-        await db.update(pallets).set({ locationId: String(destination.id), updatedAt: new Date() })
-          .where(and(eq(pallets.id, huId), eq(pallets.status, "active")));
       }
     }
 
     const now = new Date();
+    const movementEvidence = movementLines.map(({ line, quantity }) => {
+        const allocation = allocationByLine.get(String(line.id));
+        if (!allocation) return null;
+        const content = sourceContents.find((row) => String(row.id) === String(allocation.palletContentId));
+        if (!content) return null;
+        return { line, quantity, allocation, content };
+      });
+    if (movementEvidence.some((entry) => entry === null)) {
+      return { ok: false as const, reason: "source_pallet_content_mismatch" };
+    }
+    try {
+      for (const entry of movementEvidence) {
+        if (!entry) continue;
+        const { line, quantity, allocation, content } = entry;
+        await db.insert(palletTransferMovements).values({
+          transferRequestId: transferId,
+          transferLineId: String(line.id),
+          sourceAllocationId: String(allocation.id),
+          sourcePalletId: String(sourcePallet.id),
+          sourceContentId: String(content.id),
+          sourceLocationId: String(request.fromLocationId),
+          destinationPalletId: String(sourcePallet.id),
+          destinationContentId: String(content.id),
+          destinationLocationId: String(destination.id),
+          cartonCount: Number(line.qtyRequested) / Number(line.spqSnapshot),
+          quantity,
+          spqSnapshot: Number(line.spqSnapshot),
+          reason: String(request.reason ?? "Internal pallet transfer").slice(0, 500),
+          actorUserId: perm.context.userId,
+        });
+        await db.insert(palletLocationAllocations).values({
+          draftAllocationId: null,
+          draftId: null,
+          palletUuid: String(sourcePallet.id),
+          palletContentId: String(content.id),
+          wrrItemId: allocation.wrrItemId ?? null,
+          migrationBatchId: allocation.migrationBatchId ?? null,
+          migrationSourceRowId: allocation.migrationSourceRowId ?? null,
+          itemId: String(line.itemId),
+          itemCode: String(allocation.itemCode),
+          lotId: String(line.lotId),
+          lotNumber: String(allocation.lotNumber),
+          locationId: String(destination.id),
+          cartonCount: Number(line.qtyRequested) / Number(line.spqSnapshot),
+          quantity,
+          looseQuantity: 0,
+          spqSnapshot: Number(line.spqSnapshot),
+          unitCbm: allocation.unitCbm ?? null,
+          committedByUserId: perm.context.userId,
+        });
+      }
+    } catch (error) {
+      throw error;
+    }
+    await db.execute(sql`select set_config('app.pallet_transfer_commit', 'on', true)`);
+    await db.update(pallets).set({ locationId: String(destination.id), updatedAt: now })
+      .where(and(
+        eq(pallets.id, String(sourcePallet.id)),
+        eq(pallets.locationId, String(source.id)),
+        eq(pallets.status, "active"),
+      ));
     if (unitMoves.length > 0) {
       for (const line of lines) {
         const movedForLot = unitMoves.filter((unit) => unit.lotId === String(line.lotId));
@@ -508,7 +633,7 @@ export async function completeTransfer(
       const palletCartons = unitMoves.filter((unit) => unit.palletRef === palletId);
       await db.insert(palletEvents).values({
         palletId,
-        eventType: fullyMovedHus.has(palletId) ? "location_transfer" : "storage_split_transfer",
+        eventType: "location_transfer",
         eventData: {
           transferId,
           fromLocationId: String(request.fromLocationId),
@@ -527,13 +652,21 @@ export async function completeTransfer(
       eq(transferRequests.status, "in_progress"),
       eq(transferRequests.version, Number(request.version)),
     )).returning({ id: transferRequests.id });
-    if (updatedRequest.length !== 1) return { ok: false as const, reason: "stale_record" };
+    if (updatedRequest.length !== 1) throw new Error("stale_record");
     return {
       ok: true as const,
       movedLines: movementLines.length,
       movedQuantity: movementLines.reduce((sum, movement) => sum + movement.quantity, 0),
     };
-  });
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "";
+    if (detail === "stale_record") return { ok: false, reason: "stale_record" };
+    if (/pallet_transfer_movements|pallet_location_allocations|relation .* does not exist/i.test(detail)) {
+      return { ok: false, reason: "pallet_movement_migration_required" };
+    }
+    throw error;
+  }
 
   if (result.kind === "unauthenticated") return { ok: false, reason: "forbidden" };
   return result.value;
@@ -681,6 +814,15 @@ export async function resolveInspectionCase(
       return { ok: false as const, errors: validationResult.errors };
     }
 
+    // Inbound pass/return/write-off must move the exact pallet-backed quantity
+    // and its location provenance atomically. The legacy inspection form only
+    // submits aggregate location totals, so accepting these dispositions here
+    // would close the case without completing the physical inventory movement.
+    // Keep the case open until the pallet-specific disposition command exists.
+    if (caseRow.contextType === "inbound" && ["store", "return_to_party", "write_off"].includes(disposition.dispositionType)) {
+      return { ok: false as const, errors: ["inbound_pallet_disposition_required"] };
+    }
+
     // Inbound "store" must leave the inspection bay for an explicitly
     // selected storage destination. Multiple rows are allowed so cartons can
     // be dispersed across racks, but their quantities must balance exactly.
@@ -711,17 +853,20 @@ export async function resolveInspectionCase(
 
     // 4. Determine terminal status
     const terminalStatus = terminalStatusForDisposition(disposition.dispositionType);
+    const remainsOpen = terminalStatus === null;
     const now = new Date();
 
     // 5. UPDATE inspection_cases to terminal status
-    await db
-      .update(inspectionCases)
-      .set({
-        status: terminalStatus,
-        resolvedBy: userId,
-        resolvedAt: now,
-      })
-      .where(and(eq(inspectionCases.id, caseId), eq(inspectionCases.status, "open")));
+    if (terminalStatus !== null) {
+      await db
+        .update(inspectionCases)
+        .set({
+          status: terminalStatus,
+          resolvedBy: userId,
+          resolvedAt: now,
+        })
+        .where(and(eq(inspectionCases.id, caseId), eq(inspectionCases.status, "open")));
+    }
 
     // 6. INSERT inspection disposition record
     const dispositionRows = putawayAllocations.length > 0 && isStorageDisposition
@@ -744,7 +889,7 @@ export async function resolveInspectionCase(
 
     await db.insert(inspectionDispositions).values(dispositionRows).returning();
 
-    return { ok: true as const };
+    return remainsOpen ? { ok: true as const, pendingReview: true as const } : { ok: true as const };
   });
 
   if (rlsResult.kind === "unauthenticated") {

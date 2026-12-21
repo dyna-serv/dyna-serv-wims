@@ -211,10 +211,27 @@ Evidence files use private Supabase Storage and inherit the transfer/party/flow 
 
 ## 7. Physical execution and commit
 
-The floor screen uses a two-step physical verification:
+The floor screen verifies locations and pallet contents separately:
 
-1. source scan confirms the expected item/lot/source location and quantity;
-2. destination scan confirms the expected destination and item/lot before completion.
+1. The operator chooses the source and destination from searchable autosuggest
+   controls containing active storage location labels. Location labels are
+   entered or selected on screen; this warehouse has no location QR codes.
+2. The operator scans one exact source Pallet ID per transfer request.
+3. Every transfer line must match item/lot contents and whole-carton quantity
+   on that pallet at the requested source location. A request may contain
+   multiple item/lot lines from the same pallet. Moving multiple source
+   pallets requires separate transfer requests because one active pallet may
+   occupy a storage position.
+
+The original Pallet ID stays with an intact whole-pallet move. A partial
+physical split creates a child Pallet ID linked to the source pallet. Count or
+location selection alone cannot establish a pallet movement.
+
+UI review (2026-12-21): reviewed Apple HIG topics Search Fields, Entering
+Data, Text Fields, and Writing. Applied as accessible web patterns: labeled
+keyboard-searchable location choices, preselected expected locations, clear
+entry hints, and adjacent corrective feedback. This is not a claim of native
+Apple-platform conformance.
 
 The authoritative completion transaction:
 

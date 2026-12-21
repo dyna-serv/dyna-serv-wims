@@ -144,6 +144,13 @@ describe("MobileQRScanner (specs/18-barcode-integration FR-1, FR-2, FR-2.3, AC-1
     ).not.toThrow();
   });
 
+  it("uses a unique scanner DOM target when multiple scanner instances render", () => {
+    const { container } = render(<><MobileQRScanner onScan={() => {}} /><MobileQRScanner onScan={() => {}} /></>);
+    const ids = Array.from(container.querySelectorAll('[id^="html5qr-code-"]')).map((element) => element.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   // -------------------------------------------------------------------------
   // AC-2 — Calls onScan with decoded payload on successful decode
   // -------------------------------------------------------------------------

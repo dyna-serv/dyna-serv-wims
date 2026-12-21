@@ -23,6 +23,7 @@ export const partyRoleEnum = pgEnum("party_role", [
 ]);
 
 export const flowTypeEnum = pgEnum("flow_type", ["vmi", "trading", "supplies"]);
+export const withdrawalPackPolicyEnum = pgEnum("withdrawal_pack_policy", ["required", "advisory", "loose_allowed"]);
 
 export const locationTypeEnum = pgEnum("location_type", [
   "receiving_bay", // Unloading dock (separate from storage racks)
@@ -302,6 +303,8 @@ export const items = pgTable("items", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 ```
+
+`item_withdrawal_pack_policies` stores per-item, per-Inventory-Model exceptions to the model defaults. It uses `(item_id, flow_type)` as its primary key and `policy` from `withdrawal_pack_policy`. No row means Supplies=`loose_allowed` and VMI/Trading=`required`; policy changes append audit evidence.
 
 #### `locations` (`lib/db/schema/locations.ts`)
 ```typescript
@@ -690,12 +693,10 @@ erDiagram
      - **UOM Dropdown**: Select between `pc` (piece), `roll`, and `meter`.
      - **Supplier Dropdown**: Dynamic dropdown list querying `parties` having `party_roles` set to `'supplier'` or `'vendor'`.
 
-9. **Partition-Based Withdrawal Quantity Rules (SPQ Enforcement)**:
-   - System allocation and pick-list validation engines enforce strict withdrawal unit constraints based on `flow_type`:
-     - **VMI Flow (`flow_type = 'vmi'`)**: Withdrawal per piece is **strictly forbidden**. Quantities MUST be in full SPQ box multiples ($\text{qty} \pmod{\text{spq}} = 0$).
-     - **Trading Flow (`flow_type = 'trading'`)**: Withdrawal per piece is **strictly forbidden**. Quantities MUST be in full SPQ box multiples ($\text{qty} \pmod{\text{spq}} = 0$).
-     - **Supplies Flow (`flow_type = 'supplies'`)**: Withdrawal per piece **IS allowed** ($\text{qty} \ge 1$), enabling staff to withdraw exact individual piece counts for internal warehouse operations.
-   - This rule is enforced by the allocation/pick-list validation engine owned by `08-outgoing-withdrawal-and-two-stage-commitment`, not by a database CHECK constraint on `pick_list_items.qty`. `pick_list_items.spq` is a priced-document snapshot field, not itself an enforcement mechanism.
+9. **Item Pack Policy and Withdrawal Validation**:
+   - `items.spq` is the positive integer base-unit count in one item pack. The model-specific `item_withdrawal_pack_policies` row stores `required`, `advisory`, or `loose_allowed`; absent rows resolve to Supplies=`loose_allowed`, VMI/Trading=`required`.
+   - Authorized master-data administrators may configure an explicit item release policy. Supplies loose-unit withdrawals additionally require the item to allow loose units and an operator with the explicit override capability. VMI pack policy affects release quantity only and does not change ownership or per-release-reference pricing. Trading policy does not change ownership or final document pricing.
+   - Allocation and Stage 1 commit validation re-read current SPQ and policy with stock and reservations. Inventory transactions remain integer canonical base units. Draft/document snapshots retain pack count, SPQ, base-unit quantity, and display unit. A changed SPQ invalidating a draft blocks commitment without writes; SPQ edits do not rewrite stock or historical documents. `pick_list_items.spq` records the committed priced-document snapshot and is not itself the enforcement mechanism.
 
 10. **Smart Dispersed Putaway Location Recommendation & Capacity Preview UI**:
     - **Putaway Recommendation Engine**: Upon receiving and scanning items at `receiving_bay`, the system queries available storage slots (`max_cbm_capacity - occupied_cbm`), filtering locations that fit the item's box CBM (`volume_cbm`).

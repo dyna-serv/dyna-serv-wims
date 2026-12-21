@@ -45,7 +45,7 @@ Date: 2026-12-10
 | Line confirmed | Placement committed | Server confirmed | Check | "Next line" |
 | Line blocked: no empty position | Pallet cannot be placed | No empty storage position | Blocked | "Hold on staging" or "Ask supervisor" |
 | Unwrap split incomplete | Child counts do not add up | Parent count differs | Warning | "Recount and split again" |
-| Loose carton unlabelled | Carton has no label | Label not printed before move | Blocked | "Print carton label" |
+| Pallet ID label unreadable | Pallet QR is missing or cannot be read | Pallet cannot be verified for storage or dispatch | Blocked | "Reprint pallet label" or use an authorized manual Pallet ID lookup |
 | Label print failed | Label did not print | Printer error | Warning | "Reprint label" (event is recorded; not rolled back) |
 | Unknown item | Item not enrolled | Unknown barcode | Blocked | "Ask supervisor to enrol item" |
 | Offline commit | Confirm placement cannot be sent | No connection | Offline | "Retry when connected" (scans stay queued) |
@@ -57,8 +57,7 @@ Date: 2026-12-10
 | Stop ready | Next stop shown | Pick sequence | Scan frame | "Scan pallet at position" |
 | Wrong pallet at position | Scanned pallet is not the one expected | Pallet moved or wrong stop | Cross | "Stop and tell supervisor" |
 | Count entry required | Count-level stop | Partial pick from pallet | Pallet | "Confirm count taken" |
-| Carton breakout required | Carton-mode stop | Box-level proof needed | Carton | "Print carton label and take box" |
-| Carton label printed | Box labelled | Breakout recorded | Tag | "Place box in pick tote" |
+| Carton quantity split required | Picked cartons are physically split from a source pallet | Source and destination pallet quantities must conserve | Pallet | "Record split quantity and destination Pallet ID" |
 | Stop short | Count below required | Missing stock | Warning | "Request alternate pallet" |
 | Alternate awaiting approval | Request sent | Supervisor decision needed | Approval (waiting) | "Continue other stops" |
 | Alternate rejected | Supervisor rejected | Decision recorded | Blocked | "Ask supervisor for next step" |

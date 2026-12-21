@@ -17,6 +17,66 @@ export const hasLiveDb = connectionString.length > 0;
 export const MIGRATIONS_DIR =
   process.env.WIMS_MIGRATIONS_DIR ?? path.resolve(__dirname, "../../../../supabase/migrations");
 
+// A few local files retain a four-digit historical label even though the
+// production ledger recorded them under a timestamp. Keep replay order tied
+// to the reconciled production ledger instead of raw filename order.
+const MIGRATION_VERSION_OVERRIDES: Record<string, string> = {
+  "0126_dashboard_workspace.sql": "0126",
+  "0127_repair_rbac_identity_helpers.sql": "0127",
+  "20261216115135_policy_documents_and_acceptances.sql": "0141",
+};
+
+/**
+ * Scoped integration-test fixture selection only. This is not a canonical
+ * production-ledger replay: the archive baseline is incomplete, one exact
+ * offline-scan source is outside this directory, and two timestamped
+ * health/AI migrations have distinct SQL from similarly named numbered files.
+ * Keep them out of these fixtures until their effects are reconciled; do not
+ * interpret exclusions as proof that the production changes were duplicates.
+ */
+const MIGRATION_REPLAY_EXCLUSIONS = new Set([
+  // Identical to archived 0072, which is outside this active-only scan. A
+  // canonical replay must include that source in its selected baseline.
+  "20261220100821_offline_scan_replay_receipts_baseline.sql",
+  // Exact normalized-source duplicate of 0130_personal_reminders.sql.
+  "20261216133941_0130_personal_reminders.sql",
+  // Distinct SQL from numbered 0142/0143; effect-level replay is unresolved.
+  "20261218092603_0133_sanitized_system_health_snapshots.sql",
+  "20261218092732_0134_assistant_knowledge_vectors.sql",
+  "20261218092946_0135_harden_assistant_vector_rpc_acl.sql",
+  "20261218093047_0136_harden_internal_rpc_acls.sql",
+  // Exact normalized-source duplicate of 0150_warehouse_layout_identity_helper.sql.
+  "20261220102009_warehouse_layout_capacity_identity_fix.sql",
+]);
+
+export function migrationOrderKey(file: string): string {
+  const override = MIGRATION_VERSION_OVERRIDES[file];
+  if (override) return `N${String(Number(override) * 1000).padStart(14, "0")}`;
+  const timestamp = file.match(/^(\d{14})_/);
+  if (timestamp) {
+    // Early timestamped sources carry their original four-digit migration
+    // number after the timestamp. Replay those in that schema sequence so
+    // 0120–0127 don't run before foundational migrations such as user_profiles.
+    const embeddedVersion = file.match(/^\d{14}_(\d{4})_/);
+    if (embeddedVersion && Number(timestamp[1]) < 20261218000000) {
+      return `N${String(Number(embeddedVersion[1]) * 1000).padStart(14, "0")}`;
+    }
+    // Later production migrations were applied after the numbered migration
+    // family and have no safe numeric alias in the local source history.
+    return `Z${timestamp[1]}`;
+  }
+
+  const minorMigration = file.match(/^(\d{4})01_/);
+  if (minorMigration) {
+    return `N${String(Number(minorMigration[1]) * 1000 + 1).padStart(14, "0")}`;
+  }
+  const numbered = file.match(/^(\d{4})_/);
+  if (numbered) {
+    return `N${String(Number(numbered[1]) * 1000).padStart(14, "0")}`;
+  }
+  return `Z${file}`;
+}
+
 export const STAFF_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1";
 export const NOBODY_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2";
 export const PARTY_USER_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3";
@@ -28,7 +88,21 @@ export function connect(): Sql {
 export function allMigrations(): string[] {
   return readdirSync(MIGRATIONS_DIR)
     .filter((f) => f.endsWith(".sql"))
-    .sort();
+    .sort((a, b) => migrationOrderKey(a).localeCompare(migrationOrderKey(b)) || a.localeCompare(b));
+}
+
+export function replayMigrations(): string[] {
+  return allMigrations().filter((file) => !MIGRATION_REPLAY_EXCLUSIONS.has(file));
+}
+
+export function migrationsBefore(target: string): string[] {
+  const targetKey = migrationOrderKey(target);
+  return replayMigrations().filter((file) => migrationOrderKey(file) < targetKey);
+}
+
+export function migrationsThrough(target: string): string[] {
+  const targetKey = migrationOrderKey(target);
+  return replayMigrations().filter((file) => migrationOrderKey(file) <= targetKey);
 }
 
 /** Find exactly one migration file whose name matches; throws a clear RED message if absent. */
@@ -63,13 +137,11 @@ export async function resetDatabase(sql: Sql) {
   await sql.unsafe(`DROP SCHEMA IF EXISTS storage CASCADE`);
   await sql.unsafe(`CREATE SCHEMA public`);
   await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS auth`);
-  // Hosted environments provide this protected helper outside the application
-  // migration chain. Keep the disposable vanilla-Postgres fixture equivalent
-  // for migration replay and normal authenticated-user tests.
+  // The application migration chain installs the protected password policy
+  // helper, so the disposable database only needs to pre-create its schema.
+  // Defining the helper here would make the real migration fail with a duplicate.
   await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS wims_security`);
   await sql.unsafe(`GRANT USAGE ON SCHEMA wims_security TO PUBLIC`);
-  await sql.unsafe(`CREATE OR REPLACE FUNCTION wims_security.password_allowed() RETURNS boolean
-    LANGUAGE sql STABLE AS $$ SELECT true $$`);
   await sql.unsafe(`
     CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
       SELECT nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid
@@ -77,20 +149,32 @@ export async function resetDatabase(sql: Sql) {
   await sql.unsafe(
     `CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$`,
   );
-  await sql.unsafe(`CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY)`);
+  // Keep the vanilla-Postgres Auth stand-in aligned with the Supabase Auth
+  // columns referenced by the migration chain. Password lifecycle migrations
+  // install a trigger on encrypted_password; an id-only stub masks whether
+  // that migration actually replays on PostgreSQL.
+  await sql.unsafe(`CREATE TABLE IF NOT EXISTS auth.users (
+    id uuid PRIMARY KEY,
+    encrypted_password text
+  )`);
   await sql.unsafe(`CREATE SCHEMA IF NOT EXISTS storage`);
-  await sql.unsafe(`CREATE OR REPLACE FUNCTION storage.foldername(object_name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$ SELECT string_to_array(trim(both '/' from object_name), '/') $$`);
+  await sql.unsafe(`CREATE OR REPLACE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$ SELECT string_to_array(trim(both '/' from name), '/') $$`);
   await sql.unsafe(`CREATE TABLE IF NOT EXISTS storage.buckets (
     id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false,
     file_size_limit bigint, allowed_mime_types text[])`);
   await sql.unsafe(
-    `CREATE TABLE IF NOT EXISTS storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text NOT NULL, name text NOT NULL DEFAULT '')`,
+    `CREATE TABLE IF NOT EXISTS storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text NOT NULL, name text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())`,
   );
   await sql.unsafe(`DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role; END IF;
   END $$;`);
+  // Mirror Supabase's default ability for authenticated callers to evaluate
+  // auth.uid()/auth.jwt() from RLS policies and security-invoker guards.
+  await sql.unsafe(`GRANT USAGE ON SCHEMA auth TO authenticated`);
+  await sql.unsafe(`GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated`);
+  await sql.unsafe(`GRANT EXECUTE ON FUNCTION auth.jwt() TO authenticated`);
 }
 
 /**

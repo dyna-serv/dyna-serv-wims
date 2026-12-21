@@ -3,7 +3,7 @@
 // must exist before the target, then applies the target. Collects NOTICEs.
 
 import postgres, { type Sql } from "postgres";
-import { allMigrations, applyMigrations, connectionString, findMigration, resetDatabase } from "./real-postgres";
+import { applyMigrations, connectionString, findMigration, migrationsBefore, resetDatabase } from "./real-postgres";
 
 export type Chain = { sql: Sql; notices: string[]; target: string };
 
@@ -16,7 +16,7 @@ export async function openChain(pattern: RegExp, description: string): Promise<C
   });
   const target = findMigration(pattern, description);
   await resetDatabase(sql);
-  await applyMigrations(sql, allMigrations().filter((f) => f < target));
+  await applyMigrations(sql, migrationsBefore(target));
   return { sql, notices, target };
 }
 

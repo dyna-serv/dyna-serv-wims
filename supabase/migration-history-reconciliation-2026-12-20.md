@@ -250,6 +250,49 @@ statements, so exact historical production-source comparison remains
 unavailable. See `supabase/migration-source-map-2026-12-21.csv` for each
 ledger row's source tree/file and verification state.
 
+## Current production ledger recheck (2026-12-21)
+
+A read-only query against project `umyvanbqxwoebvgcxjep` returned 89 ledger
+rows, matching the 89 version rows in the source map. The maximum version is
+`20261220182317` (`wrr_creation_drafts`). The source map therefore covers the
+current ledger version inventory; it does not establish historical SQL
+equivalence for the two rows whose production statement arrays are NULL.
+
+The current ledger was re-listed read-only during Phase 3 review and still has
+89 rows ending at `20261220182317`. A read-only `information_schema` query
+confirmed the live `public.user_profiles` columns: `id`, `display_name`,
+`status`, activation/deactivation fields, `created_at`, `updated_at`, and
+`password_changed_at`. Archived `0004_rbac_tables.sql` matches the pre-password-
+timestamp fields and status default/self-reference; the later password timestamp
+column is represented by archived follow-up SQL. This makes the archive a
+plausible disposable baseline candidate, not a trusted production baseline: its
+dependency order and historical source provenance are still unresolved.
+
+The source map shows four pairs with identical normalized MD5 values:
+`0130_personal_reminders` / `20261216133941_0130_personal_reminders`,
+`0144_harden_assistant_vector_rpc_acl` / `20261218092946_0135_harden_assistant_vector_rpc_acl`,
+`0145_grant_internal_rpc_execution` / `20261218093047_0136_harden_internal_rpc_acls`,
+and `0150_warehouse_layout_identity_helper` /
+`20261220102009_warehouse_layout_capacity_identity_fix`. Both ledger rows in
+each pair remain distinct in the source map. The local PostgreSQL fixture
+excludes the later exact-content source for the 0130 and 0150 pairs and the
+exact archived 0072 content for the active-only fixture. The timestamped
+20261218092603 and 20261218092732 files are not exact duplicates of numbered
+0142/0143: hashes differ and their grants/policies differ. They remain excluded
+pending effect-level reconciliation. These fixture selections are not a
+canonical replay or production-ledger rewrite. The two NULL-statement rows
+`20261214161537` and `20261214163820` still have no exact source SQL available
+from the production ledger, so those two dispositions remain unresolved.
+Read-only inspection of both ledger rows further confirmed `statements`,
+`rollback`, `created_by`, and `idempotency_key` are all NULL. The ledger cannot
+establish historical source equivalence for the mapped 0118/0119 files; those
+remain repository-history candidates only.
+
+The unledgered workflow SQL preserved from the workflow branch has been moved
+under `supabase/migration-candidates/` so Supabase's active migration scan
+cannot apply it accidentally. The candidate README lists these files and the
+remaining replay/source verification gates. No production DDL was applied.
+
 All other local SQL files remain preserved under
 `supabase/migration-archive/non-ledger/`; the source-specific outbound
 reconciliation DDL remains under `supabase/migration-candidates/`. These
@@ -305,3 +348,117 @@ mismatch in an approved additive candidate migration before wiring the action.
 The full safe execution plan must use the existing production ledger, establish
 the canonical baseline/replay, and produce zero unexpected pending versions
 before any production DDL. Do not run `supabase db push`.
+
+On 2026-12-21, the pallet-transfer candidate's newly added location-only
+update guard, transfer read policies, transfer event policy, and event type
+constraint were applied to a disposable clone of `wims_test`. PostgreSQL
+accepted the SQL; the expected transfer policies and column grant were present,
+and an unaudited pallet-location update was rejected. The clone was dropped
+afterward. This validates only the additive transfer guard block against that
+existing schema; it does not validate the full candidate or establish a
+canonical historical replay baseline.
+
+## Dispatch recovery and replay re-audit (2026-12-21)
+
+The current canonical dispatch action still resolves only the independently
+approved unchanged-quantity false alarm. It does not atomically reconcile
+changed quantities, reservations, source pallet contents, Inspection movement,
+or an approved FIFO/FEFO alternate. No replacement manifest is rebuilt and
+independently verified on that path. The UI is wired to the limited resolver,
+not to an end-to-end damage recovery. Candidate
+`20261221060004_outbound_discrepancy_physical_disposition.sql` targets a
+parallel legacy table family and requires a child Pallet ID even for an intact
+pallet move; it is not a replayable implementation of the approved canonical
+contract. Its prior replay note has been corrected in the source map and
+candidate README.
+
+Focused local dispatch tests passed 36/36 across four files (short-pick
+recovery helpers, outbound manifest aggregation, dispatch page, and manifest
+panel). These tests do not exercise the missing canonical resolver or a real
+PostgreSQL damage-to-alternate-to-replacement-manifest workflow. Production
+ledger remains at `20261220182317`. The exact SQL for rows
+`20261214161537` and `20261214163820` is not recoverable from their NULL
+ledger source fields; archived SQL and repository blobs are candidates, not
+proof of production-applied content. No canonical full-chain replay or
+production migration was performed.
+
+The latest read-only repository/baseline search found no trusted PostgreSQL
+dump, backup, or CI schema artifact. The 0118/0119 source attribution is
+high-confidence rather than absent: local files match archived copies and Git
+blobs, contemporaneous revision/task records describe successful disposable
+checks and atomic application, and production exposes the expected RPC names
+with `warehouse_layout_writer` ownership. Live `pg_proc.prosrc` lengths differ
+from the local SQL bodies, so exact historical SQL identity remains
+unverifiable. Keep the applied versions and current candidate files in place;
+do not renumber or replay them. This evidence does not validate a full
+canonical replay.
+
+The source-map CSV was then joined directly against the live migration ledger
+by `(version, name)`: all 89 rows matched, with zero unmapped production rows,
+zero missing local ledger pairs, and zero duplicate local versions. All 89
+active migration files exist; 87 normalized SQL sources match, while 0118 and
+0119 retain the high-confidence but historically unverifiable disposition.
+Four normalized SQL hashes occur more than once in the local map; the separate
+production versions are preserved rather than collapsed. Version/name
+reconciliation is complete. Full canonical replay is still blocked by lack of
+a trusted baseline and unresolved archive-source ordering/collisions; no
+production migration was applied.
+
+Independent audit of the replay helper found two incorrect “exact duplicate”
+labels: timestamped migrations `20261218092603` and `20261218092732` have
+different normalized hashes and material policy/grant differences from
+`0142`/`0143`. The helper still excludes them from scoped fixtures, but its
+comments and source-map dispositions now state that effect-level reconciliation
+is pending; those exclusions are not evidence that the ledger effects can be
+omitted. The helper also excludes timestamped `20261220100821`, whose identical
+source is archived as `0072` outside the active directory; a canonical replay
+must supply the archive source or it omits that effect. Migration-order unit
+tests pass 4/4 after the clarification. Full canonical replay remains blocked.
+
+To validate forward candidates without pretending the archive is canonical,
+the current production schema was exported schema-only and restored into a
+disposable PostgreSQL 17.6 instance. Catalog counts matched production across
+public tables, views, columns, constraints, policies, triggers, and functions.
+The recorded rehearsal reports nine forward candidate DDL files replayed sequentially in per-file
+transactions: unexpected receiving exceptions, pallet transfers, pallet stock
+count, inbound disposition, manifest child-source correction, pick-list
+revisions, allocation generations, canonical outbound source discrepancies,
+and item withdrawal pack policies. The two legacy discrepancy candidates
+`20261221060001` and `20261221060004` were excluded. Managed extensions unavailable
+in the local image were omitted, but the exact omitted set was not retained in
+the replay log. The dump lists `pg_cron`, `pg_net`, and `supabase_vault` among
+the managed extensions; the evidence does not establish that these were the
+only omitted extensions. The rehearsal cannot currently be independently
+reproduced from a retained command log. This validates
+only DDL compatibility against the current production schema snapshot; it does
+not resolve historical chain provenance or verify runtime RLS, concurrency,
+rollback, and the damaged alternate dispatch workflow. No production DDL was
+applied.
+
+A local forward-candidate rehearsal cloned `wims_test` into a disposable
+database and attempted candidate `20261220200522_pallet_aware_stock_count.sql`
+first. It stopped because `cycle_count_lines_pallet_shape_check` already
+exists in the starting clone; the migration transaction rolled back and the
+clone was dropped. This shows that `wims_test` already contains later
+stock-count candidate effects and cannot serve as a clean pre-candidate replay
+baseline. No production database was touched.
+
+## Outbound resolver runtime follow-up (2026-12-22)
+
+The current candidate-only outbound resolver was exercised against a
+disposable PostgreSQL 17 database restored from the available local schema-only
+production snapshot and the outbound candidate chain. The runtime attempt did
+not pass. It exposed trigger/function mismatches that were corrected in the
+candidate, including manifest-source parent lookup, Inspection child pallet
+provenance and capacity handling, movement column names, and separating source
+recount quantities from already-picked staging quantities. The latest run
+stopped on an unverified storage-position capacity fixture. The candidate has
+been edited since that run and was not replayed again.
+
+Independent review also found that the resolver voids and consumes the prior
+outbound pallet without an explicit pallet-level transfer of its already-picked
+good cartons into replacement staging. Replacement quantity conservation is
+therefore unresolved. This remains candidate work; none of these SQL changes
+were applied to production. Production application remains blocked by both
+runtime verification and the unresolved full source-to-ledger comparison and
+trusted historical replay baseline recorded above.

@@ -26,7 +26,7 @@ import {
   NOBODY_ID,
   PARTY_USER_ID,
   STAFF_ID,
-  allMigrations,
+  migrationsBefore,
   applyMigrations,
   asUser,
   attempt,
@@ -106,7 +106,7 @@ describe.skipIf(!hasLiveDb)("0082 inspection cases per lot group (real Postgres)
     sql = connect();
     await resetDatabase(sql);
     const target = findMigration(/_inspection_cases_per_lot_group\.sql$/, "inspection cases per lot group");
-    await applyMigrations(sql, allMigrations().filter((f) => f < target));
+    await applyMigrations(sql, migrationsBefore(target));
 
     const [p2] = await sql`INSERT INTO parties (code, name) VALUES ('LG-OTHER', 'Other Party') RETURNING id`;
     await seedAuthUsers(sql, p2.id as string);

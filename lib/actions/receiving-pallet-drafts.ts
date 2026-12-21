@@ -41,7 +41,7 @@ export type SaveReceivingPalletDraftResult =
 
 export type ReceivingPalletCommitResult =
   | { ok: true; replayed: boolean; palletId: string; locationLabel: string; cartons: number; inspection: boolean }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "over_quantity" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "unexpected_exception_open" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "over_quantity" | "item_not_enrolled" | "expiry_blocked" | "expiry_acknowledgement_required" | "idempotency_conflict" | "commit_failed"; reviewKey?:string };
 
 function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0,32).split("");
@@ -53,7 +53,7 @@ function stableUuid(seed: string): string {
 
 export type SplitReceivingPalletResult = { ok:true; firstDraftId:string; secondDraftId:string; palletIds:[string,string]; replayed:boolean } | { ok:false; code:"forbidden"|"network_restricted"|"invalid_input"|"not_found"|"invalid_status"|"split_mismatch"|"split_failed" };
 
-export type FinalizeMixedPalletWrrResult = {ok:true;replayed:boolean;lines:number;expectedCartons:number;receivedCartons:number;missingCartons:number}|{ok:false;code:"forbidden"|"network_restricted"|"invalid_input"|"not_found"|"invalid_status"|"pending_pallets"|"over_quantity"|"legacy_receiving_in_progress"|"finalize_failed"};
+export type FinalizeMixedPalletWrrResult = {ok:true;replayed:boolean;confirmed:boolean;lines:number;expectedCartons:number;receivedCartons:number;missingCartons:number}|{ok:false;code:"forbidden"|"network_restricted"|"invalid_input"|"not_found"|"invalid_status"|"pending_pallets"|"over_quantity"|"legacy_receiving_in_progress"|"unresolved_exceptions"|"finalize_failed"};
 
 /** Reconcile all committed pallet cartons to WRR totals and close every line. */
 export async function finalizeMixedPalletWrr(
@@ -72,7 +72,7 @@ export async function finalizeMixedPalletWrr(
       if(!wrr) return {ok:false as const,code:"not_found" as const};
       if(wrr.status==="confirmed"){
         const sums=await runRows(tx,"SELECT COALESCE(sum(COALESCE(wi.expected_carton_count,wi.expected_qty/NULLIF(i.spq,0))),0)::int expected,COALESCE(sum(wi.scanned_qty),0)::int received,count(*)::int lines FROM public.wrr_items wi LEFT JOIN public.items i ON i.id=wi.item_id WHERE wi.wrr_id=$1",[input.wrrId]);
-        const s=sums[0]??{}; return {ok:true as const,replayed:true,lines:Number(s.lines),expectedCartons:Number(s.expected),receivedCartons:Number(s.received),missingCartons:Math.max(0,Number(s.expected)-Number(s.received))};
+        const s=sums[0]??{}; return {ok:true as const,replayed:true,confirmed:true,lines:Number(s.lines),expectedCartons:Number(s.expected),receivedCartons:Number(s.received),missingCartons:Math.max(0,Number(s.expected)-Number(s.received))};
       }
       if(wrr.status!=="receiving_in_progress") return {ok:false as const,code:"invalid_status" as const};
       if((await runRows(tx,"SELECT 1 FROM public.receiving_pallet_drafts WHERE wrr_id=$1 AND status='staged' LIMIT 1",[input.wrrId])).length) return {ok:false as const,code:"pending_pallets" as const};
@@ -82,6 +82,20 @@ export async function finalizeMixedPalletWrr(
           EXISTS(SELECT 1 FROM public.pallet_contents pc JOIN public.inspection_cases ic ON ic.lot_id=pc.lot_id WHERE pc.wrr_item_id=wi.id AND ic.status IN ('open','failed')) inspection
         FROM public.wrr_items wi LEFT JOIN public.items i ON i.id=wi.item_id WHERE wi.wrr_id=$1 ORDER BY wi.id FOR UPDATE OF wi`,[input.wrrId]);
       if(!lines.length) return {ok:false as const,code:"invalid_status" as const};
+      const exceptions=await runRows(tx,`SELECT id,status,amended_wrr_item_id,carton_count
+        FROM public.receiving_unexpected_exceptions WHERE wrr_id=$1 AND status IN ('open','awaiting_receipt')
+        ORDER BY id FOR UPDATE`,[input.wrrId]);
+      const receivedExceptions:Row[]=[];
+      for(const exception of exceptions){
+        if(exception.status!=="awaiting_receipt"||!exception.amended_wrr_item_id){
+          return {ok:false as const,code:"unresolved_exceptions" as const};
+        }
+        const amendedLine=lines.find((line)=>String(line.id)===String(exception.amended_wrr_item_id));
+        if(!amendedLine||Number(amendedLine.received)!==Number(exception.carton_count)){
+          return {ok:false as const,code:"unresolved_exceptions" as const};
+        }
+        receivedExceptions.push(exception);
+      }
       let expectedTotal=0,receivedTotal=0;
       for(const line of lines){
         const spq=Number(line.spq??0); const expected=line.expected_carton_count==null?Number(line.expected_qty)/spq:Number(line.expected_carton_count);
@@ -89,16 +103,31 @@ export async function finalizeMixedPalletWrr(
         if(!Number.isSafeInteger(expected)||expected<1||received>expected||received<Number(line.scanned_qty)) return {ok:false as const,code:"over_quantity" as const};
         expectedTotal+=expected; receivedTotal+=received;
       }
+      for(const exception of receivedExceptions){
+        await runRows(tx,`UPDATE public.receiving_unexpected_exceptions
+          SET status='received',received_by=$2,received_at=now()
+          WHERE id=$1 AND status='awaiting_receipt'`,[exception.id,session.userId]);
+        await runRows(tx,`INSERT INTO public.audit_log
+          (actor_user_id,actor_role,action,entity_type,entity_id,audit_module,audit_severity,diff_data,correlation_id)
+          VALUES ($1,$2,'receiving_unexpected_exception_received','receiving_unexpected_exceptions',$3,
+            'receiving','warning',$4::jsonb,gen_random_uuid())`,[session.userId,permission.context.activeRoleKeys[0]??"warehouse_staff",String(exception.id),JSON.stringify({wrrId:input.wrrId,amendedWrrItemId:String(exception.amended_wrr_item_id),cartons:Number(exception.carton_count)})]);
+      }
       const committedAt=new Date();
+      const shortagePending=lines.some((line)=>{
+        const spq=Number(line.spq); const expected=line.expected_carton_count==null?Number(line.expected_qty)/spq:Number(line.expected_carton_count);
+        return Number(line.received)<expected;
+      });
       for(const line of lines){
         const spq=Number(line.spq); const expected=line.expected_carton_count==null?Number(line.expected_qty)/spq:Number(line.expected_carton_count); const received=Number(line.received);
         if(received<expected) await runRows(tx,`INSERT INTO public.receiving_discrepancies (wrr_id,wrr_item_id,expected_cartons,received_cartons,missing_cartons)
           VALUES ($1,$2,$3,$4,$5) ON CONFLICT (wrr_item_id) DO UPDATE SET expected_cartons=EXCLUDED.expected_cartons,received_cartons=EXCLUDED.received_cartons,missing_cartons=EXCLUDED.missing_cartons,updated_at=now()`,[input.wrrId,line.id,expected,received,expected-received]);
         await runRows(tx,"UPDATE public.wrr_items SET committed_at=$2,scanned_qty=$3,disposition=$4 WHERE id=$1 AND committed_at IS NULL",[line.id,committedAt,received,line.inspection?"inspect":"store"]);
       }
-      const confirmed=await runRows(tx,"UPDATE public.wrr_documents SET status='confirmed',confirmed_at=now(),confirmed_by_user_id=$2,updated_at=now() WHERE id=$1 AND status='receiving_in_progress' RETURNING id",[input.wrrId,session.userId]);
-      if(!confirmed.length) return {ok:false as const,code:"invalid_status" as const};
-      return {ok:true as const,replayed:false,lines:lines.length,expectedCartons:expectedTotal,receivedCartons:receivedTotal,missingCartons:expectedTotal-receivedTotal};
+      const inspectionPending=lines.some((line)=>line.inspection===true);
+      const remainsOpen=inspectionPending||shortagePending;
+      const confirmed=remainsOpen?[]:await runRows(tx,"UPDATE public.wrr_documents SET status='confirmed',confirmed_at=now(),confirmed_by_user_id=$2,updated_at=now() WHERE id=$1 AND status='receiving_in_progress' RETURNING id",[input.wrrId,session.userId]);
+      if(!remainsOpen&&!confirmed.length) return {ok:false as const,code:"invalid_status" as const};
+      return {ok:true as const,replayed:false,confirmed:!remainsOpen,lines:lines.length,expectedCartons:expectedTotal,receivedCartons:receivedTotal,missingCartons:expectedTotal-receivedTotal};
     });
     if(result.kind==="unauthenticated") return {ok:false,code:"forbidden"};
     return result.value;
@@ -198,6 +227,9 @@ export async function commitReceivingPalletDraft(
       }
       if (draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
       if (draft.wrr_status !== "receiving_in_progress") return { ok: false as const, code: "invalid_status" as const };
+      const unresolvedException = (await runRows(tx, `SELECT id FROM public.receiving_unexpected_exceptions
+        WHERE pallet_draft_id=$1 AND status='open' LIMIT 1 FOR UPDATE`, [input.draftId]))[0];
+      if (unresolvedException) return { ok: false as const, code: "unexpected_exception_open" as const };
 
       const location = (await runRows(tx, `SELECT id, label, location_type, is_active, max_cbm_capacity
         FROM public.locations WHERE lower(btrim(label))=lower(btrim($1)) FOR UPDATE`, [locationLabel]))[0];

@@ -1,6 +1,15 @@
 # Party & Item Enrollment — Implementation Plan
 
 Status: Approved
+
+## Approved SPQ item-policy enrollment amendment
+
+- [ ] Add the per-item/per-model `item_withdrawal_pack_policies` table and edit controls with defaults supplied by the selected Inventory Model: Supplies=`loose_allowed`, VMI/Trading=`required`.
+- [ ] Permit only `items.manage` users to change the policy; explain required/advisory/loose-allowed meaning in the form and show that policy edits do not rewrite existing stock or documents.
+- [ ] Validate positive integer SPQ and compatible UOM/model policy; retain item policy and SPQ version evidence for draft revalidation.
+- [ ] Add permission, validation, model-default, history, and mobile form tests.
+
+Approval: Product Owner User, explicit request to design and implement SPQ withdrawal, 2026-12-21; second approver System standing approval convention, 2026-12-21.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 
 ## Implementation gate

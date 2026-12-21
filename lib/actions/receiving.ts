@@ -1060,10 +1060,10 @@ export async function uploadAndParseCiplDocument(
       parseResult,
     };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.error("CIPL document processing failed", err);
     return {
       ok: false,
-      error: `Document processing error: ${errorMsg}`,
+      error: "The document could not be processed. Check that it is a supported file and try again, or enter the lines manually.",
     };
   }
 }

@@ -26,6 +26,8 @@ import { eq } from "drizzle-orm";
 import { getWrrDocument, getWrrPutawayAllocations } from "@/lib/db/queries/receiving";
 import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 import { resolveReceivingDiscrepancy } from "@/lib/actions/receiving-discrepancies";
+import { receivingUnexpectedExceptions } from "@/lib/db/schema/receiving_unexpected_exceptions";
+import { resolveUnexpectedReceivingException } from "@/lib/actions/receiving-unexpected-exceptions";
 import { startReceiving, getCiplSignedUrl, cancelWrr } from "@/lib/actions/receiving";
 import { FlaskConical, ChevronRight } from "@/components/ui/icons";
 import { CiplDocumentLink, type SignedUrlResult } from "./_components/CiplDocumentLink";
@@ -63,7 +65,7 @@ const FLOW_LABELS: Record<string, string> = {
 
 interface PageProps {
   params: Promise<{ wrrId: string }>;
-  searchParams?: Promise<{ startError?: string; discrepancyError?: string; discrepancyResult?: string }>;
+  searchParams?: Promise<{ startError?: string; discrepancyError?: string; discrepancyResult?: string; unexpectedError?: string; unexpectedResult?: string }>;
 }
 
 const START_RECEIVING_ERRORS: Record<string, string> = {
@@ -123,6 +125,13 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
     // The feature migration may not yet be applied; the existing WRR view
     // remains usable until the deployment migration is completed.
   }
+  let unexpectedExceptions: Array<typeof receivingUnexpectedExceptions.$inferSelect> = [];
+  let unexpectedExceptionsAvailable = true;
+  try {
+    unexpectedExceptions = await db.select().from(receivingUnexpectedExceptions).where(eq(receivingUnexpectedExceptions.wrrId, wrrId));
+  } catch {
+    unexpectedExceptionsAvailable = false;
+  }
   const discrepancyPermission = await requirePermission(resolver, "receiving.discrepancy_resolve");
   const canResolveDiscrepancy = discrepancyPermission.kind === "authorized";
 
@@ -134,6 +143,17 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
     const result = await resolveReceivingDiscrepancy(discrepancyId, resolution, notes);
     if (!result.ok) redirect(`/receiving/${wrrId}?discrepancyError=resolution_failed`);
     redirect(`/receiving/${wrrId}?discrepancyResult=resolved`);
+  }
+  async function handleResolveUnexpectedException(formData: FormData): Promise<void> {
+    "use server";
+    const result = await resolveUnexpectedReceivingException({
+      exceptionId: String(formData.get("exceptionId") ?? ""),
+      outcome: String(formData.get("outcome") ?? "") as "wrr_amended" | "wrr_amended_inspection" | "returned_to_vendor",
+      notes: String(formData.get("notes") ?? ""),
+      physicalReturnAttested: formData.get("physicalReturnAttested") === "on",
+    });
+    if (!result.ok) redirect(`/receiving/${wrrId}?unexpectedError=resolution_failed`);
+    redirect(`/receiving/${wrrId}?unexpectedResult=reviewed`);
   }
   const inspectionAllocations = putawayAllocations.filter(
     (a) =>
@@ -361,6 +381,55 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
           </div>
         </div>
       )}
+
+      {!unexpectedExceptionsAvailable ? (
+        <section role="status" className="mt-6 rounded-2xl border border-status-held/30 bg-status-held/5 p-4">
+          <h2 className="font-heading text-heading-sm font-bold text-on-surface">Unexpected receiving exceptions unavailable</h2>
+          <p className="mt-1 font-body text-body-md text-text-grey">The exception record could not be loaded. Refresh this WRR before continuing; its receiving status has not been changed.</p>
+        </section>
+      ) : unexpectedExceptions.length > 0 ? (
+        <section aria-labelledby="unexpected-exceptions-heading" className="mt-6 rounded-2xl border border-status-held/30 bg-surface-white p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="unexpected-exceptions-heading" className="font-heading text-heading-sm font-bold text-on-surface">Unexpected item and lot exceptions</h2>
+              <p className="mt-1 font-body text-body-md text-text-grey">The WRR stays open while an exception is open or its approved pallet quantity is awaiting receipt.</p>
+            </div>
+            <span className="rounded-full bg-status-held/10 px-3 py-1 font-label text-label font-bold text-status-held">{unexpectedExceptions.filter((exception) => exception.status === "open" || exception.status === "awaiting_receipt").length} unresolved</span>
+          </div>
+          {query.unexpectedError && <p role="alert" className="mt-3 rounded-lg border border-rose-300 bg-rose-50 p-3 font-body text-body-md text-rose-900">The exception was not resolved. Refresh this WRR and try again.</p>}
+          {query.unexpectedResult && <p role="status" className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 font-body text-body-md text-emerald-900">Supervisor review was recorded. Check the current exception status below.</p>}
+          <div className="mt-4 space-y-3">
+            {unexpectedExceptions.map((exception) => (
+              <article key={exception.id} className="rounded-xl border border-outline-variant/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-body text-body-md font-bold text-on-surface">{exception.itemCode} · Lot {exception.lotNumber}</h3>
+                  <span className="rounded-full bg-status-held/10 px-2.5 py-1 font-label text-label font-bold uppercase text-status-held">{exception.status.replaceAll("_", " ")}</span>
+                </div>
+                <p className="mt-1 font-body text-body-md text-text-grey">Pallet {exception.palletId} · {exception.cartonCount} cartons · {exception.quantity.toLocaleString()} units</p>
+                <p className="mt-1 font-body text-body-md text-text-grey">Recorded reason: {exception.reason}</p>
+                {exception.resolutionNotes && <p className="mt-1 font-body text-body-md text-text-grey">Review note: {exception.resolutionNotes}</p>}
+                {canResolveDiscrepancy && exception.status === "open" && (
+                  <form action={handleResolveUnexpectedException} className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
+                    <input type="hidden" name="exceptionId" value={exception.id} />
+                    <label className="grid gap-1 font-label text-label text-on-surface">Supervisor outcome
+                      <select name="outcome" className="min-h-14 rounded-xl border border-outline-variant bg-surface-white px-3 font-body text-body-md">
+                        <option value="wrr_amended">Amend WRR; receive to Storage</option>
+                        <option value="wrr_amended_inspection">Amend WRR; route to Inspection</option>
+                        <option value="returned_to_vendor">Return to vendor</option>
+                      </select>
+                    </label>
+                    <label className="grid gap-1 font-label text-label text-on-surface">Review note
+                      <input name="notes" required minLength={3} maxLength={1000} className="min-h-14 rounded-xl border border-outline-variant bg-surface-white px-3 font-body text-body-md" />
+                    </label>
+                    <label className="flex min-h-14 items-start gap-2 font-body text-body-sm text-on-surface sm:col-span-2"><input type="checkbox" name="physicalReturnAttested" className="mt-1 h-5 w-5" /><span>For a vendor return, confirm the unexpected goods have physically left the warehouse before recording that outcome.</span></label>
+                    <button type="submit" className="min-h-14 rounded-xl bg-primary px-4 font-heading text-body-md font-bold text-surface-white">Record review</button>
+                  </form>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {discrepancies.length > 0 && (
         <section className="mt-6 rounded-xl border border-status-held/30 bg-surface-white p-5 shadow-elevation-1" aria-labelledby="osd-resolution-title">

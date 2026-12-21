@@ -1,7 +1,7 @@
 // `item_categories` & `items` — specs/01-core-data-model/design.md §1.2
-import { pgTable, uuid, varchar, text, integer, decimal, boolean, timestamp, check } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, integer, decimal, boolean, timestamp, check, primaryKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { flowTypeEnum, vmiMovementCategoryEnum } from "./enums";
+import { flowTypeEnum, vmiMovementCategoryEnum, withdrawalPackPolicyEnum } from "./enums";
 import { parties } from "./parties";
 
 export const itemCategories = pgTable("item_categories", {
@@ -61,4 +61,13 @@ export const items = pgTable("items", {
   expiryPolicyValid: check("items_expiry_policy_valid", sql`${table.expiryPolicy} IN ('block_release', 'allow_with_acknowledgement')`),
   expiryPolicyVersionPositive: check("items_expiry_policy_version_positive", sql`${table.expiryPolicyVersion} > 0`),
   scanModeValid: check("items_scan_mode_valid", sql`${table.scanMode} IN ('pallet', 'carton')`),
+}));
+
+export const itemWithdrawalPackPolicies = pgTable("item_withdrawal_pack_policies", {
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }).notNull(),
+  flowType: flowTypeEnum("flow_type").notNull(),
+  policy: withdrawalPackPolicyEnum("policy").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  itemModelPk: primaryKey({ columns: [table.itemId, table.flowType], name: "item_withdrawal_pack_policies_pkey" }),
 }));

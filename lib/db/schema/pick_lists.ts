@@ -1,6 +1,7 @@
 // `pick_lists` & `pick_list_items` — specs/01-core-data-model/design.md §1.2
-import { pgTable, uuid, varchar, text, integer, decimal, timestamp, jsonb } from "drizzle-orm/pg-core";
-import { flowTypeEnum, pickListStatusEnum } from "./enums";
+import { pgTable, uuid, varchar, text, integer, decimal, timestamp, jsonb, check } from "drizzle-orm/pg-core";
+import { flowTypeEnum, pickListStatusEnum, withdrawalPackPolicyEnum } from "./enums";
+import { sql } from "drizzle-orm";
 import { parties } from "./parties";
 import { items } from "./items";
 import { locations } from "./locations";
@@ -43,6 +44,12 @@ export const pickListItems = pgTable("pick_list_items", {
   qty: integer("qty").notNull(), // Qty
   spq: integer("spq").notNull(), // SPQ — snapshot only; SPQ-multiple enforcement is application-layer, owned by 08's allocation engine (design.md §3 item 9), not a DB CHECK here.
   numberOfBoxes: integer("number_of_boxes").notNull(), // No. of Packages/Boxes
+  looseUnitQuantity: integer("loose_unit_quantity").notNull().default(0),
+  packPolicySnapshot: withdrawalPackPolicyEnum("pack_policy_snapshot").notNull(),
   unitPrice: decimal("unit_price", { precision: 12, scale: 4 }), // Priced on Document
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+  supersededAt: timestamp("superseded_at", { withTimezone: true }),
+  supersededByRevisionId: uuid("superseded_by_revision_id"),
+}, (table) => ({
+  packQuantityConservation: check("pick_list_items_pack_quantity_conservation", sql`${table.looseUnitQuantity} >= 0 AND ${table.looseUnitQuantity} < ${table.spq} AND ${table.qty} = ${table.numberOfBoxes} * ${table.spq} + ${table.looseUnitQuantity}`),
+}));

@@ -74,6 +74,7 @@ import {
   validateReceivingOrganization,
   validateVmiEndCustomer,
 } from "@/lib/organizations/relationship-contract";
+import { defaultWithdrawalPackPolicy } from "@/lib/withdrawal/spq-policy";
 
 const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
@@ -665,7 +666,7 @@ export async function commitWithdrawal(
     const [insertedCommitment] = await db
       .insert(inventoryCommitments)
       .values({
-        commitmentNumber: `CMT-${Date.now()}`,
+        commitmentNumber: `CMT-${Date.now()}-${randomUUID().slice(0, 8)}`,
         pickListId,
         status: "active",
         expiresAt,
@@ -694,7 +695,9 @@ export async function commitWithdrawal(
           spq: line.spq,
           // Authoritative qty is base-unit pieces. The document also freezes
           // the physical box count required at dispatch.
-          numberOfBoxes: line.qty / positiveInteger(line.spq),
+          numberOfBoxes: Math.floor(line.qty / positiveInteger(line.spq)),
+          looseUnitQuantity: line.qty % positiveInteger(line.spq),
+          packPolicySnapshot: defaultWithdrawalPackPolicy(data.flowType),
           ...(data.flowType === "vmi" ? { unitPrice: line.sellingPrice ?? null } : {}),
         })
         .returning();

@@ -38,10 +38,12 @@ import { suggestPutawayLocations } from "@/lib/db/queries/locations";
 import type { PutawayCandidate } from "@/lib/db/queries/locations";
 import { recordScan, startReceiving, commitWrrLine, closeWrrWithShortage } from "@/lib/actions/receiving";
 import { finalizeMixedPalletWrr } from "@/lib/actions/receiving-pallet-drafts";
+import { workflowValidationSummary } from "@/lib/ui/user-messages";
 import type { WrrItemRow } from "@/lib/db/queries/receiving";
 import { OfflineReceivingScanForm } from "./_components/OfflineReceivingScanForm";
 import { PutawayLocationSelector } from "./_components/PutawayLocationSelector";
 import { ReceiveDiscrepancyClient } from "./_components/ReceiveDiscrepancyClient";
+import { UnexpectedReceivingExceptionForm } from "./_components/UnexpectedReceivingExceptionForm";
 import { OnlineOnlySubmitButton } from "@/components/floor/OnlineOnlySubmitButton";
 import type { LotGroupInput } from "@/lib/receiving/commit-validation";
 import {
@@ -100,6 +102,8 @@ function getCommitErrorMessage(reason: string): string {
       return "The item, lot, or location changed while this line was open. Refresh the page, reselect the lot groups and locations, then retry.";
     case "location_over_capacity":
       return "A selected Storage location no longer has enough capacity. Refresh the locations and choose another position before retrying.";
+    case "unexpected_exception_open":
+      return "This pallet has an unresolved unexpected item or lot. Keep it staged and ask a supervisor to review the exception before placement.";
     case "not_found":
       return "This line could not be found.";
     case "commit_failed":
@@ -128,6 +132,7 @@ interface PageProps {
     expected?: string;
     received?: string;
     missing?: string;
+    confirmed?: string;
   }>;
 }
 
@@ -151,6 +156,7 @@ export default async function ReceiveFloorPage({
     expected: expectedParam,
     received: receivedParam,
     missing: missingParam,
+    confirmed: confirmedParam,
   } = await searchParams;
 
   const resolver = await createPageResolver();
@@ -241,7 +247,7 @@ export default async function ReceiveFloorPage({
       redirect(`/receiving/${wrrId}/receive?result=started`);
     }
     redirect(
-      `/receiving/${wrrId}/receive?result=start_error&reason=${encodeURIComponent(startResult.errors.join("|"))}`,
+      `/receiving/${wrrId}/receive?result=start_error&reason=${encodeURIComponent(workflowValidationSummary("receiving", startResult.errors))}`,
     );
   }
 
@@ -277,7 +283,7 @@ export default async function ReceiveFloorPage({
     "use server";
     const actionResolver=await createPageResolver();
     const outcome=await finalizeMixedPalletWrr(actionResolver,{wrrId,presenceAttested:formData.get("presenceAttested")==="on"});
-    if(outcome.ok) redirect(`/receiving/${wrrId}/receive?result=reconciled&expected=${outcome.expectedCartons}&received=${outcome.receivedCartons}&missing=${outcome.missingCartons}`);
+    if(outcome.ok) redirect(`/receiving/${wrrId}/receive?result=reconciled&confirmed=${outcome.confirmed}&expected=${outcome.expectedCartons}&received=${outcome.receivedCartons}&missing=${outcome.missingCartons}`);
     redirect(`/receiving/${wrrId}/receive?result=reconcile_error&reason=${outcome.code}`);
   }
 
@@ -352,7 +358,7 @@ export default async function ReceiveFloorPage({
       );
     } else {
       redirect(
-        `/receiving/${wrrId}/receive?result=commit_error&line=${encodeURIComponent(wrrItemId)}&reason=${encodeURIComponent(commitResult.errors.join("|"))}`
+        `/receiving/${wrrId}/receive?result=commit_error&line=${encodeURIComponent(wrrItemId)}&reason=${encodeURIComponent(workflowValidationSummary("receiving", commitResult.errors))}`
       );
     }
   }
@@ -437,7 +443,7 @@ export default async function ReceiveFloorPage({
       {palletPlaced&&<p role="status" className="mt-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md">Pallet {palletParam??""} was placed at {locationParam??"the scanned location"}. {cartonsParam??"0"} cartons were posted.</p>}
       {palletSplit&&<p role="status" className="mt-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md">The old label was cancelled. New Pallet IDs were issued: {firstPalletParam??""} and {secondPalletParam??""}. Scan and place both child pallets.</p>}
       {splitError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="network_restricted"?"Pallet splits are available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.":reasonParam==="split_mismatch"?"Each child pallet needs cartons, and the two child counts must equal the original contents. Review the split counts and retry.":"The staged pallet could not be split. Refresh the WRR and check whether the label was already cancelled."}</p>}
-      {reconcileError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="pending_pallets"?"Finish or split every staged pallet before reconciling the WRR.":reasonParam==="over_quantity"?"Received cartons exceed the WRR expectation. Review the pallet contents.":reasonParam==="legacy_receiving_in_progress"?"A line-based scan is still open. Complete it before reconciling physical pallets.":"The WRR could not be reconciled. Refresh the page and try again."}</p>}
+      {reconcileError&&<p role="alert" className="mt-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md">{reasonParam==="pending_pallets"?"Finish or split every staged pallet before reconciling the WRR.":reasonParam==="over_quantity"?"Received cartons exceed the WRR expectation. Review the pallet contents.":reasonParam==="legacy_receiving_in_progress"?"A line-based scan is still open. Complete it before reconciling physical pallets.":reasonParam==="unresolved_exceptions"?"An unexpected item or lot still needs supervisor review, or its approved quantity has not been received on a pallet. The WRR remains open.":"The WRR could not be reconciled. Refresh the page and try again."}</p>}
       {receivableLineCount===0&&<p role="status" className="mt-4 rounded-xl border border-status-pending/40 bg-status-pending p-4 font-body text-body-md">No open WRR lines have an active enrolled item and carton quantity. Return to the WRR to review item enrollment and expected packaging.</p>}
       {stagedPalletDrafts.length>0&&<section className="mt-4 rounded-2xl border border-outline-variant/40 bg-surface-white p-4">
         <h2 className="font-heading text-body-lg font-bold">Pallet labels</h2>
@@ -450,6 +456,7 @@ export default async function ReceiveFloorPage({
         <label className="mt-3 flex min-h-14 items-start gap-3 font-body text-body-md"><input type="checkbox" name="presenceAttested" required className="mt-1 h-5 w-5"/><span>I reviewed the pallet totals and confirm the receipt count is final.</span></label>
         <button type="submit" className="mt-3 min-h-16 w-full rounded-xl bg-primary px-4 font-heading text-body-lg font-bold text-surface-white">Finish and reconcile receipt</button>
       </form>}
+      {isReceivable&&<UnexpectedReceivingExceptionForm wrrId={wrrId} drafts={stagedPalletDrafts.filter((draft)=>draft.status==="staged").map(({id,palletId})=>({id,palletId}))}/>}
     </main>;
   }
 
@@ -495,8 +502,8 @@ export default async function ReceiveFloorPage({
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-5 pb-8">
         {palletPlaced && <div role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md text-on-surface">Pallet {palletParam ?? ""} was placed at {locationParam ?? "the scanned location"}. {cartonsParam ?? "0"} cartons were posted. Continue with the next physical pallet or reconcile the WRR.</div>}
         {palletSplit && <div role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md text-on-surface">The staged pallet was cancelled and split into new labels: {firstPalletParam ?? "first pallet"} and {secondPalletParam ?? "second pallet"}. Open the labels below, then scan each destination.</div>}
-        {reconciled && <div role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md text-on-surface">WRR reconciliation is complete: {receivedParam ?? "0"} of {expectedParam ?? "0"} cartons received, {missingParam ?? "0"} missing. The confirmed WRR is ready for review.</div>}
-        {reconcileError && <div role="alert" className="mb-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md text-on-surface">{reasonParam === "pending_pallets" ? "Finish or split every staged pallet before reconciling the WRR." : reasonParam === "over_quantity" ? "Received cartons exceed the WRR expectation. Review the pallet contents before continuing." : reasonParam === "legacy_receiving_in_progress" ? "A line-based receiving scan is still open. Complete that scan before reconciling physical pallets." : "The WRR could not be reconciled. Refresh the page and try again; posted pallet inventory remains recorded."}</div>}
+        {reconciled && <div role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 font-body text-body-md text-on-surface">{confirmedParam === "true" ? `WRR reconciliation is complete: ${receivedParam ?? "0"} of ${expectedParam ?? "0"} cartons received, ${missingParam ?? "0"} missing. The confirmed WRR is ready for review.` : `Pallet totals were reconciled: ${receivedParam ?? "0"} of ${expectedParam ?? "0"} cartons received, ${missingParam ?? "0"} missing. The WRR remains open while the shortage or inspection case is resolved.`}</div>}
+        {reconcileError && <div role="alert" className="mb-4 rounded-xl border border-status-error/30 bg-status-error/5 p-4 font-body text-body-md text-on-surface">{reasonParam === "pending_pallets" ? "Finish or split every staged pallet before reconciling the WRR." : reasonParam === "over_quantity" ? "Received cartons exceed the WRR expectation. Review the pallet contents before continuing." : reasonParam === "legacy_receiving_in_progress" ? "A line-based receiving scan is still open. Complete that scan before reconciling physical pallets." : reasonParam === "unresolved_exceptions" ? "An unexpected item or lot still needs supervisor review, or its approved quantity has not been received on a pallet. The WRR remains open." : "The WRR could not be reconciled. Refresh the page and try again; posted pallet inventory remains recorded."}</div>}
         {stagedPalletDrafts.length > 0 && (
           <section aria-labelledby="saved-pallets-heading" className="mb-4 rounded-xl border border-outline-variant/50 bg-surface-white p-4">
             <h2 id="saved-pallets-heading" className="font-heading text-body-lg font-bold text-on-surface">Physical pallet labels</h2>

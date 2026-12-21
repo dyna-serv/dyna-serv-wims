@@ -21,6 +21,7 @@ export const AUDIT_ACTIONS = {
   security_policy_updated: { module: "system_config", severity: "warning" },
   trading_price_override: { module: "financial_billing", severity: "warning" },
   receiving_discrepancy_resolved: { module: "floor_stock", severity: "info" },
+  inbound_pallet_disposition_applied: { module: "floor_stock", severity: "warning" },
   pick_list_shortage_reported: { module: "floor_stock", severity: "warning" },
   wrr_imported_from_cipl: { module: "floor_stock", severity: "info" },
   expiry_policy_changed: { module: "floor_stock", severity: "warning" },

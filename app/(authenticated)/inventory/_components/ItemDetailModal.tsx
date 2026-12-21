@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { userFacingError } from "@/lib/ui/user-messages";
 import {
   X,
   Package,
   Layers,
   Calendar,
   Building2,
-  Barcode,
   ArrowDownRight,
   ArrowUpRight,
   ArrowRight,
@@ -80,11 +80,11 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             setItemDetail(res.item);
             setMovements(res.movements || []);
           } else {
-            setError(res.error || "Failed to load master item details");
+            setError(userFacingError(res.error, "Item details could not be loaded. Refresh and try again."));
           }
         })
         .catch((err) => {
-          setError(err?.message || "Failed to fetch item data");
+          setError("Item details could not be loaded. Check your connection and try again.");
         })
         .finally(() => {
           setLoading(false);
@@ -384,19 +384,12 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                   {/* Identifiers Grid */}
                   <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs space-y-4 sm:p-5">
                     <h3 className="font-heading text-eyebrow uppercase text-brand-navy flex items-center gap-2">
-                      <Barcode size={15} /> Master Identifiers & Hierarchy
+                      <Tag size={15} /> Master Identifiers & Hierarchy
                     </h3>
                     <div className="grid min-w-0 grid-cols-2 gap-3 text-xs sm:gap-4 md:grid-cols-4 *:min-w-0 [&_p]:wrap-break-word">
                       <div>
                         <span className="text-text-grey font-medium">Dyna-Serv Item Code</span>
                         <p className="font-mono font-bold text-slate-900 mt-0.5">{itemDetail?.code || groupedItem.itemCode}</p>
-                      </div>
-                      <div>
-                        <span className="text-text-grey font-medium">Master Barcode</span>
-                        <p className="font-mono font-bold text-slate-900 mt-0.5 flex items-center gap-1">
-                          <Barcode size={13} className="text-slate-400" />
-                          {itemDetail?.barcode || "—"}
-                        </p>
                       </div>
                       <div>
                         <span className="text-text-grey font-medium">Customer Item Code (PN)</span>

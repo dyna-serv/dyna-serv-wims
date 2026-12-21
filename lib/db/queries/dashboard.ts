@@ -384,7 +384,7 @@ export async function getDashboardDeliveryPerformance(filters: DashboardWidgetFi
     deliveryConditions.push(eq(pickLists.status, "dispatched"));
     if (filters.organizationId) deliveryConditions.push(eq(pickLists.customerPartyId, filters.organizationId));
     if (filters.inventoryModel && filters.inventoryModel !== "all") deliveryConditions.push(eq(pickLists.flowType, filters.inventoryModel));
-    if (filters.locationId) deliveryConditions.push(sql`${pickLists.id} in (select ${pickListItems.pickListId} from ${pickListItems} where ${pickListItems.locationId} = ${filters.locationId})`);
+    if (filters.locationId) deliveryConditions.push(sql`${pickLists.id} in (select ${pickListItems.pickListId} from ${pickListItems} where ${pickListItems.locationId} = ${filters.locationId} and ${pickListItems.supersededAt} is null)`);
     const rawDelivery = await db
       .select({
         monthStr: sql<string>`to_char(${monthBucket}, 'Mon YYYY')`,

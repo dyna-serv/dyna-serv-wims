@@ -33,7 +33,7 @@ import {
   NOBODY_ID,
   PARTY_USER_ID,
   STAFF_ID,
-  allMigrations,
+  migrationsThrough,
   applyMigrations,
   asAnon,
   asUser,
@@ -93,7 +93,7 @@ describe.skipIf(!hasLiveDb)("pallets (real Postgres)", () => {
     findMigration(/_pallets\.sql$/, "pallets table"); // fail RED if the pallets migration is absent
     await applyMigrations(
       sql,
-      allMigrations().filter((f) => f <= findMigration(/_one_pallet_per_position\.sql$/, "one pallet per position")),
+      migrationsThrough(findMigration(/_one_pallet_per_position\.sql$/, "one pallet per position")),
     );
 
     const [p2] = await sql`INSERT INTO parties (code, name) VALUES ('PLT-OTHER', 'Other Party') RETURNING id`;

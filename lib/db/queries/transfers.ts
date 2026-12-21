@@ -266,6 +266,7 @@ export type InspectionCaseListRow = {
 export type InspectionCaseDetailRow = InspectionCaseListRow & {
   itemUom: string;
   qtyToInspect: number;
+  resolutionVersion: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -381,6 +382,7 @@ export async function getInspectionCase(
       partyName: parties.name,
       flowType: inspectionCases.flowType,
       status: inspectionCases.status,
+      resolutionVersion: inspectionCases.resolutionVersion,
       openedBy: inspectionCases.openedBy,
       openedAt: inspectionCases.openedAt,
       resolvedBy: inspectionCases.resolvedBy,
@@ -393,7 +395,7 @@ export async function getInspectionCase(
     .innerJoin(items, eq(lots.itemId, items.id))
     .innerJoin(parties, eq(inspectionCases.partyId, parties.id))
     .where(eq(inspectionCases.id, caseId))) as Array<
-    Omit<InspectionCaseDetailRow, "qtyToInspect"> & { qtyToInspect: string | number | null }
+    Omit<InspectionCaseDetailRow, "qtyToInspect" | "resolutionVersion"> & { qtyToInspect: string | number | null; resolutionVersion: number }
   >;
 
   if (rows.length === 0) return null;

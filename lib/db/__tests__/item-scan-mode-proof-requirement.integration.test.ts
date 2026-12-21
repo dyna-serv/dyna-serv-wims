@@ -17,7 +17,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres, { type Sql } from "postgres";
 import {
-  allMigrations,
+  migrationsBefore,
   applyMigrations,
   asUser,
   connectionString,
@@ -110,7 +110,7 @@ describe.skipIf(!hasLiveDb)("0086_item_scan_mode_and_party_proof_requirement (re
     });
     target = findMigration(/_item_scan_mode_and_party_proof_requirement\.sql$/, "item scan mode / party proof requirement");
     await resetDatabase(sql);
-    await applyMigrations(sql, allMigrations().filter((f) => f < target));
+    await applyMigrations(sql, migrationsBefore(target));
 
     await seedUser(sql, ADMIN, "administrator");
     await seedUser(sql, SUPERVISOR, "supervisor");

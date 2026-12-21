@@ -207,3 +207,19 @@ describe("items.ts — vmi_movement_category amendment (12-vmi-billing B.11 / Re
     expect(vmiCategory.notNull).toBe(false);
   });
 });
+
+describe("items.ts — model-specific SPQ pack policy amendment", () => {
+  it("defines item_withdrawal_pack_policies with required item/model/policy and update timestamp", async () => {
+    const { itemWithdrawalPackPolicies, items } = await import("../items");
+    const { withdrawalPackPolicyEnum } = await import("../enums");
+    expect(tableName(itemWithdrawalPackPolicies)).toBe("item_withdrawal_pack_policies");
+    expect(referencesTable(itemWithdrawalPackPolicies, "item_id", tableName(items), "id")).toBe(true);
+    for (const key of ["itemId", "flowType", "policy", "updatedAt"]) {
+      expect(hasColumn(itemWithdrawalPackPolicies, key)).toBe(true);
+    }
+    expect(column(itemWithdrawalPackPolicies, "itemId").notNull).toBe(true);
+    expect(column(itemWithdrawalPackPolicies, "flowType").notNull).toBe(true);
+    expect(column(itemWithdrawalPackPolicies, "policy").enumValues).toEqual(withdrawalPackPolicyEnum.enumValues);
+    expect(withdrawalPackPolicyEnum.enumValues).toEqual(["required", "advisory", "loose_allowed"]);
+  });
+});

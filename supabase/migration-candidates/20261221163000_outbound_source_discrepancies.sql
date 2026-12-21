@@ -154,7 +154,11 @@ ALTER TABLE public.outbound_pallet_discrepancy_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.outbound_pallet_discrepancy_events FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.outbound_pallet_discrepancies, public.outbound_pallet_discrepancy_events FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE ON public.outbound_pallet_discrepancies TO authenticated;
-GRANT SELECT, INSERT ON public.outbound_pallet_discrepancy_events TO authenticated;
+-- Events are written only by the SECURITY DEFINER transition trigger below.
+-- Authenticated callers must not insert event rows directly, even with a
+-- matching actor id and capability; RLS cannot prove a corresponding state
+-- transition by inspecting a proposed event row alone.
+GRANT SELECT ON public.outbound_pallet_discrepancy_events TO authenticated;
 
 CREATE POLICY outbound_pallet_discrepancies_read ON public.outbound_pallet_discrepancies
   FOR SELECT TO authenticated USING (
@@ -178,10 +182,8 @@ CREATE POLICY outbound_pallet_discrepancy_events_read ON public.outbound_pallet_
     rbac_internal.has_permission('dispatch','read','global') OR
     rbac_internal.has_permission('pick_recovery','approve','global')
   );
-CREATE POLICY outbound_pallet_discrepancy_events_insert ON public.outbound_pallet_discrepancy_events
-  FOR INSERT TO authenticated WITH CHECK (
-    actor_user_id = auth.uid() AND (rbac_internal.has_permission('dispatch','execute','global') OR rbac_internal.has_permission('pick_recovery','approve','global'))
-  );
+-- No authenticated INSERT policy: append_outbound_pallet_discrepancy_event()
+-- is the sole event writer and derives actor/reason/state from the guarded row.
 
 CREATE OR REPLACE FUNCTION public.guard_outbound_pallet_discrepancy()
 RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
@@ -233,14 +235,36 @@ BEGIN
      v_allocation.source_pallet_id <> NEW.source_pallet_id OR v_allocation.pallet_content_id <> NEW.pallet_content_id OR
      v_allocation.source_location_id <> NEW.source_location_id OR
      (TG_OP <> 'INSERT' AND (v_content.updated_at IS DISTINCT FROM NEW.source_content_updated_at OR v_allocation.updated_at IS DISTINCT FROM NEW.source_allocation_updated_at)) OR
-     NEW.expected_cartons <> v_source.cartons OR NEW.expected_quantity <> v_source.quantity OR
+     NEW.expected_cartons <> v_allocation.cartons_reserved OR
+     NEW.expected_quantity <> v_allocation.quantity_reserved OR
+     v_source.cartons > v_allocation.cartons_picked OR
+     v_source.quantity > v_allocation.quantity_picked OR
      (NEW.status <> 'open' AND (v_approval.id IS NULL OR v_approval.approval_type <> 'outbound_source_discrepancy' OR
        v_approval.target_resource_type <> 'outbound_pallet_discrepancies' OR
        v_approval.target_resource_id <> NEW.id OR v_approval.requester_user_id <> NEW.recount_by_user_id)) THEN
     RAISE EXCEPTION 'outbound discrepancy source provenance mismatch';
   END IF;
   IF TG_OP = 'UPDATE' THEN
-    IF NEW.status = OLD.status AND NEW.status <> 'recounted' THEN RAISE EXCEPTION 'outbound discrepancy updates must advance one guarded transition'; END IF;
+    IF NEW.status = OLD.status AND NEW.status <> 'recounted'
+       AND NOT (NEW.status = 'approved'
+         AND current_setting('app.outbound_discrepancy_physical_disposition', true) = OLD.id::text) THEN
+      RAISE EXCEPTION 'outbound discrepancy updates must advance one guarded transition';
+    END IF;
+    IF NEW.status = 'approved' AND OLD.status = 'approved'
+       AND current_setting('app.outbound_discrepancy_physical_disposition', true) = OLD.id::text THEN
+      IF (to_jsonb(OLD)->>'physical_disposition_applied_at') IS NOT NULL
+         OR (to_jsonb(NEW)->>'physical_disposition_applied_at') IS NULL
+         OR (to_jsonb(NEW)->>'physical_disposition_request_id') IS NULL
+         OR NEW.version <> OLD.version + 1 THEN
+        RAISE EXCEPTION 'approved physical disposition must be recorded once with a new version';
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.outbound_staged_content_movements sm
+        WHERE sm.discrepancy_id = OLD.id
+          AND sm.client_request_id = (to_jsonb(NEW)->>'physical_disposition_request_id')::uuid
+          AND sm.movement_type IN ('inspection_hold','missing')
+      ) THEN RAISE EXCEPTION 'physical disposition requires its exact staged-content movement'; END IF;
+    END IF;
     IF NEW.status = 'recounted' AND (
       NEW.opened_by_user_id IS DISTINCT FROM OLD.opened_by_user_id OR NEW.opened_at IS DISTINCT FROM OLD.opened_at OR
       NEW.approved_by_user_id IS DISTINCT FROM OLD.approved_by_user_id OR NEW.approved_at IS DISTINCT FROM OLD.approved_at OR
@@ -286,7 +310,7 @@ BEGIN
     IF NEW.status = 'recounted' AND (OLD.status NOT IN ('open','recounted') OR NEW.recount_by_user_id <> auth.uid() OR NEW.recount_reason IS NULL OR length(btrim(NEW.recount_reason)) = 0 OR NEW.observed_cartons IS NULL OR NEW.observed_quantity IS NULL OR NEW.version <> OLD.version + 1 OR NOT rbac_internal.has_permission('dispatch','execute','global')) THEN
       RAISE EXCEPTION 'outbound discrepancy recount requires accountable evidence';
     END IF;
-    IF NOT ((OLD.status IN ('open','recounted') AND NEW.status = 'recounted') OR (OLD.status = 'recounted' AND NEW.status IN ('approved','rejected')) OR (OLD.status = 'approved' AND NEW.status = 'resolved')) THEN RAISE EXCEPTION 'invalid outbound discrepancy transition'; END IF;
+    IF NOT ((OLD.status IN ('open','recounted') AND NEW.status = 'recounted') OR (OLD.status = 'recounted' AND NEW.status IN ('approved','rejected')) OR (OLD.status = 'approved' AND NEW.status = 'resolved') OR (OLD.status = 'approved' AND NEW.status = 'approved' AND current_setting('app.outbound_discrepancy_physical_disposition', true) = OLD.id::text)) THEN RAISE EXCEPTION 'invalid outbound discrepancy transition'; END IF;
   END IF;
   RETURN NEW;
 END $$;
@@ -307,6 +331,12 @@ DECLARE v_type text;
 DECLARE v_reason text;
 DECLARE v_actor uuid;
 BEGIN
+  -- A caller may issue an UPDATE that names status without changing it (the
+  -- recount lifecycle permits same-status evidence refreshes). Keep those
+  -- updates from creating a duplicate transition event.
+  IF TG_OP = 'UPDATE' AND NEW.status IS NOT DISTINCT FROM OLD.status THEN
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'INSERT' THEN
     v_type := 'opened'; v_reason := 'Outbound pallet discrepancy opened'; v_actor := NEW.opened_by_user_id;
   ELSIF NEW.status = 'recounted' THEN
@@ -327,7 +357,10 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.append_outbound_pallet_discrepancy_event() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER outbound_pallet_discrepancy_event_append
-  AFTER INSERT OR UPDATE ON public.outbound_pallet_discrepancies
+  AFTER INSERT ON public.outbound_pallet_discrepancies
+  FOR EACH ROW EXECUTE FUNCTION public.append_outbound_pallet_discrepancy_event();
+CREATE TRIGGER outbound_pallet_discrepancy_event_status_append
+  AFTER UPDATE OF status ON public.outbound_pallet_discrepancies
   FOR EACH ROW EXECUTE FUNCTION public.append_outbound_pallet_discrepancy_event();
 
 CREATE OR REPLACE FUNCTION public.consume_outbound_source_discrepancy_approval(

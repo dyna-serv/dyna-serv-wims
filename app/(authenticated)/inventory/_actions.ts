@@ -127,7 +127,7 @@ export async function parseDraDocumentAction(formData: FormData): Promise<{
 }
 
 export async function getItemAuditDetailAction(itemId: string) {
-  if (!itemId) return { ok: false as const, error: "Invalid item ID" };
+  if (!itemId) return { ok: false as const, error: "The Item reference is missing. Scan another Item." };
 
   try {
     const { db } = await import("@/lib/db/client");
@@ -148,10 +148,10 @@ export async function getItemAuditDetailAction(itemId: string) {
       stockRows,
     };
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.error("Item audit detail lookup failed", err);
     return {
       ok: false as const,
-      error: `Failed to load item audit details: ${errorMsg}`,
+      error: "Item details could not be loaded. Check your connection and try again.",
     };
   }
 }

@@ -13,7 +13,7 @@ import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle
 
 type PageProps = {
   params: Promise<{ pickListId: string }>;
-  searchParams: Promise<{ result?: string }>;
+  searchParams: Promise<{ result?: string; error?: string }>;
 };
 
 /**
@@ -24,7 +24,7 @@ type PageProps = {
  */
 export default async function PickListApprovalPage({ params, searchParams }: PageProps) {
   const { pickListId } = await params;
-  const { result } = await searchParams;
+  const { result, error } = await searchParams;
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "pick_list.execute");
   if (permission.kind !== "authorized") notFound();
@@ -94,6 +94,9 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           Committed pick lists are read-only. Create a replacement draft to recalculate the allocation safely.
         </div>
       )}
+      {error && <p role="alert" className="mt-4 rounded-xl border border-rose-700 bg-rose-50 p-4 font-body text-body-md font-semibold text-rose-950">{error === "physical_pick_requires_supervisor_disposition"
+        ? "This pick list cannot be cancelled yet. A supervisor must complete the physical recount and reconciliation before reservations can be released."
+        : "The pick list action could not be completed. Review the current status and contact a supervisor if this continues."}</p>}
 
       <section className="mt-6 rounded-2xl border border-status-pending/40 bg-status-pending/10 p-5 shadow-elevation-1" aria-labelledby="approval-heading">
         <div className="flex items-start gap-3">

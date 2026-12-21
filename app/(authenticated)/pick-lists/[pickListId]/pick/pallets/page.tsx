@@ -21,9 +21,10 @@ export default async function PalletPickPage({ params, searchParams }: { params:
   if (list.status === "dispatched") redirect("/outgoing");
   if (list.status !== "picked") notFound();
   const board = await getPalletPickBoard(db, pickListId);
-  const open = board.filter((entry) => entry.status === "reserved" || entry.status === "partially_picked");
-  const unresolved = board.some((entry) => entry.status === "short");
-  const allPicked = board.length > 0 && !unresolved && open.length === 0 && board.every((entry) => entry.pickedCartons === entry.allocatedCartons);
+  const remainingAtSource = (entry: (typeof board)[number]) => Math.max(0, entry.allocatedCartons - entry.pickedCartons - entry.releasedCartons);
+  const open = board.filter((entry) => (entry.status === "reserved" || entry.status === "partially_picked" || entry.status === "short") && remainingAtSource(entry) > 0);
+  const unresolved = board.some((entry) => entry.status === "short" && remainingAtSource(entry) > 0);
+  const allPicked = board.length > 0 && !unresolved && open.length === 0 && board.every((entry) => entry.pickedCartons + entry.releasedCartons === entry.allocatedCartons);
 
   async function confirmPick(observation: PalletPickObservation) {
     "use server";

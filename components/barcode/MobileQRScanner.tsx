@@ -5,7 +5,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 // specs/18-barcode-integration FR-1, FR-2, FR-2.3, AC-1, AC-2, AC-4
 // Floor surface component — direct rear-camera stream with graceful fallback to any available camera.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Html5Qrcode,
   Html5QrcodeSupportedFormats,
@@ -78,7 +78,9 @@ export function MobileQRScanner({
   allowCode128 = false,
   paused = false,
 }: MobileQRScannerProps) {
-  const elementId = "html5qr-code-full-region";
+  const instanceId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const elementId = `html5qr-code-${instanceId}`;
+  const cameraSelectId = `${elementId}-camera-select`;
 
   const pausedRef = useRef(paused);
   const onScanRef = useRef(onScan);
@@ -327,19 +329,19 @@ export function MobileQRScanner({
   return (
     <div className="w-full max-w-md mx-auto">
       <style>{`
-        #html5qr-code-full-region {
+        #${elementId} {
           border: none !important;
         }
-        #html5qr-code-full-region video {
+        #${elementId} video {
           width: 100% !important;
           max-height: 320px !important;
           object-fit: cover !important;
           border-radius: 0.75rem !important;
         }
-        #html5qr-code-full-region img {
+        #${elementId} img {
           display: none !important;
         }
-        #html5qr-code-full-region__scan_region {
+        #${elementId}__scan_region {
           min-height: 240px;
         }
       `}</style>
@@ -347,11 +349,11 @@ export function MobileQRScanner({
       {/* Camera device switcher if multiple cameras available */}
       {cameras.length > 1 && (
         <div className="mb-3 flex flex-col gap-2">
-          <label htmlFor="scanner-camera-select" className="flex items-center gap-2 font-label text-body-md font-semibold text-on-surface">
+          <label htmlFor={cameraSelectId} className="flex items-center gap-2 font-label text-body-md font-semibold text-on-surface">
             <Camera size={20} aria-hidden="true" /> Camera source
           </label>
           <SearchableSelect
-            id="scanner-camera-select"
+            id={cameraSelectId}
             value={selectedCameraId ?? ""}
             onChange={(e) => setSelectedCameraId(e.target.value)}
             className="min-h-14 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
@@ -366,7 +368,7 @@ export function MobileQRScanner({
       )}
 
       {/* Relative container holding scanner element and overlay */}
-      <div className="relative min-h-[280px] w-full overflow-hidden rounded-2xl bg-slate-900 shadow-elevation-2">
+      <div className="relative min-h-[280px] w-full overflow-hidden rounded-xl bg-slate-900">
         {/* The scanner element is ALWAYS in the DOM so html5-qrcode can measure dimensions */}
         <div id={elementId} className={errorMessage && !isLoading ? "absolute inset-0 invisible w-full" : "w-full"} />
 
@@ -378,7 +380,7 @@ export function MobileQRScanner({
               <Skeleton surface="floor" className="h-3 w-3/4 motion-reduce:animate-none" />
             </div>
             <p className="font-heading text-body-md font-semibold">
-              Connecting camera stream...
+              Starting camera…
             </p>
             <p className="font-body text-body-md">
               Allow camera access in your browser if prompted.
@@ -399,7 +401,7 @@ export function MobileQRScanner({
             <button
               type="button"
               onClick={() => setRetryCount((c) => c + 1)}
-              className="mt-3 inline-flex min-h-16 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 font-label text-body-md font-bold text-white active:bg-primary-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]"
+              className="mt-3 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 font-label text-body-md font-semibold text-white hover:bg-primary-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <RefreshCw size={20} aria-hidden="true" /> Retry camera
             </button>

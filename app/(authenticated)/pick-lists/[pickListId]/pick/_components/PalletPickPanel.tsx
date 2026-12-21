@@ -19,6 +19,7 @@ export type PalletPickAllocation = {
   allocatedCartons: number;
   allocatedUnits: number;
   pickedCartons: number;
+  releasedCartons?: number;
   sourceRemainingCartons: number;
 };
 
@@ -53,7 +54,7 @@ export function PalletPickPanel({ allocations, onConfirmPick, onRequestAlternate
   const operationRequestId = useRef<string | null>(null);
   const allocation = ordered[activeIndex];
   const pickedCartonsSoFar = allocation ? (pickedByAllocation[allocation.allocationId] ?? allocation.pickedCartons) : 0;
-  const allocationRemaining = allocation ? Math.max(0, allocation.allocatedCartons - pickedCartonsSoFar) : 0;
+  const allocationRemaining = allocation ? Math.max(0, allocation.allocatedCartons - pickedCartonsSoFar - (allocation.releasedCartons ?? 0)) : 0;
 
   if (!allocation) return <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-6 text-center">{remainingDemand !== null && remainingDemand > 0 ? <><AlertTriangle className="mx-auto h-8 w-8 text-status-held" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">{remainingDemand} cartons remain unresolved</h2><p className="mx-auto mt-1 max-w-lg font-body text-body-md text-text-grey">This pick list is not ready for dispatch. Review a FIFO/FEFO alternate source or resolve the recorded shortage before continuing.</p>{onRequestAlternate && <button type="button" onClick={onRequestAlternate} className="mt-4 min-h-14 rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Review alternate source</button>}</> : allocations.length ? <><CheckCircle2 className="mx-auto h-8 w-8 text-status-available" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">Assigned pallet picks recorded</h2><p className="mt-1 font-body text-body-md text-text-grey">Continue to outbound pallet packing and dispatch verification.</p>{continueHref && <Link href={continueHref} className="mt-4 inline-flex min-h-14 items-center justify-center rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-brand-navy">Continue to outbound pallets</Link>}</> : <><Package className="mx-auto h-8 w-8 text-text-grey" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">No pallet picks are assigned</h2><p className="mt-1 font-body text-body-md text-text-grey">Refresh the pick list or ask a supervisor to review its allocation.</p></>}</section>;
 
@@ -91,7 +92,7 @@ export function PalletPickPanel({ allocations, onConfirmPick, onRequestAlternate
       }
       const cumulativePicked = pickedCartonsSoFar + result.pickedCartons;
       setPickedByAllocation((current) => ({ ...current, [allocation.allocationId]: cumulativePicked }));
-      const allocationRemainder = Math.max(0, allocation.allocatedCartons - cumulativePicked);
+      const allocationRemainder = Math.max(0, allocation.allocatedCartons - cumulativePicked - (allocation.releasedCartons ?? 0));
       const partial = allocationRemainder > 0;
       setFeedback({ kind: "success", title: partial ? "Partial pick recorded" : "Pick quantity recorded", detail: partial ? `${result.pickedCartons} cartons recorded for ${allocation.customerItemCode}. ${allocationRemainder} cartons remain on this allocation; continue this stop when ready.` : result.remainingDemand > 0 ? `${result.pickedCartons} cartons recorded. ${result.remainingDemand} cartons remain on the pick list; resolve the short quantity before dispatch.` : `${result.pickedCartons} cartons recorded for ${allocation.customerItemCode}. Continue to the next assigned pallet.` });
       setRemainingDemand(result.remainingDemand);

@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { withRlsTransaction, type RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
+import { closeFullyReceivedWrr } from "@/lib/receiving/wrr-completion";
 
 const defaultDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,7 +32,7 @@ export async function resolveReceivingDiscrepancy(
 
   let wrrId: string | undefined;
   try {
-    const result = await withRlsTransaction(deps, async (tx) => {
+    const result = await withRlsTransaction(deps, async (tx, session) => {
       const db = tx.db as Db;
       const [updated] = await db.update(receivingDiscrepancies).set({
         status: "resolved",
@@ -55,6 +56,7 @@ export async function resolveReceivingDiscrepancy(
         correlationId: `OSD-${Date.now()}`,
       });
       wrrId = updated.wrrId;
+      await closeFullyReceivedWrr(tx, updated.wrrId, session.userId);
       return true;
     });
     if (result.kind === "unauthenticated") return { ok: false, error: "Your session has expired. Sign in and try again." };

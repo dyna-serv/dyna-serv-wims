@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
-import { allMigrations, applyMigrations, asAnon, asUser, connect, findMigration, resetDatabase } from "./helpers/real-postgres";
+import { applyMigrations, asAnon, asUser, connect, findMigration, migrationsBefore, resetDatabase } from "./helpers/real-postgres";
 
 const OWNER = "dddddddd-0130-4000-8000-000000000001";
 const OTHER = "dddddddd-0130-4000-8000-000000000002";
@@ -20,7 +20,7 @@ describe.skipIf(!disposableDatabaseConfigured)("personal reminders RLS (real dis
     sql = connect();
     const file = migration();
     await resetDatabase(sql);
-    await applyMigrations(sql, allMigrations().filter((entry) => entry < file));
+    await applyMigrations(sql, migrationsBefore(file));
     for (const id of [OWNER, OTHER]) {
       await sql`INSERT INTO auth.users (id) VALUES (${id})`;
       await sql`INSERT INTO user_profiles (id, display_name, status) VALUES (${id}, ${"Reminder " + id.slice(-1)}, 'active')`;

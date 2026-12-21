@@ -11,6 +11,7 @@ import type { DraParseOptions, DraParseResult, ParsedDraRow } from "@/lib/parser
 import { parseDraDocumentAction } from "../_actions";
 import { decideImportColumnMapping, suggestImportColumnMappings, type ImportColumnMappingSuggestion } from "@/lib/actions/import-column-mappings";
 import { decideImportItemSuggestion, suggestDraItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
+import { userFacingError } from "@/lib/ui/user-messages";
 
 type Model = "vmi" | "trading" | "supplies";
 type Source = {
@@ -146,7 +147,7 @@ export function DraImportReview(props: Props) {
           else if (flowType === "trading") setCustomerPartyId(recipientId);
         }
       }
-      if (!response.ok) setError(response.error ?? "The DRA could not be read. Check the file or review its column mapping.");
+      if (!response.ok) setError(userFacingError(response.error, "The DRA could not be read. Check the file or review its column mapping."));
     } catch {
       if (alive.current) setError("The DRA could not be read. Check your connection, then retry this file.");
     } finally {
@@ -223,7 +224,7 @@ export function DraImportReview(props: Props) {
     try {
       const response = await suggestDraItemMatches({ organizationId, flowType, rows: unresolved });
       if (!response.ok) {
-        setAiMessage(response.error);
+        setAiMessage(userFacingError(response.error, "Item suggestions could not be loaded. Match the Items manually and try again."));
         return;
       }
       setAiSuggestions(response.suggestions);
@@ -240,7 +241,7 @@ export function DraImportReview(props: Props) {
     setAiColumnBusy(true); setAiColumnMessage(""); setAiColumnSuggestions([]);
     try {
       const response = await suggestImportColumnMappings({ kind: "dra", sourceRecordId: crypto.randomUUID(), columns: result.spreadsheet.columns, deterministicMap: options.columnMap ?? result.spreadsheet.columnMap });
-      if (!response.ok) { setAiColumnMessage(response.error); return; }
+      if (!response.ok) { setAiColumnMessage(userFacingError(response.error, "Column suggestions could not be loaded. Review the file manually and try again.")); return; }
       setAiColumnSuggestions(response.suggestions);
       setAiColumnMessage(response.suggestions.length ? "Review each suggested column, then re-read the file to apply accepted mappings." : "No additional column mappings were suggested. Continue with the detected mappings or edit them manually.");
     } catch { setAiColumnMessage("AI column suggestions are unavailable. Continue with the detected mappings or review columns manually."); }
@@ -249,7 +250,7 @@ export function DraImportReview(props: Props) {
 
   async function decideAiColumnMapping(suggestion: ImportColumnMappingSuggestion, decision: "accepted" | "rejected") {
     const response = await decideImportColumnMapping({ suggestionId: suggestion.id, decision });
-    if (!response.ok) { setAiColumnMessage(response.error); return; }
+    if (!response.ok) { setAiColumnMessage(userFacingError(response.error, "Column suggestions could not be loaded. Review the file manually and try again.")); return; }
     if (decision === "accepted" && response.field && response.columnIndex !== undefined && response.field in columnLabels) {
       const field = response.field as keyof typeof columnLabels;
       setOptions((current) => ({ ...current, columnMap: {
@@ -266,7 +267,7 @@ export function DraImportReview(props: Props) {
     try {
       const response = await decideImportItemSuggestion({ suggestionId: suggestion.id, decision });
       if (!response.ok) {
-        setAiMessage(response.error);
+        setAiMessage(userFacingError(response.error, "Item suggestions could not be loaded. Match the Items manually and try again."));
         return;
       }
       if (decision === "accepted" && response.candidateId === suggestion.candidateId) {

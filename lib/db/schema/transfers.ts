@@ -147,6 +147,8 @@ export const inspectionCases = pgTable(
     childPalletId: uuid("child_pallet_id"),
     heldQuantity: numeric("held_quantity"),
     heldCartonCount: integer("held_carton_count"),
+    resolutionVersion: integer("resolution_version").notNull().default(0),
+    palletHoldsFinalizedAt: timestamp("pallet_holds_finalized_at", { withTimezone: true }),
   },
   (table) => ({
     statusValid: check(

@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
-import { allMigrations, applyMigrations, connect, findMigration, hasLiveDb, resetDatabase } from "./helpers/real-postgres";
+import { applyMigrations, connect, findMigration, hasLiveDb, migrationsThrough, resetDatabase } from "./helpers/real-postgres";
 
-const migration = () => findMigration(/^0151_historical_import_provenance\.sql$/, "Spec 24 R1/R4/R6 multi-scope historical import provenance");
+const migration = () => findMigration(/^0158_historical_import_provenance\.sql$/, "Spec 24 R1/R4/R6 multi-scope historical import provenance");
 
 describe("Spec 24 R1/R4/R6 multi-scope historical import provenance", () => {
-  it("includes the approved 0151 schema migration", () => {
-    expect(migration()).toBe("0151_historical_import_provenance.sql");
+  it("includes the approved 0158 schema migration", () => {
+    expect(migration()).toBe("0158_historical_import_provenance.sql");
   });
 });
 
@@ -17,7 +17,7 @@ describe.skipIf(!hasLiveDb)("historical import provenance and scope RLS (real di
     sql = connect();
     const file = migration();
     await resetDatabase(sql);
-    await applyMigrations(sql, allMigrations().filter((entry) => entry <= file));
+    await applyMigrations(sql, migrationsThrough(file));
   }, 180_000);
 
   afterAll(async () => { await sql?.end({ timeout: 5 }); });

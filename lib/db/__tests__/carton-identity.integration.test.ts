@@ -27,7 +27,7 @@ import {
   NOBODY_ID,
   PARTY_USER_ID,
   STAFF_ID,
-  allMigrations,
+  migrationsThrough,
   applyMigrations,
   asUser,
   attempt,
@@ -91,7 +91,7 @@ describe.skipIf(!hasLiveDb)("0081 carton identity pallet link + breakout events 
     sql = connect();
     await resetDatabase(sql);
     const target = findMigration(/_carton_identity_pallet_link_and_breakout\.sql$/, "carton identity pallet link and breakout");
-    await applyMigrations(sql, allMigrations().filter((f) => f <= target));
+    await applyMigrations(sql, migrationsThrough(target));
 
     const [p2] = await sql`INSERT INTO parties (code, name) VALUES ('CI-OTHER', 'Other Party') RETURNING id`;
     await seedAuthUsers(sql, p2.id as string);

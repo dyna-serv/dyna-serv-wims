@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
-import { allMigrations, applyMigrations, connect, findMigration, hasLiveDb, resetDatabase, seedCapabilityUser } from "./helpers/real-postgres";
+import { applyMigrations, connect, findMigration, hasLiveDb, migrationsBefore, resetDatabase, seedCapabilityUser } from "./helpers/real-postgres";
 
 const MANAGER = "dddddddd-dddd-dddd-dddd-000000000001";
 
@@ -21,9 +21,9 @@ describe.skipIf(!hasLiveDb)("warehouse bulk capacity updates (real Postgres)", (
   beforeAll(async () => {
     sql = connect();
     await resetDatabase(sql);
-    const bulkMigration = findMigration(/^0153_bulk_storage_position_capacity\.sql$/, "bulk Storage position capacity");
-    const limitMigration = findMigration(/^0154_version_storage_position_limits\.sql$/, "versioned Storage physical limits");
-    await applyMigrations(sql, allMigrations().filter((file) => file < bulkMigration));
+    const bulkMigration = findMigration(/^20261220101546_bulk_storage_position_capacity\.sql$/, "bulk Storage position capacity");
+    const limitMigration = findMigration(/^20261220101552_version_storage_position_limits\.sql$/, "versioned Storage physical limits");
+    await applyMigrations(sql, migrationsBefore(bulkMigration));
     await applyMigrations(sql, [bulkMigration, limitMigration]);
     await seedCapabilityUser(sql, MANAGER, "bulk_capacity_manager", [["locations", "manage"]]);
 

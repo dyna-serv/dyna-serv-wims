@@ -15,7 +15,7 @@ import type { Sql } from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { listPalletMonitoring } from "@/lib/db/queries/pallet-monitoring";
 import {
-  allMigrations,
+  migrationsThrough,
   applyMigrations,
   connect,
   findMigration,
@@ -86,7 +86,7 @@ describe.skipIf(!hasDisposablePostgres)("inventory_units current handling unit (
     const target = findMigration(/0121_inventory_transaction_transfer_line\.sql$/, "pallet handling unit and transfer ledger relationships");
     sql = connect();
     await resetDatabase(sql);
-    await applyMigrations(sql, allMigrations().filter((file) => file <= target));
+    await applyMigrations(sql, migrationsThrough(target));
 
     const [party] = await sql`INSERT INTO parties (code, name) VALUES ('HU-CI', 'HU CI Party') RETURNING id`;
     fixturePartyId = party.id as string;

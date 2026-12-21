@@ -21,7 +21,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
 import {
-  allMigrations,
+  migrationsBefore,
   applyMigrations,
   connect,
   findMigration,
@@ -44,7 +44,7 @@ describe.skipIf(!hasLiveDb)("0078_location_free_label_and_pick_sequence (real Po
     const target = findMigration(/^0078_location_free_label_and_pick_sequence\.sql$/, "locations free label + pick_sequence");
     await applyMigrations(
       sql,
-      allMigrations().filter((f) => f < target),
+      migrationsBefore(target),
     );
 
     // ---- LEGACY rows ----

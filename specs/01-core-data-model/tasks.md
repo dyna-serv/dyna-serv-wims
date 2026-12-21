@@ -8,6 +8,16 @@ the original task status and sign-offs remain unchanged.
 
 ## Implementation Tasks
 
+### Approved item-pack policy amendment — model-aware shared capability
+
+- [ ] Add `item_withdrawal_pack_policies` keyed by item and Inventory Model, with model-aware defaults: Supplies=`loose_allowed`; VMI and Trading=`required`.
+- [ ] Define authorization for item policy changes and the Supplies loose-unit override capability; preserve VMI ownership/reference-price and Trading final-price semantics.
+- [ ] Snapshot effective policy, SPQ, and canonical base-unit quantity on pick-list/acknowledgement receipt records without changing existing stock quantities.
+- [ ] Verify SPQ edits against existing stock and drafts; only authoritative commit-time revalidation may accept or reject an older draft.
+- [ ] Add database constraints and real-Postgres/RLS/concurrency/rollback tests after Spec 08 approval.
+
+Approval: Product Owner User, explicit request to design and implement the SPQ withdrawal workflow, 2026-12-21; second approver System standing approval convention, 2026-12-21. Model defaults preserve the approved contract: Supplies=`loose_allowed`; VMI and Trading=`required`. Explicit item/model policies may set `required`, `advisory`, or `loose_allowed`; the one-time loose-unit override applies only to a required policy.
+
 ### Zone-only tracking areas amendment — 2026-10-23 (Approved)
 
 - [ ] Amend `locations` nullability so `rack`, `level`, `position`, `label`, and `max_cbm_capacity` may be NULL for `rcv`/`hold` while remaining required for `storage`.

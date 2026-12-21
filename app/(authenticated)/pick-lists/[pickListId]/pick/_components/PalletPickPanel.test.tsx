@@ -92,4 +92,10 @@ describe("PalletPickPanel pallet-only quantity checklist", () => {
     expect(quantity.max).toBe("3");
     expect(onConfirmPick.mock.calls[1][0].actualCartons).toBe(2);
   });
+
+  it("does not offer released damage and missing cartons as pickable source stock", () => {
+    render(<PalletPickPanel allocations={[{ ...allocation, allocatedCartons: 8, pickedCartons: 3, releasedCartons: 3 }]} onConfirmPick={vi.fn()} />);
+    expect((screen.getByRole("spinbutton") as HTMLInputElement).max).toBe("2");
+    expect(screen.getByText(/2 cartons remain on this allocation/)).toBeTruthy();
+  });
 });

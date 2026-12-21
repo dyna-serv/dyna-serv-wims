@@ -3,7 +3,7 @@
 // Live analytics, financial settlement, and operational reporting queries
 // backing the Reports Hub (/reports).
 
-import { sql, eq, desc, and, inArray, gte, lte, ne } from "drizzle-orm";
+import { sql, eq, desc, and, inArray, gte, lte, ne, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { lots } from "@/lib/db/schema/lots";
 import { items, itemCategories } from "@/lib/db/schema/items";
@@ -73,7 +73,7 @@ export async function getReportsExecutiveKpis(includeFinancial = false) {
       .from(tradingInvoiceLines)
       .innerJoin(pickListItems, eq(tradingInvoiceLines.pickListItemId, pickListItems.id))
       .innerJoin(pickLists, eq(pickListItems.pickListId, pickLists.id))
-      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched"))) : [];
+      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched"), isNull(pickListItems.supersededAt))) : [];
 
     // Active lots count
     const [lotsRow] = await db
@@ -248,7 +248,7 @@ export async function getTradingMarginReport(): Promise<{
       .from(tradingInvoiceLines)
       .innerJoin(pickListItems, eq(tradingInvoiceLines.pickListItemId, pickListItems.id))
       .innerJoin(pickLists, eq(pickListItems.pickListId, pickLists.id))
-      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched")))
+      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched"), isNull(pickListItems.supersededAt)))
       .groupBy(
         sql`to_char(${tradingInvoiceLines.lockedAt}, 'Mon YYYY')`,
         sql`extract(month from ${tradingInvoiceLines.lockedAt})`,
@@ -281,7 +281,7 @@ export async function getTradingMarginReport(): Promise<{
       .innerJoin(pickLists, eq(pickListItems.pickListId, pickLists.id))
       .innerJoin(items, eq(tradingInvoiceLines.itemId, items.id))
       .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
-      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched")))
+      .where(and(eq(tradingInvoiceLines.direction, "sale"), eq(pickLists.flowType, "trading"), eq(pickLists.status, "dispatched"), isNull(pickListItems.supersededAt)))
       .groupBy(itemCategories.name);
 
     const categoryBreakdown: TradingCategoryPerformance[] = catAgg.map((c) => {

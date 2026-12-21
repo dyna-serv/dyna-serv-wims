@@ -303,9 +303,10 @@ export async function archiveExpiredApprovalRequest(
     revalidatePath("/approvals");
     return rlsResult.value;
   } catch (err: unknown) {
+    console.error("Approval archive failed", err);
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to archive expired approval request.",
+      error: "The expired approval could not be archived. Refresh the queue and try again.",
     };
   }
 }
@@ -344,9 +345,10 @@ export async function archiveAllExpiredApprovals(
     revalidatePath("/approvals");
     return rlsResult.value;
   } catch (err: unknown) {
+    console.error("Bulk approval archive failed", err);
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to bulk archive expired requests.",
+      error: "Expired approvals could not be archived. Refresh the queue and try again.",
     };
   }
 }
@@ -425,9 +427,10 @@ export async function createFifoOverrideRequest(
     revalidatePath("/approvals");
     return rlsResult.value;
   } catch (err: unknown) {
+    console.error("FIFO override request failed", err);
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to create FIFO override request.",
+      error: "The FIFO override request could not be created. Review the request and try again.",
     };
   }
 }

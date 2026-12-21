@@ -24,7 +24,7 @@ import { db } from "@/lib/db/client";
 import { getTransferRequest } from "@/lib/db/queries/transfers";
 import { completeTransfer } from "@/lib/actions/transfers";
 import { locations } from "@/lib/db/schema/locations";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { TransferLineRow } from "@/lib/db/queries/transfers";
 import {
   ArrowRight,
@@ -33,6 +33,7 @@ import {
   AlertCircle,
 } from "@/components/ui/icons";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 // ─── Error reason → plain language ──────────────────────────────────────────
 
@@ -45,11 +46,23 @@ function getExecuteErrorMessage(reason: string): string {
     case "invalid_status":
       return "This transfer cannot be executed in its current state.";
     case "completion_requires_scan_commit":
-      return "Transfer completion is unavailable until both locations are scanned and the stock movement is recorded. No stock was moved.";
+      return "Transfer completion is unavailable until both location labels and the source Pallet ID are verified. No stock was moved.";
     case "both_locations_required":
-      return "Scan both the source and destination location identifiers before completing the transfer.";
+      return "Choose both the source and destination location labels before completing the transfer.";
+    case "source_pallet_required":
+      return "Scan or enter the source Pallet ID before completing the transfer.";
+    case "source_pallet_mismatch":
+      return "The scanned Pallet ID is not active at the requested source location. Check the pallet label and source location.";
+    case "source_pallet_content_mismatch":
+      return "The transfer lines do not match the scanned pallet contents. No stock was moved. Review the item and lot lines.";
+    case "pallet_split_requires_movement_support":
+      return "This transfer does not account for the full contents of the scanned pallet. No stock was moved; ask a supervisor to review a physical split.";
+    case "pallet_carton_records_mismatch":
+      return "The pallet contents and available carton records do not match. No stock was moved; ask a supervisor to review the source pallet.";
+    case "pallet_movement_migration_required":
+      return "Pallet movement recording is not available yet. No stock was moved. Ask a supervisor to review the transfer.";
     case "location_scan_mismatch":
-      return "The scanned source or destination does not match this transfer. Check the route and scan both locations again.";
+      return "The selected source or destination does not match this transfer. Choose the expected location labels and try again.";
     case "location_unavailable":
       return "The source or destination is no longer active storage. No stock was moved. Ask a supervisor to review the transfer.";
     case "destination_capacity_exceeded":
@@ -59,9 +72,9 @@ function getExecuteErrorMessage(reason: string): string {
     case "insufficient_uncommitted_stock":
       return "The source no longer has enough uncommitted stock. Refresh the transfer and ask a supervisor to review it.";
     case "carton_traceability_conflict":
-      return "The digital carton records do not match the requested transfer quantity. No stock was moved. Ask a supervisor to reconcile the source.";
+      return "The available stock records do not match the requested transfer quantity. No stock was moved. Ask a supervisor to review the source pallet and lot quantities.";
     case "quantity_not_carton_aligned":
-      return "The requested quantity does not match complete cartons. Edit the transfer quantity before retrying.";
+      return "The quantity must match whole cartons for this item. Check the item’s pack size, update the quantity, and try again.";
     case "approval_required":
       return "This transfer needs approval before it can be completed. No stock was moved.";
     case "inspection_not_passed":
@@ -106,19 +119,26 @@ export default async function ExecuteTransferPage({
   if (!transfer) {
     notFound();
   }
-  const [sourceLocation, destinationLocation] = await Promise.all([
-    db.select({ label: locations.label }).from(locations).where(eq(locations.id, transfer.fromLocationId)).limit(1),
-    db.select({ label: locations.label }).from(locations).where(eq(locations.id, transfer.toLocationId)).limit(1),
-  ]);
+  const storageLocations = await db.select({ id: locations.id, label: locations.label })
+    .from(locations)
+    .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
+    .orderBy(asc(locations.label));
+  const sourceLocation = storageLocations.find((location) => location.id === transfer.fromLocationId);
+  const destinationLocation = storageLocations.find((location) => location.id === transfer.toLocationId);
+  const locationOptions = storageLocations.flatMap((location) =>
+    location.label ? [{ value: location.label, label: location.label }] : [],
+  );
 
   async function completeTransferAction(formData: FormData) {
     "use server";
     const currentResolver = await createPageResolver();
     const sourceLocationScan = String(formData.get("sourceLocation") ?? "");
     const destinationLocationScan = String(formData.get("destinationLocation") ?? "");
+    const sourcePalletId = String(formData.get("sourcePalletId") ?? "");
     const completion = await completeTransfer(currentResolver, transferId, {
       sourceLocation: sourceLocationScan,
       destinationLocation: destinationLocationScan,
+      sourcePalletId,
     });
     if (!completion.ok) {
       redirect(`/transfers/${transferId}/execute?result=error&reason=${encodeURIComponent(completion.reason)}`);
@@ -167,9 +187,9 @@ export default async function ExecuteTransferPage({
           </h1>
           {/* Route — Roboto Mono for location IDs per §9; min 16px on floor per §2 */}
           <div className="mt-2 flex items-center gap-2 font-body text-body-md text-on-surface">
-            <span className="font-mono text-mono-md">{sourceLocation[0]?.label ?? transfer.fromLocationId}</span>
+            <span className="font-mono text-mono-md">{sourceLocation?.label ?? transfer.fromLocationId}</span>
             <ArrowRight size={16} className="text-slate-400 shrink-0" aria-hidden="true" />
-            <span className="font-mono text-mono-md">{destinationLocation[0]?.label ?? transfer.toLocationId}</span>
+            <span className="font-mono text-mono-md">{destinationLocation?.label ?? transfer.toLocationId}</span>
           </div>
           {/* Progress — no text below 16px (body-md) on floor screens per §2 */}
           <p className="mt-2 font-body text-body-md text-on-surface">
@@ -212,7 +232,7 @@ export default async function ExecuteTransferPage({
               <Check size={22} className="text-status-available" aria-hidden="true" /> Transfer completed
             </p>
             <p className="mt-1 font-body text-body-md text-on-surface">
-              The scanned source and destination were verified. Stock balances, carton locations, and the transfer transaction were updated.
+              The source and destination labels and source Pallet ID were verified. Transfer quantities and the inventory transaction were recorded.
             </p>
           </div>
         )}
@@ -302,19 +322,46 @@ export default async function ExecuteTransferPage({
         </div>
       </div>
 
-      {/* The online command verifies both locations and commits all lines atomically. */}
+      {/* Search/select location labels by keyboard; the warehouse has no location QR codes. */}
       {isExecutable && !transferMarkedComplete && (
         <div className="sticky bottom-0 bg-brand-navy px-4 pb-6 pt-4 shadow-elevation-2">
           <form action={completeTransferAction} className="space-y-3">
             <input type="hidden" name="transferId" value={transferId} />
-            <label className="block font-label text-body-md font-semibold text-surface-white">Scan source location: {sourceLocation[0]?.label ?? transfer.fromLocationId}
-              <input name="sourceLocation" required autoComplete="off" className="mt-1 h-14 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-body-md text-on-surface" placeholder="Source location identifier" />
+            <SearchableSelect
+              name="sourceLocation"
+              label={`Source location label${sourceLocation?.label ? ` (expected: ${sourceLocation.label})` : ""}`}
+              required
+              surface="floor"
+              options={locationOptions}
+              defaultValue={sourceLocation?.label ?? ""}
+              placeholder="Search active storage locations"
+              emptyText="No active storage locations found"
+            />
+            <label className="block font-label text-base font-semibold text-surface-white">
+              Source Pallet ID
+              <span className="mt-1 block text-sm font-normal text-white/80">Scan the pallet label or enter its ID with the keyboard.</span>
+              <input
+                name="sourcePalletId"
+                required
+                autoComplete="off"
+                inputMode="text"
+                aria-label="Source Pallet ID"
+                className="mt-2 min-h-14 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-base text-on-surface"
+                placeholder="Scan or enter Pallet ID"
+              />
             </label>
-            <label className="block font-label text-body-md font-semibold text-surface-white">Scan destination location: {destinationLocation[0]?.label ?? transfer.toLocationId}
-              <input name="destinationLocation" required autoComplete="off" className="mt-1 h-14 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-body-md text-on-surface" placeholder="Destination location identifier" />
-            </label>
+            <SearchableSelect
+              name="destinationLocation"
+              label={`Destination location label${destinationLocation?.label ? ` (expected: ${destinationLocation.label})` : ""}`}
+              required
+              surface="floor"
+              options={locationOptions}
+              defaultValue={destinationLocation?.label ?? ""}
+              placeholder="Search active storage locations"
+              emptyText="No active storage locations found"
+            />
             <button type="submit" className="h-16 w-full rounded-xl bg-surface-white font-label text-body-md font-bold text-brand-navy active:scale-[0.98] focus:outline-hidden focus:ring-4 focus:ring-brand-blue">
-              Verify locations and complete transfer
+              Verify locations and Pallet ID, then complete transfer
             </button>
           </form>
         </div>

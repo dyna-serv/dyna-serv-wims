@@ -134,6 +134,7 @@ The following operational capability catalog defines stable resource identifiers
 | `locations` | `read` | `global` | `warehouse_staff`, `supervisor`, `administrator` |
 | `locations` | `manage` | `global` | `administrator` |
 | `pick_list` | `generate`, `execute`, `read` | `global` | `warehouse_staff`, `supervisor`, `administrator` |
+| `pick_list` | `loose_unit_override` | `global` | `supervisor`, `administrator` |
 | `pick_list` | `read` | `assigned_party` | `party_user` |
 | `fifo_override` | `request` | `global` | `warehouse_staff`, `supervisor`, `administrator` |
 | `fifo_override` | `approve` | `global` | `supervisor`, `administrator` |

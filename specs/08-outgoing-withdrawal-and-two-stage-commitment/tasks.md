@@ -370,6 +370,17 @@ Approval: Product Owner User; second approver System standing approval conventio
 
 Approval: Product Owner User; second approver System standing approval convention, 2026-12-21.
 
+## Approved SPQ withdrawal amendment — model-aware shared capability
+
+- [ ] Add `item_withdrawal_pack_policies` keyed by item and Inventory Model, with model-default resolution: Supplies loose allowed, VMI and Trading required; allow explicit item release policies with appropriate permissions.
+- [ ] Capture pack count, SPQ/policy snapshot, base-unit quantity, and display unit on drafts and committed pick-list/acknowledgement receipt documents.
+- [ ] Implement visible pack/base-unit conversion without rounding; define SPQ 1, missing SPQ, integer quantity, nearest valid quantity feedback, and item-policy changes while drafts exist.
+- [ ] Revalidate SPQ/policy, stock, reservations, and authorization inside the atomic Stage 1 commit. Test concurrent commits and rollback with no partial inventory, reservation, document, or audit writes.
+- [ ] Test all three models, Supplies loose-unit capability enforcement, document pricing/ownership invariants, accessible floor UI, and message states.
+- [ ] Review floor entry at 375px/430px, keyboard/scanner fallback, accessible names, feedback, touch targets, loading/error/empty/offline/success states. Record current HIG guidance as web patterns without claiming Apple-platform conformance.
+
+Approval: Product Owner User, explicit request to design and implement the SPQ withdrawal workflow, 2026-12-21; second approver System standing approval convention, 2026-12-21. The approved choice is a shared pack-to-base-unit experience that preserves existing model rules: Supplies loose-unit issue by default, VMI/Trading full-pack multiples by default, and authorized item-level exceptions.
+
 ## Approved task clarification — damage counts and Pallet ID preservation (2026-12-21)
 
 - [ ] Replace ambiguous single-count damage input with cumulative good, damaged, and missing whole-carton counts; include already-picked and remaining-good in good, keep picked as a sub-count, require good + damaged + missing = reserved cartons, and derive base quantities from frozen SPQ.

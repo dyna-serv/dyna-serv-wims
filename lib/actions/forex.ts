@@ -67,7 +67,7 @@ export async function syncLiveBspRateAction(): Promise<LiveBspRateResult> {
     console.error("Error syncing live BSP Forex rate:", error);
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Failed to fetch live BSP Forex rate.",
+      error: "The live exchange rate could not be loaded. Try again later or use the approved manual rate process.",
     };
   }
 }
