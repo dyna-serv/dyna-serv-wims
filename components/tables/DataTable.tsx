@@ -368,16 +368,16 @@ export function DataTable<TData>({
   const headerToolbar = (
     <div className={`flex min-w-0 flex-wrap items-center gap-2 ${headerToolbarPlacement === "below-title" ? "w-full" : "flex-1 justify-end"}`}>
       {headerToolbarPlacement === "below-title" ? (
-        <div className="grid w-full min-w-0 grid-cols-1 gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {searchControl}
-            {filtersControl}
-            {groupingControl}
-          </div>
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-            {actions}
-          </div>
-        </div>
+        <>
+          {(searchControl || filtersControl || groupingControl) && (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              {searchControl}
+              {filtersControl}
+              {groupingControl}
+            </div>
+          )}
+          {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
+        </>
       ) : (
         <>
           {searchControl}
@@ -388,6 +388,7 @@ export function DataTable<TData>({
       )}
     </div>
   );
+  const hasHeaderToolbar = Boolean(searchControl || filtersControl || groupingControl || actions);
 
   return (
     <div className={`min-w-0 w-full space-y-4 ${className}`}>
@@ -412,10 +413,10 @@ export function DataTable<TData>({
               </div>
             </div>
 
-          {headerToolbarPlacement === "inline" && headerToolbar}
+          {headerToolbarPlacement === "inline" && hasHeaderToolbar && headerToolbar}
         </div>
 
-        {headerToolbarPlacement === "below-title" && <div className="border-t border-border pt-3">{headerToolbar}</div>}
+        {headerToolbarPlacement === "below-title" && hasHeaderToolbar && <div className="border-t border-border pt-3">{headerToolbar}</div>}
         {headerContent && <div className="border-t border-border pt-3">{headerContent}</div>}
 
         {/* Row count & Active status summary */}
