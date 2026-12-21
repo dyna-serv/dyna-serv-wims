@@ -87,7 +87,7 @@ export function SettingsSection({
         data-testid={testId}
         className="group min-w-0 overflow-hidden rounded-xl border border-border bg-surface text-text-primary"
       >
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3 active:scale-[0.97] active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3 transition-colors hover:bg-background active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-start gap-3">
             {icon ? <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-background text-heading [&>svg]:!h-4 [&>svg]:!w-4">{icon}</span> : null}
             <span className="min-w-0">
@@ -168,7 +168,7 @@ export function SettingsGroup({
   }
   return (
     <details open={forceOpen || defaultOpen ? true : undefined} className="group min-w-0 rounded-xl border border-border bg-surface">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 transition-colors hover:bg-background active:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
         <span className="min-w-0"><GroupHeading step="subgroup-title" className={styles.nestedHeading}>{title}</GroupHeading>{hint ? <Text size={surface === "floor" ? "md" : "sm"} variant="secondary" className="mt-0.5">{hint}</Text> : null}</span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>

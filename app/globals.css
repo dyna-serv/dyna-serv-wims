@@ -2340,20 +2340,19 @@ html[data-theme="dark"] [data-icon-tile] > svg {
     [class~="hover:bg-action-hover"]
   ):not(:disabled):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
     background-color: var(--color-action-hover) !important;
-    outline: 1px solid var(--color-action-hover-border);
-    outline-offset: -2px;
+    border-color: var(--color-action-hover-border) !important;
   }
 }
 
-/* Text-only or otherwise unstyled action buttons still get a visible pointer
- * state. A ring preserves the action's existing fill and text contrast. */
+/* Text-only or otherwise unstyled action buttons use the same in-place hover
+ * surface as styled controls. Keeping the radius and box geometry fixed makes
+ * hover read as a state of the control, not a second shape around it. */
 @media (hover: hover) {
   html button:not(:disabled):not([aria-disabled="true"]):not([class*="hover:"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover,
   html [role="button"]:not(:disabled):not([aria-disabled="true"]):not([class*="hover:"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover,
   html a:not([class*="hover:"]):is([class*="min-h-11"], [class*="min-h-12"], [class*="min-h-14"], [class*="min-h-16"], [class*="inline-flex"], [class*="rounded-lg"], [class*="rounded-xl"]):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
-    outline: 2px solid var(--color-action-hover-border);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-action-hover) 82%, transparent);
+    background-color: var(--color-action-hover) !important;
+    border-color: var(--color-action-hover-border) !important;
   }
 }
 

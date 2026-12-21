@@ -107,7 +107,7 @@ export function SettingsNav() {
                       aria-current={active ? "page" : undefined}
                       className={`flex min-h-11 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary md:whitespace-normal ${
                         active
-                          ? "bg-background text-heading md:border-l-2 md:border-primary md:rounded-l-none"
+                          ? "bg-background text-heading md:border-l-2 md:border-primary"
                           : "text-text-primary hover:bg-background"
                       }`}
                     >

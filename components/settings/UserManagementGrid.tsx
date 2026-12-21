@@ -415,7 +415,7 @@ export function UserManagementGrid({
                 label: member.displayName,
                 description: [member.email, member.employeeId, ...member.roleKeys.map(roleLabel)].filter(Boolean).join(" · "),
               }))}
-              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
+              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden transition-colors hover:border-action-hover-border hover:bg-background focus:border-brand-navy"
             />
           </div>
 
@@ -424,7 +424,7 @@ export function UserManagementGrid({
             aria-label="Filter by account status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-11 rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden focus:border-brand-navy"
+            className="h-11 rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden transition-colors hover:border-action-hover-border hover:bg-background focus:border-brand-navy"
           >
             {/* Labels, not raw enum values (audit finding T2). */}
             <option value="all">All account statuses</option>

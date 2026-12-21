@@ -71,15 +71,15 @@ export function SettingsSaveBar({
           )}
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:w-auto xl:grid-cols-[repeat(3,14rem)] xl:justify-end">
-          <div className="relative h-12 w-full xl:w-56">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:w-auto xl:grid-cols-[repeat(3,minmax(0,14rem))] xl:justify-end">
+          <div className="relative h-12 min-w-0 w-full">
             <Button
               type="button"
               size="md"
               variant="secondary"
               onClick={onResetDefaults}
               disabled={saving || isDefault}
-              className="h-12 w-full pr-16 xl:w-56"
+              className="h-12 min-w-0 w-full pr-16"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Reset to defaults
@@ -91,11 +91,11 @@ export function SettingsSaveBar({
               />
             </span>
           </div>
-          <Button type="button" size="md" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty} className="h-12 w-full xl:w-56">
+          <Button type="button" size="md" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty} className="h-12 min-w-0 w-full">
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             Discard changes
           </Button>
-          <Button type="submit" size="md" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="settings-save-button h-12 w-full sm:col-span-2 xl:col-span-1 xl:w-56">
+          <Button type="submit" size="md" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="settings-save-button h-12 min-w-0 w-full sm:col-span-2 xl:col-span-1">
             <Save className="h-4 w-4" aria-hidden="true" />
             {saving ? "Saving…" : saveLabel}
           </Button>
