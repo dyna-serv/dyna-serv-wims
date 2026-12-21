@@ -25,6 +25,7 @@ export interface TablePaginationProps {
   onPageChange: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
   pageSizeOptions?: number[];
+  mobilePageInfoBesidePageSize?: boolean;
   className?: string;
 }
 
@@ -41,6 +42,7 @@ export function TablePagination({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [5, 10, 20, 50],
+  mobilePageInfoBesidePageSize = false,
   className = "",
 }: TablePaginationProps) {
   // Determine indexing mode
@@ -120,6 +122,7 @@ export function TablePagination({
                 </option>
               ))}
             </select>
+            {mobilePageInfoBesidePageSize && <span className="shrink-0 px-1 font-mono text-xs font-bold text-slate-900 dark:text-zinc-100 sm:hidden">{currentPage} / {totalPages || 1}</span>}
           </div>
         )}
       </div>
@@ -179,7 +182,7 @@ export function TablePagination({
         </div>
 
         {/* Current Page Badge (Mobile) */}
-        <span className="sm:hidden px-2 font-mono text-xs font-bold text-slate-900 dark:text-zinc-100">
+        <span className={`${mobilePageInfoBesidePageSize ? "hidden" : "sm:hidden"} px-2 font-mono text-xs font-bold text-slate-900 dark:text-zinc-100`}>
           {currentPage} / {totalPages || 1}
         </span>
 

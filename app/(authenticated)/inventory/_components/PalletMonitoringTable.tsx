@@ -179,7 +179,7 @@ export function PalletMonitoringTable({
                 return <div key={`${content.itemId}:${content.lotId}:${index}`} className="rounded-lg border border-border bg-surface-white p-3">
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="min-w-0"><p className="break-words font-semibold text-on-surface">{content.itemName}</p><p className="mt-0.5 break-all font-mono text-xs text-text-secondary">{content.itemCode} · Lot {content.lotNumber}</p></div>
-                    <time dateTime={pallet.receivedAt.toISOString()} className="shrink-0 whitespace-nowrap text-right text-[10px] text-text-secondary">{pallet.receivedAt.toLocaleDateString()}</time>
+                    <span className="shrink-0 text-right"><time dateTime={pallet.receivedAt.toISOString()} className="block whitespace-nowrap text-[10px] text-text-secondary">{pallet.receivedAt.toLocaleDateString()}</time><Link href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`} className="mt-1 inline-flex min-h-7 items-center rounded-md border border-border px-2 text-[10px] font-semibold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-primary">More info</Link></span>
                   </div>
                   <p className="mt-1 font-mono text-sm text-on-surface">{content.cartons} cartons</p>
                   <p className="mt-1 break-words text-xs font-semibold text-brand-navy">{allocations.length ? `Locations: ${allocations.map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ")}` : "No current location allocation."}</p>
@@ -231,6 +231,7 @@ export function PalletMonitoringTable({
         totalItems={total}
         pageSize={pageSize}
         pageSizeOptions={[10, 25, 50, 100]}
+        mobilePageInfoBesidePageSize
         onPageChange={(nextPage) => {
           if (pageSizeNavigation.current) { pageSizeNavigation.current = false; return; }
           window.location.assign(hrefFor({ page: nextPage }));

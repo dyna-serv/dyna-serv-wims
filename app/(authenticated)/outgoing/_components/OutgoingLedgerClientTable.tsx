@@ -436,8 +436,8 @@ export function OutgoingLedgerClientTable({
   return (
     <div className="space-y-4">
       {/* ── KPI Summary Cards ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 flex flex-col justify-between">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 flex flex-col justify-between sm:p-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-brand-navy border border-blue-200 shrink-0">
               <Package size={20} />
@@ -456,7 +456,7 @@ export function OutgoingLedgerClientTable({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 flex flex-col justify-between">
+        <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 flex flex-col justify-between sm:p-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-slate-700 border border-slate-200 shrink-0">
               <Layers size={20} />
@@ -475,7 +475,7 @@ export function OutgoingLedgerClientTable({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 flex flex-col justify-between">
+        <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-surface-white p-3 flex flex-col justify-between sm:p-4">
           <div className="flex items-center gap-3">
             <div className={`flex h-10 w-10 items-center justify-center rounded-xl border shrink-0 ${
               missingDrCount > 0
@@ -499,7 +499,7 @@ export function OutgoingLedgerClientTable({
         </div>
 
         {/* 4. Delivery Conformance KPI Summary */}
-        <div className="rounded-2xl border border-blue-200/80 bg-linear-to-br from-blue-50/50 via-surface-white to-surface-white p-4 flex flex-col justify-between">
+        <div className="min-w-0 rounded-2xl border border-blue-200/80 bg-linear-to-br from-blue-50/50 via-surface-white to-surface-white p-3 flex flex-col justify-between sm:p-4">
           <div>
             <div className="flex items-center justify-between gap-2">
               <p className="font-label text-[11px] font-bold uppercase tracking-wider text-brand-navy">

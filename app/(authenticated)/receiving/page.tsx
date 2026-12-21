@@ -248,8 +248,8 @@ async function ReceiveTab({
       {cancelError && <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">The WRR could not be cancelled. It may already have receiving activity. Refresh and review its status.</p>}
 
       {/* Top Telemetry Summary Pills */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="col-span-2 rounded-2xl border border-slate-200/80 bg-surface-white p-4 sm:col-span-1">
           <div className="flex items-center justify-between">
             <span className="font-label text-xs font-bold uppercase tracking-wider text-text-grey">
               Active Inbound Shipments
