@@ -2306,6 +2306,8 @@ html:not([data-theme="dark"]) .settings-save-button:disabled {
  * row marks the destination while the blue marker and glyph retain brand color. */
 html[data-theme="dark"] [data-testid="desktop-sidebar"] {
   box-shadow: var(--shadow-sidebar) !important;
+  /* Clear the component's light-theme brand gradient in dark mode. */
+  background: #2c2c2b !important;
   background-color: #2c2c2b !important;
   border-color: #4b4b49 !important;
 }

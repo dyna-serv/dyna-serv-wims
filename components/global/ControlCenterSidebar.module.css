@@ -20,7 +20,8 @@
   padding: 0.1875rem;
   border: 1px solid color-mix(in srgb, var(--color-brand-navy) 14%, var(--color-surface-white));
   border-radius: 50%;
-  background-color: var(--color-surface-white);
+  /* Keep the source-color logo on a white badge in every appearance. */
+  background-color: #fff;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--color-brand-navy) 18%, transparent);
 }
 
@@ -153,11 +154,7 @@
 }
 
 html[data-theme="dark"] .panel {
-  background: linear-gradient(
-    160deg,
-    var(--color-brand-navy) 0%,
-    color-mix(in srgb, var(--color-brand-navy) 84%, var(--color-primary)) 100%
-  ) !important;
+  background: #2c2c2b !important;
 }
 
 html[data-theme="dark"] .rowActive {

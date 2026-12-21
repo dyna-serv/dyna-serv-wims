@@ -4063,6 +4063,18 @@ restrained solid material, and keep meaning available beyond color alone.
 Applied those principles as accessible web patterns; no Apple-platform
 conformance is claimed.
 
+## 2026-12-21 — Dark sidebar surface and persistent brand logo
+
+The office sidebar now uses a solid metallic-charcoal surface in dark mode,
+matching the surrounding shell instead of retaining its light-mode navy
+gradient. The brand logo keeps its original blue and red artwork on a white
+circular badge in both themes. The favicon uses the same logo artwork.
+
+Reviewed Apple HIG Dark Mode, Color, Sidebars, and Accessibility alongside
+approved spec 05 and the steering UI plan. Applied the guidance as web patterns
+for consistent appearance, legible navigation, and preserving full-color brand
+artwork; no Apple-platform conformance is claimed.
+
 ## 2026-12-20 — Multi-organization migration and opening-stock palletization
 
 Implemented the approved multi-organization Setup → Review → Palletize →

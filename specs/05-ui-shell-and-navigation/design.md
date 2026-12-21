@@ -102,6 +102,20 @@ navigation list. HIG's sidebar search placement for filtering navigation is
 not applicable here. Translate guidance to keyboard and touch web patterns;
 do not claim Apple-platform conformance.
 
+### R19 dark sidebar and brand asset amendment (2026-12-21)
+
+In dark appearance, the desktop office sidebar uses the same neutral metallic
+charcoal family as the main shell. Remove the navy gradient in this appearance;
+keep the existing rounded active route and restrained blue selection cue. The
+brand logo remains in its original blue and red source colors on a pure-white
+circular badge in both appearances. Use that same logo artwork for the browser
+favicon; do not tint or invert the brand asset to fit the theme.
+
+Apple HIG Dark Mode, Color, Sidebars, and Accessibility were reviewed for a
+consistent dark palette, clear navigation separation, and legible full-color
+brand imagery. Apply these as responsive web patterns; this does not claim
+Apple-platform conformance.
+
 ## 1. Design intent
 
 The shell is a thin, shared frame that makes feature routes discoverable and safe without owning feature business logic. It provides one authenticated route boundary, a typed navigation registry, responsive shell variants, and shared page-state conventions.
