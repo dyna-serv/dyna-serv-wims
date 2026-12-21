@@ -2289,6 +2289,23 @@ html[data-theme="dark"] [data-testid="desktop-sidebar"] :is([data-active="true"]
 html[data-theme="dark"] [data-testid="desktop-sidebar"] [data-active="true"]::before {
   background-color: #a8c7ff !important;
 }
+/* Sidebar hover must stay dark enough for white labels. A translucent white
+ * wash on the navy panel made hovered rows look pale and weakened contrast. */
+@media (hover: hover) {
+  html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"]:hover,
+  html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"]:focus-visible {
+    color: #ffffff !important;
+    background-color: #153d9a !important;
+    box-shadow: inset 0 0 0 2px #8cacda !important;
+  }
+
+  html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"][data-active="true"]:hover,
+  html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"][data-active="true"]:focus-visible {
+    border-color: #d4e2ff !important;
+    background-color: #153d9a !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  }
+}
 html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"]:focus-visible {
   outline: none !important;
   outline-offset: -2px !important;
