@@ -324,6 +324,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     </section>}
     {query.error && <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900"><p role="alert" className="text-base">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.reference && /^[A-Za-z0-9_.:-]{1,100}$/.test(query.reference) && <p className="mt-1 text-xs font-medium">Support code: {query.reference}</p>}</div>}
     {!editingAllocations && ["pallet_count_exceeded", "capacity_exceeded", "location_occupied", "location_unavailable"].includes(query.error ?? "") && <Link href={locationHref} className="mt-3 flex min-h-12 items-center justify-center rounded-lg border border-primary px-4 text-sm font-bold text-primary hover:bg-blue-50">Change storage location</Link>}
+    {!editingAllocations && query.error && <Link href={groupingHref} className="mt-3 flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 text-sm font-bold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">Edit receiving steps</Link>}
     <form id="location-allocation-form" action={place} className={`mt-4 space-y-3 ${editingAllocations ? "rounded-2xl border border-outline-variant/50 bg-surface-white p-4 sm:p-5" : ""}`}>
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
