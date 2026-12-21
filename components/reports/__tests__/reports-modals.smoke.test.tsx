@@ -12,7 +12,16 @@ describe("reports modal smoke render", () => {
   afterEach(() => cleanup());
 
   it("renders the PDF preview when opened", () => {
-    expect(() => render(<PdfPreviewModal isOpen onClose={vi.fn()} />)).not.toThrow();
+    expect(() => render(
+      <PdfPreviewModal
+        isOpen
+        onClose={vi.fn()}
+        reportTitle="Inventory report"
+        reportRefNumber="RPT-1"
+        previewUrl="/api/documents/report-1/download?inline=1"
+        downloadUrl="/api/documents/report-1/download"
+      />,
+    )).not.toThrow();
   });
 
   it("renders the custom report builder when opened", () => {

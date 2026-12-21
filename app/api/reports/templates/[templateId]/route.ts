@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import {
@@ -9,47 +9,130 @@ import {
   getVmiBillingReconciliationReport,
 } from "@/lib/db/queries/reports";
 import { reportRangeFromParams } from "@/lib/reports/filters";
+import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 
 type ReportRow = Array<string | number>;
 type ReportDefinition = { title: string; columns: string[]; rows: ReportRow[] };
 
 function safePdfText(value: string | number): string {
-  return String(value).replace(/[^\x20-\x7E]/g, "-");
+  return String(value)
+    .replace(/[–—−]/g, "-")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/₱/g, "PHP ")
+    .replace(/·/g, " | ")
+    .replace(/[^\x20-\x7E]/g, "?");
 }
+
+const PAGE = PDF_PAGE.landscape;
+const MARGIN = PDF_THEME.margin;
+const SIZE = PDF_FONT_SIZE;
+const LINE = SIZE + 2;
+
+function wrapText(value: string, font: PDFFont, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, SIZE) <= maxWidth) {
+      line = candidate;
+      continue;
+    }
+    if (line) lines.push(line);
+    if (font.widthOfTextAtSize(word, SIZE) <= maxWidth) {
+      line = word;
+      continue;
+    }
+    let chunk = "";
+    for (const character of word) {
+      const next = `${chunk}${character}`;
+      if (chunk && font.widthOfTextAtSize(next, SIZE) > maxWidth) {
+        lines.push(chunk);
+        chunk = character;
+      } else chunk = next;
+    }
+    line = chunk;
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : ["—"];
+}
+
+function drawCell(page: PDFPage, value: string, x: number, top: number, width: number, height: number, font: PDFFont, bold: PDFFont, header = false) {
+  page.drawRectangle({ x, y: top - height, width, height, color: header ? PDF_THEME.headerFill : rgb(1, 1, 1), borderColor: PDF_THEME.grid, borderWidth: 0.5 });
+  const activeFont = header ? bold : font;
+  const lines = wrapText(value, activeFont, width - 8);
+  lines.forEach((line, index) => page.drawText(line, {
+    x: x + 4,
+    y: top - 4 - SIZE - index * LINE,
+    size: SIZE,
+    font: activeFont,
+    color: PDF_THEME.ink,
+  }));
+}
+
+class ReportRowTooTallError extends Error {}
 
 function renderPdf(definition: ReportDefinition): Promise<Uint8Array> {
   return (async () => {
     const pdf = await PDFDocument.create();
     const regular = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-    const pageWidth = 842;
-    const pageHeight = 595;
-    const margin = 42;
-    const pageSize = 31;
+    const pageWidth = PAGE.width;
+    const pageHeight = PAGE.height;
     const rows = definition.rows.length ? definition.rows : [["No matching report records"]];
     const headers = definition.rows.length ? definition.columns : ["Result"];
+    const contentWidth = pageWidth - MARGIN * 2;
+    const colWidth = contentWidth / headers.length;
+    const columns = headers.map((header) => safePdfText(header));
+    const normalizedRows = rows.map((row) => columns.map((_, index) => safePdfText(row[index] ?? "—")));
+    const headerHeight = Math.max(24, ...columns.map((value) => wrapText(value, bold, colWidth - 8).length * LINE + 8));
+    const pageRows = normalizedRows.map((row) => {
+      const values = row.map((value) => wrapText(value, regular, colWidth - 8));
+      const height = Math.max(22, ...values.map((lines) => lines.length * LINE + 8));
+      if (height > pageHeight - MARGIN * 2 - 70 - headerHeight) throw new ReportRowTooTallError("Report row exceeds printable page height.");
+      return { values: row, height };
+    });
+    const pageGroups: typeof pageRows[] = [];
+    let cursor = 0;
+    while (cursor < pageRows.length || pageGroups.length === 0) {
+      const firstPage = pageGroups.length === 0;
+      const titleSpace = firstPage ? 48 : 34;
+      const available = pageHeight - MARGIN * 2 - titleSpace - headerHeight;
+      const current: typeof pageRows = [];
+      let used = 0;
+      while (cursor < pageRows.length) {
+        const next = pageRows[cursor]!;
+        if (current.length > 0 && used + next.height > available) break;
+        current.push(next);
+        used += next.height;
+        cursor += 1;
+      }
+      pageGroups.push(current);
+    }
 
-    for (let offset = 0; offset < rows.length || offset === 0; offset += pageSize) {
+    const generated = new Date().toISOString().slice(0, 10);
+    for (const [pageIndex, items] of pageGroups.entries()) {
       const page = pdf.addPage([pageWidth, pageHeight]);
-      page.drawText(definition.title, { x: margin, y: pageHeight - 48, size: 17, font: bold, color: rgb(0.08, 0.16, 0.29) });
-      page.drawText(`Generated ${new Date().toISOString()}  |  Page ${Math.floor(offset / pageSize) + 1}`, {
-        x: margin, y: pageHeight - 66, size: 8, font: regular, color: rgb(0.35, 0.4, 0.47),
+      let y = pageHeight - MARGIN;
+      page.drawText(definition.title, { x: MARGIN, y: y - SIZE, size: SIZE, font: bold, color: PDF_THEME.ink });
+      y -= 18;
+      const pageLabel = `Generated ${generated}  Page ${pageIndex + 1} of ${pageGroups.length}`;
+      page.drawText(pageLabel, { x: pageWidth - MARGIN - regular.widthOfTextAtSize(pageLabel, SIZE), y: y - SIZE, size: SIZE, font: regular, color: PDF_THEME.muted });
+      y -= 16;
+      let x = MARGIN;
+      columns.forEach((header) => {
+        drawCell(page, header, x, y, colWidth, headerHeight, regular, bold, true);
+        x += colWidth;
       });
-      const contentWidth = pageWidth - margin * 2;
-      const colWidth = contentWidth / headers.length;
-      const headerY = pageHeight - 98;
-      page.drawRectangle({ x: margin, y: headerY - 22, width: contentWidth, height: 22, color: rgb(0.91, 0.94, 0.97) });
-      headers.forEach((header, index) => page.drawText(safePdfText(header).slice(0, 26), {
-        x: margin + index * colWidth + 5, y: headerY - 15, size: 8, font: bold, color: rgb(0.08, 0.16, 0.29),
-      }));
-      const pageRows = rows.slice(offset, offset + pageSize);
-      pageRows.forEach((row, rowIndex) => {
-        const y = headerY - 40 - rowIndex * 13;
-        row.forEach((cell, colIndex) => page.drawText(safePdfText(cell).slice(0, 32), {
-          x: margin + colIndex * colWidth + 5, y, size: 7.5, font: regular, color: rgb(0.12, 0.15, 0.19),
-        }));
-        page.drawLine({ start: { x: margin, y: y - 3 }, end: { x: pageWidth - margin, y: y - 3 }, thickness: 0.25, color: rgb(0.86, 0.88, 0.91) });
-      });
+      y -= headerHeight;
+      for (const row of items) {
+        x = MARGIN;
+        row.values.forEach((value) => {
+          drawCell(page, value, x, y, colWidth, row.height, regular, bold);
+          x += colWidth;
+        });
+        y -= row.height;
+      }
     }
     return pdf.save();
   })();
@@ -105,6 +188,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ temp
       },
     });
   } catch (error) {
+    if (error instanceof ReportRowTooTallError) {
+      return NextResponse.json({ message: "A report value is too long to fit on a page. Review the source record and try again." }, { status: 409 });
+    }
     console.error("Report PDF generation failed:", error);
     return NextResponse.json({ message: "The report PDF could not be generated." }, { status: 500 });
   }

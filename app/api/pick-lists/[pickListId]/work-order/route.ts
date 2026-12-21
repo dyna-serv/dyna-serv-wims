@@ -8,7 +8,6 @@ import { eq } from "drizzle-orm";
 import { getPickList, getPickListItems, getExpiryAcknowledgementLines } from "@/lib/db/queries/withdrawals";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
-import { loadDocumentLogo } from "@/lib/documents/logo-image";
 
 type RouteParams = { params: Promise<{ pickListId: string }> };
 const PAGE = PDF_PAGE.landscape;
@@ -77,8 +76,6 @@ export async function GET(_request: Request, { params }: RouteParams) {
   pdf.setTitle(`Pick List ${pickList.pickListNumber}`);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await loadDocumentLogo(template.logoUrl);
-  const mark = logo ? logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes) : null;
   const showPrices = pickList.flowType !== "supplies";
   const rawColumns = showPrices
     ? [...BASE_COLUMNS, { label: "UNIT PRICE", width: 62 }, { label: "LINE TOTAL", width: 64 }]
@@ -92,9 +89,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
   let page = pdf.addPage([PAGE.width, PAGE.height]);
   let y = PAGE.height - MARGIN;
   const drawHeader = (continued = false) => {
-    if (mark) page.drawImage(mark, { x: MARGIN, y: y - 28, width: 28, height: 28 });
-    const textX = MARGIN + (mark ? 36 : 0);
-    page.drawText(template.companyName, { x: textX, y, size: FONT_SIZE, font: bold, color: PDF_THEME.ink });
+    page.drawText(template.companyName, { x: MARGIN, y, size: FONT_SIZE, font: bold, color: PDF_THEME.ink });
     page.drawText(`PICK LIST ${pickList.pickListNumber}${continued ? " (CONTINUED)" : ""}`, { x: PAGE.width - MARGIN - 250, y, size: FONT_SIZE, font: bold, color: PDF_THEME.ink });
     y -= 18;
     page.drawText(`Date: ${pickList.createdAt.toISOString().slice(0, 10)}    Status: ${pickList.status.toUpperCase()}    Inventory Model: ${pickList.flowType.toUpperCase()}`, { x: MARGIN, y, size: FONT_SIZE, font: regular, color: PDF_THEME.muted });
@@ -102,8 +97,9 @@ export async function GET(_request: Request, { params }: RouteParams) {
     page.drawText(`Delivery To: ${partyRows[0]?.name ?? pickList.endCustomerPartyId}`, { x: MARGIN, y, size: FONT_SIZE, font: bold, color: PDF_THEME.ink });
     y -= 14;
     const address = [partyRows[0]?.address1, partyRows[0]?.address2].filter(Boolean).join(", ") || "Address on file";
-    page.drawText(address.slice(0, 160), { x: MARGIN, y, size: FONT_SIZE, font: regular, color: PDF_THEME.muted });
-    y -= 20;
+    const addressLines = wrap(address, regular, availableWidth);
+    addressLines.forEach((line, index) => page.drawText(line, { x: MARGIN, y: y - index * LINE_HEIGHT, size: FONT_SIZE, font: regular, color: PDF_THEME.muted }));
+    y -= addressLines.length * LINE_HEIGHT + 6;
     if (pickList.flowType === "vmi") {
       page.drawText("Unit prices are per-release reference values only. Authoritative billing is the period VMI statement.", { x: MARGIN, y, size: FONT_SIZE, font: regular, color: PDF_THEME.muted });
       y -= LINE_HEIGHT;
@@ -144,24 +140,42 @@ export async function GET(_request: Request, { params }: RouteParams) {
     });
     y -= rowHeight;
   }
-  if (y - 50 < MARGIN) {
+  const boxes = lines.reduce((sum, line) => sum + line.numberOfBoxes, 0);
+  const pieces = lines.reduce((sum, line) => sum + line.qty, 0);
+  const priceTotals = new Map<string, number>();
+  if (showPrices) {
+    for (const line of lines) priceTotals.set(line.currency || "PHP", (priceTotals.get(line.currency || "PHP") ?? 0) + Number(line.unitPrice ?? 0) * line.qty);
+  }
+  const priceTotalText = [...priceTotals.entries()].map(([currency, total]) => `${currency} ${total.toFixed(2)}`).join(" / ");
+  const totalLabelWidth = columns.slice(0, 11).reduce((sum, column) => sum + column.width, 0);
+  const totalValues = showPrices
+    ? [boxes.toLocaleString(), pieces.toLocaleString(), "", priceTotalText]
+    : [boxes.toLocaleString(), pieces.toLocaleString()];
+  const totalColumnIndexes = showPrices ? [11, 12, 13, 14] : [11, 12];
+  const totalHeight = Math.max(24, wrap("TOTAL PICK ALLOCATION", bold, totalLabelWidth - 8).length * LINE_HEIGHT + 8,
+    ...totalValues.map((value, index) => wrap(value || " ", bold, columns[totalColumnIndexes[index]!]!.width - 8).length * LINE_HEIGHT + 8));
+  if (y - totalHeight < MARGIN + 60) {
     page = pdf.addPage([PAGE.width, PAGE.height]);
     y = PAGE.height - MARGIN;
     drawHeader(true);
+    headings();
   }
-  const boxes = lines.reduce((sum, line) => sum + line.numberOfBoxes, 0);
-  const pieces = lines.reduce((sum, line) => sum + line.qty, 0);
-  page.drawText(`TOTAL PICK ALLOCATION: ${boxes.toLocaleString()} boxes    ${pieces.toLocaleString()} pcs`, { x: MARGIN, y: y - 12, size: FONT_SIZE, font: bold, color: PDF_THEME.accentNavy });
-  if (showPrices) {
-    const totals = new Map<string, number>();
-    for (const line of lines) totals.set(line.currency || "PHP", (totals.get(line.currency || "PHP") ?? 0) + Number(line.unitPrice ?? 0) * line.qty);
-    const totalText = [...totals.entries()].map(([currency, total]) => `${currency} ${total.toFixed(2)}`).join("    ");
-    page.drawText(`${pickList.flowType === "vmi" ? "REFERENCE TOTAL" : "FINAL TOTAL"}: ${totalText}`, { x: MARGIN, y: y - 28, size: FONT_SIZE, font: bold, color: PDF_THEME.accentNavy });
-  }
-  page.drawText("Prepared By: ____________________    Picked By: ____________________    Dispatched & Verified By: ____________________", { x: MARGIN, y: y - (showPrices ? 54 : 38), size: FONT_SIZE, font: regular, color: PDF_THEME.ink });
+  cell(page, "TOTAL PICK ALLOCATION", MARGIN, y, totalLabelWidth, totalHeight, regular, bold, true);
+  let totalX = MARGIN + totalLabelWidth;
+  totalValues.forEach((value, index) => {
+    const columnIndex = totalColumnIndexes[index]!;
+    cell(page, value || " ", totalX, y, columns[columnIndex].width, totalHeight, regular, bold, true);
+    totalX += columns[columnIndex].width;
+  });
+  y -= totalHeight + 22;
+  const signoffLabels = ["Prepared by", "Picked by", "Dispatched and verified by"];
+  const signoffWidth = availableWidth / signoffLabels.length;
+  signoffLabels.forEach((label, index) => {
+    const x = MARGIN + index * signoffWidth;
+    page.drawText(label, { x, y, size: FONT_SIZE, font: regular, color: PDF_THEME.ink });
+    page.drawLine({ start: { x, y: y - 18 }, end: { x: x + signoffWidth - 16, y: y - 18 }, thickness: 0.6, color: PDF_THEME.grid });
+  });
 
   const bytes = await pdf.save();
-  const body = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(body).set(bytes);
-  return new NextResponse(body, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${pickList.pickListNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
+  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${pickList.pickListNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
 }

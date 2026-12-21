@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
-import { PDFDocument, StandardFonts, rgb, type PDFImage, type PDFPage, type PDFFont } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from "pdf-lib";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -9,7 +9,6 @@ import { vmiPermits } from "@/lib/db/schema/vmi_billing";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
-import { loadDocumentLogo } from "@/lib/documents/logo-image";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
 
@@ -125,19 +124,6 @@ export async function GET(
   const template = await getDocumentTemplate(db);
   const formatPreferences = await getFormatPreferences();
 
-  let logoImage: PDFImage | undefined;
-  try {
-    // Resolves an uploaded data-URL logo as well as a public/ path. The old
-    // inline resolution only handled paths, so every uploaded logo silently
-    // fell back to logo-hd.png — see lib/documents/logo-image.ts.
-    const logo = await loadDocumentLogo(template.logoUrl);
-    if (logo) {
-      logoImage = logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
-    }
-  } catch {
-    // Keep generating the receipt without a masthead rather than failing it.
-  }
-
   const nonNullPickList = pickList;
   const isPricedFlow = nonNullPickList.flowType === "trading" || nonNullPickList.flowType === "vmi";
   const headings = isPricedFlow
@@ -155,12 +141,9 @@ export async function GET(
 
   // Helper to draw standard document header & table header
   function renderDocumentHeader(page: PDFPage, pageNum: number, totalPages: number): number {
-    if (logoImage) {
-      page.drawImage(logoImage, { x: MARGIN, y: 526, width: 24, height: 24 });
-    }
-    const headerX = MARGIN + (logoImage ? 32 : 0);
+    const headerX = MARGIN;
     page.drawText("ACKNOWLEDGEMENT RECEIPT", { x: headerX, y: 540, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
-    page.drawText(template.subtitle ? `${template.companyName} · ${template.subtitle}` : template.companyName, { x: headerX, y: 526, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
+    page.drawText(template.companyName, { x: headerX, y: 526, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
 
     const meta = [
       ["DELIVERY RECEIPT NO.", drNumber],
@@ -293,21 +276,13 @@ export async function GET(
         });
       }
 
-      // Delivery Remarks Box
-      const instructionTop = rowTop - 20 - (nonNullPickList.flowType === "vmi" ? 30 : 10);
-      page.drawRectangle({ x: MARGIN, y: instructionTop - 36, width: CONTENT_WIDTH, height: 36, borderColor: GRID, borderWidth: 0.6 });
-      page.drawRectangle({ x: MARGIN, y: instructionTop - 14, width: CONTENT_WIDTH, height: 14, color: HEADER_FILL, borderColor: GRID, borderWidth: 0.6 });
-      page.drawText("DELIVERY INSTRUCTIONS / REMARKS", { x: MARGIN + 6, y: instructionTop - 10, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
-      page.drawText("Goods delivered in good condition. Certified under ISO 9001:2015 Dyna-Serv logistics standard.", { x: MARGIN + 6, y: instructionTop - 26, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
-
-      // Triple Sign-Off Footer
-      const footerTop = instructionTop - 46;
+      // Keep only the required sign-off labels and writing lines.
+      const signatureTop = rowTop - 54 - (nonNullPickList.flowType === "vmi" ? 28 : 0);
       const footerWidths = [CONTENT_WIDTH / 3, CONTENT_WIDTH / 3, CONTENT_WIDTH / 3];
-      ["CHECKED & VERIFIED BY:", "LOADED & DISPATCHED BY:", "ACKNOWLEDGED & RECEIVED BY:"].forEach((label, index) => {
+      ["Checked and verified", "Loaded and dispatched", "Acknowledged and received"].forEach((label, index) => {
         const footerX = MARGIN + footerWidths.slice(0, index).reduce((sum, width) => sum + width, 0);
-        page.drawRectangle({ x: footerX, y: footerTop - 48, width: footerWidths[index], height: 48, borderColor: GRID, borderWidth: 0.6 });
-        page.drawText(label, { x: footerX + 6, y: footerTop - 12, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
-        page.drawText("Signature / Printed Name / Date", { x: footerX + 6, y: footerTop - 40, size: RECEIPT_FONT_SIZE, font: regular, color: MUTED });
+        page.drawText(label, { x: footerX, y: signatureTop, size: RECEIPT_FONT_SIZE, font: regular, color: INK });
+        page.drawLine({ start: { x: footerX, y: signatureTop - 18 }, end: { x: footerX + footerWidths[index] - 16, y: signatureTop - 18 }, thickness: 0.6, color: GRID });
       });
     }
   }

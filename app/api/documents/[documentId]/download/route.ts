@@ -66,10 +66,11 @@ export async function GET(request: Request, { params }: RouteParams) {
   const download = await (await getStorageClient()).from("generated-documents").download(doc.artifactPath);
   if (download.error) return NextResponse.json({ error: "The stored document could not be downloaded." }, { status: 502 });
   const body = await download.data.arrayBuffer();
+  const disposition = new URL(request.url).searchParams.get("inline") === "1" ? "inline" : "attachment";
   return new NextResponse(body, {
     headers: {
       "Content-Type": doc.mimeType ?? "application/pdf",
-      "Content-Disposition": `attachment; filename="${doc.documentNumber}.pdf"`,
+      "Content-Disposition": `${disposition}; filename="${doc.documentNumber}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

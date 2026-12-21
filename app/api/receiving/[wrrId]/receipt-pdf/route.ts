@@ -7,7 +7,6 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { boxesToPieces } from "@/lib/inventory/quantities";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
-import { loadDocumentLogo } from "@/lib/documents/logo-image";
 
 type RouteParams = { params: Promise<{ wrrId: string }> };
 const PAGE = PDF_PAGE.portrait;
@@ -61,30 +60,43 @@ export async function GET(_request: Request, { params }: RouteParams) {
   pdf.setTitle(`Inbound Goods Turnover Receipt IGR-${wrr.wrrNumber.replace(/^WRR-/, "")}`);
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await loadDocumentLogo(template.logoUrl);
-  const mark = logo ? logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes) : null;
   const width = PAGE.width - MARGIN * 2;
   const scale = width / COLUMNS.reduce((sum, column) => sum + column.width, 0);
   const columns = COLUMNS.map((column) => ({ ...column, width: column.width * scale }));
   let page = pdf.addPage([PAGE.width, PAGE.height]);
   let y = PAGE.height - MARGIN;
   const drawHeader = (continued = false) => {
-    if (mark) page.drawImage(mark, { x: MARGIN, y: y - 28, width: 28, height: 28 });
-    const x = MARGIN + (mark ? 36 : 0);
-    page.drawText(template.companyName, { x, y, size: SIZE, font: bold, color: PDF_THEME.ink });
-    page.drawText(`INBOUND GOODS TURNOVER RECEIPT — IGR-${wrr.wrrNumber.replace(/^WRR-/, "")}${continued ? " (CONTINUED)" : ""}`, { x: MARGIN, y: y - 34, size: SIZE, font: bold, color: PDF_THEME.ink });
-    page.drawText(`WRR REF: ${wrr.wrrNumber}    Date: ${(wrr.confirmedAt ?? wrr.createdAt).toISOString().slice(0, 10)}    Status: ${wrr.status.toUpperCase()}`, { x: MARGIN, y: y - 50, size: SIZE, font: regular, color: PDF_THEME.muted });
-    y -= 70;
+    page.drawText(template.companyName, { x: MARGIN, y, size: SIZE, font: bold, color: PDF_THEME.ink });
+    const receiptNumber = `IGR-${wrr.wrrNumber.replace(/^WRR-/, "")}`;
+    page.drawText(`Receipt ${receiptNumber}`, { x: PAGE.width - MARGIN - 180, y, size: SIZE, font: bold, color: PDF_THEME.ink });
+    y -= 24;
+    page.drawText(`WRR ${wrr.wrrNumber}    Date ${(wrr.confirmedAt ?? wrr.createdAt).toISOString().slice(0, 10)}    ${wrr.status.toUpperCase()}${continued ? "    CONTINUED" : ""}`, { x: MARGIN, y, size: SIZE, font: regular, color: PDF_THEME.muted });
+    y -= 22;
+    page.drawText("INBOUND GOODS TURNOVER RECEIPT", { x: MARGIN, y, size: SIZE, font: bold, color: PDF_THEME.ink });
+    y -= 18;
     const summary = [
-      `Supplier / Vendor: ${wrr.vendorPartyName ?? "—"} (${wrr.vendorPartyCode ?? "—"})`,
-      `Invoice / CI/PL Ref: ${wrr.commercialInvoiceNo ?? "—"}    Inventory Model: ${wrr.flowType.toUpperCase()}`,
-      `MAWB / MBL: ${wrr.mawbMblNumber ?? "—"}    Import Permit: ${wrr.ipNumber ?? "—"}`,
-    ];
-    for (const value of summary) {
-      page.drawText(value, { x: MARGIN, y, size: SIZE, font: regular, color: PDF_THEME.ink });
-      y -= LINE;
+      [["VENDOR / SUPPLIER", `${wrr.vendorPartyName ?? "—"}${wrr.vendorPartyCode ? ` (${wrr.vendorPartyCode})` : ""}`], ["INVENTORY MODEL", wrr.flowType.toUpperCase()]],
+      [["COMMERCIAL INVOICE REF.", wrr.commercialInvoiceNo ?? "—"], ["IMPORT PERMIT (IP)", wrr.ipNumber ?? "—"]],
+      [["MAWB / MBL NUMBER", wrr.mawbMblNumber ?? "—"], ["", ""]],
+    ] as const;
+    const metaWidth = width / 2;
+    for (const fields of summary) {
+      const fieldHeights = fields.map(([label, value]) => {
+        const labelHeight = Math.max(16, wrap(label || " ", bold, metaWidth - 8).length * LINE + 4);
+        const valueHeight = Math.max(18, wrap(value || " ", regular, metaWidth - 8).length * LINE + 4);
+        return { labelHeight, valueHeight, height: labelHeight + valueHeight };
+      });
+      const rowHeight = Math.max(...fieldHeights.map((field) => field.height));
+      let x = MARGIN;
+      fields.forEach(([label, value], index) => {
+        const labelHeight = fieldHeights[index]!.labelHeight;
+        drawCell(page, label || " ", x, y, metaWidth, labelHeight, regular, bold, true);
+        drawCell(page, value || " ", x, y - labelHeight, metaWidth, rowHeight - labelHeight, regular, bold);
+        x += metaWidth;
+      });
+      y -= rowHeight;
     }
-    y -= 6;
+    y -= 8;
   };
   const drawHeadings = () => {
     let x = MARGIN;
@@ -121,16 +133,29 @@ export async function GET(_request: Request, { params }: RouteParams) {
   }
   const totalCartons = wrr.items.reduce((sum, item) => sum + (item.scannedQty > 0 ? item.scannedQty : item.cartonCount), 0);
   const totalPieces = wrr.items.reduce((sum, item) => sum + (item.scannedQty > 0 ? boxesToPieces(item.scannedQty, Number(item.spq) || 1) : item.expectedQty), 0);
-  if (y - 82 < MARGIN) {
+  const totalLabelWidth = columns.slice(0, 3).reduce((sum, column) => sum + column.width, 0);
+  if (y - 58 < MARGIN + 38) {
     page = pdf.addPage([PAGE.width, PAGE.height]);
     y = PAGE.height - MARGIN;
     drawHeader(true);
+    drawHeadings();
   }
-  page.drawText(`GRAND TOTAL RECEIVED: ${totalCartons.toLocaleString()} cartons    ${totalPieces.toLocaleString()} pcs`, { x: MARGIN, y: y - 12, size: SIZE, font: bold, color: PDF_THEME.accentNavy });
-  page.drawText("Delivered By: ____________________________    Received By: ____________________________", { x: MARGIN, y: y - 48, size: SIZE, font: regular, color: PDF_THEME.ink });
+  let totalX = MARGIN;
+  drawCell(page, "TOTAL RECEIVED", totalX, y, totalLabelWidth, 26, regular, bold, true);
+  totalX += totalLabelWidth;
+  drawCell(page, `${totalCartons.toLocaleString()} cartons`, totalX, y, columns[3].width, 26, regular, bold, true);
+  totalX += columns[3].width;
+  drawCell(page, `${totalPieces.toLocaleString()} units`, totalX, y, columns[4].width, 26, regular, bold, true);
+  totalX += columns[4].width;
+  drawCell(page, " ", totalX, y, columns[5].width, 26, regular, bold, true);
+  y -= 44;
+  const signatureWidth = width / 2;
+  ["Delivered by", "Received by"].forEach((label, index) => {
+    const x = MARGIN + index * signatureWidth;
+    page.drawText(label, { x, y, size: SIZE, font: regular, color: PDF_THEME.ink });
+    page.drawLine({ start: { x, y: y - 18 }, end: { x: x + signatureWidth - 16, y: y - 18 }, thickness: 0.6, color: PDF_THEME.grid });
+  });
   const bytes = await pdf.save();
-  const body = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(body).set(bytes);
   const receiptNumber = `IGR-${wrr.wrrNumber.replace(/^WRR-/, "")}`;
-  return new NextResponse(body, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${receiptNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
+  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${receiptNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
 }

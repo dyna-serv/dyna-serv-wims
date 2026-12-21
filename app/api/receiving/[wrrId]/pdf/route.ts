@@ -207,9 +207,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
   });
 
   const bytes = await pdf.save();
-  const body = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(body).set(bytes);
-  return new NextResponse(body, {
+  return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename=\"${wrr.wrrNumber}.pdf\"`,
