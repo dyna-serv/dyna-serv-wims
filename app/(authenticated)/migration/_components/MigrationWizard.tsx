@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type DragEvent } from "react";
+import Link from "next/link";
 import {
   approveMigration,
   commitMigration,
@@ -439,7 +440,7 @@ export function MigrationWizard() {
       }
       setCommitted(true);
       setMessage(
-        `Import complete: ${result.committedRows} records added and ${result.evidenceRows} rows kept for reference. Historical movements did not change current stock.`,
+        `Migration committed: ${result.committedRows} records added and ${result.evidenceRows} rows kept for reference. ${hasOpening ? "Opening stock is visible with palletization pending; build its pallets before pallet-based operations." : "No opening stock was included."} Historical movements did not change current stock.`,
       );
     });
   }
@@ -739,6 +740,7 @@ export function MigrationWizard() {
       {importPanel === "palletize" && hasOpening && step === 4 && batchId && (
         <MigrationPalletizeStep
           batchId={batchId}
+          mode="counts"
           onBack={() => setImportPanel("review")}
           onContinue={() => setImportPanel("confirm")}
           onMessage={setMessage}
@@ -810,9 +812,7 @@ export function MigrationWizard() {
           </div>
           <div className="rounded-lg border border-warning/40 p-3" role="note">
             <p className="font-body text-body-sm">
-              Historical receiving and outgoing records stay out of active work
-              queues. Opening stock imports after physical counts and pallet
-              manifests reconcile.
+              Historical incoming and outgoing records stay out of active work queues. Opening stock is committed with its confirmed location. Pallet building is available after migration.
             </p>
           </div>
           <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-outline-variant p-3 font-body text-body-sm"><input type="checkbox" checked={finalImportAcknowledged} onChange={(event) => setFinalImportAcknowledged(event.target.checked)} className="mt-1 h-5 w-5 accent-brand-blue" /><span>I confirm this import and understand which records will be kept out or for reference.</span></label>
@@ -842,7 +842,12 @@ export function MigrationWizard() {
                 ? "Committing…"
                 : "Import selected records"}
           </button>
-        </section>
+          {committed && hasOpening && batchId && (
+            <p role="status" className="rounded-lg border border-outline-variant bg-surface-grey/40 p-3 font-body text-body-sm text-text-grey">
+              Opening stock is in inventory with palletization pending. Build and print pallets now or return later.{" "}
+              <Link href={`/migration/pallet-builder?batch=${encodeURIComponent(batchId)}`} className="font-semibold text-brand-blue underline underline-offset-2">Open Pallet Builder</Link>
+            </p>
+          )}        </section>
       )}
     </div>
   );

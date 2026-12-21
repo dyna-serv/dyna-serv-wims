@@ -48,6 +48,7 @@ export type StockViewRow = {
   expiryPolicyVersion?: number;
   flowType: "vmi" | "trading" | "supplies";
   lotId: string;
+  migrationBatchId?: string | null;
   lotNumber: string;
   lotStatus: string;
   manufactureDate?: string | null;
@@ -100,9 +101,10 @@ export async function listStockView(db: DbLike): Promise<StockViewRow[]> {
       expiryPolicy: items.expiryPolicy,
       expiryPolicyVersion: items.expiryPolicyVersion,
       lotId: lots.id,
+      migrationBatchId: lots.migrationBatchId,
       flowType: lots.flowType,
       lotNumber: lots.lotNumber,
-      lotStatus: lots.status,
+      lotStatus: sql<string>`CASE WHEN ${lots.status} = 'staged' AND ${lots.migrationBatchId} IS NOT NULL THEN 'palletization_pending' ELSE ${lots.status}::text END`,
       // Lots are authoritative after receiving. Fall back to the originating
       // WRR line for older receipts created before lot-date copying was wired.
       manufactureDate: sql<string | null>`COALESCE(${lots.manufactureDate}, ${wrrItems.manufactureDate})`,
@@ -156,13 +158,14 @@ export async function getInventoryPositionSummary(
   db: DbLike,
 ): Promise<InventoryPositionSummary> {
   const rows = await listStockView(db);
-  const itemIds = new Set(rows.map((row) => row.itemId));
+  const pickableRows = rows.filter((row) => row.lotStatus === "available");
+  const itemIds = new Set(pickableRows.map((row) => row.itemId));
   let totalPieces = 0;
   let totalBoxes = 0;
   let knownPalletEquivalent = 0;
   let rowsMissingPalletFactor = 0;
 
-  for (const row of rows) {
+  for (const row of pickableRows) {
     const availablePieces = Math.max(0, row.qtyRemaining - row.qtyCommitted);
     totalPieces += availablePieces;
     const boxes = piecesToBoxes(availablePieces, row.spq);
@@ -181,7 +184,7 @@ export async function getInventoryPositionSummary(
     totalPieces,
     totalBoxes,
     knownPalletEquivalent,
-    stockRows: rows.length,
+    stockRows: pickableRows.length,
     rowsMissingPalletFactor,
   };
 }

@@ -1,4 +1,9 @@
-# Opening-Stock Palletization Amendment
+# Opening-Stock Palletization Amendment — Superseded Timing
+
+Superseded for new migration work on 2026-12-22 by
+[amendment-deferred-opening-palletization.md](amendment-deferred-opening-palletization.md).
+Its source provenance, count, no-synthetic-WRR, and one-pallet-per-position
+invariants remain relevant where they do not conflict with deferred timing.
 
 Status: Approved 2026-12-17.
 

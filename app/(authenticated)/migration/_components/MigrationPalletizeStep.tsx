@@ -18,12 +18,15 @@ import type {
 } from "@/lib/actions/opening-stock-palletization";
 import QRCode from "react-qr-code";
 import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
+import { userFacingError } from "@/lib/ui/user-messages";
 
 type Props = {
   batchId: string;
-  onContinue: () => void;
+  onContinue: (physicalContentsConfirmed?: boolean) => void;
   onBack: () => void;
   onMessage: (message: string) => void;
+  mode?: "counts" | "builder";
+  externalPending?: boolean;
 };
 
 export function MigrationPalletizeStep({
@@ -31,6 +34,8 @@ export function MigrationPalletizeStep({
   onContinue,
   onBack,
   onMessage,
+  mode = "builder",
+  externalPending = false,
 }: Props) {
   const [pending, startTransition] = useTransition();
   const [rows, setRows] = useState<OpeningPlanRow[]>([]);
@@ -56,7 +61,9 @@ export function MigrationPalletizeStep({
     {},
   );
   const [countAttested, setCountAttested] = useState(false);
+  const [physicalContentsConfirmed, setPhysicalContentsConfirmed] = useState(false);
   const [newLocation, setNewLocation] = useState("");
+  const [itemSearch, setItemSearch] = useState("");
   const [scanPallet, setScanPallet] = useState<Record<string, string>>({});
   const [scanLocation, setScanLocation] = useState<Record<string, string>>({});
   const [scanningFor, setScanningFor] = useState<
@@ -69,7 +76,7 @@ export function MigrationPalletizeStep({
   const load = useCallback(async () => {
     const result = await getOpeningPalletPlan(batchId);
     if (!result.ok) {
-      onMessage(result.error);
+      onMessage(userFacingError(result.error, "Opening pallet details could not be loaded. Refresh and try again."));
       return;
     }
     setRows(result.rows);
@@ -95,8 +102,10 @@ export function MigrationPalletizeStep({
         ]),
       ),
     );
-    setSaved(true);
-  }, [batchId, onMessage]);
+    setSaved(mode === "counts"
+      ? result.rows.length > 0 && result.rows.every((row) => row.countAttested)
+      : result.pallets.length > 0);
+  }, [batchId, mode, onMessage]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -121,20 +130,23 @@ export function MigrationPalletizeStep({
         );
     return totals;
   }, [pallets]);
-  const complete =
+  const countComplete =
     countAttested &&
-    unresolved.length === 0 &&
     rows.length > 0 &&
     rows.every((row) => {
       const count = Number(counts[row.sourceRowId]);
       return (
         Number.isSafeInteger(count) &&
         (count === row.bookQuantity ||
-          Boolean(varianceNotes[row.sourceRowId]?.trim())) &&
-        (assignedBySource.get(row.sourceRowId) ?? 0) === count
+          Boolean(varianceNotes[row.sourceRowId]?.trim()))
       );
-    }) &&
-    pallets.every((pallet) => pallet.locationVerified);
+    });
+  const complete = mode === "counts"
+    ? countComplete && unresolved.length === 0
+      : countComplete && unresolved.length === 0 && pallets.length > 0 && rows.every((row) => {
+        const assigned = assignedBySource.get(row.sourceRowId) ?? 0;
+        return assigned === 0 || assigned === Number(counts[row.sourceRowId]);
+      }) && pallets.every((pallet) => pallet.locationVerified && pallet.contents.length > 0) && physicalContentsConfirmed;
 
   function addPallet() {
     if (!newLocation) {
@@ -154,8 +166,10 @@ export function MigrationPalletizeStep({
         locationVerified: false,
       },
     ]);
+    setPhysicalContentsConfirmed(false);
     setNewLocation("");
     setSaved(false);
+    setPhysicalContentsConfirmed(false);
     setLocalError("");
   }
   function removePallet(clientKey: string) {
@@ -163,6 +177,7 @@ export function MigrationPalletizeStep({
       current.filter((pallet) => pallet.clientKey !== clientKey),
     );
     setSaved(false);
+    setPhysicalContentsConfirmed(false);
   }
   function setPalletLocation(clientKey: string, locationId: string) {
     setPallets((current) =>
@@ -173,6 +188,7 @@ export function MigrationPalletizeStep({
       ),
     );
     setSaved(false);
+    setPhysicalContentsConfirmed(false);
   }
   function addAllocation(
     clientKey: string,
@@ -203,6 +219,7 @@ export function MigrationPalletizeStep({
       }),
     );
     setSaved(false);
+    setPhysicalContentsConfirmed(false);
     setLocalError("");
   }
   function savePlan() {
@@ -238,14 +255,14 @@ export function MigrationPalletizeStep({
       const result = await saveOpeningPalletPlan({
         batchId,
         counts: parsedCounts,
-        pallets: pallets.map(({ clientKey, locationId, contents }) => ({
+        pallets: mode === "counts" ? [] : pallets.map(({ clientKey, locationId, contents }) => ({
           clientKey,
           locationId,
           contents,
         })),
       });
       if (!result.ok) {
-        setLocalError(result.error);
+      setLocalError(userFacingError(result.error, "The pallet plan could not be saved. Review the entries and try again."));
         return;
       }
       setPallets(result.pallets);
@@ -264,7 +281,7 @@ export function MigrationPalletizeStep({
         scanLocation[clientKey] ?? "",
       );
       if (!result.ok) {
-        setLocalError(result.error ?? "Pallet verification did not complete.");
+      setLocalError(userFacingError(result.error, "Pallet verification did not complete. Scan the pallet again or try another label."));
         return;
       }
       setPallets((current) =>
@@ -294,12 +311,12 @@ export function MigrationPalletizeStep({
           id="palletize-title"
           className="font-heading text-title-md font-semibold"
         >
-          Prepare opening stock
+{mode === "counts" ? "Confirm opening counts" : "Build pallets"}
         </h2>
         <p className="mt-1 font-body text-body-sm text-text-grey">
-          Count real stock, assign it to physical pallets and one storage
-          location per pallet, then verify each Pallet ID. Counts never create
-          synthetic pallets.
+          {mode === "counts"
+            ? "Confirm the stock physically present at each mapped location. Pallets can be built after migration."
+            : "Choose an exact storage position, add its item and lot quantities, then verify the generated Pallet ID and location."}
         </p>
       </header>
       {localError && (
@@ -327,12 +344,11 @@ export function MigrationPalletizeStep({
       {rows.length > 0 ? (
         <div className="space-y-2">
           <h3 className="font-heading text-title-sm font-semibold">
-            Physical counts
+            {mode === "counts" ? "Opening stock counts" : "Items at this position"}
           </h3>
           <p className="font-body text-body-sm text-text-grey">
             One count attestation covers every listed item, lot, and source
-            location. Enter loose units in the exact physical quantity; pallet
-            manifests split full cartons from the remainder.
+            location. {mode === "counts" ? "The count and its mapped position are saved with migration." : "Search the rows below and assign quantities to a physical pallet."}
           </p>
           {rows.map((row) => {
             const assigned = assignedBySource.get(row.sourceRowId) ?? 0;
@@ -353,7 +369,7 @@ export function MigrationPalletizeStep({
                     Book: {row.bookQuantity} {row.uom} · SPQ {row.spqSnapshot} ·
                     cutoff {row.cutoffDate}
                   </p>
-                  <label className="font-label text-label">
+                  {mode === "counts" ? <label className="font-label text-label">
                     Physical count ({row.uom})
                     <input
                       inputMode="numeric"
@@ -376,8 +392,8 @@ export function MigrationPalletizeStep({
                       }}
                       className="mt-1 min-h-11 w-full rounded-lg border border-outline px-3"
                     />
-                  </label>
-                  {counts[row.sourceRowId] !== "" &&
+                  </label> : <p className="font-body text-body-sm">Confirmed physical count: <strong>{row.countedQuantity ?? "Not recorded"} {row.uom}</strong></p>}
+                  {mode === "counts" && counts[row.sourceRowId] !== "" &&
                     Number(counts[row.sourceRowId]) !== row.bookQuantity && (
                       <label className="font-label text-label sm:col-span-2">
                         Variance reason (required before approval)
@@ -399,10 +415,7 @@ export function MigrationPalletizeStep({
                     )}
                 </div>
                 <p className="mt-2 font-body text-body-sm" aria-live="polite">
-                  Assigned to manifests: {assigned}; unassigned physical
-                  quantity:{" "}
-                  {Math.max(0, Number(counts[row.sourceRowId] || 0) - assigned)}
-                  .
+            {mode === "builder" && <>Assigned to manifests: {assigned}; unassigned physical quantity: {Math.max(0, Number(counts[row.sourceRowId] || 0) - assigned)}.</>}
                 </p>
               </details>
             );
@@ -410,11 +423,12 @@ export function MigrationPalletizeStep({
         </div>
       ) : (
         <p className="rounded-lg border border-outline-variant p-3 font-body text-body-sm">
-          No opening rows are ready to palletize. Resolve the listed item, lot,
-          owner, and storage location facts in the source mapping.
+          {mode === "builder"
+            ? "No opening quantities remain pending at this position."
+            : "No opening rows are ready to count. Resolve the item, lot, owner, and storage location facts in the source mapping."}
         </p>
       )}
-      {rows.length > 0 && (
+      {mode === "counts" && rows.length > 0 && (
         <label className="flex min-h-11 items-center gap-3 font-body text-body-sm">
           <input
             type="checkbox"
@@ -429,7 +443,18 @@ export function MigrationPalletizeStep({
           counts.
         </label>
       )}
-      <section className="space-y-2 rounded-lg border border-outline-variant p-3">
+      {mode === "builder" && pallets.length > 0 && (
+        <label className="flex min-h-12 items-start gap-3 rounded-lg border border-outline-variant p-3 font-body text-body-sm">
+          <input
+            type="checkbox"
+            checked={physicalContentsConfirmed}
+            onChange={(event) => setPhysicalContentsConfirmed(event.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0"
+          />
+          <span>I confirm the listed item and lot quantities are physically on these pallets at the selected positions.</span>
+        </label>
+      )}
+      {mode === "builder" && <section className="space-y-2 rounded-lg border border-outline-variant p-3">
         <h3 className="font-heading text-title-sm font-semibold">
           Physical pallet manifests
         </h3>
@@ -446,7 +471,8 @@ export function MigrationPalletizeStep({
               {locations
                 .filter(
                   (location) =>
-                    !pallets.some((other) => other.locationId === location.id),
+                    !pallets.some((other) => other.locationId === location.id) &&
+                    rows.some((row) => row.sourceLocationId === location.id),
                 )
                 .map((location) => (
                   <option key={location.id} value={location.id}>
@@ -542,8 +568,18 @@ export function MigrationPalletizeStep({
                 </button>
               </div>
             )}
+            <label className="block font-label text-label">
+              Search items at {locations.find((location) => location.id === pallet.locationId)?.label ?? "this position"}
+              <input
+                type="search"
+                value={itemSearch}
+                onChange={(event) => setItemSearch(event.target.value)}
+                placeholder="Item code or lot number"
+                className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-surface-white px-3"
+              />
+            </label>
             <div className="space-y-2">
-              {rows.map((row) => (
+              {rows.filter((row) => row.sourceLocationId === pallet.locationId && `${row.itemCode} ${row.itemName} ${row.lotNumber}`.toLowerCase().includes(itemSearch.trim().toLowerCase())).map((row) => (
                 <div
                   key={row.sourceRowId}
                   className="grid gap-2 rounded-md bg-surface-grey p-2 sm:grid-cols-[1fr_8rem_auto]"
@@ -594,6 +630,7 @@ export function MigrationPalletizeStep({
                       <button
                         type="button"
                         onClick={() => {
+                          setPhysicalContentsConfirmed(false);
                           setPallets((current) =>
                             current.map((value) =>
                               value.clientKey === pallet.clientKey
@@ -723,8 +760,8 @@ export function MigrationPalletizeStep({
             </button>
           </article>
         ))}
-      </section>
-      <section
+      </section>}
+      {mode === "builder" && <section
         className="rounded-lg border border-outline-variant p-3"
         aria-live="polite"
       >
@@ -762,14 +799,14 @@ export function MigrationPalletizeStep({
             verification.
           </p>
         )}
-      </section>
+      </section>}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
         <button
           type="button"
           onClick={onBack}
           className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold"
         >
-          Back to Check Data
+{mode === "counts" ? "Back to review" : "Back to migration"}
         </button>
         <div className="flex flex-col gap-2 sm:flex-row">
           <button
@@ -778,15 +815,15 @@ export function MigrationPalletizeStep({
             disabled={pending || rows.length === 0}
             className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold disabled:opacity-50"
           >
-            {pending ? "Saving plan…" : "Save pallet plan"}
+            {pending ? "Saving…" : mode === "counts" ? "Save physical counts" : "Save pallet plan"}
           </button>
           <button
             type="button"
-            onClick={onContinue}
-            disabled={!saved || !complete || pending}
+            onClick={() => onContinue(mode === "builder" ? physicalContentsConfirmed : undefined)}
+            disabled={!saved || !complete || pending || externalPending}
             className="min-h-12 rounded-lg bg-brand-blue px-5 font-label text-label font-semibold text-white disabled:opacity-50"
           >
-            Continue import
+{mode === "counts" ? "Continue to confirmation" : "Build confirmed pallets"}
           </button>
         </div>
       </div>

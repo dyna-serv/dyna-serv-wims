@@ -12,6 +12,7 @@ import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 import { getContextDefinition } from "@/lib/help/catalog";
 import { decideMigrationExplanation, getMigrationAiExplanations, suggestMigrationExceptionExplanations, type MigrationAiExplanation } from "@/lib/actions/import-ai-suggestions";
+import { userFacingError } from "@/lib/ui/user-messages";
 
 type StageResult = MigrationResult;
 type WorkflowStep = { label: string; detail: string };
@@ -58,7 +59,7 @@ export function MigrationUploadForm() {
         setPreviousBatches(response.batches);
         setPreviousBatchesError(null);
       } else {
-        setPreviousBatchesError(response.error);
+        setPreviousBatchesError(userFacingError(response.error, "Previous migration stages could not be loaded. Refresh and try again."));
       }
     } catch (error) {
       // Previous-stage history is optional. A failed authorization/database
@@ -77,7 +78,7 @@ export function MigrationUploadForm() {
     startTransition(async () => {
       const summary = await getMigrationSummary(batch.id);
       if (!summary.ok) {
-        setPreviousBatchesError(summary.error);
+        setPreviousBatchesError(userFacingError(summary.error, "Previous migration stages could not be loaded. Refresh and try again."));
         return;
       }
       const blockingIssues = summary.exceptions.filter((exception) => exception.severity === "blocking" && exception.resolutionStatus === "open").length;
@@ -89,7 +90,7 @@ export function MigrationUploadForm() {
       setExceptions(summary.exceptions);
       const aiReview = await getMigrationAiExplanations(batch.id);
       setAiExplanations(aiReview.ok ? aiReview.suggestions : []);
-      setAiReviewMessage(aiReview.ok ? "" : aiReview.error);
+      setAiReviewMessage(aiReview.ok ? "" : userFacingError(aiReview.error, "AI review is unavailable. Continue reviewing the migration manually."));
       setResolutionNotes({});
       setResolutionCategories(Object.fromEntries(summary.exceptions.filter((exception) => exception.resolutionCategory).map((exception) => [exception.id, exception.resolutionCategory ?? ""])));
       setCommitMessage(null);
@@ -105,7 +106,7 @@ export function MigrationUploadForm() {
         setPreviousBatches((current) => current.filter((item) => item.id !== batch.id));
         setPreviousBatchesError(null);
       } else {
-        setPreviousBatchesError(response.error);
+        setPreviousBatchesError(userFacingError(response.error, "Previous migration stages could not be loaded. Refresh and try again."));
       }
     });
   }
@@ -119,7 +120,7 @@ export function MigrationUploadForm() {
         leaveReview();
         await refreshPreviousBatches();
       } else {
-        setCommitMessage(response.error);
+        setCommitMessage(userFacingError(response.error, "The migration could not be cancelled. Refresh the stage and try again."));
       }
     });
   }
@@ -138,7 +139,7 @@ export function MigrationUploadForm() {
         const sourcePath = `ubot-vmi-v1/${crypto.randomUUID()}/${safeFileName}`;
         const supabase = createSupabaseBrowserClient();
         const upload = await supabase.storage.from("migration-source-files").upload(sourcePath, file, { contentType: file.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", upsert: false });
-        if (upload.error) throw new Error(`The workbook could not be uploaded: ${upload.error.message}`);
+        if (upload.error) throw new Error("The workbook could not be uploaded. Check your connection and try again.");
         formData.set("sourcePath", sourcePath);
         formData.set("sourceFileName", file.name);
         const response = await fetch("/api/migration/ubot", { method: "POST", body: formData });
@@ -147,17 +148,17 @@ export function MigrationUploadForm() {
         try {
           staged = JSON.parse(responseText) as MigrationResult;
         } catch {
-          throw new Error(responseText.trim() || `The migration upload failed (${response.status}).`);
+          throw new Error("The migration upload could not be completed. Try again, or contact an administrator if the problem continues.");
         }
         if (!response.ok && !("error" in staged)) throw new Error("The migration upload failed.");
-        setResult(staged);
+        setResult(staged.ok ? staged : { ok: false, error: userFacingError(staged.error, "The workbook could not be staged. Review the file and try again.") });
         if (staged.ok) {
           const summary = await getMigrationSummary(staged.batchId);
           if (summary.ok) setExceptions(summary.exceptions);
           await refreshPreviousBatches();
         }
       } catch (error) {
-        setResult({ ok: false, error: error instanceof Error ? error.message : "The workbook could not be staged." });
+        setResult({ ok: false, error: userFacingError(error instanceof Error ? error.message : undefined, "The workbook could not be staged. Check the file and try again.") });
       }
     });
   }
@@ -168,7 +169,7 @@ export function MigrationUploadForm() {
     try {
       const response = await suggestMigrationExceptionExplanations(result.batchId);
       if (!response.ok) {
-        setAiReviewMessage(response.error);
+        setAiReviewMessage(userFacingError(response.error, "AI review is unavailable. Continue reviewing the migration manually."));
         return;
       }
       setAiExplanations((current) => [...current, ...response.suggestions]);
@@ -182,7 +183,7 @@ export function MigrationUploadForm() {
     try {
       const response = await decideMigrationExplanation({ suggestionId: suggestion.id, decision });
       if (!response.ok) {
-        setAiReviewMessage(response.error);
+        setAiReviewMessage(userFacingError(response.error, "AI review is unavailable. Continue reviewing the migration manually."));
         return;
       }
       setAiExplanations((current) => current.map((item) => item.id === suggestion.id ? { ...item, decisionStatus: decision } : item));
@@ -199,7 +200,7 @@ export function MigrationUploadForm() {
       if (response.ok) {
         router.push(`/migration/success?batch=${encodeURIComponent(response.batchId)}`);
       } else {
-        setCommitMessage(response.error);
+        setCommitMessage(userFacingError(response.error, "The migration exception could not be resolved. Review the row and try again."));
       }
     });
   }
@@ -213,7 +214,7 @@ export function MigrationUploadForm() {
         setCommitMessage("Migration report approved. Select Confirm opening seed to post the opening balances.");
         await refreshPreviousBatches();
       } else {
-        setCommitMessage(response.error);
+        setCommitMessage(userFacingError(response.error, "The migration could not be approved. Review the stage and try again."));
       }
     });
   }
@@ -222,7 +223,7 @@ export function MigrationUploadForm() {
     startTransition(async () => {
       const response = await resolveMigrationException(exceptionId, resolutionCategories[exceptionId] ?? "", resolutionNotes[exceptionId] ?? "");
       if (!response.ok) {
-        setCommitMessage(response.error);
+        setCommitMessage(userFacingError(response.error, "The migration could not be committed. Review the stage and try again."));
         return;
       }
       if (result?.ok) {

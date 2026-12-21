@@ -4,11 +4,12 @@ Status: Approved
 
 ## Approved palletization timing amendment
 
-The approved 2026-12-20 palletization amendment supersedes the 2026-12-17
-separate post-import turnover timing. Operators now count and palletize opening
-stock before batch approval; stock balances, Pallet IDs, manifests, source
-links, and opening transactions commit together. The no-carton-identity and
-one-active-pallet-per-storage-position rules remain in force.
+The approved [deferred opening-stock palletization amendment](amendment-deferred-opening-palletization.md)
+supersedes pre-commit pallet building. Migration commits reviewed item/lot
+quantities and exact locations first. Pending stock is visible in inventory,
+but not available to pallet-based operations. A separate post-commit builder
+confirms physical contents, creates pallets and allocations, and activates
+only the built quantities. Grouping by location is a suggestion only.
 
 ## Approved amendment status
 
@@ -78,6 +79,13 @@ source workbook
 
 The source file and staging records are evidence. Canonical WIMS tables remain
 the operational source of truth after commit.
+
+Opening stock is committed with a non-pickable pending state until a physical
+Pallet Builder action is confirmed. The builder keeps exact source-row and
+balance provenance, allows multiple physical pallets at distinct positions,
+and conserves each item's lot quantity across built and still-pending amounts.
+Its position grouping only narrows the search set; it does not establish
+physical pallet contents.
 
 ## Adapter contract
 
@@ -174,7 +182,7 @@ pretended receiving documents. The implementation must use the core model's
 approved transaction/event convention so that stock totals, location balances,
 and audit history agree. Opening counts do not create fabricated physical
 identities from aggregate quantities. The initial UBoT date is `2026-10-09`.
-The approved Palletize tab records only pallets that physically exist and
+The post-commit Pallet Builder records only pallets that physically exist and
 links each manifest to source rows. `RCV` balances are held as
 temporary receiving/holding stock according to the approved location semantics,
 not silently treated as ordinary storage.
@@ -235,6 +243,16 @@ Platform-only button treatments are not applied. Local impeccable Operate,
 Harden, and craft-floor guidance was reviewed; the controls sit within each
 sheet's progressive-disclosure section and provider failure leaves deterministic
 mapping available.
+
+## UI guidance reviewed for deferred Pallet Builder
+
+Apple HIG Feedback, Search Fields, Searching, Accessibility, and Layout were
+reviewed. The builder keeps pending status next to the stock it describes,
+uses search to find contents within the selected position, and reserves
+interruptive confirmation for the physical build action. These principles are
+translated to accessible web patterns and do not claim Apple-platform
+conformance. The local unslop skill was applied for quiet chrome, consistent
+spacing, concise labels, and a single prominent build action.
 
 ## Sign-off
 

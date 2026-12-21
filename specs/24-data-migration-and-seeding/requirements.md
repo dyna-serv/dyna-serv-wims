@@ -8,11 +8,12 @@ wizard's backend and integrity requirements.
 
 ## Approved palletization timing amendment
 
-The approved 2026-12-20 palletization amendment supersedes the 2026-12-17
-separate post-import turnover timing. Opening counts, source-linked physical
-pallet manifests, balances, and opening transactions are confirmed in one
-migration commit. Physical carton identities are not invented, and each live
-pallet occupies one storage position.
+The approved [deferred opening-stock palletization amendment](amendment-deferred-opening-palletization.md)
+supersedes the earlier pre-commit palletization timing. Opening counts,
+balances, and locations are committed with migration; pallet building is an
+optional post-commit task. Pending quantities count toward inventory but stay
+unavailable for pallet-based operations until staff build and confirm physical
+manifests. Physical pallet identities are never inferred from aggregate rows.
 
 ## Approved amendment notice
 
@@ -173,11 +174,13 @@ resolution state. Failed rows SHALL not be silently discarded or committed.
    acknowledgement documents that do not exist in the source evidence.
 5. Unresolved ownership, lot, location, or quantity issues SHALL block commit or
    be explicitly approved as migration exceptions by an authorized user.
-6. Each batch SHALL include a Palletize review tab to record real physical pallet manifests after opening-stock counts are reviewed. Every manifest row SHALL link to the migration batch and source workbook row, item-scoped lot, exact location, carton count, and base-unit quantity.
-7. Pallet IDs SHALL be server-generated and committed with opening stock, pallet manifests, source links, and transactions in one idempotent batch. A pallet has one destination; physical splits create child pallet IDs and preserve row-level quantities.
-8. Migration SHALL not create synthetic WRRs. Quantities with no physical pallet remain explicit loose/unassigned values where the inventory model supports them; unresolved quantities block approval.
+6. The migration SHALL require reviewed physical opening counts and exact active storage positions for committed opening balances, but SHALL NOT require pallet creation, scanning, or printing before commit.
+7. Committed opening balances without a confirmed pallet SHALL be visible as palletization-pending inventory and SHALL NOT be allocated to picking, transfer, dispatch, or other pallet-based stock operations.
+8. A separate post-commit Pallet Builder SHALL let staff choose an exact storage position, search and assign the full confirmed quantities of item/lot source rows mapped there, generate a Pallet ID, confirm actual contents and location, and print the resulting ID label. Unselected rows remain pending. It SHALL preserve source-row provenance and quantity conservation.
+9. Grouping rows by a storage position MAY prefill a suggested pallet plan, but SHALL NOT create a pallet or imply that all grouped quantities occupy one physical pallet. Each active pallet SHALL occupy one exact storage position.
+10. Migration SHALL not create synthetic WRRs. Quantities without a confirmed pallet remain pending and unavailable to pallet-based operations.
 
-The detailed batch Palletize flow is specified in [amendment-palletization.md](amendment-palletization.md).
+The detailed deferred builder flow is specified in [amendment-deferred-opening-palletization.md](amendment-deferred-opening-palletization.md).
 
 Historical sheets SHALL remain linked to the migration batch as reference
 evidence unless a separate historical-import mode is approved. A historical

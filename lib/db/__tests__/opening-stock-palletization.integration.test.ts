@@ -14,7 +14,7 @@ import {
 
 const migration = () =>
   findMigration(
-    /^0152_opening_stock_palletization\.sql$/,
+    /^0159_opening_stock_palletization\.sql$/,
     "Spec 24 approved opening-stock Palletize workflow",
   );
 
@@ -46,6 +46,11 @@ describe("Spec 24 opening-stock Palletize migration", () => {
       "utf8",
     ).toLowerCase();
     for (const name of [
+      "palletization: \"pending\"",
+      "status='staged'",
+      "buildopeningpallets",
+      "opening_pallets_built",
+      "previousidbykey",
       "opening_migration_committed",
       "pallet_events",
       "audit_log",
