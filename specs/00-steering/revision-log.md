@@ -1,4 +1,19 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+
+## 2026-12-21 — Data migration workbook drop zone
+
+Migration Setup now accepts `.xlsx`, `.xls`, and `.csv` files by drag and drop
+or by keyboard-accessible file browsing. The drop target shows an active drag
+state, reports the selected filename and size, rejects unsupported extensions
+with guidance, and keeps workbook discovery behind the existing Read workbook
+action. Discovery and migration approval/commit behavior are unchanged.
+
+Reviewed Apple HIG Drag and Drop, Accessibility, and Entering Data guidance.
+Applied visible drop feedback, an equivalent browse action, a visible label,
+keyboard focus, and immediate file-selection feedback for this web surface.
+Applied local `/ui-ux-pro-max` accessibility, touch, and form-feedback guidance.
+No Apple-platform conformance is claimed.
+
 ## 2026-12-21 — Dashboard overview focus and global warehouse search
 
 Removed the warehouse search card from the dashboard and added a compact
