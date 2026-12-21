@@ -4314,3 +4314,12 @@ now includes a compact stage-specific sheet list (not a card grid); auto-detecte
 sheets start selected, and their columns and sample values appear inline.
 Unresolved field suggestions are filtered to selected sheets. Existing backend
 validation and overlap controls remain unchanged.
+
+## 2026-12-22 — Production manifest-source trigger repair
+
+Applied the independent forward repair to production project
+`umyvanbqxwoebvgcxjep` through Supabase migration API. Its live version is
+`20261221231457_fix_outbound_manifest_child_sources`. Verified the guard
+resolves `manifest_line_id` and both child triggers remain installed. The
+production ledger now contains 90 rows. Remaining workflow candidates require
+separate validation; this change does not post or rewrite stock.

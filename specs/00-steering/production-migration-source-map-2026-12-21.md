@@ -170,11 +170,13 @@ and migration-history reconciliation remains incomplete.
 
 ## Local-only forward repair reservation
 
-The outbound manifest child-guard repair is reserved as
-`20261221060000_fix_outbound_manifest_child_sources.sql`. It follows the
-local disposition candidate and is absent from the production ledger. This
-reservation does not resolve broader migration history/source equivalence and
-is not authorization to push or apply any migration to production.
+The independent outbound manifest child-guard repair was submitted from
+`20261221060000_fix_outbound_manifest_child_sources.sql` and registered in
+production as `20261221231457_fix_outbound_manifest_child_sources.sql`.
+The live function now resolves source rows via `manifest_line_id`, both
+triggers remain installed, and the ledger contains 90 rows. The active
+migration uses the actual registered version. Other source and replay issues
+remain open.
 
 The approved outbound discrepancy case/event work is reserved locally as
 `20261221060001_outbound_discrepancy_resolution.sql`, after the manifest guard

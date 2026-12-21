@@ -46,7 +46,6 @@ are also candidates, not active migrations:
 - `20261220182338_pallet_aware_transfer_movements.sql`
 - `20261220200522_pallet_aware_stock_count.sql`
 - `20261221034654_inbound_pallet_inspection_disposition_ledger_and_idempotency.sql`
-- `20261221060000_fix_outbound_manifest_child_sources.sql`
 - `20261221060001_outbound_discrepancy_resolution.sql`
 - `20261221060002_pick_list_revision_snapshots.sql`
 - `20261221060003_pick_list_allocation_generations.sql`
@@ -79,7 +78,9 @@ Do not promote `20261221060001_outbound_discrepancy_resolution.sql` or
 parallel legacy discrepancy tables and are not the canonical action/schema
 path. They remain quarantined candidates for reference only.
 
-None of the listed versions is present in the current production ledger. A
+The independent manifest-source guard repair was applied to production as
+`20261221231457_fix_outbound_manifest_child_sources.sql` and moved to active
+migrations. The other listed candidate versions remain absent from the ledger. A
 local forward DDL rehearsal against a schema-only snapshot of live production
 was recorded as passing for the listed nine candidates in order. The snapshot matched live
 public catalog counts (114 tables, 7 views, 1477 columns, 783 constraints,
