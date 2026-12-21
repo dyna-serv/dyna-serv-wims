@@ -14,10 +14,11 @@ import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 interface WrrDocumentsTableProps {
   rows: WrrArchiveRow[];
   filters?: ReactNode;
+  compactFilters?: ReactNode;
 }
 
-export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
-  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
+export function WrrDocumentsTable({ rows, filters, compactFilters }: WrrDocumentsTableProps) {
+  const { searchValue, onSearchValueChange, activeFilterCount, clearAllFilters } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const handleShare = useCallback(async (r: WrrArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
@@ -42,8 +43,8 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
       header: "WRR #",
       cell: ({ row }) => <div><div className="font-mono text-mono-md font-bold text-on-surface">{row.original.wrrNumber}</div>{row.original.commercialInvoiceNo && <div className="font-mono text-mono-sm text-text-grey">CIPL: {row.original.commercialInvoiceNo}</div>}</div>,
     },
-    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => { const date = new Date(row.original.createdAt); return <time className="font-mono text-mono-md text-text-grey" dateTime={date.toISOString()}>{date.toISOString().slice(0, 10)}</time>; } },
-    { id: "organization", accessorFn: (row) => row.vendorPartyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.vendorPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.vendorPartyCode}</div></div> },
+    { accessorKey: "createdAt", header: "Date", enableColumnFilter: false, cell: ({ row }) => { const date = new Date(row.original.createdAt); return <time className="font-mono text-mono-md text-text-grey" dateTime={date.toISOString()}>{date.toISOString().slice(0, 10)}</time>; } },
+    { id: "organization", accessorFn: (row) => row.vendorPartyName, header: "Organization", enableColumnFilter: false, cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.vendorPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.vendorPartyCode}</div></div> },
     { accessorKey: "flowType", header: "Inventory Model", cell: ({ row }) => <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-1 font-label text-label uppercase text-brand-navy">{row.original.flowType}</span> },
     { accessorKey: "totalQuantity", header: "Items / Qty", meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-mono-md text-on-surface">{row.original.itemCount} items / {row.original.totalQuantity.toLocaleString()} pcs</span> },
     {
@@ -78,6 +79,9 @@ export function WrrDocumentsTable({ rows, filters }: WrrDocumentsTableProps) {
         columns={columns}
         data={rows}
         headerContent={filters}
+        compactFilterContent={compactFilters}
+        compactFilterActiveCount={activeFilterCount}
+        onClearCompactFilters={clearAllFilters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         title="Warehouse Receiving Reports"

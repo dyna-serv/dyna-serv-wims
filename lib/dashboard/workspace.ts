@@ -10,14 +10,12 @@ import {
 import { canUseDashboardWidget } from "./authorization";
 
 export type DashboardTemplate = "Daily Operations" | "Inventory" | "Review";
-export const DASHBOARD_TEMPLATE_VERSION = 5;
+export const DASHBOARD_TEMPLATE_VERSION = 6;
 
 /** Approved widget sets used by new layouts and additive template upgrades. */
 export const DASHBOARD_TEMPLATE_WIDGETS: Record<DashboardTemplate, readonly WidgetKey[]> = {
   "Daily Operations": [
-    "stock-health", "work-queue", "shift-summary", "actionable-alerts", "activity-calendar",
-    "personal-reminders", "period-comparison", "low-stock", "movement-trend", "location-occupancy",
-    "outgoing-volume", "weekly-outgoing-trend", "delivery-performance", "recent-activity", "quick-access",
+    "work-queue", "activity-calendar", "stock-health", "location-occupancy", "recent-activity",
   ],
   Inventory: [
     "stock-health", "location-occupancy", "inventory-aging", "low-stock", "stock-count-progress",
@@ -116,7 +114,7 @@ export function upgradeDashboardTemplateLayouts(
 ): DashboardWorkspace {
   const upgradedLayouts = workspace.layouts.map((layout) => {
     if (layout.templateVersion >= DASHBOARD_TEMPLATE_VERSION) return layout;
-    if (layout.name === "Daily Operations" && (
+    if (layout.name === "Daily Operations" && layout.pinnedWidgetIds.length === 0 && (
       isPreviousRecommendedDashboardConfiguration(layout.configuration) ||
       isPreviousCompactDashboardConfiguration(layout.configuration)
     )) {
@@ -291,7 +289,21 @@ function isPreviousRecommendedDashboardConfiguration(configuration: DashboardCon
 
 /** Match the untouched previous recommended layouts that included removed cards. */
 function isPreviousCompactDashboardConfiguration(configuration: DashboardConfiguration): boolean {
-  const base = DEFAULT_DASHBOARD_CONFIGURATION.widgets;
+  const base = [
+    { instanceId: "work-queue-1", widgetKey: "work-queue" as const, displayTitle: "Current Work", layout: { x: 0, y: 0, w: 7, h: 8 }, settings: {} },
+    { instanceId: "activity-calendar-1", widgetKey: "activity-calendar" as const, displayTitle: "Calendar", layout: { x: 7, y: 0, w: 5, h: 8 }, settings: {} },
+    { instanceId: "movement-trend-1", widgetKey: "movement-trend" as const, displayTitle: "Inventory Overview", layout: { x: 0, y: 8, w: 7, h: 7 }, settings: {} },
+    { instanceId: "stock-health-1", widgetKey: "stock-health" as const, displayTitle: "Inventory Health & Operations", layout: { x: 0, y: 15, w: 12, h: 7 }, settings: {} },
+    { instanceId: "shift-summary-1", widgetKey: "shift-summary" as const, displayTitle: "Shift Summary", layout: { x: 0, y: 22, w: 6, h: 6 }, settings: {} },
+    { instanceId: "period-comparison-1", widgetKey: "period-comparison" as const, displayTitle: "Period Comparison", layout: { x: 6, y: 22, w: 6, h: 6 }, settings: {} },
+    { instanceId: "personal-reminders-1", widgetKey: "personal-reminders" as const, displayTitle: "My Reminders", layout: { x: 4, y: 28, w: 4, h: 6 }, settings: {} },
+    { instanceId: "location-occupancy-1", widgetKey: "location-occupancy" as const, displayTitle: "Warehouse Occupancy", layout: { x: 8, y: 28, w: 4, h: 7 }, settings: {} },
+    { instanceId: "quick-access-1", widgetKey: "quick-access" as const, displayTitle: "Quick Access", layout: { x: 0, y: 41, w: 6, h: 6 }, settings: {} },
+    { instanceId: "outgoing-volume-1", widgetKey: "outgoing-volume" as const, displayTitle: "Monthly Outgoing", layout: { x: 6, y: 41, w: 6, h: 6 }, settings: {} },
+    { instanceId: "weekly-outgoing-trend-1", widgetKey: "weekly-outgoing-trend" as const, displayTitle: "Weekly Outgoing Trend", layout: { x: 0, y: 35, w: 12, h: 6 }, settings: {} },
+    { instanceId: "delivery-performance-1", widgetKey: "delivery-performance" as const, displayTitle: "Delivery Conformance", layout: { x: 0, y: 47, w: 12, h: 6 }, settings: {} },
+    { instanceId: "recent-activity-1", widgetKey: "recent-activity" as const, displayTitle: "Recent Activity", layout: { x: 0, y: 53, w: 12, h: 5 }, settings: {} },
+  ] as const;
   const removable = [
     { instanceId: "actionable-alerts-1", widgetKey: "actionable-alerts" as const, displayTitle: "Needs Attention", layout: { x: 7, y: 8, w: 5, h: 7 }, settings: {} },
     { instanceId: "low-stock-1", widgetKey: "low-stock" as const, displayTitle: "Low Stock Items", layout: { x: 0, y: 28, w: 4, h: 6 }, settings: {} },

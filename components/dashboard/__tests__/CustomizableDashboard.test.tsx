@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { CustomizableDashboard } from "../CustomizableDashboard";
 import { DEFAULT_DASHBOARD_CONFIGURATION, type DashboardConfiguration } from "@/lib/dashboard/config";
+import { upgradeDashboardWorkspace } from "@/lib/dashboard/workspace";
 import type { DashboardKpiData } from "../types";
 import { saveDashboardConfiguration } from "@/lib/actions/dashboard";
 
@@ -70,16 +71,34 @@ function renderDashboard(
 }
 
 describe("CustomizableDashboard", () => {
-  it("groups Current Work beside Calendar and Needs Attention only for the recommended default", async () => {
+  it("keeps layout and saved-view controls inside Edit Dashboard mode", async () => {
+    const user = userEvent.setup();
+    render(
+      <CustomizableDashboard
+        configuration={DEFAULT_DASHBOARD_CONFIGURATION}
+        workspace={upgradeDashboardWorkspace(DEFAULT_DASHBOARD_CONFIGURATION)}
+        updatedAt={null}
+        canCustomize
+        hasReceivingAccess
+        hasPickListAccess
+        hasReportingAccess
+        openWrrs={3}
+        openPickLists={2}
+        kpis={kpis}
+        recentActivity={[]}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Dashboard workspace" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Warehouse search" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
+    expect(screen.getByRole("region", { name: "Dashboard workspace" })).toBeInTheDocument();
+  });
+
+  it("keeps Current Work and Calendar while avoiding duplicated Needs Attention items", async () => {
     const { container, rerender } = renderDashboard(false);
-    const frame = screen.getByTestId("dashboard-right-frame");
-    const featured = screen.getByRole("region", { name: "Featured dashboard widgets" });
-    expect(featured.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
-    expect(frame.querySelector('[data-widget-key="activity-calendar"]')).toBeInTheDocument();
-    expect(frame.querySelector('[data-widget-key="actionable-alerts"]')).toBeInTheDocument();
-    expect(frame.querySelector('[data-widget-key="activity-calendar"]')?.compareDocumentPosition(
-      frame.querySelector('[data-widget-key="actionable-alerts"]')!,
-    )).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(container.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-widget-key="activity-calendar"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-widget-key="actionable-alerts"]')).not.toBeInTheDocument();
 
     const customized = {
       ...DEFAULT_DASHBOARD_CONFIGURATION,
@@ -89,7 +108,7 @@ describe("CustomizableDashboard", () => {
     };
     rerender(<CustomizableDashboard configuration={customized} updatedAt={null} canCustomize={false}
       hasReceivingAccess hasPickListAccess hasReportingAccess openWrrs={0} openPickLists={0} recentActivity={[]} />);
-    await waitFor(() => expect(screen.queryByTestId("dashboard-right-frame")).not.toBeInTheDocument());
+    await waitFor(() => expect(container.querySelector('[data-widget-key="actionable-alerts"]')).not.toBeInTheDocument());
     expect(container.querySelector('[data-widget-key="work-queue"]')).toBeInTheDocument();
   });
 

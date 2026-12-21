@@ -29,6 +29,7 @@ import { PageContainer, PageHeader } from "@/components/ui/Page";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate } from "@/lib/user-settings/format";
 import { cancelWrr } from "@/lib/actions/receiving";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       <div
         role="tablist"
         aria-label="Receiving sections"
-        className="mt-6 flex w-full min-w-0 gap-0 overflow-x-clip overflow-y-hidden border-b border-outline-variant/30"
+        className={`mt-6 w-full ${tabListClassName}`}
       >
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
@@ -151,11 +152,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
               href={href}
               role="tab"
               aria-selected={isActive}
-              className={`flex h-11 min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap border-b-2 px-0 font-label text-label-xs font-semibold leading-none sm:text-label focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
-                isActive
-                  ? "border-on-surface text-on-surface"
-                  : "border-transparent text-text-grey hover:text-on-surface"
-              }`}
+              className={tabTriggerClassName(isActive, "min-w-0 flex-1 justify-center overflow-hidden px-2 text-label-xs leading-none sm:text-label")}
             >
               <span className="truncate sm:hidden">{tab.mobileLabel}</span>
               <span className="hidden truncate sm:inline">{tab.label}</span>

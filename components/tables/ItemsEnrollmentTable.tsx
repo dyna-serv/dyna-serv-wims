@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Package, Plus, Barcode, Upload } from "@/components/ui/icons";
+import { Package, Plus, Upload } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
@@ -45,22 +45,6 @@ export function ItemsEnrollmentTable({
       },
       cell: (info) => (
         <span className="font-medium text-slate-800">{String(info.getValue())}</span>
-      ),
-    },
-
-    // 3. Barcode
-    {
-      accessorKey: "barcode",
-      header: "Barcode",
-      meta: {
-        filterVariant: "text",
-        filterLabel: "Barcode",
-      },
-      cell: (info) => (
-        <span className="font-mono text-xs text-text-grey flex items-center gap-1">
-          <Barcode size={13} className="text-slate-400" />
-          {String(info.getValue())}
-        </span>
       ),
     },
 
@@ -123,6 +107,7 @@ export function ItemsEnrollmentTable({
       header: "Actions",
       meta: {
         align: "right",
+        mobileActionDisclosure: false,
       },
       cell: (info) => {
         const item = info.row.original;
@@ -151,7 +136,7 @@ export function ItemsEnrollmentTable({
       stickyColumnIds={["code"]}
       title="Master Material Catalog"
       headerToolbarPlacement="below-title"
-      subtitle="Catalog of all active inventory materials, barcodes, and measurement specifications"
+      subtitle="Catalog of active materials and their measurement specifications"
       icon={<Package size={18} />}
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -163,7 +148,6 @@ export function ItemsEnrollmentTable({
             columns={[
               { header: "Material Code", key: "code" },
               { header: "Description", key: "name" },
-              { header: "Barcode", key: "barcode" },
               { header: "UOM", key: "uom" },
               { header: "Status", format: (r) => (r.isActive ? "Active" : "Inactive") },
               { header: "Enrolled Date", format: (r) => new Date(r.createdAt).toISOString().split("T")[0] },

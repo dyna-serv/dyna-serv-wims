@@ -32,3 +32,16 @@ plain language while their recorded values and ordering remain unchanged.
 Also reviewed `.claude/skills/ui-ux-pro-max/SKILL.md`, its UX search results,
 and the accessibility, touch, responsive-layout, typography, truncation, and
 spacing guidance in `references/quick-reference.md`.
+
+UI consistency follow-up, 2026-12-20: reviewed current Apple HIG topics Lists
+and Tables, Disclosure Controls, Accessibility, and Layout, alongside the
+approved design plan and local UI/UX Pro Max guidance. Pallet status now lives
+in one labelled card-level filter popover on desktop and mobile; column headers
+are reserved for sorting. Empty results have a visible explanation, and rows
+surface on-hand, available, and reserved quantities before expansion. The
+detail view uses the shared neutral card surfaces and compact section headings.
+The QR is progressively disclosed through a View QR dialog, which explains
+the payload and offers printing. Its 2 × 2 inch label encodes the raw original
+Pallet ID, also printed as readable text below the code. The Recorded contents
+table uses the dark surface and high-contrast text tokens in dark appearance,
+so light-theme rows cannot remain white behind light text.

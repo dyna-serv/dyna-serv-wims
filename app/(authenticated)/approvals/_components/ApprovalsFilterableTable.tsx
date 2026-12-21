@@ -9,7 +9,6 @@ import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import {
   X,
   CheckCircle2,
-  AlertTriangle,
   FileCheck,
   XCircle,
   Archive,
@@ -17,18 +16,15 @@ import {
   ArrowRight,
   ShieldAlert,
   Layers,
-  Sparkles,
-  Info,
   ChevronRight,
-  Trash2,
-  Filter,
 } from "@/components/ui/icons";
 import type { ApprovalRequestRow } from "@/lib/db/queries/approvals";
 import type { StockViewRow } from "@/lib/db/queries/inventory";
-import { FilterSearchInput, FilterSelect } from "@/components/ui";
+import { FilterSearchInput } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/tables/DataTable";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 
 type ApprovalStatus =
   | "pending"
@@ -212,6 +208,8 @@ export function ApprovalsFilterableTable({
     return availableLotsForItem.find((r) => r.lotId === selectedLotId);
   }, [availableLotsForItem, selectedLotId]);
 
+  const hasActiveSearchOrFilters = Boolean(searchQuery.trim()) || selectedReason !== "all" || statusFilter !== "all";
+
   const filteredAndSorted = useMemo(() => {
     return rows
       .filter((req) => {
@@ -347,11 +345,7 @@ export function ApprovalsFilterableTable({
         );
       },
     },
-  ], [archiveAction, currentUserId, now, showDeleted]);
-
-  const hasActiveFilters = Boolean(
-    searchQuery || selectedReason !== "all" || statusFilter !== "all"
-  );
+  ], [currentUserId, now, showDeleted]);
 
   const resetAllFilters = () => {
     setSearchQuery("");
@@ -365,7 +359,7 @@ export function ApprovalsFilterableTable({
         <div className="min-w-[220px] flex-1">
           <FilterSearchInput
             aria-label="Search approvals"
-            placeholder="Search request, item, lot, requester, or reason"
+            placeholder="Search approval requests"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             onClear={() => setSearchQuery("")}
@@ -377,30 +371,37 @@ export function ApprovalsFilterableTable({
           />
         </div>
 
-        <FilterSelect
-          label="Reason"
-          value={selectedReason}
-          onChange={setSelectedReason}
-          options={[{ value: "all", label: "All Reasons" }, ...REASON_CATEGORIES]}
-          className="sm:w-[260px]"
-        />
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={resetAllFilters}
-            className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-body text-body-sm text-text-grey hover:bg-slate-50 hover:text-on-surface focus:outline-hidden focus:ring-1 focus:ring-brand-navy cursor-pointer transition-colors"
-          >
-            <X size={13} />
-            Reset
-          </button>
-        )}
+        <FilterPopover activeCount={Number(selectedReason !== "all") + Number(statusFilter !== "all")} onClear={resetAllFilters}>
+          <div className="space-y-4">
+            <label className="grid gap-2 font-label text-body-md font-semibold text-on-surface">
+              Reason
+              <select
+                aria-label="Reason"
+                value={selectedReason}
+                onChange={(event) => setSelectedReason(event.target.value)}
+                className="min-h-14 w-full rounded-lg border border-border bg-surface px-3 font-body text-body-md text-on-surface focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              >
+                <option value="all">All reasons</option>
+                {REASON_CATEGORIES.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+              </select>
+            </label>
+            <fieldset className="space-y-2 border-t border-border pt-3">
+              <legend className="font-label text-body-md font-semibold text-on-surface">Status</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["all", "pending", "approved", "rejected", "expired", "self"] as const).map((value) => {
+                  const label = value === "all" ? "All" : value === "pending" ? "Pending review" : value === "self" ? "Requested by me" : value[0].toUpperCase() + value.slice(1);
+                  return <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)} className={`min-h-14 rounded-lg border px-3 text-left font-label text-body-md font-semibold transition-colors ${statusFilter === value ? "border-primary bg-primary/10 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>{label}</button>;
+                })}
+              </div>
+            </fieldset>
+          </div>
+        </FilterPopover>
 
         {!showDeleted && metrics.expired > 0 && (
           <button
             type="button"
             onClick={() => setIsArchiveAllConfirmOpen(true)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 cursor-pointer"
+            className="inline-flex min-h-14 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 font-body text-body-sm font-bold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 cursor-pointer"
           >
             <Archive size={14} aria-hidden="true" />
             <span>Archive expired ({metrics.expired})</span>
@@ -410,41 +411,28 @@ export function ApprovalsFilterableTable({
         <button
           type="button"
           onClick={() => setIsCreateModalOpen(true)}
-          className="inline-flex h-8 min-h-8 items-center gap-1 rounded-lg bg-brand-navy px-2.5 font-body text-[11px] font-bold leading-none text-surface-white hover:bg-brand-royal-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy cursor-pointer shrink-0"
+          className="inline-flex min-h-14 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy cursor-pointer shrink-0"
         >
-          <Plus size={12} />
+          <Plus size={15} />
           <span>Request Override</span>
         </button>
-      </div>
-
-      <div role="group" aria-label="Filter approval requests by status" className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 inline-flex min-h-11 items-center gap-1 font-body text-sm font-bold text-text-grey">
-            <Filter size={14} aria-hidden="true" /> Status
-          </span>
-          {(["all", "pending", "approved", "rejected", "expired", "self"] as const).map((value) => {
-            const label = value === "all" ? "All" : value === "pending" ? "Pending Review" : value === "self" ? "Requested By Me" : value[0].toUpperCase() + value.slice(1);
-            return <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)} className={`min-h-11 rounded-lg px-3 font-body text-body-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy ${statusFilter === value ? "bg-brand-navy text-surface-white font-bold" : "border border-slate-200 bg-surface-white text-text-grey hover:bg-slate-50"}`}>{label}</button>;
-          })}
-        </div>
-        <span className="font-body text-xs text-text-grey">Showing <strong className="text-on-surface">{filteredAndSorted.length}</strong> entries</span>
       </div>
     </div>
   );
 
   return (
     <div className="space-y-5">
-      {/* Compact queue summary: each live count also selects that queue state. */}
+      {/* Compact counts stay informational; every status filter lives in Filters. */}
       <div role="group" aria-label="Approval request counts" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-outline-variant/40 bg-surface-white px-4 py-3">
         {([
-          ["pending", "Pending review", metrics.pending],
-          ["approved", "Approved", metrics.approved],
-          ["expired", "Expired", metrics.expired],
-        ] as const).map(([value, label, count]) => (
-          <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(statusFilter === value ? "all" : value)} className="inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+          ["Pending review", metrics.pending],
+          ["Approved", metrics.approved],
+          ["Expired", metrics.expired],
+        ] as const).map(([label, count]) => (
+          <div key={label} className="inline-flex min-h-11 items-center gap-2">
             <span className="font-mono text-body-md font-bold tabular-nums text-on-surface">{count}</span>
             <span className="font-body text-body-sm text-text-grey">{label}</span>
-          </button>
+          </div>
         ))}
       </div>
 
@@ -491,7 +479,7 @@ export function ApprovalsFilterableTable({
             </article>
           );
         }}
-        emptyMessage="There are no approval queue requests matching the current filters."
+        emptyMessage={showDeleted ? "There are no archived approval requests to show." : hasActiveSearchOrFilters ? "No approval requests match the current search and filters. Clear the search or open Filters and choose Clear all." : "There are no approval requests to show."}
       />
       <Modal isOpen={isArchiveAllConfirmOpen} onClose={() => setIsArchiveAllConfirmOpen(false)} title="Archive expired requests?" description="This removes expired requests from the active queue but keeps their records available in Archived." size="sm">
         <div className="px-6 py-4 font-body text-body-sm text-text-grey">You’re archiving {metrics.expired} expired {metrics.expired === 1 ? "request" : "requests"}. This action preserves the approval history.</div>

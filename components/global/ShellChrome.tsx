@@ -329,7 +329,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <header
-        className={`print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 transition-[left] duration-300 ease-in-out motion-reduce:transition-none lg:h-[76px] lg:px-0 lg:gap-0 ${isDesktopOpen ? "lg:left-[264px]" : "lg:left-[88px]"}`}
+        className={`print-hide fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 transition-[left] duration-300 ease-in-out motion-reduce:transition-none lg:h-[76px] lg:px-0 lg:gap-0 ${isDesktopOpen ? "lg:left-[264px]" : "lg:left-[88px]"}`}
       >
         {tier !== "floor" && (
           <button
@@ -356,7 +356,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             </button>
           )}
           <span className="brand-logo-badge flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-            <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="h-8 w-8 object-contain" />
+            <img src="/logo-hd.png" alt="Dyna-Serv WIMS" className="brand-logo-image h-8 w-8 object-contain" />
           </span>
           <span className={`min-w-0 flex-1 wrap-break-word font-body font-semibold leading-[1.1] tracking-normal text-text-primary ${tier === "floor" ? "text-[10px]" : "text-sm"}`}>
             {pathname !== "/" ? pageTitle : "Dyna-Serv WIMS"}
@@ -391,7 +391,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             aria-haspopup="dialog"
             aria-expanded={isNotificationPanelOpen}
             onClick={() => setIsNotificationPanelOpen((open) => !open)}
-            className="relative flex h-14 w-14 shrink-0 items-center justify-center text-text-primary active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+            className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary hover:shadow-elevation-1 active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary"
           >
             <Bell size={18} aria-hidden="true" />
             {unreadCount > 0 && (
@@ -461,7 +461,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               aria-haspopup="dialog"
               aria-expanded={isNotificationPanelOpen}
               onClick={() => setIsNotificationPanelOpen((open) => !open)}
-              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary hover:shadow-elevation-1 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary"
             >
               <Bell size={18} aria-hidden="true" />
               {unreadCount > 0 && (

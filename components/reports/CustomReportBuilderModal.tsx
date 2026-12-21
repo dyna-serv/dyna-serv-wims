@@ -263,7 +263,7 @@ export function CustomReportBuilderModal({
         {/* ── Studio Header Bar ───────────────────────────────────────── */}
         <div className="modal-header-bar flex items-center justify-between border-b border-outline-variant/30 bg-surface px-6 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white">
+            <div data-icon-tile className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white">
               <Sparkles size={20} />
             </div>
             <div>

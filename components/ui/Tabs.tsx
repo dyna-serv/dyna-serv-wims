@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState } from "react";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 
 interface TabsContextType {
   activeTab: string;
@@ -56,7 +57,7 @@ export function TabList({
   return (
     <div
       role="tablist"
-      className={`items-center overflow-x-auto border-b border-border gap-6 flex ${className}`}
+      className={`${tabListClassName} gap-6 border-border ${className}`}
     >
       {children}
     </div>
@@ -90,7 +91,7 @@ export function TabTrigger({
       aria-selected={isActive}
       disabled={disabled}
       onClick={() => context.setActiveTab(value)}
-      className={`inline-flex items-center gap-2 border-b-2 text-xs sm:text-sm transition-colors duration-150 rounded-none px-3 py-1.5 pb-3 -mb-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 select-none ${isActive ? "border-on-surface text-on-surface font-bold" : "border-transparent text-text-secondary hover:text-text-primary font-medium"} ${className}`}
+      className={`${tabTriggerClassName(isActive, "-mb-px select-none text-xs sm:text-sm")} ${className}`}
     >
       {icon && <span className="shrink-0">{icon}</span>}
       <span>{children}</span>

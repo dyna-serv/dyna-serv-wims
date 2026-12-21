@@ -271,3 +271,64 @@ and text scaling, and adapt constrained inline content without truncation.
 Applied as accessible responsive web guidance; approved WIMS tokens and floor
 contracts remain authoritative. Local impeccable typeset/layout and craft-floor
 guidance reviewed.
+
+## Dashboard setup and search placement amendment (2026-12-21)
+
+The dashboard view mode keeps its content focused on operations. Layout and
+saved-view controls are grouped in one cream surface inside Edit Dashboard
+mode; they are not rendered in view mode. Refresh and PDF export stay in the
+existing secondary actions menu, and the authorized Edit Dashboard entry
+remains available from that menu. The warehouse search card is removed from
+the dashboard and provided by the office shell's sidebar/mobile navigation
+search entry point, with Ctrl+K and Command+K support. This change preserves
+workspace persistence, date range behavior, and the separate Current Work and
+Needs Attention data contracts.
+
+Apple HIG Search Fields, Searching, Keyboards, Layout, and Accessibility
+guidance reviewed on 2026-12-21. Search is available through a familiar,
+keyboard-discoverable dialog; the dashboard keeps one clear operational focus.
+The design uses the established WIMS brand and cream card surface and does not
+claim Apple-platform conformance.
+
+Approval: Product Owner User, explicit implementation request in conversation,
+2026-12-21. Technical/design sign-off: System after dashboard review,
+2026-12-21.
+
+## Focused overview amendment (2026-12-21)
+
+This amendment supersedes the 2026-12-19 recommended overview's separate
+Needs Attention card and the extra default summary widgets. It does not alter
+widget data sources, permissions, or the registry.
+
+The recommended default contains five cards:
+
+1. **Current Work** — the four existing actionable queues: approvals,
+   inspections, receiving discrepancies, and pick lists.
+2. **Calendar** — daily movement counts and a selected-day summary.
+3. **Inventory Health & Operations** — the existing stock health summary.
+4. **Warehouse Occupancy** — the existing capacity view.
+5. **Recent Activity** — one feed of active and confirmed operational records.
+
+Current Work and Calendar share a balanced first row. Inventory Health and
+Warehouse Occupancy share the next row. Recent Activity spans the available
+width below them. The recommended view omits the separate Needs Attention,
+Shift Summary, Period Comparison, Monthly Outgoing, Weekly Outgoing Trend,
+Delivery Conformance, Quick Access, and Personal Reminders cards. Those
+widgets remain available in the editor; user-authored saved configurations
+remain unchanged. The exact untouched, unpinned prior Daily Operations
+template is recognized and migrated to this default. Recent Activity suppresses
+entries whose record identifiers are already visible in Current Work.
+
+The data-unavailable summary is an inline status, rendered only when the
+dashboard's aggregate read state is unavailable. Its copy is “Some dashboard
+data is unavailable. Choose Refresh from Actions to try again.” Individual widgets
+continue to show their own unavailable state beside the affected content.
+Refresh, report export, and dashboard editing stay in the Actions menu.
+
+HIG topics reviewed: Buttons, Layout, Design Principles, Accessibility, and
+Feedback. Applied as accessible web guidance for consistent action hierarchy,
+adaptive grouping, clear status feedback, and direct next actions. WIMS brand,
+approved permissions, and operational data contracts remain authoritative.
+
+Approval: Product Owner User, explicit approval in conversation, 2026-12-21.
+Technical/design sign-off: System after dashboard and HIG review, 2026-12-21.

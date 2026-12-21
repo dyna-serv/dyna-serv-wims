@@ -137,7 +137,7 @@ export function BulkLotQrPrintButton({ labels }: { labels: MigratedLotQrLabel[] 
           `}</style>
 
           <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-surface-white p-6 shadow-elevation-2 print:block print:max-h-none print:w-[50mm] print:p-0 print:shadow-none">
-            <div className="flex items-center justify-between gap-4 border-b border-outline-variant pb-4 print:hidden">
+            <div className="flex items-center justify-between gap-4 border-b border-outline-variant pb-4 print-hide">
               <div>
                 <h2 id="bulk-lot-qr-title" className="font-heading text-title-lg font-bold text-on-surface">
                   Migrated Lot QR Labels
@@ -171,7 +171,7 @@ export function BulkLotQrPrintButton({ labels }: { labels: MigratedLotQrLabel[] 
               ))}
             </div>
 
-            <div className="flex gap-2 border-t border-outline-variant pt-4 print:hidden">
+            <div className="flex gap-2 border-t border-outline-variant pt-4 print-hide">
               <button type="button" onClick={handlePrint} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded bg-primary font-label text-label font-bold text-white focus:outline-hidden focus:ring-2 focus:ring-brand-blue">
                 <Printer size={18} aria-hidden="true" /> Print {labels.length} lot labels
               </button>

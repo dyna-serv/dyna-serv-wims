@@ -20,7 +20,7 @@ describe("PalletContentsForm allocation limits",()=>{
     expect(submit).toBeDisabled();
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue("1");
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveAttribute("pattern", "[0-9]*");
-    expect(document.body.textContent).toContain("Remaining8");
+    expect(screen.getByText(/Remaining on this WRR line/)).toHaveTextContent(/8 cartons/);
     const cartonInput = screen.getByLabelText(/Cartons on this pallet/i);
     fireEvent.change(cartonInput, { target: { value: "03" } });
     expect(cartonInput).toHaveValue("3");
@@ -35,6 +35,6 @@ describe("PalletContentsForm allocation limits",()=>{
     expect(screen.getByLabelText(/Cartons on this pallet/i)).toHaveValue("2");
     expect(screen.getByRole("button", {name:/Save pallet contents/i})).toBeDisabled();
     expect(screen.getByDisplayValue(/draft-1/)).toBeInTheDocument();
-    expect(document.body.textContent).toContain("On this pallet2 cartons");
+    expect(screen.getByText(/2 cartons · 0.20 CBM · 24 units/)).toBeInTheDocument();
   });
 });

@@ -21,12 +21,18 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper, type ReceivingStepId } from "@/components/receiving/ReceivingStepper";
 import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
+import { ReceivingSubmitButton } from "@/components/receiving/ReceivingSubmitButton";
 import { StorageAllocationEditor } from "./StorageAllocationEditor";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 import { assessReceivingLocation } from "@/lib/receiving/location-recommendations";
 import { countUngroupedCartons } from "@/lib/receiving/pallet-progress";
 
 const messages: Record<string, string> = {
+  forbidden: "You do not have access to confirm this pallet. Return to the Receiving queue or ask a supervisor for access.",
+  invalid_input: "The pallet confirmation details are incomplete. Review the current pallet and try again.",
+  not_found: "This pallet or WRR is no longer available. Refresh the Receiving queue and open the current pallet.",
+  invalid_status: "This pallet changed before confirmation. Refresh the Receiving queue and review its current status.",
+  placement_required: "Assign and save this pallet’s Storage location before scanning its Pallet ID.",
   pallet_scan_mismatch: "The scanned value did not match this pallet after normalization. The pallet has not been placed; scan its label again or check that the open pallet is the one on the physical load.",
   pallet_scan_required: "Scan this pallet's QR label before confirming placement. Nothing was posted.",
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
@@ -43,7 +49,8 @@ const messages: Record<string, string> = {
   expiry_blocked: "This item cannot be stored under its expiry policy. Ask a supervisor to review the item before placing it.",
   expiry_acknowledgement_required: "This storage placement needs an expiry review. Check the acknowledgement, enter a reason, then submit again. The review is tied to this pallet and destination.",
   idempotency_conflict: "This placement request was already used for a different result. Refresh the WRR and review the pallet status.",
-  commit_failed: "The Pallet ID was verified, but placement did not complete. Nothing was posted. Your scanned Pallet ID is kept so you can retry; if it fails again, ask a supervisor to check the receiving error log.",
+commit_outcome_unknown: "Placement could not be confirmed. Check the pallet status in the Receiving queue before retrying.",
+  commit_failed: "The Pallet ID was verified, but placement did not complete. Nothing was posted. Your scanned Pallet ID is kept. Retry once; if it fails again, ask a supervisor to review the receiving error log.",
 };
 
 async function getUngroupedCartonCount(wrrId: string): Promise<number> {
@@ -304,7 +311,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     <ReceivingStepBackLink href={previousStepHref} />
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
-    <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
+    <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
       <h2 className="text-base font-bold">Pallets in this receiving batch</h2>
       <ul className="mt-2 space-y-2">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
@@ -317,7 +324,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     </section>}
     {query.error && <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900"><p role="alert" className="text-base">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.reference && /^[A-Za-z0-9_.:-]{1,100}$/.test(query.reference) && <p className="mt-1 text-xs font-medium">Support code: {query.reference}</p>}</div>}
     {!editingAllocations && ["pallet_count_exceeded", "capacity_exceeded", "location_occupied", "location_unavailable"].includes(query.error ?? "") && <Link href={locationHref} className="mt-3 flex min-h-12 items-center justify-center rounded-lg border border-primary px-4 text-sm font-bold text-primary hover:bg-blue-50">Change storage location</Link>}
-    <form id="location-allocation-form" action={place} className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form id="location-allocation-form" action={place} className={`mt-4 space-y-3 ${editingAllocations ? "rounded-2xl border border-outline-variant/50 bg-surface-white p-4 sm:p-5" : ""}`}>
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
@@ -336,14 +343,14 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
 
       {palletVerified && !editingAllocations && <div className="space-y-3">
         {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <label className="flex min-h-11 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
+          <label className="flex min-h-14 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
           <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
           <textarea id="expiry-reason" name="expiryReason" maxLength={1000} required className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-sm" />
         </section>}
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <button type="submit" name="flowAction" value="place" className="min-h-12 w-full rounded-lg bg-primary px-4 py-2 text-base font-bold text-white hover:bg-primary/90">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : query.error ? "Retry placement" : "Save placement"}</button>
+        <ReceivingSubmitButton pendingLabel="Placing pallet…" name="flowAction" value="place" className="min-h-14 w-full rounded-lg bg-primary px-4 py-2 text-body-md font-bold text-white hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : query.error ? "Retry placement" : "Save placement"}</ReceivingSubmitButton>
       </div>}
     </form>
   </ReceivingPageLayout>;

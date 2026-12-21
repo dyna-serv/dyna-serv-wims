@@ -9,6 +9,12 @@ import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
+function displayLocationField(value: unknown): string | null {
+  if (typeof value !== "string") return value == null ? null : String(value);
+  const normalized = value.trim();
+  return !normalized || normalized.toLowerCase() === "undefined" || normalized.toLowerCase() === "null" ? null : normalized;
+}
+
 export function LocationsEnrollmentTable({
   data,
   canManage = false,
@@ -28,9 +34,7 @@ export function LocationsEnrollmentTable({
         filterVariant: "text",
         filterLabel: "Location Label",
       },
-      cell: (info) => (
-        <span className="font-mono font-bold text-brand-navy">{String(info.getValue() ?? "—")}</span>
-      ),
+      cell: (info) => <span className="font-mono font-bold text-brand-navy">{displayLocationField(info.getValue()) ?? "Unmapped location"}</span>,
     },
 
     // 2. Rack — this is the same grouping and identity used by the map.
@@ -194,7 +198,49 @@ export function LocationsEnrollmentTable({
       subtitle="All locations, including those outside the saved map. Capacity reflects current stock."
       icon={<MapPin size={18} />}
       enableGrouping={true}
-      initialGrouping={["rack"]}
+      renderMobileCard={({ row }) => {
+        const location = row.original;
+        const label = displayLocationField(location.label) ?? "Unmapped location";
+        const rack = displayLocationField(location.mapRack) ?? displayLocationField(location.rack);
+        const zone = displayLocationField(location.zone);
+        const level = displayLocationField(location.mapLevel) ?? displayLocationField(location.level);
+        const position = displayLocationField(location.mapPosition) ?? displayLocationField(location.position);
+        const type = displayLocationField(location.locationType)?.replaceAll("_", " ") ?? "Not set";
+        const capacity = location.maxCbmCapacity == null ? null : Number(location.maxCbmCapacity) - Number(location.occupiedCbm ?? 0);
+        return (
+          <article key={location.id} data-stacked-row className="min-h-stacked-row space-y-3 rounded-xl border border-border bg-surface p-4 shadow-elevation-1">
+            <header className="flex min-w-0 items-start justify-between gap-3 border-b border-border/70 pb-3">
+              <div className="min-w-0">
+                <p className="font-label text-label-xs font-semibold uppercase tracking-wide text-text-secondary">Location</p>
+                <h3 className="mt-1 break-words font-mono text-base font-bold text-brand-navy">{label}</h3>
+                <p className="mt-1 text-sm text-text-secondary">{rack ? `Rack ${rack}` : "Not assigned to a rack"}{level && position ? ` · Level ${level}, position ${position}` : ""}{zone ? ` · Zone ${zone}` : ""}</p>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${location.isMapped ? "border-blue-200 bg-blue-50 text-blue-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>{location.isMapped ? "Mapped" : "Unmapped"}</span>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${location.isActive ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-100 text-slate-700"}`}>{location.isActive ? "Active" : "Inactive"}</span>
+              </div>
+            </header>
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div className="min-w-0"><dt className="text-text-secondary">Location type</dt><dd className="mt-0.5 break-words font-semibold capitalize text-text-primary">{type}</dd></div>
+              <div className="min-w-0"><dt className="text-text-secondary">Available capacity</dt><dd className="mt-0.5 break-words font-mono font-semibold text-text-primary">{capacity === null ? "Not set" : capacity < 0 ? `${Math.abs(capacity).toFixed(2)} m³ excess` : `${capacity.toFixed(2)} m³`}</dd></div>
+            </dl>
+            <details className="group border-t border-border/70 pt-2">
+              <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 font-label text-label font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">More details</summary>
+              <dl className="grid grid-cols-2 gap-3 pt-2 text-sm">
+                <div><dt className="text-text-secondary">Max capacity</dt><dd className="mt-0.5 font-mono font-semibold text-text-primary">{location.maxCbmCapacity == null ? "Not set" : `${Number(location.maxCbmCapacity).toFixed(2)} m³`}</dd></div>
+                <div><dt className="text-text-secondary">Occupied</dt><dd className="mt-0.5 font-mono font-semibold text-text-primary">{Number(location.occupiedCbm ?? 0).toFixed(2)} m³</dd></div>
+              </dl>
+            </details>
+            <details className="group relative border-t border-border/70 pt-2">
+              <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-surface-white px-3 font-label text-label font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">Actions</summary>
+              <div className="absolute right-0 top-full z-20 mt-1 flex min-w-48 flex-col gap-1 rounded-xl border border-border bg-surface p-2 shadow-elevation-2">
+                {location.isMapped && location.label && <Link href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(location.id)}`} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-primary">Locate on map</Link>}
+                <Link href={`/master-data/locations/${location.id}`} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-primary">View location details</Link>
+              </div>
+            </details>
+          </article>
+        );
+      }}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton

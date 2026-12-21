@@ -536,7 +536,7 @@ export function MigrationPalletizeStep({
                 <button
                   type="button"
                   onClick={() => setPrintClientKey(pallet.clientKey)}
-                  className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold print:hidden"
+                  className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold print-hide"
                 >
                   Print pallet QR
                 </button>

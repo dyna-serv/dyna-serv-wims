@@ -24,6 +24,14 @@ function reminderError(error: string): string {
   return "Reminders are unavailable right now. Reconnect if needed, then try again.";
 }
 
+function reminderMutationError(action: "add" | "update" | "complete" | "delete", error: string): string {
+  if (error === "forbidden") return "Your session is no longer available. Refresh the dashboard, then try again.";
+  if (error === "invalid") return "Check the reminder details and try again.";
+  if (error === "not_found") return "That reminder is no longer available. Refresh the list and try again.";
+  const labels = { add: "added", update: "updated", complete: "updated", delete: "deleted" };
+  return `The reminder was not ${labels[action]}. Try again.`;
+}
+
 function dueLabel(dueDate: string | null): string {
   if (!dueDate) return "No due date";
   const [year, month, day] = dueDate.split("-").map(Number);
@@ -96,14 +104,14 @@ export function PersonalRemindersWidget({ title = "My Reminders" }: { title?: st
       const result = editingId
         ? await updatePersonalReminder(editingId, input)
         : await createPersonalReminder(input);
-      if (!result.ok) { setError(reminderError(result.error)); return; }
+      if (!result.ok) { setError(reminderMutationError(editingId ? "update" : "add", result.error)); return; }
       setItems((current) => ordered(editingId
         ? current.map((item) => item.id === result.data.id ? result.data : item)
         : [...current, result.data]));
       setState("ready"); setEditingId(null); setForm(emptyInput);
       setNotice(editingId ? "Reminder updated." : "Reminder added.");
     } catch {
-      setError(reminderError("unavailable"));
+      setError(reminderMutationError(editingId ? "update" : "add", "unavailable"));
     } finally { setBusy(false); }
   };
 
@@ -112,10 +120,10 @@ export function PersonalRemindersWidget({ title = "My Reminders" }: { title?: st
     setBusyId(item.id); setError(""); setNotice("");
     try {
       const result = await setPersonalReminderCompletion(item.id, isComplete);
-      if (!result.ok) { setError(reminderError(result.error)); return; }
+      if (!result.ok) { setError(reminderMutationError("complete", result.error)); return; }
       setItems((current) => ordered(current.map((entry) => entry.id === item.id ? result.data : entry)));
       setNotice(result.data.isComplete ? "Personal reminder marked complete." : "Personal reminder marked incomplete.");
-    } catch { setError(reminderError("unavailable")); }
+    } catch { setError(reminderMutationError("complete", "unavailable")); }
     finally { setBusyId(null); }
   };
 
@@ -124,11 +132,11 @@ export function PersonalRemindersWidget({ title = "My Reminders" }: { title?: st
     setBusyId(id); setError(""); setNotice("");
     try {
       const result = await deletePersonalReminder(id);
-      if (!result.ok) { setError(reminderError(result.error)); return; }
+      if (!result.ok) { setError(reminderMutationError("delete", result.error)); return; }
       setItems((current) => current.filter((item) => item.id !== result.data.id));
       setState((current) => items.length <= 1 ? "empty" : current);
       setDeleteId(null); setNotice("Reminder deleted.");
-    } catch { setError(reminderError("unavailable")); }
+    } catch { setError(reminderMutationError("delete", "unavailable")); }
     finally { setBusyId(null); }
   };
 

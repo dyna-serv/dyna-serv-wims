@@ -196,7 +196,7 @@ export function LocationCombobox({
         className="box-border h-14 min-w-0 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-sm text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy sm:text-body-md"
       />
       {open && filtered.length > 0 && (
-        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`relative z-50 mt-1 w-full max-h-[min(18rem,40vh)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : ""}`}>
+        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute inset-x-0 top-full z-50 mt-1 max-h-[min(18rem,40vh)] w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : ""}`}>
           {filtered.map((option, index) => {
             const occupied = Number(option.capacity?.occupied) || 0;
             const maximum = Number(option.capacity?.maximum) || 0;
@@ -225,11 +225,9 @@ export function LocationCombobox({
                   {!compact && option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
                   {option.capacity && (
                     <span className={compact ? "mt-1 block" : "mt-2 block"}>
-                      <span className={`mb-1 flex flex-wrap justify-between gap-x-2 font-label text-on-surface ${compact ? "text-label-xs" : "text-body-md"}`}>
-                        <span>Used</span>
-                        <span>{occupied.toFixed(2)} / {maximum.toFixed(2)} CBM</span>
+                      <span className="mb-1 block font-label text-body-md text-on-surface">
+                        {remaining.toFixed(2)} CBM available
                       </span>
-                      <span className="block font-label text-label-xs text-text-grey">{remaining.toFixed(2)} CBM available</span>
                       {hasValidCap && (
                         <span aria-hidden="true" className={`block overflow-hidden rounded-full bg-outline-variant/30 ${compact ? "h-1.5" : "h-2"}`}>
                           <span

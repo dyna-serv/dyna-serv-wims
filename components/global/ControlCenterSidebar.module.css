@@ -94,7 +94,7 @@
   z-index: 1;
   color: white !important;
   border: 2px solid color-mix(in srgb, var(--color-primary) 54%, white) !important;
-  border-radius: 9999px !important;
+  border-radius: var(--radius-2lg) !important;
   background: color-mix(in srgb, var(--color-primary) 28%, var(--color-brand-navy)) !important;
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 8%, transparent);
 }
@@ -117,22 +117,13 @@
   padding: 0 !important;
   color: white !important;
   border: 2px solid color-mix(in srgb, var(--color-primary) 54%, white) !important;
-  border-radius: 9999px !important;
+  border-radius: var(--radius-2lg) !important;
   background: color-mix(in srgb, var(--color-primary) 28%, var(--color-brand-navy)) !important;
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 8%, transparent);
 }
 
 .activeChevron {
   display: none;
-}
-
-.routeIcon {
-  transition: transform 180ms ease-out;
-}
-
-.row:hover .routeIcon,
-.row:focus-visible .routeIcon {
-  transform: translateY(-1px);
 }
 
 .officeIcon {
@@ -158,7 +149,6 @@
 .userRole { color: color-mix(in srgb, white 70%, var(--color-brand-navy)) !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .routeIcon { transition: none; }
   .navContent { animation: none; }
 }
 

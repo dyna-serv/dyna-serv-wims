@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
+import { FilterPopover } from "@/components/ui/FilterPopover";
+import { tabTriggerClassName } from "@/components/ui/tabStyles";
 import {
   X,
   Package,
@@ -28,7 +30,6 @@ import {
   Search,
   CalendarDays,
   SlidersHorizontal,
-  Filter,
 } from "@/components/ui/icons";
 import type { GroupedItem } from "./StockViewFilterableRegister";
 import { getItemAuditDetailAction } from "../_actions";
@@ -247,7 +248,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
   const movementColumns: ColumnDef<ItemMovementRow>[] = [
     { id: "date", header: "Date / Time", accessorFn: (txn) => formatDateTime(txn.createdAt) },
     { id: "transaction", header: "Txn Number", accessorFn: (txn) => `${txn.transactionNumber} ${txn.lotNumber ?? ""}`, cell: ({ row }) => <div className="font-mono font-bold">{row.original.transactionNumber}{row.original.lotNumber && <span className="block text-[10px] font-normal text-text-grey">Lot: {row.original.lotNumber}</span>}</div> },
-    { accessorKey: "movementType", header: "Movement Type", meta: { helpTerm: "Movement Type", helpContent: getContextDefinition("inventory", "movement-type")?.definition }, cell: ({ row }) => { const inbound = row.original.movementType === "receive" || row.original.movementType === "putaway"; const outbound = row.original.movementType === "pick" || row.original.movementType === "dispatch"; return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold uppercase ${inbound ? "bg-emerald-50 text-emerald-700" : outbound ? "bg-rose-50 text-rose-700" : "bg-blue-50 text-blue-700"}`}>{inbound ? <ArrowDownRight size={12} /> : outbound ? <ArrowUpRight size={12} /> : <RefreshCw size={11} />}{row.original.movementType}</span>; } },
+    { accessorKey: "movementType", header: "Movement Type", meta: { helpTerm: "Movement Type", helpContent: getContextDefinition("inventory", "movement-type")?.definition }, cell: ({ row }) => { const inbound = row.original.movementType === "receive" || row.original.movementType === "putaway"; const outbound = row.original.movementType === "pick" || row.original.movementType === "dispatch"; return <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${inbound ? "bg-status-available/10 text-status-available" : outbound ? "bg-status-held/10 text-status-held" : "bg-primary/10 text-primary"}`}>{inbound ? <ArrowDownRight size={12} /> : outbound ? <ArrowUpRight size={12} /> : <RefreshCw size={11} />}{row.original.movementType}</span>; } },
     { id: "route", header: "From → To", accessorFn: (txn) => `${txn.fromLocationLabel ?? ""} ${txn.toLocationLabel ?? "Staging"}`, meta: { helpTerm: "From → To", helpContent: getContextDefinition("inventory", "movement-route")?.definition }, cell: ({ row }) => <span className="inline-flex items-center gap-1 font-mono">{row.original.fromLocationLabel || ""}<ArrowRight size={12} />{row.original.toLocationLabel || "Staging"}</span> },
     { id: "spq", header: "SPQ", accessorFn: () => effectiveSpq.toLocaleString(), meta: { align: "right", helpTerm: "SPQ", helpContent: getContextDefinition("inventory", "spq")?.definition } },
     { id: "boxes", header: "Boxes", accessorFn: (txn) => { const sign = txn.movementType === "receive" || txn.movementType === "putaway" ? "+" : txn.movementType === "pick" || txn.movementType === "dispatch" ? "−" : ""; return `${sign}${piecesToBoxes(txn.qty, effectiveSpq).toLocaleString()} bx`; }, meta: { align: "right", helpTerm: "Boxes", helpContent: "The movement quantity converted from individual units using this item's SPQ. A plus sign adds stock; a minus sign removes it." } },
@@ -321,11 +322,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             type="button"
             onClick={() => setActiveTab("specs")}
             data-tab-active={activeTab === "specs"}
-            className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-              activeTab === "specs"
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-slate-800"
-            }`}
+            className={tabTriggerClassName(activeTab === "specs", "snap-start px-3 py-3 text-[10px] uppercase tracking-wide sm:px-4 sm:text-xs sm:tracking-wider")}
           >
             <Info size={14} /> Master Specifications
           </button>
@@ -333,11 +330,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
             type="button"
             onClick={() => setActiveTab("stock")}
             data-tab-active={activeTab === "stock"}
-            className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-              activeTab === "stock"
-                ? "border-brand-navy text-brand-navy"
-                : "border-transparent text-text-grey hover:text-slate-800"
-            }`}
+            className={tabTriggerClassName(activeTab === "stock", "snap-start px-3 py-3 text-[10px] uppercase tracking-wide sm:px-4 sm:text-xs sm:tracking-wider")}
           >
             <Layers size={14} /> Live Stock & Lots ({groupedItem.lots.length})
           </button>
@@ -346,11 +339,7 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
               type="button"
               onClick={() => setActiveTab("movements")}
               data-tab-active={activeTab === "movements"}
-              className={`flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-3 text-[10px] font-bold uppercase tracking-wide transition-colors sm:px-4 sm:text-xs sm:tracking-wider ${
-                activeTab === "movements"
-                  ? "border-brand-navy text-brand-navy"
-                  : "border-transparent text-text-grey hover:text-slate-800"
-              }`}
+              className={tabTriggerClassName(activeTab === "movements", "snap-start px-3 py-3 text-[10px] uppercase tracking-wide sm:px-4 sm:text-xs sm:tracking-wider")}
             >
               <History size={14} /> Movement History & Audit ({movements.length})
             </button>
@@ -676,54 +665,35 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
               {activeTab === "movements" && (
                 <div className="space-y-5">
                   {/* Filter & Search Toolbar */}
-                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-xs space-y-3">
+                  <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      {/* Left: Date Filter & Presets */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="min-w-48">
-                          <FilterDateInput label="Movement date" value={movementDateFilter} onChange={(e) => setMovementDateFilter(e.target.value)} />
-                          {movementDateFilter && (
-                            <Tooltip content="Clear date filter">
-                            <button
-                              type="button"
-                              onClick={() => setMovementDateFilter("")}
-                              className="ml-1 text-[11px] font-bold text-slate-400 hover:text-slate-700"
-                            >
-                              ✕
-                            </button>
-                            </Tooltip>
-                          )}
+                      <FilterPopover
+                        activeCount={Number(Boolean(movementDateFilter)) + Number(movementTypeFilter !== "all")}
+                        onClear={() => { setMovementDateFilter(""); setMovementTypeFilter("all"); }}
+                      >
+                        <div className="space-y-4">
+                          <section className="space-y-2" aria-label="Movement date filter">
+                            <FilterDateInput label="Movement date" value={movementDateFilter} onChange={(e) => setMovementDateFilter(e.target.value)} />
+                            <div className="flex gap-2">
+                              <button type="button" aria-pressed={!movementDateFilter} onClick={() => setMovementDateFilter("")} className={`min-h-10 rounded-md border px-3 text-sm font-semibold ${!movementDateFilter ? "border-primary bg-primary/10 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>All time</button>
+                              <button type="button" aria-pressed={movementDateFilter === todayKey} onClick={() => setMovementDateFilter(todayKey)} className={`min-h-10 rounded-md border px-3 text-sm font-semibold ${movementDateFilter === todayKey ? "border-primary bg-primary/10 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>Today</button>
+                            </div>
+                          </section>
+                          <fieldset className="space-y-2 border-t border-border pt-3">
+                            <legend className="font-label text-xs font-semibold text-text-secondary">Movement type</legend>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {[
+                                { id: "all", label: "All movements" },
+                                { id: "inbound", label: "Inbound / received" },
+                                { id: "outbound", label: "Outbound / dispatched" },
+                                { id: "transfer", label: "Internal transfers" },
+                              ].map((option) => <button key={option.id} type="button" aria-pressed={movementTypeFilter === option.id} onClick={() => setMovementTypeFilter(option.id as typeof movementTypeFilter)} className={`min-h-10 rounded-md border px-3 text-left text-sm font-semibold ${movementTypeFilter === option.id ? "border-primary bg-primary/10 text-on-surface" : "border-border bg-surface text-text-secondary hover:text-on-surface"}`}>{option.label}</button>)}
+                            </div>
+                          </fieldset>
                         </div>
+                      </FilterPopover>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setMovementDateFilter("")}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                              !movementDateFilter
-                                ? "bg-brand-navy text-surface-white shadow-xs"
-                                : "bg-surface-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                            }`}
-                          >
-                            All Time
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMovementDateFilter(todayKey);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                              movementDateFilter === todayKey
-                                ? "bg-brand-navy text-surface-white shadow-xs"
-                                : "bg-surface-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                            }`}
-                          >
-                            Today
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Right: View Mode Toggle & Search */}
+                      {/* Search and display mode remain immediately available. */}
                       <div className="flex flex-wrap items-center gap-2">
                         <AutosuggestSearchInput
                           value={movementSearch}
@@ -732,17 +702,17 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                           suggestionsLabel="Movement search suggestions"
                           emptySuggestionsText="No movement references match this search."
                           placeholder="Search lot, doc #, operator..."
-                          inputClassName="h-11 w-64 rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+                          inputClassName="h-11 w-64 rounded-lg border border-border bg-surface pl-10 pr-10 text-sm text-on-surface placeholder:text-text-secondary focus:outline-hidden focus:ring-2 focus:ring-primary"
                         />
 
-                        <div className="flex rounded-xl border border-slate-200 bg-surface-white p-0.5 shadow-xs">
+                        <div className="flex rounded-lg border border-border bg-surface p-0.5">
                           <button
                             type="button"
                             onClick={() => setIsDailyTrailGrouped(true)}
-                            className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
+                            className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${
                               isDailyTrailGrouped
-                                ? "bg-brand-navy text-surface-white shadow-xs"
-                                : "text-slate-600 hover:text-slate-900"
+                                ? "bg-background text-on-surface ring-1 ring-inset ring-primary/30"
+                                : "text-text-secondary hover:text-on-surface"
                             }`}
                           >
                             Daily Trail
@@ -750,10 +720,10 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                           <button
                             type="button"
                             onClick={() => setIsDailyTrailGrouped(false)}
-                            className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
+                            className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${
                               !isDailyTrailGrouped
-                                ? "bg-brand-navy text-surface-white shadow-xs"
-                                : "text-slate-600 hover:text-slate-900"
+                                ? "bg-background text-on-surface ring-1 ring-inset ring-primary/30"
+                                : "text-text-secondary hover:text-on-surface"
                             }`}
                           >
                             Flat Log
@@ -761,90 +731,64 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                         </div>
                       </div>
                     </div>
-
-                    {/* Movement Type Filter Tabs */}
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/60">
-                      <span className="text-[11px] font-bold text-slate-500 mr-1 flex items-center gap-1">
-                        <Filter size={12} /> Movement Type:
-                      </span>
-                      {[
-                        { id: "all", label: "All Movements" },
-                        { id: "inbound", label: "Inbound / Received" },
-                        { id: "outbound", label: "Outbound / Dispatched" },
-                        { id: "transfer", label: "Internal Transfers" },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setMovementTypeFilter(tab.id as typeof movementTypeFilter)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                            movementTypeFilter === tab.id
-                              ? "bg-brand-navy text-surface-white shadow-xs"
-                              : "bg-surface-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   {/* Summary Metric Cards for Filtered Range */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5 shadow-xs">
-                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-900">
+                    <div className="rounded-xl border border-border bg-surface p-3.5">
+                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-text-secondary">
                         <span>Received (Inbound)</span>
-                        <ArrowDownRight size={16} className="text-emerald-700" />
+                        <ArrowDownRight size={16} className="text-status-available" />
                       </div>
-                      <p className="font-mono text-lg font-bold text-emerald-800 mt-1">
+                      <p className="font-mono text-lg font-bold text-on-surface mt-1">
                         +{filteredInBoxes.toLocaleString()} <span className="text-xs font-normal">boxes</span>
                       </p>
-                      <p className="font-mono text-xs text-emerald-700 mt-0.5">
+                      <p className="font-mono text-xs text-text-secondary mt-0.5">
                         +{filteredInUnits.toLocaleString()} {uom}
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-3.5 shadow-xs">
-                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-rose-900">
+                    <div className="rounded-xl border border-border bg-surface p-3.5">
+                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-text-secondary">
                         <span>Dispatched (Outbound)</span>
-                        <ArrowUpRight size={16} className="text-rose-700" />
+                        <ArrowUpRight size={16} className="text-status-held" />
                       </div>
-                      <p className="font-mono text-lg font-bold text-rose-800 mt-1">
+                      <p className="font-mono text-lg font-bold text-on-surface mt-1">
                         -{filteredOutBoxes.toLocaleString()} <span className="text-xs font-normal">boxes</span>
                       </p>
-                      <p className="font-mono text-xs text-rose-700 mt-0.5">
+                      <p className="font-mono text-xs text-text-secondary mt-0.5">
                         -{filteredOutUnits.toLocaleString()} {uom}
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3.5 shadow-xs">
-                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-blue-900">
+                    <div className="rounded-xl border border-border bg-surface p-3.5">
+                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-text-secondary">
                         <span className="inline-flex items-center gap-1">
                           Net Range Delta
                           <BusinessTermHelp compact term="Net Range Delta" content={getContextDefinition("inventory", "net-range-delta")?.definition ?? "Net stock change under the current filters."} />
                         </span>
-                        <TrendingUp size={16} className="text-brand-navy" />
+                        <TrendingUp size={16} className="text-primary" />
                       </div>
-                      <p className="font-mono text-lg font-bold text-brand-navy mt-1">
+                      <p className="font-mono text-lg font-bold text-on-surface mt-1">
                         {filteredNetBoxes >= 0 ? `+${filteredNetBoxes.toLocaleString()}` : filteredNetBoxes.toLocaleString()} <span className="text-xs font-normal">boxes</span>
                       </p>
-                      <p className="font-mono text-xs text-blue-800 mt-0.5">
+                      <p className="font-mono text-xs text-text-secondary mt-0.5">
                         {filteredNetUnits >= 0 ? `+${filteredNetUnits.toLocaleString()}` : filteredNetUnits.toLocaleString()} {uom}
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-purple-200/80 bg-purple-50/70 p-3.5 shadow-xs">
-                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-purple-900">
+                    <div className="rounded-xl border border-border bg-surface p-3.5">
+                      <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-text-secondary">
                         <span className="inline-flex items-center gap-1">
                           Pack SPQ Factor
                           <BusinessTermHelp compact term="Pack SPQ Factor" content={getContextDefinition("inventory", "pack-spq-factor")?.definition ?? "The enrolled number of individual units in one box."} />
                         </span>
-                        <Package size={16} className="text-purple-700" />
+                        <Package size={16} className="text-text-secondary" />
                       </div>
-                      <p className="font-mono text-lg font-bold text-purple-800 mt-1">
+                      <p className="font-mono text-lg font-bold text-on-surface mt-1">
                         {effectiveSpq.toLocaleString()} <span className="text-xs font-normal">{uom}/box</span>
                       </p>
-                      <p className="font-mono text-xs text-purple-700 mt-0.5">
+                      <p className="font-mono text-xs text-text-secondary mt-0.5">
                         Current On Hand: {totalBoxes.toLocaleString()} boxes
                       </p>
                     </div>
@@ -887,16 +831,16 @@ export function ItemDetailModal({ isOpen, onClose, groupedItem }: ItemDetailModa
                               {/* Day KPI summary pill */}
                               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold">
                                 {group.inBoxes > 0 && (
-                                  <span className="rounded-md bg-emerald-100/70 text-emerald-800 px-2 py-0.5 border border-emerald-200">
+                                  <span className="rounded-md bg-status-available/10 text-status-available px-2 py-0.5 border border-status-available/20">
                                     Recv: +{group.inBoxes} bx (+{dayInUnits.toLocaleString()} {uom})
                                   </span>
                                 )}
                                 {group.outBoxes > 0 && (
-                                  <span className="rounded-md bg-rose-100/70 text-rose-800 px-2 py-0.5 border border-rose-200">
+                                  <span className="rounded-md bg-status-held/10 text-status-held px-2 py-0.5 border border-status-held/20">
                                     Disp: -{group.outBoxes} bx (-{dayOutUnits.toLocaleString()} {uom})
                                   </span>
                                 )}
-                                <span className="rounded-md bg-blue-100/70 text-brand-navy px-2 py-0.5 border border-blue-200">
+                                <span className="rounded-md bg-primary/10 text-on-surface px-2 py-0.5 border border-primary/20">
                                   Net: {dayNetBoxes >= 0 ? `+${dayNetBoxes}` : dayNetBoxes} bx ({dayNetUnits >= 0 ? `+${dayNetUnits.toLocaleString()}` : dayNetUnits.toLocaleString()} {uom})
                                 </span>
                               </div>

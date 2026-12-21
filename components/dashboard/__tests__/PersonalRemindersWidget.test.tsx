@@ -67,6 +67,19 @@ describe("PersonalRemindersWidget", () => {
     expect(mocks.create).toHaveBeenCalledWith({ title: "Inspect outbound labels", dueDate: null, priority: null });
   });
 
+  it("keeps the empty list and draft when adding fails, with action-specific feedback", async () => {
+    mocks.list.mockResolvedValue({ ok: true, data: [] });
+    mocks.create.mockResolvedValue({ ok: false, error: "unavailable" });
+    render(<PersonalRemindersWidget />);
+    await screen.findByText("No reminders yet. Add one for yourself.");
+    const title = screen.getByLabelText("Reminder title");
+    fireEvent.change(title, { target: { value: "Call the carrier" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add reminder" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The reminder was not added. Try again.");
+    expect(title).toHaveValue("Call the carrier");
+    expect(screen.getByText("No reminders yet. Add one for yourself.")).toBeInTheDocument();
+  });
+
   it("requires a second explicit action before deleting a reminder", async () => {
     mocks.remove.mockResolvedValue({ ok: true, data: { id: row.id } });
     render(<PersonalRemindersWidget />);

@@ -40,6 +40,7 @@ import { StatementOfAccountTab } from "./_components/StatementOfAccountTab";
 import { ConfigurationTab } from "./_components/ConfigurationTab";
 import { VmiDailyBalanceLedgerTable } from "./_components/VmiDailyBalanceLedgerTable";
 import { TradingMarginLedgerTable } from "./_components/TradingMarginLedgerTable";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import {
   resolveBillingSection,
 } from "./_lib/navigation";
@@ -205,7 +206,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
       <div
         role="tablist"
         aria-label="Billing sections"
-        className="mt-6 flex flex-wrap gap-1 border-b border-outline-variant/30"
+        className={`mt-6 ${tabListClassName} flex-wrap`}
       >
         {([
           ["overview", "Overview", `/billing-pricing?section=overview${selectedPartyId ? `&partyId=${selectedPartyId}` : ""}`, LayoutDashboard],
@@ -218,11 +219,7 @@ export default async function BillingPricingPage({ searchParams }: PageProps) {
             href={href}
             role="tab"
             aria-selected={activeSection === section}
-            className={`flex h-11 items-center gap-2 px-4 font-label text-label transition-colors duration-150 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy ${
-              activeSection === section
-                ? "border-b-2 border-on-surface text-on-surface font-bold"
-                : "text-text-grey hover:text-on-surface"
-            }`}
+            className={tabTriggerClassName(activeSection === section)}
           >
             <Icon size={16} strokeWidth={2.2} aria-hidden="true" />
             {label}

@@ -2,6 +2,7 @@
 
 
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 import React, { useState } from "react";
 import {
   Truck,
@@ -251,19 +252,24 @@ export function LogisticsRateMatrixTable() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {/* Status Filter */}
-            <SearchableSelect
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE");
-                setPageIndex(0);
-              }}
-              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 font-body text-xs text-slate-800 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">Active Only</option>
-              <option value="INACTIVE">Inactive Only</option>
-            </SearchableSelect>
+            <FilterPopover activeCount={statusFilter === "ALL" ? 0 : 1} onClear={() => { setStatusFilter("ALL"); setPageIndex(0); }}>
+              <label className="grid gap-1 font-label text-xs font-semibold text-text-secondary">
+                Destination status
+                <SearchableSelect
+                  aria-label="Destination status"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE");
+                    setPageIndex(0);
+                  }}
+                  className="w-full rounded-lg border border-border bg-surface px-3 text-on-surface"
+                >
+                  <option value="ALL">All statuses</option>
+                  <option value="ACTIVE">Active only</option>
+                  <option value="INACTIVE">Inactive only</option>
+                </SearchableSelect>
+              </label>
+            </FilterPopover>
 
             {/* Search Input */}
             <input

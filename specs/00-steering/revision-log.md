@@ -1,4 +1,44 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-21 — Dashboard overview focus and global warehouse search
+
+Removed the warehouse search card from the dashboard and added a compact
+office-shell search entry at the top of the desktop sidebar and mobile
+navigation sheet. `Ctrl+K` / `Command+K` open the same accessible dialog. It
+reuses the existing authorized item, lot, and location suggestions and lookup,
+with the QR scanner available on mobile. Floor and Organization Portal
+navigation remain unchanged.
+
+Layout and saved-view controls now appear together only in Edit Dashboard
+mode, on the established cream surface. Dashboard refresh and PDF export stay
+grouped in the secondary Actions menu; unavailable-data feedback remains
+conditional on the source state. Current Work and Needs Attention remain
+separate because the approved contract assigns them distinct, non-duplicating
+queues.
+
+Reviewed Apple HIG Search Fields, Searching, Sidebars, Keyboards, and
+Accessibility guidance, and `/ui-ux-pro-max` focus, keyboard, and touch-target
+guidance. The sidebar entry is a dialog trigger because this warehouse lookup
+has rich suggestions; it does not filter navigation. Applied familiar,
+keyboard-discoverable web behavior, visible focus, 44px targets, and existing
+WIMS cream/navy surfaces. No Apple-platform conformance is claimed. Production
+build and TypeScript checks are recorded after completion; UI tests and manual
+viewport review are not claimed unless run.
+
+## 2026-12-21 — Pallet monitoring shared table and tooltip motion
+
+Pallet Monitoring now uses the shared `DataTable` for its header, semantic
+desktop rows, stacked mobile records, expandable manifest details, and the
+shared page-size/pagination control. Search, status filtering, and sort remain
+server-backed through the existing route parameters. Pallet quantities,
+location allocations, status derivation, and full-record navigation are
+unchanged. The separate sidebar tooltip now uses a fade only, matching the
+shared tooltip; positional and scale motion were removed.
+
+Reviewed Apple HIG Lists and Tables, Layout, and Accessibility guidance and
+translated it to readable column headings, responsive stacked records, a
+separate manifest disclosure, and labeled keyboard/touch controls for the web
+surface. No Apple-platform conformance is claimed.
+
 ## 2026-12-21 — WRR enrollment resumes from a persisted draft
 
 The Product Owner confirmed both approvals for replacing WRR's inline item
@@ -3972,6 +4012,29 @@ patterns with straight active underlines within the approved floor-first
 design; no Apple-platform conformance is claimed.
 `git diff --check` passes; no test suite was run.
 
+## 2026-12-20 — Form save spacing and phone field correction
+
+The Organization and Item forms each had a sticky save/cancel row plus an
+unneeded `pb-28` form spacer, leaving excess blank space after the actions.
+Removed the duplicate spacer and tightened the shared sticky action row while
+preserving safe-area padding and 44px controls. Tightened the normal-flow
+Location action row to match the spacing while keeping it at the end of the
+shorter form. The form audit also found that
+the phone input's transparent searchable country selector left its search,
+clear, and disclosure icons visible over the national-number field. Replaced
+that overlay with a labeled native select over the flag/dial-code trigger.
+Location, Settings, Billing, Receiving, floor workflow, Profile, Dashboard,
+and Reports form action patterns were reviewed; intentional inline and
+workflow-safe sticky actions were left in place. Findings and guidance are in
+`form-action-spacing-audit-2026-12-20.md`.
+
+Reviewed Apple HIG Layout, Text Fields, and Design Principles alongside
+approved feature specifications, the steering UI plan, and local UI/UX Pro Max
+guidance. Applied the relevant principles as responsive web patterns. No
+Apple-platform conformance is claimed. `git diff --check` passes; tests and
+visual browser QA were not run. TypeScript was attempted and is blocked by an
+unrelated existing `TS2790` error in `components/global/__tests__/ThemeToggle.test.tsx:25`
+(a `delete` operand is not optional); no form-change diagnostic was reported.
 ## 2026-12-20 — Sidebar discoverability and dark appearance
 
 The desktop sidebar now opens expanded so destination labels are immediately
@@ -4026,4 +4089,34 @@ Apple HIG Typography, Layout, and Accessibility were reviewed for hierarchy,
 legibility, constrained layout, and responsive text. The principles were
 applied as accessible web patterns alongside the approved specs, design plan,
 and local impeccable typeset/layout and craft-floor guidance. No Apple-platform
-conformance is claimed.
+ conformance is claimed.
+
+## 2026-12-21 — Dark surfaces, table filters, and pagination
+
+Replaced the blue-heavy dark surface ramp with neutral charcoal layers and
+mapped dashboard surface tokens to dark variants, including the cream dashboard
+toolbar surface. Brand blue remains an interactive accent. Desktop tables expose
+column filters in their headings; stacked layouts keep one column-filter
+popover in the table header. Mobile row details use a collapsed chevron beside
+the primary identifier. Table page-size selection uses a native select instead
+of a searchable control with redundant search and clear affordances.
+
+Reviewed Apple HIG Dark Mode, Color, Layout, and Accessibility guidance. Applied
+the relevant principles as accessible web patterns: distinct dark base and
+raised surfaces, readable foreground contrast, familiar controls, and responsive
+control placement. No Apple-platform conformance is claimed.
+
+## 2026-12-21 — Appearance-aware action hover states
+
+Added stronger neutral hover surface and border tokens for light and dark
+themes. Shared Button secondary, outline, and ghost variants now use those
+tokens; primary hover brightens in dark mode while keeping white label contrast.
+Common page-local neutral hover utilities are normalized to the same visible
+surface and edge, and office action controls without an explicit hover get a
+clear outline hover. Disabled controls and floor surfaces are excluded; floor
+controls keep their approved press feedback.
+
+Reviewed Apple HIG Buttons, Color, Dark Mode, and Accessibility. Applied the
+relevant guidance as accessible web patterns: consistent interactive color,
+separate adapted dark and light colors, and legible foreground contrast. No
+Apple-platform conformance is claimed.

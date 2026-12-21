@@ -3,6 +3,7 @@
 // Traceability: specs/06-party-and-item-enrollment/design.md §6a, §6a Movement Ledger
 
 import Link from "next/link";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { EnrollmentSavedNotice } from "@/components/ui/EnrollmentSavedNotice";
 import { MapPinned } from "@/components/ui/icons";
 import { notFound } from "next/navigation";
@@ -160,18 +161,18 @@ export default async function LocationDetailPage({
       </DetailCard>
 
       {/* Location views */}
-      <div className="flex flex-wrap gap-2 border-b border-outline-variant/40" role="navigation" aria-label="Location views">
+      <div className={tabListClassName} role="navigation" aria-label="Location views">
         <Link
           href={`/master-data/locations/${locationId}?view=inventory`}
           aria-current={activeView === "inventory" ? "page" : undefined}
-          className={`inline-flex h-12 items-center gap-2 border-b-2 px-4 font-label text-body-md transition-colors ${activeView === "inventory" ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}
+          className={tabTriggerClassName(activeView === "inventory", "text-body-md")}
         >
           Inventory View
         </Link>
         <Link
           href={`/master-data/locations/${locationId}?view=ledger&ledgerPage=1`}
           aria-current={activeView === "ledger" ? "page" : undefined}
-          className={`inline-flex h-12 items-center gap-2 border-b-2 px-4 font-label text-body-md transition-colors ${activeView === "ledger" ? "border-brand-navy text-brand-navy" : "border-transparent text-text-grey hover:text-on-surface"}`}
+          className={tabTriggerClassName(activeView === "ledger", "text-body-md")}
         >
           Movement Ledger
         </Link>

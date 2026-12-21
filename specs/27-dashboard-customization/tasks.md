@@ -162,3 +162,47 @@ accessibility validation remain release work.
 Approval: Product Owner requested implementation of the attached final
 Dashboard & Sidebar UI design on 2026-12-19; second approval follows the
 standing User / System auto-sign-off convention recorded above.
+
+## Dashboard setup and search placement amendment (2026-12-21)
+
+Status: Approved. Product Owner approval: User, explicit implementation request
+in conversation, 2026-12-21. Technical/design sign-off: System after dashboard
+and shell review, 2026-12-21.
+
+- [ ] Remove the warehouse search card from dashboard view and connect the
+  existing authorized lookup and mobile scanner to the office shell search
+  dialog.
+- [ ] Add a sidebar/mobile navigation search trigger and Ctrl+K / Command+K.
+- [ ] Show the workspace layout and saved-view panel only in Edit Dashboard
+  mode, retaining its cream card surface and saved behavior.
+- [ ] Keep Refresh and report export grouped in secondary dashboard actions;
+  show data-unavailable feedback only when the affected source is unavailable.
+- [ ] Preserve Current Work and Needs Attention as separate, non-duplicating
+  widgets and keep all role/data boundaries unchanged.
+- [ ] Verify build and TypeScript. Tests and manual viewport review remain
+  outstanding until performed.
+
+## Approved amendment — focused operational overview (2026-12-21)
+
+Approved by the Product Owner in conversation; technical/design sign-off
+recorded after review of the implementation contract and current Apple HIG.
+This supersedes the default-view Needs Attention placement while preserving
+the widget registry and saved user-authored layouts.
+
+- [x] Replace the 13-card recommended default with Current Work, Calendar,
+  Inventory Health & Operations, Warehouse Occupancy, and Recent Activity.
+- [x] Keep the Actions menu for Refresh, report export, and Edit Dashboard;
+  keep layout and saved-view setup in Edit Dashboard mode.
+- [x] Replace the prominent data-unavailable disclosure with a conditional,
+  concise status that identifies the Refresh next action.
+- [x] Keep the widget library and user-authored saved configurations intact;
+  migrate only the exact untouched, unpinned prior Daily Operations default.
+- [x] Migrate only the exact untouched, unpinned prior Daily Operations
+  template; preserve customized or pinned layouts and suppress recent-activity
+  rows that repeat an active Current Work record.
+- [ ] Verify responsive layout and data-unavailable states at supported sizes.
+
+### Required amendment sign-offs
+
+- [x] Technical Lead: System after design/HIG review, 2026-12-21.
+- [x] Product/Operations Lead: User approval in conversation, 2026-12-21.

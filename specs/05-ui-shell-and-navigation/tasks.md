@@ -353,3 +353,18 @@ and HIG reconciliation, 2026-12-18.
 No server, schema, capability, analytics-math, or physical-operation changes.
 Tests and PDF output comparison remain release verification and must not be
 reported as passed until performed.
+
+## Office warehouse search entry point (2026-12-21)
+
+Status: Approved. Product Owner approval: User, explicit implementation request
+in conversation, 2026-12-21. Technical/design sign-off: System after shell and
+accessibility review, 2026-12-21.
+
+- [ ] Move warehouse search out of the dashboard and add the office sidebar and
+  mobile navigation-sheet entry point.
+- [ ] Add the Ctrl+K / Command+K shortcut and accessible search dialog with
+  existing autosuggest, authorized verification, item detail, and mobile QR
+  scanner behavior.
+- [ ] Keep floor and Organization Portal navigation unchanged.
+- [ ] Verify the search UI at expanded/collapsed desktop sidebar and mobile
+  navigation widths, including keyboard focus, dismissal, and reduced motion.

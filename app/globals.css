@@ -10,6 +10,9 @@
 
   --color-primary: #0a2fae;
   --color-primary-hover: #08248a;
+  --color-action-hover: #e5ebf8;
+  --color-action-hover-border: #536a99;
+  --color-action-hover-text: #08248a;
   --color-secondary: #071a63;
   --color-neutral: #8ca0e0;
   --color-background: #f3f6fe;
@@ -614,6 +617,18 @@ main[data-surface="party"] h4 {
   letter-spacing: var(--text-subgroup-title--letter-spacing) !important;
 }
 
+/* The dashboard is a dense control surface, so its section titles use the
+ * requested compact 18px hierarchy instead of the general office h1/h2 ramp.
+ * Keep this narrowly scoped because the global heading rules intentionally
+ * carry !important for older screens. */
+main[data-surface="office"] [data-dashboard-surface="header"] h1,
+main[data-surface="office"] [data-dashboard-surface="workspace"] h2 {
+  font-size: 18px !important;
+  line-height: 24px !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+}
+
 /* The tag rules above are a floor under legacy markup, not a ceiling. A
  * heading that names a slice-6 step explicitly keeps that step: outline level
  * (which `h` tag) and visual weight (which step) are separate choices, and a
@@ -1138,7 +1153,8 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
   [role="status"],
   .no-print,
   .print-hidden,
-  .print\\:hidden,
+  .print-hide,
+
   [class*="before:bg-brand-royal-blue"],
   [class*="after:bg-brand-royal-blue"] {
     display: none !important;
@@ -1192,16 +1208,31 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
  * page-local utility output while preserving semantic brand/status colors.
  */
 html[data-theme="dark"] {
-  --dark-page: #0b1220;
-  --dark-shell: #111a2d;
-  --dark-surface: #162238;
-  --dark-surface-raised: #1d2b43;
-  --dark-input: #101b2e;
-  --dark-border: rgba(148, 163, 184, 0.24);
-  --dark-border-strong: rgba(148, 163, 184, 0.38);
-  --dark-text: #f8fafc;
-  --dark-text-secondary: #b6c4d8;
-  --dark-text-muted: #8fa1b9;
+  --dark-page: #242523;
+  --dark-shell: #2c2d2b;
+  --dark-surface: #343532;
+  --dark-surface-raised: #3e3f3c;
+  --dark-input: #2b2c2a;
+  --dark-border: rgba(205, 204, 197, 0.24);
+  --dark-border-strong: rgba(205, 204, 197, 0.4);
+  --dark-text: #f3f1ea;
+  --dark-text-secondary: #d1cfc8;
+  --dark-text-muted: #aaa9a2;
+  --color-background: var(--dark-page);
+  --color-surface: var(--dark-surface);
+  --color-surface-white: var(--dark-surface);
+  --color-surface-light-grey: var(--dark-surface-raised);
+  --color-text-primary: var(--dark-text);
+  --color-text-secondary: var(--dark-text-secondary);
+  --color-text-grey: var(--dark-text-muted);
+  --color-on-surface: var(--dark-text);
+  --color-heading: var(--dark-text);
+  --color-border: #5b5c57;
+  --color-outline-variant: #5b5c57;
+  --color-action-hover: #4a4b47;
+  --color-action-hover-border: #92938c;
+  --color-action-hover-text: #b9ccff;
+  --color-primary-hover: #3159c8;
 }
 
 html[data-theme="dark"] body,
@@ -1229,6 +1260,7 @@ html[data-theme="dark"] :is(
 
 html[data-theme="dark"] :is(
   [class*="bg-[#F8FAFC]"],
+  [class*="bg-[#F9F9F6]"],
   [class*="bg-[#FAFAFA]"],
   [class*="bg-[#F1F5F9]"],
   [class*="bg-slate-50/"],
@@ -1569,10 +1601,10 @@ html[data-theme="dark"] {
   --color-text-grey: var(--dark-text-muted);
   --color-on-surface: var(--dark-text);
   --color-heading: var(--dark-text);
-  --color-border: #455671;
-  --color-outline-variant: #455671;
-  --dark-text-muted: #a8b8cf;
-  --dark-border-strong: #71839c;
+  --color-border: #5b5c57;
+  --color-outline-variant: #5b5c57;
+  --dark-text-muted: #aaa9a2;
+  --dark-border-strong: #85857e;
   --dark-link: #a8c7ff;
   --dark-focus: #a8c7ff;
 }
@@ -1640,6 +1672,19 @@ html[data-theme="dark"] .recharts-wrapper {
 :root {
   --chart-series-one: #1e3a8a;
   --chart-series-two: #047857;
+}
+
+@keyframes tooltip-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tooltip-fade-in {
+  animation: tooltip-fade-in 120ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip-fade-in { animation: none; }
 }
 .recharts-wrapper .recharts-cartesian-axis-tick-value {
   fill: var(--color-text-secondary);
@@ -1991,6 +2036,35 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
 }
 
 :is([role="tablist"] [role="tab"], [data-tab-navigation] button, [data-tab-navigation] a):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+:is(
+  [role="tablist"] [role="tab"][aria-selected="true"],
+  [role="tablist"] [role="tab"]:focus-visible,
+  nav[aria-label$="sections"] > a[aria-current="page"],
+  [data-tab-navigation] [data-tab-active="true"],
+  [data-tab-navigation] button:focus-visible,
+  [data-tab-navigation] a:focus-visible
+)::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 0 !important;
+  background: currentColor;
+  box-shadow: none;
+  content: "";
+  pointer-events: none;
+}
+
+:is([role="tablist"] [role="tab"], [data-tab-navigation] button, [data-tab-navigation] a):focus-visible::after {
+  height: 4px;
+}
+
+:is([role="tablist"] [role="tab"], [data-tab-navigation] button, [data-tab-navigation] a):focus-visible {
   z-index: 1;
 }
 
@@ -2132,6 +2206,10 @@ html[data-theme="dark"] :focus-visible {
   box-shadow: 0 0 0 2px var(--dark-shell), 0 0 0 4px var(--dark-focus) !important;
 }
 
+html[data-theme="dark"] [data-testid="notification-bell"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dark-focus) !important;
+}
+
 ::view-transition-old(root) {
   animation: theme-old-surface 140ms ease-out both;
 }
@@ -2211,6 +2289,12 @@ html[data-theme="dark"] [data-testid="desktop-sidebar"] :is([data-active="true"]
 html[data-theme="dark"] [data-testid="desktop-sidebar"] [data-active="true"]::before {
   background-color: #a8c7ff !important;
 }
+html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"]:focus-visible {
+  outline: none !important;
+  outline-offset: -2px !important;
+  box-shadow: inset 0 0 0 2px var(--dark-focus) !important;
+  border-radius: var(--radius-2lg) !important;
+}
 
 
 /* Warehouse diagrams contain inline light-theme SVG colors. Keep these scoped to
@@ -2220,3 +2304,71 @@ html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[fill="#F8FAFC"] { fill: #41413f !important; }
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#475569"],
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#94A3B8"] { stroke: #9ba7b9 !important; }
+
+/* Keep icon tiles readable in dark mode: light tile, brand-blue outline icon. */
+html[data-theme="dark"] [data-icon-tile] {
+  background-color: #ffffff !important;
+  border: 1px solid var(--color-brand-royal-blue) !important;
+  color: var(--color-brand-royal-blue) !important;
+}
+
+html[data-theme="dark"] [data-icon-tile] > svg {
+  color: var(--color-brand-royal-blue) !important;
+  stroke: currentColor !important;
+}
+
+/* Action hover is a state, not a barely-there tint. Normalize the neutral
+ * utility variants used by older page-local controls to the same clear,
+ * appearance-aware surface and edge. Floor screens keep press-only feedback. */
+@media (hover: hover) {
+  html :is(button, a, [role="button"]):is(
+    [class~="hover:bg-background"],
+    [class~="hover:bg-surface"],
+    [class~="hover:bg-surface-white"],
+    [class~="hover:bg-surface-light-grey"],
+    [class~="hover:bg-surface-variant"],
+    [class~="hover:bg-white"],
+    [class~="hover:bg-slate-50"],
+    [class~="hover:bg-slate-50/80"],
+    [class~="hover:bg-slate-100"],
+    [class~="hover:bg-slate-200"],
+    [class~="hover:bg-slate-200/80"],
+    [class~="hover:bg-gray-50"],
+    [class~="hover:bg-gray-100"],
+    [class~="hover:bg-brand-navy/10"],
+    [class~="hover:bg-primary/5"],
+    [class~="hover:bg-primary/10"],
+    [class~="hover:bg-action-hover"]
+  ):not(:disabled):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
+    background-color: var(--color-action-hover) !important;
+    border-color: var(--color-action-hover-border) !important;
+  }
+}
+
+/* Text-only or otherwise unstyled action buttons use the same in-place hover
+ * surface as styled controls. Keeping the radius and box geometry fixed makes
+ * hover read as a state of the control, not a second shape around it. */
+@media (hover: hover) {
+  html button:not(:disabled):not([aria-disabled="true"]):not([class*="hover:"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover,
+  html [role="button"]:not(:disabled):not([aria-disabled="true"]):not([class*="hover:"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover,
+  html a:not([class*="hover:"]):is([class*="min-h-11"], [class*="min-h-12"], [class*="min-h-14"], [class*="min-h-16"], [class*="inline-flex"], [class*="rounded-lg"], [class*="rounded-xl"]):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
+    background-color: var(--color-action-hover) !important;
+    border-color: var(--color-action-hover-border) !important;
+  }
+}
+
+@media (hover: hover) {
+  html[data-theme="dark"] :is(button, a, [role="button"]):is(
+    [class~="hover:text-primary"],
+    [class~="hover:text-brand-navy"],
+    [class~="hover:text-brand-blue"],
+    [class~="hover:text-brand-royal-blue"]
+  ):not(:disabled):not([aria-disabled="true"]):not([data-surface="floor"]):not([data-surface="floor"] *):hover {
+    color: var(--color-action-hover-text) !important;
+  }
+}
+
+html[data-reduced-motion="true"] button:not([data-surface="floor"] *),
+html[data-reduced-motion="true"] [role="button"]:not([data-surface="floor"] *) {
+  transition: none !important;
+}

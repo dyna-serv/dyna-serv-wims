@@ -93,10 +93,49 @@ export function WarehouseReportsHub({
   const showToast = (msg: string) => toast.success(msg);
   const showError = (msg: string) => toast.error(msg);
 
-  // Quick PDF Generator
-  const handleQuickGeneratePdf = () => {
-    window.open("/api/dashboard/inventory-pdf", "_blank", "noopener,noreferrer");
+  // Download the generated file in this tab so authorization and server errors
+  // are handled here instead of opening a blank tab with an invisible failure.
+  const handleGeneratePdf = async (templateId = "tpl-01") => {
+    try {
+      const endpoint = templateId === "tpl-01"
+        ? "/api/dashboard/inventory-pdf"
+        : `/api/reports/templates/${templateId}?${new URLSearchParams({
+            from: reportRange.from,
+            to: reportRange.to,
+            interval: reportRange.interval,
+            flow: reportRange.flow,
+          }).toString()}`;
+      const response = await fetch(endpoint);
+      if (!response.ok) {
+        showError(response.status === 401 || response.status === 403
+          ? "You do not have access to generate this report PDF. Contact an administrator if you need access."
+          : "The report PDF could not be generated. Try again.");
+        return;
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/pdf")) {
+        showError("The report PDF could not be generated. Try again.");
+        return;
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      const disposition = response.headers.get("content-disposition") ?? "";
+      const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1];
+      link.download = filename ?? `wms-report-${templateId}-${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast("The report PDF download has started. Check your downloads.");
+    } catch (error) {
+      console.error("Unable to generate report PDF:", error);
+      showError("The report PDF could not be generated. Check your connection and try again.");
+    }
   };
+
+  const handleQuickGeneratePdf = () => handleGeneratePdf("tpl-01");
 
   const handleAuditDwellTime = (row: VmiBillingRow) => {
     setAuditRow(row);
@@ -104,10 +143,13 @@ export function WarehouseReportsHub({
   };
 
   const handleRunTemplate = (template: PreBuiltTemplate, format: ReportFormat) => {
-    if (template.id === "tpl-01" && format === "PDF" && canReadFinancial && canExport) {
-      handleQuickGeneratePdf();
+    const financialTemplate = template.category === "Financial" || template.category === "Settlement";
+    if (format === "PDF" && canExport && (!financialTemplate || canReadFinancial)) {
+      void handleGeneratePdf(template.id);
     } else {
-      showError(`${format} export for this template is unavailable. Use the transaction export or an available report panel.`);
+      showError(!canExport
+        ? "You do not have access to export reports. Contact an administrator if you need access."
+        : "You do not have access to this financial report.");
     }
   };
 

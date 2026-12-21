@@ -15,14 +15,16 @@ interface StatementsOfAccountTableProps {
   rows: StatementOfAccountArchiveRow[];
   canReadFinancial: boolean;
   filters?: ReactNode;
+  compactFilters?: ReactNode;
 }
 
 export function StatementsOfAccountTable({
   rows,
   canReadFinancial,
   filters,
+  compactFilters,
 }: StatementsOfAccountTableProps) {
-  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
+  const { searchValue, onSearchValueChange, activeFilterCount, clearAllFilters } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const handleShare = useCallback(async (r: StatementOfAccountArchiveRow) => {
     if (typeof window !== "undefined" && typeof navigator !== "undefined") {
@@ -43,8 +45,8 @@ export function StatementsOfAccountTable({
 
   const columns = useMemo<ColumnDef<StatementOfAccountArchiveRow, unknown>[]>(() => [
     { accessorKey: "periodNumber", header: "SOA Period #", cell: ({ row }) => <div><div className="font-mono text-mono-md font-bold text-on-surface">{row.original.periodNumber}</div><div className="font-mono text-mono-sm text-text-grey">FX: ₱{row.original.lockedExchangeRatePhp.toFixed(2)}</div></div> },
-    { accessorKey: "periodStartDate", header: "Date Range", cell: ({ row }) => <span className="font-mono text-mono-sm text-text-grey">{row.original.periodStartDate} to {row.original.periodEndDate}</span> },
-    { id: "organization", accessorFn: (row) => row.partyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.partyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.partyCode}</div></div> },
+    { accessorKey: "periodStartDate", header: "Date Range", enableColumnFilter: false, cell: ({ row }) => <span className="font-mono text-mono-sm text-text-grey">{row.original.periodStartDate} to {row.original.periodEndDate}</span> },
+    { id: "organization", accessorFn: (row) => row.partyName, header: "Organization", enableColumnFilter: false, cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.partyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.partyCode}</div></div> },
     { accessorKey: "storageChargeUsd", header: "Storage (USD)", meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-mono-md text-on-surface">${row.original.storageChargeUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span> },
     { accessorKey: "billingStatementTotalUsd", header: "Total (USD / PHP)", meta: { align: "right" }, cell: ({ row }) => { const r = row.original; const php = r.billingStatementTotalUsd * r.lockedExchangeRatePhp; return <div><div className="font-mono text-mono-md font-bold text-on-surface">${r.billingStatementTotalUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div><div className="font-mono text-mono-sm text-text-grey">≈ ₱{php.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div></div>; } },
     { id: "actions", header: "Actions", enableSorting: false, meta: { align: "right" }, cell: ({ row }) => { const r = row.original; return <div className="flex flex-wrap items-center justify-end gap-2"><button type="button" onClick={() => setPreviewDoc({ id: r.id, documentNumber: r.periodNumber, title: "Statement of Account (SOA Package)", documentType: "soa", status: r.status, organizationName: r.partyName, actorName: r.closedByUserName, generatedAt: r.closedAt ?? r.createdAt, previewUrl: `/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}`, downloadUrl: `/billing-pricing/soa/${r.partyId}?partyId=${r.partyId}` })} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> Preview</button><button type="button" onClick={() => handleShare(r)} aria-label={`Share SOA ${r.periodNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-white px-3 text-text-grey hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Share2 size={14} /><span className="sm:hidden">Share</span></button><button type="button" onClick={() => handleDownload(r)} aria-label={`Open SOA ${r.periodNumber}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3 text-surface-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Download size={14} /><span className="sm:hidden">Open</span></button></div>; } },
@@ -72,6 +74,9 @@ export function StatementsOfAccountTable({
     <>
       <DataTable
         headerContent={filters}
+        compactFilterContent={compactFilters}
+        compactFilterActiveCount={activeFilterCount}
+        onClearCompactFilters={clearAllFilters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}

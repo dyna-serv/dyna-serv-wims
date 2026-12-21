@@ -420,7 +420,7 @@ export function SecuritySettingsView({
             description="You can view security policy and audit history, but cannot change policy or disconnect sessions. Ask an administrator for access."
           />
         ) : null}
-        <fieldset disabled={!canManageSecurity} className="contents">
+        <fieldset disabled={!canManageSecurity} className="contents space-y-2">
         {/* ── Network gating ───────────────────────────────────── */}
         <SettingsSection
           title="Network-gated floor access"

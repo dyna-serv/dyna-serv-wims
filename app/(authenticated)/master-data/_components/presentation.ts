@@ -15,7 +15,7 @@ export const MASTER_DATA_FIELD =
   "mt-1 block min-h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3.5 font-body text-base leading-5 text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy/30 disabled:cursor-not-allowed disabled:bg-surface-variant disabled:text-text-grey sm:text-sm";
 
 export const MASTER_DATA_FORM_ACTION_ROW =
-  "mt-8 flex flex-col-reverse gap-3 border-t border-outline-variant/50 bg-surface-white/95 pt-4 pb-[env(safe-area-inset-bottom)] sm:flex-row sm:justify-end";
+  "mt-5 flex flex-col-reverse gap-2 border-t border-outline-variant/50 bg-surface-white pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:justify-end";
 
 export const MASTER_DATA_STICKY_FORM_ACTION_ROW =
-  "sticky bottom-0 z-10 -mx-4 mt-8 flex flex-col-reverse gap-3 border-t border-outline-variant/50 bg-surface-white/95 px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] shadow-[0_-8px_24px_-20px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:-mx-6 sm:flex-row sm:justify-end sm:px-6";
+  "sticky bottom-0 z-10 -mx-4 mt-5 flex flex-col-reverse gap-2 border-t border-outline-variant/50 bg-surface-white px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] shadow-[0_-8px_24px_-20px_rgba(0,0,0,0.35)] sm:-mx-6 sm:flex-row sm:justify-end sm:px-6";

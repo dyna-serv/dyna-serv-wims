@@ -15,10 +15,11 @@ import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 interface AcknowledgementReceiptsTableProps {
   rows: AcknowledgementReceiptArchiveRow[];
   filters?: ReactNode;
+  compactFilters?: ReactNode;
 }
 
-export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementReceiptsTableProps) {
-  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
+export function AcknowledgementReceiptsTable({ rows, filters, compactFilters }: AcknowledgementReceiptsTableProps) {
+  const { searchValue, onSearchValueChange, activeFilterCount, clearAllFilters } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
   const [reprintTarget, setReprintTarget] = useState<{ id: string; number: string } | null>(null);
   const handleShare = useCallback(async (r: AcknowledgementReceiptArchiveRow) => {
@@ -40,8 +41,8 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
 
   const columns = useMemo<ColumnDef<AcknowledgementReceiptArchiveRow, unknown>[]>(() => [
     { accessorKey: "documentNumber", header: "Doc #", cell: ({ row }) => <div><div className="font-mono text-mono-md font-bold text-on-surface">{row.original.documentNumber}</div><div className="font-mono text-mono-sm text-text-grey">PL: {row.original.pickListNumber}</div></div> },
-    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => { const date = new Date(row.original.createdAt); return <time className="font-mono text-mono-md text-text-grey" dateTime={date.toISOString()}>{date.toISOString().slice(0, 10)}</time>; } },
-    { id: "customer", accessorFn: (row) => row.customerPartyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.customerPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.customerPartyCode}</div></div> },
+    { accessorKey: "createdAt", header: "Date", enableColumnFilter: false, cell: ({ row }) => { const date = new Date(row.original.createdAt); return <time className="font-mono text-mono-md text-text-grey" dateTime={date.toISOString()}>{date.toISOString().slice(0, 10)}</time>; } },
+    { id: "customer", accessorFn: (row) => row.customerPartyName, header: "Organization", enableColumnFilter: false, cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.customerPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.customerPartyCode}</div></div> },
     { accessorKey: "flowType", header: "Inventory Model", cell: ({ row }) => <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-1 font-label text-label uppercase text-brand-navy">{row.original.flowType}</span> },
     { accessorKey: "packageCount", header: "Qty / Total", meta: { align: "right" }, cell: ({ row }) => <div><div className="font-mono text-mono-md text-on-surface font-bold">{row.original.packageCount.toLocaleString()} ctns</div><div className="font-mono text-mono-sm text-text-grey">{row.original.totalQuantity.toLocaleString()} pcs total</div></div> },
     {
@@ -70,6 +71,9 @@ export function AcknowledgementReceiptsTable({ rows, filters }: AcknowledgementR
 
       <DataTable
         headerContent={filters}
+        compactFilterContent={compactFilters}
+        compactFilterActiveCount={activeFilterCount}
+        onClearCompactFilters={clearAllFilters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}

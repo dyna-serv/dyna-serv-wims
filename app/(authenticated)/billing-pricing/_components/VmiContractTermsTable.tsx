@@ -82,14 +82,14 @@ export function VmiContractTermsTable({ rows, parties }: Props) {
       {/* ── Search & Filter Toolbar ────────────────────────────────────── */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
         {/* Omni Search Box */}
-        <div className="relative flex-1 min-w-[280px]">
+        <div className="relative w-full min-w-0 flex-1 lg:min-w-[280px]">
           <AutosuggestSearchInput
             aria-label="Search VMI contract terms"
             value={searchQuery}
             onSearch={setSearchQuery}
             suggestions={rows.slice(0, 20).map((row) => ({ id: row.partyId, label: row.partyCode, description: `${row.partyName} · ${row.billingTiming}` }))}
-            placeholder="Search by organization code, name, timing…"
-            inputClassName="min-h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
+            placeholder="Search organization or timing…"
+            inputClassName="min-h-11 w-full min-w-0 rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-ellipsis text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
         </div>
 

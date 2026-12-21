@@ -136,7 +136,7 @@ export function PartyForm({ action, party, initialCode, existingCodes = [], canc
       : {};
 
   return (
-    <form action={formAction} noValidate className="pb-28">
+    <form action={formAction} noValidate>
       {/* Hidden fields for edit mode */}
       {isEdit && (
         <>

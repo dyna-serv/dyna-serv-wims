@@ -97,12 +97,12 @@ export default function LoginPage() {
   }
 
   return (
-    <main data-surface="office" className="flex min-h-screen items-center justify-center bg-background px-4 py-8 sm:px-6">
-      <section aria-labelledby="login-title" className="w-full max-w-md rounded-2xl border border-border bg-surface-white p-5 shadow-[0_18px_45px_rgba(15,39,104,0.10)] sm:p-8">
+    <main data-surface="office" className="flex min-h-dvh items-center justify-center bg-background px-4 py-8 sm:px-6">
+      <section aria-labelledby="login-title" className="w-full max-w-lg rounded-2xl border border-border bg-surface-white p-6 shadow-[0_8px_24px_rgba(15,39,104,0.07)] sm:p-8">
         <AuthBrand variant="featured" />
-        <header className="mb-6 text-center">
-          <h1 id="login-title" className="font-heading text-2xl font-semibold leading-tight text-heading">Welcome</h1>
-          <p className="mt-2 font-body text-base leading-6 text-text-secondary">Sign in to access warehouse operations.</p>
+        <header className="mb-5 text-center">
+          <h1 id="login-title" className="font-heading text-3xl font-semibold leading-tight text-heading">Welcome</h1>
+          <p className="mt-2 font-body text-base leading-6 text-text-secondary sm:text-lg">Sign in to access warehouse operations.</p>
         </header>
 
         <div className="mx-auto w-full max-w-3xl">
@@ -112,7 +112,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} noValidate aria-busy={pending} className="space-y-5">
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="font-label text-sm font-semibold text-text-primary">Email <span aria-hidden="true">*</span></label>
-              <input ref={emailRef} id="login-email" name="email" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: undefined })); }} aria-invalid={Boolean(fieldErrors.email) || undefined} aria-describedby={fieldErrors.email ? "login-email-error" : undefined} className="h-12 w-full rounded-lg border border-border bg-surface-white px-3 font-body text-base text-on-surface outline-hidden focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30" />
+              <input ref={emailRef} id="login-email" name="email" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: undefined })); }} aria-invalid={Boolean(fieldErrors.email) || undefined} aria-describedby={fieldErrors.email ? "login-email-error" : undefined} className="h-12 w-full rounded-lg border border-border bg-surface-white px-4 font-body text-base text-on-surface outline-hidden focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30" />
               {fieldErrors.email ? <p id="login-email-error" className="font-body text-base text-error">{fieldErrors.email}</p> : null}
             </div>
 
@@ -123,13 +123,13 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button type="submit" disabled={pending} className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-brand-navy px-3 font-label text-base font-bold uppercase tracking-[0.06em] text-surface-white transition hover:bg-brand-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60">
+            <button type="submit" disabled={pending} className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-base font-semibold text-surface-white transition-colors hover:bg-brand-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60 sm:text-lg">
               {pending ? "Signing in…" : "Sign in"}
             </button>
             {pending ? <p role="status" className="text-center font-body text-base text-text-secondary">Checking your sign-in details.</p> : null}
           </form>
 
-          <p className="mt-6 border-t border-border pt-4 text-center font-body text-sm leading-5 text-text-secondary">Authorized personnel only. Ask your administrator for an invitation if you need access.</p>
+          <p className="mt-6 border-t border-border pt-4 text-center font-body text-sm leading-5 text-text-secondary sm:leading-6">Authorized personnel only. Ask your administrator for an invitation if you need access.</p>
         </div>
       </section>
     </main>

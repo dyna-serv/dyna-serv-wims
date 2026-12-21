@@ -116,6 +116,12 @@ web surface; Apple-native component prescriptions are out of scope.
 - **Review limits:** 375px, 430px, and 1440px initial states were captured.
   Manual screen-reader/keyboard checks, computed contrast, enlarged-text
   behavior, and error/pending/completion renders remain follow-up checks.
+- **Current HIG re-review — 2026-12-20:** Rechecked Apple HIG Accessibility,
+  Layout, Typography, and Buttons. The login polish keeps the single-column
+  reading order, gives the primary action clear visual priority, uses stable
+  control sizes instead of viewport-height scaling, and keeps hit targets at
+  or above 44px. These web patterns apply the relevant guidance without
+  claiming Apple-platform conformance.
 
 References consulted: Apple HIG [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility/), [Layout](https://developer.apple.com/design/human-interface-guidelines/layout/), [Typography](https://developer.apple.com/design/human-interface-guidelines/typography/), [Color](https://developer.apple.com/design/human-interface-guidelines/color/), [Inputs](https://developer.apple.com/design/human-interface-guidelines/inputs/), [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons/), and [Keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards/). The web implementation applies relevant principles through HTML and ARIA semantics, not Apple-native components.
 

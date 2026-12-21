@@ -6,7 +6,6 @@ import { KpiGrid } from "./KpiGrid";
 import { FlowMovementChart } from "./FlowMovementChart";
 import { DeliveryPerformanceChart } from "./DeliveryPerformanceChart";
 import { LocationOccupancyChart } from "./LocationOccupancyChart";
-import { DashboardOmniSearch } from "./DashboardOmniSearch";
 import { useRouter } from "next/navigation";
 import type {
   DashboardKpiData,
@@ -171,7 +170,6 @@ export function OperationsDashboard({
           showEditButton={false}
           toolbarActions={<DashboardHeader
             compact
-            showDateHorizon={false}
             dateHorizon={dateHorizon}
             onDateHorizonChange={setDateHorizon}
             onRefresh={handleRefresh}
@@ -180,7 +178,6 @@ export function OperationsDashboard({
             onEdit={() => setEditingDashboard(true)}
             dataUnavailable={dataUnavailable}
           />}
-          dashboardSearch={<DashboardOmniSearch />}
         />
       </div>
     );
@@ -196,8 +193,6 @@ export function OperationsDashboard({
         onGenerateReport={handleGenerateReport}
         dataUnavailable={dataUnavailable}
       />
-
-      <DashboardOmniSearch />
 
       <Toaster />
 

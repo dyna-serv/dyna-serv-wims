@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
@@ -69,14 +69,19 @@ export async function createPersonalReminder(
     const result = await withRlsTransaction(defaultRlsDeps, async (tx, session) => {
       if (!tx.db) throw new Error("Reminder database session unavailable.");
       const db = tx.db as ReminderDatabase;
-      const [row] = await db.insert(personalReminders).values({
-        userId: session.userId,
-        title: parsed.data.title,
-        dueDate: parsed.data.dueDate,
-        priority: parsed.data.priority,
-      }).returning();
+      // Keep the INSERT column list aligned with migration 0130's
+      // column-level INSERT grants. Drizzle's insert builder emits every
+      // defaulted column (id, is_complete, created_at, updated_at) in the
+      // INSERT list, which PostgreSQL rejects without table-level INSERT.
+      // RLS remains responsible for enforcing that user_id is the caller.
+      const rows = await db.execute(sql`
+        INSERT INTO public.personal_reminders (user_id, title, due_date, priority)
+        VALUES (${session.userId}, ${parsed.data.title}, ${parsed.data.dueDate}, ${parsed.data.priority})
+        RETURNING id, title, due_date AS "dueDate", priority, is_complete AS "isComplete"
+      `);
+      const [row] = rows as unknown as PersonalReminder[];
       if (!row) throw new Error("Reminder was not created.");
-      return serializePersonalReminder(rowShape(row));
+      return serializePersonalReminder(row);
     });
     if (result.kind === "unauthenticated") return { ok: false, error: "forbidden" };
     revalidatePath("/");

@@ -7,6 +7,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { FileSpreadsheet } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 import type { IncomingLedgerFilters, IncomingLedgerRow } from "@/lib/db/queries/receiving";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
@@ -59,7 +60,7 @@ export function WrrLedgerFilterableTable({
   const { formatDateMedium, formatTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<IncomingLedgerRow, unknown>[]>(() => [
     { accessorKey: "itemCode", header: "Item", cell: ({ row }) => <div className="min-w-36"><div className="font-semibold text-on-surface">{row.original.itemCode} · {row.original.itemName}</div><div className="font-mono text-xs text-text-grey">Lot {row.original.lotNumber}</div></div> },
-    { accessorKey: "createdAt", header: "Date / time", cell: ({ getValue }) => { const date = new Date(getValue() as Date); return <div className="whitespace-nowrap"><div className="font-medium">{formatDateMedium(date)}</div><div className="text-xs text-text-grey">{formatTime(date)}</div></div>; } },
+    { accessorKey: "createdAt", header: "Date / time", enableColumnFilter: false, cell: ({ getValue }) => { const date = new Date(getValue() as Date); return <div className="whitespace-nowrap"><div className="font-medium">{formatDateMedium(date)}</div><div className="text-xs text-text-grey">{formatTime(date)}</div></div>; } },
     { accessorKey: "movementType", header: "Movement", cell: ({ getValue }) => String(getValue()) === "putaway" ? "Putaway" : "Receiving" },
     { accessorKey: "qty", header: "Quantity", cell: ({ row }) => <span className="font-mono">{row.original.qty} {row.original.uom ?? ""}</span> },
     { accessorKey: "locationLabel", header: "To location", cell: ({ getValue }) => String(getValue() ?? "—") },
@@ -71,6 +72,30 @@ export function WrrLedgerFilterableTable({
     { accessorKey: "transactionNumber", header: "Transaction #", cell: ({ getValue }) => <span className="font-mono text-xs">{String(getValue())}</span> },
   ], [formatDateMedium, formatTime]);
 
+  const additionalFilterFields = (
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <FilterDateInput label="From" name="from" value={filterState.from ?? ""} onChange={(event) => updateFilter({ from: event.target.value })} />
+      <FilterDateInput label="To" name="to" value={filterState.to ?? ""} onChange={(event) => updateFilter({ to: event.target.value })} />
+      <label className="grid min-w-0 gap-1 font-label text-xs font-bold uppercase tracking-[0.08em] text-text-secondary sm:col-span-2">
+        Inventory model
+        <select
+          name="flow"
+          aria-label="Inventory model"
+          value={filterState.flow ?? ""}
+          onChange={(event) => updateFilter({ flow: (event.target.value || undefined) as FilterState["flow"] })}
+          className="h-11 min-w-0 rounded-lg border border-border bg-surface px-3 font-body text-base font-normal normal-case tracking-normal text-text-primary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+        >
+          <option value="">All models</option>
+          <option value="vmi">VMI</option>
+          <option value="trading">Trading</option>
+          <option value="supplies">Supplies</option>
+        </select>
+      </label>
+    </div>
+  );
+  const clearAdditionalFilters = () => updateFilter({ from: undefined, to: undefined, flow: undefined });
+  const additionalFilterCount = [filterState.from, filterState.to, filterState.flow].filter(Boolean).length;
+
   return (
     <DataTable
       columns={columns}
@@ -80,32 +105,21 @@ export function WrrLedgerFilterableTable({
       subtitle={`Read-only committed receiving and putaway movements. Showing ${rows.length} of ${total} matching transactions.`}
       icon={<FileSpreadsheet size={18} />}
       searchLabel="Search item, WRR, CIPL, lot, or organization"
-      searchPlaceholder="Search item, WRR, CIPL, lot, or organization"
+      searchPlaceholder="Search item, lot, refs, or organization…"
       searchMaxLength={100}
       searchValue={filterState.q ?? ""}
       onSearchValueChange={(q) => updateFilter({ q }, true)}
       sourceTotalCount={total}
       headerContent={
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <FilterDateInput label="From" name="from" value={filterState.from ?? ""} onChange={(event) => updateFilter({ from: event.target.value })} />
-          <FilterDateInput label="To" name="to" value={filterState.to ?? ""} onChange={(event) => updateFilter({ to: event.target.value })} />
-          <label className="grid min-w-0 gap-1 font-label text-xs font-bold uppercase tracking-[0.08em] text-text-secondary">
-            Inventory model
-            <select
-              name="flow"
-              aria-label="Inventory model"
-              value={filterState.flow ?? ""}
-              onChange={(event) => updateFilter({ flow: (event.target.value || undefined) as FilterState["flow"] })}
-              className="h-11 min-w-0 rounded-xl border border-border bg-surface px-3 font-body text-base font-normal normal-case tracking-normal text-text-primary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">All models</option>
-              <option value="vmi">VMI</option>
-              <option value="trading">Trading</option>
-              <option value="supplies">Supplies</option>
-            </select>
-          </label>
+        <div className="hidden lg:block">
+          <FilterPopover activeCount={additionalFilterCount} onClear={clearAdditionalFilters}>
+            {additionalFilterFields}
+          </FilterPopover>
         </div>
       }
+      compactFilterContent={additionalFilterFields}
+      compactFilterActiveCount={additionalFilterCount}
+      onClearCompactFilters={clearAdditionalFilters}
       initialSorting={[{ id: "createdAt", desc: true }]}
       enableGlobalSearch
       emptyMessage="No incoming transactions found for these filters."

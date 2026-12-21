@@ -256,9 +256,10 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   return (
     <>
       {mounted && createPortal(
-        <div className={`print:hidden fixed z-[45] ${isDragging ? "" : "transition-[left,top] duration-200 ease-out motion-reduce:transition-none"}`} style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
+        <div className={`print-hide fixed z-[45] ${isDragging ? "" : "transition-[left,top] duration-200 ease-out motion-reduce:transition-none"}`} style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
           <button
             type="button"
+            data-icon-tile
             aria-label="Open WIMS assistant. Drag to move and dock to a screen edge. Use arrow keys to dock, or Shift and arrow keys to move along an edge."
             aria-haspopup="dialog"
             aria-expanded={open}

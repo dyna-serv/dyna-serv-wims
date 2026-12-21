@@ -12,27 +12,60 @@ describe("reports modal smoke render", () => {
   afterEach(() => cleanup());
 
   it("renders the PDF preview when opened", () => {
-    expect(() => render(<PdfPreviewModal isOpen onClose={vi.fn()} />)).not.toThrow();
+    expect(() => render(
+      <PdfPreviewModal
+        isOpen
+        onClose={vi.fn()}
+        reportTitle="Inventory report"
+        reportRefNumber="RPT-1"
+        previewUrl="/api/documents/report-1/download?inline=1"
+        downloadUrl="/api/documents/report-1/download"
+      />,
+    )).not.toThrow();
   });
 
   it("renders the custom report builder when opened", () => {
     expect(() => render(<CustomReportBuilderModal isOpen onClose={vi.fn()} onBuildComplete={vi.fn()} />)).not.toThrow();
   });
 
-    it("opens the authorized inventory PDF from the reports hub", () => {
-      const open = vi.spyOn(window, "open").mockReturnValue(null);
+    it("downloads the authorized inventory PDF from the reports hub", async () => {
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new Blob(["pdf"]), {
+        status: 200,
+        headers: { "content-type": "application/pdf" },
+      }));
+      vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:inventory-pdf");
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     render(<WarehouseReportsHub accountId="test" canExport canReadFinancial />);
     fireEvent.click(screen.getByRole("button", { name: /Inventory PDF/i }));
-      expect(open).toHaveBeenCalledWith("/api/dashboard/inventory-pdf", "_blank", "noopener,noreferrer");
-      open.mockRestore();
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/dashboard/inventory-pdf"));
+      expect(click).toHaveBeenCalledOnce();
+      fetchMock.mockRestore();
+      click.mockRestore();
   });
 
-    it("runs the available inventory template using the live PDF endpoint", () => {
-      const open = vi.spyOn(window, "open").mockReturnValue(null);
+    it("runs the available inventory template using the live PDF endpoint", async () => {
+      const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new Blob(["pdf"]), {
+        status: 200,
+        headers: { "content-type": "application/pdf" },
+      }));
+      vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:inventory-pdf");
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
       render(<WarehouseReportsHub accountId="test" canReadFinancial canExport />);
     fireEvent.click(screen.getAllByRole("button", { name: /^Run$/i })[0]);
-      expect(open).toHaveBeenCalledWith("/api/dashboard/inventory-pdf", "_blank", "noopener,noreferrer");
-      open.mockRestore();
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/dashboard/inventory-pdf"));
+      expect(click).toHaveBeenCalledOnce();
+      fetchMock.mockRestore();
+      click.mockRestore();
+  });
+
+  it("surfaces PDF generation failures in the reports page", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Forbidden", { status: 403 }));
+    render(<WarehouseReportsHub accountId="test" canReadFinancial canExport />);
+    fireEvent.click(screen.getByRole("button", { name: /Inventory PDF/i }));
+    await vi.waitFor(() => expect(screen.getByText(/do not have access to generate this report PDF/i)).toBeInTheDocument());
+    fetchMock.mockRestore();
   });
 
   it("does not advertise custom report generation without a real generation action", () => {

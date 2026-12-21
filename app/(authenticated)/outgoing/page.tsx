@@ -28,6 +28,7 @@ import { listOutgoingLedger } from "@/lib/actions/withdrawals";
 import { listPickLists, type OutgoingLedgerRow } from "@/lib/db/queries/withdrawals";
 import { PickQueueSection } from "./_components/PickQueueSection";
 import { OutgoingLedgerClientTable } from "./_components/OutgoingLedgerClientTable";
+import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { ReceiptUploadNotice } from "./_components/ReceiptUploadNotice";
 import { removeDeliveryReceipt, uploadDeliveryReceipt } from "../pick-lists/_actions";
 import { getStorageClient } from "@/lib/supabase/storage";
@@ -62,16 +63,12 @@ export default async function OutgoingPage({
         description="Release completed picks for dispatch, upload signed delivery receipts (POD), and review outbound inventory."
       />
 
-      <div className="mt-6 flex gap-1 border-b border-outline-variant/30" role="tablist" aria-label="Outgoing sections">
+      <div className={`mt-6 ${tabListClassName}`} role="tablist" aria-label="Outgoing sections">
         <Link
           href="/outgoing"
           role="tab"
           aria-selected={activeTab === "dispatch"}
-          className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
-            activeTab === "dispatch"
-              ? "border-brand-navy text-brand-navy"
-              : "border-transparent text-text-grey hover:text-on-surface"
-          }`}
+          className={tabTriggerClassName(activeTab === "dispatch", "py-3")}
         >
           Dispatch
         </Link>
@@ -79,11 +76,7 @@ export default async function OutgoingPage({
           href="/outgoing?tab=ledger"
           role="tab"
           aria-selected={activeTab === "ledger"}
-          className={`border-b-2 px-4 py-3 font-label text-label font-bold transition-colors ${
-            activeTab === "ledger"
-              ? "border-brand-navy text-brand-navy"
-              : "border-transparent text-text-grey hover:text-on-surface"
-          }`}
+          className={tabTriggerClassName(activeTab === "ledger", "py-3")}
         >
           Outgoing Ledger
         </Link>

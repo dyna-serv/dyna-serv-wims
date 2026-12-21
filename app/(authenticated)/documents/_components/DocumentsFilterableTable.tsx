@@ -142,7 +142,7 @@ export function FilterablePickListsTable({ rows }: { rows: MockPickListDoc[] }) 
               setSearchQuery(e.target.value);
               setPageIndex(0);
             }}
-            placeholder="Search by pick list #, organization, flow…"
+            placeholder="Search pick list, organization, or model…"
             className="h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
           {searchQuery && (

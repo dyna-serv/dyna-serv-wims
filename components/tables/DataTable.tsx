@@ -26,11 +26,9 @@ import {
   ArrowUp,
   ArrowDown,
   Layers,
-  RotateCcw,
   Database,
-  Filter,
-  SlidersHorizontal,
 } from "@/components/ui/icons";
+import { TableFiltersPopover } from "./TableFiltersPopover";
 import { ColumnFilter } from "./ColumnFilter";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
@@ -118,6 +116,8 @@ export interface DataTableProps<TData> {
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
   sourceTotalCount?: number;
+  /** Hide the loaded-row summary when the parent renders shared server pagination. */
+  showRowSummary?: boolean;
   pageSizeOptions?: number[];
   renderRowSubComponent?: (props: { row: Row<TData> }) => ReactNode;
   isRowExpanded?: (row: Row<TData>) => boolean;
@@ -126,6 +126,10 @@ export interface DataTableProps<TData> {
   renderFooter?: ReactNode;
   /** Contextual search filters rendered within the table header card. */
   headerContent?: ReactNode;
+  /** Filters that supplement column filters on stacked layouts. */
+  compactFilterContent?: ReactNode;
+  compactFilterActiveCount?: number;
+  onClearCompactFilters?: () => void;
   /** Places list controls on a full-width row below the title when toolbars are dense. */
   headerToolbarPlacement?: "inline" | "below-title";
   /** Equivalent summary content for the stacked layout, if the table needs it. */
@@ -154,19 +158,23 @@ export function DataTable<TData>({
   initialSorting = [],
   enableGlobalSearch = true,
   searchLabel = "Search records",
-  searchPlaceholder = "Quick search records…",
+  searchPlaceholder,
   searchMaxLength,
   searchValue,
   onSearchValueChange,
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
+  showRowSummary = true,
   pageSizeOptions = [5, 10, 20, 50],
   renderRowSubComponent,
   isRowExpanded,
   renderMobileCard,
   renderFooter,
   headerContent,
+  compactFilterContent,
+  compactFilterActiveCount = 0,
+  onClearCompactFilters,
   headerToolbarPlacement = "inline",
   renderMobileFooter,
   actions,
@@ -190,7 +198,7 @@ export function DataTable<TData>({
   // Rows start collapsed; expandable detail panels should only appear after
   // the user explicitly opens the row.
   const [expanded, setExpanded] = useState<ExpandedState>({});
-  const [mobileFilterDrawerOpen, setMobileFilterDrawerOpen] = useState(false);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState<Set<string>>(() => new Set());
 
   // Auto-attach appropriate filterFn based on meta.filterVariant if not explicitly defined
   const enrichedColumns = useMemo(() => {
@@ -302,16 +310,19 @@ export function DataTable<TData>({
     setColumnFilters([]);
     if (onSearchValueChange) onSearchValueChange("");
     else setGlobalFilter("");
+    onClearCompactFilters?.();
   };
 
   const filterableHeaders = table
     .getHeaderGroups()[0]
     ?.headers.filter((header) => header.column.getCanFilter());
 
-  const shouldRenderHeader = showHeader ?? Boolean(title || subtitle || actions || filterableHeaders?.length || enableGrouping || hasActiveFilters);
+  const shouldRenderHeader = showHeader ?? Boolean(title || subtitle || actions || filterableHeaders?.length || compactFilterContent || enableGrouping || hasActiveFilters);
   const desktopVisibility = tableBreakpoint === "md" ? "md:block" : "lg:block";
   const stackedVisibility = tableBreakpoint === "md" ? "md:hidden" : "lg:hidden";
   const isStickyColumn = (columnId: string) => stickyColumnIds.includes(columnId);
+  const searchContext = title?.replace(/\b(ledger|catalog|directory|register|table)\b/gi, "").replace(/\s+/g, " ").trim();
+  const resolvedSearchPlaceholder = searchPlaceholder ?? (searchContext ? `Search ${searchContext.toLocaleLowerCase()}…` : "Quick search records…");
   const searchControl = enableGlobalSearch ? (
     <AutosuggestSearchInput
       value={visibleGlobalFilter}
@@ -319,23 +330,26 @@ export function DataTable<TData>({
       onClear={() => handleGlobalSearchChange("")}
       suggestions={searchSuggestions}
       aria-label={searchLabel}
-      placeholder={searchPlaceholder}
+      placeholder={resolvedSearchPlaceholder}
       maxLength={searchMaxLength}
       suggestionsLabel={`${title ?? "Table"} search suggestions`}
       emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
-      containerClassName={headerToolbarPlacement === "below-title" ? "min-w-0 flex-1 basis-0 sm:w-80 sm:flex-none sm:basis-auto" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
-      inputClassName="h-11 w-full rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
+      containerClassName={headerToolbarPlacement === "below-title" ? "w-full min-w-0 sm:w-80" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
+      inputClassName="h-11 w-full rounded-lg border border-border bg-surface pl-10 pr-10 text-sm text-ellipsis text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
     />
   ) : null;
-  const mobileFilterControl = filterableHeaders && filterableHeaders.length > 0 ? (
-    <button
-      type="button"
-      onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-      className="md:hidden inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
-    >
-      <SlidersHorizontal size={13} />
-      Filters {columnFilters.length > 0 && `(${columnFilters.length})`}
-    </button>
+  const filtersControl = filterableHeaders?.length || compactFilterContent ? (
+    <div className={stackedVisibility}>
+      <TableFiltersPopover
+        columns={(filterableHeaders ?? []).map((header) => header.column)}
+        table={table}
+        label="Filters"
+        extraActiveCount={(visibleGlobalFilter ? 1 : 0) + compactFilterActiveCount}
+        onClearAll={clearAllFilters}
+      >
+        {compactFilterContent}
+      </TableFiltersPopover>
+    </div>
   ) : null;
   const groupingControl = enableGrouping ? (
     <button
@@ -343,44 +357,33 @@ export function DataTable<TData>({
       onClick={toggleGrouping}
       className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all shadow-xs ${
         isGrouped
-          ? "bg-brand-navy border-brand-navy text-surface-white"
-          : "bg-surface-white border-slate-200 text-slate-800 hover:bg-slate-50"
+          ? "bg-primary/10 border-primary/30 text-on-surface"
+          : "bg-surface border-border text-text-secondary hover:text-on-surface"
       }`}
     >
       <Layers size={13} />
       {isGrouped ? "Ungroup" : "Group"}
     </button>
   ) : null;
-  const resetControl = hasActiveFilters ? (
-    <button
-      type="button"
-      onClick={clearAllFilters}
-      className="inline-flex h-11 items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors shadow-xs"
-    >
-      <RotateCcw size={11} /> Reset ({columnFilters.length + (!onSearchValueChange && visibleGlobalFilter ? 1 : 0)})
-    </button>
-  ) : null;
   const headerToolbar = (
     <div className={`flex min-w-0 flex-wrap items-center gap-2 ${headerToolbarPlacement === "below-title" ? "w-full" : "flex-1 justify-end"}`}>
       {headerToolbarPlacement === "below-title" ? (
-        <>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {searchControl}
-            {mobileFilterControl}
+            {filtersControl}
             {groupingControl}
           </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:ml-auto">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
             {actions}
-            {resetControl}
           </div>
-        </>
+        </div>
       ) : (
         <>
           {searchControl}
-          {mobileFilterControl}
+          {filtersControl}
           {groupingControl}
           {actions}
-          {resetControl}
         </>
       )}
     </div>
@@ -388,65 +391,35 @@ export function DataTable<TData>({
 
   return (
     <div className={`min-w-0 w-full space-y-3 ${className}`}>
-      {/* ── Bento-Box Header Toolbar (Soft Cream Theme + Glassmorphism) ── */}
+      {/* ── Table card header and filter toolbar ── */}
       {shouldRenderHeader && (
-        <div className="rounded-2xl border border-slate-200/80 bg-[#F9F9F6] p-3.5 shadow-xs space-y-3">
+        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-elevation-1 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Title & Metadata */}
             <div className="flex items-center gap-3">
               {icon ? (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
+                <div data-icon-tile className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-surface-white shrink-0">
                   {icon}
                 </div>
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs shrink-0">
+                <div data-icon-tile className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-surface-white shrink-0">
                   <Database size={16} />
                 </div>
               )}
               <div>
-                {title && <h2 className="font-heading text-subgroup-title text-brand-navy">{title}</h2>}
-                {subtitle && <p className="font-body text-[11px] text-text-grey mt-0.5">{subtitle}</p>}
+                {title && <h2 className="font-heading text-subgroup-title text-on-surface">{title}</h2>}
+                {subtitle && <p className="font-body text-body-xs text-text-secondary mt-0.5">{subtitle}</p>}
               </div>
             </div>
 
           {headerToolbarPlacement === "inline" && headerToolbar}
         </div>
 
-        {headerToolbarPlacement === "below-title" && <div className="border-t border-slate-200/60 pt-3">{headerToolbar}</div>}
-        {headerContent && <div className="border-t border-slate-200/60 pt-3">{headerContent}</div>}
-
-        {/* Mobile Filter Drawer Dropdown (when toggled on mobile screens) */}
-        {mobileFilterDrawerOpen && filterableHeaders && (
-          <div className="md:hidden rounded-xl border border-slate-200 bg-white p-3 space-y-3 shadow-inner">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="text-xs font-bold text-brand-navy flex items-center gap-1.5">
-                <Filter size={13} /> Column Filters
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileFilterDrawerOpen(false)}
-                className="text-[11px] font-bold text-brand-navy hover:underline"
-              >
-                Done
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              {filterableHeaders.map((header) => {
-                const colHeader = header.column.columnDef.header;
-                const headerText = typeof colHeader === "string" ? colHeader : header.column.id;
-                return (
-                  <div key={header.id} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/60 p-2">
-                    <span className="text-sm font-semibold text-slate-800">{headerText}</span>
-                    <ColumnFilter column={header.column} table={table} />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {headerToolbarPlacement === "below-title" && <div className="border-t border-border pt-3">{headerToolbar}</div>}
+        {headerContent && <div className="border-t border-border pt-3">{headerContent}</div>}
 
         {/* Row count & Active status summary */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 pt-2 text-xs font-medium text-text-secondary">
+        {showRowSummary && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs font-medium text-text-secondary">
           <div className="flex items-center gap-2">
             <span>
               Showing <strong className="font-bold text-on-surface">{table.getRowModel().rows.length}</strong> of{" "}
@@ -456,17 +429,17 @@ export function DataTable<TData>({
               )}
             </span>
             {hasActiveFilters && (
-              <span className="rounded-full bg-blue-100/80 px-2.5 py-0.5 text-xs font-bold text-brand-navy uppercase tracking-wider">
+              <span className="rounded-md bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-on-surface">
                 Filtered
               </span>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     )}
 
       {/* ── Desktop Data-Dense Table (lg:block) ────────────────────────── */}
-      <div className={`hidden ${desktopVisibility} rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs`}>
+      <div className={`hidden ${desktopVisibility} rounded-xl border border-border bg-surface shadow-elevation-1`}>
         <div
           className="overflow-x-auto rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue"
           role="region"
@@ -484,14 +457,13 @@ export function DataTable<TData>({
             className={`bui-table ${stickyColumnIds.length > 0 ? "bui-table--sticky" : ""}`}
             aria-label={title ?? "Data table records"}
           >
-            {/* Header with Sorting & Google Sheets-Style Filter Popovers */}
+            {/* Header with sorting and per-column filters */}
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="select-none">
                   {headerGroup.headers.map((header) => {
                     const isSorted = header.column.getIsSorted();
                     const align = header.column.columnDef.meta?.align || "left";
-                    const canFilter = header.column.getCanFilter();
 
                     return (
                       <th
@@ -537,11 +509,8 @@ export function DataTable<TData>({
                                 />
                               )}
                             </div>
+                            {header.column.getCanFilter() && <ColumnFilter column={header.column} table={table} />}
 
-                            {/* Google Sheets-Style Filter Icon & Popover */}
-                            {canFilter && (
-                              <ColumnFilter column={header.column} table={table} />
-                            )}
                           </div>
                         )}
                       </th>
@@ -675,6 +644,8 @@ export function DataTable<TData>({
             const detailCells = cells.filter(
               (c) => c.column.id !== primaryCell?.column.id && c.column.id !== "actions"
             );
+            const detailsOpen = mobileDetailsOpen.has(row.id);
+            const mobileDetailsId = `mobile-row-details-${row.id}`;
 
             return (
               <div
@@ -688,15 +659,34 @@ export function DataTable<TData>({
               >
                 {/* Mobile Card Header */}
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1 text-xs uppercase font-bold text-text-grey">
-                      <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
-                      {primaryCell?.column.columnDef.meta?.helpContent && (
-                        <BusinessTermHelp
-                          compact
-                          term={primaryCell.column.columnDef.meta.helpTerm ?? String(primaryCell.column.columnDef.header ?? primaryCell.column.id)}
-                          content={primaryCell.column.columnDef.meta.helpContent}
-                        />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-h-10 items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1 text-xs uppercase font-bold text-text-grey">
+                        <span>{String(primaryCell?.column.columnDef.header || "Item")}</span>
+                        {primaryCell?.column.columnDef.meta?.helpContent && (
+                          <BusinessTermHelp
+                            compact
+                            term={primaryCell.column.columnDef.meta.helpTerm ?? String(primaryCell.column.columnDef.header ?? primaryCell.column.id)}
+                            content={primaryCell.column.columnDef.meta.helpContent}
+                          />
+                        )}
+                      </div>
+                      {detailCells.length > 0 && (
+                        <button
+                          type="button"
+                          aria-label={detailsOpen ? "Hide details" : "View details"}
+                          aria-expanded={detailsOpen}
+                          aria-controls={mobileDetailsId}
+                          onClick={() => setMobileDetailsOpen((current) => {
+                            const next = new Set(current);
+                            if (next.has(row.id)) next.delete(row.id);
+                            else next.add(row.id);
+                            return next;
+                          })}
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          <ChevronDown size={18} aria-hidden="true" className={`transition-transform duration-150 ${detailsOpen ? "rotate-180" : ""}`} />
+                        </button>
                       )}
                     </div>
                     <div className="break-words text-sm font-bold text-brand-navy">
@@ -704,36 +694,44 @@ export function DataTable<TData>({
                     </div>
                   </div>
                   {actionCell && (
-                    <div className="min-w-0 max-w-full">
-                      {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
-                    </div>
+                    actionCell.column.columnDef.meta?.mobileActionDisclosure === false ? (
+                      <div className="min-w-0 max-w-full">{flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}</div>
+                    ) : (
+                      <div className="relative min-w-0 max-w-full">
+                        <details className="group relative">
+                          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border bg-surface px-3 font-label text-label font-semibold text-brand-navy shadow-xs hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                            Actions <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                          </summary>
+                          <div className="absolute right-0 top-full z-20 mt-2 min-w-48 rounded-xl border border-border bg-surface p-2 shadow-elevation-2 [&_a]:w-full [&_a]:justify-start [&_button]:w-full [&_button]:justify-start [&_div:first-child]:!flex-col [&_div:first-child]:!items-stretch">
+                            {flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
+                          </div>
+                        </details>
+                      </div>
+                    )
                   )}
                 </div>
 
-                {/* Mobile Card Grid Details */}
-                <div className="grid grid-cols-2 gap-2.5 text-sm">
-                  {detailCells.map((cell) => {
-                    const colHeader = cell.column.columnDef.header;
-                    const label = typeof colHeader === "string" ? colHeader : cell.column.id;
-                    return (
-                      <div key={cell.id} className="min-w-0">
-                        <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
-                          <span>{label}</span>
-                          {cell.column.columnDef.meta?.helpContent && (
-                            <BusinessTermHelp
-                              compact
-                              term={cell.column.columnDef.meta.helpTerm ?? label}
-                              content={cell.column.columnDef.meta.helpContent}
-                            />
-                          )}
-                        </div>
-                        <div className="break-words font-semibold text-on-surface">
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </div>
+                {detailCells.length > 0 && (
+                  <>
+                    {detailsOpen && (
+                      <div id={mobileDetailsId} className="grid grid-cols-1 gap-3 border-t border-border pt-3 text-sm sm:grid-cols-2">
+                        {detailCells.map((cell) => {
+                          const colHeader = cell.column.columnDef.header;
+                          const label = typeof colHeader === "string" ? colHeader : cell.column.id;
+                          return (
+                            <div key={cell.id} className="min-w-0">
+                              <div className="flex items-center gap-1 text-xs text-text-grey font-medium">
+                                <span>{label}</span>
+                                {cell.column.columnDef.meta?.helpContent && <BusinessTermHelp compact term={cell.column.columnDef.meta.helpTerm ?? label} content={cell.column.columnDef.meta.helpContent} />}
+                              </div>
+                              <div className="break-words font-semibold text-on-surface">{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
+                  </>
+                )}
 
                 {/* Optional Expandable Details */}
                 {(row.getIsExpanded() || isRowExpanded?.(row)) && renderRowSubComponent && (

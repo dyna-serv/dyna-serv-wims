@@ -5,12 +5,11 @@ import { AutosuggestSearchInput } from "@/components/ui/AutosuggestSearchInput";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Calculator,
-  Search,
-  X,
 } from "@/components/ui/icons";
 import type { VmiDailyBalanceRow, VmiCbmLedgerRow } from "@/lib/billing/queries/vmi-ledger";
 import { PeriodCloseModal } from "../vmi/periods/_components/PeriodCloseModal";
 import { FilterSelect } from "@/components/ui/FilterSelect";
+import { FilterPopover } from "@/components/ui/FilterPopover";
 import { DataTable } from "@/components/tables/DataTable";
 
 type Option = { id: string; name: string; code: string };
@@ -150,46 +149,31 @@ export function VmiDailyBalanceLedgerTable({
       {/* ── Search & Filter Toolbar ────────────────────────────────────── */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
         {/* Omni Search Box */}
-        <div className="relative flex-1 min-w-[280px]">
+        <div className="relative w-full min-w-0 flex-1 lg:min-w-[280px]">
           <AutosuggestSearchInput
             aria-label="Search VMI daily balance ledger"
             value={searchQuery}
             onSearch={setSearchQuery}
             suggestions={dailyRows.slice(0, 20).map((row) => ({ id: row.id, label: row.ledgerDate, description: `${row.endingCbm.toFixed(2)} CBM · $${row.storageAmountUsd.toFixed(2)}` }))}
-            placeholder="Search by date (YYYY-MM-DD), CBM balance, amount…"
-            inputClassName="min-h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
+            placeholder="Search date, CBM, or amount…"
+            inputClassName="min-h-11 w-full min-w-0 rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-ellipsis text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <FilterPopover activeCount={activityFilter === "all" ? 0 : 1} onClear={() => setActivityFilter("all")}>
           <FilterSelect
             label="Activity"
-              value={activityFilter}
-              onChange={(value) => {
-                setActivityFilter(value);
-              }}
-              options={[
-                { value: "all", label: "All Days" },
-                { value: "has_activity", label: "Active Days (IN/OUT)" },
-                { value: "in_only", label: "Days with IN" },
-                { value: "out_only", label: "Days with OUT" },
-              ]}
+            value={activityFilter}
+            onChange={setActivityFilter}
+            options={[
+              { value: "all", label: "All Days" },
+              { value: "has_activity", label: "Active Days (IN/OUT)" },
+              { value: "in_only", label: "Days with IN" },
+              { value: "out_only", label: "Days with OUT" },
+            ]}
           />
-
-          {(searchQuery || activityFilter !== "all") && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setActivityFilter("all");
-              }}
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-label text-label-xs font-bold text-status-held hover:bg-status-held/10"
-            >
-              Reset
-            </button>
-          )}
-        </div>
+        </FilterPopover>
       </div>
 
       {/* ── Summary Count Strip ────────────────────────────────────────── */}

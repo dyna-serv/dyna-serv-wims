@@ -97,7 +97,7 @@ const styles = sortCx({
   base: [
     "inline-flex items-center justify-center whitespace-nowrap select-none",
     "font-heading font-semibold",
-    "transition-all duration-150",
+    "transition-[color,background-color,border-color,box-shadow,transform] duration-150 motion-reduce:transition-none",
     "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2",
     "disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed",
   ].join(" "),
@@ -124,12 +124,12 @@ const styles = sortCx({
   variant: {
     primary: "bg-primary text-white hover:bg-primary-hover active:scale-[0.98] focus-visible:ring-primary shadow-elevation-1",
     secondary:
-      "bg-surface text-text-primary border border-border hover:bg-background active:scale-[0.98] focus-visible:ring-primary shadow-elevation-1",
+      "bg-surface text-text-primary border border-border hover:bg-action-hover hover:border-action-hover-border active:scale-[0.98] focus-visible:ring-primary shadow-elevation-1",
     outline:
-      "border border-border text-text-primary hover:bg-background active:scale-[0.98] focus-visible:ring-primary",
+      "border border-border text-text-primary hover:bg-action-hover hover:border-action-hover-border active:scale-[0.98] focus-visible:ring-primary",
     destructive: "bg-error text-white hover:bg-error/90 active:scale-[0.98] focus-visible:ring-error shadow-elevation-1",
-    ghost: "text-text-primary hover:bg-background active:scale-[0.98] focus-visible:ring-primary",
-    link: "text-primary underline-offset-4 hover:underline p-0 h-auto focus-visible:ring-primary",
+    ghost: "text-text-primary hover:bg-action-hover hover:border-action-hover-border active:scale-[0.98] focus-visible:ring-primary",
+    link: "text-primary underline-offset-4 hover:text-action-hover-text hover:underline p-0 h-auto focus-visible:ring-primary",
     // §13 asks for the same Vibrant Blue focus ring on every interactive
     // element; `ring-offset-2` puts the ring on the page surface, so it reads
     // against the filled button rather than disappearing into it.

@@ -27,12 +27,10 @@
  *      no equivalent and it carries no behaviour this component needs.
  *   5. A `rangeLabel` slot was added for the "Showing 1–25 of 248 items"
  *      line the table design proposal (§6) requires.
- *   6. An optional rows-per-page control was added. BoardUI's pagination has
- *      none, but `TablePagination` — the component this stands beside — does,
- *      and a caller that moved over would otherwise lose it. It is slice 3's
- *      `components/ui/boardui/Select`, which already carries the 44px office
- *      and 56px floor tiers, so this component just passes `surface` through.
- *      No second select is introduced (data-table-design-proposal §2).
+ *   6. An optional rows-per-page control was added. Both pagination paths use
+ *      a native select so the short, fixed list stays direct: no search field
+ *      or clear button appears inside the control. Office and floor heights
+ *      follow the approved control tiers (data-table-design-proposal §2).
  *
  * Presentation only: which page is current, how many there are and what
  * happens on a change all stay with the caller.
@@ -43,7 +41,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { Button } from "./Button";
-import { Select, SelectItem } from "./boardui/Select";
 import { cx } from "@/lib/ui/cx";
 
 export interface PaginationProps {
@@ -168,19 +165,22 @@ export function Pagination({
           </p>
         )}
         {showPageSize && (
-          <Select
+          <select
             aria-label="Rows per page"
-            surface={surface}
-            selectedKey={String(pageSize)}
-            onSelectionChange={(key) => onPageSizeChange(Number(key))}
-            className="w-28"
+            value={pageSize}
+            onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
+            className={cx(
+              "h-11 w-28 rounded-lg border border-outline-variant bg-surface-white px-3 font-label text-label font-semibold text-on-surface",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+              surface === "floor" && "h-14 text-body-md",
+            )}
           >
             {pageSizeOptions.map((option) => (
-              <SelectItem key={option} id={String(option)} textValue={String(option)}>
+              <option key={option} value={option}>
                 {option} rows
-              </SelectItem>
+              </option>
             ))}
-          </Select>
+          </select>
         )}
       </div>
 

@@ -15,10 +15,11 @@ import { useDocumentsArchiveSearch } from "./DocumentsFilterBar";
 interface CiplDocumentsTableProps {
   rows: CiplArchiveRow[];
   filters?: ReactNode;
+  compactFilters?: ReactNode;
 }
 
-export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
-  const { searchValue, onSearchValueChange } = useDocumentsArchiveSearch();
+export function CiplDocumentsTable({ rows, filters, compactFilters }: CiplDocumentsTableProps) {
+  const { searchValue, onSearchValueChange, activeFilterCount, clearAllFilters } = useDocumentsArchiveSearch();
   const [previewDoc, setPreviewDoc] = useState<PreviewDocData | null>(null);
 
   // `ciplFileUrl` holds a private Storage object path
@@ -59,8 +60,8 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
       ),
     },
     { accessorKey: "wrrNumber", header: "WRR Ref", cell: ({ row }) => <Link href={`/receiving/${row.original.id}`} className="font-mono text-mono-sm font-bold text-brand-navy hover:underline">{row.original.wrrNumber}</Link> },
-    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => <time className="font-mono text-mono-md text-text-grey" dateTime={new Date(row.original.createdAt).toISOString()}>{new Date(row.original.createdAt).toISOString().slice(0, 10)}</time> },
-    { id: "vendor", accessorFn: (row) => row.vendorPartyName, header: "Organization", cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.vendorPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.vendorPartyCode}</div></div> },
+    { accessorKey: "createdAt", header: "Date", enableColumnFilter: false, cell: ({ row }) => <time className="font-mono text-mono-md text-text-grey" dateTime={new Date(row.original.createdAt).toISOString()}>{new Date(row.original.createdAt).toISOString().slice(0, 10)}</time> },
+    { id: "vendor", accessorFn: (row) => row.vendorPartyName, header: "Organization", enableColumnFilter: false, cell: ({ row }) => <div><div className="font-body text-body-md font-medium text-on-surface">{row.original.vendorPartyName}</div><div className="font-mono text-mono-sm text-text-grey">{row.original.vendorPartyCode}</div></div> },
     { accessorKey: "flowType", header: "Inventory Model", cell: ({ row }) => <span className="inline-flex rounded-md bg-brand-navy/10 px-2 py-1 font-label text-label uppercase text-brand-navy">{row.original.flowType}</span> },
     { accessorKey: "totalQuantity", header: "Items / Qty", meta: { align: "right" }, cell: ({ row }) => <span className="font-mono text-mono-md text-on-surface">{row.original.itemCount} items / {row.original.totalQuantity.toLocaleString()} pcs</span> },
     {
@@ -86,6 +87,9 @@ export function CiplDocumentsTable({ rows, filters }: CiplDocumentsTableProps) {
     <>
       <DataTable
         headerContent={filters}
+        compactFilterContent={compactFilters}
+        compactFilterActiveCount={activeFilterCount}
+        onClearCompactFilters={clearAllFilters}
         searchValue={searchValue}
         onSearchValueChange={onSearchValueChange}
         columns={columns}

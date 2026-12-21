@@ -21,7 +21,7 @@
 //     scanner.pause() is called automatically after a successful decode to
 //     prevent rapid double-fires.
 //
-// Component contract being tested (implementation does NOT exist yet):
+// Component contract under test:
 //
 //   export function MobileQRScanner(props: {
 //     onScan: (payload: string) => void;
@@ -34,8 +34,9 @@
 // callback from the simulated scanner instance.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
+import { ScannerSettingsProvider } from "@/components/barcode/ScannerSettingsProvider";
 
 // ---------------------------------------------------------------------------
 // html5-qrcode mock
@@ -222,5 +223,22 @@ describe("MobileQRScanner (specs/18-barcode-integration FR-1, FR-2, FR-2.3, AC-1
     simulateScan("WAN:not-a-uuid");
 
     expect(onScan).not.toHaveBeenCalled();
+  });
+  it("shows a clear fallback when no supported scan formats are enabled", async () => {
+    render(
+      <ScannerSettingsProvider settings={{
+        continuousStream: false,
+        torchDefault: false,
+        tapToFocus: false,
+        symbologies: { qrCode: false, dataMatrix: false, code128: false, gs1128: false },
+        hapticFeedback: false,
+        audioAlertTone: false,
+      }}>
+        <MobileQRScanner onScan={vi.fn()} />
+      </ScannerSettingsProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/QR and Data Matrix scanning are disabled/i));
+    expect(screen.getByText(/Use the Pallet ID field and handheld scanner/i)).toBeInTheDocument();
   });
 });

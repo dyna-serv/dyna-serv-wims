@@ -1,7 +1,6 @@
 "use client";
 
 
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useState, useEffect, useId } from "react";
 import { ChevronDown } from "@/components/ui/icons";
 
@@ -145,19 +144,20 @@ export function PhoneInputField({
           {selectedCountry.dialCode}
         </span>
         <ChevronDown size={14} className="text-slate-400 mr-2 pointer-events-none" />
-        <SearchableSelect
+        <select
+          id={`${inputId}-country`}
           aria-label="Country calling code"
           disabled={disabled || readOnly}
           value={selectedCountry.code}
           onChange={handleCountryChange}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         >
           {COUNTRY_OPTIONS.map((c) => (
             <option key={c.code} value={c.code}>
               {c.flag} {c.name} ({c.dialCode})
             </option>
           ))}
-        </SearchableSelect>
+        </select>
       </div>
 
       {/* National Phone Number Input */}
