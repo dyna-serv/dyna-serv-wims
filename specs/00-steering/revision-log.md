@@ -4305,3 +4305,12 @@ approved implementation against the existing discovery and staging contracts.
 The design review records Apple HIG Layout, Accessibility, Entering Data, Text
 Fields, Feedback, Design Principles, and Writing topics plus local
 `/ui-ux-pro-max` guidance.
+
+## 2026-12-22 — Restore compact detected-sheet choices in migration stages
+
+The Product Owner clarified that all detected sheets must remain selectable and
+that selecting a sheet should reveal its own columns. The approved amendment
+now includes a compact stage-specific sheet list (not a card grid); auto-detected
+sheets start selected, and their columns and sample values appear inline.
+Unresolved field suggestions are filtered to selected sheets. Existing backend
+validation and overlap controls remain unchanged.

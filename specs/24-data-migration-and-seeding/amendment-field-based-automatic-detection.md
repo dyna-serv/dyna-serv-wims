@@ -6,7 +6,8 @@ This amendment supersedes the sheet-card presentation in
 `amendment-receiving-style-guided-wizard.md`. It keeps its five-step data and
 integrity contract but replaces the operator's primary interaction with
 required-field mapping summaries. Discovery scans all sheets once; sheet
-selection is only exposed for unresolved or deliberately changed mappings.
+selection remains available as a compact detected-sheet list, and selecting a
+sheet reveals that sheet's columns and samples inline.
 The existing staging, validation, authorization, audit, reconciliation,
 approval, and commit contracts remain binding.
 
@@ -40,6 +41,10 @@ approval, and commit contracts remain binding.
    rollback controls.
 10. Keep technical profile, adapter, stock type, dates, and AI options in
     collapsed **Advanced Mapping**.
+11. Show every detected workbook sheet in a compact, stage-specific list with
+    detected purpose and row/column counts. Users may select or clear sheets;
+    selecting a sheet reveals that sheet's columns, field matches, and sample
+    values inline. Never render the sheets as a large card grid.
 
 ## Design
 
@@ -52,6 +57,11 @@ headers, detected purpose, or value shape are relevant; include “View all
 columns.” Show organizations as a concise grouped list by source sheet and
 allow each sheet assignment to be changed independently. Billing is an
 optional summary/reference section. Do not display a sheet-card grid.
+
+The detected-sheet list remains available in each relevant stage. Selecting a
+sheet expands its columns in place and limits that stage's field suggestions
+to the selected sheet set. Auto-detected sheets begin selected and may be
+cleared; choosing a field source selects its sheet automatically.
 
 Reuse workbook discovery mapping suggestions, distinct sample values,
 detected roles, and the existing server staging path. Client-side suggestions
@@ -72,6 +82,7 @@ continues to apply. No Apple-platform conformance is claimed.
 - [x] Keep organization mappings sheet-specific and support multiple parties.
 - [x] Preserve Customer Item Code separation and inventory overlap safeguards.
 - [x] Summarize optional billing references without displaying all sheets.
+- [x] Show all detected sheets in compact lists and reveal selected sheet columns.
 - [x] Preserve server staging, review, correction, confirmation, and integrity.
 - [ ] Update mapping, overlap, authorization, and wizard coverage.
 

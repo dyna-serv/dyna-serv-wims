@@ -246,6 +246,7 @@ Approval amendment sign-off:
 - [x] Keep organization mappings sheet-specific and support multiple parties.
 - [x] Preserve Customer Item Code separation and inventory overlap safeguards.
 - [x] Summarize optional billing references without displaying all sheets.
+- [x] Show all detected sheets in compact lists and reveal selected sheet columns.
 - [x] Preserve server staging, review, correction, confirmation, and integrity.
 - [ ] Update mapping, overlap, authorization, and wizard coverage.
 
