@@ -7,7 +7,6 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { boxesToPieces } from "@/lib/inventory/quantities";
 import { PDF_FONT_SIZE, PDF_PAGE, PDF_THEME, PDF_TYPE_SCALE } from "@/lib/documents/pdf-theme";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
-import { loadDocumentLogo } from "@/lib/documents/logo-image";
 
 type RouteParams = { params: Promise<{ wrrId: string }> };
 
@@ -83,10 +82,6 @@ export async function GET(_request: Request, { params }: RouteParams) {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const template = await getDocumentTemplate(db);
-  const logo = await loadDocumentLogo(template.logoUrl);
-  const logoImage = logo
-    ? logo.format === "png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes)
-    : null;
   const usableWidth = PAGE.width - MARGIN * 2;
   const totalTableWidth = COLUMNS.reduce((sum, column) => sum + column.width, 0);
   const scale = usableWidth / totalTableWidth;
@@ -95,16 +90,11 @@ export async function GET(_request: Request, { params }: RouteParams) {
   let page = pdf.addPage([PAGE.width, PAGE.height]);
   let y = PAGE.height - MARGIN;
   const drawPageHeader = (continued = false) => {
-    if (logoImage) page.drawImage(logoImage, { x: MARGIN, y: y - 25, width: 28, height: 28 });
-    const textX = MARGIN + (logoImage ? 36 : 0);
-    page.drawText(template.companyName, { x: textX, y, size: PDF_TYPE_SCALE.title, font: bold, color: PDF_THEME.ink });
-    if (template.subtitle) page.drawText(template.subtitle, { x: textX, y: y - 14, size: BODY, font: bold, color: PDF_THEME.muted });
-    if (template.facilityAddress) page.drawText(template.facilityAddress.slice(0, 120), { x: textX, y: y - 27, size: BODY, font, color: PDF_THEME.muted });
-    if (template.contactInfo) page.drawText(template.contactInfo.slice(0, 125), { x: textX, y: y - 40, size: BODY, font, color: PDF_THEME.muted });
-    page.drawText(`DOC REF: ${wrr.wrrNumber}`, { x: PAGE.width - MARGIN - 190, y, size: BODY, font: bold, color: PDF_THEME.ink });
-    page.drawText(`Date: ${(wrr.confirmedAt ?? wrr.createdAt).toISOString().slice(0, 10)}  ${wrr.status.toUpperCase()}${continued ? "  (CONTINUED)" : ""}`, { x: PAGE.width - MARGIN - 260, y: y - 18, size: BODY, font, color: PDF_THEME.muted });
-    y -= 56;
-    page.drawText("WAREHOUSE RECEIVING REPORT (WRR)", { x: MARGIN, y, size: PDF_TYPE_SCALE.section, font: bold, color: PDF_THEME.ink });
+    page.drawText(template.companyName, { x: MARGIN, y, size: BODY, font: bold, color: PDF_THEME.ink });
+    page.drawText(`WRR ${wrr.wrrNumber}`, { x: PAGE.width - MARGIN - 190, y, size: BODY, font: bold, color: PDF_THEME.ink });
+    page.drawText(`Date: ${(wrr.confirmedAt ?? wrr.createdAt).toISOString().slice(0, 10)}  Status: ${wrr.status.toUpperCase()}${continued ? "  (CONTINUED)" : ""}`, { x: PAGE.width - MARGIN - 310, y: y - 15, size: BODY, font, color: PDF_THEME.muted });
+    y -= 31;
+    page.drawText("WAREHOUSE RECEIVING REPORT", { x: MARGIN, y, size: PDF_TYPE_SCALE.section, font: bold, color: PDF_THEME.ink });
     y -= 20;
     const meta = [
       ["VENDOR / SUPPLIER", `${wrr.vendorPartyName ?? "—"}${wrr.vendorPartyCode ? ` (${wrr.vendorPartyCode})` : ""}`],
@@ -208,7 +198,13 @@ export async function GET(_request: Request, { params }: RouteParams) {
     totalX += columns[index + 7].width;
   });
   y -= totalsHeight;
-  page.drawText("Received By: ____________________     Checked & QC Verified By: ____________________     Authorized Supervisor: ____________________", { x: MARGIN, y: y - 18, size: BODY, font, color: PDF_THEME.ink });
+  const signatureLabels = ["Received by", "QC verified by", "Authorized supervisor"];
+  const signatureWidth = usableWidth / signatureLabels.length;
+  signatureLabels.forEach((label, index) => {
+    const x = MARGIN + signatureWidth * index;
+    page.drawText(label, { x, y: y - 20, size: BODY, font, color: PDF_THEME.ink });
+    page.drawLine({ start: { x, y: y - 38 }, end: { x: x + signatureWidth - 16, y: y - 38 }, thickness: 0.6, color: PDF_THEME.grid });
+  });
 
   const bytes = await pdf.save();
   const body = new ArrayBuffer(bytes.byteLength);
