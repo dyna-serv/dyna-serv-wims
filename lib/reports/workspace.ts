@@ -5,6 +5,7 @@ export const REPORT_PANELS = {
   heatmap: { label: "Activity heatmap", minW: 6, defaultW: 12, defaultH: 6, financial: false },
   vmi: { label: "VMI billing", minW: 6, defaultW: 12, defaultH: 6, financial: true },
   trading: { label: "Trading margin", minW: 6, defaultW: 12, defaultH: 6, financial: true },
+  monetization: { label: "Inventory value & monetization", minW: 6, defaultW: 12, defaultH: 6, financial: true },
   archive: { label: "Report archive", minW: 6, defaultW: 12, defaultH: 5, financial: false },
 } as const;
 

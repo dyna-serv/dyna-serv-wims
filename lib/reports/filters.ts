@@ -27,6 +27,17 @@ export function reportRangeInstants(range: ReportRange) {
   return { startDate: new Date(`${range.from}T00:00:00+08:00`), endDate: new Date(new Date(`${range.to}T00:00:00+08:00`).valueOf() + 86_400_000 - 1) };
 }
 
+export function previousReportRange(range: ReportRange): ReportRange {
+  const { startDate, endDate } = reportRangeInstants(range);
+  const durationMs = endDate.valueOf() - startDate.valueOf() + 1;
+  const previousStart = new Date(startDate.valueOf() - durationMs);
+  const previousEnd = new Date(startDate.valueOf() - 1);
+  const date = (value: Date) => new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(value);
+  return { from: date(previousStart), to: date(previousEnd), interval: range.interval, flow: range.flow };
+}
+
 export function reportFilterStorageKey(accountId: string) {
   return `dyna-serv:reports-filters:v1:${accountId}`;
 }

@@ -1,6 +1,9 @@
 # Dashboard Customization — Design
 
 The approved [daily productivity design](daily-productivity-amendment/design.md) extends the design below.
+The approved [office visual refresh design](office-visual-refresh-amendment/design.md)
+updates office widget/chart hierarchy while preserving customization and the
+floor/office boundary.
 
 Status: Approved
 Updated: 2026-12-10

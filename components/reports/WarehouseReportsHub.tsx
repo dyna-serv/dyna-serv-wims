@@ -16,7 +16,8 @@ import type {
 } from "./types";
 import type { HeatmapCellDatum } from "@/components/dashboard/types";
 import { ReportsHeader } from "./ReportsHeader";
-import { ReportKpis, type ReportKpisProps } from "./ReportKpis";
+import { ReportKpis } from "./ReportKpis";
+import type { PeriodComparison } from "@/components/analytics/types";
 import { VmiBillingTable } from "./VmiBillingTable";
 import { TradingMarginSection } from "./TradingMarginSection";
 import { ThroughputSection } from "./ThroughputSection";
@@ -30,9 +31,13 @@ import { exportRawTransactionsCsvAction } from "@/lib/actions/reports";
 import type { DocumentTemplate } from "@/lib/documents/document-template";
 import { ReportWorkspace } from "./ReportWorkspace";
 import { reportRangeFromParams, type ReportRange } from "@/lib/reports/filters";
+import { ModelMonetizationPanel } from "@/components/reports/ModelMonetizationPanel";
+import type { ModelMonetizationReport } from "@/lib/analytics/queries/monetization";
 
 export interface WarehouseReportsHubProps {
-  kpis?: ReportKpisProps["kpis"];
+  /** @deprecated Retained for callers during migration to the period-comparison KPI. */
+  kpis?: { valuationTotal?: number; vmiAccruedStorage?: number; tradingGrossRevenue?: number; tradingMarginPct?: number; tradingCogs?: number; otifRatePct?: number; activeLotsCount: number };
+  movementComparison?: PeriodComparison;
   vmiBillingRows?: VmiBillingRow[];
   tradingMargin?: {
     marginHistory: TradingMarginRow[];
@@ -47,11 +52,12 @@ export interface WarehouseReportsHubProps {
   canExport?: boolean;
   accountId?: string;
   reportRange?: ReportRange;
+  monetization?: ModelMonetizationReport;
   documentTemplate?: DocumentTemplate;
 }
 
 export function WarehouseReportsHub({
-  kpis,
+  movementComparison,
   vmiBillingRows,
   tradingMargin,
   throughput,
@@ -63,6 +69,7 @@ export function WarehouseReportsHub({
   canExport = false,
   accountId = "",
   reportRange = reportRangeFromParams({}),
+  monetization,
 }: WarehouseReportsHubProps) {
   const router = useRouter();
   const applyRange = useCallback((range: ReportRange) => {
@@ -73,7 +80,6 @@ export function WarehouseReportsHub({
     url.searchParams.set("flow", range.flow);
     router.replace(`${url.pathname}?${url.searchParams.toString()}`, { scroll: false });
   }, [router]);
-  const activeKpis = kpis;
   const activeThroughput = throughput;
   const activeTradingMargin = tradingMargin;
   const activeDeliverySla = deliverySla;
@@ -243,10 +249,11 @@ export function WarehouseReportsHub({
         accountId={accountId}
         canReadFinancial={canReadFinancial}
         panels={{
-          overview: <ReportKpis kpis={activeKpis} canReadFinancial={canReadFinancial} />,
+          overview: <ReportKpis comparison={movementComparison} />,
           throughput: <ThroughputSection initialData={activeThroughput} />,
           conformance: <DeliveryPerformanceReport initialData={activeDeliverySla} />,
           heatmap: <MonthlyHeatmap initialGrid={heatmap} selectedMonth={heatmapMonth} />,
+          ...(canReadFinancial ? { monetization: <ModelMonetizationPanel report={monetization} range={reportRange} /> } : {}),
           ...(canReadFinancial ? {
             vmi: <VmiBillingTable initialData={activeVmiBillingRows} onAuditDwellTime={handleAuditDwellTime} />,
             trading: <TradingMarginSection initialData={activeTradingMargin} />,

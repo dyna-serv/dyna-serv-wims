@@ -357,9 +357,10 @@ export const DEFAULT_DASHBOARD_CONFIGURATION: DashboardConfiguration = {
   widgets: [
     createDefaultWidget("work-queue", "Current Work", "work-queue-1", { x: 0, y: 0, w: 7, h: 8 }),
     createDefaultWidget("activity-calendar", "Calendar", "activity-calendar-1", { x: 7, y: 0, w: 5, h: 8 }),
-    createDefaultWidget("stock-health", "Inventory Health & Operations", "stock-health-1", { x: 0, y: 8, w: 7, h: 7 }),
+    createDefaultWidget("movement-trend", "Monthly Flow Movement", "movement-trend-1", { x: 0, y: 8, w: 7, h: 7 }),
     createDefaultWidget("location-occupancy", "Warehouse Occupancy", "location-occupancy-1", { x: 7, y: 8, w: 5, h: 7 }),
-    createDefaultWidget("recent-activity", "Recent Activity", "recent-activity-1", { x: 0, y: 15, w: 12, h: 5 }),
+    createDefaultWidget("stock-health", "Inventory Health & Operations", "stock-health-1", { x: 0, y: 15, w: 7, h: 7 }),
+    createDefaultWidget("recent-activity", "Recent Activity", "recent-activity-1", { x: 7, y: 15, w: 5, h: 7 }),
   ],
 };
 

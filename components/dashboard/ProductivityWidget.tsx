@@ -165,7 +165,7 @@ export function ProductivityWidget({ widgetKey, title, data, period = "today", c
   }
   const compactWidget = widgetKey === "work-queue" || widgetKey === "actionable-alerts";
   return <section data-dashboard-widget={widgetKey} className={`flex ${compactWidget ? "" : "h-full"} min-w-0 flex-col ${compact ? "gap-1 p-2 sm:p-2" : compactWidget ? "gap-3 p-3 sm:p-3" : "gap-3 p-3 sm:p-4"} rounded-xl border border-border bg-surface-white shadow-elevation-1 ${widgetKey === "work-queue" ? styles.workQueueWidget : ""}`}>
-    <h2 className="font-body text-[16px] font-semibold leading-5 text-on-surface">{title}</h2>
+    <h2 className="font-body text-[14px] font-semibold leading-5 text-on-surface">{title}</h2>
     {content}
   </section>;
 }

@@ -88,7 +88,7 @@ export function WaterfallChart({
     <div className="w-full rounded-xl border border-outline-variant/30 bg-surface-white p-5 shadow-elevation-1">
       {title && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-          <h3 className="font-heading text-headline-sm font-semibold text-on-surface">
+          <h3 className="font-heading text-[14px] leading-5 font-semibold text-on-surface">
             {title}
           </h3>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-text-grey">

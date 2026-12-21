@@ -323,3 +323,53 @@ Status: Approved by both required leads, as reported by the user on
 
 - [x] Technical Lead: User-reported approval, 2026-12-20.
 - [x] Product/Operations Lead: User-reported approval, 2026-12-20.
+
+## Approved amendment — Model-specific value and monetization (2026-12-20)
+
+Implementation is authorized by the Product Owner and standing System
+second-approver sign-off recorded in
+`amendment-model-specific-value-and-monetization.md`.
+
+1. Add a financial value and monetization panel to `/reports`, gated by
+   `reporting.financial_read` in both page loading and query projection. Add
+   VMI and Trading model selection and preserve date/model selection in URL
+   parameters. Leave Supplies unavailable until its valuation basis is
+   approved.
+2. VMI metrics must reuse `vmi_daily_balance_ledger`, VMI billing-period,
+   charge-line, and payment records as appropriate. Report occupied/billed
+   CBM-days, accrued charges, and distinct issued/paid/outstanding measures
+   only when their canonical records support them. Use existing period bounds
+   and contract-calculated storage amounts. Do not calculate from current CBM
+   times rate. Link to `/billing-pricing` with supported month/year, section,
+   subtab, and party parameters.
+3. Trading period flows must use immutable `trading_invoice_lines` sale
+   snapshots and canonical dispatched pick-list associations, matching the
+   Billing & Pricing ledger. Current owned stock value and aged stock are
+   separate snapshots using remaining canonical lot balances, cost basis, and
+   confirmed receiving history. Do not use current item price as a historical
+   sale price, arbitrary defaults, or an age-only claim that an item is unsold.
+   Link sales/margin to the Trading ledger with supported period parameters.
+4. Render separate VMI CBM/charge trends and Trading sales/COGS/margin plus
+   owned/aged stock value trends. Provide text summaries and an accessible data
+   table. Label currency, source period, snapshot as-of date, and valuation
+   basis. Do not combine currencies.
+5. Reuse source semantics from `lib/billing/queries/vmi-ledger.ts` and
+   `lib/billing/queries/trading-margin.ts`; keep billing page edits out of
+   scope. Report any data-source gap with an unavailable state instead of a
+   fabricated zero.
+6. Preserve existing local changes in reports components and query modules;
+   integrate through minimal scoped additions or new files.
+7. Verify query authorization, period/model filtering, ledger reconciliation,
+   empty/unavailable state, chart accessibility, and direct destination links.
+   Record all verification evidence before marking implementation complete.
+
+Implementation dependencies: Specs 12 and 13 remain the billing source owners;
+this report consumes their canonical data and does not change their pricing,
+posting, or settlement behavior.
+
+## Office dashboard and reports visual refresh (2026-12-21)
+
+See `office-visual-refresh-amendment/tasks.md` for the approved hierarchy,
+comparison, motion, chart-selection, state, and customization checklist. Keep
+both this checklist and the linked amendment open until runtime and browser
+verification evidence is recorded.

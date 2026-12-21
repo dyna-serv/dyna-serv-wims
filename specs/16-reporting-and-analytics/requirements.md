@@ -2,6 +2,10 @@
 
 The approved [report workspace amendment](report-workspace-amendment.md) adds
 personal layout and chart choices to the office reporting surface.
+The [model-specific value and monetization amendment](amendment-model-specific-value-and-monetization.md)
+defines distinct VMI warehousing revenue and Trading owned-capital/sales
+reporting. Its requirements, design, tasks, and sign-offs are recorded in the
+linked approved amendment.
 
 Status: Approved
 Updated: 2026-08-14 (Aligned with Unified UI/UX & Visual Design System)

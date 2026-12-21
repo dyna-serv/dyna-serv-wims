@@ -24,6 +24,7 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
   const marginData = initialData?.marginHistory ?? [];
   const categoryData = initialData?.categoryBreakdown ?? [];
   const latest = marginData[marginData.length - 1];
+  const previous = marginData[marginData.length - 2];
   const columns = useMemo<ColumnDef<TradingCategoryPerformance>[]>(() => [
     {
       accessorKey: "category",
@@ -52,12 +53,18 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
       <div className="flex min-w-0 flex-col rounded-xl border border-border bg-surface-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
           <div>
-            <h2 className="text-[16px] font-semibold leading-5 text-on-surface">Trading revenue and margin</h2>
+            <h2 className="text-[14px] font-semibold leading-5 text-on-surface">Trading revenue and margin</h2>
             <p className="mt-1 text-[14px] leading-5 text-text-grey">Revenue and cost of goods sold in USD, with realized margin</p>
           </div>
-          {latest && <div className="rounded-lg bg-surface-light-grey px-3 py-2">
-            <span className="block text-[12px] text-text-grey">{latest.period} margin</span>
-            <span className="text-[20px] font-semibold tabular-nums text-brand-navy">{latest.marginPct}%</span>
+          {latest && <div className="min-w-44 rounded-lg bg-surface-light-grey px-3 py-2">
+            <span className="block text-[12px] leading-4 text-text-grey">{latest.period} realized margin</span>
+            <span className="block text-[24px] leading-7 font-semibold tabular-nums text-brand-navy">{latest.marginPct}%</span>
+            {previous ? <span className={`mt-1 block text-[12px] leading-4 font-semibold ${latest.marginPct >= previous.marginPct ? "text-status-available" : "text-status-held"}`}>
+              {latest.marginPct === previous.marginPct ? "No change" : `${latest.marginPct > previous.marginPct ? "↑" : "↓"} ${Math.abs(latest.marginPct - previous.marginPct).toLocaleString(undefined, { maximumFractionDigits: 1 })} percentage points`} vs {previous.period}
+            </span> : <span className="mt-1 block text-[12px] leading-4 text-text-grey">No prior-period comparison</span>}
+            <span className={`mt-1 block text-[12px] leading-4 font-medium ${latest.marginPct >= latest.targetMarginPct ? "text-status-available" : "text-status-held"}`}>
+              {latest.marginPct >= latest.targetMarginPct ? "At or above" : "Below"} target of {latest.targetMarginPct}%
+            </span>
           </div>}
         </div>
         {marginData.length ? <>
@@ -93,7 +100,7 @@ export function TradingMarginSection({ initialData }: TradingMarginSectionProps)
         </> : <p role="status" className="mt-4 rounded-lg bg-surface-light-grey p-4 text-[14px] text-text-grey">No trading margin history is available.</p>}
       </div>
       <div className="min-w-0 rounded-xl border border-border bg-surface-white p-4">
-        <h2 className="text-[16px] font-semibold leading-5 text-on-surface">Product line margins</h2>
+        <h2 className="text-[14px] font-semibold leading-5 text-on-surface">Product line margins</h2>
         <p className="mt-1 border-b border-border pb-3 text-[14px] leading-5 text-text-grey">Revenue and realized margin by category</p>
         <div className="mt-3 min-w-0">
           <DataTable columns={columns} data={categoryData} enableGlobalSearch={false} initialPageSize={5} stickyColumnIds={["category"]} emptyMessage="No category margin data is available." />

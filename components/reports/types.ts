@@ -1,5 +1,7 @@
 // TypeScript definitions for Warehouse Reports & Financial Settlement Hub
 
+import type { MovementPeriodComparison } from "@/components/analytics/types";
+
 export type DateHorizon = "7D" | "30D" | "90D" | "custom";
 
 export type FacilityZone = "all" | string;

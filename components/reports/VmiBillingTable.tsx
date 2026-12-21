@@ -190,7 +190,7 @@ export function VmiBillingTable({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-border pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="font-heading text-headline-sm font-bold text-text-primary flex items-center gap-2">
+            <h3 className="font-heading text-[14px] leading-5 font-bold text-text-primary flex items-center gap-2">
               <Receipt size={18} className="text-primary" />
               VMI Client Storage &amp; CBM Billing Reconciliation
             </h3>
@@ -246,7 +246,7 @@ export function VmiBillingTable({
             <article className="rounded-xl border border-border bg-surface-white p-4 shadow-xs">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h4 className="font-heading text-body-md font-bold text-text-primary">{item.clientName}</h4>
+                  <h4 className="font-heading text-[14px] leading-5 font-bold text-text-primary">{item.clientName}</h4>
                   <p className="font-mono text-xs text-text-secondary">{item.clientCode} · {item.contactPerson}</p>
                 </div>
                 <Badge size="sm" variant={item.billingStatus === "Ready to Invoice" || item.billingStatus === "Paid" ? "success" : item.billingStatus === "Draft Generated" ? "primary" : "neutral"}>{item.billingStatus}</Badge>

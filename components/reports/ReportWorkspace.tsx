@@ -91,8 +91,11 @@ export function ReportWorkspace({ accountId, canReadFinancial, panels }: Props) 
       const raw = storageKey ? window.localStorage.getItem(storageKey) : null;
       if (raw) restored = parseReportPanels(JSON.parse(raw), available, canReadFinancial);
     } catch { /* Browser storage may be disabled or contain invalid JSON. */ }
-    setSaved(restored ?? defaults);
-    setDraft(restored ?? defaults);
+    const migrated = restored
+      ? packReportPanels([...restored, ...available.filter((key) => !restored!.some((panel) => panel.key === key)).map((key) => ({ key, x: 0, y: 0, w: REPORT_PANELS[key].defaultW, h: REPORT_PANELS[key].defaultH }))])
+      : defaults;
+    setSaved(migrated);
+    setDraft(migrated);
     setEditing(false);
     setSelected(null);
     setAddKey("");

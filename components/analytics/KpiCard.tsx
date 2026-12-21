@@ -22,26 +22,27 @@ export type KpiCardProps = {
   label: string;
   value: number | string;
   trend: Trend;
+  comparisonLabel: string;
   icon: ReactNode;
   statusColor?: StatusToken;
   linkTo?: string;
 };
 
-export function KpiCard({ label, value, trend, icon, statusColor, linkTo }: KpiCardProps) {
-  const ariaLabel = `${label}: ${value}, ${trendLabel(trend)}`;
+export function KpiCard({ label, value, trend, comparisonLabel, icon, statusColor, linkTo }: KpiCardProps) {
+  const ariaLabel = `${label}: ${value}, ${trendLabel(trend)} vs ${comparisonLabel}`;
   const content = (
     <div
       aria-label={ariaLabel}
-      className="group min-w-0 rounded-xl bg-surface-white p-6 shadow-elevation-1 transition-transform duration-150 hover:scale-[1.02] focus-within:ring-2 focus-within:ring-brand-navy"
+      className="group min-w-0 rounded-xl border border-border bg-surface-white p-4 transition-colors duration-150 hover:border-brand-navy/40 motion-reduce:transition-none focus-within:ring-2 focus-within:ring-brand-navy"
     >
       <div className="mb-4 flex items-center text-brand-navy" aria-hidden="true">{icon}</div>
-      <div className={`wrap-break-word font-heading text-data-display font-semibold ${statusColor ? valueClass[statusColor] : "text-on-surface"}`}>
+      <div className={`wrap-break-word font-heading text-[24px] leading-7 font-semibold tabular-nums ${statusColor ? valueClass[statusColor] : "text-on-surface"}`}>
         {value}
       </div>
-      <div className="mt-2 wrap-break-word font-label text-label font-semibold uppercase tracking-wider text-text-grey">{label}</div>
-      <div className={`mt-4 flex items-center gap-2 font-label text-body-sm font-semibold ${trendClass(trend.direction)}`}>
+      <div className="mt-2 wrap-break-word font-label text-[14px] leading-5 font-medium text-text-grey">{label}</div>
+      <div className={`mt-3 flex items-center gap-2 font-label text-[14px] leading-5 font-medium ${trendClass(trend.direction)}`}>
         <span aria-hidden="true" className="text-body-lg">{trendSymbol(trend.direction)}</span>
-        <span>{trend.pct}% {trend.direction === "flat" ? "no change" : trend.direction === "up" ? "increase" : "decrease"}</span>
+        <span>{trend.direction === "flat" ? `No change vs ${comparisonLabel}` : `${trend.pct}% ${trend.direction === "up" ? "increase" : "decrease"} vs ${comparisonLabel}`}</span>
       </div>
     </div>
   );

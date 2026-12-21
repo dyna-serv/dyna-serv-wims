@@ -20,15 +20,16 @@ import { WarehouseReportsHub } from "@/components/reports/WarehouseReportsHub";
 import { db } from "@/lib/db/client";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 import {
-  getReportsExecutiveKpis,
   getVmiBillingReconciliationReport,
   getTradingMarginReport,
   getThroughputReport,
   getDeliveryPerformanceReport,
   getReportArchiveList,
+  getMovementComparisonReport,
 } from "@/lib/db/queries/reports";
 import { getDashboardHeatmapData } from "@/lib/db/queries/dashboard";
 import { reportRangeFromParams } from "@/lib/reports/filters";
+import { getModelMonetizationReport } from "@/lib/analytics/queries/monetization";
 
 const REPORT_QUERY_TIMEOUT_MS = 8_000;
 
@@ -97,16 +98,16 @@ export default async function ReportsPage({
 
   // Fetch live reports datasets in parallel
   const [
-    kpis,
     vmiBillingRows,
     tradingMargin,
     throughput,
     deliverySla,
     archiveItems,
     heatmap,
+    monetization,
     documentTemplate,
+    movementComparison,
   ] = await Promise.all([
-    loadReport(() => getReportsExecutiveKpis(canReadFinancial)),
     canReadFinancial
       ? loadReport(getVmiBillingReconciliationReport)
       : Promise.resolve([]),
@@ -117,13 +118,15 @@ export default async function ReportsPage({
     loadReport(() => getDeliveryPerformanceReport(reportRange)),
     loadReport(() => getReportArchiveList(canReadFinancial)),
     loadReport(() => getDashboardHeatmapData(heatmapMonth)),
+    canReadFinancial ? loadReport(() => getModelMonetizationReport(reportRange)) : Promise.resolve(undefined),
     getDocumentTemplate(db),
+    loadReport(() => getMovementComparisonReport(reportRange)),
   ]);
 
   return (
     <div className="mx-auto max-w-container px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
       <WarehouseReportsHub
-        kpis={kpis}
+        movementComparison={movementComparison}
         vmiBillingRows={vmiBillingRows}
         tradingMargin={tradingMargin}
         throughput={throughput}
@@ -132,6 +135,7 @@ export default async function ReportsPage({
         heatmap={heatmap}
         heatmapMonth={heatmapMonth}
         canReadFinancial={canReadFinancial}
+        monetization={monetization}
         canExport={exportPerm.kind === "authorized"}
         reportRange={reportRange}
         accountId={permResult.kind === "authorized" ? permResult.context.userId : financialPerm.kind === "authorized" ? financialPerm.context.userId : ""}

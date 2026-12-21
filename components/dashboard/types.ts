@@ -3,6 +3,7 @@
 export type FlowTypeFilter = "all" | "vmi" | "trading" | "supplies";
 
 export interface DashboardKpiData {
+  movementComparison?: import("@/components/analytics/types").MovementPeriodComparison;
   valuation: {
     total: number;
     trendPct: number;

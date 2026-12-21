@@ -4132,3 +4132,32 @@ Reviewed Apple HIG Buttons, Color, Dark Mode, and Accessibility. Applied the
 relevant guidance as accessible web patterns: consistent interactive color,
 separate adapted dark and light colors, and legible foreground contrast. No
 Apple-platform conformance is claimed.
+
+## 2026-12-21 — Approved office dashboard and reports visual refresh
+
+The Product Owner approved a coordinated compact, chart-led refresh for the
+office dashboard and Reports & Analytics. Dashboard and report panel headings
+use 14px typography, with KPI values and meaningful charts as the visual focus.
+Existing dashboard and report customization, keyboard alternatives, role/data
+scope, financial gates, canonical data sources, and floor-priority presentation
+remain in force. Implementation is authorized by the linked Spec 27 and Spec 16
+office-visual-refresh amendments; their task checklists remain open pending
+implementation and recorded verification. The shared plan is
+`office-dashboard-reports-visual-refresh-plan-2026-12-21.md`.
+
+No new chart framework or query library was added. Dashboard movement
+comparisons use operational `inventory_transactions` receiving/pick quantities
+for the rolling last seven days against the preceding seven days, grouped by
+Inventory Model. Reports movement compares the selected range against the
+preceding range of equal duration. VMI and Trading comparisons use their
+canonical daily ledger records. Live queue counts and stock snapshots remain
+labeled as current operational facts instead of receiving fabricated
+historical comparisons. The default dashboard keeps Current Work and Calendar
+first, then places the 7/12-width movement chart beside the 5/12-width
+occupancy breakdown. Implementation and browser/accessibility verification
+remain open; no validation is claimed here.
+
+For the redesign, local `unslop` and `ui-ux-pro-max` guidance and current Apple
+HIG Charts, Motion, Accessibility, and Layout topics were reviewed and
+translated to accessible web patterns. No Apple-platform conformance is
+claimed.

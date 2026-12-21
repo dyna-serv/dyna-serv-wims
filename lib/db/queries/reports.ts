@@ -16,8 +16,9 @@ import { resolveManilaLedgerDate } from "@/lib/billing/vmi-manila-time";
 import { generatedDocuments } from "@/lib/db/schema/documents";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { locations } from "@/lib/db/schema/locations";
-import { reportRangeFromParams, reportRangeInstants, type ReportInterval, type ReportRange } from "@/lib/reports/filters";
+import { previousReportRange, reportRangeFromParams, reportRangeInstants, type ReportInterval, type ReportRange } from "@/lib/reports/filters";
 import { getDeliveryConformanceTrend } from "@/lib/analytics/queries/conformance";
+import type { PeriodComparison } from "@/components/analytics/types";
 import type {
   VmiBillingRow,
   TradingMarginRow,
@@ -347,6 +348,26 @@ export async function getThroughputReport(interval: ReportInterval = "daily", ra
     console.error("Error fetching throughput report:", error);
     throw error;
   }
+}
+
+/** Operational movement for the selected range compared with the immediately preceding range of equal duration. */
+export async function getMovementComparisonReport(range: ReportRange): Promise<PeriodComparison> {
+  const prior = previousReportRange(range);
+  const [currentRows, previousRows] = await Promise.all([
+    getThroughputReport(range.interval, range),
+    getThroughputReport(range.interval, {
+      ...prior,
+    }),
+  ]);
+  const current = currentRows.reduce((sum, row) => sum + row.inboundQty + row.outboundQty, 0);
+  const previous = previousRows.reduce((sum, row) => sum + row.inboundQty + row.outboundQty, 0);
+  return {
+    current,
+    previous,
+    percentChange: previous > 0 ? Number((((current - previous) / previous) * 100).toFixed(1)) : null,
+    currentLabel: `${range.from} to ${range.to}`,
+    previousLabel: `${prior.from} to ${prior.to}`,
+  };
 }
 
 /**
