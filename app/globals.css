@@ -2522,9 +2522,9 @@ html[data-reduced-motion="true"] [role="button"]:not([data-surface="floor"] *) {
   :is([data-testid="desktop-sidebar"], [role="dialog"][aria-label="Navigation menu"])
     a[data-testid^="nav-entry-"]:not([data-active="true"]):not([aria-current="page"]):hover {
     color: #ffffff !important;
-    background-color: #203354 !important;
+    background-color: #173da8 !important;
     border-color: transparent !important;
-    box-shadow: inset 0 0 0 1px #8ca5d3 !important;
+    box-shadow: inset 0 0 0 1px #b8d0ff !important;
   }
   :is([data-testid="desktop-sidebar"], [role="dialog"][aria-label="Navigation menu"])
     a[data-testid^="nav-entry-"]:is([data-active="true"], [aria-current="page"]):hover {
@@ -2541,11 +2541,17 @@ html[data-reduced-motion="true"] [role="button"]:not([data-surface="floor"] *) {
     :is(button, a, [role="tab"]):not([aria-selected="true"]):not([data-tab-active="true"]):not([aria-current="page"]):hover {
     color: var(--color-primary) !important;
     background-color: transparent !important;
-    box-shadow: inset 0 0 0 1px var(--color-outline-variant) !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 -2px 0 var(--color-primary) !important;
   }
   :is([role="tablist"], [data-tab-navigation], [data-floor-tabs], nav[aria-label*="sections" i])
     :is(button, a, [role="tab"]):is([aria-selected="true"], [data-tab-active="true"], [aria-current="page"]):hover {
     background-color: transparent !important;
     box-shadow: none !important;
   }
+}
+
+/* Keep the sidebar toggle responsive while its width animates. */
+[data-testid="desktop-sidebar"] {
+  will-change: width;
 }
