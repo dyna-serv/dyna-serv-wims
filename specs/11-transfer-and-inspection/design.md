@@ -1,18 +1,7 @@
 # Transfer & Inspection — Design
 
 Status: Approved
-
-## Approved amendment — pallet-only handling identity (2026-12-17)
-
-Current physical placement belongs to a pallet. A sampling/breakout event records item-scoped lot, quantity, source Pallet ID/location, destination and actor; when the physical remainder is separated, identify the child pallet and preserve parent lineage. Do not print or scan a one-carton identity. This does not bypass inspection holds, transfer authorization, capacity, or immutable movement history.
-
-- Product Owner: User, explicit approval in conversation, 2026-12-17.
-- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-08-06
-
-## Approved pallet handling-unit transfer amendment — 2026-12-15
-
-Use the movement and quantity-conservation contract in [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Integrate pallet identity into the existing transfer executor; do not introduce a second transfer ledger or bypass approval, reservation, occupancy, or capacity checks. A physical pallet has one current location; separated stock is represented by its current handling unit.
 
 ## 1. Design intent
 
@@ -323,6 +312,12 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - Case per lot group, linked to the quarantined lot segment and the WRR line.
-- Sampling is a breakout event (`23` rule). It records the carton and Inspection location while retaining the original pallet reference. A physical label is only an identification exception, not a prerequisite to move the sampled stock.
+- Sampling records a quantity by item-scoped lot and source Pallet ID. It writes a pallet event before the sampled quantity moves to an Inspection position; no individual box identity is created.
 - Outcome transitions update `lot_location_balances` and `lots` status; they do not reopen the receiving line.
 - Open: stored-stock case grain, sampling rule, hold reasons, re-inspection (`amendment-inspection-sampling-and-holds.md` §4).
+
+## Spec 14 quarantine-notice lifecycle contract (2026-12-18)
+
+Opening a quarantine-linked inbound inspection case emits a `quarantine` attention notice to current global `inspection.resolve` capability holders through Spec 14. When the case is resolved, its notice is expired by the linked `wrr_item` source ID. The notice is generic, links to Master Inventory, and never changes the inspection case or disposition.
+
+Approval: Product Owner User and standing second approver, 2026-12-18, under the approved Spec 14 per-user-work-routing amendment.

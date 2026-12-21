@@ -1,2 +1,0 @@
-import { ReceivingRouteLoading } from "@/components/receiving/ReceivingRouteState";
-export default function Loading() { return <ReceivingRouteLoading step="Location assignment or pallet confirmation" />; }

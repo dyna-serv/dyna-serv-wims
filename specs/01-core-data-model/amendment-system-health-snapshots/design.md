@@ -10,7 +10,7 @@ retention). Spec 04 owns this operational table; Spec 01 owns its canonical
 inventory entry and reviews schema consistency. Spec 15 consumes only the
 bounded projection.
 
-## Approved canonical table
+## Proposed canonical table
 
 Table: `system_health_snapshots`.
 

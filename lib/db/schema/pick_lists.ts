@@ -5,6 +5,7 @@ import { parties } from "./parties";
 import { items } from "./items";
 import { locations } from "./locations";
 import { lots } from "./lots";
+import { userProfiles } from "./rbac";
 
 export const pickLists = pgTable("pick_lists", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -20,12 +21,12 @@ export const pickLists = pgTable("pick_lists", {
   deliveryReceiptUploadedAt: timestamp("delivery_receipt_uploaded_at"),
   deletedAt: timestamp("deleted_at"),
   pausedAt: timestamp("paused_at", { withTimezone: true }),
-  pausedByUserId: uuid("paused_by_user_id"),
+  pausedByUserId: uuid("paused_by_user_id").references(() => userProfiles.id),
   pauseReason: text("pause_reason"),
   pausedPhase: text("paused_phase"),
   pauseProgress: jsonb("pause_progress").$type<Record<string, unknown>>(),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
-  approvedByUserId: uuid("approved_by_user_id"),
+  approvedByUserId: uuid("approved_by_user_id").references(() => userProfiles.id),
 });
 
 export const pickListItems = pgTable("pick_list_items", {

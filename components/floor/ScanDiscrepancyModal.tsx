@@ -53,6 +53,7 @@ export function ScanDiscrepancyModal({
   contextRef,
 }: ScanDiscrepancyModalProps) {
   const primaryRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const dismiss = useCallback(() => {
     onClose();
@@ -64,6 +65,20 @@ export function ScanDiscrepancyModal({
     primaryRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") dismiss();
+      if (event.key !== "Tab") return;
+      const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? []);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -106,22 +121,22 @@ export function ScanDiscrepancyModal({
           title: "Barcode Not on This Document",
           description: `This label does not belong to any item or lot listed on ${contextType === "receiving" ? "WRR" : "Pick List"} ${contextRef || ""}. It may have been printed for a different document.`,
           recommendation: contextType === "receiving"
-            ? "Open the correct WRR and scan the Pallet ID assigned to that receiving pallet."
-            : "Check whether this Pallet ID belongs to a different dispatch or pick list.",
+            ? "Return to the WRR that printed this label, or print Unit Labels from the current WRR."
+            : "Check whether this carton belongs to a different shipment or pick list.",
           canEnroll: false,
         };
       case "duplicate_unit_scan":
       case "duplicate":
         return {
-          title: "Pallet ID Already Scanned",
-          description: "This Pallet ID has already been recorded for this workflow.",
-          recommendation: "Check the pallet status on screen. If you scanned a different pallet, scan its Pallet ID or ask a supervisor to review the record.",
+          title: "Duplicate Unit Scan",
+          description: "This specific carton or unit label has already been scanned and recorded in the system.",
+          recommendation: "Ensure you are not scanning the same box twice. If this is a new physical box, verify if a duplicate QR code was printed.",
           canEnroll: false,
         };
       case "over_quantity":
         return {
           title: "Quantity Exceeds Expected Baseline",
-          description: "The recorded carton quantity already meets the expected amount for this line.",
+          description: "All expected cartons/units for this line item have already been scanned.",
           recommendation: "If physical delivery has extra excess boxes, use the Overage Intake workflow or set aside for supervisor verification.",
           canEnroll: false,
         };
@@ -136,7 +151,7 @@ export function ScanDiscrepancyModal({
         return {
           title: "Scan State Changed",
           description: "Another scan updated this receiving line before this scan could be recorded.",
-          recommendation: "Refresh the receiving screen and check the saved pallet quantity before continuing.",
+          recommendation: "Refresh the receiving screen and scan the next physical carton once.",
           canEnroll: false,
         };
       case "invalid_barcode":
@@ -157,7 +172,7 @@ export function ScanDiscrepancyModal({
         return {
           title: "Pick Stage Not Complete",
           description: "This Pick List has not completed its approval and physical picking stage, so dispatch cannot be finalized yet.",
-          recommendation: "Complete the Pick List approval and source-pallet quantity checklist, then build and verify outbound Pallet IDs.",
+          recommendation: "Complete the Pick List approval, scan one matching QR for each committed location line, then confirm dispatch.",
           canEnroll: false,
         };
       case "invalid_status":
@@ -167,33 +182,12 @@ export function ScanDiscrepancyModal({
           recommendation: "Refresh the page and follow the approval or picking step shown above.",
           canEnroll: false,
         };
-      case "wrong_pick_list_handling_unit":
-        return {
-          title: "Pallet ID Belongs to Another Pick List",
-          description: "The scanned outbound Pallet ID was not issued for this Pick List.",
-          recommendation: "Scan or enter one of the outbound Pallet IDs shown on this dispatch screen.",
-          canEnroll: false,
-        };
-      case "outbound_handling_unit_not_verified":
-        return {
-          title: "Verify the Outbound Pallet First",
-          description: "An outbound Pallet ID has been issued, but its scan has not been confirmed for this Pick List.",
-          recommendation: "Scan the Pallet ID shown on this screen, then verify its manifest quantities.",
-          canEnroll: false,
-        };
-      case "handling_unit_manifest_mismatch":
-        return {
-          title: "Outbound Pallet Manifest Changed",
-          description: "The outbound pallet observations do not match this Pick List manifest. No stock was dispatched.",
-          recommendation: "Recount each item and lot on the outbound pallet. Ask a supervisor to review unresolved differences.",
-          canEnroll: false,
-        };
       case "wrong_item":
       case "wrong_lot":
         return {
           title: "Incorrect Item / Lot Scanned",
-          description: "The observed item/lot does not match the outbound pallet manifest.",
-          recommendation: "Hold the outbound pallet, recount its contents, and ask a supervisor to resolve any remaining difference.",
+          description: "The scanned box does not match the allocated Item Code or FIFO Lot Number for this pick list.",
+          recommendation: "Return this box to its storage rack and verify the exact location and lot number shown on the pick list.",
           canEnroll: false,
         };
       default:
@@ -211,6 +205,7 @@ export function ScanDiscrepancyModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="discrepancy-modal-title"

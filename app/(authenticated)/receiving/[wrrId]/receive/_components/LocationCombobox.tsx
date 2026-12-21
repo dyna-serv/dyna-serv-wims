@@ -7,8 +7,6 @@ export type LocationOption = {
   label: string;
   detail?: string;
   capacity?: { occupied: number; maximum: number; remaining?: number };
-  recommendationRank?: number;
-  searchTerms?: string[];
   disabled?: boolean;
 };
 
@@ -24,7 +22,6 @@ export function LocationCombobox({
   autoFocus = false,
   ariaDescribedBy,
   ariaLabel,
-  compact = false,
 }: {
   id: string;
   name?: string;
@@ -37,14 +34,12 @@ export function LocationCombobox({
   autoFocus?: boolean;
   ariaDescribedBy?: string;
   ariaLabel?: string;
-  compact?: boolean;
 }) {
   const [internalValue, setInternalValue] = useState(value ?? defaultValue);
   const selectedValue = value !== undefined ? value : internalValue;
   const selected = options.find((option) => option.id === selectedValue);
   const [query, setQuery] = useState(selected?.label ?? "");
   const [open, setOpen] = useState(false);
-  const [showAllOnFocus, setShowAllOnFocus] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [scanMessage, setScanMessage] = useState("");
@@ -56,26 +51,16 @@ export function LocationCombobox({
     }
   }, [selectedValue, selected?.label, isFocused]);
 
-  const sortedOptions = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
-    const matchRank = (option: LocationOption) => {
-      if (!normalized) return 0;
-      const candidates = [option.label, option.id, ...(option.searchTerms ?? [])].map((value) => value.toLocaleLowerCase());
-      return candidates.some((value) => value === normalized) ? 0
-        : candidates.some((value) => value.startsWith(normalized)) ? 1
-          : candidates.some((value) => value.includes(normalized)) ? 2 : 3;
-    };
-    return [...options].sort((a, b) => Number(a.disabled) - Number(b.disabled) ||
-      matchRank(a) - matchRank(b) || (a.recommendationRank ?? 1) - (b.recommendationRank ?? 1) ||
-      a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
-  }, [options, query]);
-
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (showAllOnFocus || !normalized) return sortedOptions;
-    return sortedOptions.filter((option) => [option.id, option.label, option.detail, ...(option.searchTerms ?? [])].filter(Boolean).join(" ").toLowerCase().includes(normalized));
-  }, [sortedOptions, query, showAllOnFocus]);
-
+    // If the input text matches the current selection exactly, show all options on focus
+    if (!normalized || (selected && normalized === selected.label.trim().toLowerCase())) {
+      return options.slice(0, 12);
+    }
+    return options
+      .filter((option) => `${option.label} ${option.detail ?? ""}`.toLowerCase().includes(normalized))
+      .slice(0, 12);
+  }, [options, query, selected]);
   const selectedLabelPattern = selected
     ? `^(?:${Array.from(selected.label, (character) =>
         "\\^$.*+?()[]{}|".includes(character) ? `\\${character}` : character,
@@ -88,7 +73,6 @@ export function LocationCombobox({
     onChange?.(option.id);
     setQuery(option.label);
     setOpen(false);
-    setShowAllOnFocus(false);
     setActiveIndex(-1);
     setScanMessage("");
   }
@@ -115,9 +99,8 @@ export function LocationCombobox({
         role="combobox"
         value={query}
         required={required}
-        pattern={required ? selectedLabelPattern : undefined}
-        title={required ? "Choose an active location from the suggestions." : undefined}
-        onInvalid={() => setScanMessage("Choose an active location from the suggestions before continuing.")}
+        pattern={name ? selectedLabelPattern : undefined}
+        title={name ? "Scan or choose a location from the suggestions." : undefined}
         autoFocus={autoFocus}
         aria-describedby={ariaDescribedBy}
         aria-label={ariaLabel}
@@ -130,14 +113,12 @@ export function LocationCombobox({
         onFocus={() => {
           setIsFocused(true);
           setOpen(true);
-          setShowAllOnFocus(true);
           setActiveIndex(-1);
           setScanMessage("");
         }}
         onChange={(event) => {
           const nextQuery = event.target.value;
           setQuery(nextQuery);
-          setShowAllOnFocus(false);
           setActiveIndex(-1);
           setScanMessage("");
           const stillMatchesSelection =
@@ -161,7 +142,6 @@ export function LocationCombobox({
             event.preventDefault();
             event.stopPropagation();
             setOpen(false);
-            setShowAllOnFocus(false);
             setActiveIndex(-1);
             setScanMessage("");
             return;
@@ -182,21 +162,20 @@ export function LocationCombobox({
             // Barcode scanners commonly append Enter. Keep it from submitting
             // the form when a scanned label does not match a destination.
             event.preventDefault();
-            setScanMessage("");
+            setScanMessage("Location not found. Scan an active location or choose a suggestion.");
           }
         }}
         onBlur={() => {
           setIsFocused(false);
           setOpen(false);
-          setShowAllOnFocus(false);
           setActiveIndex(-1);
           setScanMessage("");
           setQuery(selected?.label ?? "");
         }}
-        className="box-border h-14 min-w-0 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-sm text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy sm:text-body-md"
+        className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
       />
       {open && filtered.length > 0 && (
-        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`absolute inset-x-0 top-full z-50 mt-1 max-h-[min(18rem,40vh)] w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : ""}`}>
+        <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3">
           {filtered.map((option, index) => {
             const occupied = Number(option.capacity?.occupied) || 0;
             const maximum = Number(option.capacity?.maximum) || 0;
@@ -222,14 +201,16 @@ export function LocationCombobox({
                   className={`min-h-14 w-full cursor-pointer px-3 py-3 text-left ${activeIndex === index ? "bg-primary/10 ring-2 ring-inset ring-primary" : ""} ${option.id === selectedValue ? "font-bold" : ""} ${option.disabled ? "cursor-not-allowed bg-surface-light-grey text-text-grey opacity-60" : "active:bg-surface-light-grey"}`}
                 >
                   <span className="block font-mono text-body-md text-on-surface">{option.label}</span>
-                  {!compact && option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
+                  {option.detail && <span className="block font-body text-body-md text-text-grey">{option.detail}</span>}
                   {option.capacity && (
-                    <span className={compact ? "mt-1 block" : "mt-2 block"}>
-                      <span className="mb-1 block font-label text-body-md text-on-surface">
-                        {remaining.toFixed(2)} CBM available
+                    <span className="mt-2 block">
+                      <span className="mb-1 flex flex-wrap justify-between gap-x-2 font-label text-body-md text-on-surface">
+                        <span>Remaining</span>
+                        <span>{remaining.toFixed(2)} / {maximum.toFixed(2)} CBM</span>
                       </span>
+                      <span className="sr-only">{occupied.toFixed(2)} CBM occupied</span>
                       {hasValidCap && (
-                        <span aria-hidden="true" className={`block overflow-hidden rounded-full bg-outline-variant/30 ${compact ? "h-1.5" : "h-2"}`}>
+                        <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-outline-variant/30">
                           <span
                             className={`block h-full rounded-full ${ratio >= 0.9 ? "bg-status-held" : ratio >= 0.75 ? "bg-status-pending" : "bg-status-available"}`}
                             style={{ width: `${pct}%` }}
@@ -244,7 +225,7 @@ export function LocationCombobox({
         </ul>
       )}
       {open && query.trim() && filtered.length === 0 && (
-        <p role="status" className="absolute inset-x-0 top-full z-30 mt-1 w-full rounded-lg border border-outline-variant bg-surface-white px-3 py-3 font-body text-body-md text-on-surface shadow-elevation-3">No matching locations. Check the label or search again.</p>
+        <p role="status" className="absolute z-30 mt-1 w-full rounded-lg border border-outline-variant bg-surface-white px-3 py-3 font-body text-body-md text-on-surface shadow-elevation-3">No matching locations. Check the label or search again.</p>
       )}
       {scanMessage && <p role="status" className="mt-2 font-body text-body-md text-on-surface">{scanMessage}</p>}
     </div>

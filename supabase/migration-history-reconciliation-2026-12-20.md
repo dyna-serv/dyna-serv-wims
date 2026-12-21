@@ -193,6 +193,26 @@ tables. This supports an additive schema rollout but does not remove the need
 to inventory constraints, policies, grants, and application references before
 any retirement or data migration.
 
+## 2026-12-21 workflow-port refresh
+
+The local worktree now contains 177 SQL files, including the source-discrepancy
+candidate. The live ledger still contains 89 distinct rows (the management
+listing API returns 87 because two stored statement arrays are NULL), ending
+at `20261220182317`. This count update does not resolve the source map: every
+local file still needs to be compared with the live statement source or
+classified as unapplied, duplicate, superseded, or colliding. The local
+inventory, receiving, pick-list, scan, and dispatch files are being restored
+from the user's workflow branch as complete files; migration files are handled
+separately and have not been renumbered or applied.
+
+The live ledger's latest two restored source files match their recorded
+statement content. This does not prove the remaining 175 local files match the
+ledger or replay cleanly. The source-specific outbound discrepancy migration
+remains a candidate only: no atomic resolver is wired to actions or UI, and
+the full canonical production-ledger baseline has not been replayed. Production
+DDL remains unapplied pending complete source mapping, a full disposable
+PostgreSQL replay, and resolver/RLS/concurrency/rollback verification.
+
 ## Candidate source-discrepancy migration validation (2026-12-21)
 
 The local `20261221163000_outbound_source_discrepancies.sql` candidate now

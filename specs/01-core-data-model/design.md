@@ -1,31 +1,11 @@
 # Core Data Model — Design
-> **Physical scan contract (2026-12-18):** Physical scan identity is the original pallet QR. Individual cartons retain digital/internal traceability identities without physical carton labels or QR scans. See the approved [Master Inventory amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md).
-
 
 Status: Approved
-
-## Master Inventory pallet-monitoring amendment — 2026-12-18
-
-The approved implementation plan is incorporated by reference in the [amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md). It keeps the existing Stock View as an item-based register, adds progressive item → lot → original pallet → location → digital-carton disclosure, and treats Pallet Monitoring as a separate traceability workspace with derived metrics, search/filter/sort/pagination, and pallet details.
-
-`lot_location_balances` is canonical for stock quantity and reservation totals. `pallet_location_allocations`, `pallet_contents`, and `inventory_units` supply traceability dimensions and must reconcile at transaction boundaries. `inventory_units.carton_id` is an internal digital identity only; it is not a physical label or scan token. Preserve `pallet_ref` as the original pallet identity and use `current_handling_unit_ref` for the current pallet/tote. Fetch carton detail records on expansion rather than in the initial Inventory list query. Legacy stock without provenance remains visible as unassigned.
-
-Dependencies: approved specs `01`–`05`; cross-module behavior consumes existing Receiving (`07`), outgoing/picking (`08`), inspection (`11`), and stock-count (`26`) contracts. Tables/read models touched: `inventory_units`, `pallets`, `pallet_contents`, `pallet_location_allocations`, `pallet_allocation_movements`, `pallet_pick_allocations`, `pallet_events`, `lot_location_balances`, `lot_inventory_totals`, `inventory_transactions`, `locations`, `lots`, `items`, `wrr_items`, and `wrr_documents`.
-
-UI review: Apple HIG Layout, Accessibility, Inputs, and Buttons, translated into responsive web patterns; repository `ui-ux-design-plan.md` and `/ui-ux-pro-max` reviewed. Keep disclosure keyboard-operable, status textually distinguishable, controls touch-accessible, and Dyna-Serv tokens/workflow unchanged.
-
-## Approved amendment — pallet-only physical identity (2026-12-17)
-
-New operations identify physical handling units by Pallet ID only. A pallet content row continues to identify item, item-scoped lot, quantity, and receiving provenance; it does not mint a per-carton identifier. Preserve existing carton rows and immutable history for audit/legacy compatibility, but new writes and operator-facing reads must not generate or require carton QR identities. Do not remove deployed historical columns or data as part of UI cleanup.
-
-- Product Owner: User, explicit approval in conversation, 2026-12-17.
-- Second approver: System standing approval convention, 2026-12-17.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
+Historical import provenance design is amended by
+[amendment-historical-import-provenance.md](amendment-historical-import-provenance.md);
+the original baseline remains otherwise unchanged.
 Depends on: specs/00-steering/ (tech.md, structure.md), specs/01-core-data-model/requirements.md
-
-## Approved pallet handling-unit amendment — 2026-12-15
-
-The canonical cross-feature relationship and transaction rules are in [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Preserve each `inventory_units` row's original pallet link. Add only the missing current-handling-unit relation needed for separated/outbound groups; keep aggregate quantity authority with `lot_location_balances`.
 
 ## 1. Data Model & Schema Definitions
 
@@ -337,10 +317,6 @@ export const locations = pgTable("locations", {
   label: varchar("label", { length: 100 }).unique(), // Storage only: Rack+Level-Position (e.g. 'A1-01')
   locationType: locationTypeEnum("location_type").default("storage").notNull(),
   maxCbmCapacity: decimal("max_cbm_capacity", { precision: 10, scale: 4 }),
-  maxPalletCount: integer("max_pallet_count").default(1).notNull(),
-  maxWeightKg: decimal("max_weight_kg", { precision: 10, scale: 3 }),
-  stackingAllowed: boolean("stacking_allowed").default(false).notNull(),
-  maxStackHeightCm: decimal("max_stack_height_cm", { precision: 10, scale: 2 }),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -432,8 +408,8 @@ export const wrrItems = pgTable("wrr_items", {
   lotNumber: varchar("lot_number", { length: 100 }).notNull(), // Source business lot number from the WRR
   manufactureDate: date("manufacture_date"), // Supplier-declared manufacturing date, copied to lots at receipt
   remarks: text("remarks"), // Receiving/CIPL line remarks; never an inventory adjustment
-  expectedQty: integer("expected_qty").notNull(), // Total base units; complete-carton QR count is derived as expected_qty / items.spq
-  scannedQty: integer("scanned_qty").default(0).notNull(), // Accepted physical carton scans
+  expectedQty: integer("expected_qty").notNull(), // Total base units; carton count is derived as expected_qty / items.spq
+  scannedQty: integer("scanned_qty").default(0).notNull(), // Compatibility counter; pallet quantity is authoritative
   unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }).notNull(),
   uom: varchar("uom", { length: 50 }).notNull(),
   disposition: text("disposition").default("store").notNull(),
@@ -637,7 +613,7 @@ erDiagram
 
 2. **WRR Document Print & Barcode Scanning Confirmation Lifecycle**:
    - **Paper WRR Generation**: System generates and prints the official WRR document (with barcode reference `WRR-2026-00001`), which serves as the physical cross-reference sheet for floor receiving staff.
-   - **Floor Barcode Scanning**: When pallets arrive at `receiving_bay`, floor staff scan each carton barcode against the printed WRR reference.
+   - **Floor Barcode Scanning**: When pallets arrive at the receiving bay, staff scan the system-issued Pallet ID and attest item/lot quantities against the WRR.
    - **Conditional Item Enrollment Trigger**: If an incoming carton contains a new item not yet in the master catalog, the system prompts staff to complete a **New Item Enrollment Form** on-the-fly before confirmation.
    - **Receipt Confirmation & Ledger Write**: Once physical barcode scans match expected quantities, confirming the receipt transitions WRR to `confirmed`:
      - Creates active physical `lots` (`status = 'available'`).
@@ -905,7 +881,7 @@ Each `lines` entry snapshots exact `itemId`, `lotId` (or receiving WRR-line iden
 
 Shared eligibility requires operational `available` state and a valid date contract: a required missing date is ineligible; legitimately optional null expiry is allowed; otherwise a past date is eligible only with `allow_with_acknowledgement`. “Past” means recorded date strictly earlier than `(current server time AT TIME ZONE 'Asia/Manila')::date`. Final commands re-evaluate this predicate and require current-stage acknowledgement for past-date permissive lines. Quarantine/hold/reject/depleted/legacy expired states remain excluded. Reads derive releasable/blocked quantities without modifying `qty_remaining` or VMI occupied CBM. All allocation/read-model implementations consume this same predicate.
 
-Add `cancelled` to `pick_list_status`. Expiry recovery is permitted only when an allocated/picked pick list has a current active reserved lot now blocked by expiry. Lock parent, item/policy, commitments and balance/unit rows consistently; conditionally change the pick-list header to cancelled, set its active commitment header/lines to released with server release timestamps, decrement `qty_committed` by exactly their still-active reserved quantities, and release owned reserved/selected carton assignments. Preserve immutable scan/history rows and record release/audit events. Never decrement `qty_remaining`, delete the original document or enable stale scan evidence for replacement work. Concurrent dispatch/recovery has one winner; retries return the cancelled result. A new draft retains full original demand and old document identity, and only explicit generation creates replacement reservations.
+Add `cancelled` to `pick_list_status`. Expiry recovery is permitted only when an allocated/picked pick list has a current active reserved lot now blocked by expiry. Lock parent, item/policy, commitments, source-pallet allocation, and balance rows consistently; conditionally change the pick-list header to cancelled, set its active commitment header/lines to released with server release timestamps, decrement `qty_committed` by exactly their still-active reserved quantities, and release source-pallet quantity allocations. Preserve immutable pallet observation/event history. Never decrement `qty_remaining`, delete the original document or enable stale Pallet ID observations for replacement work. Concurrent dispatch/recovery has one winner; retries return the cancelled result. A new draft retains full original demand and old document identity, and only explicit generation creates replacement reservations.
 
 Stored-stock physical return/write-off uses `inventory_reconciliation` linked to exact `inspection_dispositions` and `audit_log` subtype/reason/recipient/evidence; reject-location movement uses `transfer`; hold produces no movement. Affect only the authorized uncommitted quantity and record before/after balances. Partial dispositions never zero unrelated quantity. Write-off requires the additional Administrator restriction specified in `02`; source scope and current conditional inspection resolution remain mandatory. Neither acknowledgement nor inspection pass bypasses expiry eligibility on return to stock.
 
@@ -917,32 +893,20 @@ Own item expiry policy/version, durable acknowledgement storage, a shared date/p
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
 
-## Approved amendment — outbound carton reservation state (2026-11-04)
+## Approved amendment — pallet quantity reservation and dispatch (2026-12-17)
 
-`inventory_units.status` includes `reserved` for an exact physical carton
-assigned by an active Stage 1 outbound commitment but not yet scanned at
-Dispatch. The row's `pick_list_item_id` is required for `reserved`, `selected`,
-and `dispatched` states; it is null for `available` and `quarantined`.
+Stage 1 reserves quantity by pick-list line, item-scoped lot, location, and
+source Pallet ID. Picking scans the source location and source Pallet ID, then
+records the actual quantity taken. Dispatch scans each outbound Pallet ID and
+checks its immutable item/lot/source-allocation manifest before committing.
+Short, damaged, mismatched, stale, or unresolved quantities do not decrement
+inventory; the original demand remains open until a valid alternate or
+authorized exception resolves it. Aggregate quantities in
+`lot_location_balances` remain authoritative. Any retained private
+`inventory_units` rows do not have a physical identifier or scan contract.
 
-`reserved` means committed, not physically scanned. One unique carton QR from
-a line's exact reserved set confirms that line as an operator attestation and
-transitions the entire assigned set from `reserved` to `selected`. The system
-records which representative carton QR was scanned; `selected` does not claim
-that each assigned carton was scanned individually. Final dispatch transitions
-the full accepted sets to `dispatched`. Commitment expiry/release may return
-unconfirmed `reserved` rows to `available`; line-confirmed `selected` rows
-require the owning workflow's explicit recovery decision and cannot be silently
-treated as available. These states do not create a second quantity authority:
-`lot_location_balances` remains authoritative for aggregate stock.
-
-The database check constraint and RLS permit only the owning `pick_list`
-commitment/dispatch commands to perform these state transitions. The 2026-11-04
-carton reservation migration is migration `0075`.
-
-### Amendment sign-off
-
-- Technical Lead: User / System, 2026-11-04.
-- Product/Operations Lead: User / System, 2026-11-04.
+The approved pallet allocation and outbound manifest schema is tracked in
+Spec 23 and migration 0131. Historic migrations are not rewritten.
 
 ## Reconciled schema changes (2026-12-10)
 
@@ -952,24 +916,14 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 2. `locations`: label free text, case-insensitive unique index, `pick_sequence`, optional dimensions. Migration `0078` (next free number).
 3. `pallets`: Pallet ID, item, lot (`lot_id`), optional `wrr_item_id`, lot number, carton count, status (`active`, `released`, `consumed`), parent pallet, `external_reference`, and the pallet-to-position link `location_id`. Migration `0079` (numbers swapped with the one-pallet migration on 2026-12-10: the constraint needs the table, so the table comes first).
 4. One active pallet per storage position: unique partial index on `pallets.location_id` for active pallets in storage locations only (receiving and hold zones may hold many pallets). Migration `0080`.
-5. `inventory_units`: derived carton identity, `reserved` state, breakout history. Migration `0081`.
+5. `inventory_units`: optional internal quantity rows with no operator-facing identity. Physical source and outbound identity use `pallets.pallet_id`.
 6. Inspection cases linked to lot groups. Migration `0082`.
 
 Migration numbers are proposals; confirm against `supabase/migrations/` before creating any file.
 
-## Reconciled schema — item scan mode and customer proof requirement (2026-12-10)
+## Superseded amendment — item scan mode and customer proof requirement (2026-12-10)
 
-Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
-
-1. **Migration `0083_item_scan_mode_and_party_proof_requirement.sql`** (next free number after `0082`, the inspection migration in the plan; renumber if the plan changes).
-   - `ALTER TABLE items ADD COLUMN scan_mode text NOT NULL DEFAULT 'pallet' CHECK (scan_mode IN ('pallet','carton'));`
-   - `ALTER TABLE parties ADD COLUMN proof_requirement text NOT NULL DEFAULT 'count' CHECK (proof_requirement IN ('count','carton'));`
-   - Backfill is the default for all existing rows. No existing row changes meaning.
-2. **Stored snapshots (new columns, same migration or the pick-stop migration `0082`):**
-   - `pick_list_items.proof_level text NOT NULL CHECK (proof_level IN ('count','carton'))`, set at commitment.
-   - `receiving_lot_groups.scan_mode text NOT NULL CHECK (scan_mode IN ('pallet','carton'))`, set at commit from `items.scan_mode`.
-3. **RLS:** no new policies. The existing `items` and `parties` policies cover the new columns. Real-Postgres check: a user without `items.manage` cannot update `scan_mode`; a user without `parties.manage` cannot update `proof_requirement`.
-4. **Audit:** triggers or application writes to `audit_log` on change, following the existing audit pattern.
+The original 2026-12-10 decision below is historical only and is superseded by the approved 2026-12-17 pallet-only physical identity amendment and Spec 23. Do not implement or expose item scan modes, customer carton proof levels, or per-box snapshots. Pallet ID, item, lot, source location, and operator-attested quantities are the active proof contract. Keep already-recorded audit history intact.
 
 ## Amendment — write-time `audit_log` classification (2026-12-11)
 
@@ -1193,36 +1147,52 @@ Per `00-steering/testing.md`:
 - [x] Technical Lead: Andj ("we both approve"), 2026-12-12.
 - [x] Product/Operations Lead: Lauren ("we both approve"), 2026-12-12.
 
-## Approved amendment — WRR creation drafts for item enrollment (2026-12-21)
+## Versioned policy documents and acknowledgments — 2026-12-16
 
-Canonical schema for the resumable flow is `wrr_creation_drafts`: UUID `id`
-(primary key), `created_by_user_id` (FK to `auth.users`), `vendor_party_id` (FK
-to `parties`), `flow_type` (`flowTypeEnum`), `form_payload` (JSONB), nullable
-`target_line_key`, nullable `resolved_item_id` (FK to `items`), and created /
-updated timestamps. The payload is the WRR form's named fields and ordered
-line values including stable line keys; it may hold incomplete input and CIPL
-storage references. It is bounded and validated at the application boundary.
-The table is a form-resume store, not a WRR or inventory event. It has no
-warehouse column, no receiving status, no lot/pallet rows, and no relation to
-inventory ledgers. Its owner+ID upsert is idempotent. Successful `createWrr`
-removes that draft in the same transaction as WRR/document/line creation. A
-failed WRR create leaves the draft available for recovery.
+This amendment adds the canonical model consumed by `15-ai-chatbot` and
+`21-user-profile-and-settings`:
 
-Migration/RLS/security dependencies are the explicit `02` amendment. Do not
-infer a new `wrr_status`; ordinary staged WRRs are still created only by the
-existing validated `createWrr` command.
+- `policy_document_versions`: immutable published rows with `id`, `document_type`
+  (`terms`, `privacy_notice`, `ai_disclosure`), `required_action`, `version`, `effective_at`,
+  `content_markdown`, optional `content_source_url` to the matching
+  organization-hosted copy, `content_sha256`, `published_at`, and nullable
+  `published_by` (null only for the migration-seeded baseline notice approved
+  and recorded in the revision log).
+- `policy_document_current_versions`: one current version reference per
+  `document_type`; changing the pointer does not mutate a published version.
+- `user_policy_acceptances`: append-only events with `id`, `user_id`,
+  `policy_document_version_id`, `action` (`accepted`, `acknowledged`, or
+  `consented`, according to the approved document semantics),
+  `context` (`invitation_setup` or `ai_first_use`), `accepted_at`, and a
+  per-user/version/context idempotency constraint. No IP/device fields.
+
+`user_id` references `user_profiles.id`. Runtime application roles have no
+update/delete path for published versions or acceptance events. Publication
+must verify the SHA-256 of the exact body and atomically move the current
+pointer. If the approved current document or verified hash is missing, the
+consumer fails closed. On 2026-12-16 the Product Owner approved the existing
+`audit_log` permanent tiered-retention policy for published versions and
+acceptance events: retain permanently, keep three years hot in Supabase, then
+archive off-platform and verify the archive hash before removing the Supabase
+copy. Direct deletion remains prohibited; a separately reviewed archival
+process must prove off-platform verification before any authorized hot-copy
+purge, and records remain hot until that process exists. Self-read is available
+through RLS; administrative reads, bulk export, correction, and user-facing
+deletion remain disabled pending a separate approved access/legal policy.
+## Approved amendment — pallet allocation authority and reconciliation (2026-12-20)
+
+The production schema has both a richer `pallet_pick_allocations` relation and a later `pick_list_pallet_allocations` relation. Use `pallet_pick_allocations` as the one canonical allocation relation because the approved short recovery, damage/inspection, cancellation reconciliation, and `pallet_allocation_movements` structures already target it. The canonical outbound chain is `outbound_pallet_manifests` → `outbound_pallet_manifest_lines` / `outbound_pallet_manifest_sources` → `outbound_pallet_observations` and observation events. Reconcile manifest foreign keys and server actions to that chain. Preserve `pick_list_pallet_allocations`, `dispatch_pallet_manifests`, and `dispatch_pallet_contents` as legacy parallel relations until a controlled migration proves there are no rows/references and removes them; do not query or mutate both sets as peer authorities.
+
+Outbound pallet physical checks append `outbound_pallet_observations` per manifest item/lot and compare exact expected versus observed cartons and base units. All rows must match, with an operator and timestamp, before manifest verification. The final dispatch command locks pick list, allocation, manifest, observations, source pallet contents, and lot-location balances; it verifies quantity conservation, current source/lot/location state, approvals, expiry, and exactly-once idempotency before consuming reservations and inserting immutable pick transactions. Any mismatch rolls back the complete operation.
+
+Pause is a lifecycle metadata state carried by existing `pick_lists` pause columns, separate from the pick-list enum. Every pick, pack, attestation, verification, and dispatch mutation checks the pause metadata under lock. Resume clears the pause only after revalidation succeeds. Cancellation after physical work uses the existing recount/reconciliation tables and independent supervisor review; reservation release is atomic with posting the approved reconciliation.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-20.
 
 ## Approved amendment — source-specific outbound discrepancy evidence (2026-12-21)
 
-Add `outbound_pallet_discrepancies` linked to one exact outbound manifest line,
-manifest source, and allocation. Freeze the source Pallet ID, pallet-content
-ID, source location, expected quantity, and content/allocation freshness
-timestamps. Keep append-only recount and decision events. A count or approval
-alone cannot change stock or resolve the case. Resolution is one idempotent
-transaction that locks and reconciles the exact source content, reservation,
-inventory balance, and any independently approved FIFO/FEFO alternate. A
-distinct `pick_recovery.approve` actor is required. Unidentified extras remain
-blocked unless their provenance is verified.
+Add `outbound_pallet_discrepancies` with FKs to `outbound_pallet_manifest_lines` and `outbound_pallet_manifest_sources`, plus the exact `pallet_pick_allocation_id`. Store frozen allocation source pallet, pallet content, and source location IDs; expected/observed cartons and base quantity; condition; lifecycle status; current count actor/time/reason; independent approval actor/time/reason; idempotency request ID; version; and timestamps. Add `outbound_pallet_discrepancy_events` as append-only evidence of open, recount, approval/rejection, and resolution transitions.
 
-Approval: Product Owner User; second approver System standing approval
-convention, 2026-12-21.
+Constraints and database guards enforce manifest-line/source/allocation ownership, snapshot identity, nonnegative values, carton/SPQ conservation, immutable source linkage, and status transitions. RLS is default-deny: pick/dispatch read capabilities may read scoped cases; dispatch execution may record a physical observation/recount; `pick_recovery.approve` may record an independent decision. Only the transaction-bound recovery command may resolve a case after locking and validating all source, allocation, reservation, and alternate records. Discrepancy evidence is not a second quantity ledger; only the approved resolver changes pallet content and reservation quantities and records the corresponding inventory transaction/audit evidence.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-21.

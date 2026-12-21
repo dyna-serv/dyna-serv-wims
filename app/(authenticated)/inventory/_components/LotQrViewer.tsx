@@ -125,7 +125,7 @@ export function LotQrViewer({
             className="w-full max-w-sm rounded-2xl bg-surface-white p-6 shadow-elevation-2 print:shadow-none print:p-0"
           >
             {/* Modal Screen Header */}
-            <div className="flex items-start justify-between gap-4 print-hide">
+            <div className="flex items-start justify-between gap-4 print:hidden print-hide">
               <div>
                 <div className="flex items-center gap-2">
                   <h2 id={`lot-qr-${lotId}`} className="font-heading text-title-lg font-bold text-on-surface">
@@ -181,11 +181,11 @@ export function LotQrViewer({
               </div>
             </div>
 
-            <p className="mt-4 font-body text-body-sm text-text-grey text-center print-hide">
+            <p className="mt-4 font-body text-body-sm text-text-grey text-center print:hidden print-hide">
               Formatted for 2&quot; × 2&quot; (50mm × 50mm) thermal label printers. Scan at Dispatch to verify lot commitment.
             </p>
 
-            <div className="mt-5 flex gap-2 print-hide">
+            <div className="mt-5 flex gap-2 print:hidden print-hide">
               <button
                 type="button"
                 onClick={handlePrint}

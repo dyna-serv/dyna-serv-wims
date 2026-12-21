@@ -1,25 +1,8 @@
 # Transfer & Inspection — Implementation Plan
 
 Status: Approved
-
-## Superseding amendment — pallet-only handling identity (2026-12-17)
-
-- [x] Product Owner approved pallet-only physical identity; no new carton QR — User, 2026-12-17.
-- [x] Second approval — System standing approval convention, 2026-12-17.
-- [ ] Replace legacy carton-label sampling tasks with quantity-based breakout, pallet lineage, and existing inspection hold/disposition controls.
-- [ ] Verify mixed-lot pallet sampling and quantity conservation without carton identity records.
 Implementation: Complete (2026-08-08)
 Updated: 2026-08-08
-
-## Approved pallet handling-unit transfer amendment — 2026-12-15
-
-See [`../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Approval authorizes integration into the existing transfer/inspection workflows.
-
-- [ ] Add full-pallet and partial handling-unit movement through the existing approved transfer transaction.
-- [ ] Enforce location occupancy/capacity and preserve quantities/original provenance in real PostgreSQL.
-- [ ] Verify inspection sampling and holds retain existing handling-unit and source-lineage rules.
-- [x] Product Owner approval — User, 2026-12-15 (attached workflow request, “both parties approved”).
-- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
 
 ## Implementation gate
 
@@ -204,7 +187,16 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - [ ] Phase 6: inspection case per lot group, real-Postgres verified.
-- [ ] Phase 6: sampling records item/lot quantity, source Pallet ID, location, actor, and inspection disposition. If the sample is physically formed into a new pallet, issue a child Pallet ID; no separate physical unit label is part of sampling.
+- [ ] Phase 6: sampling records item/lot quantity against the source Pallet ID and moves only the sampled quantity to an Inspection position with a conserved pallet/child manifest.
 - [ ] Phase 6: whole-pallet hold to an Inspection position.
 - [ ] Phase 6: pass, fail, and hold outcomes with rejects and return-to-vendor linkage.
 - [ ] Phase 6: quarantined stock blocked from picks and moves until a pass.
+## Approved amendment — pick damage inspection integration (2026-12-20)
+
+- [ ] Add linked inspection case initiation from pick discrepancy with item/lot/source pallet/location and damaged carton quantity.
+- [ ] Isolate damaged stock from pickable balance atomically; create child Pallet ID only for separate physical pallet and preserve lineage.
+- [ ] Add supervisor disposition and alternate recovery links; keep demand open until approved exact FIFO/FEFO alternate is reserved.
+- [ ] Support offline evidence-only queue per 03; all quantity changes and resolution remain online-only.
+- [ ] Verify permission/RLS, conservation, retries, mobile accessibility, and audit history.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-20.

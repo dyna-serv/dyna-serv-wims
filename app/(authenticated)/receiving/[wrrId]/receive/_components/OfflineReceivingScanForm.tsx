@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight } from "@/components/ui/icons";
 import { ReceivingCameraScanner } from "./ReceivingCameraScanner";
 import { matchScan, type WrrLine } from "@/lib/receiving/scan-matcher";
 import { useOfflineStatus } from "@/lib/offline/provider";
@@ -90,7 +91,7 @@ export function OfflineReceivingScanForm({
     <>
       <form ref={formRef} action={action} onSubmit={handleSubmit} className="flex flex-col gap-3">
         <label htmlFor="barcode-input" className="text-body-md font-body text-on-surface">
-          Scan carton or item barcode to verify
+          Scan the physical Pallet ID, then enter its item and lot quantities.
         </label>
         <p className="font-body text-body-md text-text-grey">
           {connectivity === "offline"
@@ -109,8 +110,8 @@ export function OfflineReceivingScanForm({
             placeholder="Scan or enter barcode"
             className="h-16 flex-1 rounded border-2 border-outline-variant bg-surface-white px-4 font-mono text-mono-lg text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
           />
-          <button type="submit" className="min-h-12 shrink-0 rounded-lg bg-primary px-4 text-base font-bold text-surface-white motion-safe:active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-surface-white" aria-label="Submit scan">
-            Scan
+          <button type="submit" className="flex h-16 w-16 shrink-0 items-center justify-center rounded bg-primary font-heading font-bold text-data-display text-surface-white motion-safe:active:scale-[0.97] focus:outline-hidden focus:ring-4 focus:ring-surface-white" aria-label="Submit scan">
+            <ArrowRight size={22} />
           </button>
         </div>
         {feedback && (

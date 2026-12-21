@@ -129,10 +129,9 @@ describe("ItemDetailModal — movement date filter", () => {
 
     await user.click(screen.getByRole("button", { name: "Today" }));
 
-    expect(screen.getByRole("spinbutton", { name: /month/ })).toHaveTextContent("1");
-    expect(screen.getByRole("spinbutton", { name: /day/ })).toHaveTextContent("2");
-    expect(screen.getByRole("spinbutton", { name: /year/ })).toHaveTextContent("2027");
-    expect(formatDateKey(NOW, DEFAULT_FORMAT_PREFERENCES)).toBe("2027-01-02");
+    const input = screen.getByLabelText("Filter by specific date") as HTMLInputElement;
+    expect(input.value).toBe(formatDateKey(NOW, DEFAULT_FORMAT_PREFERENCES));
+    expect(input.value).toBe("2027-01-02");
   });
 
   it("keeps the movements the warehouse made today and drops the rest", async () => {
@@ -176,8 +175,11 @@ describe("ItemDetailModal — contextual movement help", () => {
   it("explains the movement ledger, filtered delta, and table columns at their labels", async () => {
     const user = await openMovementsTab();
     const movementTab = screen.getByRole("button", { name: /movement history & audit \(2\)/i });
+    const movementHelp = screen.getByRole("button", { name: "What does Movement History & Audit mean?" });
 
-    expect(movementTab).toHaveAttribute("aria-describedby");
+    expect(movementTab).toBeInTheDocument();
+    await user.hover(movementHelp);
+    expect(movementHelp).toHaveAttribute("aria-describedby");
     expect(screen.getByRole("tooltip")).toHaveTextContent("account and settings changes appear in Settings audit logs");
 
     const dailyTable = screen.getAllByRole("table", { name: "Daily movement ledger" })[0];

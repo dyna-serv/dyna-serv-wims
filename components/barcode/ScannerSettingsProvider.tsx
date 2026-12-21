@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useOptionalUserPreferences } from "@/lib/user-settings/preferences";
 
 export interface ScannerSettings {
   continuousStream: boolean;
@@ -23,7 +24,15 @@ const defaultScannerSettings: ScannerSettings = {
 const ScannerSettingsContext = createContext<ScannerSettings>(defaultScannerSettings);
 
 export function ScannerSettingsProvider({ settings, children }: { settings: ScannerSettings; children: ReactNode }) {
-  return <ScannerSettingsContext.Provider value={settings}>{children}</ScannerSettingsContext.Provider>;
+  const personal = useOptionalUserPreferences()?.preferences.scanner;
+  const effective = useMemo<ScannerSettings>(() => ({
+    ...settings,
+    hapticFeedback: personal?.hapticFeedback ?? settings.hapticFeedback,
+    audioAlertTone: personal?.audioAlertTone ?? settings.audioAlertTone,
+    torchDefault: personal?.torchDefault ?? settings.torchDefault,
+    tapToFocus: personal?.tapToFocus ?? settings.tapToFocus,
+  }), [settings, personal]);
+  return <ScannerSettingsContext.Provider value={effective}>{children}</ScannerSettingsContext.Provider>;
 }
 
 export function useScannerSettings() {

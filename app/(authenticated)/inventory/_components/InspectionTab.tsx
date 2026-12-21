@@ -23,7 +23,6 @@ import {
   ArrowLeftRight,
   FlaskConical,
   ShieldAlert,
-  CheckCircle2,
   ChevronRight,
   ExternalLink,
   RotateCcw,
@@ -31,11 +30,11 @@ import {
   Building2,
   MapPin,
   CheckCheck,
-  X,
 } from "@/components/ui/icons";
 import type { InspectionAndTransferQueueRow } from "@/lib/db/queries/transfers";
 import { DataTable } from "@/components/tables/DataTable";
 import { MobileDataCard } from "@/components/ui/MobileDataCard";
+import { Modal } from "@/components/ui/Modal";
 
 const TYPE_BADGE: Record<
   InspectionAndTransferQueueRow["type"],
@@ -229,7 +228,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
   return (
     <div className="mt-6 space-y-5">
       {/* KPI Metric Summary Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div data-floor-summary className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <div className="rounded-xl border border-amber-200/80 bg-linear-to-br from-amber-50/60 to-surface p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-xs font-bold uppercase tracking-wider text-amber-800">
@@ -243,7 +242,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             <span className="font-heading text-headline-sm font-black text-on-surface">
               {pendingQaCount}
             </span>
-            <span className="font-body text-body-xs text-text-grey">lots awaiting test</span>
+            <span className="font-body text-body-md text-text-grey">lots awaiting test</span>
           </div>
         </div>
 
@@ -260,7 +259,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             <span className="font-heading text-headline-sm font-black text-on-surface">
               {failedCount}
             </span>
-            <span className="font-body text-body-xs text-text-grey">held / awaiting RMA</span>
+            <span className="font-body text-body-md text-text-grey">held / awaiting RMA</span>
           </div>
         </div>
 
@@ -277,7 +276,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             <span className="font-heading text-headline-sm font-black text-on-surface">
               {passedCount}
             </span>
-            <span className="font-body text-body-xs text-text-grey">verified sound</span>
+            <span className="font-body text-body-md text-text-grey">verified sound</span>
           </div>
         </div>
 
@@ -294,7 +293,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             <span className="font-heading text-headline-sm font-black text-on-surface">
               {transferCount}
             </span>
-            <span className="font-body text-body-xs text-text-grey">transfers in flight</span>
+            <span className="font-body text-body-md text-text-grey">transfers in flight</span>
           </div>
         </div>
       </div>
@@ -304,6 +303,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            aria-pressed={selectedFilter === "all"}
             onClick={() => {
               setSelectedFilter("all");
             }}
@@ -317,6 +317,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
           </button>
           <button
             type="button"
+            aria-pressed={selectedFilter === "inbound"}
             onClick={() => {
               setSelectedFilter("inbound");
             }}
@@ -330,6 +331,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
           </button>
           <button
             type="button"
+            aria-pressed={selectedFilter === "failed"}
             onClick={() => {
               setSelectedFilter("failed");
             }}
@@ -343,6 +345,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
           </button>
           <button
             type="button"
+            aria-pressed={selectedFilter === "passed"}
             onClick={() => {
               setSelectedFilter("passed");
             }}
@@ -357,6 +360,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
           {transferCount > 0 && (
             <button
               type="button"
+              aria-pressed={selectedFilter === "transfer"}
               onClick={() => {
                 setSelectedFilter("transfer");
               }}
@@ -391,9 +395,9 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
             const isOpen = item.status === "open" || item.status === "pending";
             const action = item.type === "inspection"
               ? isFailed
-                ? <button type="button" onClick={() => setActiveModalRow(item)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 font-label text-sm font-bold text-rose-800"><ShieldAlert size={15} /> Resolve / RTV <ChevronRight size={15} /></button>
-                : <Link href={item.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 font-label text-sm font-bold text-brand-navy">{isOpen ? "Inspect Now" : "View Audit"}<ChevronRight size={15} /></Link>
-              : <Link href={item.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-sm font-bold text-white">Execute <ChevronRight size={15} /></Link>;
+                ? <button data-floor-primary type="button" onClick={() => setActiveModalRow(item)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 font-label text-sm font-bold text-rose-800"><ShieldAlert size={15} aria-hidden="true" /> Resolve / RTV <ChevronRight size={15} aria-hidden="true" /></button>
+                : <Link data-floor-primary href={item.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 font-label text-sm font-bold text-brand-navy">{isOpen ? "Inspect Now" : "View Audit"}<ChevronRight size={15} aria-hidden="true" /></Link>
+              : <Link data-floor-primary href={item.href} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-sm font-bold text-white">Execute <ChevronRight size={15} aria-hidden="true" /></Link>;
             return (
               <MobileDataCard
                 title={<Link href={item.href} className="text-brand-navy underline-offset-2 hover:underline">{item.title}</Link>}
@@ -411,57 +415,31 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
       </div>
       {/* ── Quarantine / RTV Resolution Action Modal ── */}
       {activeModalRow && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
-          onClick={() => setActiveModalRow(null)}
-          role="dialog"
-          aria-modal="true"
+        <Modal
+          isOpen
+          onClose={() => setActiveModalRow(null)}
+          title="Quarantine & RTV Resolution"
+          description="Choose the next operational step for this rejected or non-conforming lot."
+          size="lg"
+          className="max-h-[90dvh]"
         >
-          <div
-            className="w-full max-w-xl rounded-2xl border border-border bg-surface p-6 shadow-elevation-3 space-y-5 animate-in zoom-in-95"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-border pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-700 border border-rose-200">
-                  <ShieldAlert className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-heading text-title-md font-bold text-on-surface">
-                    Quarantine &amp; RTV Resolution
-                  </h3>
-                  <p className="mt-0.5 font-body text-body-xs text-text-grey">
-                    Choose the next operational step for this rejected / non-conforming lot
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setActiveModalRow(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-text-grey hover:bg-surface-light-grey hover:text-on-surface transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
+          <div className="space-y-5 overflow-y-auto p-6 font-body text-body-md">
             {/* Lot Context Info */}
-            <div className="grid grid-cols-2 gap-3 rounded-xl bg-surface-light-grey/60 p-3.5 font-body text-body-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-surface-light-grey/60 p-3.5 font-body text-body-md">
               <div>
-                <span className="text-text-grey block font-label text-[11px] uppercase">Item</span>
+                <span className="text-text-grey block font-label text-label uppercase">Item</span>
                 <strong className="text-on-surface truncate block">{activeModalRow.itemName || activeModalRow.title}</strong>
               </div>
               <div>
-                <span className="text-text-grey block font-label text-[11px] uppercase">Lot Number</span>
+                <span className="text-text-grey block font-label text-label uppercase">Lot Number</span>
                 <strong className="font-mono text-on-surface block">{activeModalRow.lotNumber || "—"}</strong>
               </div>
               <div>
-                <span className="text-text-grey block font-label text-[11px] uppercase">Current Location</span>
+                <span className="text-text-grey block font-label text-label uppercase">Current Location</span>
                 <span className="text-on-surface">{activeModalRow.locationLabel || "Staging Bay"}</span>
               </div>
               <div>
-                <span className="text-text-grey block font-label text-[11px] uppercase">Partner Organization</span>
+                <span className="text-text-grey block font-label text-label uppercase">Partner Organization</span>
                 <span className="text-on-surface">{activeModalRow.partyName || "—"}</span>
               </div>
             </div>
@@ -483,7 +461,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                     </h4>
                     <ChevronRight size={16} className="text-text-grey group-hover:text-brand-navy group-hover:translate-x-0.5 transition-transform" />
                   </div>
-                  <p className="mt-0.5 font-body text-body-xs text-text-grey">
+                  <p className="mt-0.5 font-body text-body-md text-text-grey">
                     View test breakdown, inspector notes, and photographic evidence recorded on the floor.
                   </p>
                 </div>
@@ -504,7 +482,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                     </h4>
                     <ChevronRight size={16} className="text-text-grey group-hover:text-blue-700 group-hover:translate-x-0.5 transition-transform" />
                   </div>
-                  <p className="mt-0.5 font-body text-body-xs text-text-grey">
+                  <p className="mt-0.5 font-body text-body-md text-text-grey">
                     Move rejected boxes out of active floor traffic into a designated secure quarantine bin.
                   </p>
                 </div>
@@ -525,7 +503,7 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
                     </h4>
                     <ChevronRight size={16} className="text-rose-600 group-hover:translate-x-0.5 transition-transform" />
                   </div>
-                  <p className="mt-0.5 font-body text-body-xs text-rose-800/80">
+                  <p className="mt-0.5 font-body text-body-md text-rose-800/80">
                     Generate an Outbound Withdrawal order to ship rejected goods back once supplier RMA is authorized.
                   </p>
                 </div>
@@ -537,13 +515,13 @@ export function InspectionTab({ rows }: { rows: InspectionAndTransferQueueRow[] 
               <button
                 type="button"
                 onClick={() => setActiveModalRow(null)}
-                className="rounded-xl border border-border bg-surface px-5 py-2 font-label text-label-xs font-bold text-text-grey hover:bg-surface-light-grey hover:text-on-surface transition-colors"
+                className="min-h-14 rounded-xl border border-border bg-surface px-5 py-2 font-label text-body-md font-bold text-text-grey hover:bg-surface-light-grey hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary transition-colors"
               >
                 Close
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

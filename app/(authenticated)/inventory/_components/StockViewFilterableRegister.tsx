@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, Package, Layers, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
+import { LotQrViewer } from "./LotQrViewer";
 import { ItemDetailModal } from "./ItemDetailModal";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
@@ -15,7 +16,6 @@ export type AggregatedLot = {
   lotStatus: string;
   manufactureDate: string | null;
   expiryDate: string | null;
-  expiryPolicy?: "block_release" | "allow_with_acknowledgement";
   receivedAt: Date | string;
   locationLabels: string[];
   availableQty: number;
@@ -68,6 +68,7 @@ function getOldestReceivedAt(item: GroupedItem): Date | null {
       return !oldest || receivedAt < oldest ? receivedAt : oldest;
     }, null);
 }
+
 export function StockViewFilterableRegister({ items }: { items: GroupedItem[] }) {
   const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -419,7 +420,6 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         title="Master Inventory Register"
         subtitle="Filter by item code, lot or location, organization, model, category, quantity, and packaging."
         icon={<Package size={18} />}
-        headerToolbarPlacement="below-title"
         enableGrouping={false}
         initialSorting={[{ id: "totalQty", desc: true }]}
         tableBreakpoint="md"
@@ -453,17 +453,19 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                         <ChevronDown size={14} className="shrink-0 text-text-grey transition-transform group-open:rotate-180" />
                         <span className="truncate" title={lot.lotNumber}>{lot.lotNumber}</span>
                       </span>
+                      <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</span>
                     </summary>
                     <div className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs">
+                      <div className="flex justify-between gap-2 text-text-grey"><span>Location:</span><span className="font-mono font-semibold text-slate-800">{lot.locationLabels.join(", ") || "—"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Manufactured:</span><span className="font-mono text-slate-800">{lot.manufactureDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Expiry:</span><span className="font-mono text-slate-800">{lot.expiryDate || "Not dated"}</span></div>
-                      <div className="flex justify-between gap-2 text-text-grey"><span>Locations:</span><span className="text-right font-mono text-slate-800">{[...new Set(lot.locationLabels.filter(Boolean))].join(", ") || "Not recorded"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>On hand:</span><span className="font-mono text-slate-800">{lot.onHandQty.toLocaleString()} {item.uom}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Committed:</span><span className="font-mono text-slate-800">{lot.committedQty.toLocaleString()} {item.uom}</span></div>
                       {lot.expiryBlockedQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-rose-800"><span>Past expiry — release blocked:</span><span className="font-mono">{lot.expiryBlockedQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.expiryAcknowledgementRequiredQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-amber-900"><span>Past expiry — acknowledgement required:</span><span className="font-mono">{lot.expiryAcknowledgementRequiredQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.qualityUnavailableQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-slate-700"><span>Quality unavailable:</span><span className="font-mono">{lot.qualityUnavailableQty.toLocaleString()} {item.uom}</span></div>}
                       <div className="flex justify-between gap-2 text-text-grey"><span>Stock state:</span><span className="font-semibold text-slate-800 lowercase">{lot.lotStatus}</span></div>
+                      <LotQrViewer lotId={lot.lotId} lotNumber={lot.lotNumber} itemCode={item.itemCode} compact />
                     </div>
                   </details>
                 ))}
@@ -570,7 +572,6 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                   onClick={() => setExpandedItemId(isLotsExpanded ? null : item.itemId)}
                   aria-expanded={isLotsExpanded}
                   aria-label={`${isLotsExpanded ? "Hide" : "Show"} lots and locations for ${item.itemCode}, ${item.lots.length} ${item.lots.length === 1 ? "lot" : "lots"} across ${locationCount} ${locationCount === 1 ? "location" : "locations"}`}
-                  title={`View ${item.lots.length} lot(s) across ${locationCount} location(s)`}
                   className={`inline-flex min-h-14 w-44 shrink-0 items-center justify-between gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold tabular-nums transition-all shadow-xs ${
                     isLotsExpanded
                       ? "border-brand-navy bg-brand-navy text-surface-white"
@@ -611,13 +612,27 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                           {lot.lotStatus}
                         </span>
                       </div>
-                      <div className="grid grid-cols-1 gap-2 text-xs text-slate-600 font-mono">
-                        <div><span className="text-[10px] uppercase text-text-grey block">Available Qty</span><strong className="text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</strong></div>
-                        <div><span className="text-[10px] uppercase text-text-grey block">Locations</span><strong className="break-words text-brand-navy">{[...new Set(lot.locationLabels.filter(Boolean))].join(", ") || "Not recorded"}</strong></div>
+                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 font-mono">
+                        <div>
+                          <span className="text-[10px] uppercase text-text-grey block">Location</span>
+                          <strong className="text-slate-800">{lot.locationLabels.join(", ") || "—"}</strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase text-text-grey block">Available Qty</span>
+                          <strong className="text-brand-navy">{lot.availableQty.toLocaleString()} {item.uom}</strong>
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-text-grey font-mono">
                         <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
                         <span>Expires: {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "Not dated"}</span>
+                      </div>
+                      <div className="pt-2 border-t border-slate-200/60 flex justify-end">
+                        <LotQrViewer
+                          lotId={lot.lotId}
+                          lotNumber={lot.lotNumber}
+                          itemCode={item.itemCode}
+                          compact
+                        />
                       </div>
                     </div>
                   ))}

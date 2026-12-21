@@ -1,6 +1,6 @@
 # Input Notes — Pre-Receiving Workflow (CIPL / WRR / Staged Receiving)
 
-Status: Raw input, not yet formalized into requirements.md
+Status: Historical raw input; superseded by the approved pallet-only contract in requirements.md, design.md, and tasks.md (2026-12-17)
 Captured: this session, before 01-core-data-model was drafted
 Informs: 01-core-data-model (schema implications below), then this spec (07) directly
 
@@ -16,7 +16,7 @@ Source: description provided by product owner, workflow-first (not schema-first)
 
 3. **Printing the WRR** — The system generates a printable WRR. Floor staff use the printed sheet as their reference when the delivery truck arrives.
 
-4. **Barcode scanning (physical confirmation)** — Floor staff scan each carton per pallet. Each scan is checked off against the staged WRR — confirming physical reality matches what the CIPL declared.
+4. **Pallet scanning (physical confirmation)** — Floor staff scan the system-issued Pallet ID and attest item/lot quantities on its manifest against the staged WRR. Individual boxes are not identified or scanned.
 
 5. **Commit to the ledger** — Once all scanning is done and staff click "Confirm Receipt," the WRR flips from staged to received. **Only at this point** do `lots` and `stock_levels` actually update. This is the moment the transaction becomes part of the permanent incoming ledger.
 
@@ -34,6 +34,6 @@ These are not decisions yet — just what needs to be resolved when 01 is drafte
 
 3. **CIPL is an external input**, arriving by email. ~~Open question: does the system need any structured representation of CIPL line items for the reconciliation step (#4 above) to actually check scans against, or is the WRR itself the system's structured version of the CIPL (i.e., back-office manually transcribes CIPL → WRR, and CIPL itself is just an attached reference document, not parsed data)?~~ *(Resolved 2026-08-28: structured parsing adopted — the CIPL is parsed into draft expected lines, which the back office then reviews; the reviewed WRR remains the system's authoritative structured version and the stored file remains the external reference. See `requirements.md` R1a and `design.md` §5.1b. The design text itself was not reconciled until 2026-12-11 — see `specs/00-steering/revision-log.md`.)*
 
-4. **Reconciliation logic**: scanning needs to check each carton against expected WRR line items (item + qty), not just resolve a location suggestion — this is a real matching step, with a pass/fail per line, not just "scan, get a location, confirm." This likely needs its own child table (WRR lines) separate from the eventual `lots` it produces.
+4. **Reconciliation logic**: the pallet manifest is checked against expected WRR item lines using item, lot, and operator-attested quantity; pass/fail is resolved per manifest row before placement and receipt commit.
 
 5. **This mirrors, but is distinct from, the two-stage commitment model** already flagged for revision in `12`/withdrawal-side specs — same "declare intent before it's real" shape, but on the inbound side. Worth checking whether one general "staged → committed" pattern can serve both directions, or whether they're different enough to need separate schema treatment. This is exactly the kind of cross-cutting question 01 exists to resolve before 07 and 08 are drafted.

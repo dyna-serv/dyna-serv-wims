@@ -62,7 +62,7 @@ export default async function DeliveryReceiptPage({
           __html: `
             @page {
               size: A4 landscape;
-              margin: 10mm 12mm 12mm 12mm;
+              margin: 8mm;
             }
             @media print {
               [data-testid="desktop-sidebar"], [data-testid="floor-tab-bar"], .print-hide {

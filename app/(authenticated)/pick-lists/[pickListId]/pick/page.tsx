@@ -9,6 +9,7 @@ import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { approvePickList, deletePickList } from "../../_actions";
+import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle";
 
 type PageProps = {
   params: Promise<{ pickListId: string }>;
@@ -30,11 +31,9 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
 
   const pickList = await getPickList(db, pickListId);
   if (!pickList) notFound();
-  if (pickList.deletedAt) redirect("/pick-lists");
   if (pickList.status === "picked") redirect(`/pick-lists/${pickListId}/dispatch`);
   if (pickList.status === "dispatched") redirect("/outgoing");
   if (pickList.status !== "allocated") notFound();
-  if (pickList.approvedAt) redirect(`/pick-lists/${pickListId}/pick-work`);
 
   const [items, partyRows] = await Promise.all([
     getPickListItems(db, pickListId),
@@ -47,29 +46,37 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
   const partyName = partyRows[0]?.name ?? "Unknown recipient";
   const totalBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
   const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
-  const demandGroups = [...items.reduce((groups, item) => {
-    const key = `${item.itemId}|${item.customerItemCode ?? ""}|${item.itemCode}`;
-    const group = groups.get(key) ?? { key, customerItemCode: item.customerItemCode, itemCode: item.itemCode, description: item.itemDescription, rows: [] as typeof items };
-    group.rows.push(item);
-    groups.set(key, group);
-    return groups;
-  }, new Map<string, { key: string; customerItemCode: string | null; itemCode: string; description: string | null; rows: typeof items }>()).values()];
+
+  async function handlePause(formData: FormData) {
+    "use server";
+    const result = await pausePickList(await createPageResolver(), pickListId, String(formData.get("reason") ?? ""));
+    if (!result.ok) redirect(`/pick-lists/${pickListId}/pick?result=${encodeURIComponent(result.code)}`);
+    redirect(`/pick-lists/${pickListId}/pick?result=paused`);
+  }
+
+  async function handleResume() {
+    "use server";
+    const result = await resumePickList(await createPageResolver(), pickListId);
+    if (!result.ok) redirect(`/pick-lists/${pickListId}/pick?result=${encodeURIComponent(result.code)}`);
+    redirect(`/pick-lists/${pickListId}/pick?result=resumed`);
+  }
+
   return (
-    <PageContainer surface="floor" className="pb-10">
+    <PageContainer surface="floor" className="min-w-0 text-on-surface">
       <header className="mt-2 flex flex-wrap items-start justify-between gap-4 border-b border-outline-variant/30 pb-5">
         <div>
-          <p className="font-label text-label font-bold uppercase tracking-[0.12em] text-text-secondary">To Pick Queue</p>
+          <p className="font-label text-body-md font-bold text-on-surface">To Pick Queue</p>
           <h1 className="mt-1 font-heading text-headline-lg font-bold tracking-tight text-heading">Review Pick List</h1>
           <p className="mt-1 font-mono text-mono-md text-text-grey">{pickList.pickListNumber}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
           <Link href="/pick-lists" aria-label="Back to Pick Lists" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             <ArrowLeft size={18} aria-hidden="true" />
             Back to Pick Lists
           </Link>
-          <Link href={`/pick-lists/${pickListId}/print`} target="_blank" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+          <Link href={`/pick-lists/${pickListId}/print`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">
             <FileText size={16} aria-hidden="true" />
-            Review PDF
+            Review PDF <span className="sr-only">(opens in a new tab)</span>
           </Link>
           <Link href="/inventory?tab=pick-lists" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-brand-navy/25 bg-brand-navy/5 px-4 font-label text-body-md font-bold text-brand-navy hover:bg-brand-navy/10 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             Create replacement draft
@@ -77,8 +84,13 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
         </div>
       </header>
 
+      {result && result !== "updated" && <p role={result === "paused" || result === "resumed" ? "status" : "alert"} className="mt-4 rounded-xl border border-outline-variant/50 bg-surface-light-grey/50 p-3 font-body text-body-md">{result === "paused" ? "Pick list paused. Reservations remain held. Resume to continue; cancellation requires a supervisor recount and reconciliation." : result === "resumed" ? "Pick list resumed. Review the committed lines before continuing." : result === "cancellation_reconciliation_required" ? "This pick list cannot be cancelled yet. Its reservations remain active until the required physical recount and supervisor reconciliation are completed." : `The pick list could not continue (${result}). Review the current status or ask a supervisor.`}</p>}
+
+      {pickList.pausedAt ? <section role="status" className="mt-5 rounded-2xl border border-status-pending/40 bg-status-pending/10 p-5"><h2 className="font-heading text-headline-sm font-bold">Pick list paused</h2><p className="mt-2 font-body text-body-md">Reservations remain held while work is paused. Cancellation requires a supervisor recount and reconciliation.</p><p className="mt-2 font-body text-body-md"><strong>Reason:</strong> {pickList.pauseReason || "No reason recorded"}</p><form action={handleResume} className="mt-4"><button className="min-h-14 w-full rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Resume pick list</button></form></section>
+        : <form action={handlePause} className="mt-5 rounded-xl border border-outline-variant/50 bg-surface-white p-4"><label className="block font-label text-label-sm font-semibold">Pause reason<textarea name="reason" required maxLength={1000} className="mt-2 min-h-20 w-full rounded-xl border border-outline-variant bg-surface-white p-3 font-body text-body-md focus-visible:outline-2 focus-visible:outline-brand-navy" /></label><button className="mt-3 min-h-12 w-full rounded-xl border border-outline-variant px-4 font-label text-body-md font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy">Pause pick list</button></form>}
+
       {result === "edit_blocked" && (
-        <div role="status" className="mt-5 rounded-xl border border-status-available/40 bg-status-available/10 px-4 py-3 font-body text-body-md text-on-surface">
+        <div role="status" className="mt-5 rounded-xl border border-border bg-surface px-4 py-3 font-body text-body-md text-on-surface">
           Committed pick lists are read-only. Create a replacement draft to recalculate the allocation safely.
         </div>
       )}
@@ -88,25 +100,15 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           <ShieldCheck className="mt-0.5 h-7 w-7 shrink-0 text-brand-navy" aria-hidden="true" />
           <div>
             <h2 id="approval-heading" className="font-heading text-headline-md font-bold text-on-surface">Pick List Approval Gate</h2>
-            <p className="mt-2 max-w-3xl font-body text-body-md text-text-grey">
-              Review the committed FIFO allocations. Approval opens the quantity checklist for picking; QR scanning is reserved for outbound pallet verification at dispatch.
+            <p className="mt-2 max-w-3xl font-body text-body-md text-on-surface">
+              Review the committed lines and the physical picking instructions. Approving this list moves it from To Pick to Dispatch; scanning is not available until that transition is complete.
             </p>
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
-            <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Recipient</p>
-            <p className="mt-1 truncate font-body text-body-md font-semibold text-on-surface" title={partyName}>{partyName}</p>
-          </div>
-          <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
-            <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Committed lines</p>
-            <p className="mt-1 font-mono text-mono-md font-bold text-brand-navy">{demandGroups.length}</p>
-          </div>
-          <div className="rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3">
-            <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Boxes / units</p>
-            <p className="mt-1 font-mono text-mono-md font-bold text-brand-navy">{totalBoxes} / {totalUnits}</p>
-          </div>
+        <div className="mt-5 space-y-1 rounded-xl border border-outline-variant/30 bg-surface-white px-4 py-3 text-body-md text-on-surface">
+          <p className="wrap-break-word font-semibold">Recipient · {partyName}</p>
+          <p>{items.length} committed lines · {totalBoxes} boxes · {totalUnits} units</p>
         </div>
 
         {items.length === 0 ? (
@@ -130,34 +132,33 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
         ) : (
           <section aria-label="Committed pick list lines" className="mt-5 space-y-3">
             <h3 className="font-heading text-headline-sm font-bold text-on-surface">Committed pick lines</h3>
-            {demandGroups.map((group, index) => (
-              <article key={group.key} className="min-w-0 rounded-2xl border border-outline-variant bg-surface-white p-4 text-body-md text-on-surface">
-                <div className="grid gap-2 sm:grid-cols-2"><div><p className="text-label-xs font-bold uppercase tracking-wide text-text-secondary">Customer Part Number</p><h4 className="wrap-break-word font-mono text-body-lg font-bold">{index + 1}. {group.customerItemCode || "Not mapped"}</h4></div><div><p className="text-label-xs font-bold uppercase tracking-wide text-text-secondary">Item Code</p><p className="wrap-break-word font-mono text-body-lg font-bold">{group.itemCode}</p></div></div>
-                {group.description && <p className="mt-2 wrap-break-word">{group.description}</p>}
-                <p className="mt-2 font-semibold">Demand: {group.rows.reduce((sum, row) => sum + row.numberOfBoxes, 0)} cartons · {group.rows.reduce((sum, row) => sum + row.qty, 0)} units</p>
-                <ol className="mt-3 space-y-2 border-t border-border pt-3" aria-label={`FIFO lots and locations for ${group.customerItemCode ?? group.itemCode}`}>
-                  {group.rows.map((row, rowIndex) => <li key={row.id} className="rounded-lg bg-surface-light-grey p-3"><p className="font-semibold">FIFO {rowIndex + 1} · Lot {row.lotNumber} · Location {row.locationLabel}</p><p className="mt-1 text-text-grey">{row.numberOfBoxes} cartons · {row.qty} units{row.expiryDate ? ` · Expires ${row.expiryDate}` : ""}</p></li>)}
-                </ol>
+            {items.map((item, index) => (
+              <article key={item.id} className="min-w-0 rounded-2xl border border-outline-variant bg-surface-white p-4 text-body-md text-on-surface">
+                <h4 className="wrap-break-word font-mono text-body-lg font-bold">{index + 1}. {item.itemCode}</h4>
+                {item.itemDescription && <p className="mt-1 wrap-break-word">{item.itemDescription}</p>}
+                <dl className="mt-3 space-y-2 border-t border-border pt-3">
+                  {[["Location", item.locationLabel], ["Lot", item.lotNumber], ["Boxes", item.numberOfBoxes], ["Units", item.qty], ["Manufactured", item.manufactureDate ?? "Not provided"], ["Expiry", item.expiryDate ?? "Not provided"]].map(([label, value]) => (
+                    <div key={label} className="flex min-w-0 flex-wrap gap-x-2"><dt className="font-semibold">{label}:</dt><dd className="min-w-0 wrap-break-word font-mono">{value}</dd></div>
+                  ))}
+                </dl>
               </article>
             ))}
           </section>
         )}
 
-        <div className="mt-5 border-t border-status-pending/30 pt-4">
+        {!pickList.pausedAt && <div className="mt-5 border-t border-status-pending/30 pt-4">
           <form action={deletePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
-            <p className="mb-2 text-body-sm text-text-grey">Cancel releases reservations and keeps an audit record. Lists with physical picks need supervisor disposition.</p>
-            <label className="mb-3 block text-label font-semibold">Reason for cancellation<input name="reason" required maxLength={1000} className="mt-1 min-h-12 w-full rounded-lg border border-outline-variant bg-surface-white px-3 text-body-md" /></label>
-            <button type="submit" className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border border-error bg-surface-white px-4 font-label text-body-md font-bold text-error focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">Cancel Pick List and Release Reservations</button>
+            <button type="submit" className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border border-error bg-surface-white px-4 font-label text-body-md font-bold text-error focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">Delete Pick List</button>
           </form>
-        </div>
+        </div>}
       </section>
-      {items.length > 0 && <div className="sticky bottom-0 z-10 mt-4 border-t border-border bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      {items.length > 0 && !pickList.pausedAt && <div className="sticky bottom-0 z-10 mt-4 border-t border-border bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <form action={approvePickList}>
             <input type="hidden" name="pickListId" value={pickListId} />
             <button type="submit" className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]">
               <Truck className="h-5 w-5" aria-hidden="true" />
-              Approve &amp; Start Pick Checklist
+              Approve &amp; Move to Dispatch
             </button>
           </form>
         </div>}

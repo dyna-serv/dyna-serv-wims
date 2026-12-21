@@ -12,6 +12,21 @@ const renderModal = (reason = "unknown_item") =>
   );
 
 describe("ScanDiscrepancyModal floor rules", () => {
+  it("keeps keyboard focus inside the dialog and returns to scanning on Escape", () => {
+    const onClose = vi.fn();
+    render(<><input id="scan-flow-input" /><ScanDiscrepancyModal isOpen onClose={onClose} contextType="receiving" /></>);
+    const close = screen.getByRole("button", { name: "Close modal" });
+    const back = screen.getByRole("button", { name: "Back to scanning" });
+    expect(back).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(back).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(document.getElementById("scan-flow-input")).toHaveFocus();
+  });
+
   it.each(["unknown_item", "no_match", "duplicate", "unknown_error"])(
     "reason %s: no backdrop-/hover:/translucency, no small text, focus rings, aria-hidden icons",
     (reason) => {

@@ -12,10 +12,6 @@ export const locations = pgTable("locations", {
   label: varchar("label", { length: 100 }).unique(), // Storage only: free text, 1-100 chars, unique case-insensitively (0078)
   locationType: locationTypeEnum("location_type").default("storage").notNull(),
   maxCbmCapacity: decimal("max_cbm_capacity", { precision: 10, scale: 4 }),
-  maxPalletCount: integer("max_pallet_count").default(1).notNull(),
-  maxWeightKg: numeric("max_weight_kg", { precision: 10, scale: 3 }),
-  stackingAllowed: boolean("stacking_allowed").default(false).notNull(),
-  maxStackHeightCm: numeric("max_stack_height_cm", { precision: 10, scale: 2 }),
   pickSequence: integer("pick_sequence"), // explicit allocation order; null for rcv/hold (0078)
   lengthCm: numeric("length_cm"),
   widthCm: numeric("width_cm"),

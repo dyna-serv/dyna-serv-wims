@@ -242,6 +242,7 @@ function PickListItemSearch({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
+  const [activeIndex, setActiveIndex] = useState(-1);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -250,6 +251,7 @@ function PickListItemSearch({
 
   useEffect(() => {
     setInputValue(selectedItem ? itemCodeFor(selectedItem, flowType) : "");
+    setActiveIndex(-1);
   }, [flowType, selectedItem]);
 
   useEffect(() => {
@@ -307,6 +309,13 @@ function PickListItemSearch({
     ].some((value) => value?.toLowerCase().includes(query));
   });
 
+  function selectItem(item: CatalogItem) {
+    onSelectItem(item.itemId);
+    setInputValue(itemCodeFor(item, flowType));
+    setIsOpen(false);
+    setActiveIndex(-1);
+  }
+
   return (
     <div className="relative" ref={dropdownRef}>
       <div className="relative flex items-center">
@@ -318,28 +327,59 @@ function PickListItemSearch({
           role="combobox"
           aria-label="Search item code"
           aria-expanded={isOpen}
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
           aria-controls={listboxId}
+          aria-activedescendant={isOpen && activeIndex >= 0 && filteredItems[activeIndex] ? `${listboxId}-option-${filteredItems[activeIndex].itemId}` : undefined}
           onFocus={() => {
-            if (!disabled) setIsOpen(true);
+            if (!disabled) {
+              setIsOpen(true);
+              setActiveIndex(-1);
+            }
           }}
+          onBlur={() => setIsOpen(false)}
           onChange={(event) => {
             const value = event.target.value;
             setInputValue(value);
+            setActiveIndex(-1);
             if (selectedItem && value !== itemCodeFor(selectedItem, flowType)) onSelectItem("");
             if (!isOpen && !disabled) setIsOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" && filteredItems.length > 0) {
+              event.preventDefault();
+              setIsOpen(true);
+              setActiveIndex((current) => current < 0 ? 0 : (current + 1) % filteredItems.length);
+            } else if (event.key === "ArrowUp" && filteredItems.length > 0) {
+              event.preventDefault();
+              setIsOpen(true);
+              setActiveIndex((current) => current < 0 ? filteredItems.length - 1 : (current - 1 + filteredItems.length) % filteredItems.length);
+            } else if (event.key === "Enter" && isOpen && filteredItems.length > 0) {
+              event.preventDefault();
+              selectItem(filteredItems[activeIndex >= 0 ? activeIndex : 0]);
+            } else if (event.key === "Escape" && isOpen) {
+              event.preventDefault();
+              setIsOpen(false);
+              setActiveIndex(-1);
+            }
           }}
           placeholder={disabled ? "Complete organization and recipient first" : "Type item code, description, or customer code…"}
           className={`h-10 w-full rounded-xl border pl-9 pr-9 font-body text-sm text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 ${
             disabled ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"
           }`}
         />
-        <ChevronDown
-          onClick={() => {
-            if (!disabled) setIsOpen((open) => !open);
-          }}
-          className={`absolute right-2.5 h-4 w-4 text-slate-500 transition-transform ${isOpen ? "rotate-180" : ""} ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
-          aria-hidden="true"
-        />
+        <button
+          type="button"
+          aria-label="Show item suggestions"
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
+          disabled={disabled}
+          onClick={() => setIsOpen((open) => !open)}
+          className="absolute right-0 top-1/2 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 focus-visible:outline-2 focus-visible:outline-brand-navy disabled:cursor-not-allowed"
+        >
+          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
       </div>
 
       {isOpen && !disabled && menuPosition && typeof document !== "undefined" && createPortal(
@@ -363,15 +403,16 @@ function PickListItemSearch({
                 0,
               );
               return (
-                <button
+                <div
+                  id={`${listboxId}-option-${item.itemId}`}
                   key={item.itemId}
-                  type="button"
-                  onClick={() => {
-                    onSelectItem(item.itemId);
-                    setInputValue(formattedCode);
-                    setIsOpen(false);
-                  }}
-                  className={`flex w-full items-start justify-between gap-3 rounded-lg p-2.5 text-left transition-colors ${isSelected ? "bg-brand-navy/10 text-brand-navy" : codeIsProvisional ? "bg-amber-50/50 text-slate-900 hover:bg-amber-50" : "text-slate-900 hover:bg-slate-50"}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  tabIndex={-1}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(filteredItems.findIndex((candidate) => candidate.itemId === item.itemId))}
+                  onClick={() => selectItem(item)}
+                  className={`flex min-h-11 w-full cursor-pointer items-start justify-between gap-3 rounded-lg p-2.5 text-left transition-colors focus:outline-hidden ${activeIndex === filteredItems.indexOf(item) ? "ring-2 ring-inset ring-brand-navy" : ""} ${isSelected ? "bg-brand-navy/10 text-brand-navy" : codeIsProvisional ? "bg-amber-50/50 text-slate-900 hover:bg-amber-50" : "text-slate-900 hover:bg-slate-50"}`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
@@ -391,7 +432,7 @@ function PickListItemSearch({
                     </div>
                   </div>
                   {isSelected && <Check className="mt-1 h-4 w-4 shrink-0 text-brand-navy" aria-hidden="true" />}
-                </button>
+                </div>
               );
             }) : (
               <div className="p-4 text-center">

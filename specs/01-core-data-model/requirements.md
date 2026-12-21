@@ -1,22 +1,11 @@
 # Core Data Model — Requirements
-> **Physical scan contract (2026-12-18):** Scan one immutable Pallet ID QR per original receiving pallet. Individual cartons retain digital/internal traceability identities, but do not receive physical labels or QR codes and are not scanned. See the approved [Master Inventory amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md), which supersedes the 2026-12-17 no-new-carton-identity decision for internal digital records only.
-
 
 Status: Approved
-
-## Approved amendment — pallet scan and digital carton traceability (2026-12-18)
-
-The approved plan keeps physical scanning pallet-only while authorizing durable digital identities for individual cartons. New physical identity is one immutable ID-only QR per original pallet. Digital carton identities support inventory traceability only; they do not authorize carton labels or carton scans. Item, item-scoped lot, location, quantity, receiving provenance, and pallet lineage remain separately traceable. `inventory_units` records digital carton traceability, while `lot_location_balances` remains authoritative for stock quantities and reservations. Pallet allocation and carton traceability records must reconcile to balances and never duplicate quantity authority.
-
-- Product Owner: User, explicit approval of attached implementation plan, 2026-12-18.
-- Second approver: System, approval conveyed by user's “both parties approved” instruction, 2026-12-18.
-- Supersedes: 2026-12-17 decision only as it relates to creating internal digital carton identities; the pallet-only physical scan rule remains.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
+Historical import provenance requirements are amended by
+[amendment-historical-import-provenance.md](amendment-historical-import-provenance.md);
+the original baseline remains otherwise unchanged.
 Depends on: specs/00-steering/ (product.md, tech.md, structure.md)
-
-## Approved pallet handling-unit amendment — 2026-12-15
-
-See [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). `inventory_units.pallet_ref` is immutable original receiving provenance. Current physical handling-unit identity is tracked separately; neither relationship may duplicate quantities in the authoritative `lot_location_balances`.
 
 ## 1. Overview
 The Core Data Model defines the foundational database entities, relationships, constraints, and audit ledgers for Hyperion 3PL / Dyna-Serv. It establishes a single unified schema supporting VMI, Trading, and Supplies inventory partitions out of one physical warehouse.
@@ -114,7 +103,7 @@ The `01` canonical `lot_history_export` read-model contract refreshes daily, ret
    - Each balance row MUST store `qty_received`, `qty_remaining`, and `qty_committed`, enforce non-negative quantities, and enforce `qty_committed <= qty_remaining`.
    - `qty_available` MUST be derived as `qty_remaining - qty_committed` and MUST NOT be stored.
    - A batch-received WRR line MAY distribute one lot across multiple locations. `wrr_item_putaway_allocations` is a pre-commit plan, not a second inventory ledger; only its successful receipt commit creates authoritative `lot_location_balances` and immutable receiving transactions.
-   - **Superseded 2026-12-17:** new receiving and outbound operations SHALL use aggregate item/lot/location quantities and Pallet ID provenance. `inventory_units` identities and lifecycle rows remain historical compatibility data only. New pick reservations are represented by pallet quantity allocations and commitment lines; authoritative quantities remain in `lot_location_balances`.
+   - The authoritative physical handling identity is `pallets.pallet_id`; its QR contains only that Pallet ID. The system may retain private quantity rows in `inventory_units`, but they are not physical identities and are not labeled, scanned, or exposed. Pick/dispatch authority is source Pallet ID + item-scoped lot + location + quantity. Authoritative quantities remain exclusively in `lot_location_balances`.
 
 15. **Durable Outbound Reservation**:
    - Stage 1 commitment MUST create `inventory_commitments` and `inventory_commitment_lines` linked to the committed `pick_list` and exact lot/location balance rows.
@@ -205,12 +194,12 @@ The `01` canonical `lot_history_export` read-model contract refreshes daily, ret
 ### WRR quantity grain amendment (2026-10-27)
 
 For every `wrr_items` line, `expected_qty` is the authoritative total base-unit
-quantity from the WRR/CIPL. The complete-carton QR count is derived at runtime
-as `expected_qty / items.spq`; no expected-carton value is persisted on the WRR.
-The total must divide evenly by the enrolled item's SPQ before pallet manifest
-confirmation. `scanned_qty` is retained as legacy historical data; new
-receiving quantities are recorded on item/lot pallet manifests. Inventory
-balances and transaction quantities are posted as base units.
+quantity from the WRR/CIPL. Carton count is derived as `expected_qty / items.spq`;
+no expected-carton value is persisted on the WRR. The total must divide evenly
+by the enrolled item's SPQ before pallet allocation or receipt confirmation.
+`scanned_qty` is retired as per-carton scan evidence; actual quantities are
+recorded against pallet manifests. Inventory balances and transaction
+quantities are posted in base units.
 
 Material Enrollment may select an active Organization with either the
 `trading_supplier` or `vmi_customer` relationship and derive the Material's
@@ -239,32 +228,39 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 - **Pallets:** new `pallets` table (`amendment-pallet-label-format.md`).
-- **Superseded 2026-12-18:** one active pallet per position is replaced by shared capacity admission. See [Storage Position Shared Pallet Capacity](../00-steering/storage-position-shared-pallet-capacity-amendment-2026-12-18.md).
-- **Locations:** `label` is free text, 1–100 characters, unique case-insensitively. Rack, level, and position are optional filter tags. `pick_sequence` is stored. Storage capacity is expressed in m³ and capped by configured centimetre geometry; `max_pallet_count` defaults to `1`, with optional weight and stacking limits per position.
+- **One active pallet per position:** unique constraint on the pallet-to-position link (`amendment-one-pallet-per-position.md` R-PP-1).
+- **Locations:** `label` is free text, 1–100 characters, unique case-insensitively. Rack, level, and position are optional filter tags. `pick_sequence` is stored. Capacity is `max_cbm_capacity` only; length, width, and height are optional reference data (lot-group amendment §3, decisions 2026-12-10).
 - **Lot groups:** `receiving_lot_groups` table. Lot number on lot groups, not expected WRR lines. `lots.lot_number` copied from the lot group.
 
-## Reconciled schema — item scan mode and customer proof requirement (2026-12-10)
+## Superseded schema decision — item scan mode and customer proof requirement (2026-12-10)
 
 Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
 
-- **`items.scan_mode`** (`text`, NOT NULL, default `pallet`, check in `pallet` or `carton`). Sets whether receiving and picking of the item use pallet scanning or carton scanning (`amendment-scan-per-pallet.md` R-SP-9).
+- **Physical identity:** only Pallet IDs receive WIMS physical QR labels. Item and lot codes remain searchable/scan-able as product identifiers, but there is no per-carton scan mode or carton identity contract.
 - **`parties.proof_requirement`** (`text`, NOT NULL, default `count`, check in `count` or `carton`). Applies to customer organizations. `carton` means the customer requires box-level proof on partial picks (`08` D-PK1).
-- **Effective proof level** for a pick stop is `carton` when the item's `scan_mode` is `carton` or the customer's `proof_requirement` is `carton`. Otherwise `count`.
+- **Pick proof:** scan source location and Pallet ID, then record the item/lot quantity physically taken. Customer item code remains the immutable demand identity; per-line allocations preserve lot, location, source pallet, and quantity.
 - **History rule:** changing either field never rewrites history. The proof level is stored on each pick stop at commitment. The scan mode in effect is stored on each receiving lot group at commit.
 - **Audit:** every change to either field is written to `audit_log`.
 - **Access:** writes require the existing `items.manage` and `parties.manage` capabilities. Reads follow the existing `items.read` and `parties.read` rules.
 
+## Versioned policy documents and acknowledgments amendment — 2026-12-16
+
+- WHEN a governed notice is published, THE SYSTEM SHALL preserve an immutable version, effective date, exact content, and content hash, SO THAT each acknowledgment can be tied to the text shown to the user.
+- WHEN a user accepts or acknowledges a notice, THE SYSTEM SHALL append a server-timestamped event bound to the authenticated `user_profiles.id`, exact notice version, action, and context, SO THAT acceptance is auditable without collecting IP address or device fingerprint.
+- The canonical document types SHALL distinguish `terms`, `privacy_notice`, and `ai_disclosure`; acceptance of one SHALL NOT satisfy another.
+- Published versions and acceptance events SHALL not be updated or deleted through ordinary application roles. On 2026-12-16 the Product Owner approved permanent tiered retention matching `audit_log` (three years hot in Supabase, then hash-verified off-platform archive, never deleted). Administrative reads, bulk export, and correction remain disabled unless a separate access/legal policy is approved.
+## Approved amendment — canonical pallet pick and dispatch schema (2026-12-20)
+
+1. `pallet_pick_allocations` is the canonical source allocation relation for pick and dispatch workflow commands. It records pick-list item, item, item-scoped lot, source pallet content, source pallet/location, frozen item/lot/Pallet ID/location labels and SPQ, reserved/picked/released/damaged quantities, status, actor/timestamps, recovery approval, Inspection case, child Pallet ID, and recount linkage. Whole-carton conservation and exact source identity are enforced at the database boundary.
+2. The later `pick_list_pallet_allocations` relation introduced by migration 0160 is a legacy parallel relation and SHALL NOT be treated as a second authority or second reservation ledger. `dispatch_pallet_contents` must reference the canonical allocation relation. Any historical row migration must be transactional, idempotent, and prove source/remainder conservation; current production read-only inspection found both allocation tables and dispatch manifests empty.
+3. `outbound_pallet_manifests`, `outbound_pallet_manifest_lines`, and `outbound_pallet_manifest_sources` are the canonical outbound manifest relations. `outbound_pallet_observations` is the accountable physical comparison for each frozen outbound manifest item/lot: expected and observed carton/base-unit quantities, condition, operator, and time. Dispatch requires every manifest row to have a matching attestation and blocks any mismatch. The parallel `dispatch_pallet_manifests` / `dispatch_pallet_contents` relations from migration 0160 are legacy and SHALL NOT be a second manifest authority.
+4. Paused pick and pre-commit dispatch state uses the existing `pick_lists.paused_at`, `paused_by_user_id`, `pause_reason`, `paused_phase`, and `pause_progress` metadata. It does not introduce `paused` into the existing pick-list status enum. Reservation records remain active during pause; cancellation/reconciliation and recovery rows are durable references, not duplicate quantity ledgers.
+5. `lot_location_balances` and immutable `inventory_transactions` remain authoritative stock ledger state. Pallet contents and allocation/manifest rows are traceability records that must reconcile to the ledger and cannot create or consume stock independently.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-20. This resolves the canonical data-model direction; PostgreSQL replay, RLS, concurrency, and application implementation remain open tasks.
+
 ## Approved amendment — source-specific outbound discrepancy evidence (2026-12-21)
 
-The canonical model SHALL link each outbound pallet discrepancy to one exact
-manifest line/source and allocation, and freeze its source Pallet ID, pallet
-content, location, expected/observed cartons and base quantity, source
-freshness, actors, reasons, approval request, and idempotency request. Recounts
-and decisions SHALL be append-only. A single authorized resolver SHALL
-revalidate and reconcile source content, reservations, balance, and any
-independently approved FIFO/FEFO alternate atomically. Count or approval alone
-cannot change inventory or close the case. Unidentified extras remain blocked
-pending verifiable provenance.
+The canonical model SHALL add `outbound_pallet_discrepancies` linked to one exact outbound manifest line and source row/allocation, with immutable source pallet/content/location snapshots, expected and observed cartons/base quantity, status, actor/time/reason, independent `pick_recovery.approve` decision, request idempotency key, and optimistic version. `outbound_pallet_discrepancy_events` SHALL retain append-only recount and decision history. Count or approval alone SHALL NOT alter inventory or close a case. A single authorized resolver SHALL reconcile the exact source allocation, pallet content, held reservations, and any independently approved FIFO/FEFO alternate atomically. Unidentified extra stock remains blocked until its provenance is verified.
 
-Approval: Product Owner User; second approver System standing approval
-convention, 2026-12-21.
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-21. This additive model amendment does not authorize migration application before source-map reconciliation and disposable PostgreSQL replay.

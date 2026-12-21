@@ -227,7 +227,7 @@ describe("matchScan — legacy multi-pallet QR", () => {
     expect(result).toEqual({ matched: false, reason: "unknown_item" });
   });
 
-  it("rejects retired per-carton WRR identity payloads", async () => {
+  it("uses one unique carton QR to resolve and receive all related WRR cartons", async () => {
     const { matchScan } = await import("@/lib/receiving/scan-matcher");
     const lineId = "12345678-1234-4abc-8def-1234567890ab";
     const result = matchScan(JSON.stringify({
@@ -238,7 +238,8 @@ describe("matchScan — legacy multi-pallet QR", () => {
       unit_index: 1,
     }), [makeLine({ id: lineId, expectedQty: 10, scannedQty: 0 })]);
 
-    expect(result).toEqual({ matched: false, reason: "unknown_item" });
+    expect(result).toMatchObject({ matched: true, scanQty: 10, remainingQty: 0 });
+    if (result.matched) expect(result.unitIds).toHaveLength(10);
   });
 });
 

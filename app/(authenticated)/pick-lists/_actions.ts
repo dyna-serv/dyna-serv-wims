@@ -11,7 +11,6 @@ import { pickLists } from "@/lib/db/schema/pick_lists";
 import { getStorageClient } from "@/lib/supabase/storage";
 import {
   completeExactPick,
-  cancelPickList as cancelPickListTransaction,
   reportLocationShortage,
   updateCommittedPickListLineItems,
   type UpdateCommittedPickListLine,
@@ -83,9 +82,8 @@ export async function approvePickList(formData: FormData) {
   revalidatePath("/pick-lists");
   revalidatePath("/outgoing");
   revalidatePath(`/pick-lists/${pickListId}/pick`);
-  revalidatePath(`/pick-lists/${pickListId}/pick-work`);
   revalidatePath(`/pick-lists/${pickListId}/dispatch`);
-  redirect(`/pick-lists/${pickListId}/pick-work`);
+  redirect(`/pick-lists/${pickListId}/pick/pallets`);
 }
 
 export async function updateQueuedPickListLineItems(formData: FormData) {
@@ -146,9 +144,17 @@ export async function reportPickListShortage(formData: FormData) {
 
 export async function deletePickList(formData: FormData) {
   const resolver = await createPageResolver();
+  const permission = await requirePermission(resolver, "pick_list.execute");
+  if (permission.kind !== "authorized") redirect("/pick-lists?error=forbidden");
   const pickListId = String(formData.get("pickListId") ?? "");
-  const result = await cancelPickListTransaction(resolver, pickListId, String(formData.get("reason") ?? ""));
-  if (!result.ok) redirect(`/pick-lists/${pickListId}/pick?error=${encodeURIComponent(result.errors[0] ?? "cancel_failed")}`);
+  if (pickListId) {
+    const [current] = await db.select({ pausedAt: pickLists.pausedAt, status: pickLists.status }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1);
+    if (current?.pausedAt) redirect(`/pick-lists/${pickListId}/pick?result=paused_cannot_delete`);
+    if (current?.status === "allocated" || current?.status === "picked") {
+      redirect(`/pick-lists/${pickListId}/pick?result=cancellation_reconciliation_required`);
+    }
+    await db.update(pickLists).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(pickLists.id, pickListId));
+  }
   revalidatePath("/pick-lists");
   revalidatePath("/inventory");
   redirect("/pick-lists?deleted=success");

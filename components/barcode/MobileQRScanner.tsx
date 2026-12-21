@@ -10,7 +10,7 @@ import {
   Html5Qrcode,
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
-import { RefreshCw, AlertCircle, Camera } from "@/components/ui/icons";
+import { RefreshCw, AlertCircle, Camera, Check } from "@/components/ui/icons";
 import { useScannerSettings } from "./ScannerSettingsProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -110,13 +110,6 @@ export function MobileQRScanner({
         : []),
     ];
 
-    if (formatsToSupport.length === 0) {
-      if (isMounted) {
-        setIsLoading(false);
-        setErrorMessage("QR and Data Matrix scanning are disabled. Use the Pallet ID field and handheld scanner, or ask a supervisor to enable QR scanning.");
-      }
-      return;
-    }
     const scannerConfig = {
       fps: 15,
       qrbox: { width: 250, height: 250 },
@@ -177,7 +170,7 @@ export function MobileQRScanner({
         if (!scannerInstance) {
           if (isMounted) {
             setIsLoading(false);
-            setErrorMessage("The camera scanner is unavailable. Use the Pallet ID field and handheld scanner, or retry the camera.");
+            setErrorMessage("The camera scanner could not start. Tap Retry camera to try again.");
           }
           return;
         }
@@ -191,10 +184,7 @@ export function MobileQRScanner({
         }
 
         if (typeof scannerInstance.start !== "function") {
-          if (isMounted) {
-            setIsLoading(false);
-            setErrorMessage("The camera scanner is unavailable. Use the Pallet ID field and handheld scanner, or retry the camera.");
-          }
+          if (isMounted) setIsLoading(false);
           return;
         }
 
@@ -234,23 +224,13 @@ export function MobileQRScanner({
             handleError,
           );
           await applyCameraPreferences(scannerInstance);
-          if (!isMounted) {
-            try { await scannerInstance.stop?.(); await scannerInstance.clear(); } catch { /* Camera closed while starting. */ }
-            return;
-          }
           if (isMounted) {
             setIsLoading(false);
             setErrorMessage(null);
           }
-        } catch (startError: unknown) {
+        } catch {
           if (!isMounted) return;
-          const startErrorText = startError instanceof Error ? startError.message : String(startError);
-          if (/permission|notallowed|denied/i.test(startErrorText)) {
-            setIsLoading(false);
-            setErrorMessage("Camera permission was blocked. Allow camera access in browser settings, then tap Retry or use the Pallet ID field and handheld scanner.");
-            return;
-          }
-          // Fallback only when the selected/rear camera is unavailable.
+          // Fallback to user facing camera / webcam
           try {
             await scannerInstance.start(
               { facingMode: "user" },
@@ -259,11 +239,7 @@ export function MobileQRScanner({
               handleError,
             );
             await applyCameraPreferences(scannerInstance);
-          if (!isMounted) {
-            try { await scannerInstance.stop?.(); await scannerInstance.clear(); } catch { /* Camera closed while starting. */ }
-            return;
-          }
-          if (isMounted) {
+            if (isMounted) {
               setIsLoading(false);
               setErrorMessage(null);
             }
@@ -273,19 +249,19 @@ export function MobileQRScanner({
             const errText = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
             if (/permission|notallowed|denied/i.test(errText)) {
               setErrorMessage(
-                "Camera permission was blocked. Allow camera access in browser settings, then tap Retry or use the Pallet ID field and handheld scanner.",
+                "Camera permission was blocked. Please allow camera access in your browser and tap Retry.",
               );
             } else if (/secure|https|insecure/i.test(errText)) {
               setErrorMessage(
-                "Camera access needs a secure HTTPS connection. Use the Pallet ID field and handheld scanner while the camera is unavailable.",
+                "Camera access requires a secure connection. Open WIMS over HTTPS or ask a supervisor for help.",
               );
             } else if (/notfound|overconstrained|no camera/i.test(errText)) {
               setErrorMessage(
-                "No camera was detected. Use the Pallet ID field and handheld scanner, or connect a camera and retry.",
+                "No camera was detected. Check the camera connection or use the manual entry option if available.",
               );
             } else {
               setErrorMessage(
-                "The camera could not start. Check camera access, tap Retry, or use the Pallet ID field and handheld scanner.",
+                "Could not start video stream. Please check camera permissions and tap Retry.",
               );
             }
           }
@@ -293,7 +269,7 @@ export function MobileQRScanner({
       } catch {
         if (!isMounted) return;
         setIsLoading(false);
-        setErrorMessage("The camera could not start. Check camera access or use the Pallet ID field and handheld scanner.");
+        setErrorMessage("The camera scanner could not start. Tap Retry camera to try again.");
       }
     }
 
@@ -346,7 +322,7 @@ export function MobileQRScanner({
         } catch {}
       }
     };
-  }, [selectedCameraId, retryCount, scannerSettings.audioAlertTone, scannerSettings.hapticFeedback, scannerSettings.symbologies.code128, scannerSettings.symbologies.dataMatrix, scannerSettings.symbologies.qrCode, scannerSettings.tapToFocus, scannerSettings.torchDefault]);
+  }, [selectedCameraId, retryCount]);
 
   return (
     <div className="w-full max-w-md mx-auto">
@@ -388,8 +364,6 @@ export function MobileQRScanner({
           </SearchableSelect>
         </div>
       )}
-
-      {!isLoading && !errorMessage && <p role="status" aria-live="polite" className="mb-2 font-body text-body-md text-on-surface">Camera ready. Hold the QR in the frame.</p>}
 
       {/* Relative container holding scanner element and overlay */}
       <div className="relative min-h-[280px] w-full overflow-hidden rounded-2xl bg-slate-900 shadow-elevation-2">

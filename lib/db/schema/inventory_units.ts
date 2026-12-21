@@ -7,20 +7,20 @@ import { locations } from "./locations";
 import { pickListItems } from "./pick_lists";
 import { migrationBatches } from "./migrations";
 
-/** Digital carton traceability rows. Physical scans continue to identify the original pallet. */
+/** One durable row per physical carton/box QR. Aggregate stock remains in lot_location_balances. */
 export const inventoryUnits = pgTable("inventory_units", {
   id: uuid("id").primaryKey().defaultRandom(),
   unitId: uuid("unit_id").notNull().unique(),
-  // Internal digital identity only; never a physical carton label or QR.
-  cartonId: varchar("carton_id", { length: 80 }).unique(),
+  // Stable human-readable identity for the physical carton. The UUID remains
+  // the internal unit identity used by existing exact-pick code.
+  cartonId: varchar("carton_id", { length: 80 }).notNull().unique(),
   unitIndex: integer("unit_index").notNull(),
   wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id),
   migrationBatchId: uuid("migration_batch_id").references(() => migrationBatches.id),
-  // Historical per-carton position. New operations use the pallet manifest.
+  // 0081: pallet link. Both-or-neither; carton_id = pallets.pallet_id || '-' || lpad(position, 3, '0')
+  // when linked (enforced by trigger, rejected not rewritten). NULL for legacy units.
   palletRef: uuid("pallet_ref").references(() => pallets.id, { onDelete: "restrict" }),
   palletPosition: integer("pallet_position"),
-  // Current physical pallet/tote; palletRef remains immutable receipt provenance.
-  currentHandlingUnitRef: uuid("current_handling_unit_ref").references(() => pallets.id, { onDelete: "restrict" }),
   lotId: uuid("lot_id").references(() => lots.id).notNull(),
   locationId: uuid("location_id").references(() => locations.id).notNull(),
   status: varchar("status", { length: 20 }).default("available").notNull(),
@@ -37,9 +37,6 @@ export const inventoryUnits = pgTable("inventory_units", {
     .where(sql`${table.palletRef} IS NOT NULL AND ${table.palletPosition} IS NOT NULL`),
   palletPositionPositive: check("inventory_units_pallet_position_positive", sql`${table.palletPosition} IS NULL OR ${table.palletPosition} > 0`),
   palletLinkBothOrNeither: check("inventory_units_pallet_link_both_or_neither", sql`(${table.palletRef} IS NULL) = (${table.palletPosition} IS NULL)`),
-  currentHandlingUnitLookup: index("inventory_units_current_handling_unit_idx")
-    .on(table.currentHandlingUnitRef, table.status)
-    .where(sql`${table.currentHandlingUnitRef} IS NOT NULL`),
 }));
 
 /** Immutable lifecycle events for a physical carton. */

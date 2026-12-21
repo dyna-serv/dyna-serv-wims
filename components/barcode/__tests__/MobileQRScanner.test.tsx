@@ -21,7 +21,7 @@
 //     scanner.pause() is called automatically after a successful decode to
 //     prevent rapid double-fires.
 //
-// Component contract under test:
+// Component contract being tested (implementation does NOT exist yet):
 //
 //   export function MobileQRScanner(props: {
 //     onScan: (payload: string) => void;
@@ -36,7 +36,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
-import { ScannerSettingsProvider } from "@/components/barcode/ScannerSettingsProvider";
 
 // ---------------------------------------------------------------------------
 // html5-qrcode mock
@@ -47,6 +46,7 @@ import { ScannerSettingsProvider } from "@/components/barcode/ScannerSettingsPro
 // was called.
 let capturedScanSuccessCallback: ((decodedText: string) => void) | null = null;
 let mockPauseFn: ReturnType<typeof vi.fn>;
+let cameraStart: (() => Promise<void>) | undefined;
 
 vi.mock("html5-qrcode", () => {
   // Reset per-instance state on each construction so tests are independent.
@@ -62,10 +62,10 @@ vi.mock("html5-qrcode", () => {
             _onError: (error: string) => void,
           ) => {
             capturedScanSuccessCallback = onSuccess;
-            return Promise.resolve();
+            return cameraStart ? cameraStart() : Promise.resolve();
           },
         ),
-        render: vi.fn(
+        render: cameraStart ? undefined : vi.fn(
           (
             onSuccess: (decodedText: string) => void,
             _onError: (error: string) => void,
@@ -113,10 +113,25 @@ function simulateScan(payload: string) {
 describe("MobileQRScanner (specs/18-barcode-integration FR-1, FR-2, FR-2.3, AC-1, AC-2, AC-4)", () => {
   beforeEach(() => {
     capturedScanSuccessCallback = null;
+    cameraStart = undefined;
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("announces camera connection with a decorative skeleton while the stream starts", () => {
+    cameraStart = () => new Promise<void>(() => {});
+    render(<MobileQRScanner onScan={() => {}} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Connecting camera stream");
+    expect(screen.getByTestId("camera-loading-skeleton")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("announces camera permission failure and offers a large retry control", async () => {
+    cameraStart = () => Promise.reject(new Error("Permission denied"));
+    render(<MobileQRScanner onScan={() => {}} />);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Camera permission was blocked"));
+    expect(screen.getByRole("button", { name: "Retry camera" })).toHaveClass("min-h-16");
   });
 
   // -------------------------------------------------------------------------
@@ -223,22 +238,5 @@ describe("MobileQRScanner (specs/18-barcode-integration FR-1, FR-2, FR-2.3, AC-1
     simulateScan("WAN:not-a-uuid");
 
     expect(onScan).not.toHaveBeenCalled();
-  });
-  it("shows a clear fallback when no supported scan formats are enabled", async () => {
-    render(
-      <ScannerSettingsProvider settings={{
-        continuousStream: false,
-        torchDefault: false,
-        tapToFocus: false,
-        symbologies: { qrCode: false, dataMatrix: false, code128: false, gs1128: false },
-        hapticFeedback: false,
-        audioAlertTone: false,
-      }}>
-        <MobileQRScanner onScan={vi.fn()} />
-      </ScannerSettingsProvider>,
-    );
-
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/QR and Data Matrix scanning are disabled/i));
-    expect(screen.getByText(/Use the Pallet ID field and handheld scanner/i)).toBeInTheDocument();
   });
 });

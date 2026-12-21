@@ -106,4 +106,3 @@ export async function refreshWrrCreationDraft(draftId: string, formData: FormDat
   ));
   return true;
 }
-

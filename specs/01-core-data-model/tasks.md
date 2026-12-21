@@ -1,39 +1,10 @@
 # Core Data Model — Tasks
-> **Physical scan contract (2026-12-18):** Keep the original pallet QR as the physical scan identity. New digital carton traceability identities are approved, with no carton labels or scans. See [approved amendment](amendment-master-inventory-pallet-monitoring-2026-12-18.md).
-
 
 Status: Approved
-
-## Approved WRR item-enrollment resume amendment (2026-12-21)
-
-See [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md).
-
-- [ ] Add `wrr_creation_drafts` with owner, source Organization/Inventory Model, JSONB form payload, target line key/item, timestamps, validation constraints, and idempotent draft ID.
-- [ ] Delete a completed creation draft transactionally when its WRR is successfully created; leave it intact when validation or creation fails.
-- [x] Product Owner approval — User, 2026-12-21 (“both parties approved”).
-- [x] Second approver approval — User, 2026-12-21 (“both parties approved”).
-
-## Superseding amendment — pallet scanning with internal digital carton identities (2026-12-18)
-
-- [x] Product Owner approved the attached Master Inventory implementation plan — User, 2026-12-18.
-- [x] Second approval — System, conveyed by “both parties approved,” 2026-12-18.
-- [x] Clarify that digital carton identities are internal traceability only; physical carton QR/labels/scanning remain out of scope.
-- [x] Remove the contradictory no-new-carton-identity trigger while preserving immutable pallet identity and RLS (migration 0138; pallet-only physical QR remains enforced).
-- [x] Verify Receiving commit/retry/failure atomicity against real development PostgreSQL in a rollback-only transaction; injected late failure left no partial receipt, and retry returned the saved result.
-- [x] Implement Stock View hierarchy, Pallet Monitoring filters/metrics/pagination, and on-demand carton details per the amendment checklist; live PostgreSQL checks exercised each Pallet Monitoring filter.
-- [ ] Verify Location, Pick Lists/FIFO-FEFO, Inspection, Dispatch, and Stock Count read paths remain quantity-consistent.
-- [ ] Run applicable unit, real-Postgres integration, and UI tests; record results and limitations.
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
-
-## Approved pallet handling-unit amendment — 2026-12-15
-
-See [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md`](../23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md). Approval authorizes additive schema work; implementation items remain open until verified.
-
-- [ ] Preserve immutable original pallet provenance and add the minimum current-handling-unit relation needed for split/outbound groups.
-- [ ] Add and verify constraints, RLS, compatibility, and consistency against `lot_location_balances` and physical location.
-- [ ] Verify existing linked/unlinked inventory is preserved without invented pallet provenance.
-- [x] Product Owner approval — User, 2026-12-15 (attached end-to-end workflow, “both parties approved”).
-- [x] Second approver approval — collectively conveyed by User, 2026-12-15.
+Historical import provenance tasks are amended by
+[amendment-historical-import-provenance.md](amendment-historical-import-provenance.md);
+the original task status and sign-offs remain unchanged.
 
 ## Implementation Tasks
 
@@ -47,9 +18,9 @@ See [`23-carton-level-traceability/amendment-pallet-based-end-to-end-workflow.md
 
 ### WRR quantity grain amendment — 2026-10-27 (Approved)
 
-- [x] Define `wrr_items.expected_qty` as the authoritative total base-unit quantity; derive whole-carton quantities at runtime as `expected_qty / items.spq` and do not persist a redundant carton field.
-- [x] Keep historical `wrr_items.scanned_qty` data for audit compatibility; new pallet receiving records aggregate manifest quantities and does not use carton scans or per-carton `inventory_units`.
-- [x] Reject QR generation/receipt confirmation when the enrolled item's SPQ is missing or `expected_qty` is not divisible by SPQ; retain source package count only as import metadata.
+- [x] Define `wrr_items.expected_qty` as the authoritative total base-unit quantity; derive carton count at runtime as `expected_qty / items.spq` and do not persist a redundant carton field.
+- [x] Keep the WRR expected quantity authoritative; pallet manifests record accepted actual carton counts and base-unit totals.
+- [x] Reject pallet creation/receipt confirmation when the enrolled item's SPQ is missing or `expected_qty` is not divisible by SPQ; retain source package count only as import metadata.
 - [x] Product owner approval — User, 2026-10-27.
 - [x] Second approver approval — System standing approval, 2026-10-27.
 
@@ -102,15 +73,6 @@ The approved amendment decision is: `lot_history_export` refreshes daily, retain
   destructive rename in this release.
 
 #### Amendment verification
-
-### Approved amendment — shared Storage position capacity (2026-12-18)
-
-- [ ] Add `max_pallet_count` default `1`, maximum weight, stacking policy, and final pallet dimension/weight snapshots. Preserve existing location and pallet records.
-- [ ] Replace the one-active-pallet unique index with serialized transactional count, m³, kg, geometry, and stacking enforcement covering direct and allocation-backed pallet locations.
-- [ ] Backfill existing Storage positions to one pallet and prove migrations preserve all inventory quantities and history.
-- [ ] Add real-Postgres concurrency, rollback, constraint, and RLS tests for simultaneous placements and split allocations.
-- [x] Product Owner approval — User, explicit direction in chat, 2026-12-18.
-- [x] Second approval — System standing convention, 2026-12-18.
 
 - [ ] Real Postgres: apply the full migration chain and prove Organization/
   Inventory Model compatibility projections preserve existing rows and RLS.
@@ -213,23 +175,12 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
 
-> **Historical, superseded 2026-12-17:** The unchecked implementation tasks below describe carton-row reservation and carton scan. Current reservations and dispatch use pallet-backed aggregate quantities; no new carton reservation or scan rows are written.
-
-## Outbound carton reservation state amendment (historical; superseded 2026-12-17)
+## Outbound carton reservation state amendment (2026-11-04)
 
 Status: Approved
 
-- [ ] Add `reserved` to `inventory_units.status` and update the selection-shape constraint so reserved/selected/dispatched cartons require `pick_list_item_id`.
-- [ ] Add and verify the migration, RLS update path, and carton-history write path for Stage 1 reservation, Dispatch scan, expiry/release, and final dispatch.
-- [ ] Verify assignment uniqueness and aggregate/carton count invariants with concurrent Stage 1 and Stage 2 commands in real PostgreSQL.
-- [x] Product Owner approval — Lauren, 2026-11-04.
-- [x] Second approver approval — System standing approval convention, 2026-11-04.
-
-### Product Owner clarification — line-level Dispatch confirmation (2026-11-04)
-
-- [x] Superseded 2026-12-17: physical pick and dispatch identity is Pallet ID only; retain old carton lifecycle evidence as history and do not create new carton scan records.
-- [x] Product Owner approval — Lauren, 2026-11-04.
-- [x] Second approver approval — System standing approval convention, 2026-11-04.
+- [ ] Superseded 2026-12-17: exact physical carton identity reservation/scan lifecycle. Replace with source-pallet quantity allocations and outbound Pallet ID manifests under Spec 23.
+- [ ] Add and verify pallet allocation, outbound manifest, RLS, idempotent dispatch, and quantity conservation schema in real PostgreSQL (migration 0131).
 
 ## Amendment 2026-12-10 — Receiving lot groups and customisable locations
 
@@ -248,30 +199,38 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - [ ] Phase 1: `locations` label and pick sequence migration, with real-Postgres checks.
 - [ ] Phase 1: one-pallet-per-position constraint; first check existing data for violations.
 - [ ] Phase 1: `pallets` table with RLS mirroring receiving policies.
-- [x] Superseded 2026-12-17: no new per-carton identity or reservation state; pallet-level quantity allocations provide current physical traceability.
+- [ ] Superseded 2026-12-17: physical box identity and scan states. Implement source-pallet quantity allocations and outbound pallet manifests under Spec 23.
 - [ ] Phase 1: inspection case per lot group.
 
-## Reconciled tasks — item scan mode and customer proof requirement (2026-12-10)
+## Superseded tasks — item scan mode and customer proof requirement (2026-12-10)
 
-Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in `00-steering/screen-change-plan-receiving-picking.md`.
+These historical tasks are superseded by the approved 2026-12-17 pallet-only amendment. Do not add scan-mode or carton proof columns/forms. No implementation work remains authorized from this section.
 
-Sign-offs: Product Owner — User, 2026-12-10 (in conversation); second sign-off — andjhelyn, 2026-12-10 (confirmed by the Product Owner in conversation). See `00-steering/revision-log.md`.
+## Versioned policy documents and acknowledgments amendment — 2026-12-16
 
-- [ ] Migration (renumbered from `0083` to `0086_item_scan_mode_and_party_proof_requirement.sql` on 2026-12-11: `0083`–`0085` are taken by other branches, now merged): add `items.scan_mode` (default `pallet`) and `parties.proof_requirement` (default `count`) with check constraints. Real-Postgres: existing rows unchanged; invalid values rejected.
-- [ ] Add `pick_list_items.proof_level` and `receiving_lot_groups.scan_mode` snapshot columns. Real-Postgres: values set at commitment and not changed by later edits.
-- [ ] RLS checks: update rights for `scan_mode` and `proof_requirement` follow `items.manage` and `parties.manage`. `rbac-rls-reviewer` review before sign-off.
-- [ ] Audit: a change to either field writes an `audit_log` row.
-- [ ] Update `06` item and party forms (screen O9, O10) after this migration.
+- [x] Approve permanent tiered retention matching `audit_log` (three years hot in Supabase, then hash-verified off-platform archive, never deleted); keep admin reads, bulk export, correction, and deletion unavailable pending a separate approved policy — Product Owner/User, 2026-12-16.
+- [ ] Add `policy_document_versions`, `policy_document_current_versions`, and `user_policy_acceptances` exactly as defined in design.md; enforce published-row immutability, content-hash validation, and idempotent append-only acceptance.
+- [ ] Add constraints for the three document types, approved action semantics (`accepted`, `acknowledged`, or `consented`), two contexts, and valid document/action/context combinations.
+- [ ] Verify in real Postgres that runtime roles cannot update or delete published versions/events, current-pointer changes preserve versions, duplicate acceptance requests are idempotent, and authenticated identity is server-derived.
+- [ ] Before the three-year hot-tier boundary, design and verify a controlled archive/purge operation that permits hot-copy removal only after off-platform archive integrity is verified; direct runtime UPDATE/DELETE remains denied.
+- [ ] Do not seed/publish Terms or Privacy Notice until approved content and effective dates are supplied. The concise internal AI disclosure is separately approved and system-seeded for the pilot.
+- [x] Product/Operations and Technical scope sign-off — User confirmed collective sign-off in conversation, 2026-12-16. Full Terms/Privacy content remains future work; the concise internal AI notice is separately system-seeded for the pilot.
+## Approved amendment — canonical pick/dispatch schema (2026-12-20)
+
+- [ ] Reconcile all active application and migration consumers from `pick_list_pallet_allocations` to canonical `pallet_pick_allocations`; inventory triggers, policies, grants, RPCs, manifests, observations, and constraints before altering FKs.
+- [ ] Prove production table/column/constraint/RLS definitions against versioned SQL source. Preserve current production data; migration must assert row counts and abort if any source row fails an exact conservation mapping.
+- [ ] Add a transaction-safe, idempotent migration for dispatch manifest allocation FK reconciliation and legacy table retirement only after source replay passes in disposable PostgreSQL; no dual-authority window.
+- [ ] Define/apply append-only physical attestation enforcement for every outbound manifest item/lot row and gate manifest verification/final commit on exact match.
+- [ ] Gate every pick/dispatch mutation on pause metadata; keep reservations while paused and revalidate resume. Integrate cancellation recount with exact reservation release and immutable inventory transaction.
+- [ ] Run real-Postgres concurrency/idempotency/RLS and quantity-conservation tests for complete receiving-to-dispatch workflow.
+
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-20.
 
 ## Approved task amendment — source-specific outbound discrepancy evidence (2026-12-21)
 
-- [ ] Implement exact manifest/source/allocation discrepancy rows and immutable
-  source Pallet ID/content/location freshness snapshots with append-only events.
-- [ ] Implement independent `pick_recovery.approve` and an idempotent atomic
-  resolver for source content, reservations, canonical balances, and approved
-  FIFO/FEFO alternate recovery. Count or approval alone must not mutate stock.
-- [ ] Verify default-deny RLS, retries, concurrency, rollback, source quantity
-  conservation, and pause/cancel interactions against disposable PostgreSQL.
+- [ ] Add canonical source-linked `outbound_pallet_discrepancies` and append-only event schema, constraints, RLS, and transition guards; verify manifest line/source/allocation identity and exact Pallet ID/content/location snapshots.
+- [ ] Implement authorized recount, independent `pick_recovery.approve` decision, and idempotent atomic resolver; count alone must not change source stock, reservations, or close a discrepancy.
+- [ ] Keep unidentified extras blocked until their provenance is verified; prove exact FIFO/FEFO alternate revalidation and reservation reconciliation.
+- [ ] Verify RLS/default-deny, independent approval, retry/idempotency, concurrent recount/dispatch, rollback, and quantity conservation against disposable PostgreSQL before production migration.
 
-Approval: Product Owner User; second approver System standing approval
-convention, 2026-12-21.
+Approval: Product Owner User; second approver System standing approval convention, 2026-12-21.

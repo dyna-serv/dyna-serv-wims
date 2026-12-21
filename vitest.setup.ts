@@ -6,6 +6,11 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
+// Next.js uses this marker to enforce server-only import boundaries in the
+// production bundle. Vitest runs these modules directly, so treat it as an
+// empty marker in unit tests.
+vi.mock("server-only", () => ({}));
+
 // ─── Web Audio API stub for jsdom ─────────────────────────────────────────────
 //
 // jsdom does not implement the Web Audio API. Component tests that exercise

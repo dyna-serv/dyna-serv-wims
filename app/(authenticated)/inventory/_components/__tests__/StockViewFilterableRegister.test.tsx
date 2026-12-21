@@ -9,17 +9,14 @@ vi.mock("@/components/global/FormatSettingsProvider", () => ({
 vi.mock("../LotQrViewer", () => ({ LotQrViewer: () => null }));
 vi.mock("../ItemDetailModal", () => ({ ItemDetailModal: () => null }));
 vi.mock("@/components/tables/DataTable", () => ({
-  DataTable: ({ columns, data, isRowExpanded, renderRowSubComponent }: {
+  DataTable: ({ columns, data }: {
     columns: { id?: string; cell: (info: { row: { original: GroupedItem } }) => React.ReactNode }[];
     data: GroupedItem[];
-    isRowExpanded?: (row: { original: GroupedItem }) => boolean;
-    renderRowSubComponent?: (args: { row: { original: GroupedItem } }) => React.ReactNode;
   }) => (
     <div>
       {data.map((item) => (
         <div key={item.itemId}>
           {columns.find((column) => column.id === "lotsAndLocations")?.cell({ row: { original: item } })}
-          {isRowExpanded?.({ original: item }) && renderRowSubComponent?.({ row: { original: item } })}
         </div>
       ))}
     </div>
@@ -59,33 +56,5 @@ describe("stock register lot and location pills", () => {
     const pill = screen.getByRole("button", { name: "Show lots and locations for A, 1200 lots across 1 location" });
     expect(pill.textContent).toContain("1.2K Lots");
     expect(pill.getAttribute("title")).toBe("View 1200 lot(s) across 1 location(s)");
-  });
-
-  it("keeps the lot disclosure focused on stock details without pallet UI", () => {
-    const stock = item("A", 1);
-    stock.lots[0].onHandQty = 3;
-    stock.lots[0].locationLabels = ["A1-01", "A1-02"];
-    render(<StockViewFilterableRegister items={[stock]} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Show lots and locations for A, 1 lot across 2 locations" }));
-    fireEvent.click(screen.getByText("0").closest("summary")!);
-    expect(screen.getByText("Manufactured:")).toBeInTheDocument();
-    expect(screen.getByText("On hand:")).toBeInTheDocument();
-    expect(screen.queryByText(/No pallet ID/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Pallets ·/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/DSGC-PLT/)).not.toBeInTheDocument();
-  });
-
-  it("keeps balance and location visible for legacy stock", () => {
-    const stock = item("A", 1);
-    stock.lots[0].onHandQty = 7500;
-    stock.lots[0].locationLabels = ["C3-03"];
-    render(<StockViewFilterableRegister items={[stock]} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Show lots and locations for A, 1 lot across 1 location" }));
-    fireEvent.click(screen.getByText("0").closest("summary")!);
-    expect(screen.getByText("7,500 PCS")).toBeInTheDocument();
-    expect(screen.getByText("C3-03")).toBeInTheDocument();
-    expect(screen.queryByText(/Unassigned to pallet/i)).not.toBeInTheDocument();
   });
 });

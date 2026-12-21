@@ -1,107 +1,35 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
-import { PageContainer, PageHeader } from "@/components/ui/Page";
-import { WorkflowState } from "@/components/ui/WorkflowState";
-import { PalletQrCard } from "../../_components/PalletQrCard";
+import QRCode from "react-qr-code";
 import { db } from "@/lib/db/client";
-import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
-import { getPalletMonitoringDetail, listPalletBoxGroups, listPalletEvents } from "@/lib/db/queries/pallet-monitoring";
+import { createPageResolver } from "@/lib/auth/page-resolver";
+import { getPalletInventoryDetail } from "@/lib/db/queries/pallet-inventory";
+import { PalletCompositionIllustration } from "@/components/inventory/PalletCompositionIllustration";
+import { PageContainer, PageHeader } from "@/components/ui/Page";
 
-type PageProps = { params: Promise<{ palletId: string }> };
-
-export default async function PalletDetailPage({ params }: PageProps) {
+export default async function PalletInventoryDetailPage({ params }: { params: Promise<{ palletId: string }> }) {
   const { palletId } = await params;
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "inventory.read");
   if (permission.kind !== "authorized") notFound();
-
-  const [pallet, groups, events] = await Promise.all([
-    getPalletMonitoringDetail(db, palletId),
-    listPalletBoxGroups(db, palletId),
-    listPalletEvents(db, palletId),
-  ]);
+  const pallet = await getPalletInventoryDetail(db, palletId);
   if (!pallet) notFound();
 
-  return (
-    <PageContainer>
-      <PageBreadcrumb backHref="/inventory" backLabel="Stock View" currentLabel={pallet.palletId} />
-      <PageHeader title={pallet.palletId} description={`${pallet.handlingUnitType === "pallet" ? "Receiving pallet" : "Outbound tote"} · ${pallet.status}`} />
-
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="rounded-xl border border-border bg-surface-white p-4 sm:p-5" aria-labelledby="pallet-summary-title">
-          <h2 id="pallet-summary-title" className="font-heading text-subgroup-title font-semibold text-on-surface">Overview</h2>
-          <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <SummaryItem label="Organization" value={pallet.organizationName ?? "Not recorded"} />
-            <SummaryItem label="Receiving reference" value={pallet.wrrNumber ?? "Not recorded"} />
-            <SummaryItem label="Created" value={pallet.receivedAt.toLocaleString()} />
-            <SummaryItem label="On hand" value={`${pallet.onHandCartons} cartons`} />
-            <SummaryItem label="Available" value={`${pallet.availableCartons} cartons`} />
-            <SummaryItem label="Reserved" value={`${pallet.reservedCartons} cartons`} />
-          </dl>
-        </section>
-
-        <PalletQrCard palletId={pallet.palletId} handlingUnitType={pallet.handlingUnitType} />
-      </div>
-
-      <section className="mt-5 rounded-xl border border-border bg-surface-white p-4 sm:p-5" aria-labelledby="pallet-contents-title">
-        <h2 id="pallet-contents-title" className="font-heading text-subgroup-title font-semibold text-on-surface">Recorded contents</h2>
-        <p className="mt-1 font-body text-body-sm text-text-grey">Contents are grouped by item and lot; quantities reconcile to Master Inventory.</p>
-        {pallet.contents.length === 0 ? (
-          <p className="mt-4 font-body text-body-sm text-text-grey">No current contents are assigned to this handling unit.</p>
-        ) : (
-          <div className="mt-4 overflow-x-auto rounded-lg border border-border">
-            <table data-pallet-contents-table className="w-full min-w-[640px] text-left">
-              <thead className="bg-surface-light-grey"><tr className="font-label text-label font-semibold text-on-surface"><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lot</th><th className="px-4 py-3">Expiry</th><th className="px-4 py-3">{pallet.handlingUnitType === "tote" ? "Cartons in tote" : "Cartons remaining"}</th></tr></thead>
-              <tbody className="divide-y divide-outline-variant/30">{pallet.contents.map((content) => <tr key={`${content.itemId}-${content.lotId}`} className="font-body text-body-sm text-on-surface"><td className="px-4 py-3"><span className="font-semibold">{content.itemCode}</span> · {content.itemName}</td><td className="px-4 py-3">{content.lotNumber}</td><td className="px-4 py-3">{content.expiryDate ?? "Not recorded"}</td><td className="px-4 py-3">{content.cartons}</td></tr>)}</tbody>
-            </table>
-          </div>
-        )}
+  return <PageContainer className="space-y-5">
+    <Link href="/inventory?tab=pallets" className="inline-flex min-h-10 items-center font-label text-label-sm font-semibold text-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">← Back to Pallets</Link>
+    <PageHeader title={pallet.palletId} description="Pallet record · contents and location update as warehouse transactions are confirmed." />
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <section className="space-y-5 rounded-2xl border border-outline-variant/50 bg-surface-white p-5 shadow-elevation-1 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><span className={`inline-flex rounded-full px-3 py-1 font-label text-label-xs font-semibold ${pallet.status === "active" ? "bg-status-available/10 text-status-available" : "bg-surface-light-grey text-text-grey"}`}>{pallet.status}</span><p className="mt-3 font-body text-body-sm text-text-grey">{pallet.locationLabel ?? "Placement pending"}{pallet.locationZone ? ` · ${pallet.locationZone}` : ""}</p></div><p className="font-body text-body-sm text-text-grey">{pallet.cartonCount} cartons · {pallet.contents.reduce((n, c) => n + c.quantity, 0).toLocaleString()} units</p></div>
+        <PalletCompositionIllustration contents={pallet.contents.map((c) => ({ itemCode: c.itemCode, itemName: c.itemName, lotNumber: c.lotNumber, cartonCount: c.cartonCount }))} />
+        <div><h2 className="font-heading text-title-lg font-semibold text-on-surface">Item and lot manifest</h2><div className="mt-3 divide-y divide-outline-variant/40">{pallet.contents.map((c) => <article key={`${c.itemId}-${c.lotId}`} className="flex flex-wrap items-start justify-between gap-3 py-4"><div><h3 className="font-label text-label font-semibold text-on-surface">{c.itemCode} · {c.itemName}</h3><p className="mt-1 font-body text-body-sm text-text-grey">Lot {c.lotNumber}{c.wrrNumber ? ` · ${c.wrrNumber}` : ""}</p></div><p className="font-body text-body-sm text-on-surface">{c.cartonCount} cartons · {c.quantity.toLocaleString()} units</p></article>)}</div></div>
       </section>
-
-      {pallet.handlingUnitType === "pallet" && (
-        <section className="mt-5 rounded-xl border border-border bg-surface-white p-4 sm:p-5" aria-labelledby="pallet-distribution-title">
-          <h2 id="pallet-distribution-title" className="font-heading text-subgroup-title font-semibold text-on-surface">Current location distribution</h2>
-          <p className="mt-1 font-body text-body-sm text-text-grey">Remaining carton quantities by location, item, and lot stay linked to this original Pallet ID.</p>
-          {groups.length === 0 ? <p className="mt-4 font-body text-body-sm text-text-grey">There are no remaining contents linked to this pallet.</p> : (
-            <div className="mt-4 space-y-3">
-              {groups.map((group) => (
-                <article key={`${group.handlingUnitId}-${group.locationId}-${group.itemCode}-${group.lotNumber}`} className="rounded-lg border border-border p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-label text-label font-semibold text-on-surface"><Link href={`/master-data/locations/${group.locationId}`} className="text-brand-navy underline">{group.locationLabel ?? "Unlabeled location"}</Link> · {group.itemCode} · Lot {group.lotNumber}</p>
-                      <p className="mt-1 font-body text-body-sm text-text-grey">{group.handlingUnitCode ? `Current handling unit: ${group.handlingUnitCode}` : "No separate physical handling unit; tracked by location and original pallet"}</p>
-                    </div>
-                    <p className="font-mono text-body-sm font-semibold text-on-surface">{group.onHand} on hand · {group.available} available · {group.reserved} reserved</p>
-                  </div>
-                  <p className="mt-2 font-body text-body-xs text-text-grey">{group.cartonCount} cartons at this location</p>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      <section className="mt-5 rounded-xl border border-border bg-surface-white p-4 sm:p-5" aria-labelledby="pallet-history-title">
-        <h2 id="pallet-history-title" className="font-heading text-subgroup-title font-semibold text-on-surface">Movement history</h2>
-        {events.length === 0 ? <WorkflowState kind="empty" title="No pallet events recorded" description="Receiving or movement events will appear here when recorded." /> : (
-          <ol className="mt-4 divide-y divide-outline-variant/30">{events.map((event, index) => {
-            const sourcePallets = Array.isArray(event.eventData.sourcePallets)
-              ? event.eventData.sourcePallets as Array<{ id: string; palletId: string }>
-              : [];
-            return <li key={`${event.eventType}-${event.createdAt.toISOString()}-${index}`} className="py-3 first:pt-0">
-              <p className="font-label text-label font-semibold capitalize text-on-surface">{event.eventType.replaceAll("_", " ")}</p>
-              <p className="mt-1 font-body text-body-sm text-text-grey">{event.createdAt.toLocaleString()} · {event.actorName}</p>
-              {sourcePallets.length > 0 && <p className="mt-1 font-body text-body-sm text-text-grey">Original pallets: {sourcePallets.map((source, sourceIndex) => <span key={source.id}>{sourceIndex > 0 ? ", " : ""}<Link className="text-brand-navy underline" href={`/inventory/pallets/${encodeURIComponent(source.palletId)}`}>{source.palletId}</Link></span>)}</p>}
-            </li>;
-          })}</ol>
-        )}
-      </section>
-    </PageContainer>
-  );
-}
-
-function SummaryItem({ label, value }: { label: string; value: string }) {
-  return <div><dt className="font-label text-label text-text-grey">{label}</dt><dd className="mt-1 break-words font-body text-body-md font-semibold text-on-surface">{value}</dd></div>;
+      <aside className="space-y-5">
+        <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-5 shadow-elevation-1"><h2 className="font-heading text-title-md font-semibold text-on-surface">Pallet QR</h2><div className="mt-4 flex justify-center rounded-xl bg-surface-white p-4"><QRCode value={pallet.palletId} size={180} aria-label={`QR code for pallet ${pallet.palletId}`} /></div><p className="mt-3 break-all text-center font-mono text-body-sm font-semibold text-on-surface">{pallet.palletId}</p><p className="mt-2 text-center font-body text-body-xs text-text-grey">This QR contains only the pallet ID. Scanning opens the live manifest.</p></section>
+        <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-5 shadow-elevation-1"><h2 className="font-heading text-title-md font-semibold text-on-surface">Traceability</h2><dl className="mt-3 space-y-3 font-body text-body-sm"><div><dt className="text-text-grey">Parent pallet</dt><dd className="mt-1 font-semibold text-on-surface">{pallet.parentPalletId ?? "Original pallet"}</dd></div><div><dt className="text-text-grey">Pallet record created</dt><dd className="mt-1 text-on-surface">{new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(pallet.createdAt)}</dd></div></dl></section>
+      </aside>
+    </div>
+    <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-5 shadow-elevation-1 sm:p-6"><h2 className="font-heading text-title-lg font-semibold text-on-surface">Pallet history</h2>{pallet.events.length ? <ol className="mt-4 divide-y divide-outline-variant/40">{pallet.events.map((event, index) => <li key={`${event.createdAt.toISOString()}-${index}`} className="flex flex-wrap items-baseline justify-between gap-2 py-3"><div><p className="font-label text-label-sm font-semibold capitalize text-on-surface">{event.eventType.replaceAll("_", " ")}</p><p className="mt-1 font-body text-body-xs text-text-grey">Recorded by {event.actorName ?? "Warehouse user"}</p></div><time className="font-body text-body-xs text-text-grey">{new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(event.createdAt)}</time></li>)}</ol> : <p className="mt-3 font-body text-body-sm text-text-grey">No pallet events recorded yet.</p>}</section>
+  </PageContainer>;
 }

@@ -4,8 +4,6 @@
 
 "use client";
 
-import { Loader2 } from "@/components/ui/icons";
-
 export type FloorActionVariant = "primary" | "secondary" | "destructive";
 
 export interface FloorActionButtonProps {
@@ -20,7 +18,7 @@ export interface FloorActionButtonProps {
 }
 
 const base =
-  "flex w-full min-w-0 items-center justify-center gap-2 rounded-control px-4 text-center font-label text-body-md font-bold wrap-break-word transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-border disabled:text-text-primary";
+  "flex w-full min-w-0 items-center justify-center gap-2 rounded-full px-4 text-center font-label text-body-md font-bold wrap-break-word transition-transform duration-0 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-border disabled:text-text-primary";
 
 const variants: Record<FloorActionVariant, string> = {
   primary: "min-h-16 bg-primary text-surface-white active:bg-primary-hover",
@@ -49,9 +47,7 @@ export function FloorActionButton({
       aria-busy={busy ? true : undefined}
       className={`${base} ${variants[variant]}`}
     >
-      {busy ? (
-        <Loader2 aria-hidden="true" className="h-5 w-5 shrink-0 motion-safe:animate-spin" />
-      ) : null}
+      {busy && <span aria-hidden="true" className="h-4 w-8 shrink-0 rounded bg-current/25 motion-safe:animate-pulse" />}
       <span className="min-w-0 wrap-break-word">{busy ? (busyLabel ?? label) : label}</span>
     </button>
   );

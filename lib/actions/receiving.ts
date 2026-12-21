@@ -28,23 +28,13 @@ import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { receivingSimulationMode } from "@/lib/receiving/simulation-mode";
 import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/security/actions";
-import { emitQuarantineAlert } from "@/lib/notifications/quarantine";
 import { validateCreateWrr } from "@/lib/receiving/wrr-schema";
 import type { WrrLine } from "@/lib/receiving/scan-matcher";
-import { validateLineCommit, validateLotGroups } from "@/lib/receiving/commit-validation";
-import type { CommitLocation, LotGroupInput } from "@/lib/receiving/commit-validation";
-import { wrrDocuments, wrrItems, wrrItemPutawayAllocations, wrrCreationDrafts } from "@/lib/db/schema/wrr";
-import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
+import { wrrDocuments, wrrItems } from "@/lib/db/schema/wrr";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { items as itemCatalog } from "@/lib/db/schema/items";
-import { lots } from "@/lib/db/schema/lots";
-import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
-import { inventoryTransactions } from "@/lib/db/schema/transactions";
-import { locations } from "@/lib/db/schema/locations";
-import { inspectionCases } from "@/lib/db/schema/transfers";
-import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
-import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
-import { evaluateExpiry, expiryReviewKey, validateExpiryAcknowledgement, type ExpiryAcknowledgementInput, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
+import type { LotGroupInput } from "@/lib/receiving/commit-validation";
+import type { ExpiryAcknowledgementInput } from "@/lib/inventory/expiry-policy";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
@@ -52,12 +42,14 @@ import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getStorageClient } from "@/lib/supabase/storage";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
-import { validateCiplFile, validateCiplFileContent, getCiplContentTypeFromFilename, buildCiplObjectPath } from "@/lib/receiving/cipl-upload";
-import { createHash, randomUUID } from "node:crypto";
-import { boxesToPieces, exactCartonCount, positiveInteger } from "@/lib/inventory/quantities";
+import { expireWorkflowAudienceNotice, notifyGlobalCapabilityAudience } from "@/lib/notifications/capability-audience";
+import { validateCiplFile, buildCiplObjectPath } from "@/lib/receiving/cipl-upload";
+import { randomUUID } from "node:crypto";
+import { exactCartonCount, positiveInteger } from "@/lib/inventory/quantities";
 import { resolveReceivingInventoryModel, validateReceivingOrganization } from "@/lib/organizations/relationship-contract";
 import { db } from "@/lib/db/client";
 import { auditLog } from "@/lib/db/schema/audit";
+import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 
 // Every action below binds its DB work to the caller's RLS-claimed
 // transaction (specs/02-rbac-roles/design.md §6.3) rather than an
@@ -124,31 +116,6 @@ function createWrrDatabaseErrorMessage(error: unknown): string {
   return "The WRR could not be created because the selected organization or line data changed. Refresh the page, reselect the organization and items, then try again.";
 }
 
-function databaseErrorLogDetails(error: unknown): { causes: Array<Record<string, string>> } {
-  const causes: Array<Record<string, string>> = [];
-  const seen = new Set<object>();
-  let current: unknown = error;
-  const fields = [
-    "name", "message", "code", "detail", "hint", "schema", "schema_name",
-    "table", "table_name", "column", "column_name", "constraint",
-    "constraint_name", "routine", "severity",
-  ] as const;
-
-  while (current && typeof current === "object" && !seen.has(current) && causes.length < 5) {
-    seen.add(current);
-    const value = current as Record<string, unknown>;
-    const cause: Record<string, string> = {};
-    for (const field of fields) {
-      const fieldValue = value[field];
-      if (typeof fieldValue === "string" && fieldValue.length > 0) cause[field] = fieldValue;
-    }
-    if (Object.keys(cause).length > 0) causes.push(cause);
-    current = value.cause;
-  }
-
-  return { causes };
-}
-
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy. Uses named method properties (not an index signature) so
 // that PostgresJsDatabase, which has no index signature, is assignable here.
@@ -157,7 +124,6 @@ type DbLike = {
   select: (...args: any[]) => any;
   insert: (...args: any[]) => any;
   update: (...args: any[]) => any;
-  delete: (...args: any[]) => any;
   transaction: (callback: (tx: DbLike) => Promise<unknown>) => Promise<unknown>;
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -515,13 +481,6 @@ export async function createWrr(
         })),
       );
 
-      if (data.id) {
-        await db.delete(wrrCreationDrafts).where(and(
-          eq(wrrCreationDrafts.id, data.id),
-          eq(wrrCreationDrafts.createdByUserId, userId),
-        ));
-      }
-
       return { ok: true, wrrId: inserted.id } satisfies CreateWrrActionResult;
     });
   } catch (error) {
@@ -529,13 +488,7 @@ export async function createWrr(
     // session) must not escape a Server Action and render Next's generic
     // application-error page. Keep the detailed error server-side while
     // returning a recovery path to the operator.
-    // Emit the Postgres SQLSTATE and relation/constraint explicitly. Some
-    // serverless log viewers omit non-enumerable Error/cause fields, leaving
-    // only the message label and making an RLS denial impossible to diagnose.
-    console.error("Unable to create WRR", JSON.stringify({
-      wrrId: data.id ?? null,
-      ...databaseErrorLogDetails(error),
-    }));
+    console.error("Unable to create WRR", error);
     return { ok: false, errors: [createWrrDatabaseErrorMessage(error)] };
   }
 
@@ -554,6 +507,20 @@ export async function createWrr(
     // here. Same path lib/actions/receiving-discrepancies.ts and
     // lib/actions/trading-pricing.ts already use.
     const createdWrrId = rlsResult.value.wrrId;
+    try {
+      await notifyGlobalCapabilityAudience({
+        capability: { resource: "receiving", action: "confirm" },
+        category: "receiving_pending",
+        title: "Incoming receiving work",
+        body: "An incoming receipt is waiting to be started. Open Receiving to review current work.",
+        sourceType: "receiving",
+        sourceId: createdWrrId,
+        flowType: data.flowType,
+        excludeUserId: userId,
+      });
+    } catch (notificationError) {
+      console.error("[notifications] receiving audience fan-out failed", notificationError);
+    }
     if (data.ciplFileUrl) {
       await db.insert(auditLog).values({
         actorUserId: userId,
@@ -612,7 +579,15 @@ export async function cancelWrr(
       ? { ok: true } satisfies CancelWrrResult
       : { ok: false, errors: ["This WRR can no longer be cancelled."] } satisfies CancelWrrResult;
   });
-  return result.kind === "unauthenticated" ? { ok: false, errors: ["forbidden"] } : result.value;
+  if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+  if (result.value.ok) {
+    try {
+      await expireWorkflowAudienceNotice("receiving_pending", "receiving", wrrId);
+    } catch (notificationError) {
+      console.error("[notifications] cancelled receiving notice expiry failed", notificationError);
+    }
+  }
+  return result.value;
 }
 
 /** Updates a staged WRR header. Expected lines are deliberately locked once
@@ -835,14 +810,10 @@ export async function uploadCiplFile(
   if (perm.kind !== "authorized") {
     return { ok: false, error: "forbidden" };
   }
-  if (typeof wrrId !== "string" || !WRR_ID_PATTERN.test(wrrId)) {
-    return { ok: false, error: "This receiving reference is invalid. Reload the WRR form and try again." };
-  }
 
   // "attach": this path only stores the file as a reference, so a
   // photographed CIPL is acceptable here where the parsing path refuses it.
-  const fileBytes = new Uint8Array(await file.arrayBuffer());
-  const validation = validateCiplFileContent({ name: file.name, size: file.size, declaredType: file.type }, fileBytes, "attach");
+  const validation = validateCiplFile(file, "attach");
   if (!validation.ok) {
     return { ok: false, error: validation.error };
   }
@@ -852,7 +823,7 @@ export async function uploadCiplFile(
   const storage = await getStorageClient();
   const { error } = await storage
     .from("cipl-documents")
-    .upload(path, fileBytes, { contentType: getCiplContentTypeFromFilename(file.name), upsert: false });
+    .upload(path, file, { contentType: file.type, upsert: false });
 
   if (error) {
     console.error("CIPL upload failed", error);
@@ -898,31 +869,22 @@ export async function getCiplSignedUrl(
 // recordScan
 // ---------------------------------------------------------------------------
 
-/**
- * Retired compatibility adapter for the former item/carton scan flow.
- */
+/** Legacy line-scan command; all physical receiving uses Pallet IDs. */
 export async function recordScan(
   resolver: RequestAuthorizationResolver,
-  wrrId: string,
-  barcode: string,
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-  expectedWrrItemId?: string,
+  _wrrId: string,
+  _barcode: string,
+  _rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  _expectedWrrItemId?: string,
 ): Promise<RecordScanResult> {
-  // Legacy item/carton scanning is closed. Operators enter the pallet-first
-  // route at /receiving/[wrrId]/receive/pallet/new. Keep this adapter so stale
-  // offline envelopes receive an explicit safe rejection.
-  void resolver; void wrrId; void barcode; void rlsDeps; void expectedWrrItemId;
-  return { ok: false, reason: "pallet_receiving_required" };
+  const permission = await requirePermission(resolver, "receiving.scan");
+  if (permission.kind !== "authorized") return { ok: false, reason: "forbidden" };
+  if (!receivingSimulationMode() && !(await verifyFloorNetworkAccess()).allowed) {
+    return { ok: false, reason: "network_restricted" };
+  }
+  return { ok: false, reason: "pallet_scan_required" };
 }
 
-// startReceiving
-// ---------------------------------------------------------------------------
-
-/**
- * Transitions a WRR from staged_pending_arrival → receiving_in_progress.
- * Requires receiving.confirm capability.
- * Rejects if the WRR is already in progress, confirmed, or cancelled.
- */
 export async function startReceiving(
   resolver: RequestAuthorizationResolver,
   wrrId: string,
@@ -966,6 +928,13 @@ export async function startReceiving(
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
   }
+  if (rlsResult.value.ok) {
+    try {
+      await expireWorkflowAudienceNotice("receiving_pending", "receiving", wrrId);
+    } catch (notificationError) {
+      console.error("[notifications] receiving notice expiry failed", notificationError);
+    }
+  }
   return rlsResult.value;
 }
 
@@ -973,73 +942,12 @@ export async function startReceiving(
 // commitWrrLine
 // ---------------------------------------------------------------------------
 
-/** Re-evaluates WRR-level completion: flips to 'confirmed' only once every
- * line on the WRR has committed_at set. Left as receiving_in_progress
- * otherwise (no intermediate status value is introduced). Shared by both
- * the per-unit store path (called only once a line reaches its terminal
- * unit) and the per-line inspect path (called after every commit attempt,
- * unchanged from 2026-08-10). */
-async function reevaluateWrrCompletion(
-  tx: DbLike,
-  wrrId: string,
-  userId: string,
-): Promise<void> {
-  const allLines = await tx
-    .select({ id: wrrItems.id, committedAt: wrrItems.committedAt })
-    .from(wrrItems)
-    .where(eq(wrrItems.wrrId, wrrId));
-  const allCommitted =
-    allLines.length > 0 &&
-    allLines.every((l: { committedAt: Date | null }) => l.committedAt !== null);
-
-  if (allCommitted) {
-    await tx
-      .update(wrrDocuments)
-      .set({
-        status: "confirmed",
-        confirmedAt: new Date(),
-        confirmedByUserId: userId,
-        updatedAt: new Date(),
-      })
-      .where(and(
-        eq(wrrDocuments.id, wrrId),
-        eq(wrrDocuments.status, "receiving_in_progress"),
-      ));
-  }
-}
-
-
-/**
- * Commits a WRR line's receipt — the whole declared quantity in one call,
- * per fix-it-felix's batch-receiving model (2026-08-24, supersedes the
- * per-physical-unit scan-suggest-commit loop this file previously
- * implemented for the 2026-08-20 amendment; see
- * specs/00-steering/revision-log.md for the reconciliation).
- *
- * Two placement shapes are accepted:
- * - Single location: `params.locationId` — the whole line goes to one place.
- * - Batch split: `params.allocations` (explicit per-location quantities) or
- *   `params.unitLocationIds` (one destination per physical carton,
- *   index-aligned with the line's carton quantity; an empty string means
- *   Missing — derives `allocations` by grouping). A batch commit requires
- *   `params.presenceAttested === true` and the allocation total may be lower
- *   than the line's carton quantity only for those explicit Missing slots.
- *
- * Idempotent via the same `wrr_items.committed_at IS NULL` conditional
- * claim this file has always used for whole-line commits — a retried call
- * against an already-committed line observes the prior success rather than
- * re-posting inventory.
- *
- * Physical identity is recorded only at pallet level. Carton quantities stay
- * aggregate by item, lot, and location; no carton rows or IDs are created.
- *
- * Requires receiving.confirm capability.
- */
+/** Legacy per-line commit command; pallet manifest placement owns posting. */
 export async function commitWrrLine(
   resolver: RequestAuthorizationResolver,
-  wrrId: string,
-  wrrItemId: string,
-  params: {
+  _wrrId: string,
+  _wrrItemId: string,
+  _params: {
     locationId?: string;
     allocations?: Array<{ locationId: string; qty: number }>;
     unitLocationIds?: string[];
@@ -1047,512 +955,14 @@ export async function commitWrrLine(
     lotGroups?: LotGroupInput[];
     expiryAcknowledgement?: ExpiryAcknowledgementInput;
   },
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  _rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<CommitWrrLineResult> {
-  // 1. Authorization
-  const perm = await requirePermission(resolver, "receiving.confirm");
-  if (perm.kind !== "authorized") {
-    return { ok: false, errors: ["forbidden"] };
+  const permission = await requirePermission(resolver, "receiving.confirm");
+  if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+  if (!receivingSimulationMode() && !(await verifyFloorNetworkAccess()).allowed) {
+    return { ok: false, errors: ["network_restricted"] };
   }
-  if (!receivingSimulationMode()) {
-    const network = await verifyFloorNetworkAccess();
-    if (!network.allowed) return { ok: false, errors: ["network_restricted"] };
-  }
-
-  const userId = perm.context.userId;
-
-  // Every read, validation, conditional claim, and inventory write for this
-  // one line occurs through one RLS-claimed transaction. The conditional
-  // UPDATE on committed_at IS NULL is the idempotency gate: only the
-  // transaction that can claim the null-to-timestamp transition may create
-  // this line's inventory rows; retries observe the existing successful
-  // result instead.
-  let rlsResult: import("@/lib/db/rls-transaction").RlsTransactionResult<CommitWrrLineResult>;
-  let quarantinedCommit = false;
-  try {
-    rlsResult = await withRlsTransaction(rlsDeps, async (rlsTx) => {
-      const tx = rlsTx.db as DbLike;
-      // Use the same WRR-before-line lock order as pallet draft creation and
-      // scanning so a stale line-based page cannot cross into physical mode.
-      await rlsTx.execute({ sql: "SELECT id FROM public.wrr_documents WHERE id = $1 FOR UPDATE", params: [wrrId] });
-      const physicalDraft = await rlsTx.execute({
-        sql: "SELECT 1 FROM public.receiving_pallet_drafts WHERE wrr_id = $1 AND status IN ('staged','committed') LIMIT 1",
-        params: [wrrId],
-      });
-      const physicalRows = Array.isArray(physicalDraft) ? physicalDraft : (physicalDraft as { rows?: unknown } | null)?.rows;
-      if (Array.isArray(physicalRows) && physicalRows.length > 0) {
-        return { ok: false, errors: ["Physical pallet receiving has started for this WRR. Continue with its staged pallet labels and reconcile the WRR there."] } satisfies CommitWrrLineResult;
-      }
-
-      // Serialize receipt/date edits and policy changes before authoritative reads.
-      await rlsTx.execute({ sql: "SELECT wi.id FROM wrr_items wi WHERE wi.id = $1 AND wi.wrr_id = $2 FOR UPDATE", params: [wrrItemId, wrrId] });
-      await rlsTx.execute({ sql: "SELECT i.id FROM items i JOIN wrr_items wi ON wi.item_id = i.id WHERE wi.id = $1 AND wi.wrr_id = $2 FOR SHARE OF i", params: [wrrItemId, wrrId] });
-      const doc = await fetchWrrForAction(tx, wrrId);
-      if (doc === null) {
-        return { ok: false, errors: ["not_found"] } satisfies CommitWrrLineResult;
-      }
-
-      const line = doc.items.find((item) => item.id === wrrItemId);
-      if (!line) {
-        return { ok: false, errors: ["not_found"] } satisfies CommitWrrLineResult;
-      }
-
-      if (!line.itemId) {
-        return { ok: false, errors: ["The WRR line must be matched to an enrolled item before receiving."] } satisfies CommitWrrLineResult;
-      }
-      const [catalogItem] = await tx
-        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, isActive: itemCatalog.isActive, ownerPartyId: itemCatalog.defaultSupplierPartyId })
-        .from(itemCatalog)
-        .where(eq(itemCatalog.id, line.itemId))
-        .limit(1);
-      if (!catalogItem || !Number.isInteger(catalogItem.spq) || catalogItem.spq <= 0) {
-        return { ok: false, errors: ["The enrolled item's SPQ is missing or invalid; update Material Enrollment before receiving."] } satisfies CommitWrrLineResult;
-      }
-      if (!catalogItem.isActive || catalogItem.ownerPartyId !== doc.vendorPartyId) {
-        return { ok: false, errors: ["The item is not active and enrolled to this Organization. Resolve it in Master Data before receiving."] } satisfies CommitWrrLineResult;
-      }
-      const spq = catalogItem.spq;
-      const cartonCount = exactCartonCount(line.expectedQty, spq);
-      if (cartonCount === null) {
-        return { ok: false, errors: ["Expected total quantity must be divisible by the enrolled item's SPQ before receiving."] } satisfies CommitWrrLineResult;
-      }
-
-      if (line.isPerishable && !line.expiryDate) {
-        return { ok: false, errors: ["Expiry date is required before receiving a perishable item."] } satisfies CommitWrrLineResult;
-      }
-
-      // Idempotency short-circuit (R7.5): once a line has committed, its own
-      // committed_at is authoritative on its own, independent of the WRR's
-      // current status (which may have already advanced to 'confirmed' once
-      // every line committed). Re-validating against the now-'confirmed' WRR
-      // status would incorrectly reject an already-successful retry.
-      const existingRows = await tx
-        .select({ committedAt: wrrItems.committedAt })
-        .from(wrrItems)
-        .where(eq(wrrItems.id, wrrItemId));
-      if (existingRows.length === 1 && existingRows[0].committedAt !== null) {
-        return { ok: true } satisfies CommitWrrLineResult;
-      }
-
-      let batchAllocations = params.allocations?.filter((allocation) =>
-        typeof allocation.locationId === "string" && Number.isInteger(allocation.qty) && allocation.qty > 0,
-      ) ?? [];
-      const requestedUnitLocations = Array.isArray(params.unitLocationIds)
-        ? params.unitLocationIds.filter((locationId) => typeof locationId === "string")
-        : undefined;
-      const hasExplicitUnitPlacement = requestedUnitLocations !== undefined && requestedUnitLocations.length > 0;
-      if (hasExplicitUnitPlacement && requestedUnitLocations.length !== cartonCount) {
-        return { ok: false, errors: ["allocation_qty_invalid"] } satisfies CommitWrrLineResult;
-      }
-      if (hasExplicitUnitPlacement) {
-        const grouped = requestedUnitLocations.reduce<Record<string, number>>((result, locationId) => {
-          if (!locationId) return result;
-          result[locationId] = (result[locationId] ?? 0) + 1;
-          return result;
-        }, {});
-        batchAllocations = Object.entries(grouped).map(([locationId, qty]) => ({ locationId, qty }));
-      }
-      const isBatch = batchAllocations.length > 0 || hasExplicitUnitPlacement;
-      const allocatedTotal = isBatch
-        ? batchAllocations.reduce((sum, allocation) => sum + allocation.qty, 0)
-        : cartonCount;
-
-      if (isBatch && !params.presenceAttested) {
-        return { ok: false, errors: ["presence_attestation_required"] } satisfies CommitWrrLineResult;
-      }
-      // A declared shortage is valid when the operator explicitly attests the
-      // physically present cartons. The allocation total may therefore be
-      // lower than the derived carton count, but never higher.
-      if (isBatch && allocatedTotal > cartonCount) {
-        return { ok: false, errors: ["allocation_qty_must_equal_derived_carton_count"] } satisfies CommitWrrLineResult;
-      }
-
-      const targetLocationIds = isBatch
-        ? batchAllocations.map((allocation) => allocation.locationId)
-        : params.locationId ? [params.locationId] : [];
-      if (targetLocationIds.length === 0 && !(isBatch && allocatedTotal === 0)) {
-        return { ok: false, errors: ["missing_location"] } satisfies CommitWrrLineResult;
-      }
-
-      const locationRows = targetLocationIds.length > 0
-        ? await tx
-            .select({
-              id: locations.id,
-              isActive: locations.isActive,
-              locationType: locations.locationType,
-            })
-            .from(locations)
-            .where(or(...targetLocationIds.map((id) => eq(locations.id, id))))
-        : [];
-      const normalizedLocationRows = locationRows as Array<{ id: string; isActive: boolean; locationType: string }>;
-      const locationsById = new Map(normalizedLocationRows.map((row) => [row.id, row]));
-      if (Array.isArray(params.lotGroups) && params.lotGroups.some((group) => !group || typeof group !== "object")) {
-        return { ok: false, errors: ["Lot groups are invalid. Enter a lot number and carton count for each receiving group."] } satisfies CommitWrrLineResult;
-      }
-      const hasExplicitLotGroups = Array.isArray(params.lotGroups);
-      const destinationForLocation = (locationId: string): LotGroupInput["destination"] =>
-        !locationId ? "missing" : locationsById.get(locationId)?.locationType === "inspection" ? "inspection" : "storage";
-      const implicitCounts = new Map<LotGroupInput["destination"], number>();
-      const addImplicit = (destination: LotGroupInput["destination"], qty: number) =>
-        implicitCounts.set(destination, (implicitCounts.get(destination) ?? 0) + qty);
-      if (requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
-        requestedUnitLocations.forEach((id) => addImplicit(destinationForLocation(id), 1));
-      } else if (isBatch) {
-        batchAllocations.forEach((allocation) => addImplicit(destinationForLocation(allocation.locationId), allocation.qty));
-        if (allocatedTotal < cartonCount) addImplicit("missing", cartonCount - allocatedTotal);
-      } else if (targetLocationIds[0]) {
-        addImplicit(destinationForLocation(targetLocationIds[0]), cartonCount);
-      }
-      const suppliedLotGroups = params.lotGroups?.length
-        ? params.lotGroups
-        : line.lotNumber
-          ? (["storage", "inspection", "missing"] as const).filter((destination) => (implicitCounts.get(destination) ?? 0) > 0).map((destination) => ({
-              lotNumber: line.lotNumber!,
-              cartonCount: implicitCounts.get(destination)!,
-              quantity: boxesToPieces(implicitCounts.get(destination)!, spq),
-              destination,
-            }))
-          : [];
-      if (!hasExplicitLotGroups && suppliedLotGroups.length === 0) {
-        return { ok: false, errors: ["Add at least one lot group before committing this line."] } satisfies CommitWrrLineResult;
-      }
-      const lotGroupCheck = validateLotGroups(suppliedLotGroups, line.expectedQty);
-      if (hasExplicitLotGroups && (!lotGroupCheck.ok || suppliedLotGroups.reduce((sum, group) => sum + group.quantity, 0) !== line.expectedQty)) {
-        return { ok: false, errors: lotGroupCheck.ok ? ["Lot group quantities must account for the expected line quantity, including Missing cartons."] : lotGroupCheck.errors } satisfies CommitWrrLineResult;
-      }
-      if (hasExplicitLotGroups && suppliedLotGroups.some((group) => group.cartonCount * spq !== group.quantity)) {
-        return { ok: false, errors: ["Each lot group's carton count must match its quantity using the enrolled item's SPQ."] } satisfies CommitWrrLineResult;
-      }
-      const groupForCarton = (index: number): LotGroupInput | null => {
-        let offset = 0;
-        for (const group of suppliedLotGroups) {
-          if (index < offset + group.cartonCount) return group;
-          offset += group.cartonCount;
-        }
-        return null;
-      };
-      const groupForUnit = (index: number): LotGroupInput | null => hasExplicitLotGroups
-        ? groupForCarton(index)
-        : suppliedLotGroups.find((group) => group.destination === destinationForLocation(requestedUnitLocations?.[index] ?? "")) ?? null;
-      if (hasExplicitLotGroups && requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
-        for (let index = 0; index < cartonCount; index++) {
-          const group = groupForCarton(index);
-          const locationId = requestedUnitLocations[index];
-          if (!group) return { ok: false, errors: ["Lot group carton counts do not match the expected line quantity."] } satisfies CommitWrrLineResult;
-          const locationType = locationId ? locationsById.get(locationId)?.locationType : "missing";
-          if (locationType !== group.destination && !(group.destination === "missing" && locationType === "missing")) {
-            return { ok: false, errors: ["Each lot group must keep all of its cartons in the selected destination."] } satisfies CommitWrrLineResult;
-          }
-        }
-      }
-      const validationLine = {
-        ...line,
-        // A normal commit must validate the persisted scan count. The
-        // allocation path is the only path allowed to rely on an explicit
-        // presence attestation rather than the scan ledger itself.
-        scannedQty: isBatch
-          ? (params.presenceAttested ? cartonCount : allocatedTotal)
-          : line.scannedQty,
-      };
-      if (targetLocationIds.length === 0) {
-        if (doc.status !== "receiving_in_progress") {
-          return { ok: false, errors: [`WRR ${doc.id} must be in 'receiving_in_progress' status to commit (current: '${doc.status}')`] } satisfies CommitWrrLineResult;
-        }
-        if (validationLine.scannedQty < cartonCount) {
-          return { ok: false, errors: [`Line ${line.id} is under-scanned (scanned ${validationLine.scannedQty} of ${cartonCount} cartons)`] } satisfies CommitWrrLineResult;
-        }
-      }
-      for (const targetLocationId of targetLocationIds) {
-        const row = locationsById.get(targetLocationId);
-        const location: CommitLocation | null = row
-          ? { id: row.id, isActive: row.isActive, locationType: row.locationType }
-          : null;
-        const validation = validateLineCommit(
-          { id: doc.id, status: doc.status, flowType: doc.flowType, vendorPartyId: doc.vendorPartyId },
-          {
-            ...validationLine,
-            disposition: row?.locationType === "inspection" ? "inspect" : "store",
-          },
-          location,
-        );
-        if (!validation.ok) {
-          return { ok: false, errors: validation.errors } satisfies CommitWrrLineResult;
-        }
-      }
-
-      const hasInspectionLocation = targetLocationIds.some((id) => locationsById.get(id)?.locationType === "inspection");
-      const finalDisposition = hasInspectionLocation ? "inspect" : "store";
-      const receivingAllocations = isBatch ? batchAllocations : [{ locationId: targetLocationIds[0], qty: cartonCount }];
-      const reviewedStorage = receivingAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
-      const expiryNow = new Date();
-      const expiry = evaluateExpiry({ expiryDate: line.expiryDate ?? null, expiryPolicy: catalogItem.expiryPolicy, isPerishable: Boolean(catalogItem.isPerishable), now: expiryNow });
-      if (expiry.error) {
-        return { ok: false, errors: [expiry.error] } satisfies CommitWrrLineResult;
-      }
-      if (reviewedStorage.length > 0 && !expiry.eligible) {
-        return { ok: false, errors: ["expiry_blocks_storage"] } satisfies CommitWrrLineResult;
-      }
-      const expiryLines: ExpiryReviewLine[] = expiry.requiresAcknowledgement
-        ? reviewedStorage.map((allocation) => ({ itemId: line.itemId!, lotId: wrrItemId, locationId: allocation.locationId,
-          qty: boxesToPieces(allocation.qty, spq), expiryDate: line.expiryDate ?? null,
-          expiryPolicy: catalogItem.expiryPolicy, expiryPolicyVersion: catalogItem.expiryPolicyVersion }))
-        : [];
-      if (expiryLines.length > 0 && !validateExpiryAcknowledgement(params.expiryAcknowledgement, expiryLines, expiryNow)) {
-        return { ok: false, errors: ["expiry_acknowledgement_required"] } satisfies CommitWrrLineResult;
-      }
-
-      const committedAllocations = isBatch
-        ? batchAllocations
-        : [{ locationId: targetLocationIds[0], qty: cartonCount }];
-      const storageAllocations = committedAllocations.filter((allocation) => locationsById.get(allocation.locationId)?.locationType === "storage");
-      const storageCbmByLocation = new Map<string, number>();
-      for (const allocation of storageAllocations) {
-        storageCbmByLocation.set(allocation.locationId, (storageCbmByLocation.get(allocation.locationId) ?? 0) + allocation.qty * Number(line.unitCbm ?? 0));
-      }
-      // Re-read effective capacity under a per-location lock. The selector's
-      // preview may be stale after another receipt or a capacity edit.
-      for (const [locationId, addedCbm] of [...storageCbmByLocation].sort(([a], [b]) => a.localeCompare(b))) {
-        if (!Number.isFinite(addedCbm) || addedCbm <= 0) {
-          return { ok: false, errors: ["receiving_reference_changed"] } satisfies CommitWrrLineResult;
-        }
-        await rlsTx.execute({ sql: "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", params: [locationId] });
-        await rlsTx.execute({ sql: "SELECT id FROM public.locations WHERE id=$1 FOR UPDATE", params: [locationId] });
-        const capacityRows = await rlsTx.execute({
-          sql: `SELECT l.is_active, l.max_cbm_capacity,
-                  coalesce(sum((b.qty_remaining::numeric / nullif(i.spq,0)) * i.volume_cbm),0) AS occupied_cbm
-                FROM public.locations l
-                LEFT JOIN public.lot_location_balances b ON b.location_id=l.id AND b.qty_remaining>0
-                LEFT JOIN public.lots lo ON lo.id=b.lot_id
-                LEFT JOIN public.items i ON i.id=lo.item_id
-                WHERE l.id=$1 GROUP BY l.id`,
-          params: [locationId],
-        }) as Array<{ is_active: boolean; max_cbm_capacity: string | null; occupied_cbm: string }>;
-        const capacity = capacityRows[0];
-        if (!capacity?.is_active || capacity.max_cbm_capacity === null) {
-          return { ok: false, errors: ["receiving_reference_changed"] } satisfies CommitWrrLineResult;
-        }
-        if (Number(capacity.occupied_cbm) + addedCbm > Number(capacity.max_cbm_capacity) + 0.0001) {
-          return { ok: false, errors: ["location_over_capacity"] } satisfies CommitWrrLineResult;
-        }
-      }
-
-      // Lot groups are inserted before the commit claim because their RLS
-      // policy intentionally permits staging only while committed_at is NULL.
-      // The line lock above serializes competing commits, and the whole
-      // transaction rolls back if the claim or any downstream inventory write
-      // fails, so the groups cannot outlive a successful line commit.
-      const groupsToPersist = suppliedLotGroups.filter((group) => group.cartonCount > 0 && group.quantity > 0);
-      const lotGroupIdByIndex = new Map<number, string>();
-      if (groupsToPersist.length > 0) {
-        const persistedGroups = await tx.insert(receivingLotGroups).values(
-          groupsToPersist.map((group) => ({
-            wrrItemId: line.id,
-            lotNumber: group.lotNumber.trim(),
-            cartonCount: group.cartonCount,
-            quantity: group.quantity,
-            destination: group.destination,
-            scanMode: "pallet",
-            createdBy: userId,
-          })),
-        ).returning({ id: receivingLotGroups.id });
-        groupsToPersist.forEach((group, index) => {
-          const groupIndex = suppliedLotGroups.indexOf(group);
-          const persisted = persistedGroups[index];
-          if (groupIndex >= 0 && persisted?.id) lotGroupIdByIndex.set(groupIndex, persisted.id);
-        });
-      }
-
-      // Conditional claim: only the caller who flips committed_at from NULL to
-      // now() may post this line's inventory rows below.
-      const claimed = await tx
-        .update(wrrItems)
-        .set({
-          committedAt: new Date(),
-          scannedQty: allocatedTotal,
-          disposition: finalDisposition,
-          ...(finalDisposition === "store" && !isBatch ? { putawayLocationId: targetLocationIds[0] } : {}),
-        })
-        .where(and(eq(wrrItems.id, wrrItemId), isNull(wrrItems.committedAt)))
-        .returning({ id: wrrItems.id });
-
-      if (claimed.length === 0 && groupsToPersist.length > 0) {
-        // The line lock makes this path unreachable for normal retries, but
-        // fail closed so staged groups can never commit without their line.
-        throw new Error("receiving_line_claim_lost");
-      }
-
-      if (claimed.length === 1) {
-        if (expiryLines.length > 0 && params.expiryAcknowledgement) {
-          await tx.insert(expiryAcknowledgements).values({ stage: "receiving", sourceId: wrrItemId,
-            actorUserId: userId, reason: params.expiryAcknowledgement.reason.trim(), businessDate: expiry.businessDate,
-            fingerprint: createHash("sha256").update(expiryReviewKey(expiryLines, expiryNow)).digest("hex"),
-            lines: expiryLines.map((entry) => ({ ...entry, wrrItemId })) });
-        }
-        if (allocatedTotal < cartonCount) {
-          await tx.insert(receivingDiscrepancies).values({
-            wrrId: doc.id,
-            wrrItemId: line.id,
-            expectedCartons: cartonCount,
-            receivedCartons: allocatedTotal,
-            missingCartons: cartonCount - allocatedTotal,
-          }).onConflictDoUpdate({
-            target: receivingDiscrepancies.wrrItemId,
-            set: {
-              expectedCartons: cartonCount,
-              receivedCartons: allocatedTotal,
-              missingCartons: cartonCount - allocatedTotal,
-              updatedAt: new Date(),
-            },
-          });
-        }
-        const lotIdByGroup = new Map<number, string>();
-        for (let groupIndex = 0; groupIndex < suppliedLotGroups.length; groupIndex++) {
-          const group = suppliedLotGroups[groupIndex];
-          if (group.destination === "missing" || group.cartonCount <= 0 || group.quantity <= 0) continue;
-          const [createdLot] = await tx.insert(lots).values({
-            lotNumber: group.lotNumber.trim(),
-            wrrItemId: line.id,
-            itemId: line.itemId!,
-            flowType: doc.flowType as "vmi" | "trading" | "supplies",
-            spqSnapshot: spq,
-            ownerPartyId: doc.flowType === "vmi" ? doc.vendorPartyId : null,
-            pezaNumber: doc.pezaNumber,
-            commercialInvoiceNo: doc.commercialInvoiceNo,
-            ipNumber: doc.ipNumber,
-            manufactureDate: line.manufactureDate,
-            expiryDate: line.expiryDate,
-            status: group.destination === "inspection" ? "quarantined" : "available",
-          }).returning({ id: lots.id });
-          lotIdByGroup.set(groupIndex, createdLot.id);
-        }
-        const groupLocationCounts = new Map<string, { groupIndex: number; locationId: string; qty: number }>();
-        if (requestedUnitLocations && requestedUnitLocations.length === cartonCount) {
-          requestedUnitLocations.forEach((locationId, index) => {
-            if (!locationId) return;
-            const group = groupForUnit(index);
-            if (!group) return;
-            const groupIndex = suppliedLotGroups.indexOf(group);
-            const key = `${groupIndex}:${locationId}`;
-            const existing = groupLocationCounts.get(key);
-            groupLocationCounts.set(key, existing ? { ...existing, qty: existing.qty + 1 } : { groupIndex, locationId, qty: 1 });
-          });
-        } else {
-          for (const allocation of committedAllocations) {
-            const groupIndex = suppliedLotGroups.findIndex((group) => group.destination === destinationForLocation(allocation.locationId));
-            if (groupIndex >= 0) {
-              const key = `${groupIndex}:${allocation.locationId}`;
-              const existing = groupLocationCounts.get(key);
-              groupLocationCounts.set(key, {
-                groupIndex,
-                locationId: allocation.locationId,
-                qty: (existing?.qty ?? 0) + allocation.qty,
-              });
-            }
-          }
-        }
-        const groupedLocationAllocations = [...groupLocationCounts.values()];
-
-        if (storageAllocations.length > 0) {
-          await tx.insert(wrrItemPutawayAllocations).values(
-            storageAllocations.map((allocation) => ({
-              wrrItemId: line.id,
-              locationId: allocation.locationId,
-              qty: allocation.qty,
-              createdByUserId: userId,
-            })),
-          );
-        }
-
-        if (groupedLocationAllocations.length > 0) {
-          await tx.insert(lotLocationBalances).values(groupedLocationAllocations.map((allocation) => ({
-            lotId: lotIdByGroup.get(allocation.groupIndex)!,
-            locationId: allocation.locationId,
-            // WRR placement quantities are physical boxes; authoritative
-            // inventory balances are base-unit pieces.
-            qtyReceived: boxesToPieces(allocation.qty, spq),
-            qtyRemaining: boxesToPieces(allocation.qty, spq),
-            qtyCommitted: 0,
-          })));
-        }
-
-        if (groupedLocationAllocations.length > 0) {
-          await tx.insert(inventoryTransactions).values(groupedLocationAllocations.map((allocation) => ({
-            transactionNumber: `RCV-${line.id.slice(0, 8)}-${allocation.groupIndex}-${allocation.locationId.slice(0, 8)}`,
-            lotId: lotIdByGroup.get(allocation.groupIndex)!,
-            itemId: line.itemId!,
-            movementType: "receiving",
-            toLocationId: allocation.locationId,
-            qty: boxesToPieces(allocation.qty, spq),
-            flowType: doc.flowType as "vmi" | "trading" | "supplies",
-            commercialInvoiceNo: doc.commercialInvoiceNo,
-            wrrId: doc.id,
-            performedByUserId: userId,
-          })));
-        }
-
-        const inspectionGroupIndexes = suppliedLotGroups
-          .map((group, index) => group.destination === "inspection" ? index : -1)
-          .filter((index) => index >= 0 && lotIdByGroup.has(index));
-        if (inspectionGroupIndexes.length > 0) {
-          quarantinedCommit = true;
-          await tx.insert(inspectionCases).values(inspectionGroupIndexes.map((groupIndex) => ({
-              contextType: "inbound",
-              sourceRefType: "wrr_item",
-              sourceRefId: line.id,
-              lotId: lotIdByGroup.get(groupIndex)!,
-              lotGroupId: lotGroupIdByIndex.get(groupIndex)!,
-              itemId: line.itemId!,
-              partyId: doc.vendorPartyId,
-              flowType: doc.flowType as "vmi" | "trading" | "supplies",
-              status: "open",
-              openedBy: userId,
-            })));
-        }
-      }
-      // If claimed.length === 0, this line was already committed by a prior
-      // call — idempotent retry; nothing more to post for this line.
-
-      // Re-evaluate WRR-level completion: flip to 'confirmed' only once every
-      // line on this WRR has committed_at set. Left as receiving_in_progress
-      // otherwise (no intermediate status value is introduced).
-      await reevaluateWrrCompletion(tx, wrrId, userId);
-
-      return { ok: true } satisfies CommitWrrLineResult;
-    });
-  } catch (error) {
-    // A failed insert/constraint/RLS check must not strand a warehouse worker
-    // on Next's generic application-error page. Keep the actual database
-    // error in server logs and return the operator to the receive screen with
-    // a recoverable result; the surrounding transaction has already rolled
-    // back, so no partial receipt is created.
-    console.error("Unable to commit receiving line", {
-      wrrId,
-      wrrItemId,
-      error,
-    });
-    const detail = error instanceof Error ? error.message : "";
-    const code = typeof error === "object" && error !== null && "code" in error
-      ? String((error as { code?: unknown }).code ?? "")
-      : "";
-    if (detail.includes("stock_expiry_blocked")) return { ok: false, errors: ["expiry_blocks_storage"] };
-    if (detail.includes("expiry_acknowledgement") || detail.includes("expiry_acknowledgements")) return { ok: false, errors: ["expiry_acknowledgement_required"] };
-    if (detail.includes("expiry_policy_unavailable")) return { ok: false, errors: ["expiry_policy_unavailable"] };
-    if (detail.includes("expiry_date_required")) return { ok: false, errors: ["expiry_date_required"] };
-    if (detail.includes("expiry_date_invalid")) return { ok: false, errors: ["expiry_date_invalid"] };
-    if (code === "42501" || /row-level security policy/i.test(detail)) return { ok: false, errors: ["receiving_write_forbidden"] };
-    if (code === "23505" || /duplicate key|unique constraint/i.test(detail)) return { ok: false, errors: ["receiving_write_conflict"] };
-    if (code === "23503" || /foreign key constraint/i.test(detail)) return { ok: false, errors: ["receiving_reference_changed"] };
-    return { ok: false, errors: ["commit_failed"] };
-  }
-
-  if (rlsResult.kind === "unauthenticated") {
-    return { ok: false, errors: ["forbidden"] };
-  }
-  if (rlsResult.value.ok) {
-    if (quarantinedCommit) await emitQuarantineAlert(wrrItemId, `WRR ${wrrId}`);
-    await emitLowStockAlerts();
-  }
-  return rlsResult.value;
+  return { ok: false, errors: ["pallet_receiving_required"] };
 }
 
 /**
@@ -1572,6 +982,7 @@ export async function commitWrrLine(
 export async function uploadAndParseCiplDocument(
   wrrId: string,
   formData: FormData,
+  parseOptions?: { sheetName?: string; headerRowIndex?: number; columnMap?: Record<string, number | undefined> },
 ) {
   const permission = await requirePermission(await createPageResolver(), "receiving.confirm");
   if (permission.kind !== "authorized") {
@@ -1587,6 +998,7 @@ export async function uploadAndParseCiplDocument(
     return { ok: false, error: "No file was uploaded." };
   }
 
+  // Validated by extension, the same signal parseCiplDocument dispatches on.
   const validation = validateCiplFile({ name: file.name, size: file.size });
   if (!validation.ok) {
     return { ok: false, error: validation.error };
@@ -1595,15 +1007,26 @@ export async function uploadAndParseCiplDocument(
   try {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const contentValidation = validateCiplFileContent(
-      { name: file.name, size: file.size, declaredType: file.type },
-      buffer,
-    );
-    if (!contentValidation.ok) return { ok: false, error: contentValidation.error };
 
     // Dynamic import of cipl-parser
+    if (parseOptions !== undefined) {
+      const ciplFields = new Set(["lineNo", "itemCode", "customerItemCode", "description", "lotNumber", "mfgDate", "expiryDate", "cbm", "spq", "noOfPackages", "expectedQty", "uom", "remarks"]);
+      if (typeof parseOptions !== "object" || (parseOptions.sheetName !== undefined && (typeof parseOptions.sheetName !== "string" || parseOptions.sheetName.length > 255))
+        || (parseOptions.headerRowIndex !== undefined && (!Number.isInteger(parseOptions.headerRowIndex) || parseOptions.headerRowIndex < 0 || parseOptions.headerRowIndex > 9999))
+        || (parseOptions.columnMap !== undefined && (typeof parseOptions.columnMap !== "object" || Object.entries(parseOptions.columnMap).some(([key, value]) => !ciplFields.has(key) || (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 1023)))))) {
+        return { ok: false, error: "The column mapping is invalid. Review the worksheet, header row, and column selections." };
+      }
+      const indexes = Object.values(parseOptions.columnMap ?? {}).filter((value) => value !== undefined);
+      if (indexes.length !== new Set(indexes).size) return { ok: false, error: "The column mapping is invalid. Select a different source column for each field." };
+    }
     const { parseCiplDocument } = await import("@/lib/parsers/cipl-parser");
-    const parseResult = await parseCiplDocument(buffer, file.name);
+    const parseResult = parseOptions === undefined
+      ? await parseCiplDocument(buffer, file.name)
+      : await parseCiplDocument(buffer, file.name, parseOptions);
+
+    // Re-reading accepted column suggestions parses the same source file but
+    // must not upload a second copy of the CIPL evidence to Storage.
+    if (parseOptions !== undefined) return { ok: true, path: null, parseResult };
 
     let storagePath: string | null = null;
     try {
@@ -1611,7 +1034,7 @@ export async function uploadAndParseCiplDocument(
       const objectPath = buildCiplObjectPath(wrrId, randomUUID(), file.name);
       const { error } = await storageClient
         .from("cipl-documents")
-        .upload(objectPath, buffer, { contentType: getCiplContentTypeFromFilename(file.name), upsert: false });
+        .upload(objectPath, buffer, { contentType: file.type, upsert: false });
 
       if (error) {
         // The parse still succeeds, so the operator is not blocked — but the
@@ -1660,33 +1083,33 @@ export async function closeWrrWithShortage(
 
   try {
     const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
-        const txDb = tx.db as DbLike;
-        const existing = await txDb
+      const txDb = tx.db as DbLike;
+      const existing = await txDb
         .select({ id: wrrDocuments.id, status: wrrDocuments.status })
         .from(wrrDocuments)
         .where(eq(wrrDocuments.id, wrrId))
-          .limit(1)
-          .for("update");
+        .limit(1)
+        .for("update");
 
       if (existing.length === 0) {
         return { ok: false, error: "not_found" };
       }
 
-        const openDiscrepancies = await txDb
-          .select({ id: receivingDiscrepancies.id })
-          .from(receivingDiscrepancies)
-          .where(and(eq(receivingDiscrepancies.wrrId, wrrId), eq(receivingDiscrepancies.status, "open")))
-          .limit(1)
-          .for("update");
-        if (openDiscrepancies.length > 0) {
-          return { ok: false, error: "Resolve every receiving discrepancy before closing this WRR." };
-        }
+      const openDiscrepancies = await txDb
+        .select({ id: receivingDiscrepancies.id })
+        .from(receivingDiscrepancies)
+        .where(and(eq(receivingDiscrepancies.wrrId, wrrId), eq(receivingDiscrepancies.status, "open")))
+        .limit(1)
+        .for("update");
+      if (openDiscrepancies.length > 0) {
+        return { ok: false, error: "Resolve every receiving discrepancy before closing this WRR." };
+      }
 
       if (existing[0].status === "confirmed") {
         return { ok: true };
       }
 
-        await txDb
+      await txDb
         .update(wrrDocuments)
         .set({
           status: "confirmed",

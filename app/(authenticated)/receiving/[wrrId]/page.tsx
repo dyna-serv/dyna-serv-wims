@@ -27,9 +27,9 @@ import { getWrrDocument, getWrrPutawayAllocations } from "@/lib/db/queries/recei
 import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 import { resolveReceivingDiscrepancy } from "@/lib/actions/receiving-discrepancies";
 import { startReceiving, getCiplSignedUrl, cancelWrr } from "@/lib/actions/receiving";
-import { FlaskConical } from "@/components/ui/icons";
+import { FlaskConical, ChevronRight } from "@/components/ui/icons";
 import { CiplDocumentLink, type SignedUrlResult } from "./_components/CiplDocumentLink";
-import { WrrDetailTabs } from "./_components/WrrDetailTabs";
+import { JumpToShipmentDetailsButton } from "./_components/WrrDetailTabs";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components/global/DetailPage";
 import { boxesToPieces } from "@/lib/inventory/quantities";
@@ -155,10 +155,8 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
       const errorCode = result.errors[0] ?? "unknown";
       redirect(`/receiving/${wrrId}?startError=${encodeURIComponent(errorCode)}`);
     }
-    // Starting receiving should take the operator straight into the active
-    // pallet workflow. The legacy receive route forwards to the pallet builder,
-    // but linking to its canonical route avoids an unnecessary redirect.
-    redirect(`/receiving/${wrrId}/receive/pallet/new`);
+    // Revalidate by redirecting back to this page so the updated status renders.
+    redirect(`/receiving/${wrrId}`);
   }
 
   // ─── Inline server action: getCiplSignedUrl ────────────────────────────────
@@ -185,6 +183,10 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
         title={wrr.wrrNumber}
         badges={<span className={`inline-flex items-center rounded-full px-3 py-1 font-body text-sm uppercase ${STATUS_CLASSES[wrr.status] ?? "bg-status-neutral/10 text-status-neutral"}`}>{STATUS_LABELS[wrr.status] ?? wrr.status.toUpperCase()}</span>}
       />
+
+      <div className="mt-3">
+        <JumpToShipmentDetailsButton />
+      </div>
 
       {/* WRR summary card — Level 1 office elevation */}
       <DetailCard className="mt-6">
@@ -327,9 +329,10 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
 
           <Link
             href="/inventory?tab=inspection"
-            className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-amber-600 px-4 text-base font-bold text-white shadow-xs hover:bg-amber-700 transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2.5 font-label text-label font-bold text-white shadow-xs hover:bg-amber-700 transition-colors focus:outline-hidden focus:ring-2 focus:ring-amber-500"
           >
             <span>Open Inspection Queue</span>
+            <ChevronRight size={16} />
           </Link>
         </div>
       )}
@@ -395,14 +398,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
         </section>
       )}
 
-      {/* WRR Subtabs: Shipment Details vs Putaway Routing */}
-      <WrrDetailTabs
-        wrrId={wrrId}
-        wrrNumber={wrr.wrrNumber}
-        itemsCount={wrr.items.length}
-        allocations={putawayAllocations}
-        shipmentDetailsContent={
-          <div className="overflow-hidden rounded-xl bg-surface-white shadow-elevation-1">
+      <div className="overflow-hidden rounded-xl bg-surface-white shadow-elevation-1">
             <div className="px-6 py-4">
               <h2 id="incoming-shipment-details-heading" tabIndex={-1} className="scroll-mt-24 font-heading font-semibold text-data-display text-on-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy">
                 Incoming Shipment Details ({wrr.items.length})
@@ -417,9 +413,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
             ) : (<>
               <ReceivingShipmentTable items={wrr.items} wrrStatus={wrr.status} />
             </>)}
-          </div>
-        }
-      />
+      </div>
     </div>
   );
 }

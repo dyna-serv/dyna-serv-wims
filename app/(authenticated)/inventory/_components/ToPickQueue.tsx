@@ -224,7 +224,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                 Dispatch Scan
               </h4>
               <p className="mt-1 font-body text-body-xs text-text-grey">
-                Approve the list to open the FIFO pick checklist. Scan each outbound Pallet ID during dispatch verification.
+                Approve the list here, then scan source and outbound Pallet IDs during picking and dispatch.
               </p>
             </div>
           </div>
@@ -285,7 +285,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
               <Link href="/outgoing" className="font-label font-bold text-brand-navy hover:underline">
                 Dispatch Queue
               </Link>{" "}
-              to scan outbound Pallet IDs and finalize the delivery receipt.
+              to scan source and outbound Pallet IDs and finalize the dispatch receipt.
             </p>
             <span className="font-mono text-mono-xs font-semibold text-text-grey">
               Showing {filteredRows.length} of {rows.length} lists

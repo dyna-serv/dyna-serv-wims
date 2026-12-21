@@ -166,8 +166,9 @@ describe("ScanFlowShell counter", () => {
     setup({ counter: { expected, scanned, unit: "pcs" } });
     expect(screen.getByText(`${scanned} of ${expected} pcs`)).toBeInTheDocument();
     const bar = screen.getByRole("progressbar");
-    expect(bar).toHaveAttribute("aria-valuenow", String(scanned));
+    expect(bar).toHaveAttribute("aria-valuenow", String(Math.min(scanned, Math.max(1, expected))));
     expect(bar).toHaveAttribute("aria-valuemax", String(expected));
+    expect(bar).toHaveAttribute("aria-valuetext", `${scanned} of ${expected} pcs, ${label}`);
     const state = screen.getByText(label, { exact: true });
     expect(hasIconIn(state.parentElement!)).toBe(true);
   });

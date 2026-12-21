@@ -187,7 +187,10 @@ export function ScanFlowShell({
               className="flex w-full min-w-0 items-start gap-2 rounded-2xl border-2 border-text-secondary bg-surface p-4 text-body-md text-text-primary"
             >
               <Clock aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
-              <span className="min-w-0 wrap-break-word">{`Checking ${submitted.value}...`}</span>
+              <span className="min-w-0 flex-1 wrap-break-word">
+                {`Checking ${submitted.value}...`}
+                <span aria-hidden="true" className="mt-2 block h-4 w-3/4 rounded-lg bg-surface-light-grey motion-safe:animate-pulse" />
+              </span>
             </p>
           ) : null}
           {!checking && result && result.kind === "error" ? (
@@ -208,6 +211,7 @@ export function ScanFlowShell({
                 <Clock aria-hidden="true" className="h-6 w-6 shrink-0 text-text-primary" />
               )}
               <span className="min-w-0 wrap-break-word">{result.message}</span>
+              {result.kind === "pending" && <span aria-hidden="true" className="h-4 w-12 shrink-0 rounded-lg bg-surface-light-grey motion-safe:animate-pulse" />}
             </p>
           ) : null}
         </div>
@@ -256,8 +260,8 @@ export function ScanFlowShell({
             <div
               role="progressbar"
               aria-valuemin={0}
-              aria-valuemax={counter.expected}
-              aria-valuenow={counter.scanned}
+              aria-valuemax={Math.max(1, counter.expected)}
+              aria-valuenow={Math.max(0, Math.min(counter.scanned, Math.max(1, counter.expected)))}
               aria-valuetext={`${counter.scanned} of ${counter.expected}${unit ? ` ${unit}` : ""}, ${counterText[state]}`}
               aria-label={`${counter.scanned} of ${counter.expected}${unit ? ` ${unit}` : ""}`}
               className="my-3 h-3 w-full overflow-hidden rounded-full border border-border bg-background"

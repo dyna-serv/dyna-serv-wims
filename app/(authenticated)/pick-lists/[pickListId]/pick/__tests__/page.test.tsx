@@ -59,6 +59,16 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain("min-h-14");
   });
 
+  it("presents committed lines as readable cards and keeps approval in the safe-area footer", () => {
+    const source = pageSource();
+    expect(source).toContain('<article key={item.id}');
+    expect(source).toContain('aria-label="Committed pick list lines"');
+    expect(source).toContain('sticky bottom-0');
+    expect(source).toContain('env(safe-area-inset-bottom)');
+    expect(source).toContain('min-h-16 w-full');
+    expect(source).not.toContain('<DataTable');
+  });
+
   it("uses a direct floor back action instead of an office breadcrumb trail", () => {
     const source = pageSource();
     expect(source).toContain("Back to Pick Lists");

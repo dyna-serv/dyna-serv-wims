@@ -60,7 +60,7 @@
 //     "Cannot find module '../InspectionTab'" (or similar resolve error).
 
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { InspectionTab } from "../InspectionTab";
 import type { InspectionAndTransferQueueRow } from "@/lib/db/queries/transfers";
 
@@ -95,6 +95,15 @@ const inspectionOnlyRows: InspectionAndTransferQueueRow[] = [
 ];
 
 describe("InspectionTab (app/(authenticated)/inventory/_components/InspectionTab.tsx)", () => {
+  it("announces the selected queue filter and updates it on selection", () => {
+    render(<InspectionTab rows={mixedRows} />);
+    const all = screen.getByRole("button", { name: /all tasks/i });
+    const pending = screen.getByRole("button", { name: /pending qa/i });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(pending);
+    expect(pending).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveAttribute("aria-pressed", "false");
+  });
   // AC-terminology — "Inspection" replaces "Daily Inspection" in UI labels;
   // this component owns the tab body, so its heading/label text must not
   // regress to the retired "Daily Inspection" wording.

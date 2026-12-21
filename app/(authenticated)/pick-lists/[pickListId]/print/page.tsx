@@ -49,6 +49,11 @@ export default async function PickListPrintPage({
   const template = await getDocumentTemplate(db);
   const totalBoxes = lines.reduce((total, line) => total + line.numberOfBoxes, 0);
   const totalPieces = lines.reduce((total, line) => total + line.qty, 0);
+  const showPrices = pickList.flowType !== "supplies";
+  const priceTotals = new Map<string, number>();
+  for (const line of lines) {
+    if (line.unitPrice) priceTotals.set(line.currency || "PHP", (priceTotals.get(line.currency || "PHP") ?? 0) + Number(line.unitPrice) * line.qty);
+  }
 
   return (
     <main data-document-root className="mx-auto w-full max-w-7xl bg-surface-white pb-10 print:max-w-none print:p-0">
@@ -73,7 +78,7 @@ export default async function PickListPrintPage({
               }
               @page {
                 size: A4 landscape;
-                margin: 10mm 12mm 12mm 12mm;
+                margin: 8mm;
               }
               table {
                 width: 100% !important;
@@ -156,6 +161,10 @@ export default async function PickListPrintPage({
           </div>
         </header>
 
+        {pickList.flowType === "vmi" && (
+          <p className="mt-2 font-body text-text-secondary">Unit prices are per-release reference values only. Authoritative billing is the period VMI statement.</p>
+        )}
+
         {/* Pick List Line Items Table */}
         <section className="mt-4">
           <div className="mb-1.5 flex items-center justify-between">
@@ -186,6 +195,8 @@ export default async function PickListPrintPage({
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">SPQ</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Boxes</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Qty (PCS)</th>
+                  {showPrices && <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Unit Price</th>}
+                  {showPrices && <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Line Total</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -212,6 +223,8 @@ export default async function PickListPrintPage({
                       <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-brand-navy">
                         {line.qty.toLocaleString()}
                       </td>
+                      {showPrices && <td className="border border-slate-300 px-2 py-1.5 text-right">{line.unitPrice ? `${line.currency} ${Number(line.unitPrice).toFixed(4)}` : "—"}</td>}
+                      {showPrices && <td className="border border-slate-300 px-2 py-1.5 text-right font-bold">{line.unitPrice ? `${line.currency} ${(Number(line.unitPrice) * line.qty).toFixed(2)}` : "—"}</td>}
                     </tr>
                   );
                 })}
@@ -227,6 +240,8 @@ export default async function PickListPrintPage({
                   <td className="border border-slate-300 px-2 py-1.5 text-right text-brand-navy">
                     {totalPieces.toLocaleString()} pcs
                   </td>
+                  {showPrices && <td className="border border-slate-300 px-2 py-1.5 text-right">—</td>}
+                  {showPrices && <td className="border border-slate-300 px-2 py-1.5 text-right text-brand-navy">{[...priceTotals.entries()].map(([currency, total]) => `${currency} ${total.toFixed(2)}`).join(" / ") || "—"}</td>}
                 </tr>
               </tfoot>
             </table>

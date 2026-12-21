@@ -51,7 +51,7 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
           __html: `
             @page {
               size: A4 portrait;
-              margin: 10mm 12mm 12mm 12mm;
+              margin: 8mm;
             }
             @media print {
               [data-testid="desktop-sidebar"], [data-testid="floor-tab-bar"], .print-hide {

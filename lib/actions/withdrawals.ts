@@ -27,7 +27,7 @@
 //     withdrawal.request, withdrawal.execute, withdrawal.view
 //   specs/00-steering/tech.md — RBAC always from session, never client params.
 
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -47,20 +47,9 @@ import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { generatedDocuments } from "@/lib/db/schema/documents";
 import { auditLog } from "@/lib/db/schema/audit";
 import { approvalRequests } from "@/lib/db/schema/approvals";
+import { notifyPendingApproval } from "@/lib/notifications/approval-pending";
+import { expireWorkflowAudienceNotice, notifyGlobalCapabilityAudience } from "@/lib/notifications/capability-audience";
 import { pallets } from "@/lib/db/schema/pallets";
-import { palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
-import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
-import { palletLocationAllocations } from "@/lib/db/schema/pallet_allocations";
-import {
-  outboundPalletManifests,
-  outboundPalletManifestLines,
-  outboundPalletManifestSources,
-  outboundPalletObservations,
-  outboundPalletObservationEvents,
-  palletAllocationMovements,
-  palletPickAllocations,
-  pickListLifecycleEvents,
-} from "@/lib/db/schema/pallet-pick-dispatch";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import {
   listOutgoingLedger as queryListOutgoingLedger,
@@ -73,6 +62,8 @@ import type {
 } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
+import { palletContents, palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletManifestSources, outboundPalletObservations } from "@/lib/db/schema/pallet-pick-canonical";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { positiveInteger } from "@/lib/inventory/quantities";
 import { expiryReleaseReview, recordExpiryAcknowledgement } from "@/lib/inventory/expiry-acknowledgement";
@@ -99,7 +90,6 @@ type DbLike = {
   select: (...args: any[]) => any;
   insert: (...args: any[]) => any;
   update: (...args: any[]) => any;
-  delete: (...args: any[]) => any;
   execute?: (...args: any[]) => any;
 };
 
@@ -159,11 +149,7 @@ export type RequestFifoOverrideResult =
   | { ok: false; errors: string[] };
 
 export type DispatchPickListResult =
-  | { ok: true; outboundHandlingUnitCode?: string }
-  | { ok: false; errors: string[] };
-
-export type OutboundHandlingUnitResult =
-  | { ok: true; code: string; alreadyIssued?: boolean }
+  | { ok: true }
   | { ok: false; errors: string[] };
 
 export type MarkPickListPickedResult =
@@ -181,242 +167,9 @@ export type UpdateCommittedPickListResult =
   | { ok: true }
   | { ok: false; errors: string[] };
 
-export type PalletPickMutationResult = { ok: true; completed: boolean; short: boolean } | { ok: false; errors: string[] };
-export type OutboundManifestResult = { ok: true; manifestId: string; palletId: string; alreadyCreated?: boolean } | { ok: false; errors: string[] };
-
 export type SelectPickUnitResult =
   | { ok: true; selectedCount: number; requiredCount: number }
   | { ok: false; errors: string[] };
-
-/** Record a whole-carton quantity for one reserved source stop. QR scans are dispatch-only. */
-export async function recordPalletPick(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  input: { allocationId: string; atListedLocationConfirmed: boolean; cartonsPicked: number; condition: "good" | "damaged" | "missing"; notes?: string },
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<PalletPickMutationResult> {
-  const perm = await requirePermission(resolver, "pick_list.execute");
-  if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  if (!(await verifyFloorNetworkAccess()).allowed) return { ok: false, errors: ["network_restricted"] };
-  if (!input.allocationId || input.atListedLocationConfirmed !== true
-      || !Number.isSafeInteger(input.cartonsPicked) || input.cartonsPicked < 0
-      || (input.condition === "good" && input.cartonsPicked === 0)
-      || !["good", "damaged", "missing"].includes(input.condition)
-      || String(input.notes ?? "").length > 500) {
-    return { ok: false, errors: ["invalid_input"] };
-  }
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [allocation] = (await db.select({
-        id: palletPickAllocations.id,
-        pickListItemId: palletPickAllocations.pickListItemId,
-        sourcePalletId: palletPickAllocations.sourcePalletId,
-        palletCode: pallets.palletId,
-        locationLabel: palletPickAllocations.locationLabelSnapshot,
-        cartonsReserved: palletPickAllocations.cartonsReserved,
-        spq: palletPickAllocations.spqSnapshot,
-        status: palletPickAllocations.status,
-        pickListId: pickListItems.pickListId,
-        pickListStatus: pickLists.status,
-        approvedAt: pickLists.approvedAt,
-        pausedAt: pickLists.pausedAt,
-        deletedAt: pickLists.deletedAt,
-      }).from(palletPickAllocations)
-        .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .innerJoin(pickLists, eq(pickLists.id, pickListItems.pickListId))
-        .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
-        .where(and(eq(palletPickAllocations.id, input.allocationId), eq(pickLists.id, pickListId)))
-        .limit(1).for("update", { of: palletPickAllocations, noWait: true })) as AnyRecord[];
-      if (!allocation) return { ok: false as const, errors: ["not_found"] };
-      if (allocation.deletedAt) return { ok: false as const, errors: ["pick_list_cancelled"] };
-      if (allocation.pickListStatus !== "allocated" || allocation.pausedAt) return { ok: false as const, errors: [allocation.pausedAt ? "pick_list_paused" : "invalid_status"] };
-      if (!allocation.approvedAt) return { ok: false as const, errors: ["approval_required"] };
-      if (allocation.status !== "reserved") {
-        if (allocation.status === "picked" && input.cartonsPicked === Number(allocation.cartonsReserved)) {
-          return { ok: true as const, completed: false, short: false };
-        }
-        return { ok: false as const, errors: ["allocation_already_recorded"] };
-      }
-      if (input.cartonsPicked > Number(allocation.cartonsReserved)) return { ok: false as const, errors: ["picked_quantity_exceeds_allocation"] };
-      const completeStop = input.condition === "good" && input.cartonsPicked === Number(allocation.cartonsReserved);
-      const short = !completeStop;
-      await db.update(palletPickAllocations).set({
-        cartonsPicked: input.cartonsPicked,
-        quantityPicked: input.cartonsPicked * Number(allocation.spq),
-        status: completeStop ? "picked" : "short",
-        pickedByUserId: perm.context.userId,
-        pickedAt: new Date(),
-        updatedAt: new Date(),
-      }).where(and(eq(palletPickAllocations.id, input.allocationId), eq(palletPickAllocations.status, "reserved")));
-      await db.insert(pickListLifecycleEvents).values({
-        pickListId,
-        eventType: completeStop ? "pick_confirmed" : "pick_short",
-        reason: input.notes?.trim() || (input.condition === "good" ? null : input.condition),
-        phase: "source_pallet_pick",
-        progress: { allocationId: input.allocationId, palletId: allocation.palletCode, location: allocation.locationLabel, locationConfirmed: true,
-          cartonsExpected: Number(allocation.cartonsReserved), cartonsPicked: input.cartonsPicked,
-          quantityExpected: Number(allocation.cartonsReserved) * Number(allocation.spq), quantityPicked: input.cartonsPicked * Number(allocation.spq), condition: input.condition },
-        actorUserId: perm.context.userId,
-      });
-
-      const lines = (await db.select({ id: pickListItems.id, cartons: pickListItems.numberOfBoxes })
-        .from(pickListItems).where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
-      const allAllocations = (await db.select({
-        pickListItemId: palletPickAllocations.pickListItemId,
-        cartonsPicked: palletPickAllocations.cartonsPicked,
-        status: palletPickAllocations.status,
-      }).from(palletPickAllocations)
-        .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
-      const completed = lines.length > 0 && lines.every((line) => {
-        const rows = allAllocations.filter((row) => row.pickListItemId === line.id);
-        return rows.length > 0 && rows.every((row) => row.status === "picked")
-          && rows.reduce((sum, row) => sum + Number(row.cartonsPicked), 0) === Number(line.cartons);
-      });
-      if (completed) {
-        await db.update(pickLists).set({ status: "picked", updatedAt: new Date() })
-          .where(and(eq(pickLists.id, pickListId), eq(pickLists.status, "allocated"), isNull(pickLists.pausedAt)));
-      }
-      return { ok: true as const, completed, short };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    return result.value;
-  } catch (error) {
-    console.error("Pallet pick confirmation failed", error);
-    return { ok: false, errors: ["unable_to_record_pallet_pick"] };
-  }
-}
-
-/** Pause an approved pick or pre-commit dispatch while retaining its reservation. */
-export async function pausePickList(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  input: { reason: string; phase: string },
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<{ ok: true } | { ok: false; errors: string[] }> {
-  const perm = await requirePermission(resolver, "pick_list.execute");
-  if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  if (!input.reason.trim() || input.reason.length > 500 || !["source_pallet_pick", "outbound_manifest", "dispatch_verification"].includes(input.phase)) return { ok: false, errors: ["invalid_input"] };
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [list] = (await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt, deletedAt: pickLists.deletedAt }).from(pickLists)
-        .where(eq(pickLists.id, pickListId)).limit(1).for("update")) as AnyRecord[];
-      if (!list) return { ok: false as const, errors: ["not_found"] };
-      if (list.deletedAt) return { ok: false as const, errors: ["pick_list_cancelled"] };
-      if (!["allocated", "picked"].includes(String(list.status))) return { ok: false as const, errors: ["invalid_status"] };
-      if ((list.status === "allocated" && input.phase !== "source_pallet_pick")
-        || (list.status === "picked" && input.phase === "source_pallet_pick")) return { ok: false as const, errors: ["invalid_phase"] };
-      if (list.pausedAt) return { ok: true as const };
-      const allocationRows = (await db.select({ id: palletPickAllocations.id, status: palletPickAllocations.status,
-        cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked })
-        .from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
-      const manifestRows = (await db.select({ id: outboundPalletManifests.id, status: outboundPalletManifests.status })
-        .from(outboundPalletManifests).where(eq(outboundPalletManifests.pickListId, pickListId))) as AnyRecord[];
-      const progress = { allocationCount: allocationRows.length,
-        pickedAllocationCount: allocationRows.filter((row) => row.status === "picked").length,
-        cartonsReserved: allocationRows.reduce((sum, row) => sum + Number(row.cartonsReserved ?? 0), 0),
-        cartonsPicked: allocationRows.reduce((sum, row) => sum + Number(row.cartonsPicked ?? 0), 0),
-        manifestCount: manifestRows.length,
-        verifiedManifestCount: manifestRows.filter((row) => row.status === "verified").length,
-        dispatchedManifestCount: manifestRows.filter((row) => row.status === "dispatched").length };
-      const updated = await db.update(pickLists).set({ pausedAt: new Date(), pausedByUserId: perm.context.userId,
-        pauseReason: input.reason.trim(), pausedPhase: input.phase, pauseProgress: progress, updatedAt: new Date() })
-        .where(and(eq(pickLists.id, pickListId), isNull(pickLists.pausedAt))).returning({ id: pickLists.id });
-      if (!updated.length) return { ok: false as const, errors: ["concurrent_modification"] };
-      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "paused", reason: input.reason.trim(), phase: input.phase, progress, actorUserId: perm.context.userId });
-      return { ok: true as const };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    return result.value;
-  } catch (error) {
-    console.error("Pick list pause failed", error);
-    return { ok: false, errors: ["unable_to_pause_pick_list"] };
-  }
-}
-
-/** Resume only after the active reservation and source pallets still match. */
-export async function resumePickList(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<{ ok: true } | { ok: false; errors: string[] }> {
-  const perm = await requirePermission(resolver, "pick_list.execute");
-  if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [list] = (await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt, deletedAt: pickLists.deletedAt,
-        commitmentId: inventoryCommitments.id, expiresAt: inventoryCommitments.expiresAt, commitmentStatus: inventoryCommitments.status })
-        .from(pickLists).leftJoin(inventoryCommitments, eq(inventoryCommitments.pickListId, pickLists.id))
-        .where(eq(pickLists.id, pickListId)).limit(1).for("update", { of: pickLists })) as AnyRecord[];
-      if (!list) return { ok: false as const, errors: ["not_found"] };
-      if (list.deletedAt) return { ok: false as const, errors: ["pick_list_cancelled"] };
-      if (!list.pausedAt || !["allocated", "picked"].includes(String(list.status))) return { ok: false as const, errors: ["invalid_status"] };
-      if (list.commitmentStatus !== "active" || !list.expiresAt || new Date(list.expiresAt).getTime() <= Date.now()) return { ok: false as const, errors: ["commitment_expired"] };
-      const activeAllocations = (await db.select({ id: palletPickAllocations.id, allocationStatus: palletPickAllocations.status,
-        cartonsReserved: palletPickAllocations.cartonsReserved, quantityReserved: palletPickAllocations.quantityReserved,
-        allocatedItemId: palletPickAllocations.itemId, allocatedLotId: palletPickAllocations.lotId,
-        palletId: pallets.id, palletStatus: pallets.status, palletCode: pallets.palletId,
-        locationId: palletLocationAllocations.locationId, mappedQuantity: palletLocationAllocations.quantity,
-        locationActive: locations.isActive, locationType: locations.locationType,
-        contentId: palletContents.id, contentItemId: palletContents.itemId, contentLotId: palletContents.lotId,
-        lotStatus: lots.status, expiryDate: lots.expiryDate, isPerishable: items.isPerishable,
-        expiryPolicy: items.expiryPolicy, expiryPolicyVersion: items.expiryPolicyVersion,
-      }).from(palletPickAllocations)
-        .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
-        .innerJoin(palletLocationAllocations, and(eq(palletLocationAllocations.palletUuid, palletPickAllocations.sourcePalletId), eq(palletLocationAllocations.palletContentId, palletPickAllocations.palletContentId), eq(palletLocationAllocations.locationId, palletPickAllocations.sourceLocationId)))
-        .innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
-        .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
-        .innerJoin(lots, eq(lots.id, palletPickAllocations.lotId))
-        .innerJoin(items, eq(items.id, palletPickAllocations.itemId))
-        .where(and(eq(palletPickAllocations.pickListItemId, pickListItems.id), eq(pickListItems.pickListId, pickListId), inArray(palletPickAllocations.status, ["reserved", "short"])))) as AnyRecord[];
-      if (activeAllocations.some((allocation) => allocation.palletStatus !== "active"
-        || allocation.locationActive !== true || allocation.locationType !== "storage"
-        || allocation.contentItemId !== allocation.allocatedItemId || allocation.contentLotId !== allocation.allocatedLotId
-        || Number(allocation.mappedQuantity) < Number(allocation.quantityReserved)
-        || allocation.lotStatus !== "available")) {
-        return { ok: false as const, errors: ["source_pallet_unavailable"] };
-      }
-      if (activeAllocations.some((allocation) => allocation.allocationStatus === "short")) {
-        return { ok: false as const, errors: ["pick_exception_requires_supervisor_review"] };
-      }
-      if (activeAllocations.some((allocation) => !evaluateExpiry({
-        expiryDate: allocation.expiryDate == null ? null : String(allocation.expiryDate),
-        expiryPolicy: allocation.expiryPolicy as never,
-        isPerishable: allocation.isPerishable === true,
-      }).eligible)) return { ok: false as const, errors: ["source_lot_expiry_blocked"] };
-
-      const commitmentLines = (await db.select({ balanceId: inventoryCommitmentLines.lotLocationBalanceId,
-        quantity: inventoryCommitmentLines.qtyCommitted, qtyRemaining: lotLocationBalances.qtyRemaining,
-        qtyCommitted: lotLocationBalances.qtyCommitted,
-      }).from(inventoryCommitmentLines)
-        .innerJoin(lotLocationBalances, eq(lotLocationBalances.id, inventoryCommitmentLines.lotLocationBalanceId))
-        .where(and(eq(inventoryCommitmentLines.commitmentId, String(list.commitmentId)), eq(inventoryCommitmentLines.status, "active")))) as AnyRecord[];
-      if (!commitmentLines.length || commitmentLines.some((line) => Number(line.qtyCommitted) < Number(line.quantity)
-        || Number(line.qtyRemaining) < Number(line.quantity))) return { ok: false as const, errors: ["reservation_changed"] };
-
-      const manifests = (await db.select({ status: outboundPalletManifests.status }).from(outboundPalletManifests)
-        .where(eq(outboundPalletManifests.pickListId, pickListId))) as AnyRecord[];
-      if (manifests.some((manifest) => !["frozen", "verified"].includes(String(manifest.status)))) {
-        return { ok: false as const, errors: ["outbound_manifest_requires_review"] };
-      }
-      const updated = await db.update(pickLists).set({ pausedAt: null, pausedByUserId: null, pauseReason: null, pausedPhase: null, pauseProgress: null, updatedAt: new Date() })
-        .where(and(eq(pickLists.id, pickListId), sql`${pickLists.pausedAt} IS NOT NULL`)).returning({ id: pickLists.id });
-      if (!updated.length) return { ok: false as const, errors: ["concurrent_modification"] };
-      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "resumed", phase: "revalidated", progress: { sourceAllocationsChecked: activeAllocations.length }, actorUserId: perm.context.userId });
-      return { ok: true as const };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    return result.value;
-  } catch (error) {
-    console.error("Pick list resume failed", error);
-    return { ok: false, errors: ["unable_to_resume_pick_list"] };
-  }
-}
 
 export type ListOutgoingLedgerResult =
   | { rows: OutgoingLedgerRow[]; total: number }
@@ -582,6 +335,17 @@ export async function requestFifoOverride(
       return created as { id: string; requestNumber: string };
     });
     if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+    try {
+      await notifyPendingApproval({
+        id: result.value.id,
+        requestNumber: result.value.requestNumber,
+        requesterUserId: permission.context.userId,
+        partyId: data.partyId,
+        flowType: data.flowType,
+      });
+    } catch (notificationError) {
+      console.error("[notifications] pending approval fan-out failed", notificationError);
+    }
     return { ok: true, requestId: result.value.id, requestNumber: result.value.requestNumber };
   } catch (error) {
     const code = error instanceof Error ? error.message : "override_request_failed";
@@ -971,71 +735,38 @@ export async function commitWithdrawal(
         throw new Error("insufficient_stock");
       }
 
-      const requiredCartons = line.qty / positiveInteger(line.spq);
-      const sourceRows = (await db
-        .select({
-          allocationId: palletLocationAllocations.id,
-          palletId: palletLocationAllocations.palletUuid,
-          palletCode: pallets.palletId,
-          contentId: palletLocationAllocations.palletContentId,
-          contentQuantity: palletLocationAllocations.quantity,
-          remainingQuantity: sql<number>`GREATEST(0, ${palletLocationAllocations.quantity} - COALESCE((SELECT SUM(m.quantity_removed) FROM public.pallet_allocation_movements m WHERE m.pallet_content_id = ${palletLocationAllocations.palletContentId} AND m.location_id = ${palletLocationAllocations.locationId}), 0))`,
-          contentCartons: palletLocationAllocations.cartonCount,
-          spq: palletLocationAllocations.spqSnapshot,
-          locationId: palletLocationAllocations.locationId,
-          locationLabel: locations.label,
-          createdAt: pallets.createdAt,
-        })
-        .from(palletLocationAllocations)
-        .innerJoin(pallets, eq(pallets.id, palletLocationAllocations.palletUuid))
-        .innerJoin(palletContents, eq(palletContents.id, palletLocationAllocations.palletContentId))
-        .innerJoin(locations, eq(locations.id, palletLocationAllocations.locationId))
-        .where(and(
-          eq(pallets.status, "active"),
-          eq(pallets.handlingUnitType, "pallet"),
-          eq(palletContents.itemId, line.itemId),
-          eq(palletContents.lotId, line.lotId),
-          eq(palletLocationAllocations.locationId, line.locationId),
-          eq(palletLocationAllocations.spqSnapshot, positiveInteger(line.spq)),
-          eq(locations.isActive, true),
-          eq(locations.locationType, "storage"),
-        ))
-        .orderBy(asc(pallets.createdAt), asc(pallets.palletId))
-        .for("update", { of: palletLocationAllocations })) as AnyRecord[];
-
-      let cartonsLeft = requiredCartons;
-      for (const source of sourceRows) {
-        if (cartonsLeft === 0) break;
-        const held = (await db
-          .select({ quantity: sql<number>`COALESCE(SUM(${palletPickAllocations.quantityReserved}), 0)` })
-          .from(palletPickAllocations)
-          .where(and(
-            eq(palletPickAllocations.palletContentId, String(source.contentId)),
-            eq(palletPickAllocations.sourceLocationId, String(source.locationId)),
-            inArray(palletPickAllocations.status, ["reserved", "picked", "short"]),
-          ))) as Array<{ quantity: number | string }>;
-        const heldQuantity = Number(held[0]?.quantity ?? 0);
-        const availableQuantity = Math.max(0, Math.min(Number(source.contentQuantity), Number(source.remainingQuantity)) - heldQuantity);
-        const availableCartons = Math.floor(availableQuantity / positiveInteger(line.spq));
-        const cartonsReserved = Math.min(cartonsLeft, availableCartons);
-        if (cartonsReserved <= 0) continue;
+      const spq = positiveInteger(line.spq);
+      const cartonsRequired = line.qty / spq;
+      if (!Number.isInteger(cartonsRequired) || cartonsRequired <= 0) throw new Error("invalid_pick_quantity");
+      const sources = (await db.select({
+        palletUuid: pallets.id, palletId: pallets.palletId, createdAt: pallets.createdAt,
+        contentId: palletContents.id, contentCartons: palletContents.cartonCount,
+        contentQty: palletContents.remainingQuantity, contentCartonsRemaining: palletContents.remainingCartonCount, spqSnapshot: palletContents.spqSnapshot,
+      }).from(palletContents).innerJoin(pallets, eq(pallets.id, palletContents.palletId))
+        .where(and(eq(palletContents.itemId, line.itemId), eq(palletContents.lotId, line.lotId),
+          eq(pallets.locationId, line.locationId), eq(pallets.status, "active")))
+        .orderBy(asc(pallets.createdAt), asc(pallets.palletId)).for("update")) as AnyRecord[];
+      let cartonsLeft = cartonsRequired;
+      for (const source of sources) {
+        if (cartonsLeft <= 0) break;
+        const activeRows = (await db.select({ cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked })
+          .from(palletPickAllocations).where(and(eq(palletPickAllocations.sourcePalletId, source.palletUuid),
+            eq(palletPickAllocations.itemId, line.itemId), eq(palletPickAllocations.lotId, line.lotId),
+            inArray(palletPickAllocations.status, ["reserved", "picked", "short"])))) as AnyRecord[];
+        const reservedCartons = activeRows.reduce((sum, row) => sum + Math.max(0, Number(row.cartonsReserved) - Number(row.cartonsPicked)), 0);
+        const availableCartons = Math.max(0, Number(source.contentCartonsRemaining) - reservedCartons);
+        const assign = Math.min(cartonsLeft, availableCartons);
+        if (assign <= 0) continue;
+        if (Number(source.spqSnapshot) !== spq) throw new Error("pallet_spq_mismatch");
         await db.insert(palletPickAllocations).values({
-          pickListItemId,
-          sourcePalletId: String(source.palletId),
-          palletContentId: String(source.contentId),
-          sourceLocationId: String(source.locationId),
-          itemId: line.itemId,
-          lotId: line.lotId,
-          itemCodeSnapshot: line.itemCode,
-          lotNumberSnapshot: line.lotNumber,
-          sourcePalletIdSnapshot: String(source.palletCode),
-          locationLabelSnapshot: String(source.locationLabel),
-          spqSnapshot: positiveInteger(line.spq),
-          cartonsReserved,
-          quantityReserved: cartonsReserved * positiveInteger(line.spq),
+          pickListItemId, itemId: line.itemId, lotId: line.lotId, sourceLocationId: line.locationId,
+          sourcePalletId: source.palletUuid, palletContentId: source.contentId,
+          itemCodeSnapshot: line.itemCode, lotNumberSnapshot: line.lotNumber,
+          sourcePalletIdSnapshot: source.palletId, locationLabelSnapshot: line.locationLabel,
+          quantityReserved: assign * spq, cartonsReserved: assign, spqSnapshot: spq,
           reservedByUserId: userId,
         });
-        cartonsLeft -= cartonsReserved;
+        cartonsLeft -= assign;
       }
       if (cartonsLeft > 0) throw new Error("pallet_traceability_incomplete");
 
@@ -1106,7 +837,9 @@ export async function commitWithdrawal(
     ].find((code) => message.includes(code));
     const pricingError = ["no_rate_configured", "fx_rate_required", "price_invalid"]
       .find((code) => message.includes(code));
-    const palletError = ["pallet_traceability_incomplete"]
+    const palletError = ["pallet_traceability_incomplete", "pallet_traceability_conflict"]
+      .find((code) => message.includes(code));
+    const cartonError = ["carton_traceability_incomplete", "carton_traceability_conflict"]
       .find((code) => message.includes(code));
     return {
       ok: false,
@@ -1118,7 +851,7 @@ export async function commitWithdrawal(
           : message.includes("stock_expiry_blocked") ? "material_expiry_blocked"
           : message.includes("expiry_generation_acknowledgement_required") || message.includes("expiry_acknowledgement") ? "expiry_acknowledgement_required"
           : ["material_expiry_blocked", "expiry_acknowledgement_required", "expiry_date_required", "expiry_date_invalid", "expiry_policy_unavailable"].includes(message)
-            ? message : palletError ?? pricingError ?? approvalError ?? "unable_to_reserve_stock",
+            ? message : palletError ?? cartonError ?? pricingError ?? approvalError ?? "unable_to_reserve_stock",
       ],
     };
   }
@@ -1126,27 +859,42 @@ export async function commitWithdrawal(
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
   }
-  if (rlsResult.value.ok) await emitLowStockAlerts();
+  if (rlsResult.value.ok) {
+    try {
+      await notifyGlobalCapabilityAudience({
+        capability: { resource: "pick_list", action: "execute" },
+        category: "pick_pending",
+        title: "Pick work available",
+        body: "A pick list is ready. Open Master Inventory to review current work.",
+        sourceType: "inventory",
+        sourceId: rlsResult.value.pickListId,
+        flowType: data.flowType,
+        excludeUserId: perm.context.userId,
+      });
+    } catch (notificationError) {
+      console.error("[notifications] pick audience fan-out failed", notificationError);
+    }
+    await emitLowStockAlerts();
+  }
   return rlsResult.value;
 }
 
-// Legacy offline scan adapter. Physical carton/item/lot scan mutation is retired;
-// floor pick evidence is now recorded by recordPalletPick and pallet ID scans.
+// ---------------------------------------------------------------------------
+// WRR-style shared-QR dispatch counting
+// ---------------------------------------------------------------------------
+
+/** Legacy barcode entry point: physical carton/item/lot scans are retired. */
 export async function selectPickUnit(
   resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  rawBarcode: string,
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-  expectedPickListItemId?: string,
+  _pickListId: string,
+  _rawBarcode: string,
+  _rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  _expectedPickListItemId?: string,
 ): Promise<SelectPickUnitResult> {
-  void resolver;
-  void pickListId;
-  void rawBarcode;
-  void rlsDeps;
-  void expectedPickListItemId;
-  return { ok: false, errors: ["carton_scan_retired_use_pallet_verification"] };
+  const perm = await requirePermission(resolver, "dispatch.execute");
+  if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
+  return { ok: false, errors: ["pallet_scan_required"] };
 }
-
 /** Marks the non-scan physical staging step complete and advances to dispatch. */
 export async function completeExactPick(
   resolver: RequestAuthorizationResolver,
@@ -1163,14 +911,16 @@ export async function completeExactPick(
     const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
       const db = tx.db as DbLike;
       const headerRows = (await db
-        .select({ status: pickLists.status, approvedAt: pickLists.approvedAt, pausedAt: pickLists.pausedAt })
+        .select({ status: pickLists.status, flowType: pickLists.flowType, pausedAt: pickLists.pausedAt })
         .from(pickLists)
         .where(eq(pickLists.id, pickListId))
-        .limit(1).for("update")) as AnyRecord[];
+        .limit(1)
+        .for("update")) as AnyRecord[];
       if (headerRows.length === 0) return { ok: false as const, errors: ["not_found"] };
-      if (headerRows[0].status !== "allocated" || headerRows[0].pausedAt) {
+      if (headerRows[0].status !== "allocated") {
         return { ok: false as const, errors: ["invalid_status"] };
       }
+      if (headerRows[0].pausedAt) return { ok: false as const, errors: ["pick_list_paused"] };
 
       const lineRows = (await db
         .select({ id: pickListItems.id })
@@ -1178,18 +928,34 @@ export async function completeExactPick(
         .where(eq(pickListItems.pickListId, pickListId))) as Array<{ id: string }>;
       if (lineRows.length === 0) return { ok: false as const, errors: ["no_pick_lines"] };
 
-      if (headerRows[0].approvedAt) return { ok: true as const };
       const updated = (await db
         .update(pickLists)
-        .set({ approvedAt: new Date(), approvedByUserId: perm.context.userId, updatedAt: new Date() })
-        .where(and(eq(pickLists.id, pickListId), eq(pickLists.status, "allocated"), isNull(pickLists.pausedAt)))
+        .set({ status: "picked", updatedAt: new Date() })
+        .where(and(eq(pickLists.id, pickListId), eq(pickLists.status, "allocated")))
         .returning({ id: pickLists.id })) as AnyRecord[];
       if (updated.length !== 1) return { ok: false as const, errors: ["invalid_status"] };
-      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "approved", phase: "review_approval", progress: { lines: lineRows.length }, actorUserId: perm.context.userId });
-      return { ok: true as const };
+      return { ok: true as const, flowType: headerRows[0].flowType };
     });
 
     if (rlsResult.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
+    if (rlsResult.value.ok) {
+      try {
+        await expireWorkflowAudienceNotice("pick_pending", "inventory", pickListId);
+        await notifyGlobalCapabilityAudience({
+          capability: { resource: "dispatch", action: "execute" },
+          category: "dispatch_pending",
+          title: "Dispatch work available",
+          body: "A picked list is ready for dispatch. Open Outgoing to review current work.",
+          sourceType: "dispatch",
+          sourceId: pickListId,
+          flowType: rlsResult.value.flowType,
+          excludeUserId: perm.context.userId,
+        });
+      } catch (notificationError) {
+        console.error("[notifications] dispatch audience fan-out failed", notificationError);
+      }
+      return { ok: true };
+    }
     return rlsResult.value;
   } catch (error) {
     console.error("Exact pick completion failed", error);
@@ -1211,320 +977,6 @@ export async function markPickListPicked(
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<MarkPickListPickedResult> {
   return completeExactPick(resolver, pickListId, rlsDeps);
-}
-
-/** Retired compatibility adapter. Outbound identity now uses createOutboundPalletManifest. */
-export async function issueOutboundHandlingUnit(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<OutboundHandlingUnitResult> {
-  void resolver; void pickListId; void rlsDeps;
-  return { ok: false, errors: ["outbound_manifest_required"] };
-}
-
-/** Retired compatibility adapter. Use observeOutboundPallet with its Pallet ID. */
-export async function verifyOutboundHandlingUnit(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  rawCode: string,
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<OutboundHandlingUnitResult> {
-  void resolver; void pickListId; void rawCode; void rlsDeps;
-  return { ok: false, errors: ["outbound_manifest_required"] };
-}
-/** Freeze selected completed source allocations into one ID-only outbound Pallet manifest. */
-export async function createOutboundPalletManifest(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  input: { clientRequestId: string; allocationPicks: Array<{ allocationId: string; cartons: number }> },
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<OutboundManifestResult> {
-  const permission = await requirePermission(resolver, "dispatch.execute");
-  if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  if (!(await verifyFloorNetworkAccess()).allowed) return { ok: false, errors: ["network_restricted"] };
-  const picks = input.allocationPicks.map((pick) => ({ allocationId: String(pick.allocationId).trim(), cartons: Number(pick.cartons) }));
-  const ids = [...new Set(picks.map((pick) => pick.allocationId).filter(Boolean))];
-  if (!/^[0-9a-f-]{36}$/i.test(input.clientRequestId) || ids.length === 0 || ids.length !== picks.length
-      || picks.some((pick) => !Number.isSafeInteger(pick.cartons) || pick.cartons <= 0)) return { ok: false, errors: ["invalid_input"] };
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [existing] = (await db.select({ id: outboundPalletManifests.id, palletCode: pallets.palletId })
-        .from(outboundPalletManifests).innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId))
-        .where(and(eq(outboundPalletManifests.pickListId, pickListId), eq(outboundPalletManifests.clientRequestId, input.clientRequestId))).limit(1)) as AnyRecord[];
-      if (existing) return { ok: true as const, manifestId: String(existing.id), palletId: String(existing.palletCode), alreadyCreated: true };
-      const [pickList] = (await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt, deletedAt: pickLists.deletedAt })
-        .from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update")) as AnyRecord[];
-      if (!pickList) return { ok: false as const, errors: ["not_found"] };
-      if (pickList.deletedAt) return { ok: false as const, errors: ["pick_list_cancelled"] };
-      if (pickList.status !== "picked" || pickList.pausedAt) return { ok: false as const, errors: [pickList.pausedAt ? "pick_list_paused" : "pick_not_completed"] };
-      const rows = (await db.select({ id: palletPickAllocations.id, pickListItemId: palletPickAllocations.pickListItemId,
-        palletId: palletPickAllocations.sourcePalletId, palletCode: palletPickAllocations.sourcePalletIdSnapshot,
-        locationLabel: palletPickAllocations.locationLabelSnapshot, itemId: palletPickAllocations.itemId,
-        itemCode: palletPickAllocations.itemCodeSnapshot, lotId: palletPickAllocations.lotId,
-        lotNumber: palletPickAllocations.lotNumberSnapshot, spq: palletPickAllocations.spqSnapshot,
-        cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked,
-        quantityReserved: palletPickAllocations.quantityReserved, quantityPicked: palletPickAllocations.quantityPicked,
-        status: palletPickAllocations.status,
-      }).from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .where(and(eq(pickListItems.pickListId, pickListId), inArray(palletPickAllocations.id, ids)))
-        .for("update", { of: palletPickAllocations })) as AnyRecord[];
-      if (rows.length !== ids.length) return { ok: false as const, errors: ["allocation_not_found"] };
-      if (rows.some((row) => row.status !== "picked" || Number(row.cartonsPicked) !== Number(row.cartonsReserved) || Number(row.quantityPicked) !== Number(row.quantityReserved))) {
-        return { ok: false as const, errors: ["source_pick_incomplete"] };
-      }
-      const assigned = (await db.select({ allocationId: outboundPalletManifestSources.palletPickAllocationId,
-        cartons: outboundPalletManifestSources.cartons })
-        .from(outboundPalletManifestSources).where(inArray(outboundPalletManifestSources.palletPickAllocationId, ids))) as AnyRecord[];
-      for (const row of rows) {
-        const requested = picks.find((pick) => pick.allocationId === String(row.id));
-        const alreadyAssigned = assigned.filter((source) => source.allocationId === row.id)
-          .reduce((sum, source) => sum + Number(source.cartons), 0);
-        if (!requested || requested.cartons + alreadyAssigned > Number(row.cartonsPicked)) {
-          return { ok: false as const, errors: ["allocation_quantity_exceeded"] };
-        }
-      }
-
-      const groups = new Map<string, AnyRecord[]>();
-      for (const row of rows) {
-        const group = groups.get(String(row.pickListItemId)) ?? [];
-        group.push(row);
-        groups.set(String(row.pickListItemId), group);
-      }
-      const totalCartons = rows.reduce((sum, row) => sum + picks.find((pick) => pick.allocationId === String(row.id))!.cartons, 0);
-      if (!db.execute) return { ok: false as const, errors: ["pallet_id_unavailable"] };
-      const issuedRows = await db.execute(sql`SELECT public.issue_pallet_id() AS pallet_id`) as Array<{ pallet_id?: string }>;
-      const palletId = issuedRows[0]?.pallet_id;
-      if (!palletId) return { ok: false as const, errors: ["pallet_id_unavailable"] };
-      const [pallet] = (await db.insert(pallets).values({
-        palletId,
-        handlingUnitType: "pallet",
-        cartonCount: totalCartons,
-        status: "active",
-        locationId: null,
-      }).returning({ id: pallets.id })) as Array<{ id: string }>;
-      if (!pallet?.id) return { ok: false as const, errors: ["pallet_id_unavailable"] };
-      const [manifest] = (await db.insert(outboundPalletManifests).values({
-        clientRequestId: input.clientRequestId,
-        pickListId,
-        palletId: pallet.id,
-        status: "draft",
-        createdByUserId: permission.context.userId,
-        frozenByUserId: permission.context.userId,
-        frozenAt: new Date(),
-      }).returning({ id: outboundPalletManifests.id })) as Array<{ id: string }>;
-      if (!manifest?.id) return { ok: false as const, errors: ["manifest_unavailable"] };
-
-      const eventManifest: Array<Record<string, unknown>> = [];
-      for (const [pickListItemId, group] of groups) {
-        const first = group[0];
-        const cartons = group.reduce((sum, row) => sum + picks.find((pick) => pick.allocationId === String(row.id))!.cartons, 0);
-        const quantity = cartons * Number(first.spq);
-        const [line] = (await db.insert(outboundPalletManifestLines).values({
-          manifestId: manifest.id,
-          pickListItemId,
-          itemId: String(first.itemId),
-          lotId: String(first.lotId),
-          itemCodeSnapshot: String(first.itemCode),
-          lotNumberSnapshot: String(first.lotNumber),
-          cartonsExpected: cartons,
-          quantityExpected: quantity,
-          spqSnapshot: Number(first.spq),
-        }).returning({ id: outboundPalletManifestLines.id })) as Array<{ id: string }>;
-        if (!line?.id) return { ok: false as const, errors: ["manifest_unavailable"] };
-        for (const source of group) {
-          const sourceCartons = picks.find((pick) => pick.allocationId === String(source.id))!.cartons;
-          await db.insert(outboundPalletManifestSources).values({
-            manifestLineId: line.id,
-            palletPickAllocationId: String(source.id),
-            cartons: sourceCartons,
-            quantity: sourceCartons * Number(source.spq),
-          });
-        }
-        eventManifest.push({ pickListItemId, itemId: first.itemId, itemCode: first.itemCode, lotId: first.lotId,
-          lotNumber: first.lotNumber, cartons, quantity,
-          sources: group.map((source) => ({ palletId: source.palletCode, location: source.locationLabel,
-            cartons: picks.find((pick) => pick.allocationId === String(source.id))!.cartons,
-            quantity: picks.find((pick) => pick.allocationId === String(source.id))!.cartons * Number(source.spq) })) });
-      }
-      await db.update(outboundPalletManifests).set({ status: "frozen", updatedAt: new Date() })
-        .where(and(eq(outboundPalletManifests.id, String(manifest.id)), eq(outboundPalletManifests.status, "draft")));
-      await db.insert(palletEvents).values({
-        palletId: pallet.id,
-        eventType: "outbound_created",
-        eventData: { pickListId, manifestId: manifest.id, palletId, cartonCount: totalCartons, manifest: eventManifest },
-        actorUserId: permission.context.userId,
-      });
-      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "manifest_created", phase: "outbound_manifest",
-        progress: { manifestId: manifest.id, palletId, cartonCount: totalCartons,
-          allocations: picks.map((pick) => ({ allocationId: pick.allocationId, cartons: pick.cartons })) }, actorUserId: permission.context.userId });
-      return { ok: true as const, manifestId: manifest.id, palletId };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    return result.value;
-  } catch (error) {
-    console.error("Outbound pallet manifest creation failed", error);
-    return { ok: false, errors: ["manifest_unavailable"] };
-  }
-}
-
-/** Record physical item/lot counts after scanning the outbound Pallet ID. */
-export async function observeOutboundPallet(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  input: { palletId: string; observations: Array<{ itemId: string; lotId: string; cartonsObserved: number; quantityObserved: number; condition: "good" | "damaged" | "missing" | "extra" }>; recountReason?: string },
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<{ ok: true; matched: boolean } | { ok: false; errors: string[] }> {
-  const permission = await requirePermission(resolver, "dispatch.execute");
-  if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  if (!(await verifyFloorNetworkAccess()).allowed) return { ok: false, errors: ["network_restricted"] };
-  if (!input.palletId.trim() || !Array.isArray(input.observations) || input.observations.length === 0) return { ok: false, errors: ["invalid_input"] };
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [manifest] = (await db.select({ id: outboundPalletManifests.id, status: outboundPalletManifests.status,
-        palletUuid: outboundPalletManifests.palletId, palletCode: pallets.palletId, pausedAt: pickLists.pausedAt,
-      }).from(outboundPalletManifests).innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId))
-        .innerJoin(pickLists, eq(pickLists.id, outboundPalletManifests.pickListId))
-        .where(and(eq(outboundPalletManifests.pickListId, pickListId), eq(pallets.palletId, input.palletId.trim())))
-        .limit(1).for("update", { of: outboundPalletManifests })) as AnyRecord[];
-      if (!manifest) return { ok: false as const, errors: ["wrong_outbound_pallet"] };
-      if (manifest.pausedAt) return { ok: false as const, errors: ["pick_list_paused"] };
-      if (!["frozen", "verified"].includes(String(manifest.status))) return { ok: false as const, errors: ["manifest_not_frozen"] };
-      const expectedRows = (await db.select({ itemId: outboundPalletManifestLines.itemId, lotId: outboundPalletManifestLines.lotId,
-        itemCode: outboundPalletManifestLines.itemCodeSnapshot, lotNumber: outboundPalletManifestLines.lotNumberSnapshot,
-        spq: outboundPalletManifestLines.spqSnapshot,
-        cartons: sql<number>`SUM(${outboundPalletManifestLines.cartonsExpected})`, quantity: sql<number>`SUM(${outboundPalletManifestLines.quantityExpected})`,
-      }).from(outboundPalletManifestLines).where(eq(outboundPalletManifestLines.manifestId, String(manifest.id)))
-        .groupBy(outboundPalletManifestLines.itemId, outboundPalletManifestLines.lotId, outboundPalletManifestLines.itemCodeSnapshot,
-          outboundPalletManifestLines.lotNumberSnapshot, outboundPalletManifestLines.spqSnapshot)) as AnyRecord[];
-      if (!expectedRows.length) return { ok: false as const, errors: ["empty_manifest"] };
-      const expectedKeys = new Set(expectedRows.map((row) => `${row.itemId}|${row.lotId}`));
-      const seen = new Set<string>();
-      let matched = true;
-      for (const observation of input.observations) {
-        const key = `${observation.itemId}|${observation.lotId}`;
-        if (seen.has(key) || !Number.isSafeInteger(observation.cartonsObserved) || observation.cartonsObserved < 0
-            || !Number.isSafeInteger(observation.quantityObserved) || observation.quantityObserved < 0
-            || !["good", "damaged", "missing", "extra"].includes(observation.condition)) {
-          return { ok: false as const, errors: ["invalid_observation"] };
-        }
-        seen.add(key);
-        const expected = expectedRows.find((row) => `${row.itemId}|${row.lotId}` === key);
-        if (!expected && (observation.cartonsObserved === 0 && observation.quantityObserved === 0)) continue;
-        const expectedCartons = Number(expected?.cartons ?? 0);
-        const expectedQuantity = Number(expected?.quantity ?? 0);
-        let itemCode = String(expected?.itemCode ?? "");
-        let lotNumber = String(expected?.lotNumber ?? "");
-        let spq = Number(expected?.spq ?? 0);
-        if (!expected) {
-          const [registeredPair] = (await db.select({ itemCode: items.code, lotNumber: lots.lotNumber, lotItemId: lots.itemId, spq: items.spq })
-            .from(lots).innerJoin(items, eq(items.id, lots.itemId))
-            .where(and(eq(lots.id, observation.lotId), eq(items.id, observation.itemId))).limit(1)) as AnyRecord[];
-          if (!registeredPair || registeredPair.lotItemId !== observation.itemId) {
-            return { ok: false as const, errors: ["unexpected_item_lot_not_found"] };
-          }
-          itemCode = String(registeredPair.itemCode);
-          lotNumber = String(registeredPair.lotNumber);
-          spq = Number(registeredPair.spq);
-        }
-        if (!Number.isSafeInteger(spq) || spq < 1 || observation.quantityObserved !== observation.cartonsObserved * spq) {
-          return { ok: false as const, errors: ["observed_quantity_must_match_cartons"] };
-        }
-        if (!expected || expectedCartons !== observation.cartonsObserved || expectedQuantity !== observation.quantityObserved || observation.condition !== "good") matched = false;
-        const [prior] = (await db.select({ id: outboundPalletObservations.id, cartonsObserved: outboundPalletObservations.cartonsObserved,
-          quantityObserved: outboundPalletObservations.quantityObserved, condition: outboundPalletObservations.condition,
-          itemCode: outboundPalletObservations.itemCodeSnapshot, lotNumber: outboundPalletObservations.lotNumberSnapshot,
-          cartonsExpected: outboundPalletObservations.cartonsExpected, quantityExpected: outboundPalletObservations.quantityExpected,
-        }).from(outboundPalletObservations).where(and(eq(outboundPalletObservations.manifestId, String(manifest.id)),
-          eq(outboundPalletObservations.itemId, observation.itemId), eq(outboundPalletObservations.lotId, observation.lotId))).limit(1)) as AnyRecord[];
-        const current = { itemId: observation.itemId, lotId: observation.lotId, itemCode, lotNumber,
-          cartonsExpected: expectedCartons, quantityExpected: expectedQuantity,
-          cartonsObserved: observation.cartonsObserved, quantityObserved: observation.quantityObserved, condition: observation.condition };
-        if (prior) {
-          if (!input.recountReason?.trim()) return { ok: false as const, errors: ["recount_reason_required"] };
-          await db.insert(outboundPalletObservationEvents).values({ observationId: String(prior.id), eventType: "recount",
-            previousObservation: prior, currentObservation: current, reason: input.recountReason.trim(), actorUserId: permission.context.userId });
-          await db.update(outboundPalletObservations).set({ cartonsExpected: expectedCartons, quantityExpected: expectedQuantity,
-            cartonsObserved: observation.cartonsObserved, quantityObserved: observation.quantityObserved, condition: observation.condition,
-            countedByUserId: permission.context.userId, countedAt: new Date() })
-            .where(eq(outboundPalletObservations.id, String(prior.id)));
-        } else {
-          const [created] = (await db.insert(outboundPalletObservations).values({ manifestId: String(manifest.id),
-            itemId: observation.itemId, lotId: observation.lotId, itemCodeSnapshot: itemCode, lotNumberSnapshot: lotNumber,
-            cartonsExpected: expectedCartons, quantityExpected: expectedQuantity, cartonsObserved: observation.cartonsObserved,
-            quantityObserved: observation.quantityObserved, condition: observation.condition, countedByUserId: permission.context.userId,
-          }).returning({ id: outboundPalletObservations.id })) as Array<{ id: string }>;
-          await db.insert(outboundPalletObservationEvents).values({ observationId: created.id, eventType: "initial_count",
-            currentObservation: current, actorUserId: permission.context.userId });
-        }
-      }
-      if ([...expectedKeys].some((key) => !seen.has(key))) matched = false;
-      const persisted = (await db.select({ itemId: outboundPalletObservations.itemId, lotId: outboundPalletObservations.lotId,
-        cartonsExpected: outboundPalletObservations.cartonsExpected, quantityExpected: outboundPalletObservations.quantityExpected,
-        cartonsObserved: outboundPalletObservations.cartonsObserved, quantityObserved: outboundPalletObservations.quantityObserved,
-        condition: outboundPalletObservations.condition,
-      }).from(outboundPalletObservations).where(eq(outboundPalletObservations.manifestId, String(manifest.id)))) as AnyRecord[];
-      matched = matched && expectedRows.every((expected) => {
-        const actual = persisted.find((row) => row.itemId === expected.itemId && row.lotId === expected.lotId);
-        return actual && Number(actual.cartonsObserved) === Number(expected.cartons)
-          && Number(actual.quantityObserved) === Number(expected.quantity) && actual.condition === "good";
-      }) && persisted.every((row) => expectedKeys.has(`${row.itemId}|${row.lotId}`));
-      if (matched) {
-        await db.update(outboundPalletManifests).set({ status: "verified", verifiedByUserId: permission.context.userId, verifiedAt: new Date(), updatedAt: new Date() })
-          .where(eq(outboundPalletManifests.id, String(manifest.id)));
-        await db.insert(palletEvents).values({ palletId: String(manifest.palletUuid), eventType: "outbound_verified",
-          eventData: { pickListId, manifestId: manifest.id, palletId: input.palletId.trim(), observationCount: persisted.length }, actorUserId: permission.context.userId });
-        await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "manifest_verified", phase: "dispatch_verification",
-          progress: { manifestId: manifest.id, palletId: input.palletId.trim(), observationCount: persisted.length }, actorUserId: permission.context.userId });
-      } else if (manifest.status === "verified") {
-        await db.update(outboundPalletManifests).set({ status: "frozen", verifiedByUserId: null, verifiedAt: null, updatedAt: new Date() })
-          .where(eq(outboundPalletManifests.id, String(manifest.id)));
-      }
-      return { ok: true as const, matched };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    return result.value;
-  } catch (error) {
-    console.error("Outbound pallet observation failed", error);
-    return { ok: false, errors: ["unable_to_record_manifest_observation"] };
-  }
-}
-
-/** Record every label print request/reprint before opening the print dialog. */
-export async function recordOutboundPalletLabelPrint(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  palletId: string,
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<{ ok: true } | { ok: false; errors: string[] }> {
-  const permission = await requirePermission(resolver, "dispatch.execute");
-  if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  const code = palletId.trim();
-  if (!pickListId || !code) return { ok: false, errors: ["invalid_input"] };
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [manifest] = (await db.select({ manifestId: outboundPalletManifests.id, palletUuid: pallets.id,
-        palletCode: pallets.palletId, status: outboundPalletManifests.status })
-        .from(outboundPalletManifests).innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId))
-        .where(and(eq(outboundPalletManifests.pickListId, pickListId), eq(pallets.palletId, code)))
-        .limit(1).for("update", { of: outboundPalletManifests })) as AnyRecord[];
-      if (!manifest) return { ok: false as const, errors: ["outbound_pallet_not_found"] };
-      const previousPrints = (await db.select({ id: palletEvents.id }).from(palletEvents)
-        .where(and(eq(palletEvents.palletId, String(manifest.palletUuid)), eq(palletEvents.eventType, "outbound_label_print_requested")))) as AnyRecord[];
-      await db.insert(palletEvents).values({ palletId: String(manifest.palletUuid), eventType: "outbound_label_print_requested",
-        eventData: { pickListId, manifestId: manifest.manifestId, palletId: manifest.palletCode,
-          format: "2x2_inch", reprint: previousPrints.length > 0, manifestStatus: manifest.status }, actorUserId: permission.context.userId });
-      return { ok: true as const };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    return result.value;
-  } catch (error) {
-    console.error("Outbound pallet label print audit failed", error);
-    return { ok: false, errors: ["unable_to_record_label_print"] };
-  }
 }
 
 /**
@@ -1551,345 +1003,547 @@ export async function updateCommittedPickListLineItems(
   return { ok: false, errors: ["pick_list_replacement_required"] };
 }
 
-/** Cancel an allocated list before any physical pick; release reservations atomically. */
-export async function cancelPickList(
-  resolver: RequestAuthorizationResolver,
-  pickListId: string,
-  reason: string,
-  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
-): Promise<{ ok: true } | { ok: false; errors: string[] }> {
-  const permission = await requirePermission(resolver, "pick_list.execute");
-  if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  const trimmedReason = reason.trim();
-  if (!pickListId || !trimmedReason || trimmedReason.length > 1000) return { ok: false, errors: ["cancellation_reason_required"] };
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [list] = (await db.select({ status: pickLists.status, deletedAt: pickLists.deletedAt,
-        commitmentId: inventoryCommitments.id, commitmentStatus: inventoryCommitments.status,
-      }).from(pickLists).leftJoin(inventoryCommitments, eq(inventoryCommitments.pickListId, pickLists.id))
-        .where(eq(pickLists.id, pickListId)).limit(1).for("update", { of: pickLists })) as AnyRecord[];
-      if (!list) return { ok: false as const, errors: ["not_found"] };
-      if (list.deletedAt) return { ok: true as const };
-      if (list.status !== "allocated") return { ok: false as const, errors: ["physical_pick_requires_supervisor_disposition"] };
-      if (list.commitmentStatus !== "active" || !list.commitmentId) return { ok: false as const, errors: ["commitment_not_active"] };
-      const allocations = (await db.select({ id: palletPickAllocations.id, status: palletPickAllocations.status })
-        .from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .where(eq(pickListItems.pickListId, pickListId)).for("update", { of: palletPickAllocations })) as AnyRecord[];
-      if (allocations.some((allocation) => allocation.status !== "reserved")) return { ok: false as const, errors: ["physical_pick_requires_supervisor_disposition"] };
-      const commitmentLines = (await db.select({ id: inventoryCommitmentLines.id, balanceId: inventoryCommitmentLines.lotLocationBalanceId,
-        quantity: inventoryCommitmentLines.qtyCommitted, status: inventoryCommitmentLines.status,
-      }).from(inventoryCommitmentLines).where(and(eq(inventoryCommitmentLines.commitmentId, String(list.commitmentId)), eq(inventoryCommitmentLines.status, "active")))
-        .for("update", { of: inventoryCommitmentLines })) as AnyRecord[];
-      for (const line of commitmentLines) {
-        const [balance] = (await db.select({ id: lotLocationBalances.id, committed: lotLocationBalances.qtyCommitted, version: lotLocationBalances.version })
-          .from(lotLocationBalances).where(eq(lotLocationBalances.id, String(line.balanceId))).limit(1).for("update")) as AnyRecord[];
-        if (!balance || Number(balance.committed) < Number(line.quantity)) throw new ConcurrentModificationError("reservation_balance_changed");
-        const released = (await db.update(lotLocationBalances).set({ qtyCommitted: Number(balance.committed) - Number(line.quantity),
-          version: Number(balance.version) + 1, updatedAt: new Date() })
-          .where(and(eq(lotLocationBalances.id, String(balance.id)), eq(lotLocationBalances.version, Number(balance.version))))
-          .returning({ id: lotLocationBalances.id })) as AnyRecord[];
-        if (released.length !== 1) throw new ConcurrentModificationError("reservation_balance_changed");
-        await db.update(inventoryCommitmentLines).set({ status: "released", updatedAt: new Date() })
-          .where(eq(inventoryCommitmentLines.id, String(line.id)));
-      }
-      if (allocations.length) await db.update(palletPickAllocations).set({ status: "voided", updatedAt: new Date() })
-        .where(inArray(palletPickAllocations.id, allocations.map((allocation) => String(allocation.id))));
-      await db.update(inventoryCommitments).set({ status: "released", releasedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(inventoryCommitments.id, String(list.commitmentId)), eq(inventoryCommitments.status, "active")));
-      await db.update(pickLists).set({ deletedAt: new Date(), updatedAt: new Date(), pausedAt: null, pausedByUserId: null,
-        pauseReason: null, pausedPhase: null, pauseProgress: null }).where(and(eq(pickLists.id, pickListId), isNull(pickLists.deletedAt)));
-      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "cancelled", reason: trimmedReason,
-        phase: "reservation_release", progress: { releasedCommitmentLines: commitmentLines.length, voidedPalletAllocations: allocations.length },
-        actorUserId: permission.context.userId });
-      return { ok: true as const };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    return result.value;
-  } catch (error) {
-    console.error("Pick-list cancellation failed", error);
-    return { ok: false, errors: ["unable_to_cancel_pick_list"] };
-  }
-}
+// ---------------------------------------------------------------------------
+// dispatchPickList — Stage 2
+//
+// Verifies commitment, transitions pick_list to dispatched, updates commitment
+// to executed, and inserts the immutable inventory_transactions pick row.
+//
+// Requires dispatch.execute capability.
+// Returns { ok: false, errors: ['not_found'] } when the pick list is missing.
+// Returns { ok: false, errors: ['already_dispatched'] } for idempotency guard.
+// ---------------------------------------------------------------------------
 
-/** Atomic pallet-only dispatch path. Carton scan fields are intentionally ignored. */
-async function dispatchPalletOnly(
-  userId: string,
-  pickListId: string,
-  expiryAcknowledgement: unknown,
-  rlsDeps: RlsTransactionDeps,
-): Promise<DispatchPickListResult> {
-  try {
-    const result = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const [pickList] = (await db.select({ status: pickLists.status, customerPartyId: pickLists.customerPartyId,
-        flowType: pickLists.flowType, pausedAt: pickLists.pausedAt, deletedAt: pickLists.deletedAt })
-        .from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update")) as AnyRecord[];
-      if (!pickList) return { ok: false as const, errors: ["not_found"] };
-      if (pickList.deletedAt) return { ok: false as const, errors: ["pick_list_cancelled"] };
-      if (pickList.status === "dispatched") return { ok: false as const, errors: ["already_dispatched"] };
-      if (pickList.status !== "picked" || pickList.pausedAt) return { ok: false as const, errors: [pickList.pausedAt ? "pick_list_paused" : "pick_not_completed"] };
-      const [commitment] = (await db.select({ id: inventoryCommitments.id, status: inventoryCommitments.status,
-        expiresAt: inventoryCommitments.expiresAt }).from(inventoryCommitments)
-        .where(eq(inventoryCommitments.pickListId, pickListId)).limit(1).for("update")) as AnyRecord[];
-      if (!commitment) return { ok: false as const, errors: ["commitment_not_found"] };
-      if (commitment.status !== "active") return { ok: false as const, errors: ["invalid_transition"] };
-      if (!commitment.expiresAt || new Date(commitment.expiresAt).getTime() <= Date.now()) return { ok: false as const, errors: ["commitment_expired"] };
-
-      const lines = (await db.select({ id: pickListItems.id, itemId: pickListItems.itemId, itemCode: pickListItems.itemCode,
-        lotId: pickListItems.lotId, lotNumber: pickListItems.lotNumber, locationId: pickListItems.locationId,
-        qty: pickListItems.qty, boxes: pickListItems.numberOfBoxes, spq: pickListItems.spq,
-        expiryDate: lots.expiryDate, lotStatus: lots.status, expiryPolicy: items.expiryPolicy,
-        expiryPolicyVersion: items.expiryPolicyVersion, isPerishable: items.isPerishable,
-      }).from(pickListItems).innerJoin(lots, eq(lots.id, pickListItems.lotId)).innerJoin(items, eq(items.id, pickListItems.itemId))
-        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
-      if (!lines.length) return { ok: false as const, errors: ["no_pick_lines"] };
-
-      const now = new Date();
-      const expiryLines = expiryReleaseReview(lines.map((line) => ({ itemId: line.itemId, lotId: line.lotId,
-        locationId: line.locationId, qty: line.qty, expiryDate: line.expiryDate ?? null,
-        expiryPolicy: line.expiryPolicy, expiryPolicyVersion: line.expiryPolicyVersion,
-        lotStatus: line.lotStatus, isPerishable: line.isPerishable })), now);
-      if (expiryLines.length && !validateExpiryAcknowledgement(expiryAcknowledgement, expiryLines, now)) {
-        return { ok: false as const, errors: ["expiry_acknowledgement_required"] };
-      }
-
-      const allocations = (await db.select({ id: palletPickAllocations.id, pickListItemId: palletPickAllocations.pickListItemId,
-        sourcePalletId: palletPickAllocations.sourcePalletId, palletContentId: palletPickAllocations.palletContentId,
-        palletLocationAllocationId: palletLocationAllocations.id,
-        locationId: palletPickAllocations.sourceLocationId, itemId: palletPickAllocations.itemId, lotId: palletPickAllocations.lotId,
-        cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked,
-        quantityReserved: palletPickAllocations.quantityReserved, quantityPicked: palletPickAllocations.quantityPicked,
-        allocationStatus: palletPickAllocations.status, palletStatus: pallets.status,
-        contentItemId: palletContents.itemId, contentLotId: palletContents.lotId,
-        mappedQuantity: sql<number>`GREATEST(0, ${palletLocationAllocations.quantity} - COALESCE((SELECT SUM(m.quantity_removed) FROM public.pallet_allocation_movements m WHERE m.pallet_content_id = ${palletLocationAllocations.palletContentId} AND m.location_id = ${palletLocationAllocations.locationId}), 0))`,
-        locationActive: locations.isActive, locationType: locations.locationType,
-      }).from(palletPickAllocations)
-        .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
-        .innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
-        .innerJoin(palletLocationAllocations, and(eq(palletLocationAllocations.palletUuid, palletPickAllocations.sourcePalletId),
-          eq(palletLocationAllocations.palletContentId, palletPickAllocations.palletContentId),
-          eq(palletLocationAllocations.locationId, palletPickAllocations.sourceLocationId)))
-        .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
-        .where(eq(pickListItems.pickListId, pickListId)).for("update", { of: palletPickAllocations, noWait: true })) as AnyRecord[];
-      if (!allocations.length) return { ok: false as const, errors: ["pallet_allocation_missing"] };
-      const insertedTransactions: Array<{ id: string }> = [];
-      for (const line of lines) {
-        const rows = allocations.filter((row) => row.pickListItemId === line.id);
-        if (!rows.length || rows.some((row) => row.allocationStatus !== "picked"
-            || Number(row.quantityPicked) !== Number(row.quantityReserved)
-            || Number(row.cartonsPicked) !== Number(row.cartonsReserved)
-            || row.palletStatus !== "active" || row.contentItemId !== line.itemId || row.contentLotId !== line.lotId
-            || !row.locationActive || row.locationType !== "storage"
-            || Number(row.mappedQuantity) < Number(row.quantityReserved))) {
-          return { ok: false as const, errors: ["pallet_pick_incomplete"] };
-        }
-        if (rows.reduce((sum, row) => sum + Number(row.quantityReserved), 0) !== Number(line.qty)
-            || rows.reduce((sum, row) => sum + Number(row.cartonsReserved), 0) !== Number(line.boxes)) {
-          return { ok: false as const, errors: ["pallet_pick_quantity_mismatch"] };
-        }
-      }
-
-      const manifests = (await db.select({ id: outboundPalletManifests.id, palletId: outboundPalletManifests.palletId,
-        status: outboundPalletManifests.status, palletCode: pallets.palletId })
-        .from(outboundPalletManifests).innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId))
-        .where(eq(outboundPalletManifests.pickListId, pickListId)).for("update", { of: outboundPalletManifests })) as AnyRecord[];
-      if (!manifests.length || manifests.some((manifest) => manifest.status !== "verified")) {
-        return { ok: false as const, errors: ["outbound_manifest_unverified"] };
-      }
-      const manifestIds = manifests.map((manifest) => String(manifest.id));
-      const manifestLinks = (await db.select({ allocationId: outboundPalletManifestSources.palletPickAllocationId,
-        quantity: outboundPalletManifestSources.quantity, cartons: outboundPalletManifestSources.cartons,
-        manifestId: outboundPalletManifestLines.manifestId,
-      }).from(outboundPalletManifestSources).innerJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.id, outboundPalletManifestSources.manifestLineId))
-        .where(inArray(outboundPalletManifestLines.manifestId, manifestIds))) as AnyRecord[];
-      const manifestTotals = new Map<string, { cartons: number; quantity: number }>();
-      for (const link of manifestLinks) {
-        const total = manifestTotals.get(String(link.allocationId)) ?? { cartons: 0, quantity: 0 };
-        total.cartons += Number(link.cartons);
-        total.quantity += Number(link.quantity);
-        manifestTotals.set(String(link.allocationId), total);
-      }
-      if (manifestTotals.size !== allocations.length || allocations.some((source) => {
-        const total = manifestTotals.get(String(source.id));
-        return !total || total.cartons !== Number(source.cartonsReserved)
-          || total.quantity !== Number(source.quantityReserved);
-      })) return { ok: false as const, errors: ["outbound_manifest_mismatch"] };
-
-      // Validate every pallet's complete physical count before writing any
-      // stock movement. A blocked discrepancy must never commit partial stock.
-      for (const manifest of manifests) {
-        const expectedRows = (await db.select({ itemId: outboundPalletManifestLines.itemId, lotId: outboundPalletManifestLines.lotId,
-          cartons: sql<number>`SUM(${outboundPalletManifestLines.cartonsExpected})`, quantity: sql<number>`SUM(${outboundPalletManifestLines.quantityExpected})`,
-        }).from(outboundPalletManifestLines).where(eq(outboundPalletManifestLines.manifestId, String(manifest.id)))
-          .groupBy(outboundPalletManifestLines.itemId, outboundPalletManifestLines.lotId)) as AnyRecord[];
-        const observations = (await db.select({ itemId: outboundPalletObservations.itemId, lotId: outboundPalletObservations.lotId,
-          expectedCartons: outboundPalletObservations.cartonsExpected, expectedQuantity: outboundPalletObservations.quantityExpected,
-          observedCartons: outboundPalletObservations.cartonsObserved, observedQuantity: outboundPalletObservations.quantityObserved,
-          condition: outboundPalletObservations.condition,
-        }).from(outboundPalletObservations).where(eq(outboundPalletObservations.manifestId, String(manifest.id)))) as AnyRecord[];
-        if (observations.length !== expectedRows.length || expectedRows.some((expected) => {
-          const observed = observations.find((row) => row.itemId === expected.itemId && row.lotId === expected.lotId);
-          return !observed || Number(observed.expectedCartons) !== Number(expected.cartons)
-            || Number(observed.expectedQuantity) !== Number(expected.quantity)
-            || Number(observed.observedCartons) !== Number(expected.cartons)
-            || Number(observed.observedQuantity) !== Number(expected.quantity) || observed.condition !== "good";
-        })) return { ok: false as const, errors: ["outbound_discrepancy_open"] };
-      }
-
-      // Consume source quantities through the append-only movement ledger.
-      // Placement and pallet-content rows remain immutable audit snapshots.
-      for (const allocation of allocations) {
-        const [source] = (await db.select({ quantity: palletLocationAllocations.quantity, cartons: palletLocationAllocations.cartonCount,
-          contentQuantity: palletContents.quantity, contentCartons: palletContents.cartonCount,
-          remainingQuantity: sql<number>`GREATEST(0, ${palletLocationAllocations.quantity} - COALESCE((SELECT SUM(m.quantity_removed) FROM public.pallet_allocation_movements m WHERE m.pallet_content_id = ${palletLocationAllocations.palletContentId} AND m.location_id = ${palletLocationAllocations.locationId}), 0))`,
-          remainingCartons: sql<number>`GREATEST(0, ${palletLocationAllocations.cartonCount} - COALESCE((SELECT SUM(m.cartons_removed) FROM public.pallet_allocation_movements m WHERE m.pallet_content_id = ${palletLocationAllocations.palletContentId} AND m.location_id = ${palletLocationAllocations.locationId}), 0))`,
-        }).from(palletLocationAllocations).innerJoin(palletContents, eq(palletContents.id, palletLocationAllocations.palletContentId))
-          .where(and(eq(palletLocationAllocations.id, String(allocation.palletLocationAllocationId)),
-            eq(palletLocationAllocations.palletUuid, String(allocation.sourcePalletId)),
-            eq(palletLocationAllocations.locationId, String(allocation.locationId)),
-            eq(palletLocationAllocations.palletContentId, String(allocation.palletContentId))))
-          .limit(1).for("update", { of: palletLocationAllocations })) as AnyRecord[];
-        if (!source || Number(source.remainingQuantity) < Number(allocation.quantityReserved)
-            || Number(source.remainingCartons) < Number(allocation.cartonsReserved)
-            || Number(source.contentQuantity) < Number(allocation.quantityReserved)
-            || Number(source.contentCartons) < Number(allocation.cartonsReserved)) {
-          throw new ConcurrentModificationError("pallet_source_quantity_changed");
-        }
-        await db.insert(palletAllocationMovements).values({
-          palletPickAllocationId: String(allocation.id),
-          palletContentId: String(allocation.palletContentId),
-          palletId: String(allocation.sourcePalletId),
-          pickListId,
-          locationId: String(allocation.locationId),
-          movementType: "dispatch",
-          cartonsRemoved: Number(allocation.cartonsReserved),
-          quantityRemoved: Number(allocation.quantityReserved),
-          spqSnapshot: Number(allocation.quantityReserved) / Number(allocation.cartonsReserved),
-          actorUserId: userId,
-        });
-        await db.update(palletPickAllocations).set({ status: "dispatched", updatedAt: new Date() })
-          .where(and(eq(palletPickAllocations.id, String(allocation.id)), eq(palletPickAllocations.status, "picked")));
-        await db.insert(palletEvents).values({ palletId: String(allocation.sourcePalletId), eventType: "source_pick_consumed",
-          eventData: { pickListId, allocationId: allocation.id, itemId: allocation.itemId, lotId: allocation.lotId,
-            locationId: allocation.locationId, cartons: allocation.cartonsReserved, quantity: allocation.quantityReserved }, actorUserId: userId });
-      }
-      const sourcePalletIds = [...new Set(allocations.map((allocation) => String(allocation.sourcePalletId)))];
-      for (const palletId of sourcePalletIds) {
-        const remainingRows = await db.execute!(sql`
-          SELECT EXISTS (
-            SELECT 1 FROM public.pallet_location_allocations pla
-            WHERE pla.pallet_uuid = ${palletId}::uuid
-              AND pla.carton_count > COALESCE((
-                SELECT sum(m.cartons_removed) FROM public.pallet_allocation_movements m
-                WHERE m.pallet_content_id = pla.pallet_content_id AND m.location_id = pla.location_id
-              ), 0)
-          ) AS has_remaining_stock
-        `) as Array<{ has_remaining_stock?: boolean }>;
-        if (remainingRows[0]?.has_remaining_stock === false) {
-          await db.update(pallets).set({ status: "consumed", updatedAt: new Date() })
-            .where(and(eq(pallets.id, palletId), eq(pallets.status, "active")));
-        }
-      }
-      await recordExpiryAcknowledgement(db, "dispatch", pickListId, userId, expiryAcknowledgement, expiryLines, now);
-      for (const line of lines) {
-        const [balance] = (await db.select({ id: lotLocationBalances.id, remaining: lotLocationBalances.qtyRemaining,
-          committed: lotLocationBalances.qtyCommitted, version: lotLocationBalances.version })
-          .from(lotLocationBalances).where(and(eq(lotLocationBalances.lotId, line.lotId), eq(lotLocationBalances.locationId, line.locationId)))
-          .limit(1).for("update")) as AnyRecord[];
-        if (!balance || Number(balance.remaining) < Number(line.qty) || Number(balance.committed) < Number(line.qty)) {
-          throw new ConcurrentModificationError("dispatch_stock_conflict");
-        }
-        const changed = (await db.update(lotLocationBalances).set({
-          qtyRemaining: Number(balance.remaining) - Number(line.qty),
-          qtyCommitted: Number(balance.committed) - Number(line.qty),
-          version: Number(balance.version) + 1,
-          updatedAt: new Date(),
-        }).where(and(eq(lotLocationBalances.id, String(balance.id)), eq(lotLocationBalances.version, Number(balance.version))))
-          .returning({ id: lotLocationBalances.id })) as AnyRecord[];
-        if (changed.length !== 1) throw new ConcurrentModificationError("dispatch_stock_conflict");
-        const [commitLine] = (await db.select({ id: inventoryCommitmentLines.id, qtyCommitted: inventoryCommitmentLines.qtyCommitted })
-          .from(inventoryCommitmentLines).where(and(eq(inventoryCommitmentLines.commitmentId, String(commitment.id)),
-            eq(inventoryCommitmentLines.pickListItemId, String(line.id)), eq(inventoryCommitmentLines.status, "active"))).limit(1)) as AnyRecord[];
-        if (!commitLine || Number(commitLine.qtyCommitted) !== Number(line.qty)) throw new Error("commitment_mismatch");
-        await db.update(inventoryCommitmentLines).set({ qtyExecuted: Number(line.qty), status: "executed", updatedAt: new Date() })
-          .where(eq(inventoryCommitmentLines.id, String(commitLine.id)));
-        const [transaction] = (await db.insert(inventoryTransactions).values({
-          transactionNumber: `PICK-${String(pickListId).replaceAll("-", "").slice(0, 12)}-${randomUUID().slice(0, 8)}`,
-          lotId: String(line.lotId), itemId: String(line.itemId), movementType: "pick",
-          fromLocationId: String(line.locationId), qty: Number(line.qty), flowType: pickList.flowType,
-          pickListId, performedByUserId: userId,
-        }).returning({ id: inventoryTransactions.id })) as AnyRecord[];
-        if (transaction?.id) insertedTransactions.push({ id: String(transaction.id) });
-      }
-      for (const manifest of manifests) {
-        await db.update(outboundPalletManifests).set({ status: "dispatched", updatedAt: new Date() })
-          .where(eq(outboundPalletManifests.id, String(manifest.id)));
-        await db.update(pallets).set({ status: "released", updatedAt: new Date() })
-          .where(and(eq(pallets.id, String(manifest.palletId)), eq(pallets.status, "active")));
-        await db.insert(palletEvents).values({ palletId: String(manifest.palletId), eventType: "outbound_dispatched",
-          eventData: { pickListId, manifestId: manifest.id, palletId: manifest.palletCode }, actorUserId: userId });
-      }
-      await db.update(inventoryCommitments).set({ status: "executed", completedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(inventoryCommitments.id, String(commitment.id)), eq(inventoryCommitments.status, "active")));
-      const [updated] = (await db.update(pickLists).set({ status: "dispatched", updatedAt: new Date() })
-        .where(and(eq(pickLists.id, pickListId), eq(pickLists.status, "picked"), isNull(pickLists.pausedAt)))
-        .returning({ id: pickLists.id })) as AnyRecord[];
-      if (!updated) throw new ConcurrentModificationError("pick_list_status_changed");
-      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "manifest_verified", phase: "atomic_dispatch",
-        progress: { lineCount: lines.length, allocationCount: allocations.length, manifestCount: manifests.length }, actorUserId: userId });
-      try {
-        let documentNumber: string;
-        let documentStatus: "pending" | "failed" = "pending";
-        try {
-          const numbers = await db.execute!(sql`SELECT generate_document_number('acknowledgement_receipt')`) as Array<{ generate_document_number?: string }>;
-          documentNumber = numbers[0]?.generate_document_number ?? "";
-          if (!documentNumber) throw new Error("missing_document_number");
-        } catch {
-          documentNumber = `AR-PENDING-${randomUUID()}`;
-          documentStatus = "failed";
-        }
-        await db.insert(generatedDocuments).values({ documentType: "acknowledgement_receipt", documentNumber,
-          templateVersion: "1.0", sourceType: "inventory_commitment", sourceId: String(commitment.id),
-          snapshotHash: hashSnapshot({ pickListId, commitmentId: commitment.id,
-            transactionIds: insertedTransactions.map((transaction) => transaction.id),
-            manifestIds: manifests.map((manifest) => manifest.id),
-            expiryReview: { businessDate: manilaBusinessDate(now), lines: expiryLines,
-              reason: expiryLines.length ? (expiryAcknowledgement as ExpiryAcknowledgementInput).reason.trim() : null },
-          }), status: documentStatus, systemExecutor: "dispatchPickList" });
-      } catch {
-        // Dispatch remains committed; document retry/repair owns the artifact.
-      }
-      return { ok: true as const };
-    });
-    if (result.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
-    if (result.value.ok) await emitLowStockAlerts();
-    return result.value;
-  } catch (error) {
-    if (error instanceof ConcurrentModificationError) return { ok: false, errors: ["concurrent_modification"] };
-    console.error("Pallet-only dispatch transaction failed", error);
-    return { ok: false, errors: ["dispatch_stock_conflict"] };
-  }
-}
-
-// Atomic pallet-only dispatch. The legacy scan arguments remain optional for
-// stale callers but cannot affect the frozen pallet manifest or inventory commit.
 export async function dispatchPickList(
   resolver: RequestAuthorizationResolver,
   pickListId: string,
-  scannedPickListItemIds: string[] = [],
+  scannedPickListItemIds: string[],
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
   expiryAcknowledgement?: unknown,
-  requestedOutboundHandlingUnitCode?: string,
 ): Promise<DispatchPickListResult> {
-  void scannedPickListItemIds;
-  void requestedOutboundHandlingUnitCode;
-  const permission = await requirePermission(resolver, "dispatch.execute");
-  if (permission.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
-  if (!(await verifyFloorNetworkAccess()).allowed) return { ok: false, errors: ["network_restricted"] };
-  return dispatchPalletOnly(permission.context.userId, pickListId, expiryAcknowledgement, rlsDeps);
+  // Step 1: Authorization — dispatch.execute required (design.md §7).
+  // 2026-08-08: was "withdrawal.execute" — see commitWithdrawal's note above.
+  const perm = await requirePermission(resolver, "dispatch.execute");
+  if (perm.kind !== "authorized") {
+    return { ok: false, errors: ["forbidden"] };
+  }
+
+  const network = await verifyFloorNetworkAccess();
+  if (!network.allowed) return { ok: false, errors: ["network_restricted"] };
+
+  const userId = perm.context.userId;
+
+  // The whole withRlsTransaction call is wrapped so this function can
+  // recognize the specific ConcurrentModificationError thrown by the
+  // lot_location_balances CAS-guard update below (a lost race with a
+  // concurrent dispatch of a different pick list) and translate it into a
+  // named, recoverable result. withRlsTransaction itself has already rolled
+  // the transaction back (its own guaranteed catch/rollback/rethrow) by the
+  // time this catch runs — see that error class's own comment. Any other
+  // thrown error (e.g. a genuine constraint violation) is not this
+  // function's to interpret and is rethrown unchanged, preserving the
+  // existing "mid-loop failure rejects the whole dispatchPickList call"
+  // contract for every other failure mode.
+  let rlsResult: RlsTransactionResult<DispatchPickListResult>;
+  try {
+    rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
+      const db = tx.db as DbLike;
+
+      // Step 2: Load pick list — verify it exists (design.md §7 dispatch disposition).
+      // SELECT ... FOR UPDATE: without this, two genuinely concurrent
+      // dispatchPickList calls for the SAME pick list can both read
+      // status !== 'dispatched' before either commits, both pass the Step 3
+      // idempotency guard below, and both proceed to write a second, duplicate
+      // 'pick' inventory_transactions row — the atomic per-line balance guard
+      // further down prevents stock from going negative, but does not prevent
+      // that duplicate-ledger-row outcome on its own. The row lock serializes
+      // this: the second call blocks until the first transaction's writes
+      // (through Step 6's status transition to 'dispatched') commit or roll
+      // back, then re-reads status = 'dispatched' and correctly hits the
+      // idempotency guard instead of racing past it.
+      const rows = (await db
+        .select({
+          id: pickLists.id,
+          status: pickLists.status,
+          pausedAt: pickLists.pausedAt,
+          customerPartyId: pickLists.customerPartyId,
+          flowType: pickLists.flowType,
+        })
+        .from(pickLists)
+        .where(eq(pickLists.id, pickListId))
+        .limit(1)
+        .for("update")) as AnyRecord[];
+
+      if (rows.length === 0) {
+        return { ok: false as const, errors: ["not_found"] };
+      }
+
+      const pickList = rows[0];
+
+      if (pickList.pausedAt) {
+        return { ok: false as const, errors: ["pick_list_paused"] };
+      }
+
+      // Step 3: Idempotency guard — duplicate/lost-response protection (R7.6)
+      if (pickList.status === "dispatched") {
+        return { ok: false as const, errors: ["already_dispatched"] };
+      }
+      // fix-it-felix (exact-box picking, spec 08 R3.3 2026-08-24): dispatch
+      // may only proceed once the pick stage has been explicitly completed
+      // (markPickListPicked / completeExactPick transitions status to
+      // 'picked'), not merely "not yet dispatched" — this is what guarantees
+      // the exact-box-count check below is checking a state that was
+      // actually finalized, not a still-in-progress pick.
+      if (pickList.status !== "picked") {
+        return { ok: false as const, errors: ["pick_not_completed"] };
+      }
+
+      // Step 4a: Load pick_list_items — one row per requested line, iterated
+      // below per design.md §7's per-line "for each affected row" framing.
+      const committedItems = (await db
+        .select({
+          id: pickListItems.id,
+          itemId: pickListItems.itemId,
+          lotId: pickListItems.lotId,
+          locationId: pickListItems.locationId,
+          qty: pickListItems.qty,
+          numberOfBoxes: pickListItems.numberOfBoxes,
+          expiryDate: lots.expiryDate,
+          lotStatus: lots.status,
+          expiryPolicy: items.expiryPolicy,
+          expiryPolicyVersion: items.expiryPolicyVersion,
+          isPerishable: items.isPerishable,
+        })
+        .from(pickListItems)
+        .innerJoin(lots, eq(lots.id, pickListItems.lotId))
+        .innerJoin(items, eq(items.id, pickListItems.itemId))
+        .where(eq(pickListItems.pickListId, pickListId))) as AnyRecord[];
+
+      const dispatchExpiryNow = new Date();
+      const dispatchExpiryLines = expiryReleaseReview(committedItems.map((line) => ({
+        itemId: line.itemId, lotId: line.lotId, locationId: line.locationId, qty: line.qty,
+        expiryDate: line.expiryDate ?? null, expiryPolicy: line.expiryPolicy,
+        expiryPolicyVersion: line.expiryPolicyVersion, lotStatus: line.lotStatus, isPerishable: line.isPerishable,
+      })), dispatchExpiryNow);
+      if (dispatchExpiryLines.length && !validateExpiryAcknowledgement(expiryAcknowledgement, dispatchExpiryLines, dispatchExpiryNow)) {
+        return { ok: false as const, errors: ["expiry_acknowledgement_required"] };
+      }
+
+      // Step 4b: Load the parent inventory_commitments header for this pick
+      // list (exactly one per pick list — see commitments.ts's unique
+      // pick_list_id). expiresAt is loaded here for the reservation-state
+      // recheck below.
+      const commitmentRows = (await db
+        .select({
+          id: inventoryCommitments.id,
+          status: inventoryCommitments.status,
+          expiresAt: inventoryCommitments.expiresAt,
+        })
+        .from(inventoryCommitments)
+        .where(eq(inventoryCommitments.pickListId, pickListId))
+        .limit(1)) as AnyRecord[];
+
+      const commitmentId = (commitmentRows[0] as { id?: string } | undefined)
+        ?.id;
+
+      // Invariant guard: commitWithdrawal (Stage 1) always creates exactly one
+      // inventory_commitments row per pick_list before pick_list_items is
+      // considered committable. If execution reaches this point — past the
+      // not_found and already_dispatched guards above — a pick list with no
+      // matching commitment row is a genuine data-integrity violation, not a
+      // recoverable/optional case.
+      if (!commitmentId) {
+        return { ok: false as const, errors: ["commitment_not_found"] };
+      }
+
+      // A commitment is executable only while it is active. The pick-list
+      // row lock above serializes this check with another dispatch/release,
+      // so a stale page cannot execute a released or already-consumed
+      // reservation.
+      if (commitmentRows[0].status !== "active") {
+        return { ok: false as const, errors: ["invalid_transition"] };
+      }
+
+      // Reservation-state recheck (design.md §7) — a commitment past its 24h
+      // TTL is rejected here, in real time, rather than being allowed to
+      // proceed to the physical dispatch writes below. This is the same
+      // `expired` transition the nightly pg_cron sweep (expire_stale_commitments)
+      // writes for commitments that are never attempted; this real-time path is
+      // the primary enforcer, the sweep is the safety net (revision-log.md
+      // "Pick-list expiry enforcement: Option C").
+      const commitmentExpiresAt = commitmentRows[0].expiresAt as
+        | Date
+        | string
+        | null;
+      if (
+        commitmentExpiresAt &&
+        new Date(commitmentExpiresAt).getTime() <= Date.now()
+      ) {
+        // Release every reserved balance back to its pre-reservation state —
+        // stock never left the shelf, only the reservation is undone.
+        for (const line of committedItems) {
+          const commitLineRows = (await db
+            .select({
+              id: inventoryCommitmentLines.id,
+              balanceId: inventoryCommitmentLines.lotLocationBalanceId,
+              qtyCommitted: inventoryCommitmentLines.qtyCommitted,
+            })
+            .from(inventoryCommitmentLines)
+            .where(
+              and(
+                eq(inventoryCommitmentLines.commitmentId, commitmentId),
+                eq(inventoryCommitmentLines.pickListItemId, line.id),
+              ),
+            )
+            .limit(1)) as AnyRecord[];
+          const commitLine = commitLineRows[0] as AnyRecord | undefined;
+          if (!commitLine) continue;
+
+          await db
+            .update(lotLocationBalances)
+            .set({
+              qtyCommitted: sql`${lotLocationBalances.qtyCommitted} - ${commitLine.qtyCommitted}`,
+              version: sql`${lotLocationBalances.version} + 1`,
+              updatedAt: new Date(),
+            })
+            .where(and(
+              eq(lotLocationBalances.id, commitLine.balanceId),
+              sql`${lotLocationBalances.qtyCommitted} >= ${commitLine.qtyCommitted}`,
+            ));
+
+          await db
+            .update(inventoryCommitmentLines)
+            .set({ status: "expired", updatedAt: new Date() })
+            .where(eq(inventoryCommitmentLines.id, commitLine.id));
+        }
+
+        await db
+          .update(inventoryCommitments)
+          .set({ status: "expired", releasedAt: new Date(), updatedAt: new Date() })
+          .where(eq(inventoryCommitments.id, commitmentId));
+
+        // No dispatch/pick transaction is written — the reservation is gone,
+        // not executed.
+        return { ok: false as const, errors: ["commitment_expired"] };
+      }
+
+      // A location may have been deactivated or reclassified after Stage 1.
+      // Recheck every dispatch source before any dispatch writes so only
+      // active storage locations can supply pickable stock.
+      const sourceLocationIds = [...new Set(committedItems.map((line) => String(line.locationId)))].sort();
+      for (const locationId of sourceLocationIds) {
+        const locationRows = (await db
+          .select({ isActive: locations.isActive, locationType: locations.locationType })
+          .from(locations)
+          .where(eq(locations.id, locationId))
+          .limit(1)) as AnyRecord[];
+        if (!locationRows[0]?.isActive || locationRows[0]?.locationType !== "storage") {
+          return { ok: false as const, errors: ["location_unavailable"] };
+        }
+      }
+
+      // Scan-evidence completeness (design.md §7, R7.2) — the caller must
+      // have confirmed every committed line was physically scanned before
+      // dispatch proceeds; a partial scan set is rejected outright rather
+      // than dispatching only the confirmed lines.
+      // Pallet-only proof: each reserved source allocation must have a
+      // quantity-confirmed pick, and every outbound Pallet ID must be scanned
+      // and verified against its frozen manifest before any balance changes.
+      const allocations = (await db.select({ id: palletPickAllocations.id, pickListItemId: palletPickAllocations.pickListItemId,
+        quantityReserved: palletPickAllocations.quantityReserved, quantityPicked: palletPickAllocations.quantityPicked,
+        status: palletPickAllocations.status }).from(palletPickAllocations)
+        .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+        .where(eq(pickListItems.pickListId, pickListId)).for("update")) as AnyRecord[];
+      if (!allocations.length || allocations.some((row) => row.status !== "picked" || Number(row.quantityPicked) !== Number(row.quantityReserved))) {
+        return { ok: false as const, errors: ["pallet_pick_incomplete"] };
+      }
+      const pickedByLine = new Map<string, number>();
+      for (const allocation of allocations) pickedByLine.set(allocation.pickListItemId, (pickedByLine.get(allocation.pickListItemId) ?? 0) + Number(allocation.quantityPicked));
+      if (committedItems.some((line) => pickedByLine.get(line.id) !== Number(line.qty))) return { ok: false as const, errors: ["pallet_demand_mismatch"] };
+      const manifests = (await db.select({ id: outboundPalletManifests.id, palletId: outboundPalletManifests.palletId, status: outboundPalletManifests.status })
+        .from(outboundPalletManifests).where(eq(outboundPalletManifests.pickListId, pickListId)).for("update")) as AnyRecord[];
+      if (!manifests.length || manifests.some((manifest) => manifest.status !== "verified")) return { ok: false as const, errors: ["outbound_pallet_unverified"] };
+      const manifestRows = (await db.select({ lineId: outboundPalletManifestLines.id, manifestId: outboundPalletManifestLines.manifestId,
+        itemId: outboundPalletManifestLines.itemId, lotId: outboundPalletManifestLines.lotId, cartons: outboundPalletManifestLines.cartonsExpected,
+        quantity: outboundPalletManifestLines.quantityExpected, spq: outboundPalletManifestLines.spqSnapshot,
+        status: outboundPalletManifests.status })
+        .from(outboundPalletManifestLines).innerJoin(outboundPalletManifests, eq(outboundPalletManifests.id, outboundPalletManifestLines.manifestId))
+        .where(eq(outboundPalletManifests.pickListId, pickListId))) as AnyRecord[];
+      const manifestSources = (await db.select({ allocationId: outboundPalletManifestSources.palletPickAllocationId,
+        quantity: outboundPalletManifestSources.quantity, cartons: outboundPalletManifestSources.cartons,
+        lineId: outboundPalletManifestSources.manifestLineId })
+        .from(outboundPalletManifestSources).innerJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.id, outboundPalletManifestSources.manifestLineId))
+        .innerJoin(outboundPalletManifests, eq(outboundPalletManifests.id, outboundPalletManifestLines.manifestId))
+        .where(eq(outboundPalletManifests.pickListId, pickListId))) as AnyRecord[];
+      const manifestByAllocation = new Map<string, number>();
+      for (const row of manifestSources) manifestByAllocation.set(row.allocationId, (manifestByAllocation.get(row.allocationId) ?? 0) + Number(row.quantity));
+      if (manifestSources.length !== allocations.length || allocations.some((allocation) => manifestByAllocation.get(allocation.id) !== Number(allocation.quantityPicked))) return { ok: false as const, errors: ["outbound_manifest_mismatch"] };
+      const observations = (await db.select({ manifestId: outboundPalletObservations.manifestId, itemId: outboundPalletObservations.itemId,
+        lotId: outboundPalletObservations.lotId, cartonsExpected: outboundPalletObservations.cartonsExpected,
+        cartonsObserved: outboundPalletObservations.cartonsObserved, quantityExpected: outboundPalletObservations.quantityExpected,
+        quantityObserved: outboundPalletObservations.quantityObserved, condition: outboundPalletObservations.condition })
+        .from(outboundPalletObservations).innerJoin(outboundPalletManifests, eq(outboundPalletManifests.id, outboundPalletObservations.manifestId))
+        .where(eq(outboundPalletManifests.pickListId, pickListId))) as AnyRecord[];
+      const observationKey = (row: AnyRecord) => `${row.manifestId}:${row.itemId}:${row.lotId}`;
+      const observationMap = new Map(observations.map((row) => [observationKey(row), row]));
+      const expectedByItemLot = new Map<string, { cartons: number; quantity: number }>();
+      for (const line of manifestRows) {
+        const key = observationKey(line);
+        const expected = expectedByItemLot.get(key) ?? { cartons: 0, quantity: 0 };
+        expected.cartons += Number(line.cartons);
+        expected.quantity += Number(line.quantity);
+        expectedByItemLot.set(key, expected);
+      }
+      if (!expectedByItemLot.size || [...expectedByItemLot.entries()].some(([key, expected]) => {
+        const observed = observationMap.get(key);
+        return !observed || observed.condition !== "good" || Number(observed.cartonsObserved) !== expected.cartons || Number(observed.quantityObserved) !== expected.quantity || Number(observed.cartonsExpected) !== expected.cartons || Number(observed.quantityExpected) !== expected.quantity;
+      }) || observations.some((observation) => !expectedByItemLot.has(observationKey(observation)))) return { ok: false as const, errors: ["outbound_quantity_attestation_required"] };
+
+      await recordExpiryAcknowledgement(db, "dispatch", pickListId, userId, expiryAcknowledgement, dispatchExpiryLines, dispatchExpiryNow);
+
+      // Database guards require an explicit transaction-local marker before
+      // outbound pallets/manifests can be consumed. The marker cannot escape
+      // this RLS transaction and accompanies the balance commit below.
+      await db.execute!(sql`SELECT set_config('app.pallet_dispatch_commit', 'on', true)`);
+
+      const insertedTransactions: AnyRecord[] = [];
+
+      // Steps 1-3, 5 (design.md §7): for each pick_list_items line, atomically
+      // decrement the affected lot_location_balances row, transition its
+      // inventory_commitment_line to 'executed', and insert one immutable
+      // inventory_transactions 'pick' row carrying that line's own real data
+      // (never a placeholder/aggregate row).
+      for (let i = 0; i < committedItems.length; i++) {
+        const line = committedItems[i];
+
+        // Resolve the affected lot_location_balances row for this line.
+        const balanceRows = (await db
+          .select({
+            id: lotLocationBalances.id,
+            qtyRemaining: lotLocationBalances.qtyRemaining,
+            qtyCommitted: lotLocationBalances.qtyCommitted,
+          })
+          .from(lotLocationBalances)
+          .where(
+            and(
+              eq(lotLocationBalances.lotId, line.lotId),
+              eq(lotLocationBalances.locationId, line.locationId),
+            ),
+          )
+          .limit(1)) as AnyRecord[];
+        const balance = balanceRows[0] as AnyRecord;
+
+        // Resolve the matching inventory_commitment_line for this pick_list_item.
+        // commitmentId is guaranteed resolved here — see the invariant guard above.
+        const commitLineRows = (await db
+          .select({ id: inventoryCommitmentLines.id })
+          .from(inventoryCommitmentLines)
+          .where(
+            and(
+              eq(inventoryCommitmentLines.commitmentId, commitmentId),
+              eq(inventoryCommitmentLines.pickListItemId, line.id),
+            ),
+          )
+          .limit(1)) as AnyRecord[];
+        const commitLine = commitLineRows[0] as AnyRecord;
+
+        // Step 1: decrement qty_remaining by the executed quantity.
+        // Step 2: decrement qty_committed by the same quantity (releases the
+        // reservation) — both on the same lot_location_balances row, in the
+        // same atomic transaction as every other line's work.
+        //
+        // Optimistic-concurrency guard: the WHERE clause re-asserts the exact
+        // qty_remaining/qty_committed values just read, so if another
+        // transaction already changed this row in between (a concurrent
+        // dispatch of a DIFFERENT pick list drawing the same lot/location —
+        // not serialized by the pick_lists row lock above, which only
+        // protects against two dispatches of the SAME pick list), Postgres's
+        // row-level locking makes this UPDATE block until that transaction
+        // commits, then re-evaluate this WHERE clause against the
+        // now-committed row — which no longer matches, so this UPDATE safely
+        // affects zero rows instead of silently overwriting the other
+        // transaction's decrement (a lost update).
+        //
+        // An UPDATE with no `.returning()` chained resolves (real postgres-js
+        // driver) to an array-like carrying the driver's own `.count` of
+        // affected rows. Zero rows affected without a thrown error is a lost
+        // race, not a genuine success — thrown here so the whole transaction
+        // rolls back via withRlsTransaction's guaranteed catch, translated by
+        // this function's own try/catch (below) into a named
+        // { ok: false, errors: ["concurrent_modification"] } result.
+        const balanceUpdateResult = await db
+          .update(lotLocationBalances)
+          .set({
+            qtyRemaining: balance.qtyRemaining - line.qty,
+            qtyCommitted: balance.qtyCommitted - line.qty,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(lotLocationBalances.id, balance.id),
+              eq(lotLocationBalances.qtyRemaining, balance.qtyRemaining),
+              eq(lotLocationBalances.qtyCommitted, balance.qtyCommitted),
+            ),
+          );
+
+        const balanceUpdateAffectedCount = (
+          balanceUpdateResult as { count?: number } | undefined
+        )?.count;
+
+        if (balanceUpdateAffectedCount === 0) {
+          throw new ConcurrentModificationError(
+            `lot_location_balances CAS guard matched zero rows for balance id ` +
+              `${balance.id} (lost race with a concurrent dispatch of a ` +
+              `different pick list touching the same balance row)`,
+          );
+        }
+
+        // Step 3: transition the inventory_commitment_line to 'executed' and
+        // set qty_executed to the executed quantity.
+        await db
+          .update(inventoryCommitmentLines)
+          .set({
+            status: "executed",
+            qtyExecuted: line.qty,
+            updatedAt: new Date(),
+          })
+          .where(eq(inventoryCommitmentLines.id, commitLine.id));
+
+        // Step 5: insert the immutable inventory_transactions pick row for
+        // this line. pick_list_id is the symmetric link to the customer party
+        // per design.md §7.
+        const transactionNumber = `TXN-${Date.now()}-${i}`;
+        const [insertedTransaction] = (await db
+          .insert(inventoryTransactions)
+          .values({
+            transactionNumber,
+            lotId: line.lotId,
+            itemId: line.itemId,
+            movementType: "pick",
+            fromLocationId: line.locationId,
+            qty: line.qty,
+            flowType: pickList.flowType,
+            pickListId,
+            performedByUserId: userId,
+          })
+          .returning()) as AnyRecord[];
+
+        insertedTransactions.push(insertedTransaction);
+      }
+
+      for (const allocation of allocations) {
+        await db.update(palletPickAllocations).set({ status: "dispatched", updatedAt: new Date() }).where(eq(palletPickAllocations.id, allocation.id));
+      }
+      for (const manifest of manifests) {
+        await db.update(outboundPalletManifests).set({ status: "dispatched", updatedAt: new Date() }).where(eq(outboundPalletManifests.id, manifest.id));
+        await db.update(pallets).set({ status: "consumed", updatedAt: new Date() }).where(eq(pallets.id, manifest.palletId));
+        await db.insert(palletEvents).values({ palletId: manifest.palletId, eventType: "dispatched", actorUserId: userId, eventData: { action: "outbound_pallet_dispatched", pickListId, manifestId: manifest.id } });
+      }
+
+      // Step 4: transition the inventory_commitments header to 'executed' and
+      // stamp completed_at, once every line above has been executed.
+      await db
+        .update(inventoryCommitments)
+        .set({
+          status: "executed",
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(inventoryCommitments.id, commitmentId));
+
+      // Step 6: transition the pick_list to 'dispatched' (design.md §7 step 6).
+      // This intentionally happens only after every line above has succeeded —
+      // a mid-loop failure above must never leave a partially-dispatched
+      // pick_list status; the guaranteed rollback in withRlsTransaction is what
+      // makes the whole per-line loop atomic.
+      await db
+        .update(pickLists)
+        .set({ status: "dispatched", updatedAt: new Date() })
+        .where(eq(pickLists.id, pickListId));
+
+      // Step 7: Document generation trigger — spec 10 (design.md §7 step 7).
+      // Intentionally outside the dispatch transaction; failure must not roll back
+      // the stock movement. sourceType/sourceId use inventory_transactions.id
+      // (the dispatched pick movement), per 10/design.md's resolved source
+      // reference contract for the acknowledgement receipt — the last line's
+      // transaction stands in for the whole dispatch event; the full set of
+      // transaction ids is still captured in the snapshot hash below for audit.
+      try {
+        if (!commitmentId) throw new Error("missing_dispatch_commitment");
+        let documentNumber: string;
+        let documentStatus: "pending" | "failed" = "pending";
+        try {
+          const numRows = (await db.execute!(
+            sql`SELECT generate_document_number('acknowledgement_receipt')`,
+          )) as Array<{ generate_document_number: string }>;
+          documentNumber = numRows[0]?.generate_document_number ?? "";
+          if (!documentNumber) throw new Error("missing_document_number");
+        } catch {
+          // Keep a durable retry target when the document-number sequence is
+          // unavailable. This row is never treated as a ready artifact.
+          documentNumber = `AR-PENDING-${randomUUID()}`;
+          documentStatus = "failed";
+        }
+        await db
+          .insert(generatedDocuments)
+          .values({
+            documentType: "acknowledgement_receipt",
+            documentNumber,
+            templateVersion: "1.0",
+            sourceType: "inventory_commitment",
+            sourceId: commitmentId,
+            snapshotHash: hashSnapshot({
+              pickListId,
+              commitmentId,
+              transactionIds: insertedTransactions.map(
+                (t) => (t as { id: string }).id,
+              ),
+              expiryReview: { businessDate: manilaBusinessDate(dispatchExpiryNow), lines: dispatchExpiryLines,
+                reason: dispatchExpiryLines.length ? (expiryAcknowledgement as ExpiryAcknowledgementInput).reason.trim() : null },
+            }),
+            status: documentStatus,
+            systemExecutor: "dispatchPickList",
+          });
+      } catch {
+        // Non-fatal — document generation failure does not roll back the stock movement.
+      }
+
+      return { ok: true as const };
+    });
+  } catch (error) {
+    if (error instanceof ConcurrentModificationError) {
+      return { ok: false, errors: ["concurrent_modification"] };
+    }
+    console.error("Pick-list dispatch failed", error);
+    if (error instanceof Error && error.message.includes("expiry")) {
+      if (error.message.includes("review_changed") || error.message.includes("stale")) return { ok: false, errors: ["expiry_review_stale"] };
+      if (error.message.includes("acknowledgement")) return { ok: false, errors: ["expiry_acknowledgement_required"] };
+      if (error.message.includes("stock_expiry_blocked") || error.message.includes("material_expiry_blocked")) return { ok: false, errors: ["material_expiry_blocked"] };
+      if (["expiry_date_required", "expiry_date_invalid", "expiry_policy_unavailable"].includes(error.message)) return { ok: false, errors: [error.message] };
+    }
+    return { ok: false, errors: ["dispatch_stock_conflict"] };
+  }
+
+  if (rlsResult.kind === "unauthenticated") {
+    return { ok: false, errors: ["forbidden"] };
+  }
+  if (rlsResult.value.ok) {
+    try {
+      await expireWorkflowAudienceNotice("dispatch_pending", "dispatch", pickListId);
+    } catch (notificationError) {
+      console.error("[notifications] dispatch notice expiry failed", notificationError);
+    }
+    await emitLowStockAlerts();
+  }
+  return rlsResult.value;
 }
+
+// ---------------------------------------------------------------------------
+// listOutgoingLedger — read-only action wrapper
+//
+// Requires pick_list.read capability.
+// Delegates data fetching to the query layer.
+// ---------------------------------------------------------------------------
 
 /** Expiry-only cancellation; database command serializes the complete reservation release. */
 export async function releaseExpiryBlockedPickList(

@@ -11,7 +11,7 @@ import { lots } from "./lots";
 
 export const lotGroupDestinations = ["storage", "inspection", "missing"] as const;
 export type ReceivingLotGroupDestination = (typeof lotGroupDestinations)[number];
-export const receivingScanModes = ["pallet"] as const;
+export const receivingScanModes = ["pallet", "carton"] as const;
 export type ReceivingScanMode = (typeof receivingScanModes)[number];
 
 /** One lot number + one destination on one WRR line (0077). */
@@ -32,7 +32,7 @@ export const receivingLotGroups = pgTable("receiving_lot_groups", {
   quantityPositive: check("receiving_lot_groups_quantity_positive", sql`${table.quantity} > 0`),
   lotNumberNonblank: check("receiving_lot_groups_lot_number_nonblank", sql`btrim(${table.lotNumber}) <> ''`),
   destinationCheck: check("receiving_lot_groups_destination_check", sql`${table.destination} in ('storage', 'inspection', 'missing')`),
-  scanModeCheck: check("receiving_lot_groups_scan_mode_valid", sql`${table.scanMode} = 'pallet'`),
+  scanModeCheck: check("receiving_lot_groups_scan_mode_valid", sql`${table.scanMode} in ('pallet', 'carton')`),
   lineLotDestinationUnique: unique("receiving_lot_groups_line_lot_destination_unique").on(table.wrrItemId, table.lotNumber, table.destination),
   // 0081: composite-FK target so a pallet scan's group must belong to the same line.
   idLineUnique: unique("receiving_lot_groups_id_line_unique").on(table.id, table.wrrItemId),

@@ -27,10 +27,13 @@ import { items } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
+import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
-import { palletPickAllocations } from "@/lib/db/schema/pallet-pick-dispatch";
+import { pallets } from "@/lib/db/schema/pallets";
+import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletManifestSources, outboundPalletObservations } from "@/lib/db/schema/pallet-pick-canonical";
 import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 
 // Minimal structural type that both the real Drizzle db instance and test
@@ -57,9 +60,11 @@ export type PickListRow = {
   deliveryReceiptStatus?: string;
   deliveryReceiptUploadedAt?: Date | null;
   deletedAt?: Date | null;
-  approvedAt?: Date | null;
   pausedAt?: Date | null;
+  pausedByUserId?: string | null;
   pauseReason?: string | null;
+  pausedPhase?: string | null;
+  pauseProgress?: Record<string, unknown> | null;
 };
 
 export type PickListItemRow = {
@@ -84,49 +89,134 @@ export type PickListItemRow = {
   lotStatus?: string;
   isPerishable?: boolean;
   unitPrice: string | null;
-  currency: string | null;
+  currency: string;
 };
 
-export type PalletPickAllocationRow = {
-  id: string;
+export async function getPalletPickBoard(db: DbLike, pickListId: string) {
+  const rows: Array<Record<string, unknown>> = await db.select({
+    allocationId: palletPickAllocations.id,
+    customerItemCode: pickListItems.customerItemCode,
+    internalItemCode: palletPickAllocations.itemCodeSnapshot,
+    itemId: palletPickAllocations.itemId,
+    itemName: items.description,
+    lotId: palletPickAllocations.lotId,
+    lotNumber: palletPickAllocations.lotNumberSnapshot,
+    locationId: palletPickAllocations.sourceLocationId,
+    locationLabel: palletPickAllocations.locationLabelSnapshot,
+    palletId: palletPickAllocations.sourcePalletIdSnapshot,
+    allocatedQty: palletPickAllocations.quantityReserved,
+    cartons: palletPickAllocations.cartonsReserved,
+    spq: palletPickAllocations.spqSnapshot,
+    pickedCartons: palletPickAllocations.cartonsPicked,
+    pickedQty: palletPickAllocations.quantityPicked,
+    status: palletPickAllocations.status,
+    sourceRemaining: palletContents.remainingCartonCount,
+    fifoDate: lots.createdAt,
+    pickSequence: locations.pickSequence,
+  }).from(palletPickAllocations)
+    .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+    .innerJoin(items, eq(items.id, palletPickAllocations.itemId))
+    .innerJoin(lots, eq(lots.id, palletPickAllocations.lotId))
+    .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
+    .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
+    .innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
+    .where(eq(pickListItems.pickListId, pickListId))
+    .orderBy(asc(items.id), asc(lots.createdAt), asc(locations.pickSequence), asc(locations.label), asc(pallets.palletId));
+  const rankByItemLot = new Map<string, number>();
+  const nextRankByItem = new Map<string, number>();
+  return rows.map((row: Record<string, unknown>) => {
+    const itemId = String(row.itemId);
+    const lotId = String(row.lotId);
+    const rankKey = `${itemId}:${lotId}`;
+    if (!rankByItemLot.has(rankKey)) {
+      const nextRank = (nextRankByItem.get(itemId) ?? 0) + 1;
+      rankByItemLot.set(rankKey, nextRank);
+      nextRankByItem.set(itemId, nextRank);
+    }
+    return ({
+    allocationId: String(row.allocationId), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"),
+    internalItemCode: String(row.internalItemCode ?? ""), itemName: String(row.itemName ?? ""), fifoRank: rankByItemLot.get(rankKey)!, lotId, lotNumber: String(row.lotNumber),
+    locationId: String(row.locationId), locationLabel: String(row.locationLabel), palletId: String(row.palletId),
+    allocatedCartons: Number(row.cartons), allocatedUnits: Number(row.allocatedQty),
+    pickedCartons: Number(row.pickedCartons ?? 0),
+    sourceRemainingCartons: Number(row.sourceRemaining), status: String(row.status),
+    });
+  });
+}
+
+export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
+  type OutboundRow = { id: string; customerItemCode: string; itemName: string; lotNumber: string; sourceLocation: string; sourcePalletId: string; cartonCount: number; quantity: number; state: "expected" | "matched" | "missing" | "extra"; observedCartons?: number | null; observationState?: "pending" | "matched" | "mismatch" };
+  type OutboundGroup = { palletId: string; status: "waiting" | "verified" | "mismatch"; manifest: OutboundRow[] };
+  const rows: Array<Record<string, unknown>> = await db.select({
+    manifestId: outboundPalletManifests.id, palletId: pallets.palletId, status: outboundPalletManifests.status,
+    rowId: outboundPalletManifestLines.id, customerItemCode: pickListItems.customerItemCode, itemName: items.description,
+    lotNumber: outboundPalletManifestLines.lotNumberSnapshot, sourceLocation: palletPickAllocations.locationLabelSnapshot,
+    sourcePalletId: palletPickAllocations.sourcePalletIdSnapshot, cartons: outboundPalletManifestLines.cartonsExpected,
+    quantity: outboundPalletManifestLines.quantityExpected, expectedQuantity: outboundPalletManifestLines.quantityExpected,
+    itemId: outboundPalletManifestLines.itemId, lotId: outboundPalletManifestLines.lotId,
+    observedCartons: outboundPalletObservations.cartonsObserved, observedQuantity: outboundPalletObservations.quantityObserved,
+    observationCondition: outboundPalletObservations.condition,
+  }).from(outboundPalletManifests)
+    .innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId))
+    .leftJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.manifestId, outboundPalletManifests.id))
+    .leftJoin(pickListItems, eq(pickListItems.id, outboundPalletManifestLines.pickListItemId))
+    .leftJoin(items, eq(items.id, outboundPalletManifestLines.itemId))
+    .leftJoin(lots, eq(lots.id, outboundPalletManifestLines.lotId))
+    .leftJoin(outboundPalletManifestSources, eq(outboundPalletManifestSources.manifestLineId, outboundPalletManifestLines.id))
+    .leftJoin(palletPickAllocations, eq(palletPickAllocations.id, outboundPalletManifestSources.palletPickAllocationId))
+    .leftJoin(outboundPalletObservations, and(eq(outboundPalletObservations.manifestId, outboundPalletManifests.id), eq(outboundPalletObservations.itemId, outboundPalletManifestLines.itemId), eq(outboundPalletObservations.lotId, outboundPalletManifestLines.lotId)))
+    .where(eq(outboundPalletManifests.pickListId, pickListId))
+    .orderBy(asc(outboundPalletManifests.createdAt), asc(pickListItems.customerItemCode));
+  const groups = new Map<string, OutboundGroup>();
+  const itemLotRows = new Map<string, { group: OutboundGroup; row: OutboundRow; itemId: string; lotId: string; seenLineIds: Set<string>; observedCartons: number | null; observedQuantity: number | null; condition: string | null }>();
+  for (const row of rows as Array<Record<string, unknown>>) {
+    const id = String(row.manifestId);
+    const group = groups.get(id) ?? { palletId: String(row.palletId), status: row.status === "verified" ? "verified" : "waiting", manifest: [] };
+    if (row.rowId) {
+      const hasObservation = row.observedCartons !== null && row.observedCartons !== undefined;
+      const itemId = String(row.itemId);
+      const lotId = String(row.lotId);
+      const itemLotKey = `${id}:${itemId}:${lotId}`;
+      const current = itemLotRows.get(itemLotKey);
+      if (current) {
+        const lineId = String(row.rowId);
+        if (!current.seenLineIds.has(lineId)) {
+          current.row.cartonCount += Number(row.cartons);
+          current.row.quantity += Number(row.quantity);
+          current.seenLineIds.add(lineId);
+        }
+      } else {
+        itemLotRows.set(itemLotKey, { group, itemId, lotId, seenLineIds: new Set([String(row.rowId)]), observedCartons: hasObservation ? Number(row.observedCartons) : null, observedQuantity: hasObservation ? Number(row.observedQuantity) : null, condition: hasObservation ? String(row.observationCondition) : null, row: { id: String(row.rowId), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"), itemName: String(row.itemName ?? ""), lotNumber: String(row.lotNumber ?? ""), sourceLocation: String(row.sourceLocation ?? ""), sourcePalletId: String(row.sourcePalletId ?? ""), cartonCount: Number(row.cartons), quantity: Number(row.quantity), state: "expected", observedCartons: null, observationState: "pending" } });
+      }
+    }
+    groups.set(id, group);
+  }
+  for (const entry of itemLotRows.values()) {
+    const matched = entry.observedCartons !== null && entry.observedCartons === entry.row.cartonCount && entry.observedQuantity === entry.row.quantity && entry.condition === "good";
+    const mismatch = entry.observedCartons !== null && !matched;
+    if (mismatch) entry.group.status = "mismatch";
+    entry.row.observedCartons = entry.observedCartons;
+    entry.row.observationState = entry.observedCartons === null ? "pending" : matched ? "matched" : "mismatch";
+    entry.row.state = entry.observedCartons === null ? "expected" : matched ? "matched" : entry.condition === "extra" ? "extra" : "missing";
+    entry.group.manifest.push(entry.row);
+  }
+  return [...groups.values()];
+}
+
+export type PickUnitSelectionRow = {
   pickListItemId: string;
+  unitId: string;
+  unitIndex: number;
   locationId: string;
-  palletId: string;
-  locationLabel: string;
-  lotNumber: string;
-  itemCode: string;
-  cartonsReserved: number;
-  cartonsPicked: number;
-  spq: number;
   status: string;
 };
 
-/** Source Pallet IDs and their reserved carton quantities for the floor flow. */
-export async function getPalletPickPlan(
-  db: DbLike,
-  pickListId: string,
-): Promise<{ items: PickListItemRow[]; allocations: PalletPickAllocationRow[] }> {
-  const [itemRows, allocationRows] = await Promise.all([
-    getPickListItems(db, pickListId),
-    db.select({
-      id: palletPickAllocations.id,
-      pickListItemId: palletPickAllocations.pickListItemId,
-      locationId: palletPickAllocations.sourceLocationId,
-      palletId: palletPickAllocations.sourcePalletIdSnapshot,
-      locationLabel: palletPickAllocations.locationLabelSnapshot,
-      lotNumber: palletPickAllocations.lotNumberSnapshot,
-      itemCode: palletPickAllocations.itemCodeSnapshot,
-      cartonsReserved: palletPickAllocations.cartonsReserved,
-      cartonsPicked: palletPickAllocations.cartonsPicked,
-      spq: palletPickAllocations.spqSnapshot,
-      status: palletPickAllocations.status,
-    }).from(palletPickAllocations)
-      .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-      .where(eq(pickListItems.pickListId, pickListId))
-      .orderBy(asc(palletPickAllocations.locationLabelSnapshot), asc(palletPickAllocations.sourcePalletIdSnapshot)),
-  ]);
-  return { items: itemRows, allocations: allocationRows as PalletPickAllocationRow[] };
-}
+export type PickUnitCandidateRow = {
+  pickListItemId: string;
+  unitId: string;
+  unitIndex: number;
+  locationId: string;
+};
 
 export type OutgoingLedgerRow = {
   transactionId: string;
@@ -175,6 +265,11 @@ export async function listPickLists(
       endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      pausedAt: pickLists.pausedAt,
+      pausedByUserId: pickLists.pausedByUserId,
+      pauseReason: pickLists.pauseReason,
+      pausedPhase: pickLists.pausedPhase,
+      pauseProgress: pickLists.pauseProgress,
       deletedAt: pickLists.deletedAt,
     })
     .from(pickLists)
@@ -236,10 +331,6 @@ export async function listRecentPickLists(
       endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
-      approvedAt: pickLists.approvedAt,
-      deletedAt: pickLists.deletedAt,
-      pausedAt: pickLists.pausedAt,
-      pauseReason: pickLists.pauseReason,
     })
     .from(pickLists)
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
@@ -325,7 +416,6 @@ export async function getPickList(
       endCustomerPartyId: pickLists.endCustomerPartyId,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
-      approvedAt: pickLists.approvedAt,
     })
     .from(pickLists)
     .where(eq(pickLists.id, pickListId))
@@ -393,6 +483,52 @@ export async function getExpiryAcknowledgementLines(
     .from(expiryAcknowledgements)
     .where(and(eq(expiryAcknowledgements.sourceId, pickListId), eq(expiryAcknowledgements.stage, stage))) as Array<{ lines: unknown }>;
   return rows.flatMap((row) => Array.isArray(row.lines) ? row.lines : []);
+}
+
+/** Physical boxes already selected for a pick list, grouped by their exact line. */
+export async function getPickUnitSelections(
+  db: DbLike,
+  pickListId: string,
+): Promise<PickUnitSelectionRow[]> {
+  return (await db
+    .select({
+      pickListItemId: inventoryUnits.pickListItemId,
+      unitId: inventoryUnits.unitId,
+      unitIndex: inventoryUnits.unitIndex,
+      locationId: inventoryUnits.locationId,
+      status: inventoryUnits.status,
+    })
+    .from(inventoryUnits)
+    .innerJoin(pickListItems, eq(pickListItems.id, inventoryUnits.pickListItemId))
+    .where(eq(pickListItems.pickListId, pickListId))
+    .orderBy(asc(inventoryUnits.unitIndex))) as PickUnitSelectionRow[];
+}
+
+/** Available physical boxes for each committed line, grouped by exact source location. */
+export async function getPickUnitCandidates(
+  db: DbLike,
+  pickListId: string,
+): Promise<PickUnitCandidateRow[]> {
+  return (await db
+    .select({
+      pickListItemId: pickListItems.id,
+      unitId: inventoryUnits.unitId,
+      unitIndex: inventoryUnits.unitIndex,
+      locationId: inventoryUnits.locationId,
+    })
+    .from(inventoryUnits)
+    .innerJoin(
+      pickListItems,
+      and(
+        eq(pickListItems.lotId, inventoryUnits.lotId),
+        eq(pickListItems.locationId, inventoryUnits.locationId),
+      ),
+    )
+    .where(and(
+      eq(pickListItems.pickListId, pickListId),
+      eq(inventoryUnits.status, "available"),
+    ))
+    .orderBy(asc(inventoryUnits.unitIndex))) as PickUnitCandidateRow[];
 }
 
 // ---------------------------------------------------------------------------
