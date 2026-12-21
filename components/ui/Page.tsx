@@ -83,12 +83,12 @@ export interface PageSectionProps extends Omit<React.HTMLAttributes<HTMLElement>
 
 export const PageSection = forwardRef<HTMLElement, PageSectionProps>(
   ({ title, description, actions, className = "", children, ...props }, ref) => (
-    <section ref={ref} data-ui="page-section" className={`space-y-4 ${className}`} {...props}>
+    <section ref={ref} data-ui="page-section" className={`space-y-6 ${className}`} {...props}>
       {(title || description || actions) && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             {title && <h2 className="font-heading text-headline-md font-semibold text-heading">{title}</h2>}
-            {description && <p className="mt-1 font-body text-body-md text-text-secondary">{description}</p>}
+            {description && <p className="mt-2 font-body text-body-md text-text-secondary">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </div>

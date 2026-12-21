@@ -276,7 +276,11 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
     originalPalletsOnly: true,
   });
 
-  return <PalletMonitoringTable rows={result.rows} total={result.total} page={safePage} pageSize={safePageSize} query={query ?? ""} filter={selectedFilter} sort={selectedSort} />;
+  return (
+    <div className="mt-5">
+      <PalletMonitoringTable rows={result.rows} total={result.total} page={safePage} pageSize={safePageSize} query={query ?? ""} filter={selectedFilter} sort={selectedSort} />
+    </div>
+  );
 }
 
 // ─── Pick Lists tab ───────────────────────────────────────────────────────────

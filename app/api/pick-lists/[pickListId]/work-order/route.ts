@@ -52,7 +52,7 @@ function cell(page: PDFPage, value: string, x: number, top: number, width: numbe
   });
 }
 
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "pick_list.read");
   if (permission.kind !== "authorized") return NextResponse.json({ error: "You do not have access to this pick list." }, { status: 403 });
@@ -177,5 +177,6 @@ export async function GET(_request: Request, { params }: RouteParams) {
   });
 
   const bytes = await pdf.save();
-  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${pickList.pickListNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
+  const disposition = new URL(request.url).searchParams.get("inline") === "1" ? "inline" : "attachment";
+  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${disposition}; filename=\"${pickList.pickListNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
 }

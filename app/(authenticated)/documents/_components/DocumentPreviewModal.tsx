@@ -90,37 +90,43 @@ export function DocumentPreviewModal({
     if (doc.documentType === "inbound_receipt") {
       activeTitle = "Inbound Goods Turnover Receipt";
       activeNumber = `IGR-${doc.documentNumber.replace(/^WRR-/, "").replace(/^IGR-/, "")}`;
-      activePreviewUrl = `/receiving/${doc.id}/receipt`;
+      activePreviewUrl = `/api/receiving/${doc.id}/receipt-pdf?inline=1`;
       activeDownloadUrl = `/api/receiving/${doc.id}/receipt-pdf`;
     } else if (activeTab === "primary") {
       activeTitle = "Warehouse Receiving Report (WRR)";
       activeNumber = doc.documentNumber.startsWith("IGR-") ? `WRR-${doc.documentNumber.replace(/^IGR-/, "")}` : doc.documentNumber;
-      activePreviewUrl = `/receiving/${doc.id}/print`;
+      activePreviewUrl = `/api/receiving/${doc.id}/pdf?inline=1`;
       activeDownloadUrl = `/api/receiving/${doc.id}/pdf`;
     } else {
       activeTitle = "Inbound Goods Turnover Receipt";
       activeNumber = `IGR-${doc.documentNumber.replace(/^WRR-/, "").replace(/^IGR-/, "")}`;
-      activePreviewUrl = `/receiving/${doc.id}/receipt`;
+      activePreviewUrl = `/api/receiving/${doc.id}/receipt-pdf?inline=1`;
       activeDownloadUrl = `/api/receiving/${doc.id}/receipt-pdf`;
     }
   } else if (doc.documentType === "acknowledgement_receipt") {
     activeTitle = "Delivery Receipt & Acknowledgement Receipt (DR / AR)";
     const receiptPath = doc.downloadUrl?.match(/^\/pick-lists\/([^/]+)\/receipt$/);
     activeDownloadUrl = receiptPath ? `/api/pick-lists/${receiptPath[1]}/receipt?download=1` : doc.downloadUrl;
+    activePreviewUrl = receiptPath ? `/api/pick-lists/${receiptPath[1]}/receipt` : activePreviewUrl;
   } else if (isPickGroup) {
     if (activeTab === "primary") {
       activeTitle = "Pick List Work Order";
       activeNumber = doc.documentNumber;
-      activePreviewUrl = `/pick-lists/${doc.id}/print`;
+      activePreviewUrl = `/api/pick-lists/${doc.id}/work-order?inline=1`;
       activeDownloadUrl = `/api/pick-lists/${doc.id}/work-order`;
     } else {
       activeTitle = "Imported Delivery Request Authorization (DRA)";
       activeNumber = `DRA-${doc.documentNumber.replace(/^PL-/, "")}`;
-      activePreviewUrl = doc.downloadUrl?.startsWith("http") ? doc.downloadUrl : doc.previewUrl;
       const receiptPath = doc.downloadUrl?.match(/^\/pick-lists\/([^/]+)\/receipt$/);
+      activePreviewUrl = receiptPath
+        ? `/api/pick-lists/${receiptPath[1]}/receipt`
+        : doc.downloadUrl?.startsWith("http")
+          ? doc.downloadUrl
+          : doc.previewUrl;
       activeDownloadUrl = receiptPath ? `/api/pick-lists/${receiptPath[1]}/receipt?download=1` : activePreviewUrl;
     }
   } else if (doc.documentType === "soa") {
+    activePreviewUrl = `/api/billing/vmi/${doc.id}/documents/vmi_statement_of_account`;
     activeDownloadUrl = `/api/billing/vmi/${doc.id}/documents/vmi_statement_of_account?download=1`;
   }
 

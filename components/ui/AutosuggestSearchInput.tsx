@@ -110,6 +110,9 @@ export function AutosuggestSearchInput({
     : suggestionsUnavailable
       ? "Suggestions are unavailable. You can still search."
       : emptySuggestionsText;
+  const resolvedInputClassName = inputClassName
+    ? `${inputClassName} min-w-0 text-ellipsis ${searchValue ? (endAdornment ? "!pr-24" : "!pr-12") : ""}`
+    : `min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface pl-10 ${searchValue ? (endAdornment ? "pr-24" : "pr-12") : endAdornment ? "pr-20" : "pr-10"} font-body text-base text-ellipsis text-text-primary placeholder:text-text-secondary/70 outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${surface === "floor" ? "min-h-14" : ""}`;
 
   return (
     <AriaComboBox
@@ -135,7 +138,7 @@ export function AutosuggestSearchInput({
           disabled={disabled}
           onChange={onChange}
           onInput={onInput}
-          className={inputClassName || `min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-base text-ellipsis text-text-primary placeholder:text-text-secondary/70 outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${surface === "floor" ? "min-h-14" : ""}`}
+          className={resolvedInputClassName}
         />
         {endAdornment ? <span className="absolute right-11 top-1/2 -translate-y-1/2">{endAdornment}</span> : null}
         {searchValue && !disabled ? (

@@ -128,6 +128,10 @@ and SHALL not enter the Tier 1 offline mutation queue.
 
 ### R11 — Recommended Control Center presentation (2026-12-19)
 
+Historical default arrangement; superseded by approved R16 on 2026-12-21.
+The widget behaviors below remain in force where R16 does not change the
+recommended default grouping.
+
 1. The recommended default SHALL present Current Work in the upper-left 7/12
    desktop area and Calendar in the upper-right 5/12 area.
 2. Needs Attention SHALL appear below Calendar; the existing Inventory Overview
@@ -171,6 +175,9 @@ customization persistence:
 
 ### R11 — Operational dashboard hierarchy and chart integrity
 
+Historical default grouping; superseded by approved R16 on 2026-12-21.
+Chart integrity and data-source requirements remain in force.
+
 1. The default office dashboard SHALL prioritize current work and exceptions,
    followed by movement, capacity, confirmed activity, and personal reminders.
 2. The default configuration SHALL NOT repeat the same movement measure in
@@ -201,6 +208,9 @@ workflow actions, or widget persistence.
    respect the user's configured date/time presentation where supported.
 
 ### R13 — Non-duplicated work and attention content
+
+The alert data contract remains valid for the widget library. R16 removes the
+separate Needs Attention card from the recommended default.
 
 1. Current Work SHALL remain the source for approvals, inspections, receiving
    discrepancies, and pick lists.
@@ -233,8 +243,9 @@ workflow actions, or widget persistence.
    actions menu. Dashboard customization SHALL remain available to authorized
    users through Edit Dashboard.
 4. This presentation change SHALL preserve saved workspace behavior,
-   authorization, date-range behavior, and the separate Current Work and Needs
-   Attention contracts in R13.
+   authorization, date-range behavior, and the underlying Current Work and
+   alert data contracts. The separate Needs Attention default card is
+   superseded by R16.
 
 Approval: Product Owner User, explicit implementation request in conversation,
 2026-12-21. Technical/design sign-off: System after dashboard and HIG review,
@@ -251,9 +262,10 @@ Approval: Product Owner User, explicit implementation request in conversation,
    already represented by those signals. The widget library and user-authored
    layouts SHALL remain available.
 3. A single `Some dashboard data is unavailable. Choose Refresh from Actions
-   to try again.` status SHALL appear only when a dashboard read is actually
-   unavailable. It SHALL not be presented as a persistent or prominent action
-   button. The Refresh action SHALL remain in the secondary Actions menu.
+   to try again.` status SHALL appear only when a data source used by the
+   active overview is actually unavailable. It SHALL not be presented as a
+   persistent or prominent action button. The Refresh action SHALL remain in
+   the secondary Actions menu.
 4. The default layout SHALL keep Current Work and Calendar adjacent as a
    balanced pair, then show stock/capacity and recent activity in a compact,
    content-fitting sequence. Data growth SHALL not clip card content or cause
@@ -261,6 +273,9 @@ Approval: Product Owner User, explicit implementation request in conversation,
 5. Existing user-authored dashboard configurations SHALL not be overwritten by
    this default change. The new grouping applies to new defaults and explicit
    reset-to-default operations.
+6. Current Work SHALL be the only default location for active receiving and
+   pick-list queue totals. Inventory Health & Operations SHALL not repeat
+   those totals.
 
 Approval: Product Owner User, explicit approval in conversation, 2026-12-21.
 Technical/design sign-off: System after dashboard and HIG review, 2026-12-21.

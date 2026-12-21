@@ -8,7 +8,7 @@ export function tabTriggerClassName(active: boolean, extra = ""): string {
     "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50",
     active
       ? "border-primary text-on-surface font-semibold"
-      : "border-transparent text-text-secondary hover:text-on-surface",
+      : "border-transparent text-text-secondary hover:text-primary",
     extra,
   ].filter(Boolean).join(" ");
 }

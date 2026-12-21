@@ -48,7 +48,7 @@ function drawCell(page: PDFPage, value: string, x: number, top: number, width: n
   lines.slice(0, Math.max(1, Math.floor((height - 8) / LINE))).forEach((line, index) => page.drawText(line, { x: x + 4, y: top - 4 - SIZE - index * LINE, size: SIZE, font: heading ? bold : regular, color: PDF_THEME.ink }));
 }
 
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "receiving.view");
   if (permission.kind !== "authorized") return NextResponse.json({ error: "You do not have access to this receiving document." }, { status: 403 });
@@ -157,5 +157,6 @@ export async function GET(_request: Request, { params }: RouteParams) {
   });
   const bytes = await pdf.save();
   const receiptNumber = `IGR-${wrr.wrrNumber.replace(/^WRR-/, "")}`;
-  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename=\"${receiptNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
+  const disposition = new URL(request.url).searchParams.get("inline") === "1" ? "inline" : "attachment";
+  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${disposition}; filename=\"${receiptNumber}.pdf\"`, "Cache-Control": "private, no-store" } });
 }

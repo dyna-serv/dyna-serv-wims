@@ -139,7 +139,7 @@ async function OutgoingLedgerTab({
   }));
 
   return (
-    <div className="mt-6">
+    <div className="mt-6 space-y-6">
       <p className="font-body text-body-md text-text-grey">
         Read-only record of outgoing inventory transactions (picks). No edits
         or deletions — corrections use new approved transactions.

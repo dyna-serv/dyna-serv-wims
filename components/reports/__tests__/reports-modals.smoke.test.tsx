@@ -9,7 +9,10 @@ import { WarehouseReportsHub } from "../WarehouseReportsHub";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 describe("reports modal smoke render", () => {
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it("renders the PDF preview when opened", () => {
     expect(() => render(
@@ -39,7 +42,7 @@ describe("reports modal smoke render", () => {
     render(<WarehouseReportsHub accountId="test" canExport canReadFinancial />);
     fireEvent.click(screen.getByRole("button", { name: /Inventory PDF/i }));
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/dashboard/inventory-pdf"));
-      expect(click).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
       fetchMock.mockRestore();
       click.mockRestore();
   });
@@ -55,7 +58,7 @@ describe("reports modal smoke render", () => {
       render(<WarehouseReportsHub accountId="test" canReadFinancial canExport />);
     fireEvent.click(screen.getAllByRole("button", { name: /^Run$/i })[0]);
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/dashboard/inventory-pdf"));
-      expect(click).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
       fetchMock.mockRestore();
       click.mockRestore();
   });

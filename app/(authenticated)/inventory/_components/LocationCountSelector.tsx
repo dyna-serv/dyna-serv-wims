@@ -84,8 +84,8 @@ export function LocationCountSelector({
 
   return (
     <form action={createAction} className="mt-6 space-y-4">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_210px_180px] lg:items-end">
-        <div className="relative">
+      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(220px,.8fr)_minmax(240px,.9fr)_180px] xl:items-end">
+        <div className="relative min-w-0 md:col-span-2 xl:col-span-1">
           <label htmlFor="cycle-count-location-search" className="font-label text-label font-semibold text-text-grey">
             Find a location
           </label>

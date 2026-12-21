@@ -67,7 +67,7 @@ function drawCell(page: PDFPage, text: string, x: number, top: number, width: nu
   });
 }
 
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "receiving.view");
   if (permission.kind !== "authorized") return NextResponse.json({ error: "You do not have access to this receiving document." }, { status: 403 });
@@ -210,7 +210,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
   return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename=\"${wrr.wrrNumber}.pdf\"`,
+      "Content-Disposition": `${new URL(request.url).searchParams.get("inline") === "1" ? "inline" : "attachment"}; filename=\"${wrr.wrrNumber}.pdf\"`,
       "Cache-Control": "private, no-store",
     },
   });
