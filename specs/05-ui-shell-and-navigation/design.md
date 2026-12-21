@@ -142,7 +142,7 @@ four-pixel gaps and consistent inset panel padding so targets stay separate on
 narrow screens. Give the panel a soft elevation-2 floating shadow. The active target
 uses a tinted blue surface, the darker primary-hover icon color, and the
 existing subtle inset selection treatment. Keep the rounded white panel and
-use a smaller rounded-square active surface inside the outer pill,
+use a smaller rounded-lg active surface inside the outer pill,
 border, reduced-motion-aware transitions, and safe-area offset. Increase page
 bottom clearance to account for the taller fixed bar. Each control retains
 its visible focus treatment and accessible name; destination links also keep
@@ -153,6 +153,30 @@ navigation, clear targets, adaptive spacing, and accessible control names.
 Although HIG recommends visible labels, this requested compact web treatment
 keeps names available to assistive technology and on hover/focus. Apply this
 as an accessible web pattern without claiming Apple-platform conformance.
+
+### R22 WRR list search and filters layout (2026-12-21)
+
+Place the WRR search and Filters toolbar beneath the “Search WRRs” heading.
+Keep search flexible and Filters beside it so the controls remain aligned and
+do not overlap the heading on narrow screens. Preserve the existing search,
+filter, record-count, and desktop-table behavior.
+
+Apple HIG Search Fields, Searching, Layout, and Accessibility were reviewed
+for contextual search placement, filter access, and adaptable narrow layouts.
+Translate the guidance to the existing responsive web table controls and
+Dyna-Serv design system; do not claim Apple-platform conformance.
+
+### R23 active receiving pallet editor navigation (2026-12-21)
+
+Treat the receiving pallet create/edit page as an active floor flow. Hide the
+global floor tab bar on this route so it cannot cover the pallet form; the
+receiving flow retains its own step navigation and controls. Office desktop
+navigation behavior is unchanged.
+
+Apple HIG Layout and Accessibility guidance was reviewed for keeping content
+clear of persistent controls and preserving accessible flow navigation. Apply
+these principles through the existing web shell; do not claim Apple-platform
+conformance.
 
 ## 1. Design intent
 

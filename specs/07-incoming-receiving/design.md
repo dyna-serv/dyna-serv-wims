@@ -8,6 +8,32 @@ The visual review recorded Apple HIG Layout, Accessibility, Buttons, Inputs, Fee
 
 Status: Approved
 
+## Compact mobile WRR scanner controls (2026-12-21)
+
+Keep the WRR number field, **Open WRR**, and camera control on one row. Let
+the input take the remaining width, keep the submit action compact, and use a
+44px icon-only camera button with an accessible name and title. Preserve the
+existing scanner toggle and WRR navigation behavior on narrow screens.
+
+Apple HIG Search Fields, Buttons, Layout, and Accessibility were reviewed for
+contextual search placement, touch targets, responsive fit, and an accessible
+name for the icon-only camera control. Apply those principles to this web
+interface with existing Dyna-Serv styles; do not claim Apple-platform
+conformance.
+
+## Staged pallet restart action (2026-12-21)
+
+While editing a staged pallet, expose a clearly labeled **Discard & start
+over** action. Use the existing staged-pallet release operation: mark the
+draft cancelled, keep its audit history, return its cartons to the WRR, and
+post no inventory. A successful discard returns to fresh pallet grouping.
+Keep the action out of normal new-pallet entry.
+
+Apple HIG Buttons, Feedback, and Alerts were reviewed for clear action naming,
+destructive-action feedback, and avoiding unnecessary interruption when the
+operator deliberately chooses discard. Apply the guidance as accessible web
+behavior; do not claim Apple-platform conformance.
+
 > **Current pallet-only identity (2026-12-17):** Operators record item/lot carton quantities and use one Pallet ID QR per physical pallet. They choose/search a storage location before scanning that Pallet ID to confirm placement. No carton IDs, carton labels, carton scans, or location QR scans are part of current receiving. Any earlier design text describing those operations is superseded; retain historical records only.
 
 ## Storage-only pallet location splits (approved 2026-12-17)

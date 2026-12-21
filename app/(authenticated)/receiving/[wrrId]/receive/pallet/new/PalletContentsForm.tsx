@@ -23,7 +23,7 @@ type SelectedRow = { wrrItemId: string; itemId: string; lotNumber: string; carto
 const controlClass = "box-border min-h-12 min-w-0 w-full max-w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 const labelClass = "block min-h-6 font-label text-body-md font-semibold text-text-grey";
 
-export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated = 0, initialContents = [], editDraftId }: { lines: Line[]; save: (data: FormData) => Promise<void>; requestId?: string; totalPalletsCreated?: number; initialContents?: SelectedRow[]; editDraftId?: string }) {
+export function PalletContentsForm({ lines, save, discard, requestId, totalPalletsCreated = 0, initialContents = [], editDraftId }: { lines: Line[]; save: (data: FormData) => Promise<void>; discard?: (data: FormData) => Promise<void>; requestId?: string; totalPalletsCreated?: number; initialContents?: SelectedRow[]; editDraftId?: string }) {
   const [selected, setSelected] = useState<SelectedRow[]>(initialContents);
   const [search, setSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
@@ -79,6 +79,8 @@ export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated
 
   return (
     <form action={save} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:p-6" onSubmit={(event) => {
+      const submitter = (event.nativeEvent as SubmitEvent).submitter;
+      if (submitter instanceof HTMLButtonElement && submitter.name === "discardPallet") return;
       const keys = new Set<string>();
       const invalid = selected.some((row, index) => {
         const key = `${row.wrrItemId}|${row.lotNumber.trim().toLocaleLowerCase()}`;
@@ -126,7 +128,7 @@ export function PalletContentsForm({ lines, save, requestId, totalPalletsCreated
       </details>
 
       {error && <p role="alert" className="mt-5 rounded-lg border border-rose-300 bg-rose-50 p-3 font-body text-body-md text-rose-900">{error}</p>}
-      <footer className="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-mono text-body-md text-slate-600">{selectedCartons} cartons · {selectedCbm.toFixed(2)} CBM · {selectedUnits} units</p>{remainingAfterThisPallet > 0 && <p className="mt-1 text-body-md text-amber-900">Add the remaining {remainingAfterThisPallet} cartons to another pallet before assigning locations.</p>}</div><div className="flex flex-col gap-2 sm:flex-row"><ReceivingSubmitButton pendingLabel="Saving pallet…" name="nextAction" value="build_another" disabled={!selected.length} className="min-h-14 rounded-lg border border-brand-navy px-4 text-body-md font-bold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save &amp; build another pallet</ReceivingSubmitButton><ReceivingSubmitButton pendingLabel="Saving pallet…" disabled={!selected.length || remainingAfterThisPallet > 0} className="min-h-14 rounded-lg bg-brand-navy px-4 text-body-md font-bold text-white shadow-sm hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save pallet contents</ReceivingSubmitButton></div></footer>
+      <footer className="mt-6 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-mono text-body-md text-slate-600">{selectedCartons} cartons · {selectedCbm.toFixed(2)} CBM · {selectedUnits} units</p>{remainingAfterThisPallet > 0 && <p className="mt-1 text-body-md text-amber-900">Add the remaining {remainingAfterThisPallet} cartons to another pallet before assigning locations.</p>}</div><div className="flex flex-col gap-2 sm:flex-row">{editDraftId && discard && <button type="submit" name="discardPallet" value="1" formAction={discard} formNoValidate title="Cancel the staged pallet and return its cartons to the WRR without posting inventory." className="min-h-14 rounded-lg border border-rose-300 px-4 text-body-md font-bold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600 sm:shrink-0">Discard &amp; start over</button>}<ReceivingSubmitButton pendingLabel="Saving pallet…" name="nextAction" value="build_another" disabled={!selected.length} className="min-h-14 rounded-lg border border-brand-navy px-4 text-body-md font-bold text-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save &amp; build another pallet</ReceivingSubmitButton><ReceivingSubmitButton pendingLabel="Saving pallet…" disabled={!selected.length || remainingAfterThisPallet > 0} className="min-h-14 rounded-lg bg-brand-navy px-4 text-body-md font-bold text-white shadow-sm hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50 sm:shrink-0">Save pallet contents</ReceivingSubmitButton></div></footer>
     </form>
   );
 }

@@ -317,6 +317,23 @@ and exposes a keyboard focus indicator.
 - [x] Review Apple HIG Tab Bars, Layout, and Accessibility guidance; preserve
   readable focus and accessible names.
 
+### WRR search toolbar spacing — 2026-12-21
+
+- [x] Move WRR search and Filters below the table heading to prevent mobile
+  overlap and keep the two controls aligned.
+- [x] Preserve the table’s search, filtering, record count, and data behavior.
+- [x] Review Apple HIG Search Fields, Searching, Layout, and Accessibility
+  guidance for contextual, responsive search controls.
+
+### Receiving pallet editor navigation — 2026-12-21
+
+- [x] Hide the global floor tab bar on the receiving pallet create/edit route
+  to keep it from overlapping active form content.
+- [x] Preserve the receiving flow's own step navigation and office desktop
+  navigation.
+- [x] Review Apple HIG Layout and Accessibility guidance for non-overlapping
+  content and reachable flow controls.
+
 Sidebar corner and motion follow-up (2026-12-19): reviewed the current Apple
 Human Interface Guidelines topics for Sidebars, Motion, and Reduced Motion,
 alongside the local `/ui-ux-pro-max` animation guidance. The exposed upper-right

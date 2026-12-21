@@ -2,6 +2,24 @@
 
 Status: Approved
 
+## Compact mobile WRR scanner controls — 2026-12-21
+
+- [x] Keep the WRR input, Open WRR, and icon-only camera control in one row;
+  give the input the remaining width and keep all controls touch-sized.
+- [x] Preserve scanner toggle, WRR submission, and accessible camera labeling.
+- [x] Review Apple HIG Search Fields, Buttons, Layout, and Accessibility for
+  compact responsive search controls.
+
+## Staged pallet restart action — 2026-12-21
+
+- [x] Offer **Discard & start over** while editing an existing staged pallet.
+- [x] Reuse the existing release action so the cancelled pallet remains in
+  audit history, cartons return to the WRR, and no inventory is posted.
+- [x] Return to a fresh pallet grouping form after successful discard and show
+  a clear recovery message if release fails.
+- [x] Review Apple HIG Buttons, Feedback, and Alerts for clear, non-interruptive
+  destructive-action feedback.
+
 ## Approved amendment — resumable WRR item enrollment (2026-12-21)
 
 See [`../00-steering/wrr-item-enrollment-resume-amendment.md`](../00-steering/wrr-item-enrollment-resume-amendment.md). This replaces the inline enrollment dialog recovery path.

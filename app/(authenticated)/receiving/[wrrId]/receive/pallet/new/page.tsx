@@ -5,7 +5,7 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { db } from "@/lib/db/client";
 import { items } from "@/lib/db/schema/items";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { saveReceivingPalletDraft, updateReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
+import { releaseReceivingPalletDraft, saveReceivingPalletDraft, updateReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { PalletContentsForm } from "./PalletContentsForm";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
@@ -147,6 +147,18 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     redirect(`/receiving/${wrrId}/receive/pallet/new?error=${result.code}&requestId=${encodeURIComponent(clientRequestId)}${editingId ? `&editDraftId=${encodeURIComponent(editingId)}` : ""}`);
   }
 
+  async function discard(formData: FormData) {
+    "use server";
+    const draftId = String(formData.get("editDraftId") ?? "");
+    const actionResolver = await createPageResolver();
+    const result = await releaseReceivingPalletDraft(actionResolver, { draftId });
+    if (result.ok) redirect(`/receiving/${wrrId}/receive/pallet/new?released=1`);
+    const editDraftQuery = result.code !== "not_found" && result.code !== "invalid_status" && draftId
+      ? `&editDraftId=${encodeURIComponent(draftId)}`
+      : "";
+    redirect(`/receiving/${wrrId}/receive/pallet/new?error=${result.code}${editDraftQuery}`);
+  }
+
   return (
     <ReceivingPageLayout wrrNumber={wrr.wrrNumber}>
       <ReceivingStepper current={canResumeNextStep ? "location" : "grouping"} completed={canResumeNextStep ? ["grouping"] : []} />
@@ -162,7 +174,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
       {needsPallets === "1" && <p role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Finish grouping all remaining cartons into pallets before assigning storage locations.</p>}
       {result === "pallet_placed" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet {pallet || "contents"} was placed{location ? ` at ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}. Continue building the next pallet from the remaining WRR quantity.</p>}
       {result === "split_error" && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">The pallet split could not be completed{reason ? ` (${reason})` : ""}. Review the saved pallet contents and retry.</p>}
-      {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : error === "forbidden" ? "You do not have access to save pallet contents. Return to the Receiving queue or ask a supervisor for access." : error === "invalid_input" ? "Some pallet details need correction. Review the item, lot, and carton fields, then save again." : error === "not_found" || error === "invalid_status" ? "This WRR or pallet changed and is no longer ready to save. Refresh the Receiving queue and reopen the current pallet." : error === "idempotency_conflict" ? "This save request was already used for a different pallet result. Refresh the WRR and review saved pallets before trying again." : "The pallet contents could not be saved. Refresh the Receiving queue and review saved pallet status before retrying. No inventory was posted."}</p>}
+      {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : error === "forbidden" ? "You do not have access to save pallet contents. Return to the Receiving queue or ask a supervisor for access." : error === "invalid_input" ? "Some pallet details need correction. Review the item, lot, and carton fields, then save again." : error === "not_found" || error === "invalid_status" ? "This WRR or pallet changed and is no longer ready to save. Refresh the Receiving queue and reopen the current pallet." : error === "idempotency_conflict" ? "This save request was already used for a different pallet result. Refresh the WRR and review saved pallets before trying again." : error === "release_failed" ? "The staged pallet could not be discarded. It is still saved and not posted. Try again or return to the Receiving queue." : "The pallet contents could not be saved. Refresh the Receiving queue and review saved pallet status before retrying. No inventory was posted."}</p>}
       {stagedDraftRows.length > 0 && <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="resume-receiving-heading">
         <h2 id="resume-receiving-heading" className="text-lg font-bold text-slate-950">Continue saved pallets</h2>
         <p className="mt-1 text-sm text-slate-700">Staged cartons are not posted inventory. Resume any pallet to continue its saved steps.</p>
@@ -174,7 +186,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
         })}</ul>
       </section>}
       {invalidLineCount > 0 && <p role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{invalidLineCount} WRR {invalidLineCount === 1 ? "line needs" : "lines need"} valid item and carton-packaging details before pallet grouping can continue. Review the WRR with a supervisor.</p>}
-      {(remainingCartons > 0 || editDraft) && <div className="mt-5"><PalletContentsForm lines={lines} save={save} requestId={requestId} totalPalletsCreated={createdPalletRows.length} initialContents={editRows.flatMap((row) => row.wrrItemId ? [{ wrrItemId: row.wrrItemId, itemId: row.itemId, lotNumber: row.lotNumber, cartonCount: row.cartonCount }] : [])} editDraftId={editDraft?.id ?? undefined} /></div>}
+      {(remainingCartons > 0 || editDraft) && <div className="mt-5"><PalletContentsForm lines={lines} save={save} discard={discard} requestId={requestId} totalPalletsCreated={createdPalletRows.length} initialContents={editRows.flatMap((row) => row.wrrItemId ? [{ wrrItemId: row.wrrItemId, itemId: row.itemId, lotNumber: row.lotNumber, cartonCount: row.cartonCount }] : [])} editDraftId={editDraft?.id ?? undefined} /></div>}
       {remainingCartons === 0 && stagedDraftRows.length === 0 && !receivingComplete && invalidLineCount === 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4" role="status"><h2 className="font-semibold">Receiving needs review</h2><p className="mt-1 text-sm">The WRR quantities do not reconcile with saved pallet records. Nothing was marked complete. Refresh the WRR or ask a supervisor to reconcile the saved receiving records.</p></section>}
     </ReceivingPageLayout>
   );

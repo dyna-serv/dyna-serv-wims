@@ -165,6 +165,7 @@ export function WrrDocumentsTable({
       searchLabel="Search WRRs by number, organization, model, or status"
       searchPlaceholder="Search WRR or organization…"
       showHeader
+      headerToolbarPlacement="below-title"
       initialSorting={[{ id: "createdAt", desc: true }]}
       emptyMessage="No WRR documents found."
     />
