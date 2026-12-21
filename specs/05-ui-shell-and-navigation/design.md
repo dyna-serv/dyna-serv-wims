@@ -135,11 +135,14 @@ web modal and Dyna-Serv styling; do not claim Apple-platform conformance.
 ### R21 icon-only mobile floor navigation (2026-12-21)
 
 The mobile floor bottom bar shows its four primary destinations and More as
-equally sized icon-only targets. Use 26px icons inside 64px targets, four-pixel
-gaps, and consistent inset panel padding so targets stay separate on narrow
-screens. Give the panel a soft elevation-2 floating shadow. The active target
+equally sized icon-only targets. Use 30px icons inside 56px targets, with the
+wide Receiving truck icon at 36px and the More hamburger at 28px so both fit
+their slots clearly. Keep
+four-pixel gaps and consistent inset panel padding so targets stay separate on
+narrow screens. Give the panel a soft elevation-2 floating shadow. The active target
 uses a tinted blue surface, the darker primary-hover icon color, and the
-existing subtle inset selection treatment. Keep the rounded white panel,
+existing subtle inset selection treatment. Keep the rounded white panel and
+use a smaller rounded-square active surface inside the outer pill,
 border, reduced-motion-aware transitions, and safe-area offset. Increase page
 bottom clearance to account for the taller fixed bar. Each control retains
 its visible focus treatment and accessible name; destination links also keep

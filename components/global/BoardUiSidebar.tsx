@@ -65,7 +65,7 @@ export const boardUiSidebar = sortCx({
 
   /** The floor bottom tab bar and the narrow-screen sheet use the same surface. */
   floorPanel:
-    "flex items-stretch justify-around gap-1 overflow-hidden border border-border bg-surface p-1.5 shadow-elevation-2",
+    "flex items-stretch justify-around gap-1 overflow-hidden border border-border bg-surface p-1 shadow-elevation-2",
   sheetPanel:
     "flex w-full flex-col overflow-hidden border-t border-border bg-surface shadow-sidebar",
 
