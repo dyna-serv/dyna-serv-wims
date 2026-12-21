@@ -135,7 +135,7 @@ export function MasterDocumentHeader({
                 </span>
               )}
               {showPrintButton && (
-                <div className="print-header-actions print:hidden">
+                <div className="print-header-actions print-hide">
                   <button
                     type="button"
                     onClick={() => window.print()}

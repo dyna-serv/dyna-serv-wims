@@ -786,7 +786,7 @@ export function ShellNavigation({
         className={cx(
           boardUiSidebar.panel,
           controlCenterSidebar.panel,
-          "print:hidden hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-0 lg:z-40 lg:flex",
+          "print-hide hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-0 lg:left-0 lg:top-0 lg:z-40 lg:flex",
           desktopOpen ? "lg:w-[264px]" : "lg:w-[88px]",
         )}
       >

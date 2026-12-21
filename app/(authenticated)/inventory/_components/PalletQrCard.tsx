@@ -26,7 +26,7 @@ export function PalletQrCard({ palletId, handlingUnitType }: { palletId: string;
           </div>
           <p className="break-all font-mono text-body-sm font-semibold text-on-surface">{palletId}</p>
           <p className="font-body text-body-xs text-text-grey">{handlingUnitType === "pallet" ? "This original Pallet ID stays linked to the recorded contents when location allocations change." : "This ID stays linked to the outbound handling unit and its recorded manifest."}</p>
-          <button type="button" onClick={() => window.print()} className="print:hidden inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+          <button type="button" onClick={() => window.print()} className="print-hide inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
             Print QR label
           </button>
         </div>

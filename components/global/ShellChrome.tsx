@@ -329,7 +329,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <header
-        className={`print:hidden fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 transition-[left] duration-300 ease-in-out motion-reduce:transition-none lg:h-[76px] lg:px-0 lg:gap-0 ${isDesktopOpen ? "lg:left-[264px]" : "lg:left-[88px]"}`}
+        className={`print-hide fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 transition-[left] duration-300 ease-in-out motion-reduce:transition-none lg:h-[76px] lg:px-0 lg:gap-0 ${isDesktopOpen ? "lg:left-[264px]" : "lg:left-[88px]"}`}
       >
         {tier !== "floor" && (
           <button

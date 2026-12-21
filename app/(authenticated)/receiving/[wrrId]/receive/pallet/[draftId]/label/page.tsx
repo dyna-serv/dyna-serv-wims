@@ -41,11 +41,11 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
 
   return (
     <ReceivingPageLayout wrrNumber={wrr.wrrNumber} printHidden className="pallet-label-print-root">
-      <div className="print:hidden"><ReceivingStepper current="qr" completed={["grouping", "location"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` }} /><ReceivingStepBackLink href={draft.status === "staged" ? `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` : `/receiving/${wrrId}/receive`} /></div>
-      <p className="mt-3 font-label text-body-md font-semibold text-text-grey print:hidden print:hidden">Pallet QR · Step 3 of 4</p>
-      <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface print:hidden">Print and apply the label</h1>
-      <p className="mt-3 font-label text-body-md font-semibold text-on-surface print:hidden">Pallet labels · {labelDrafts.length}</p>
-      <p className="mt-1 font-body text-body-md text-text-grey print:hidden">{labelDrafts.length > 1 ? "Print this pallet’s label by itself, or print all staged pallet labels together in one job. Each label uses its own 2 × 2 inch page." : "Print this pallet label on its own 2 × 2 inch page. Reprinting keeps the same Pallet ID."}</p>
+      <div className="print-hide"><ReceivingStepper current="qr" completed={["grouping", "location"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` }} /><ReceivingStepBackLink href={draft.status === "staged" ? `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` : `/receiving/${wrrId}/receive`} /></div>
+      <p className="mt-3 font-label text-body-md font-semibold text-text-grey print-hide">Pallet QR · Step 3 of 4</p>
+      <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface print-hide">Print and apply the label</h1>
+      <p className="mt-3 font-label text-body-md font-semibold text-on-surface print-hide">Pallet labels · {labelDrafts.length}</p>
+      <p className="mt-1 font-body text-body-md text-text-grey print-hide">{labelDrafts.length > 1 ? "Print this pallet’s label by itself, or print all staged pallet labels together in one job. Each label uses its own 2 × 2 inch page." : "Print this pallet label on its own 2 × 2 inch page. Reprinting keeps the same Pallet ID."}</p>
       <section className={`mt-2 ${labelGalleryClassName} print:block`}>
         {labelDrafts.map((labelDraft) => {
           const labelRows = allRows.filter((row) => row.draftId === labelDraft.id);
@@ -63,7 +63,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
           </article>;
         })}
       </section>
-      <div className="mx-auto mt-5 w-full max-w-md space-y-3 print:hidden">
+      <div className="mx-auto mt-5 w-full max-w-md space-y-3 print-hide">
         <p className="text-sm text-slate-700">{draft.status === "committed" ? "These pallet labels were placed. Reprinting keeps each identity." : "Print this ID-only label and attach it to the pallet. Scan the label in Step 4 to confirm placement."}</p>
         <PrintPalletLabelButton labelCount={labelDrafts.length} />
         {draft.status === "staged" && <>

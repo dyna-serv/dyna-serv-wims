@@ -256,7 +256,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   return (
     <>
       {mounted && createPortal(
-        <div className={`print:hidden fixed z-[45] ${isDragging ? "" : "transition-[left,top] duration-200 ease-out motion-reduce:transition-none"}`} style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
+        <div className={`print-hide fixed z-[45] ${isDragging ? "" : "transition-[left,top] duration-200 ease-out motion-reduce:transition-none"}`} style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
           <button
             type="button"
             data-icon-tile

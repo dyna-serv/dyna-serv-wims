@@ -1153,7 +1153,8 @@ html:not([data-theme="dark"]) .inspection-page [class~="bg-white/15"] {
   [role="status"],
   .no-print,
   .print-hidden,
-  .print\\:hidden,
+  .print-hide,
+
   [class*="before:bg-brand-royal-blue"],
   [class*="after:bg-brand-royal-blue"] {
     display: none !important;
