@@ -44,7 +44,7 @@ export function FilterSelect({
         sizeVariant="md"
         placeholder={`Search ${label.toLowerCase()}`}
         wrapperClassName="min-w-0 flex-1"
-        inputClassName="h-12 min-h-12 w-full min-w-0 truncate rounded-none! border-0! bg-transparent! pl-9! pr-20! font-body text-base font-semibold leading-5 text-text-primary shadow-none! outline-hidden focus:border-0! focus:ring-0! disabled:cursor-not-allowed disabled:opacity-60"
+        inputClassName="h-12 min-h-12 w-full min-w-0 truncate rounded-none! border-0! bg-transparent! pr-20! font-body text-base font-semibold leading-5 text-text-primary shadow-none! outline-hidden focus:border-0! focus:ring-0! disabled:cursor-not-allowed disabled:opacity-60"
       />
     </div>
   );

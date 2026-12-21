@@ -138,8 +138,8 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
     const floor = surface === "floor";
     const sizeClass = sizeVariant === "sm" ? "min-h-11 text-sm" : sizeVariant === "lg" ? "min-h-12 text-base" : "min-h-11 text-base";
     const fieldClass = inputClassName
-      ? `${inputClassName} ${canClear ? (floor ? "!pr-28" : "!pr-24") : "!pr-14"}`
-      : `w-full rounded-xl border font-body text-text-primary outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${floor ? "border-outline-variant bg-surface-white text-on-surface placeholder:text-text-secondary min-h-14" : "border-border bg-surface"} ${sizeClass} pl-10 ${canClear ? (floor ? "pr-28" : "pr-24") : "pr-14"} ${className}`;
+      ? `${inputClassName} min-w-0 text-ellipsis ${hasCommittedSelection ? "!pl-3" : "!pl-10"} ${canClear ? (floor ? "!pr-28" : "!pr-24") : "!pr-14"}`
+      : `w-full min-w-0 rounded-xl border font-body text-ellipsis text-text-primary outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${floor ? "border-outline-variant bg-surface-white text-on-surface placeholder:text-text-secondary min-h-14" : "border-border bg-surface"} ${sizeClass} ${hasCommittedSelection ? "!pl-3" : "!pl-10"} ${canClear ? (floor ? "pr-28" : "pr-24") : "pr-14"} ${className}`;
     const describedBy = [ariaDescribedBy, error ? errorId : helperText ? helperId : undefined].filter(Boolean).join(" ") || undefined;
     const accessibleLabel = label ?? ariaLabel ?? placeholder;
 
@@ -203,7 +203,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
           items={keyedOptions}
         >
           <div className="relative flex min-w-0 items-center">
-            <Search className={`pointer-events-none absolute left-3.5 size-4 ${floor ? "text-white/70" : "text-text-secondary"}`} aria-hidden="true" />
+            {!hasCommittedSelection ? <Search className={`pointer-events-none absolute left-3.5 size-4 ${floor ? "text-white/70" : "text-text-secondary"}`} aria-hidden="true" /> : null}
             <AriaInput
               {...inputProps}
               ref={(node) => {
@@ -214,6 +214,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
               }}
               id={inputId}
               placeholder={placeholder}
+              title={inputValue || placeholder}
               disabled={disabled}
               aria-required={required || undefined}
               aria-label={ariaLabel ?? (!label ? accessibleLabel : undefined)}
