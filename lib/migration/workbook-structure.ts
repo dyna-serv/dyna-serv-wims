@@ -250,6 +250,11 @@ export function detectSheetRole(name: string, headers: string[]): MigrationSheet
   const source = key(`${name} ${headers.join(" ")}`);
   const headerSet = new Set(headers.map(key));
   const nameKey = key(name);
+  // Legacy warehouse workbooks commonly use the short sheet names IN and OUT.
+  // Keep these exact labels role-aware so selecting them in the migration
+  // wizard stages them as receiving/outgoing history rather than opening stock.
+  if (nameKey === "in") return "incoming_history";
+  if (nameKey === "out") return "outgoing_history";
   if (/\b(reject|rejected|hold|quarantine|scrap|damage)\b/.test(nameKey) || /^(reject|rejected)hold(?: stock)?$/.test(nameKey)) return "reconciliation_evidence";
   if (["beginning balance", "opening balance", "balance on hand", "on hand stock"].some((field) => [...headerSet].some((header) => header.startsWith(field))) || ([...headerSet].some((header) => /^ohs(?: \d{4})?$/.test(header)) && headerSet.has("item code")) || (headerSet.has("pcs on hand") && (headerSet.has("lot number") || headerSet.has("lot")))) return "opening_snapshot";
   if (/\b(outgoing|outbound|withdrawal|dispatch|shipment|sales history|issued stock|goods issue)\b/.test(source)) return "outgoing_history";

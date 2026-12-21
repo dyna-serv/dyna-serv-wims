@@ -1,8 +1,8 @@
 "use client";
 
 
-import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { Component, useEffect, useMemo, useState } from "react";
+import type { ErrorInfo, ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,6 +79,26 @@ const PersonalRemindersWidget = dynamic(
   () => import("./PersonalRemindersWidget").then((module) => module.PersonalRemindersWidget),
   { ssr: false, loading: () => <div className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" role="status">Loading your reminders</div> },
 );
+
+/** Catch a failed editor chunk import as well as errors inside the grid itself. */
+export class DashboardGridLoadBoundary extends Component<{
+  children: ReactNode;
+  fallback: ReactNode;
+}, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Dashboard editor could not load; showing the responsive card editor fallback.", error, info);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 export type DashboardWidgetData = {
   flowData?: Record<string, MonthlyFlowDatum[]>;
@@ -975,13 +995,17 @@ export function CustomizableDashboard({
     {isEditing ? (
       <>
         {!gridReady && <div className={styles.widgetGrid}>{widgetCards}</div>}
-        <DashboardGridEditor
-          widgets={draft.widgets}
-          onLayoutChange={handleGridLayoutChange}
-          onReady={() => setGridReady(true)}
+        <DashboardGridLoadBoundary
+          fallback={gridReady ? <div className={styles.editorFallback}>{widgetCards}</div> : null}
         >
-          {gridReady ? widgetCards : null}
-        </DashboardGridEditor>
+          <DashboardGridEditor
+            widgets={draft.widgets}
+            onLayoutChange={handleGridLayoutChange}
+            onReady={() => setGridReady(true)}
+          >
+            {gridReady ? widgetCards : null}
+          </DashboardGridEditor>
+        </DashboardGridLoadBoundary>
       </>
     ) : (
       <>
