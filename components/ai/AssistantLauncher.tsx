@@ -57,7 +57,7 @@ function chatErrorMessage(status: number, code: string | undefined): string {
   return ERROR_COPY;
 }
 
-export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean }) {
+export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen, openRequest = 0 }: { floor: boolean; scanFlow: boolean; desktopSidebarOpen: boolean; openRequest?: number }) {
   const pathname = usePathname() ?? "/";
   const pageContext = assistantPageContextFromPath(pathname);
   const { formatDateTime } = useFormatSettings();
@@ -86,6 +86,9 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   const modeChosen = useRef(false);
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (openRequest > 0) setOpen(true);
+  }, [openRequest]);
   useEffect(() => {
     if (!positionReady) {
       let saved: LauncherPosition | null = null;
@@ -256,7 +259,7 @@ export function AssistantLauncher({ floor, scanFlow, desktopSidebarOpen }: { flo
   return (
     <>
       {mounted && createPortal(
-        <div className={`print-hide fixed z-[45] ${isDragging ? "" : "transition-[left,top] duration-200 ease-out motion-reduce:transition-none"}`} style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
+        <div className={`print-hide fixed z-[45] hidden lg:block ${isDragging ? "" : "transition-[left,top] duration-200 ease-out motion-reduce:transition-none"}`} style={{ left: position.left, top: position.top, visibility: positionReady ? "visible" : "hidden" }}>
           <button
             type="button"
             data-icon-tile

@@ -296,6 +296,24 @@ Verification (2026-12-19): ShellNavigation and BoardUI sidebar suites pass
 bounded between the fixed header and footer, uses contained vertical overscroll,
 and exposes a keyboard focus indicator.
 
+### Mobile WIMS Assistant entry point — 2026-12-21
+
+- [x] Add a WIMS Assistant action to the mobile navigation sheet and floor
+  More sheet; open the existing assistant modal without route navigation.
+- [x] Hide the floating assistant launcher below the desktop breakpoint while
+  retaining the desktop launcher and existing scanner-loop navigation rules.
+- [x] Review Apple HIG Sheets, Modality, Layout, and Accessibility guidance;
+  preserve page context and accessible keyboard/touch activation.
+
+### Icon-only mobile floor navigation — 2026-12-21
+
+- [x] Remove visible text from the mobile floor bottom bar while preserving
+  accessible names and titles for all destinations.
+- [x] Enlarge icons and keep five navigation targets evenly sized with clear
+  spacing and the existing minimum touch target.
+- [x] Review Apple HIG Tab Bars, Layout, and Accessibility guidance; preserve
+  readable focus and accessible names.
+
 Sidebar corner and motion follow-up (2026-12-19): reviewed the current Apple
 Human Interface Guidelines topics for Sidebars, Motion, and Reduced Motion,
 alongside the local `/ui-ux-pro-max` animation guidance. The exposed upper-right

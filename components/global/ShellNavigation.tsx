@@ -26,6 +26,7 @@ import {
   X,
   ChevronRight,
   Search,
+  Sparkles,
 } from "@/components/ui/icons";
 import type { ComponentType, PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -376,18 +377,16 @@ function NavLink({
         href={entry.path}
         data-testid={`nav-entry-${entry.id}`}
         aria-current={isActive ? "page" : undefined}
+        aria-label={tabLabel}
         onClick={onNavigate}
         title={label}
-        className={`group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1
+        className={`group relative flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-full px-1 py-1
           font-label tracking-normal transition-[transform,color,background-color] duration-200 ease-out
           active:scale-[0.94] active:opacity-75 hover:bg-primary/5
           focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none
           ${isActive ? "bg-primary/8 text-primary" : "text-text-secondary"}`}
       >
-        <Icon size={19} className="shrink-0 transition-transform duration-200 ease-out group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
-        <span className="w-full truncate text-center font-label text-label-xs font-semibold leading-tight">
-          {tabLabel}
-        </span>
+        <Icon size={26} strokeWidth={2.25} className="shrink-0 transition-transform duration-200 ease-out group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
       </Link>
     );
   }
@@ -580,6 +579,7 @@ export function ShellNavigation({
   currentPath,
   mobileNavOpen = false,
   onCloseMobileNav,
+  onOpenAssistant,
   desktopOpen = false,
   pendingApprovalCount = 0,
 }: {
@@ -588,6 +588,7 @@ export function ShellNavigation({
   currentPath: string;
   mobileNavOpen?: boolean;
   onCloseMobileNav?: () => void;
+  onOpenAssistant?: () => void;
   // Desktop (lg+) sidebar collapsed/expanded state — distinct from
   // mobileNavOpen, which only ever applies below lg. Defaults collapsed.
   desktopOpen?: boolean;
@@ -754,10 +755,9 @@ export function ShellNavigation({
               onClick={() => setMoreOpen(true)}
               aria-expanded={isMoreOpen}
               aria-label="More navigation options"
-              className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+              className="group flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-full px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
             >
-              <Menu size={19} className="shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
-              <span className="w-full truncate text-center font-label text-label-xs font-semibold leading-tight">More</span>
+              <Menu size={26} strokeWidth={2.25} className="shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
             </button>
           )}
         </nav>
@@ -770,6 +770,7 @@ export function ShellNavigation({
             tier={tier}
             pendingApprovalCount={pendingApprovalCount}
             onSearch={() => setWarehouseSearchOpen(true)}
+            onOpenAssistant={() => { onOpenAssistant?.(); setMoreOpen(false); }}
             onClose={() => setMoreOpen(false)}
           />
         )}
@@ -907,6 +908,7 @@ export function ShellNavigation({
             tier={tier}
             pendingApprovalCount={pendingApprovalCount}
             onSearch={() => setWarehouseSearchOpen(true)}
+            onOpenAssistant={() => onOpenAssistant?.()}
             onClose={() => onCloseMobileNav?.()}
           />
         </div>
@@ -928,6 +930,7 @@ function MoreOverlay({
   tier,
   pendingApprovalCount,
   onSearch,
+  onOpenAssistant,
   onClose,
 }: {
   sections: readonly NavSection[];
@@ -937,6 +940,7 @@ function MoreOverlay({
   tier: SessionPresentationTier;
   pendingApprovalCount: number;
   onSearch: () => void;
+  onOpenAssistant: () => void;
   onClose: () => void;
 }) {
   const floorText = tier === "floor";
@@ -1102,6 +1106,14 @@ function MoreOverlay({
               <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-4">Ctrl / ⌘ K</kbd>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => { onOpenAssistant(); onClose(); }}
+            className={`flex ${floorText ? "min-h-14" : "min-h-11"} w-full items-center gap-2 rounded-lg border border-border bg-surface px-3 text-left font-body text-body-md font-semibold text-text-primary transition-colors hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary`}
+          >
+            <Sparkles size={18} className="shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">WIMS Assistant</span>
+          </button>
           <GroupedSections
             sections={sections}
             activeId={activeId}

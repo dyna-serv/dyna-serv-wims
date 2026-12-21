@@ -91,6 +91,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<ShellNotification[]>([]);
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
   const [isShortcutPanelOpen, setIsShortcutPanelOpen] = useState(false);
+  const [assistantOpenRequest, setAssistantOpenRequest] = useState(0);
   const notificationPanelRef = useRef<HTMLDivElement | null>(null);
   const desktopBellRef = useRef<HTMLButtonElement | null>(null);
   const mobileBellRef = useRef<HTMLButtonElement | null>(null);
@@ -707,6 +708,10 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         currentPath={pathname}
         mobileNavOpen={isOpen}
         onCloseMobileNav={close}
+        onOpenAssistant={() => {
+          setAssistantOpenRequest((request) => request + 1);
+          close();
+        }}
         desktopOpen={isDesktopOpen}
       />
 
@@ -738,7 +743,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         </div>
       </main>
       <IdleSessionTracker tier={tier} />
-      <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} />
+      <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} openRequest={assistantOpenRequest} />
     </>
   );
 }
