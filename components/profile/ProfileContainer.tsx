@@ -123,10 +123,7 @@ export function ProfileContainer({
         title="Sign Out"
         description="End active session and disconnect from warehouse floor binding."
         icon={<LogOut className="h-5 w-5" aria-hidden="true" />}
-        id="profile-section-sign-out"
-        testId="profile-section-sign-out"
-      >
-        <div className="!-mt-3 flex items-center justify-end gap-2">
+        actions={
           <form action={signOutAction}>
             <Button
               type="submit"
@@ -138,8 +135,10 @@ export function ProfileContainer({
               Sign Out
             </Button>
           </form>
-        </div>
-      </SettingsSection>
+        }
+        id="profile-section-sign-out"
+        testId="profile-section-sign-out"
+      >{null}</SettingsSection>
     </div>
   );
 }

@@ -36,8 +36,8 @@ The profile layout is a centered, card-based interface focused on the individual
 **Profile utility-action refinement (2026-12-21):** The Save Identity Changes,
 View Effective Permissions, Disconnect Device, and Sign Out controls use
 compact 44px actions to reduce excess visual weight while retaining the
-minimum accessible touch target. The Sign Out action aligns to the right edge
-of its section. Reviewed Apple HIG Buttons and Layout guidance and the
+minimum accessible touch target. The Sign Out action sits at the top-right of
+its section header, above the divider. Reviewed Apple HIG Buttons and Layout guidance and the
 `ui-ux-pro-max` touch-target and visual-hierarchy rules; applied them as web
 patterns without changing action behavior.
 
