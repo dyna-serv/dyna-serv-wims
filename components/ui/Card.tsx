@@ -123,7 +123,7 @@ export const CardDescription = forwardRef<
   return (
     <p
       ref={ref}
-      className={`font-body ${isFloor ? "text-body-md text-text-primary" : "text-xs text-text-secondary"} mt-1 ${className}`}
+      className={`font-body ${isFloor ? "text-body-md text-text-primary" : "text-xs text-text-secondary"} mt-2 ${className}`}
       {...props}
     >
       {children}

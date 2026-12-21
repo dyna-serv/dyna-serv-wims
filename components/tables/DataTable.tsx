@@ -390,10 +390,10 @@ export function DataTable<TData>({
   );
 
   return (
-    <div className={`min-w-0 w-full space-y-3 ${className}`}>
+    <div className={`min-w-0 w-full space-y-4 ${className}`}>
       {/* ── Table card header and filter toolbar ── */}
       {shouldRenderHeader && (
-        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-elevation-1 space-y-3">
+        <div className="rounded-xl border border-border bg-surface p-4 shadow-elevation-1 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Title & Metadata */}
             <div className="flex items-center gap-3">
@@ -408,7 +408,7 @@ export function DataTable<TData>({
               )}
               <div>
                 {title && <h2 className="font-heading text-subgroup-title text-on-surface">{title}</h2>}
-                {subtitle && <p className="font-body text-body-xs text-text-secondary mt-0.5">{subtitle}</p>}
+                {subtitle && <p className="mt-2 font-body text-body-xs text-text-secondary">{subtitle}</p>}
               </div>
             </div>
 
@@ -614,7 +614,7 @@ export function DataTable<TData>({
       </div>
 
       {/* ── Mobile Bento-Cards (Stacked Rows for Handhelds / Screens < 1024px) ── */}
-      <div className={`space-y-3 block ${stackedVisibility}`}>
+      <div className={`space-y-4 block ${stackedVisibility}`}>
         {rows.length === 0 ? (
           <div
             data-testid="data-table-empty-state"

@@ -434,9 +434,9 @@ export function OutgoingLedgerClientTable({
   ], [rowConformance, removeDeliveryReceiptAction, uploadDeliveryReceiptAction, drGroups, formatDateMedium, formatTime]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* ── KPI Summary Cards ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 flex flex-col justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-brand-navy border border-blue-200 shrink-0">
