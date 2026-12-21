@@ -4065,10 +4065,10 @@ conformance is claimed.
 
 ## 2026-12-21 — Dark sidebar surface and persistent brand logo
 
-The office sidebar now uses a solid metallic-charcoal surface in dark mode,
-matching the surrounding shell instead of retaining its light-mode navy
-gradient. The brand logo keeps its original blue and red artwork on a white
-circular badge in both themes. The favicon uses the same logo artwork.
+The office sidebar and page-level background surfaces now use metallic
+charcoal in dark mode instead of the light-mode navy gradient and legacy navy
+background utility. The brand logo keeps its original blue and red artwork on
+a white circular badge in both themes. The favicon uses the same logo artwork.
 
 Reviewed Apple HIG Dark Mode, Color, Sidebars, and Accessibility alongside
 approved spec 05 and the steering UI plan. Applied the guidance as web patterns
