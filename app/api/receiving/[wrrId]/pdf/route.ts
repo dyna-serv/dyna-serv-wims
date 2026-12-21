@@ -122,15 +122,6 @@ export async function GET(request: Request, { params }: RouteParams) {
   };
 
   drawPageHeader();
-  const signatureLabels = ["Received by", "QC verified by", "Authorized supervisor"];
-  const signatureWidth = usableWidth / signatureLabels.length;
-  signatureLabels.forEach((label, index) => {
-    const x = MARGIN + signatureWidth * index;
-    page.drawText(label, { x, y: y - 12, size: BODY, font, color: PDF_THEME.ink });
-    page.drawLine({ start: { x, y: y - 31 }, end: { x: x + signatureWidth - 16, y: y - 31 }, thickness: 0.6, color: PDF_THEME.grid });
-  });
-  y -= 43;
-
   const drawHeadings = () => {
     let x = MARGIN;
     const height = 24;
@@ -207,6 +198,13 @@ export async function GET(request: Request, { params }: RouteParams) {
     totalX += columns[index + 7].width;
   });
   y -= totalsHeight;
+  const signatureLabels = ["Received by", "QC verified by", "Authorized supervisor"];
+  const signatureWidth = usableWidth / signatureLabels.length;
+  signatureLabels.forEach((label, index) => {
+    const x = MARGIN + signatureWidth * index;
+    page.drawText(label, { x, y: y - 20, size: BODY, font, color: PDF_THEME.ink });
+    page.drawLine({ start: { x, y: y - 38 }, end: { x: x + signatureWidth - 16, y: y - 38 }, thickness: 0.6, color: PDF_THEME.grid });
+  });
 
   const bytes = await pdf.save();
   return new NextResponse(Buffer.from(bytes), {

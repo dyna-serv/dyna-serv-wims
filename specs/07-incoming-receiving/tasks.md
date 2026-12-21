@@ -350,7 +350,7 @@ RED → GREEN → VERIFY evidence before it is checked off.
 - [x] Build the Step 3 one-label-per-original-pallet gallery and scoped print
   action; never create child or carton QR identities.
 - [x] Place Received by, QC verified by, and Authorized supervisor handwriting
-  lines between the WRR header details and item table in the printable report.
+  lines at the end of the printable report after the item table and totals.
 - [x] Build Step 4 original-pallet QR verification and atomic/idempotent commit.
   The separate location identification/count checks were superseded by the
   approved Step 4 scan-and-continue amendment below; server-side allocation
