@@ -2068,6 +2068,36 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
   z-index: 1;
 }
 
+/* Tabs use a text-only hover. Keep it on unselected tabs so hovering the
+ * current tab never looks like a second selected state. */
+@media (hover: hover) {
+  :is(
+    [role="tablist"] [role="tab"]:not([aria-selected="true"]),
+    [data-tab-navigation] button:not([data-tab-active="true"]),
+    [data-tab-navigation] a:not([data-tab-active="true"])
+  ):hover {
+    color: var(--color-primary) !important;
+    background-color: transparent !important;
+    border-radius: 0 !important;
+  }
+
+  html[data-theme="dark"] :is(
+    [role="tablist"] [role="tab"]:not([aria-selected="true"]),
+    [data-tab-navigation] button:not([data-tab-active="true"]),
+    [data-tab-navigation] a:not([data-tab-active="true"])
+  ):hover {
+    color: var(--color-action-hover-text) !important;
+  }
+
+  :is(
+    [role="tablist"] [role="tab"][aria-selected="true"],
+    [data-tab-navigation] [data-tab-active="true"]
+  ):hover {
+    background-color: transparent !important;
+    border-radius: 0 !important;
+  }
+}
+
 html[data-theme="dark"] :is(
   [role="tablist"] [role="tab"][aria-selected="true"],
   nav[aria-label$="sections"] > a[aria-current="page"],
