@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { CustomizableDashboard } from "../CustomizableDashboard";
 import { DEFAULT_DASHBOARD_CONFIGURATION, type DashboardConfiguration } from "@/lib/dashboard/config";
+import { upgradeDashboardWorkspace } from "@/lib/dashboard/workspace";
 import type { DashboardKpiData } from "../types";
 import { saveDashboardConfiguration } from "@/lib/actions/dashboard";
 
@@ -49,7 +50,6 @@ const kpis: DashboardKpiData = {
 function renderDashboard(
   canCustomize: boolean,
   access = { hasReceivingAccess: true, hasPickListAccess: true, hasReportingAccess: true },
-  dashboardSearch?: ReactNode,
 ) {
   return render(
     <CustomizableDashboard
@@ -66,19 +66,32 @@ function renderDashboard(
       recentActivity={[]}
       weeklyTrendData={[{ period: "Dec 14", qty: 5, cbm: 1 }]}
       monthlyOutgoingQty={5420}
-      dashboardSearch={dashboardSearch}
-      toolbarActions={dashboardSearch ? <div data-testid="dashboard-toolbar-actions">Filters and actions</div> : undefined}
     />,
   );
 }
 
 describe("CustomizableDashboard", () => {
-  it("places warehouse search outside the dashboard controls card", () => {
-    const { container } = renderDashboard(false, undefined, <section data-testid="dashboard-search">Warehouse search</section>);
-    const controls = container.querySelector('[aria-label="Dashboard controls"]');
-    const search = screen.getByTestId("dashboard-search");
-    expect(controls).not.toContainElement(search);
-    expect(search.parentElement).toBe(controls?.parentElement);
+  it("keeps layout and saved-view controls inside Edit Dashboard mode", async () => {
+    const user = userEvent.setup();
+    render(
+      <CustomizableDashboard
+        configuration={DEFAULT_DASHBOARD_CONFIGURATION}
+        workspace={upgradeDashboardWorkspace(DEFAULT_DASHBOARD_CONFIGURATION)}
+        updatedAt={null}
+        canCustomize
+        hasReceivingAccess
+        hasPickListAccess
+        hasReportingAccess
+        openWrrs={3}
+        openPickLists={2}
+        kpis={kpis}
+        recentActivity={[]}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Dashboard workspace" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Warehouse search" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
+    expect(screen.getByRole("region", { name: "Dashboard workspace" })).toBeInTheDocument();
   });
 
   it("keeps Current Work and Calendar while avoiding duplicated Needs Attention items", async () => {

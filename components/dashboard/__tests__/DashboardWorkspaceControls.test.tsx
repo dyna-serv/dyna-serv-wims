@@ -37,8 +37,11 @@ function renderWorkspace() {
 }
 
 describe("daily productivity R2/R3/R7 — workspace controls", () => {
-  it("offers personal layouts and saved views", () => {
+  it("shows personal layouts and saved views only after entering edit mode", async () => {
+    const user = userEvent.setup();
     renderWorkspace();
+    expect(screen.queryByLabelText("Dashboard layout")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit Dashboard" }));
     expect(screen.getByLabelText("Dashboard layout")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New layout" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save view" })).toBeInTheDocument();

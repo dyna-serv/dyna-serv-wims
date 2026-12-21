@@ -120,7 +120,6 @@ type Props = {
   onEditingChange?: (editing: boolean) => void;
   showEditButton?: boolean;
   toolbarActions?: ReactNode;
-  dashboardSearch?: ReactNode;
   filterOptions?: DashboardFilterOptions;
   widgetData?: Record<string, DashboardWidgetData>;
   quickLinks?: { label: string; href: string }[];
@@ -442,7 +441,6 @@ export function CustomizableDashboard({
   onEditingChange,
   showEditButton = true,
   toolbarActions,
-  dashboardSearch,
   filterOptions,
 }: Props) {
   const router = useRouter();
@@ -850,10 +848,9 @@ export function CustomizableDashboard({
       </div>
     ));
 
-  const workspaceControls = workspace && canCustomize ? <DashboardWorkspaceControls
+  const workspaceControls = workspace && canCustomize && isEditing ? <DashboardWorkspaceControls
     workspace={mergedWorkspace}
     editing={isEditing}
-    compact
     filterOptions={filterOptions}
     onSwitch={switchLayout}
     onCreate={createLayout}
@@ -882,8 +879,7 @@ export function CustomizableDashboard({
 
   return <div className={`${styles.dashboard} font-body text-[14px] leading-5`}>
     {!isEditing && <DashboardGreeting firstName={firstName} initialTimestamp={initialTimestamp} />}
-    {dashboardSearch}
-    {hasCompactToolbar ? <section aria-label="Dashboard controls" className={styles.dashboardToolbar}>
+    {hasCompactToolbar ? <section aria-label="Dashboard controls" className={isEditing ? "flex min-w-0 flex-col gap-3" : styles.dashboardToolbar}>
       {toolbarActions && <div className={styles.toolbarPrimary}>{toolbarActions}</div>}
       {workspaceControls}
     </section> : workspaceControls}

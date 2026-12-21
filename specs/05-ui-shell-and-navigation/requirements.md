@@ -188,6 +188,23 @@ Scroll behavior amendment (Product Owner approved 2026-11-04): Retain the rounde
 3. Scroll boundaries SHALL be contained within the navigation list, and the scroll area SHALL be keyboard-focusable with a visible focus indicator.
 4. Scrolling SHALL work with wheel, touchpad, touch, and keyboard input without changing navigation destinations or selection behavior.
 
+### R18. Office warehouse search entry point (2026-12-21)
+
+1. Office users SHALL be able to open warehouse search from the top of the
+   desktop sidebar and the mobile navigation sheet. The search entry SHALL be
+   available before the navigation destinations and SHALL not consume a large
+   dashboard card.
+2. `Ctrl+K` and `Command+K` SHALL open the same search dialog when focus is not
+   in an editable control. The visible trigger SHALL disclose the shortcut.
+3. The dialog SHALL reuse the authorized item, lot, and location suggestion and
+   lookup behavior. Mobile users SHALL be able to open the QR scanner from the
+   dialog. Search results SHALL preserve existing server-side authorization.
+4. The dialog SHALL have an accessible name and description, visible focus,
+   keyboard dismissal, touch targets of at least 44px for office controls, and
+   loading, unavailable, and result feedback. It SHALL respect reduced motion.
+5. Floor and Organization Portal navigation SHALL not gain this warehouse
+   lookup entry point.
+
 This approved visual amendment supersedes the earlier white desktop sidebar
 appearance criterion in R12 acceptance while retaining the established
 typography, semantic color palette, and token-only styling rules.
@@ -238,6 +255,10 @@ of this feature's requirements, design, and tasks.
    remain unchanged.
 
 Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+Approval: Product Owner User, explicit implementation request in conversation,
+2026-12-21. Technical/design sign-off: System after shell and accessibility
+review, 2026-12-21.
 
 ### R14 — Consistent office CRUD and document states
 

@@ -386,11 +386,11 @@ export function DataTable<TData>({
             {/* Title & Metadata */}
             <div className="flex items-center gap-3">
               {icon ? (
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-surface-white shrink-0">
+                <div data-icon-tile className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-surface-white shrink-0">
                   {icon}
                 </div>
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-surface-white shrink-0">
+                <div data-icon-tile className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-surface-white shrink-0">
                   <Database size={16} />
                 </div>
               )}

@@ -162,3 +162,22 @@ accessibility validation remain release work.
 Approval: Product Owner requested implementation of the attached final
 Dashboard & Sidebar UI design on 2026-12-19; second approval follows the
 standing User / System auto-sign-off convention recorded above.
+
+## Dashboard setup and search placement amendment (2026-12-21)
+
+Status: Approved. Product Owner approval: User, explicit implementation request
+in conversation, 2026-12-21. Technical/design sign-off: System after dashboard
+and shell review, 2026-12-21.
+
+- [ ] Remove the warehouse search card from dashboard view and connect the
+  existing authorized lookup and mobile scanner to the office shell search
+  dialog.
+- [ ] Add a sidebar/mobile navigation search trigger and Ctrl+K / Command+K.
+- [ ] Show the workspace layout and saved-view panel only in Edit Dashboard
+  mode, retaining its cream card surface and saved behavior.
+- [ ] Keep Refresh and report export grouped in secondary dashboard actions;
+  show data-unavailable feedback only when the affected source is unavailable.
+- [ ] Preserve Current Work and Needs Attention as separate, non-duplicating
+  widgets and keep all role/data boundaries unchanged.
+- [ ] Verify build and TypeScript. Tests and manual viewport review remain
+  outstanding until performed.

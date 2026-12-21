@@ -17,6 +17,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -24,6 +25,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  Search,
 } from "@/components/ui/icons";
 import type { ComponentType, PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -106,6 +108,11 @@ const SHORT_LABEL_OVERRIDES: Record<string, string> = {
   portal: "Organization Portal",
   "billing-pricing": "Billing & Pricing",
 };
+
+const WarehouseSearchDialog = dynamic(
+  () => import("./WarehouseSearch").then((module) => module.WarehouseSearchDialog),
+  { ssr: false },
+);
 
 // Floor navigation has very limited horizontal space. Keep these labels
 // intentionally short while the expanded navigation retains the full labels.
@@ -312,7 +319,7 @@ function MiniNavLink({
             transform: "translateY(-50%)",
             zIndex: 60,
           }}
-          className="pointer-events-none flex items-center gap-2 rounded-2lg border border-border bg-surface px-3 py-1.5 shadow-sidebar whitespace-nowrap animate-in fade-in duration-150 motion-reduce:animate-none"
+          className="pointer-events-none flex items-center gap-2 rounded-2lg border border-border bg-surface px-3 py-1.5 shadow-sidebar whitespace-nowrap tooltip-fade-in"
         >
           {/* Arrow */}
           <span
@@ -590,6 +597,7 @@ export function ShellNavigation({
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [activeRoleKeys, setActiveRoleKeys] = useState<readonly string[]>([]);
   const [isMoreOpen, setMoreOpen] = useState(false);
+  const [isWarehouseSearchOpen, setWarehouseSearchOpen] = useState(false);
   const [isTabBarHidden, setTabBarHidden] = useState(false);
   const tabBarRef = useRef<HTMLElement>(null);
   const keyboardNavigationRef = useRef(false);
@@ -653,6 +661,7 @@ export function ShellNavigation({
 
   useEffect(() => {
     setMoreOpen(false);
+    setWarehouseSearchOpen(false);
   }, [currentPath]);
 
   useEffect(() => {
@@ -698,6 +707,20 @@ export function ShellNavigation({
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [onCloseMobileNav, router, shortcutEntries]);
+
+  useEffect(() => {
+    if (tier !== "office") return;
+    function handleWarehouseSearchShortcut(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const tagName = target?.tagName.toLowerCase();
+      if (target?.isContentEditable || tagName === "input" || tagName === "textarea" || tagName === "select") return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      setWarehouseSearchOpen(true);
+    }
+    window.addEventListener("keydown", handleWarehouseSearchShortcut);
+    return () => window.removeEventListener("keydown", handleWarehouseSearchShortcut);
+  }, [tier]);
 
   const primaryFloorEntries = presented.slice(0, 4);
 
@@ -746,6 +769,7 @@ export function ShellNavigation({
             roleLabel={roleLabel}
             tier={tier}
             pendingApprovalCount={pendingApprovalCount}
+            onSearch={() => setWarehouseSearchOpen(true)}
             onClose={() => setMoreOpen(false)}
           />
         )}
@@ -819,6 +843,27 @@ export function ShellNavigation({
           className={`py-3 transition-[padding] duration-300 ease-in-out motion-reduce:transition-none ${desktopOpen ? "px-3" : "px-0"} ${controlCenterSidebar.navScroll}`}
         >
           <div key={desktopOpen ? "expanded" : "collapsed"} className={controlCenterSidebar.navContent}>
+            {tier === "office" && (
+              <button
+                type="button"
+                aria-label="Search warehouse, shortcut Control K or Command K"
+                aria-keyshortcuts="Control+K Meta+K"
+                onClick={() => setWarehouseSearchOpen(true)}
+                title={!desktopOpen ? "Search warehouse (Ctrl+K / ⌘K)" : undefined}
+                className={cx(
+                  "mb-3 flex min-h-11 w-full items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-left font-body text-[14px] leading-5 text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+                  !desktopOpen && "justify-center px-0",
+                )}
+              >
+                <Search size={18} className="shrink-0" aria-hidden="true" />
+                <SidebarCollapsible collapsed={!desktopOpen} className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="truncate">Search warehouse</span>
+                    <kbd className="shrink-0 rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-white/80">Ctrl / ⌘ K</kbd>
+                  </span>
+                </SidebarCollapsible>
+              </button>
+            )}
             <GroupedSections
               sections={sections}
               activeId={activeId}
@@ -861,9 +906,13 @@ export function ShellNavigation({
             roleLabel={roleLabel}
             tier={tier}
             pendingApprovalCount={pendingApprovalCount}
+            onSearch={() => setWarehouseSearchOpen(true)}
             onClose={() => onCloseMobileNav?.()}
           />
         </div>
+      )}
+      {tier === "office" && (
+        <WarehouseSearchDialog isOpen={isWarehouseSearchOpen} onClose={() => setWarehouseSearchOpen(false)} />
       )}
     </>
   );
@@ -878,6 +927,7 @@ function MoreOverlay({
   roleLabel,
   tier,
   pendingApprovalCount,
+  onSearch,
   onClose,
 }: {
   sections: readonly NavSection[];
@@ -886,6 +936,7 @@ function MoreOverlay({
   roleLabel: string;
   tier: SessionPresentationTier;
   pendingApprovalCount: number;
+  onSearch: () => void;
   onClose: () => void;
 }) {
   const floorText = tier === "floor";
@@ -1038,6 +1089,19 @@ function MoreOverlay({
 
         {/* Scrollable Navigation List */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-[calc(2.5rem+env(safe-area-inset-bottom))] space-y-2">
+          {tier === "office" && (
+            <button
+              type="button"
+              aria-label="Search warehouse, shortcut Control K or Command K"
+              aria-keyshortcuts="Control+K Meta+K"
+              onClick={() => { onSearch(); onClose(); }}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-border bg-surface px-3 text-left font-body text-[14px] text-text-secondary transition-colors hover:bg-surface-light-grey hover:text-text-primary focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <Search size={18} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">Search warehouse</span>
+              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-4">Ctrl / ⌘ K</kbd>
+            </button>
+          )}
           <GroupedSections
             sections={sections}
             activeId={activeId}

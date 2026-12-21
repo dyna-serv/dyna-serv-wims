@@ -271,3 +271,25 @@ and text scaling, and adapt constrained inline content without truncation.
 Applied as accessible responsive web guidance; approved WIMS tokens and floor
 contracts remain authoritative. Local impeccable typeset/layout and craft-floor
 guidance reviewed.
+
+## Dashboard setup and search placement amendment (2026-12-21)
+
+The dashboard view mode keeps its content focused on operations. Layout and
+saved-view controls are grouped in one cream surface inside Edit Dashboard
+mode; they are not rendered in view mode. Refresh and PDF export stay in the
+existing secondary actions menu, and the authorized Edit Dashboard entry
+remains available from that menu. The warehouse search card is removed from
+the dashboard and provided by the office shell's sidebar/mobile navigation
+search entry point, with Ctrl+K and Command+K support. This change preserves
+workspace persistence, date range behavior, and the separate Current Work and
+Needs Attention data contracts.
+
+Apple HIG Search Fields, Searching, Keyboards, Layout, and Accessibility
+guidance reviewed on 2026-12-21. Search is available through a familiar,
+keyboard-discoverable dialog; the dashboard keeps one clear operational focus.
+The design uses the established WIMS brand and cream card surface and does not
+claim Apple-platform conformance.
+
+Approval: Product Owner User, explicit implementation request in conversation,
+2026-12-21. Technical/design sign-off: System after dashboard review,
+2026-12-21.

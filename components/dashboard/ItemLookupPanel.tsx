@@ -41,7 +41,7 @@ export function ItemLookupPanel({ itemId, onClose }: { itemId: string; onClose: 
       >
         <header className="flex items-start justify-between border-b border-outline-variant/30 bg-surface-light-grey px-5 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white"><Package size={21} aria-hidden="true" /></span>
+            <span data-icon-tile className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white"><Package size={21} aria-hidden="true" /></span>
             <div className="min-w-0">
               <p className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Item lookup</p>
               <h2 id="item-lookup-title" className="truncate font-heading text-headline-md font-semibold text-brand-navy">

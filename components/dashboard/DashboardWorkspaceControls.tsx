@@ -57,7 +57,7 @@ export function DashboardWorkspaceControls({ workspace, editing, filterOptions, 
     setDialog(null);
   };
   return (
-    <section data-dashboard-surface="workspace" aria-label="Dashboard workspace" className={compact ? "grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2" : "grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5"}>
+    <section data-dashboard-surface="workspace" aria-label="Dashboard workspace" className={compact ? "grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2" : "grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-border bg-background p-4 sm:grid-cols-2 sm:p-5"}>
       <div className="min-w-0">
       <h2 className="mb-3 font-heading text-[18px] leading-6 font-semibold text-heading">Dashboard layout</h2>
       <div className="grid min-w-0 grid-cols-1 gap-3">

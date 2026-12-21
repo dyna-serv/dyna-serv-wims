@@ -41,13 +41,13 @@
   min-width: 0;
   max-width: 100%;
   column-count: 1;
-  column-gap: 0.5rem;
+  column-gap: 0.75rem;
 }
 
 .widgetMasonry > .widget {
   display: inline-block;
   width: 100%;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
   vertical-align: top;
   break-inside: avoid;
 }
@@ -57,20 +57,14 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "work" "calendar";
-  align-items: stretch;
-  gap: 0.5rem;
+  align-items: start;
+  gap: 0.75rem;
 }
 
 .featuredWork,
 .featuredCalendar { min-width: 0; }
 .featuredWork { grid-area: work; }
 .featuredCalendar { grid-area: calendar; }
-.featuredWork > *,
-.featuredCalendar > * { height: 100%; }
-.featuredWork > * > div,
-.featuredCalendar > * > div { height: 100%; }
-.featuredWork :global(section[data-dashboard-widget="work-queue"]),
-.featuredCalendar :global(section[data-dashboard-widget="activity-calendar"]) { height: 100%; }
 
 .widget {
   min-width: 0;
@@ -174,9 +168,9 @@
 @container (min-width: 900px) {
   .featuredLayout {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto;
     grid-template-areas: "work calendar";
-    gap: 0.5rem;
+    gap: 0.75rem;
   }
 }
 

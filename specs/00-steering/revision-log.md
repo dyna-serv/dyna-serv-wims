@@ -1,4 +1,29 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
+## 2026-12-21 — Dashboard overview focus and global warehouse search
+
+Removed the warehouse search card from the dashboard and added a compact
+office-shell search entry at the top of the desktop sidebar and mobile
+navigation sheet. `Ctrl+K` / `Command+K` open the same accessible dialog. It
+reuses the existing authorized item, lot, and location suggestions and lookup,
+with the QR scanner available on mobile. Floor and Organization Portal
+navigation remain unchanged.
+
+Layout and saved-view controls now appear together only in Edit Dashboard
+mode, on the established cream surface. Dashboard refresh and PDF export stay
+grouped in the secondary Actions menu; unavailable-data feedback remains
+conditional on the source state. Current Work and Needs Attention remain
+separate because the approved contract assigns them distinct, non-duplicating
+queues.
+
+Reviewed Apple HIG Search Fields, Searching, Sidebars, Keyboards, and
+Accessibility guidance, and `/ui-ux-pro-max` focus, keyboard, and touch-target
+guidance. The sidebar entry is a dialog trigger because this warehouse lookup
+has rich suggestions; it does not filter navigation. Applied familiar,
+keyboard-discoverable web behavior, visible focus, 44px targets, and existing
+WIMS cream/navy surfaces. No Apple-platform conformance is claimed. Production
+build and TypeScript checks are recorded after completion; UI tests and manual
+viewport review are not claimed unless run.
+
 ## 2026-12-21 — Pallet monitoring shared table and tooltip motion
 
 Pallet Monitoring now uses the shared `DataTable` for its header, semantic

@@ -34,7 +34,7 @@ export function EffectivePermissionsModal({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border bg-background px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white">
+            <div data-icon-tile className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-white">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>

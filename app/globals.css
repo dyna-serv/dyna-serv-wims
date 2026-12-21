@@ -1672,6 +1672,19 @@ html[data-theme="dark"] .recharts-wrapper {
   --chart-series-one: #1e3a8a;
   --chart-series-two: #047857;
 }
+
+@keyframes tooltip-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tooltip-fade-in {
+  animation: tooltip-fade-in 120ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip-fade-in { animation: none; }
+}
 .recharts-wrapper .recharts-cartesian-axis-tick-value {
   fill: var(--color-text-secondary);
 }
@@ -2251,6 +2264,18 @@ html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[fill="#F8FAFC"] { fill: #41413f !important; }
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#475569"],
 html[data-theme="dark"] main[data-surface="office"] svg:not(.recharts-surface) :is(rect, path, polygon)[stroke="#94A3B8"] { stroke: #9ba7b9 !important; }
+
+/* Keep icon tiles readable in dark mode: light tile, brand-blue outline icon. */
+html[data-theme="dark"] [data-icon-tile] {
+  background-color: #ffffff !important;
+  border: 1px solid var(--color-brand-royal-blue) !important;
+  color: var(--color-brand-royal-blue) !important;
+}
+
+html[data-theme="dark"] [data-icon-tile] > svg {
+  color: var(--color-brand-royal-blue) !important;
+  stroke: currentColor !important;
+}
 
 /* Action hover is a state, not a barely-there tint. Normalize the neutral
  * utility variants used by older page-local controls to the same clear,
