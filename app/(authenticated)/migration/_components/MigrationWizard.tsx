@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import {
   approveMigration,
   commitMigration,
@@ -22,6 +23,7 @@ import type {
   MigrationSheetScopeInput,
   MigrationScopeSummary,
 } from "@/lib/migration/types";
+import { userFacingError } from "@/lib/ui/user-messages";
 import { createClient } from "@/lib/supabase/client";
 import { MigrationPalletizeStep } from "./MigrationPalletizeStep";
 
@@ -95,7 +97,7 @@ export function MigrationWizard() {
   useEffect(() => {
     void getMigrationOrganizationOptions().then((r) => {
       if (r.ok) setOrganizations(r.organizations);
-      else setMessage(r.error);
+      else setMessage(userFacingError(r.error, "Migration review could not be loaded. Refresh and try again."));
     });
   }, []);
   const profile =
@@ -136,7 +138,7 @@ export function MigrationWizard() {
           sourceFileName: file.name,
         });
         if (!response.ok) {
-          setMessage(response.error);
+          setMessage(userFacingError(response.error, "The workbook could not be staged. Review the file and try again."));
           return;
         }
         setDiscovery(response.discovery);
@@ -181,7 +183,7 @@ export function MigrationWizard() {
       try {
         const response = await suggestMigrationColumnMappings({ sourcePath: discovery.sourcePath, sourceFileName: discovery.sourceFileName });
         if (!response.ok) {
-          setAiMappingMessage(response.error);
+          setAiMappingMessage(userFacingError(response.error, "AI column suggestions could not be saved. Continue with manual mapping."));
           return;
         }
         setAiMappingSuggestions(response.suggestions);
@@ -198,7 +200,7 @@ export function MigrationWizard() {
       setAiMappingMessage(decision === "accepted" ? "Saving the accepted mapping suggestion…" : "Saving the rejected mapping suggestion…");
       const response = await decideMigrationColumnMappingSuggestion({ suggestionId: suggestion.id, decision });
       if (!response.ok) {
-        setAiMappingMessage(response.error);
+        setAiMappingMessage(userFacingError(response.error, "AI column suggestions could not be loaded. Continue with manual mapping."));
         return;
       }
       setAiMappingSuggestions((current) => current.map((item) => item.id === suggestion.id ? { ...item, decisionStatus: decision } : item));
@@ -249,7 +251,7 @@ export function MigrationWizard() {
         scopes: inputs,
       });
       if (!response.ok) {
-        setMessage(response.error);
+        setMessage(userFacingError(response.error, "The migration review could not be loaded. Refresh and try again."));
         return;
       }
       setBatchId(response.batchId);
@@ -262,7 +264,7 @@ export function MigrationWizard() {
     if (!batchId) return;
     const r = await getMigrationReview(batchId);
     if (r.ok) setReview(r);
-    else setMessage(r.error);
+    else setMessage(userFacingError(r.error, "Migration review could not be loaded. Refresh and try again."));
   }
   function toConfirm() {
     if (!batchId) return;
@@ -276,24 +278,24 @@ export function MigrationWizard() {
     startTransition(async () => {
       const approved = await approveMigration(batchId);
       if (!approved.ok) {
-        setMessage(approved.error);
+        setMessage(userFacingError(approved.error, "The migration could not be approved. Review the migration and try again."));
         return;
       }
       const result = await commitMigration(batchId);
       if (!result.ok) {
-        setMessage(result.error);
+        setMessage(userFacingError(result.error, "The migration could not be committed. Review the migration and try again."));
         return;
       }
       setCommitted(true);
       setMessage(
-        `Migration committed: ${result.committedRows} canonical records and ${result.evidenceRows} evidence-only rows. Opening stock is now available; imported historical movements did not change current stock.`,
+        `Migration committed: ${result.committedRows} canonical records and ${result.evidenceRows} evidence-only rows. ${hasOpening ? "Opening stock is visible with palletization pending; build its pallets before pallet-based operations." : "No opening stock was included."} Imported historical movements did not change current stock.`,
       );
     });
   }
   const stepLabels = ["Setup", "Review", "Confirm"];
   const summaries = review?.scopes ?? [];
   const hasOpening = summaries.some((scope) => scope.openingCount > 0);
-  const confirmationStep = hasOpening ? 3 : 2;
+  const confirmationStep = 2;
 
   return (
     <div className="space-y-5">
@@ -301,13 +303,8 @@ export function MigrationWizard() {
         aria-label="Migration progress"
         className="rounded-xl border border-outline-variant/50 bg-surface-white p-4"
       >
-        <ol
-          className={`grid gap-2 ${hasOpening ? "grid-cols-4" : "grid-cols-3"}`}
-        >
-          {(hasOpening
-            ? ["Setup", "Review", "Palletize", "Confirm"]
-            : stepLabels
-          ).map((label, i) => (
+        <ol className="grid grid-cols-3 gap-2">
+          {stepLabels.map((label, i) => (
             <li key={label}>
               <button
                 type="button"
@@ -779,6 +776,15 @@ export function MigrationWizard() {
               ))}
             </div>
           )}
+          {hasOpening && batchId && (
+            <MigrationPalletizeStep
+              batchId={batchId}
+              mode="counts"
+              onBack={() => setStep(0)}
+              onContinue={() => setStep(2)}
+              onMessage={setMessage}
+            />
+          )}
           <button
             type="button"
             onClick={() => setStep(0)}
@@ -789,19 +795,12 @@ export function MigrationWizard() {
           <button
             type="button"
             onClick={toConfirm}
+            hidden={hasOpening}
             className="min-h-12 w-full rounded-lg bg-brand-blue px-5 font-label text-label font-semibold text-white"
           >
-            {hasOpening ? "Continue to palletize" : "Continue to confirm"}
+            Continue to confirm
           </button>
         </section>
-      )}
-      {hasOpening && step === 2 && batchId && (
-        <MigrationPalletizeStep
-          batchId={batchId}
-          onBack={() => setStep(1)}
-          onContinue={() => setStep(3)}
-          onMessage={setMessage}
-        />
       )}
       {step === confirmationStep && (
         <section className="space-y-4 rounded-xl border border-outline-variant/50 bg-surface-white p-4 sm:p-6">
@@ -868,13 +867,13 @@ export function MigrationWizard() {
           <div className="rounded-lg border border-warning/40 p-3" role="note">
             <p className="font-body text-body-sm">
               Historical incoming and outgoing records stay out of active work
-              queues. Opening stock is posted only after physical counts and
-              pallet manifests reconcile.
+              queues. Opening stock is committed with its confirmed location.
+              Pallet building is available after migration.
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setStep(hasOpening ? 2 : 1)}
+            onClick={() => setStep(1)}
             className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold"
           >
             Back to review
@@ -897,6 +896,21 @@ export function MigrationWizard() {
                 ? "Committing…"
                 : "Commit migration"}
           </button>
+          {committed && hasOpening && batchId && (
+            <p
+              className="rounded-lg border border-outline-variant bg-surface-grey/40 p-3 font-body text-body-sm text-text-grey"
+              role="status"
+            >
+              Opening stock is in inventory with palletization pending. You can
+              build and print pallets now or return later.{" "}
+              <Link
+                href={`/migration/pallet-builder?batch=${encodeURIComponent(batchId)}`}
+                className="font-semibold text-brand-blue underline underline-offset-2"
+              >
+                Open Pallet Builder
+              </Link>
+            </p>
+          )}
         </section>
       )}
     </div>

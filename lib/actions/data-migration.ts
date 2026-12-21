@@ -47,7 +47,7 @@ export type MigrationExceptionSummary = { id: string; severity: string; code: st
 export type MigrationSummaryResult =
   | {
       ok: true;
-      batch: { id: string; status: string; sourceFileName: string; openingDate: string | null; sourceRows: number };
+      batch: { id: string; status: string; profileKey: string; sourceFileName: string; openingDate: string | null; sourceRows: number };
       exceptions: MigrationExceptionSummary[];
     }
   | { ok: false; error: string };
@@ -184,7 +184,7 @@ export async function stageUbotMigration(formData: FormData): Promise<MigrationR
   } else if (sourcePathInput) {
     const supabase = await createClient();
     const download = await supabase.storage.from(SOURCE_BUCKET).download(sourcePathInput);
-    if (download.error || !download.data) return { ok: false, error: `The staged workbook could not be read: ${download.error?.message ?? "file not found"}` };
+    if (download.error || !download.data) return { ok: false, error: "The staged workbook could not be read. Upload it again and retry." };
     buffer = Buffer.from(await download.data.arrayBuffer());
   } else {
     return { ok: false, error: "Select the UBoT Excel workbook first." };
@@ -208,7 +208,7 @@ export async function stageUbotMigration(formData: FormData): Promise<MigrationR
   if (!sourcePathInput) {
     const supabase = await createClient();
     const upload = await supabase.storage.from(SOURCE_BUCKET).upload(sourcePath, buffer, { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", upsert: false });
-    if (upload.error) return { ok: false, error: `The workbook could not be retained: ${upload.error.message}` };
+    if (upload.error) return { ok: false, error: "The workbook could not be retained. Check your connection and try again." };
   }
 
   const result = await withRlsTransaction(defaultRlsDeps, async (tx, session) => {
@@ -241,7 +241,7 @@ export async function stageUbotMigration(formData: FormData): Promise<MigrationR
   return result.value;
   } catch (error) {
     console.error("[data-migration] staging failed", error);
-    return { ok: false, error: `The workbook could not be staged: ${errorMessage(error)}` };
+    return { ok: false, error: "The workbook could not be staged. Check the file and your connection, then try again." };
   }
 }
 
@@ -251,7 +251,7 @@ export async function getMigrationSummary(batchId: string): Promise<MigrationSum
 
   const result = await withRlsTransaction(defaultRlsDeps, async (tx) => {
     const db = tx.db as typeof defaultDb;
-    const [batch] = await db.select({ id: migrationBatches.id, status: migrationBatches.status, sourceFileName: migrationBatches.sourceFileName, openingDate: migrationBatches.openingDate }).from(migrationBatches).where(eq(migrationBatches.id, batchId)).limit(1);
+    const [batch] = await db.select({ id: migrationBatches.id, status: migrationBatches.status, profileKey: migrationBatches.profileKey, sourceFileName: migrationBatches.sourceFileName, openingDate: migrationBatches.openingDate }).from(migrationBatches).where(eq(migrationBatches.id, batchId)).limit(1);
     if (!batch) return { ok: false as const, error: "Migration batch not found." };
     const [sourceRowCount] = await db.select({ count: sql<number>`count(*)` }).from(migrationSourceRows).where(eq(migrationSourceRows.batchId, batchId));
     const exceptions = await db.select({ id: migrationExceptions.id, severity: migrationExceptions.severity, code: migrationExceptions.code, message: migrationExceptions.message, resolutionStatus: migrationExceptions.resolutionStatus, resolutionCategory: migrationExceptions.resolutionCategory, resolutionNote: migrationExceptions.resolutionNote }).from(migrationExceptions).where(eq(migrationExceptions.batchId, batchId));
@@ -269,8 +269,9 @@ export async function getMigrationPalletizationPlan(batchId: string): Promise<Mi
   if (!/^[0-9a-f-]{36}$/i.test(batchId)) return { ok: false, error: "Invalid migration batch." };
   const result = await withRlsTransaction(defaultRlsDeps, async (tx) => {
     const db = tx.db as typeof defaultDb;
-    const [batch] = await db.select({ status: migrationBatches.status }).from(migrationBatches).where(eq(migrationBatches.id, batchId)).limit(1);
+    const [batch] = await db.select({ status: migrationBatches.status, profileKey: migrationBatches.profileKey }).from(migrationBatches).where(eq(migrationBatches.id, batchId)).limit(1);
     if (!batch || batch.status !== "committed") return { ok: false as const, error: "Only a committed opening-balance batch can be palletized." };
+    if (batch.profileKey !== "ubot-vmi-v1") return { ok: false as const, error: "This batch uses the multi-organization Pallet Builder." };
     const [commit] = await db.select({ palletIds: migrationPalletizationCommits.palletIds }).from(migrationPalletizationCommits)
       .where(eq(migrationPalletizationCommits.batchId, batchId)).limit(1);
     if (commit) return { ok: true as const, rows: [] as MigrationPalletizationRow[], palletIds: commit.palletIds, complete: true };
@@ -310,9 +311,10 @@ export async function commitMigrationPalletization(batchId: string, clientReques
   try {
     const result = await withRlsTransaction(defaultRlsDeps, async (tx, session) => {
       const db = tx.db as typeof defaultDb;
-      const [batch] = await db.select({ id: migrationBatches.id, status: migrationBatches.status }).from(migrationBatches)
+      const [batch] = await db.select({ id: migrationBatches.id, status: migrationBatches.status, profileKey: migrationBatches.profileKey }).from(migrationBatches)
         .where(eq(migrationBatches.id, batchId)).limit(1).for("update", { noWait: true });
       if (!batch || batch.status !== "committed") return { ok: false as const, error: "Only a committed opening-balance batch can be palletized." };
+      if (batch.profileKey !== "ubot-vmi-v1") return { ok: false as const, error: "This batch uses the multi-organization Pallet Builder." };
       const [existing] = await db.select({ palletIds: migrationPalletizationCommits.palletIds }).from(migrationPalletizationCommits)
         .where(eq(migrationPalletizationCommits.batchId, batchId)).limit(1);
       if (existing) return { ok: true as const, palletIds: existing.palletIds };
@@ -402,7 +404,7 @@ export async function commitMigrationPalletization(batchId: string, clientReques
     console.error("[data-migration] turnover palletization failed", error);
     const message = errorMessage(error);
     if (message.includes("pallets_one_active_per_location_unique")) return { ok: false, error: "A storage position was occupied by another pallet before this save. Refresh the preview and reconcile the rack." };
-    return { ok: false, error: `Turnover palletization was not saved: ${message}` };
+    return { ok: false, error: "Turnover palletization was not saved. Refresh the preview and review the rack before trying again." };
   }
 }
 
@@ -716,6 +718,6 @@ export async function commitUbotMigration(batchId: string): Promise<{ ok: true; 
     // is returned. Keep the failure inside the migration workflow so a DB
     // constraint or mapping error cannot replace the authenticated workspace.
     console.error("[data-migration] commit failed", error);
-    return { ok: false, error: `The migration could not be committed: ${errorMessage(error)}` };
+    return { ok: false, error: "The migration could not be committed. Review the migration and try again, or contact an administrator if the problem continues." };
   }
 }

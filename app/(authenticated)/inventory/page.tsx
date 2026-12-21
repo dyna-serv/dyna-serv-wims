@@ -142,6 +142,8 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   if (activeTab !== "stock-count" && activeTab !== "pallets" && permResult.kind !== "authorized") {
     notFound();
   }
+  const canManageMigration = permResult.kind === "authorized" &&
+    permResult.context.activeRoleKeys.includes("administrator");
 
   return (
     <PageContainer className={floorParity.floorPage}>
@@ -214,7 +216,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       )}
 
       {activeTab === "stock-view" ? (
-        <StockViewTab query={q} />
+        <StockViewTab query={q} canManageMigration={canManageMigration} />
       ) : activeTab === "pick-lists" ? (
         <PickListsTab
           createdPickListId={pickListCreated}
@@ -247,7 +249,7 @@ async function StockCountTabSection({ countId, error }: { countId?: string; erro
 
 // ─── Stock View tab (default) ─────────────────────────────────────────────────
 
-async function StockViewTab({ query }: { query?: string }) {
+async function StockViewTab({ query, canManageMigration }: { query?: string; canManageMigration: boolean }) {
   const rows = await listStockView(db);
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
   const items = groupStockByItem(rows).filter((item) => !normalizedQuery || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => lot.lotNumber).join(" ")}`.toLowerCase().includes(normalizedQuery));
@@ -265,7 +267,7 @@ async function StockViewTab({ query }: { query?: string }) {
             </p>
           </div>
         ) : (
-          <StockViewFilterableRegister items={items} />
+          <StockViewFilterableRegister items={items} canManageMigration={canManageMigration} />
         )}
       </div>
     </div>
@@ -275,6 +277,7 @@ async function StockViewTab({ query }: { query?: string }) {
 // Aggregated lot shape after stacking multiple location rows for the same lot.
 type AggregatedLot = {
   lotId: string;
+  migrationBatchId?: string | null;
   lotNumber: string;
   lotStatus: string;
   manufactureDate: string | null;
@@ -356,6 +359,7 @@ function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
       lotEntry = {
         lot: {
           lotId: row.lotId,
+          migrationBatchId: row.migrationBatchId ?? null,
           lotNumber: row.lotNumber,
           lotStatus: row.lotStatus,
           manufactureDate: row.manufactureDate ?? null,

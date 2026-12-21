@@ -88,14 +88,9 @@ simulation-seeding capability, not a live legacy synchronization service.
 - [x] Implement the approved opening-balance event/transaction boundary without
       inventing receiving/withdrawal documents or unobserved physical units.
 
-- [x] Add the Palletize step to migration batches with physical count,
-      manifest builder, source-row provenance, location, split allocations,
-      and unassigned quantity states.
-- [x] Issue server-generated Pallet IDs for actual opening pallets and commit
-      them with balances, manifest rows, migration source links, and audit
-      events in the approved migration transaction.
-- [x] Add deterministic reconciliation coverage across source totals, physical
-      counts, pallet manifests, and item/lot/location ledger inputs.
+- [x] Record physical counts and storage locations for opening balances before
+      migration approval. The earlier pre-commit manifest builder and pallet
+      commit were superseded by the approved deferred-palletization amendment.
 - [ ] Implement optional rates/contracts only after confirming the owning `12` or
       `13` contract model.
 - [x] Ensure the commit is idempotent and atomic per approved phase.
@@ -137,13 +132,31 @@ simulation-seeding capability, not a live legacy synchronization service.
 - [x] Define the non-overlapping opening/history cutoff strategy;
       reconcile totals without replaying movements already represented by the
       snapshot.
-- [x] Implement the approved Setup → Review → Palletize → Confirm UX
-      approval, with sheet-by-sheet treatment and source-row issue drilldown.
+- [x] Implement the approved Setup → Review → Confirm UX, with opening counts
+      inside Review and sheet-by-sheet treatment and source-row issue drilldown.
 - [ ] Verify idempotent historical import, actor attribution, per-party/model
       totals, evidence-only rows, authorization, and rollback in real Postgres.
 - [x] Record Apple HIG Layout, Accessibility, and Feedback topics, local
       impeccable distill/operate guidance, and repository `/ui-ux-pro-max`
       searches for focus, progress, inline errors, and Next.js authorization.
+
+## Approved deferred palletization amendment tasks
+
+- [x] Remove physical pallet creation, scan verification, and manifest
+      reconciliation as prerequisites for migration approval and commit.
+- [x] Commit opening balances and exact locations as visible,
+      palletization-pending inventory that cannot be allocated to physical
+      pallet operations.
+- [x] Add a post-commit Pallet Builder with location-scoped search, generated
+      Pallet IDs, staff-confirmed contents,
+      one active pallet per exact position, and label printing.
+- [x] Verify pending stock is counted and visible but excluded from pick,
+      transfer, dispatch, and other pallet-based operations until built.
+- [ ] Verify duplicate commit/build retries, concurrent builds, source
+      provenance, and rollback against real Postgres.
+
+The Product/Operations Lead and Technical Lead approved this amendment on
+2026-12-22. The implementation tasks remain incomplete until verified.
 
 ## Approved AI-assisted review amendment
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
 import {
-  allMigrations,
+  migrationsThrough,
   applyMigrations,
   connect,
   findMigration,
@@ -14,7 +14,7 @@ import {
 
 const migration = () =>
   findMigration(
-    /^0152_opening_stock_palletization\.sql$/,
+    /^0159_opening_stock_palletization\.sql$/,
     "Spec 24 approved opening-stock Palletize workflow",
   );
 
@@ -46,6 +46,11 @@ describe("Spec 24 opening-stock Palletize migration", () => {
       "utf8",
     ).toLowerCase();
     for (const name of [
+      "palletization: \"pending\"",
+      "status='staged'",
+      "buildopeningpallets",
+      "opening_pallets_built",
+      "previousidbykey",
       "opening_migration_committed",
       "pallet_events",
       "audit_log",
@@ -66,7 +71,7 @@ describe.skipIf(!hasLiveDb)(
       await resetDatabase(sql);
       await applyMigrations(
         sql,
-        allMigrations().filter((entry) => entry <= file),
+        migrationsThrough(file),
       );
     }, 180_000);
     afterAll(async () => {

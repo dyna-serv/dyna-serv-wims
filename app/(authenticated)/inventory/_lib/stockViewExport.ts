@@ -44,7 +44,9 @@ function numberCell(value: number) {
 export function toStockViewSpreadsheetXml(rows: StockViewRow[]) {
   const header = STOCK_VIEW_EXPORT_COLUMNS.map(stringCell).join("");
   const body = rows.map((row) => {
-    const availableQty = row.qtyRemaining - row.qtyCommitted;
+    const availableQty = row.lotStatus === "available"
+      ? row.qtyRemaining - row.qtyCommitted
+      : 0;
     const availableBoxes = piecesToBoxes(availableQty, row.spq);
     const palletEquivalent = piecesToPalletEquivalent(availableQty, row.spq, row.boxesPerPallet);
     const allocationMethod = row.isPerishable ? "FEFO" : "FIFO";

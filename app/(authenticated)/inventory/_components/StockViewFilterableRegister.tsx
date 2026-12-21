@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, Package, Layers, Building2, Eye } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
@@ -12,6 +13,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 
 export type AggregatedLot = {
   lotId: string;
+  migrationBatchId?: string | null;
   lotNumber: string;
   lotStatus: string;
   manufactureDate: string | null;
@@ -59,6 +61,10 @@ const compactCount = new Intl.NumberFormat("en", {
   maximumFractionDigits: 1,
 });
 
+function stockStateLabel(status: string): string {
+  return status === "palletization_pending" ? "Palletization pending" : status;
+}
+
 function getOldestReceivedAt(item: GroupedItem): Date | null {
   return item.lots
     .filter((lot) => lot.lotStatus === "available" && lot.onHandQty > 0)
@@ -69,7 +75,7 @@ function getOldestReceivedAt(item: GroupedItem): Date | null {
     }, null);
 }
 
-export function StockViewFilterableRegister({ items }: { items: GroupedItem[] }) {
+export function StockViewFilterableRegister({ items, canManageMigration = false }: { items: GroupedItem[]; canManageMigration?: boolean }) {
   const { formatCalendarDate } = useFormatSettings();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [selectedItemForView, setSelectedItemForView] = useState<GroupedItem | null>(null);
@@ -464,7 +470,12 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                       {lot.expiryBlockedQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-rose-800"><span>Past expiry — release blocked:</span><span className="font-mono">{lot.expiryBlockedQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.expiryAcknowledgementRequiredQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-amber-900"><span>Past expiry — acknowledgement required:</span><span className="font-mono">{lot.expiryAcknowledgementRequiredQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.qualityUnavailableQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-slate-700"><span>Quality unavailable:</span><span className="font-mono">{lot.qualityUnavailableQty.toLocaleString()} {item.uom}</span></div>}
-                      <div className="flex justify-between gap-2 text-text-grey"><span>Stock state:</span><span className="font-semibold text-slate-800 lowercase">{lot.lotStatus}</span></div>
+                      <div className="flex justify-between gap-2 text-text-grey"><span>Stock state:</span><span className="font-semibold text-slate-800">{stockStateLabel(lot.lotStatus)}</span></div>
+                      {canManageMigration && lot.lotStatus === "palletization_pending" && lot.migrationBatchId && (
+                        <Link href={`/migration/pallet-builder?batch=${encodeURIComponent(lot.migrationBatchId)}`} className="inline-flex min-h-11 items-center font-label text-label font-semibold text-brand-blue underline underline-offset-2">
+                          Build pallet for this migration
+                        </Link>
+                      )}
                       <LotQrViewer lotId={lot.lotId} lotNumber={lot.lotNumber} itemCode={item.itemCode} compact />
                     </div>
                   </details>
@@ -609,7 +620,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                               : "bg-status-pending/15 text-status-pending"
                           }`}
                         >
-                          {lot.lotStatus}
+                          {stockStateLabel(lot.lotStatus)}
                         </span>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 font-mono">
@@ -626,6 +637,11 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
                         <span>Manufactured: {lot.manufactureDate ? formatCalendarDate(lot.manufactureDate) : "Not dated"}</span>
                         <span>Expires: {lot.expiryDate ? formatCalendarDate(lot.expiryDate) : "Not dated"}</span>
                       </div>
+                      {canManageMigration && lot.lotStatus === "palletization_pending" && lot.migrationBatchId && (
+                        <Link href={`/migration/pallet-builder?batch=${encodeURIComponent(lot.migrationBatchId)}`} className="inline-flex min-h-11 items-center font-label text-label font-semibold text-brand-blue underline underline-offset-2">
+                          Build pallet for this migration
+                        </Link>
+                      )}
                       <div className="pt-2 border-t border-slate-200/60 flex justify-end">
                         <LotQrViewer
                           lotId={lot.lotId}

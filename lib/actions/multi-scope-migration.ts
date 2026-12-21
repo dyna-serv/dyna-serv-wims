@@ -622,15 +622,14 @@ export async function approveMigration(
   if (review.scopes.some((scope) => scope.openingCount > 0)) {
     const openingPlan = await getOpeningPalletPlan(batchId);
     if (!openingPlan.ok) return openingPlan;
-    if (
-      openingPlan.unresolved.length ||
-      !openingPlan.reconciliation.complete ||
-      openingPlan.pallets.some((pallet) => !pallet.locationVerified)
-    )
+    if (openingPlan.unresolved.length || openingPlan.rows.some((row) =>
+      !row.countAttested || row.countedQuantity === null ||
+      (row.countedQuantity !== row.bookQuantity && !row.varianceResolutionNote?.trim())
+    ))
       return {
         ok: false,
         error:
-          "Count every opening balance, verify each Pallet ID and location, and reconcile every physical pallet manifest before approval.",
+          "Confirm the physical count for every opening balance and record a reason for each variance before approval. Pallet building can happen after migration.",
       };
   }
   const result = await withRlsTransaction(deps, async (tx, session) => {
@@ -1363,8 +1362,10 @@ export async function commitMigration(
       },
     );
   } catch (error) {
-    if (error instanceof OpeningStockCommitError)
-      return { ok: false, error: error.message };
+    if (error instanceof OpeningStockCommitError) {
+      console.error("Opening stock migration commit failed", error);
+      return { ok: false, error: "Opening stock could not be committed. Review the pallet and location details, then try again." };
+    }
     throw error;
   }
   if (result.kind === "unauthenticated")

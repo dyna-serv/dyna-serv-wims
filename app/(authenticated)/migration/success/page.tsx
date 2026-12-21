@@ -26,6 +26,9 @@ export default async function MigrationSuccessPage({ searchParams }: MigrationSu
       </div>
     );
   }
+  if (batchResult.batch.profileKey !== "ubot-vmi-v1") {
+    redirect(`/migration/pallet-builder?batch=${encodeURIComponent(batchResult.batch.id)}`);
+  }
   const rowSummary = "Opening balances are imported as item, lot, and location quantities. Confirm physical pallet contents before this stock is available for pallet-based picking.";
   const labelsResult = params.batch ? await getMigratedLotQrLabels(params.batch) : null;
   const labels = labelsResult?.ok ? labelsResult.labels : [];

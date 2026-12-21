@@ -48,4 +48,14 @@ describe("buildStockAllocationPreview", () => {
       ok: false, strategy: "FIFO", error: "insufficient_stock",
     });
   });
+
+  it("keeps palletization-pending migrated stock out of allocation", () => {
+    expect(buildStockAllocationPreview([
+      { ...baseRow, lotStatus: "palletization_pending", qtyRemaining: 80 },
+    ], "item-1", 1)).toEqual({
+      ok: false,
+      strategy: "FIFO",
+      error: "insufficient_stock",
+    });
+  });
 });
