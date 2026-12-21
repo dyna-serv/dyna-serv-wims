@@ -1,10 +1,16 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { reportRangeInstants, type ReportRange } from "@/lib/reports/filters";
+import { previousReportRange, reportRangeInstants, type ReportRange } from "@/lib/reports/filters";
+import { resolveManilaLedgerDate } from "@/lib/billing/vmi-manila-time";
 
 export type ModelMonetizationReport = {
+  snapshotAsOf: string;
   vmi: { currency: string; billedCbmDays: number; storageCharges: number; daily: { date: string; cbmDays: number; charges: number }[] };
   trading: { currency: string; salesRevenue: number; cogs: number; grossMargin: number; ownedStockCost: number; agedStockCost: number; noSalesInPeriodCost: number; daily: { date: string; revenue: number; cogs: number; margin: number }[] };
+  comparison: {
+    vmi: { billedCbmDays: number | null; storageCharges: number | null };
+    trading: { salesRevenue: number | null; cogs: number | null; grossMargin: number | null };
+  };
 };
 
 const n = (value: unknown) => Number(value ?? 0);
@@ -12,13 +18,15 @@ const n = (value: unknown) => Number(value ?? 0);
 /** Capability-gated caller only. Uses the same canonical source ledgers as Billing & Pricing. */
 export async function getModelMonetizationReport(range: ReportRange): Promise<ModelMonetizationReport> {
   const { startDate, endDate } = reportRangeInstants(range);
+  const priorRange = previousReportRange(range);
+  const { startDate: priorStartDate } = reportRangeInstants(priorRange);
   const [vmiRows, tradingRows, stockRows] = await Promise.all([
     db.execute<{ date: string; cbm_days: string; charges: string }>(sql`
       SELECT ledger_date::text AS date,
         COALESCE(SUM(billed_balance_cbm), 0)::text AS cbm_days,
         COALESCE(SUM(storage_amount_usd), 0)::text AS charges
       FROM vmi_daily_balance_ledger
-      WHERE ledger_date >= ${range.from}::date
+      WHERE ledger_date >= ${priorRange.from}::date
         AND ledger_date <= ${range.to}::date
       GROUP BY ledger_date ORDER BY ledger_date`),
     db.execute<{ date: string; revenue: string; cogs: string; currency: string }>(sql`
@@ -30,7 +38,7 @@ export async function getModelMonetizationReport(range: ReportRange): Promise<Mo
       JOIN pick_lists pl ON pl.id = pli.pick_list_id
       WHERE til.direction = 'sale' AND pl.flow_type = 'trading'::flow_type
         AND pl.status = 'dispatched'::pick_list_status
-        AND til.locked_at >= ${startDate.toISOString()}::timestamptz
+        AND til.locked_at >= ${priorStartDate.toISOString()}::timestamptz
         AND til.locked_at <= ${endDate.toISOString()}::timestamptz
       GROUP BY 1, til.currency ORDER BY 1`),
     db.execute<{ owned_cost: string; aged_cost: string; no_sales_cost: string; currencies: string | null }>(sql`
@@ -58,15 +66,37 @@ export async function getModelMonetizationReport(range: ReportRange): Promise<Mo
         string_agg(DISTINCT currency, ',') AS currencies
       FROM lot_cost`),
   ]);
-  const tradingCurrencies = new Set(tradingRows.rows.map((r) => r.currency));
+  const currentVmiRows = vmiRows.rows.filter((row) => row.date >= range.from && row.date <= range.to);
+  const previousVmiRows = vmiRows.rows.filter((row) => row.date >= priorRange.from && row.date <= priorRange.to);
+  const currentTradingRows = tradingRows.rows.filter((row) => row.date >= range.from && row.date <= range.to);
+  const previousTradingRows = tradingRows.rows.filter((row) => row.date >= priorRange.from && row.date <= priorRange.to);
+  const tradingCurrencies = new Set(currentTradingRows.map((r) => r.currency));
+  const previousTradingCurrencies = new Set(previousTradingRows.map((r) => r.currency));
   const stockCurrencies = new Set((stockRows.rows[0]?.currencies ?? "").split(",").filter(Boolean));
+  const reportCurrency = [...tradingCurrencies][0] ?? [...stockCurrencies][0] ?? [...previousTradingCurrencies][0] ?? "USD";
   if (tradingCurrencies.size > 1 || stockCurrencies.size > 1 || (tradingCurrencies.size && stockCurrencies.size && [...tradingCurrencies][0] !== [...stockCurrencies][0])) {
     throw new Error("Trading report contains multiple currencies and no approved conversion source.");
   }
-  const vmiDaily = vmiRows.rows.map((r) => ({ date: r.date, cbmDays: n(r.cbm_days), charges: n(r.charges) }));
-  const tradingDaily = tradingRows.rows.map((r) => ({ date: r.date, revenue: n(r.revenue), cogs: n(r.cogs), margin: n(r.revenue) - n(r.cogs) }));
+  const vmiDaily = currentVmiRows.map((r) => ({ date: r.date, cbmDays: n(r.cbm_days), charges: n(r.charges) }));
+  const tradingDaily = currentTradingRows.map((r) => ({ date: r.date, revenue: n(r.revenue), cogs: n(r.cogs), margin: n(r.revenue) - n(r.cogs) }));
+  const previousRevenue = previousTradingRows.reduce((sum, row) => sum + (row.currency === reportCurrency ? n(row.revenue) : 0), 0);
+  const previousCogs = previousTradingRows.reduce((sum, row) => sum + (row.currency === reportCurrency ? n(row.cogs) : 0), 0);
+  const tradingComparisonAvailable = previousTradingRows.length > 0 && previousTradingCurrencies.size === 1
+    && [...previousTradingCurrencies][0] === reportCurrency;
   return {
+    snapshotAsOf: resolveManilaLedgerDate(new Date()),
     vmi: { currency: "USD", billedCbmDays: vmiDaily.reduce((s, r) => s + r.cbmDays, 0), storageCharges: vmiDaily.reduce((s, r) => s + r.charges, 0), daily: vmiDaily },
-    trading: { currency: [...tradingCurrencies][0] ?? [...stockCurrencies][0] ?? "USD", salesRevenue: tradingDaily.reduce((s, r) => s + r.revenue, 0), cogs: tradingDaily.reduce((s, r) => s + r.cogs, 0), grossMargin: tradingDaily.reduce((s, r) => s + r.margin, 0), ownedStockCost: n(stockRows.rows[0]?.owned_cost), agedStockCost: n(stockRows.rows[0]?.aged_cost), noSalesInPeriodCost: n(stockRows.rows[0]?.no_sales_cost), daily: tradingDaily },
+    trading: { currency: reportCurrency, salesRevenue: tradingDaily.reduce((s, r) => s + r.revenue, 0), cogs: tradingDaily.reduce((s, r) => s + r.cogs, 0), grossMargin: tradingDaily.reduce((s, r) => s + r.margin, 0), ownedStockCost: n(stockRows.rows[0]?.owned_cost), agedStockCost: n(stockRows.rows[0]?.aged_cost), noSalesInPeriodCost: n(stockRows.rows[0]?.no_sales_cost), daily: tradingDaily },
+    comparison: {
+      vmi: {
+        billedCbmDays: previousVmiRows.length ? previousVmiRows.reduce((sum, row) => sum + n(row.cbm_days), 0) : null,
+        storageCharges: previousVmiRows.length ? previousVmiRows.reduce((sum, row) => sum + n(row.charges), 0) : null,
+      },
+      trading: {
+        salesRevenue: tradingComparisonAvailable ? previousRevenue : null,
+        cogs: tradingComparisonAvailable ? previousCogs : null,
+        grossMargin: tradingComparisonAvailable ? previousRevenue - previousCogs : null,
+      },
+    },
   };
 }

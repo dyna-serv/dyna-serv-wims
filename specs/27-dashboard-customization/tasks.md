@@ -1,6 +1,9 @@
 # Dashboard Customization — Tasks
 
 The [daily productivity tasks](daily-productivity-amendment/tasks.md) record the separately approved amendment.
+The approved [office visual refresh tasks](office-visual-refresh-amendment/tasks.md)
+add compact chart-led office presentation. Keep those tasks unchecked until
+implementation and verification evidence is recorded.
 
 Status: Approved
 Updated: 2026-12-10

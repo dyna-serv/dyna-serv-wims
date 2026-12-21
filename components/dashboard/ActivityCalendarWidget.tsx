@@ -166,7 +166,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar", compact = 
   return (
     <section ref={containerRef} data-dashboard-widget="activity-calendar" data-testid="activity-calendar-widget" aria-labelledby={`${id}-title`} className={`min-w-0 rounded-xl border border-border bg-surface-white shadow-elevation-1 ${compact ? "flex h-full flex-col p-3" : "p-3"}`}>
       <div className={`flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border ${compact ? "pb-1" : "pb-2"}`}>
-        <h2 id={`${id}-title`} className="flex min-w-0 items-center gap-2 font-body text-[16px] font-semibold leading-5 text-on-surface">
+        <h2 id={`${id}-title`} className="flex min-w-0 items-center gap-2 font-body text-[14px] font-semibold leading-5 text-on-surface">
           <Calendar size={18} className="shrink-0 text-brand-navy" aria-hidden="true" />
           <span>{title}</span>
         </h2>

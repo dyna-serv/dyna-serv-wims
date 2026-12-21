@@ -17,16 +17,17 @@ const accentClass: Record<KpiTileAccent, string> = {
 export type KpiTileProps = {
   label: string;
   value: number | string;
-  trend?: Trend;
+  trend: Trend;
+  comparisonLabel: string;
   icon: ReactNode;
   accent: KpiTileAccent;
   linkTo?: string;
 };
 
-export function KpiTile({ label, value, trend, icon, accent, linkTo }: KpiTileProps) {
-  const ariaLabel = trend ? `${label}: ${value}, ${trendLabel(trend)}` : `${label}: ${value}`;
+export function KpiTile({ label, value, trend, comparisonLabel, icon, accent, linkTo }: KpiTileProps) {
+  const ariaLabel = `${label}: ${value}, ${trendLabel(trend)} vs ${comparisonLabel}`;
   const tileClass =
-    "flex min-w-0 items-center gap-3.5 rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-all duration-150 hover:scale-[1.02] hover:shadow-md";
+    "flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface-white p-4 transition-colors duration-150 hover:border-brand-navy/40 motion-reduce:transition-none";
 
   const inner = (
     <Fragment>
@@ -37,16 +38,14 @@ export function KpiTile({ label, value, trend, icon, accent, linkTo }: KpiTilePr
         {icon}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="font-heading text-2xl font-bold text-on-surface leading-none">{value}</div>
-        <div className="mt-1 wrap-break-word text-[11px] font-semibold uppercase tracking-wider text-text-grey leading-tight">
+        <div className="font-heading text-[24px] font-semibold tabular-nums text-on-surface leading-7">{value}</div>
+        <div className="mt-1 wrap-break-word text-[14px] font-medium leading-5 text-text-grey">
           {label}
         </div>
-        {trend && (
-          <div className={`mt-1 flex items-center gap-1 font-label text-xs font-semibold ${trendClass(trend.direction)}`}>
-            <span aria-hidden="true">{trendSymbol(trend.direction)}</span>
-            <span>{trend.pct}%</span>
-          </div>
-        )}
+        <div className={`mt-1 flex items-center gap-1 font-label text-[14px] leading-5 font-medium ${trendClass(trend.direction)}`}>
+          <span aria-hidden="true">{trendSymbol(trend.direction)}</span>
+          <span>{trend.direction === "flat" ? `No change vs ${comparisonLabel}` : `${trend.pct}% vs ${comparisonLabel}`}</span>
+        </div>
       </div>
     </Fragment>
   );

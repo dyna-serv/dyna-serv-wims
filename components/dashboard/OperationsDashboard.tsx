@@ -218,14 +218,14 @@ export function OperationsDashboard({
 
       {/* Keep chart order and controls consistent at every viewport. */}
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-6">
-        <div className="min-w-0 xl:col-span-2"><FlowMovementChart initialData={flowData} /></div>
+        <div className="min-w-0 xl:col-span-2"><FlowMovementChart initialData={flowData} comparison={kpis?.movementComparison} /></div>
         <div className="min-w-0"><LocationOccupancyChart initialData={occupancyData} /></div>
         <div className="min-w-0"><DeliveryPerformanceChart initialData={filteredDeliveryPerformance} /></div>
       </div>
 
       <section aria-labelledby="recent-activity-heading" className="rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="recent-activity-heading" className="font-heading text-headline-sm font-bold text-brand-navy">Recent activity</h2>
+          <h2 id="recent-activity-heading" className="font-heading text-[14px] leading-5 font-bold text-brand-navy">Recent activity</h2>
           <span className="font-label text-label-xs font-bold uppercase tracking-wide text-text-grey">Live feed</span>
         </div>
         {recentActivity.length > 0 ? (

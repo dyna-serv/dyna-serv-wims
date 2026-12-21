@@ -37,6 +37,52 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
     const includeReceiving = options.includeReceiving ?? true;
     const includePickLists = options.includePickLists ?? true;
     const inventoryPosition = await getInventoryPositionSummary(db);
+    const comparisonEnd = new Date();
+    const currentStart = new Date(comparisonEnd.valueOf() - 7 * 86_400_000);
+    const previousStart = new Date(comparisonEnd.valueOf() - 14 * 86_400_000);
+    const movementRows = await db.select({
+      flowType: inventoryTransactions.flowType,
+      currentInbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.createdAt} >= ${currentStart} and ${inventoryTransactions.movementType} = 'receiving' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+      previousInbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.createdAt} < ${currentStart} and ${inventoryTransactions.movementType} = 'receiving' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+      currentOutbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.createdAt} >= ${currentStart} and ${inventoryTransactions.movementType} = 'pick' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+      previousOutbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.createdAt} < ${currentStart} and ${inventoryTransactions.movementType} = 'pick' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+    }).from(inventoryTransactions).where(and(
+      gte(inventoryTransactions.createdAt, previousStart),
+      lt(inventoryTransactions.createdAt, comparisonEnd),
+      eq(inventoryTransactions.originType, "operational"),
+      inArray(inventoryTransactions.movementType, ["receiving", "pick"]),
+    )).groupBy(inventoryTransactions.flowType);
+    const periodComparison = (current: number, previous: number) => ({
+      current,
+      previous,
+      percentChange: previous > 0 ? Number((((current - previous) / previous) * 100).toFixed(1)) : null,
+      currentLabel: "Last 7 days",
+      previousLabel: "Previous 7 days",
+    });
+    const flowMovement = {
+      vmi: { currentInbound: 0, previousInbound: 0, currentOutbound: 0, previousOutbound: 0 },
+      trading: { currentInbound: 0, previousInbound: 0, currentOutbound: 0, previousOutbound: 0 },
+      supplies: { currentInbound: 0, previousInbound: 0, currentOutbound: 0, previousOutbound: 0 },
+    };
+    for (const row of movementRows) flowMovement[row.flowType] = {
+      currentInbound: row.currentInbound,
+      previousInbound: row.previousInbound,
+      currentOutbound: row.currentOutbound,
+      previousOutbound: row.previousOutbound,
+    };
+    const allMovement = Object.values(flowMovement).reduce((all, flow) => ({
+      currentInbound: all.currentInbound + flow.currentInbound,
+      previousInbound: all.previousInbound + flow.previousInbound,
+      currentOutbound: all.currentOutbound + flow.currentOutbound,
+      previousOutbound: all.previousOutbound + flow.previousOutbound,
+    }), { currentInbound: 0, previousInbound: 0, currentOutbound: 0, previousOutbound: 0 });
+    const movementComparison = Object.fromEntries([
+      ["all", allMovement], ...Object.entries(flowMovement),
+    ].map(([flow, values]) => {
+      const inbound = periodComparison(values.currentInbound, values.previousInbound);
+      const outbound = periodComparison(values.currentOutbound, values.previousOutbound);
+      return [flow, { inbound, outbound, total: periodComparison(inbound.current + outbound.current, inbound.previous + outbound.previous) }];
+    })) as DashboardKpiData["movementComparison"];
     // A. Valuation (Lots available quantity * items unit/buying price grouped by flow type)
     const valuationRows = includeFinancial ? await db
       .select({
@@ -133,6 +179,7 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
       .from(vmiBillingPeriods) : [];
 
     return {
+      movementComparison,
       valuation: {
         total: totalValuation,
         trendPct: 0,

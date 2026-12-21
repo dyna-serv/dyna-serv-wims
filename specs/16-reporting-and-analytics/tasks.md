@@ -366,3 +366,10 @@ second-approver sign-off recorded in
 Implementation dependencies: Specs 12 and 13 remain the billing source owners;
 this report consumes their canonical data and does not change their pricing,
 posting, or settlement behavior.
+
+## Office dashboard and reports visual refresh (2026-12-21)
+
+See `office-visual-refresh-amendment/tasks.md` for the approved hierarchy,
+comparison, motion, chart-selection, state, and customization checklist. Keep
+both this checklist and the linked amendment open until runtime and browser
+verification evidence is recorded.

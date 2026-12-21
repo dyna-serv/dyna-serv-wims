@@ -109,7 +109,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-slate-100 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="font-heading text-headline-sm font-bold text-brand-navy flex items-center gap-2">
+            <h2 className="font-heading text-[14px] leading-5 font-bold text-brand-navy flex items-center gap-2">
               <Flame size={19} className="text-amber-500" />
               <span>Location Intelligence &amp; Bin Activity Heatmap</span>
             </h2>

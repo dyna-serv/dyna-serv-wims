@@ -4,6 +4,9 @@ The [report workspace amendment](report-workspace-amendment.md) defines the
 separate browser preference store, panel permissions and layout editor.
 The [model-specific value and monetization amendment](amendment-model-specific-value-and-monetization.md)
 defines the approved model-specific reporting and Billing & Pricing connection.
+The [office visual refresh amendment](office-visual-refresh-amendment/requirements.md)
+updates office panel typography, chart hierarchy and motion while preserving
+the report workspace customization contract.
 
 Status: Approved
 Updated: 2026-08-06

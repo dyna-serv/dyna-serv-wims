@@ -20,12 +20,12 @@ import { WarehouseReportsHub } from "@/components/reports/WarehouseReportsHub";
 import { db } from "@/lib/db/client";
 import { getDocumentTemplate } from "@/lib/documents/document-template";
 import {
-  getReportsExecutiveKpis,
   getVmiBillingReconciliationReport,
   getTradingMarginReport,
   getThroughputReport,
   getDeliveryPerformanceReport,
   getReportArchiveList,
+  getMovementComparisonReport,
 } from "@/lib/db/queries/reports";
 import { getDashboardHeatmapData } from "@/lib/db/queries/dashboard";
 import { reportRangeFromParams } from "@/lib/reports/filters";
@@ -98,7 +98,6 @@ export default async function ReportsPage({
 
   // Fetch live reports datasets in parallel
   const [
-    kpis,
     vmiBillingRows,
     tradingMargin,
     throughput,
@@ -107,8 +106,8 @@ export default async function ReportsPage({
     heatmap,
     monetization,
     documentTemplate,
+    movementComparison,
   ] = await Promise.all([
-    loadReport(() => getReportsExecutiveKpis(canReadFinancial)),
     canReadFinancial
       ? loadReport(getVmiBillingReconciliationReport)
       : Promise.resolve([]),
@@ -121,12 +120,13 @@ export default async function ReportsPage({
     loadReport(() => getDashboardHeatmapData(heatmapMonth)),
     canReadFinancial ? loadReport(() => getModelMonetizationReport(reportRange)) : Promise.resolve(undefined),
     getDocumentTemplate(db),
+    loadReport(() => getMovementComparisonReport(reportRange)),
   ]);
 
   return (
     <div className="mx-auto max-w-container px-4 py-4 sm:px-6 lg:px-8 lg:py-5">
       <WarehouseReportsHub
-        kpis={kpis}
+        movementComparison={movementComparison}
         vmiBillingRows={vmiBillingRows}
         tradingMargin={tradingMargin}
         throughput={throughput}
