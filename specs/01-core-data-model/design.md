@@ -1211,3 +1211,18 @@ failed WRR create leaves the draft available for recovery.
 Migration/RLS/security dependencies are the explicit `02` amendment. Do not
 infer a new `wrr_status`; ordinary staged WRRs are still created only by the
 existing validated `createWrr` command.
+
+## Approved amendment — source-specific outbound discrepancy evidence (2026-12-21)
+
+Add `outbound_pallet_discrepancies` linked to one exact outbound manifest line,
+manifest source, and allocation. Freeze the source Pallet ID, pallet-content
+ID, source location, expected quantity, and content/allocation freshness
+timestamps. Keep append-only recount and decision events. A count or approval
+alone cannot change stock or resolve the case. Resolution is one idempotent
+transaction that locks and reconciles the exact source content, reservation,
+inventory balance, and any independently approved FIFO/FEFO alternate. A
+distinct `pick_recovery.approve` actor is required. Unidentified extras remain
+blocked unless their provenance is verified.
+
+Approval: Product Owner User; second approver System standing approval
+convention, 2026-12-21.

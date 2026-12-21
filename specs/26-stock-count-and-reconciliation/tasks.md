@@ -51,3 +51,21 @@ UAT completion.
 
 - Technical Lead: User / System, 2026-10-27
 - Product/Operations Lead: User / System, 2026-10-27
+
+## Approved task amendment — pallet-specific stock count (2026-12-21)
+
+- [ ] Add exact Pallet ID, pallet content, location, and matching balance/version
+  references to every count line; prevent item/lot/location-only evidence from
+  posting as a pallet-aware count.
+- [ ] Snapshot and lock pallet content, pallet-location allocation, balance,
+  and reservation state; atomically post exact-content and aggregate balance
+  adjustments with immutable inventory transaction, count event, and audit.
+- [ ] Add RLS and real-PostgreSQL tests for exact provenance, stale source,
+  concurrency, rollback, idempotency, quantity conservation, and committed
+  reservations. Verify unidentified stock remains blocked.
+- [ ] Review 375px/430px floor count entry for keyboard/scanner fallback,
+  accessible labels, feedback states, and readable touch targets; keep raw
+  internal carton IDs hidden.
+
+Approval: Product Owner User; second approver System standing approval
+convention, 2026-12-21.

@@ -262,3 +262,16 @@ Sign-offs: Product Owner — User, 2026-12-10 (in conversation); second sign-off
 - [ ] RLS checks: update rights for `scan_mode` and `proof_requirement` follow `items.manage` and `parties.manage`. `rbac-rls-reviewer` review before sign-off.
 - [ ] Audit: a change to either field writes an `audit_log` row.
 - [ ] Update `06` item and party forms (screen O9, O10) after this migration.
+
+## Approved task amendment — source-specific outbound discrepancy evidence (2026-12-21)
+
+- [ ] Implement exact manifest/source/allocation discrepancy rows and immutable
+  source Pallet ID/content/location freshness snapshots with append-only events.
+- [ ] Implement independent `pick_recovery.approve` and an idempotent atomic
+  resolver for source content, reservations, canonical balances, and approved
+  FIFO/FEFO alternate recovery. Count or approval alone must not mutate stock.
+- [ ] Verify default-deny RLS, retries, concurrency, rollback, source quantity
+  conservation, and pause/cancel interactions against disposable PostgreSQL.
+
+Approval: Product Owner User; second approver System standing approval
+convention, 2026-12-21.

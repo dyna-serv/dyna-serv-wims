@@ -58,6 +58,7 @@
 // Expected failure mode if page were absent: "Cannot find module '../[wrrId]/page'".
 
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 
 describe("WrrDetailPage (app/(authenticated)/receiving/[wrrId]/page.tsx)", () => {
   // R2.2 / R10.1 — the page module must exist and export a default Server
@@ -108,5 +109,16 @@ describe("WrrDetailPage (app/(authenticated)/receiving/[wrrId]/page.tsx)", () =>
   it("AC R2.5: recordScan action is exported from lib/actions/receiving (floor scan gateway)", async () => {
     const actions = await import("@/lib/actions/receiving");
     expect(typeof actions.recordScan).toBe("function");
+  });
+
+  it("requires a resolution reason and exposes confirmed failure/success feedback", () => {
+    const source = readFileSync(new URL("../[wrrId]/page.tsx", import.meta.url), "utf8");
+    expect(source).toMatch(/name="notes" required minLength=\{3\}/);
+    expect(source).toMatch(/discrepancyError=resolution_failed/);
+    expect(source).toMatch(/discrepancyResult=resolved/);
+    expect(source).toContain('role="alert"');
+    expect(source).toContain("The discrepancy was not resolved. Refresh the record and try again.");
+    expect(source).toContain('role="status"');
+    expect(source).toContain("The discrepancy resolution was recorded. Review the updated status below.");
   });
 });

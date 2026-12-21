@@ -63,7 +63,7 @@ const FLOW_LABELS: Record<string, string> = {
 
 interface PageProps {
   params: Promise<{ wrrId: string }>;
-  searchParams?: Promise<{ startError?: string }>;
+  searchParams?: Promise<{ startError?: string; discrepancyError?: string; discrepancyResult?: string }>;
 }
 
 const START_RECEIVING_ERRORS: Record<string, string> = {
@@ -76,7 +76,8 @@ const START_RECEIVING_ERRORS: Record<string, string> = {
 
 export default async function WrrDetailPage({ params, searchParams }: PageProps) {
   const { wrrId } = await params;
-  const startError = (await searchParams)?.startError;
+  const query = (await searchParams) ?? {};
+  const startError = query.startError;
   const resolver = await createPageResolver();
 
   // Gate: receiving.view — read-only detail/review surface visible to any staff
@@ -130,8 +131,9 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
     const discrepancyId = String(formData.get("discrepancyId") ?? "");
     const resolution = String(formData.get("resolution") ?? "");
     const notes = String(formData.get("notes") ?? "");
-    await resolveReceivingDiscrepancy(discrepancyId, resolution, notes);
-    redirect(`/receiving/${wrrId}`);
+    const result = await resolveReceivingDiscrepancy(discrepancyId, resolution, notes);
+    if (!result.ok) redirect(`/receiving/${wrrId}?discrepancyError=resolution_failed`);
+    redirect(`/receiving/${wrrId}?discrepancyResult=resolved`);
   }
   const inspectionAllocations = putawayAllocations.filter(
     (a) =>
@@ -366,6 +368,8 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
             </div>
             <span className="rounded-full bg-status-held/10 px-3 py-1 font-label text-label font-bold text-status-held">{discrepancies.filter((d) => d.status === "open").length} Open</span>
           </div>
+          {query.discrepancyError && <p role="alert" className="mt-3 rounded-lg border border-rose-300 bg-rose-50 p-3 font-body text-body-md text-rose-900">The discrepancy was not resolved. Refresh the record and try again.</p>}
+          {query.discrepancyResult === "resolved" && <p role="status" className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 font-body text-body-md text-emerald-950">The discrepancy resolution was recorded. Review the updated status below.</p>}
           <div className="mt-4 space-y-3">
             {discrepancies.map((discrepancy) => (
               <div key={discrepancy.id} className="rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 p-4">
@@ -379,7 +383,7 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
                   <form action={handleResolveDiscrepancy} className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                     <input type="hidden" name="discrepancyId" value={discrepancy.id} />
                     <label className="font-label text-label font-bold text-text-grey">Resolution<SearchableSelect name="resolution" required defaultValue="" className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface"><option value="" disabled>Select resolution</option><option value="vendor_short_shipped">Vendor short-shipped</option><option value="backorder_expected">Backorder expected</option><option value="replacement_requested">Replacement requested</option><option value="credit_claim_filed">Credit / claim filed</option><option value="variance_accepted">Variance accepted</option><option value="other">Other</option></SearchableSelect></label>
-                    <label className="font-label text-label font-bold text-text-grey">Notes<span className="sr-only">Resolution notes</span><input name="notes" placeholder="Optional notes" className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface" /></label>
+                    <label className="font-label text-label font-bold text-text-grey">Resolution notes<span className="sr-only">Required resolution reason</span><input name="notes" required minLength={3} placeholder="Explain the resolution" className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface" /></label>
                     <button type="submit" className="h-11 rounded-lg bg-primary px-4 font-label text-label font-bold text-white">Resolve</button>
                   </form>
                 ) : (

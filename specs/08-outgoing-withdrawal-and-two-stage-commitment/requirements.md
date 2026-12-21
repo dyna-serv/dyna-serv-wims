@@ -164,6 +164,16 @@ a scan. Dispatch verifies the outbound pallet ID and its frozen manifest.
 Earlier implementation details in this section have been retired; current
 requirements are defined in R3 and the 2026-12-17 pallet-only amendment.
 
+## Approved amendment — source-specific outbound discrepancy recount (2026-12-21)
+
+1. A missing, damaged, wrong, or extra outbound item/lot count SHALL open a durable discrepancy linked to the exact frozen manifest line and exact manifest source/allocation. It SHALL preserve the source Pallet ID, pallet-content ID, source location, expected cartons/base quantity, observed cartons/base quantity, actor, timestamp, reason, and allocation version.
+2. Aggregate item/lot count evidence SHALL NOT close a source discrepancy. A recount SHALL be recorded against the same source allocation and physical pallet content; changed counts require a reason and append-only event history.
+3. Resolution SHALL require a distinct `pick_recovery.approve` actor. Count, recount, or approval alone SHALL NOT mutate source stock. One atomic online transaction SHALL revalidate and reconcile source content, allocation reservation, physical observation, and demand before resolving the case.
+4. Alternate recovery SHALL identify an exact item/lot/location/source Pallet ID allocation, follow the approved FIFO/FEFO order, and require independent approval before reservation. Unidentified extra stock SHALL remain blocked until its provenance is verified; it SHALL NOT be added to the manifest or inventory by counting alone.
+5. A stale version, concurrent recount/dispatch, mismatched provenance, or retry with a different operation request SHALL leave the discrepancy open and all stock/reservation quantities unchanged. A repeated idempotency key SHALL return the original confirmed result.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-21; second approver System standing approval convention. Runtime, PostgreSQL/RLS, concurrency, rollback, and production migration verification remain open.
+
 ## Material expiry policy amendment (2026-11-04)
 
 Status: Approved

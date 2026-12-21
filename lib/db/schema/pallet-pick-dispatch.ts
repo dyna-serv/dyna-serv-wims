@@ -1,4 +1,4 @@
-import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { pickListItems, pickLists } from "./pick_lists";
 import { pallets } from "./pallets";
@@ -139,3 +139,54 @@ export const outboundPalletObservationEvents = pgTable("outbound_pallet_observat
   actorUserId: uuid("actor_user_id").references(() => userProfiles.id).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({ timelineIdx: index("outbound_observation_events_timeline_idx").on(table.observationId, table.createdAt) }));
+
+export const outboundPalletDiscrepancies = pgTable("outbound_pallet_discrepancies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  operationRequestId: uuid("operation_request_id").notNull().unique(),
+  manifestLineId: uuid("manifest_line_id").references(() => outboundPalletManifestLines.id, { onDelete: "restrict" }).notNull(),
+  manifestSourceId: uuid("manifest_source_id").references(() => outboundPalletManifestSources.id, { onDelete: "restrict" }).notNull(),
+  allocationId: uuid("allocation_id").references(() => palletPickAllocations.id, { onDelete: "restrict" }).notNull(),
+  sourcePalletId: uuid("source_pallet_id").references(() => pallets.id, { onDelete: "restrict" }).notNull(),
+  palletContentId: uuid("pallet_content_id").references(() => palletContents.id, { onDelete: "restrict" }).notNull(),
+  sourceLocationId: uuid("source_location_id").references(() => locations.id, { onDelete: "restrict" }).notNull(),
+  sourceContentUpdatedAt: timestamp("source_content_updated_at", { withTimezone: true }).notNull(),
+  sourceAllocationUpdatedAt: timestamp("source_allocation_updated_at", { withTimezone: true }).notNull(),
+  spqSnapshot: integer("spq_snapshot").notNull(),
+  expectedCartons: integer("expected_cartons").notNull(),
+  expectedQuantity: integer("expected_quantity").notNull(),
+  observedCartons: integer("observed_cartons"),
+  observedQuantity: integer("observed_quantity"),
+  condition: text("condition").$type<"missing" | "damaged" | "wrong_lot" | "extra">().notNull(),
+  status: text("status").$type<"open" | "recounted" | "approved" | "rejected" | "resolved">().notNull().default("open"),
+  openedByUserId: uuid("opened_by_user_id").references(() => userProfiles.id).notNull(),
+  openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+  recountByUserId: uuid("recount_by_user_id").references(() => userProfiles.id),
+  recountedAt: timestamp("recounted_at", { withTimezone: true }),
+  recountReason: text("recount_reason"),
+  approvedByUserId: uuid("approved_by_user_id").references(() => userProfiles.id),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  approvalRequestId: uuid("approval_request_id"),
+  decisionReason: text("decision_reason"),
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  expectedConserved: check("outbound_discrepancy_expected_conserved", sql`${table.expectedCartons} >= 0 AND ${table.expectedQuantity} = ${table.expectedCartons} * ${table.spqSnapshot}`),
+  observedConserved: check("outbound_discrepancy_observed_conserved", sql`(${table.observedCartons} IS NULL AND ${table.observedQuantity} IS NULL) OR (${table.observedCartons} >= 0 AND ${table.observedQuantity} = ${table.observedCartons} * ${table.spqSnapshot})`),
+  independentApproval: check("outbound_discrepancy_independent_approval", sql`${table.approvedByUserId} IS NULL OR (${table.approvedByUserId} <> ${table.recountByUserId} AND ${table.approvedByUserId} <> ${table.openedByUserId})`),
+  sourceIdx: index("outbound_discrepancy_source_idx").on(table.allocationId, table.status),
+  lineIdx: index("outbound_discrepancy_manifest_line_idx").on(table.manifestLineId, table.status),
+  oneUnresolved: uniqueIndex("outbound_discrepancy_one_unresolved_source").on(table.manifestLineId, table.manifestSourceId).where(sql`${table.status} <> 'resolved'`),
+}));
+
+export const outboundPalletDiscrepancyEvents = pgTable("outbound_pallet_discrepancy_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  discrepancyId: uuid("discrepancy_id").references(() => outboundPalletDiscrepancies.id, { onDelete: "restrict" }).notNull(),
+  eventType: text("event_type").notNull(),
+  previousState: jsonb("previous_state").$type<Record<string, unknown> | null>(),
+  currentState: jsonb("current_state").$type<Record<string, unknown>>().notNull(),
+  reason: text("reason").notNull(),
+  actorUserId: uuid("actor_user_id").references(() => userProfiles.id).notNull(),
+  requestId: uuid("request_id").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({ timelineIdx: index("outbound_discrepancy_events_timeline_idx").on(table.discrepancyId, table.createdAt) }));

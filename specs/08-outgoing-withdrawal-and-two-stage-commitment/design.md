@@ -413,3 +413,17 @@ The mobile floor layout uses a single-column sequence and clear stop cards; all 
 
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
+
+## Approved design amendment — source-specific outbound discrepancy recount (2026-12-21)
+
+Aggregate item/lot observations remain dispatch evidence, not a source
+reconciliation ledger. Each discrepancy binds one frozen manifest source to
+its exact allocation, pallet content, Pallet ID, and location. Recount evidence
+records physical cartons/base quantity, operator, time, and reason; a distinct
+`pick_recovery.approve` actor decides the disposition. Only an idempotent,
+transaction-bound resolver may update source content, reservations, balance,
+and approved alternate reservation together. Unidentified extras cannot be
+assigned stock provenance by counting alone.
+
+Approval: Product Owner User; second approver System standing approval
+convention, 2026-12-21.

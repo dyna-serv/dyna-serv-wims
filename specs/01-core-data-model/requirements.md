@@ -253,3 +253,18 @@ Decision recorded 2026-12-10 (Product Owner, in conversation). Closes gap G1 in 
 - **History rule:** changing either field never rewrites history. The proof level is stored on each pick stop at commitment. The scan mode in effect is stored on each receiving lot group at commit.
 - **Audit:** every change to either field is written to `audit_log`.
 - **Access:** writes require the existing `items.manage` and `parties.manage` capabilities. Reads follow the existing `items.read` and `parties.read` rules.
+
+## Approved amendment — source-specific outbound discrepancy evidence (2026-12-21)
+
+The canonical model SHALL link each outbound pallet discrepancy to one exact
+manifest line/source and allocation, and freeze its source Pallet ID, pallet
+content, location, expected/observed cartons and base quantity, source
+freshness, actors, reasons, approval request, and idempotency request. Recounts
+and decisions SHALL be append-only. A single authorized resolver SHALL
+revalidate and reconcile source content, reservations, balance, and any
+independently approved FIFO/FEFO alternate atomically. Count or approval alone
+cannot change inventory or close the case. Unidentified extras remain blocked
+pending verifiable provenance.
+
+Approval: Product Owner User; second approver System standing approval
+convention, 2026-12-21.

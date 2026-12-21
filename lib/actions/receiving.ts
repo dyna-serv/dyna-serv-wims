@@ -1660,22 +1660,33 @@ export async function closeWrrWithShortage(
 
   try {
     const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
-      const db = tx.db as DbLike;
-      const existing = await db
+        const txDb = tx.db as DbLike;
+        const existing = await txDb
         .select({ id: wrrDocuments.id, status: wrrDocuments.status })
         .from(wrrDocuments)
         .where(eq(wrrDocuments.id, wrrId))
-        .limit(1);
+          .limit(1)
+          .for("update");
 
       if (existing.length === 0) {
         return { ok: false, error: "not_found" };
       }
 
+        const openDiscrepancies = await txDb
+          .select({ id: receivingDiscrepancies.id })
+          .from(receivingDiscrepancies)
+          .where(and(eq(receivingDiscrepancies.wrrId, wrrId), eq(receivingDiscrepancies.status, "open")))
+          .limit(1)
+          .for("update");
+        if (openDiscrepancies.length > 0) {
+          return { ok: false, error: "Resolve every receiving discrepancy before closing this WRR." };
+        }
+
       if (existing[0].status === "confirmed") {
         return { ok: true };
       }
 
-      await db
+        await txDb
         .update(wrrDocuments)
         .set({
           status: "confirmed",

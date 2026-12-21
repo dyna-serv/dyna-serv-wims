@@ -68,6 +68,27 @@ distinct pallets or infer one pallet from position occupancy. See the approved
 - Stock View, FIFO/FEFO, Pick Lists, reports, and history read the resulting canonical balance.
 - Migration and Receiving remain separate and are not duplicated.
 
+## Approved amendment — pallet-specific stock count (2026-12-21)
+
+1. Every physical count line SHALL identify exactly one `pallet_contents.id`,
+   its parent Pallet ID, item, lot, and storage location. A balance-level line
+   aggregated across pallets is not physical count evidence.
+2. The server snapshot SHALL retain the exact pallet content and pallet-location
+   allocation quantities, their current update/version values, and the matching
+   lot-location balance/version. Unidentified or unlinked stock stays blocked.
+3. Posting SHALL lock and reconcile the counted pallet content, pallet-location
+   allocation, and lot-location balance together. It SHALL preserve carton/SPQ
+   rules, committed reservations, conservation, and immutable audit history.
+   Any stale source, missing pallet/content, moved location, or reservation
+   conflict requires a recount and cannot be repaired by changing a balance
+   alone.
+4. The count record and UI SHALL show Pallet ID, location, item/lot, cartons,
+   base-unit quantities, system snapshot, physical count, and variance. Raw
+   internal carton IDs remain hidden; no carton QR identity is introduced.
+
+Approval: Product Owner User; second approver System standing approval
+convention, 2026-12-21.
+
 ## Sign-off
 
 - Technical Lead: User / System, 2026-10-27

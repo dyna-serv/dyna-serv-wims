@@ -4161,3 +4161,18 @@ For the redesign, local `unslop` and `ui-ux-pro-max` guidance and current Apple
 HIG Charts, Motion, Accessibility, and Layout topics were reviewed and
 translated to accessible web patterns. No Apple-platform conformance is
 claimed.
+
+## 2026-12-21 — Receiving and pallet workflow reconciliation
+
+Receiving closure now locks the WRR and rejects unresolved OS&D rows. OS&D
+resolution requires an accountable note and records audit evidence in the same
+RLS transaction. The approved Spec 01/08 source-discrepancy amendment requires
+exact allocation/pallet-content/location recount, independent recovery
+approval, and atomic stock/reservation reconciliation. Spec 26 now requires
+pallet-specific count evidence and posting. Candidate discrepancy DDL replays
+on a synthetic baseline only; full canonical replay, source resolver, realistic
+RLS tests, and production application remain open.
+
+Read-only ledger review found 89 distinct rows; the list endpoint omits two
+rows whose SQL statements are null. The local migration map and full source
+comparison remain incomplete. No production migration was applied.

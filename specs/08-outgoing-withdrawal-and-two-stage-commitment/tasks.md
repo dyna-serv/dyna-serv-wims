@@ -66,3 +66,16 @@ Updated: 2026-12-17 — pallet-only, DRA/FIFO, route, and CRUD/pause decisions
 
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second sign-off: System standing approval convention, 2026-12-17.
+
+## Approved task amendment — source-specific outbound discrepancy recount (2026-12-21)
+
+- [ ] Persist source-linked discrepancy and append-only recount/decision evidence.
+- [ ] Require independent `pick_recovery.approve`; count or approval alone must
+  not change stock or close the case.
+- [ ] Reconcile exact source content/reservation and approved FIFO/FEFO alternate
+  atomically; keep unidentified extras blocked pending provenance.
+- [ ] Test retries, concurrency, rollback, RLS, conservation, and pause/cancel
+  interactions against disposable PostgreSQL.
+
+Approval: Product Owner User; second approver System standing approval
+convention, 2026-12-21.
