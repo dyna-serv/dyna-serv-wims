@@ -158,7 +158,7 @@ export function DataTable<TData>({
   initialSorting = [],
   enableGlobalSearch = true,
   searchLabel = "Search records",
-  searchPlaceholder = "Quick search records…",
+  searchPlaceholder,
   searchMaxLength,
   searchValue,
   onSearchValueChange,
@@ -321,6 +321,8 @@ export function DataTable<TData>({
   const desktopVisibility = tableBreakpoint === "md" ? "md:block" : "lg:block";
   const stackedVisibility = tableBreakpoint === "md" ? "md:hidden" : "lg:hidden";
   const isStickyColumn = (columnId: string) => stickyColumnIds.includes(columnId);
+  const searchContext = title?.replace(/\b(ledger|catalog|directory|register|table)\b/gi, "").replace(/\s+/g, " ").trim();
+  const resolvedSearchPlaceholder = searchPlaceholder ?? (searchContext ? `Search ${searchContext.toLocaleLowerCase()}…` : "Quick search records…");
   const searchControl = enableGlobalSearch ? (
     <AutosuggestSearchInput
       value={visibleGlobalFilter}
@@ -328,12 +330,12 @@ export function DataTable<TData>({
       onClear={() => handleGlobalSearchChange("")}
       suggestions={searchSuggestions}
       aria-label={searchLabel}
-      placeholder={searchPlaceholder}
+      placeholder={resolvedSearchPlaceholder}
       maxLength={searchMaxLength}
       suggestionsLabel={`${title ?? "Table"} search suggestions`}
       emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
       containerClassName={headerToolbarPlacement === "below-title" ? "w-full min-w-0 sm:w-80" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
-      inputClassName="h-11 w-full rounded-lg border border-border bg-surface pl-10 pr-10 text-sm text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+      inputClassName="h-11 w-full rounded-lg border border-border bg-surface pl-10 pr-10 text-sm text-ellipsis text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
     />
   ) : null;
   const filtersControl = filterableHeaders?.length || compactFilterContent ? (

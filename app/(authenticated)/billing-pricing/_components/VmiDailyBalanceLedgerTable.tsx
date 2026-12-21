@@ -149,14 +149,14 @@ export function VmiDailyBalanceLedgerTable({
       {/* ── Search & Filter Toolbar ────────────────────────────────────── */}
       <div className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1 lg:flex-row lg:items-center lg:justify-between">
         {/* Omni Search Box */}
-        <div className="relative flex-1 min-w-[280px]">
+        <div className="relative w-full min-w-0 flex-1 lg:min-w-[280px]">
           <AutosuggestSearchInput
             aria-label="Search VMI daily balance ledger"
             value={searchQuery}
             onSearch={setSearchQuery}
             suggestions={dailyRows.slice(0, 20).map((row) => ({ id: row.id, label: row.ledgerDate, description: `${row.endingCbm.toFixed(2)} CBM · $${row.storageAmountUsd.toFixed(2)}` }))}
-            placeholder="Search by date (YYYY-MM-DD), CBM balance, amount…"
-            inputClassName="min-h-11 w-full rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
+            placeholder="Search date, CBM, or amount…"
+            inputClassName="min-h-11 w-full min-w-0 rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 pl-10 pr-10 font-body text-body-sm text-ellipsis text-on-surface placeholder:text-text-grey focus:border-brand-navy focus:bg-surface-white focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
           />
         </div>
 

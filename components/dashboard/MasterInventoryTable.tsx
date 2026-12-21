@@ -341,7 +341,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
           {/* Search Bar */}
           <div className="relative min-w-0">
             <AutosuggestSearchInput
-              placeholder="Search item, description, organization..."
+              placeholder="Search item, description, or organization…"
               aria-label="Search item, description, or organization"
               value={globalFilter}
               onSearch={(nextValue) => {
@@ -349,7 +349,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
                 setPagination((prev) => ({ ...prev, pageIndex: 0 }));
               }}
               suggestions={searchSuggestions}
-              className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+              className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white pl-9 pr-3 font-body text-sm text-ellipsis text-slate-900 placeholder:text-slate-400 focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
             />
           </div>
 

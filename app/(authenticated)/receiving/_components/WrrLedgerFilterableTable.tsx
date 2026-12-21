@@ -105,7 +105,7 @@ export function WrrLedgerFilterableTable({
       subtitle={`Read-only committed receiving and putaway movements. Showing ${rows.length} of ${total} matching transactions.`}
       icon={<FileSpreadsheet size={18} />}
       searchLabel="Search item, WRR, CIPL, lot, or organization"
-      searchPlaceholder="Search item, WRR, CIPL, lot, or organization"
+      searchPlaceholder="Search item, lot, refs, or organization…"
       searchMaxLength={100}
       searchValue={filterState.q ?? ""}
       onSearchValueChange={(q) => updateFilter({ q }, true)}

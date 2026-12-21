@@ -92,8 +92,8 @@ export function ContractTableClient({ initialContracts }: ContractTableClientPro
             value={searchTerm}
             onSearch={setSearchTerm}
             suggestions={initialContracts.slice(0, 20).map((contract) => ({ id: contract.id, label: contract.contractNumber, description: contract.partyName }))}
-            placeholder="Search contract # or customer..."
-            inputClassName="min-h-11 w-full rounded-btn border border-border-medium bg-surface-white pl-10 pr-10 py-1.5 font-body text-body-sm focus:border-brand-blue focus:outline-hidden"
+            placeholder="Search contract or customer…"
+            inputClassName="min-h-11 w-full min-w-0 rounded-btn border border-border-medium bg-surface-white pl-10 pr-10 py-1.5 font-body text-body-sm text-ellipsis focus:border-brand-blue focus:outline-hidden"
           />
         </div>
 

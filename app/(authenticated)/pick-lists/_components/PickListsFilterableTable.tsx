@@ -183,7 +183,7 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted }:
       title={isDeleted ? "Deleted Pick Lists" : "Open Pick Lists"}
       subtitle="Review pick list status, recipient, inventory model, and created date."
       searchLabel="Search pick lists"
-      searchPlaceholder="Search by pick list, recipient, model, or status…"
+      searchPlaceholder="Search pick list, recipient, or status…"
       initialSorting={[{ id: "createdAt", desc: true }]}
       initialPageSize={10}
       tableBreakpoint="md"

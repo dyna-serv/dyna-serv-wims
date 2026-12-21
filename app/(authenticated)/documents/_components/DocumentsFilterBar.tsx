@@ -113,7 +113,7 @@ export function DocumentsFilterBar({
         <div className="min-w-0 flex-1">
           <FilterSearchInput
             aria-label="Search documents, references, lots, or organizations"
-            placeholder="Search documents, references, lots, or organizations"
+            placeholder="Search document, lot, or organization…"
             value={currentSearch}
             onChange={(event) => updateSearch(event.target.value)}
             onClear={() => updateSearch("")}

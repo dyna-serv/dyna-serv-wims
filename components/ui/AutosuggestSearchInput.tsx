@@ -135,7 +135,7 @@ export function AutosuggestSearchInput({
           disabled={disabled}
           onChange={onChange}
           onInput={onInput}
-          className={inputClassName || `min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-base text-text-primary placeholder:text-text-secondary/70 outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${surface === "floor" ? "min-h-14" : ""}`}
+          className={inputClassName || `min-h-11 w-full min-w-0 rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-base text-ellipsis text-text-primary placeholder:text-text-secondary/70 outline-hidden transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60 ${surface === "floor" ? "min-h-14" : ""}`}
         />
         {endAdornment ? <span className="absolute right-11 top-1/2 -translate-y-1/2">{endAdornment}</span> : null}
         {searchValue && !disabled ? (

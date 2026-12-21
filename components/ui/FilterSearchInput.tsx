@@ -33,7 +33,7 @@ export function FilterSearchInput({
       placeholder={placeholder}
       clearLabel="Clear search"
       containerClassName="w-full"
-      inputClassName={`min-h-12 h-12 w-full rounded-xl border border-border bg-surface pl-10 ${endAdornment ? "pr-20" : "pr-10"} font-body text-base text-text-primary shadow-none outline-hidden transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/20 ${className}`}
+      inputClassName={`min-h-12 h-12 w-full rounded-xl border border-border bg-surface pl-10 ${endAdornment ? "pr-20" : "pr-10"} font-body text-sm text-ellipsis text-text-primary shadow-none outline-hidden transition-colors placeholder:text-text-secondary/70 focus:border-primary focus:ring-2 focus:ring-primary/20 ${className}`}
       endAdornment={endAdornment}
     />
   );
