@@ -15,6 +15,7 @@ interface KpiGridProps {
   title?: string;
   hasReceivingAccess?: boolean;
   hasPickListAccess?: boolean;
+  showFloorQueues?: boolean;
   onFilterStockHealth?: (filter: StockFilter) => void;
   activeStockFilter?: StockFilter;
 }
@@ -54,11 +55,11 @@ function HealthCard({ label, value, detail, icon, selected, onClick }: {
 }
 
 export function KpiGrid({ data, title, hasReceivingAccess = false, hasPickListAccess = false,
-  onFilterStockHealth, activeStockFilter = "all" }: KpiGridProps) {
+  showFloorQueues = true, onFilterStockHealth, activeStockFilter = "all" }: KpiGridProps) {
   const { floorQueues, stockHealth, inventoryPosition } = data;
   return <section aria-label={title ?? "Warehouse operations summary"} className="space-y-3">
     {title && <h2 className="font-body text-[18px] leading-6 font-semibold text-on-surface">{title}</h2>}
-    {(hasReceivingAccess || hasPickListAccess) && <div className={styles.queueGrid}>
+    {showFloorQueues && (hasReceivingAccess || hasPickListAccess) && <div className={styles.queueGrid}>
       {hasReceivingAccess && <QueueCard label="Receiving" value={floorQueues.pendingReceivingWrrs} detail="Pending receiving work" href="/receiving" icon={<PackageCheck size={18} aria-hidden="true" className="shrink-0 text-brand-navy" />} />}
       {hasPickListAccess && <QueueCard label="Pick Lists" value={floorQueues.activePickLists} detail="Active floor work" href="/outgoing" icon={<ClipboardList size={18} aria-hidden="true" className="shrink-0 text-brand-navy" />} />}
     </div>}

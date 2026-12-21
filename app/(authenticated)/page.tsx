@@ -403,15 +403,15 @@ export default async function Home() {
   const dashboardMonthlyFlow = dashboardMonthlyFlowResult.data;
   const dashboardLocationOccupancy = dashboardLocationOccupancyResult.data;
   const dashboardDeliveryPerformance = dashboardDeliveryPerformanceResult.data;
-  const officeDataUnavailable = [
-    weeklyTrendRowsResult,
-    monthlyTrendRowsResult,
-    recentWrrRowsResult,
-    recentPickListRowsResult,
-    dashboardKpisResult,
-    dashboardMonthlyFlowResult,
-    dashboardLocationOccupancyResult,
-    dashboardDeliveryPerformanceResult,
+  const officeDataUnavailable = (needsRecentReceiving && recentWrrRowsResult.unavailable) ||
+    (needsRecentOutgoing && recentPickListRowsResult.unavailable) ||
+    (needsDashboardKpis && dashboardKpisResult.unavailable) ||
+    (needsLocationOccupancy && dashboardLocationOccupancyResult.unavailable);
+  const officeQueueDataUnavailable = hasWidget("work-queue") && [
+    openWrrResult,
+    openPickListResult,
+    openInspectionResult,
+    pendingApprovalResult,
   ].some((result) => result.unavailable);
 
   // Chart axis ticks: the two call sites below ask for partial labels ("Mar 9",
@@ -616,7 +616,7 @@ export default async function Home() {
       productivityData={await productivityPromise}
       dashboardConfigurationUpdatedAt={dashboardConfigurationResult.data.updatedAt}
       canCustomizeDashboard={canCustomizeDashboard}
-      dataUnavailable={countDataUnavailable || officeDataUnavailable}
+      dataUnavailable={officeQueueDataUnavailable || officeDataUnavailable}
     />
   );
 }

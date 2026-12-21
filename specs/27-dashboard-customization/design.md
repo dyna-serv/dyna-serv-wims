@@ -183,6 +183,10 @@ that floor users retain the existing presentation.
 
 ## 8. Approved Control Center presentation amendment (2026-12-19)
 
+Historical default arrangement; superseded by the focused overview amendment
+below, approved 2026-12-21. Widget sources and chart integrity requirements
+remain in force.
+
 The recommended untouched default uses a 12-column office grid: Current Work
 at x0/y0/w7, Calendar at x7/y0/w5, Needs Attention at x7/y8/w5,
 Inventory Overview at x0/y8/w7, with the remaining existing widgets below.
@@ -281,8 +285,9 @@ existing secondary actions menu, and the authorized Edit Dashboard entry
 remains available from that menu. The warehouse search card is removed from
 the dashboard and provided by the office shell's sidebar/mobile navigation
 search entry point, with Ctrl+K and Command+K support. This change preserves
-workspace persistence, date range behavior, and the separate Current Work and
-Needs Attention data contracts.
+workspace persistence, date range behavior, and the Current Work and alert
+data contracts. The separate Needs Attention default card is superseded by
+R16; its widget and alert sources remain available in the editor.
 
 Apple HIG Search Fields, Searching, Keyboards, Layout, and Accessibility
 guidance reviewed on 2026-12-21. Search is available through a familiar,
@@ -318,17 +323,22 @@ widgets remain available in the editor; user-authored saved configurations
 remain unchanged. The exact untouched, unpinned prior Daily Operations
 template is recognized and migrated to this default. Recent Activity suppresses
 entries whose record identifiers are already visible in Current Work.
+Inventory Health & Operations contains stock-health measures only; active
+receiving and pick-list queue totals remain in Current Work.
 
-The data-unavailable summary is an inline status, rendered only when the
-dashboard's aggregate read state is unavailable. Its copy is “Some dashboard
-data is unavailable. Choose Refresh from Actions to try again.” Individual widgets
-continue to show their own unavailable state beside the affected content.
+The data-unavailable summary is an inline status, rendered only when a data
+source used by the active overview is unavailable. Its copy is “Some dashboard
+data is unavailable. Choose Refresh from Actions to try again.” Individual
+widgets continue to show their own unavailable state beside the affected
+content.
 Refresh, report export, and dashboard editing stay in the Actions menu.
 
 HIG topics reviewed: Buttons, Layout, Design Principles, Accessibility, and
 Feedback. Applied as accessible web guidance for consistent action hierarchy,
 adaptive grouping, clear status feedback, and direct next actions. WIMS brand,
 approved permissions, and operational data contracts remain authoritative.
+The dashboard uses the existing Inter family with its loaded 600 weight for
+the compact page heading; the subtitle stays at the existing 16px regular role.
 
 Approval: Product Owner User, explicit approval in conversation, 2026-12-21.
 Technical/design sign-off: System after dashboard and HIG review, 2026-12-21.

@@ -66,12 +66,12 @@ export function DashboardHeader({
   };
 
   return (
-    <header data-dashboard-surface="header" className={compact ? "grid min-w-0 gap-3" : "grid min-w-0 gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"}>
+    <header data-dashboard-surface="header" className={compact ? "grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center" : "grid min-w-0 gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"}>
       <div className="min-w-0">
         <h1 className="font-heading text-[18px] leading-6 font-semibold text-heading">Warehouse overview</h1>
         <p className="mt-1 font-body text-base leading-6 text-text-grey">Current operations</p>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
         {showDateHorizon && <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-3 font-label text-[14px] font-semibold text-on-surface transition-colors hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-primary"><Filter size={16} aria-hidden="true" />Chart date range <span className="font-normal text-text-grey">{dateHorizon}</span></button>}
 
         {dataUnavailable && <p role="status" className="flex min-w-0 max-w-sm items-start gap-2 px-1 font-body text-[13px] leading-4 text-text-grey">
