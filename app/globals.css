@@ -2288,6 +2288,12 @@ html[data-theme="dark"] [data-testid="desktop-sidebar"] :is([data-active="true"]
 html[data-theme="dark"] [data-testid="desktop-sidebar"] [data-active="true"]::before {
   background-color: #a8c7ff !important;
 }
+html[data-theme="dark"] [data-testid="desktop-sidebar"] a[data-testid^="nav-entry-"]:focus-visible {
+  outline: none !important;
+  outline-offset: -2px !important;
+  box-shadow: inset 0 0 0 2px var(--dark-focus) !important;
+  border-radius: var(--radius-2lg) !important;
+}
 
 
 /* Warehouse diagrams contain inline light-theme SVG colors. Keep these scoped to
