@@ -93,7 +93,7 @@ export function TemplateCardGrid({
   };
 
   return (
-    <div className="@container space-y-4">
+    <div className="@container space-y-3">
       <div>
         <h3 className="flex items-center gap-2 font-heading text-headline-sm font-bold text-brand-navy dark:text-zinc-100">
           <FileText size={18} className="text-brand-navy dark:text-blue-400" aria-hidden="true" />
@@ -104,14 +104,14 @@ export function TemplateCardGrid({
         </p>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-4 @5xl:grid-cols-2 @7xl:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3 @5xl:grid-cols-2 @7xl:grid-cols-3">
         {templates.map((tpl) => {
           const activeFormat = selectedFormats[tpl.id] ?? tpl.supportedFormats[0];
 
           return (
             <article
               key={tpl.id}
-              className="flex min-w-0 flex-col justify-between rounded-2xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 transition-shadow hover:shadow-md"
+              className="flex min-w-0 flex-col justify-between rounded-xl border border-outline-variant/30 bg-surface-white p-3 shadow-elevation-1 transition-shadow hover:shadow-md sm:p-3.5"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -133,7 +133,7 @@ export function TemplateCardGrid({
                   </span>
                 </div>
 
-                <h4 className="mt-2.5 font-heading text-body-md font-bold text-brand-navy">
+                <h4 className="mt-2 font-heading text-body-md font-bold text-brand-navy">
                   {tpl.title}
                 </h4>
 
@@ -141,7 +141,7 @@ export function TemplateCardGrid({
                   {tpl.description}
                 </p>
 
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-outline-variant/30 bg-background p-3 font-mono text-[11px] text-text-grey">
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-outline-variant/30 bg-background px-3 py-2 font-mono text-[11px] text-text-grey">
                   <div>
                     <span className="block text-[10px] uppercase text-text-grey">Records:</span>
                     <span className="font-bold text-on-surface">{tpl.recordCount.toLocaleString()}</span>
@@ -153,7 +153,7 @@ export function TemplateCardGrid({
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-col flex-wrap gap-3 border-t border-outline-variant/30 pt-3 @md:flex-row @md:items-center @md:justify-between">
+              <div className="mt-3 flex flex-col flex-wrap gap-2 border-t border-outline-variant/30 pt-2.5 @md:flex-row @md:items-center @md:justify-between">
                 <div role="group" aria-label={`Export format for ${tpl.title}`} className="flex flex-wrap items-center gap-1">
                   {tpl.supportedFormats.map((fmt) => (
                     <button
