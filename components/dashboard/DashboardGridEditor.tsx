@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from "react";
 import { Responsive, useContainerWidth, type Layout, type ResponsiveLayouts } from "react-grid-layout";
 import { WIDGET_REGISTRY, type DashboardWidget } from "@/lib/dashboard/config";
 import styles from "./CustomizableDashboard.module.css";
@@ -16,6 +16,25 @@ type Props = {
   onLayoutChange: (layout: Layout) => void;
   onReady: () => void;
 };
+
+class GridRuntimeBoundary extends Component<{
+  children: ReactNode;
+  fallback: ReactNode;
+}, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Dashboard grid editor failed; showing the accessible card editor fallback.", error, info);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 export function stackLayout(widgets: DashboardWidget[], columns: number, draggable: boolean): Layout {
   let y = 0;
@@ -122,23 +141,25 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
   return (
     <div ref={containerRef} className={styles.editorContainer}>
       {mounted ? (
-        <Responsive
-          className={styles.editor}
-          width={width}
-          layouts={layouts}
-          breakpoints={BREAKPOINTS}
-          cols={COLUMNS}
-          rowHeight={48}
-          margin={compact ? [12, 12] : [16, 16]}
-          containerPadding={[0, 0]}
-          dragConfig={{ enabled: true, handle: ".dashboard-widget-drag-handle", cancel: "input,textarea,select,[data-grid-cancel]", enableUserSelectHack: false }}
-          resizeConfig={{ enabled: true, handles: ["se"], enableUserSelectHack: false }}
-          onLayoutChange={(_layout, nextLayouts) => {
-            if (nextLayouts.lg) onLayoutChange(nextLayouts.lg);
-          }}
-        >
-          {children}
-        </Responsive>
+        <GridRuntimeBoundary fallback={<div className={styles.editorFallback}>{children}</div>}>
+          <Responsive
+            className={styles.editor}
+            width={width}
+            layouts={layouts}
+            breakpoints={BREAKPOINTS}
+            cols={COLUMNS}
+            rowHeight={48}
+            margin={compact ? [12, 12] : [16, 16]}
+            containerPadding={[0, 0]}
+            dragConfig={{ enabled: true, handle: ".dashboard-widget-drag-handle", cancel: "input,textarea,select,[data-grid-cancel]", enableUserSelectHack: false }}
+            resizeConfig={{ enabled: true, handles: ["se"], enableUserSelectHack: false }}
+            onLayoutChange={(_layout, nextLayouts) => {
+              if (nextLayouts.lg) onLayoutChange(nextLayouts.lg);
+            }}
+          >
+            {children}
+          </Responsive>
+        </GridRuntimeBoundary>
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4" aria-hidden="true">
           {widgets.map((widget) => <div key={widget.instanceId} className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" />)}
