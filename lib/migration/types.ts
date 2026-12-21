@@ -20,6 +20,8 @@ export interface MigrationDiscoveredSheet {
   headerRowNumber: number;
   headers: string[];
   sampleRows: Array<Record<string, string>>;
+  /** Bounded distinct previews used for identity and ambiguous-column review. */
+  distinctSampleValues?: Record<number, string[]>;
   mappingSuggestions: Array<{
     columnIndex: number;
     sourceHeader: string;

@@ -18,6 +18,20 @@ implemented until `requirements.md`, `design.md`, and this file are Approved
 with both sign-offs. This feature is intentionally a one-time migration and
 simulation-seeding capability, not a live legacy synchronization service.
 
+The approved [warehouse-friendly three-step flow amendment](amendment-warehouse-friendly-three-step-flow.md)
+adds the current Upload → Check Data → Import implementation tasks below. It
+supersedes prior UX tasks only; data, provenance, audit, validation,
+reconciliation, and palletization safeguards remain binding.
+
+The approved [Receiving-style guided wizard amendment](amendment-receiving-style-guided-wizard.md)
+supersedes that three-step operator flow with five progressive stages. Its
+tasks below are the current UX implementation contract; earlier safeguard
+tasks remain binding.
+
+The approved [field-based automatic detection amendment](amendment-field-based-automatic-detection.md)
+supersedes the sheet-card presentation. Its checklist is the current operator
+mapping contract; existing backend safeguards remain binding.
+
 ## Confirmed Initial Decisions
 
 - [x] Organization is UBoT Incorporated Limited.
@@ -183,7 +197,74 @@ deterministic commit contract.
 - [ ] Verify source-row provenance, human decision audit, RLS, and
   provider-approved data minimization for every supported import surface.
 
+## Approved warehouse-friendly three-step flow amendment
+
+- [x] Replace Setup → Review → Confirm with Upload → Check Data → Import,
+      preserving saved progress and back navigation.
+- [x] Add detected-purpose sheet cards, data-row counts, import selection,
+      and plain-language overlap warnings with blocking reconciliation rules.
+- [x] Refine automatic column matching so only missing, ambiguous, or
+      conflicting matches need attention; preserve confirmed choices.
+- [x] Keep Customer Item Code separate from internal Item Code in inference,
+      matching, validation, and item enrollment.
+- [x] Add server-persisted inline corrections and explicit exclusions that
+      retain raw source evidence and re-run relevant validation.
+- [x] Support acknowledged ready-record import while preserving excluded and
+      unresolved evidence and all integrity blockers.
+- [x] Embed opening inventory Palletize/count/reconciliation inside Import
+      without removing existing gates.
+- [ ] Update UI/action tests, overlap and customer-code fixtures,
+      authorization/rollback coverage, and Playwright workflow coverage.
+- [x] Review the updated flow against Specs 01, 04, 07, 08, and 10 contracts.
+
+Approval amendment sign-off:
+
+- Technical Lead: System — approved 2026-12-21.
+- Product/Operations Lead: User — approved 2026-12-21.
+
 Approval amendment sign-off:
 
 - Technical Lead: User/System — approved in conversation, 2026-12-16
 - Product/Operations Lead: User/System — approved in conversation, 2026-12-16
+
+## Approved Receiving-style guided wizard amendment
+
+- [x] Replace the three-step flow with Organization Detection, Material
+      Identification, Inventory & Movements, Billing Data, and Review & Import.
+- [x] Add detected organization/material/movement/billing candidates, source
+      columns, confidence, samples, and sheet-specific manual mappings.
+- [x] Preserve explicit organization/item matches and prevent duplicate item
+      enrollment while keeping customer item codes separate.
+- [x] Detect related/derived inventory and movement sources; preserve
+      double-count and date-boundary blockers.
+- [x] Keep unsupported billing data as source evidence and prevent billing
+      summaries from becoming inventory movements.
+- [x] Move technical settings into collapsed Advanced settings.
+- [x] Preserve staged review, inline correction, exclusions, opening
+      palletization, authorization, audit, idempotency, and atomic rollback.
+- [ ] Update migration/action/mapping/boundary/navigation test coverage.
+- [x] Review implementation against Specs 01, 02, 04, 07, 08, 10, and 24.
+
+Approval amendment sign-off:
+
+- Technical Lead: System — approved 2026-12-22.
+- Product/Operations Lead: User — approved by five-step redesign request,
+  2026-12-22.
+
+## Approved Field-Based Automatic Detection amendment
+
+- [x] Replace sheet-card selection with field-based automatic mapping rows.
+- [x] Preselect unique high-confidence suggestions and focus unresolved fields.
+- [x] Add relevant-candidate filtering, samples, manual override, and view-all.
+- [x] Keep organization mappings sheet-specific and support multiple parties.
+- [x] Preserve Customer Item Code separation and inventory overlap safeguards.
+- [x] Summarize optional billing references without displaying all sheets.
+- [x] Show all detected sheets in compact lists and reveal selected sheet columns.
+- [x] Preserve server staging, review, correction, confirmation, and integrity.
+- [ ] Update mapping, overlap, authorization, and wizard coverage.
+
+Approval amendment sign-off:
+
+- Technical Lead: System — approved 2026-12-22.
+- Product/Operations Lead: User — approved by field-based detection request,
+  2026-12-22.

@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
@@ -34,6 +34,7 @@ import type {
   MigrationScopeSummary,
   MigrationReconciliationSummary,
   MigrationSheetRole,
+  MigrationSheetScopeInput,
 } from "@/lib/migration/types";
 import {
   resolveHistoricalRow,
@@ -43,6 +44,7 @@ import {
   commitOpeningPallets,
   getOpeningPalletPlan,
 } from "@/lib/actions/opening-stock-palletization";
+import { reconcileMigrationBoundary, validateMigrationScopes } from "@/lib/migration/multi-scope-contract";
 import * as XLSX from "xlsx";
 
 const deps = { getAuthenticatedSession, pool: rlsPool };
@@ -180,6 +182,44 @@ type ActionIssue = {
   row?: number;
 };
 
+function migrationMissingFields(role: MigrationSheetRole, flowType: MigrationSheetScopeInput["flowType"], values: Record<string, unknown>) {
+  if (role === "master_data") {
+    if ("party_name" in values) return ["party_code", "party_name", "party_role"].filter((field) => String(values[field] ?? "").trim() === "");
+    if ("item_code" in values) return [
+      ...["item_code", "item_name"].filter((field) => String(values[field] ?? "").trim() === ""),
+      ...(Number(values.volume_cbm) > 0 || Number(values.volume_cm3) > 0 || [values.length_cm, values.width_cm, values.height_cm].every((value) => Number(value) > 0) ? [] : ["volume_cbm"]),
+    ];
+    if ("location" in values) {
+      const fields = ["location", "zone", "location_type"];
+      if (String(values.location_type ?? "storage").trim() === "storage") fields.push("max_cbm_capacity");
+      return fields.filter((field) => String(values[field] ?? "").trim() === "");
+    }
+    return ["party_name, item_code, or location"];
+  }
+  const required = ["item_code", "quantity", "lot_number", "location"];
+  if (role !== "opening_snapshot") required.push("movement_date");
+  if (flowType === "vmi") required.push("owner_party");
+  if (role === "incoming_history" || role === "outgoing_history") required.push("counterparty");
+  return required.filter((field) => String(values[field] ?? "").trim() === "");
+}
+
+function migrationValueIssues(role: MigrationSheetRole, values: Record<string, unknown>) {
+  const issues: string[] = [];
+  if (role !== "master_data" && role !== "archive_only" && role !== "reconciliation_evidence") {
+    if (values.quantity !== undefined && values.quantity !== null && values.quantity !== "") {
+      const quantity = Number(values.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) issues.push("quantity must be a positive whole number");
+    }
+    if (values.movement_date !== undefined && values.movement_date !== null && values.movement_date !== "") {
+      const date = String(values.movement_date);
+      const parsed = new Date(`${date}T00:00:00Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) issues.push("movement date must be a valid calendar date");
+    }
+  }
+  if (String(values.item_code ?? "").length > 100) issues.push("internal item code exceeds 100 characters");
+  return issues;
+}
+
 export async function stageMigration(input: StageMigrationInput): Promise<
   | {
       ok: true;
@@ -203,6 +243,30 @@ export async function stageMigration(input: StageMigrationInput): Promise<
       error:
         "This adapter profile is not available in the multi-organization migration flow yet.",
     };
+  const scopeValidation = validateMigrationScopes(input.scopes);
+  if (!scopeValidation.ok) return { ok: false, error: scopeValidation.errors.join(" ") };
+  const openingScopes = input.scopes.filter((scope) => scope.profileRole === "opening_snapshot");
+  const movementScopes = input.scopes.filter((scope) => scope.profileRole === "incoming_history" || scope.profileRole === "outgoing_history");
+  for (let leftIndex = 0; leftIndex < openingScopes.length; leftIndex += 1) {
+    for (let rightIndex = leftIndex; rightIndex < openingScopes.length; rightIndex += 1) {
+      const left = openingScopes[leftIndex];
+      const right = openingScopes[rightIndex];
+      if (left.organizationPartyId !== right.organizationPartyId || left.flowType !== right.flowType) continue;
+      const sourceNames = new Set([...left.sheetNames, ...right.sheetNames]);
+      if (sourceNames.size > 1) {
+        return { ok: false, error: "More than one opening inventory sheet is selected for the same organization and stock type. Choose one stock source or keep the other sheet for reference." };
+      }
+    }
+  }
+  for (const opening of openingScopes) {
+    for (const history of movementScopes) {
+      if (opening.organizationPartyId !== history.organizationPartyId || opening.flowType !== history.flowType) continue;
+      const boundaryResult = reconcileMigrationBoundary(opening.boundary, history.boundary);
+      if (!boundaryResult.ok) {
+        return { ok: false, error: "Opening stock and movement dates overlap for the same organization and stock type. Change the opening stock date or the movement dates before continuing." };
+      }
+    }
+  }
   const supabase = await createClient();
   const downloaded = await supabase.storage
     .from(bucket)
@@ -220,54 +284,76 @@ export async function stageMigration(input: StageMigrationInput): Promise<
   });
   if (!mapped.ok) return { ok: false, error: mapped.errors.join(" ") };
 
-  const rowRequirements = (row: (typeof mapped.rows)[number]) => {
-    const values = row.normalizedData;
-    if (row.profileRole === "master_data") {
-      if ("party_name" in values)
-        return ["party_code", "party_name", "party_role"].filter(
-          (field) => String(values[field] ?? "").trim() === "",
-        );
-      if ("item_code" in values)
-        return [
-          ...["item_code", "item_name"].filter((field) => String(values[field] ?? "").trim() === ""),
-          ...(Number(values.volume_cbm) > 0 || Number(values.volume_cm3) > 0 || [values.length_cm, values.width_cm, values.height_cm].every((value) => Number(value) > 0) ? [] : ["volume_cbm"]),
-        ];
-      if ("location" in values) {
-        const fields = ["location", "zone", "location_type"];
-        if (String(values.location_type ?? "storage").trim() === "storage")
-          fields.push("max_cbm_capacity");
-        return fields.filter(
-          (field) => String(values[field] ?? "").trim() === "",
-        );
-      }
-      return ["party_name, item_code, or location"];
-    }
-    const required = ["item_code", "quantity", "lot_number", "location"];
-    if (row.profileRole !== "opening_snapshot") required.push("movement_date");
-    if (row.flowType === "vmi") required.push("owner_party");
-    if (
-      row.profileRole === "incoming_history" ||
-      row.profileRole === "outgoing_history"
-    )
-      required.push("counterparty");
-    return required.filter(
-      (field) => String(values[field] ?? "").trim() === "",
-    );
+  const rowRequirements = (row: (typeof mapped.rows)[number]) => migrationMissingFields(row.profileRole, row.flowType, row.normalizedData);
+  // Customer-facing codes remain separate. This catalog has no customer-scoped
+  // alias relation, so resolving one globally could attach stock to the wrong item.
+  const preparedRows = mapped.rows;
+  const operationRows = preparedRows.filter((row) => ["opening_snapshot", "incoming_history", "outgoing_history"].includes(row.profileRole));
+  const itemCodeCandidates = [...new Set([
+    ...operationRows.map((row) => String(row.normalizedData.item_code ?? "").trim().toLocaleLowerCase()).filter(Boolean),
+    ...preparedRows.filter((row) => row.profileRole === "master_data" && "item_code" in row.normalizedData && rowRequirements(row).length === 0).map((row) => String(row.normalizedData.item_code ?? "").trim().toLocaleLowerCase()).filter(Boolean),
+  ])];
+  const locationCandidates = [...new Set([
+    ...operationRows.map((row) => String(row.normalizedData.location ?? "").trim().toLocaleLowerCase()).filter(Boolean),
+    ...preparedRows.filter((row) => row.profileRole === "master_data" && "location" in row.normalizedData && rowRequirements(row).length === 0).map((row) => String(row.normalizedData.location ?? "").trim().toLocaleLowerCase()).filter(Boolean),
+  ])];
+  const knownItemCodes = new Set(preparedRows.filter((row) => row.profileRole === "master_data" && "item_code" in row.normalizedData && rowRequirements(row).length === 0).map((row) => String(row.normalizedData.item_code ?? "").trim().toLocaleLowerCase()));
+  const knownLocationLabels = new Set(preparedRows.filter((row) => row.profileRole === "master_data" && "location" in row.normalizedData && rowRequirements(row).length === 0).map((row) => String(row.normalizedData.location ?? "").trim().toLocaleLowerCase()));
+  if (itemCodeCandidates.length) {
+    const values = sql.join(itemCodeCandidates.map((code) => sql`${code}`), sql`, `);
+    const matches = await defaultDb.select({ code: items.code }).from(items).where(sql`lower(${items.code}) IN (${values})`);
+    for (const item of matches) knownItemCodes.add(item.code.trim().toLocaleLowerCase());
+  }
+  if (locationCandidates.length) {
+    const values = sql.join(locationCandidates.map((label) => sql`${label}`), sql`, `);
+    const matches = await defaultDb.select({ label: locations.label }).from(locations).where(sql`lower(${locations.label}) IN (${values})`);
+    for (const location of matches) if (location.label) knownLocationLabels.add(location.label.trim().toLocaleLowerCase());
+  }
+  const rowReferenceIssues = (row: (typeof preparedRows)[number]) => {
+    if (!["opening_snapshot", "incoming_history", "outgoing_history"].includes(row.profileRole)) return [] as string[];
+    const itemCode = String(row.normalizedData.item_code ?? "").trim();
+    const location = String(row.normalizedData.location ?? "").trim();
+    return [
+      ...(itemCode && !knownItemCodes.has(itemCode.toLocaleLowerCase()) ? ["unmatched_material"] : []),
+      ...(location && !knownLocationLabels.has(location.toLocaleLowerCase()) ? ["invalid_location"] : []),
+    ];
   };
+  const duplicateSourceRows = new Set<string>();
+  const firstByIdentity = new Map<string, string>();
+  for (const row of preparedRows) {
+    const values = row.normalizedData;
+    const value = (...fields: string[]) => fields.map((field) => String(values[field] ?? "").trim().toLocaleLowerCase()).join("|");
+    const identity = row.profileRole === "master_data"
+      ? values.party_code ? `party|${value("party_code")}` : values.item_code ? `item|${value("item_code")}` : ""
+      : row.profileRole === "opening_snapshot"
+        ? `opening|${value("item_code", "lot_number", "location")}`
+        : row.profileRole === "incoming_history" || row.profileRole === "outgoing_history"
+          ? `movement|${row.profileRole}|${value("movement_date", "item_code", "lot_number", "location", "counterparty", "quantity", "reference", "commercial_invoice_no", "ar_reference_no")}`
+          : "";
+    if (!identity || identity.endsWith("||")) continue;
+    const prior = firstByIdentity.get(identity);
+    if (prior) duplicateSourceRows.add(`${row.sheetName}:${row.sourceRowNumber}`);
+    else firstByIdentity.set(identity, `${row.sheetName}:${row.sourceRowNumber}`);
+  }
   const operationalRoles = new Set([
     "master_data",
     "opening_snapshot",
     "incoming_history",
     "outgoing_history",
   ]);
-  const rows = mapped.rows.map((row) => ({
+  const rows = preparedRows.map((row) => ({
     ...row,
     status:
       row.status === "ready" &&
       operationalRoles.has(row.profileRole) &&
-      rowRequirements(row).length === 0
+      rowRequirements(row).length === 0 &&
+      migrationValueIssues(row.profileRole, row.normalizedData).length === 0 &&
+      rowReferenceIssues(row).length === 0 &&
+      !duplicateSourceRows.has(`${row.sheetName}:${row.sourceRowNumber}`)
         ? ("ready" as const)
-        : ("evidence_only" as const),
+        : row.status === "evidence_only"
+          ? ("evidence_only" as const)
+          : ("needs_review" as const),
   }));
   const batchId = crypto.randomUUID();
   const hash = createHash("sha256").update(buffer).digest("hex");
@@ -279,6 +365,29 @@ export async function stageMigration(input: StageMigrationInput): Promise<
       sheet: row.sheetName,
       row: row.sourceRowNumber,
     })),
+    ...migrationValueIssues(row.profileRole, row.normalizedData).map((detail) => ({
+      severity: "blocking" as const,
+      code: "invalid_source_value",
+      message: `This row cannot be imported because ${detail}. Correct the value or keep the row out of this import.`,
+      sheet: row.sheetName,
+      row: row.sourceRowNumber,
+    })),
+    ...rowReferenceIssues(row).map((code) => ({
+      severity: "warning" as const,
+      code,
+      message: code === "unmatched_material"
+        ? `No exact WIMS material match was found for item code '${String(row.normalizedData.item_code ?? "")}'. Correct the internal item code or keep this row out.`
+        : `No exact warehouse location match was found for '${String(row.normalizedData.location ?? "")}'. Correct the location or keep this row out.`,
+      sheet: row.sheetName,
+      row: row.sourceRowNumber,
+    })),
+    ...(duplicateSourceRows.has(`${row.sheetName}:${row.sourceRowNumber}`) ? [{
+      severity: "warning" as const,
+      code: "duplicate_source_record",
+      message: "This row matches an earlier organization, item, opening balance, or movement row. Review it before import.",
+      sheet: row.sheetName,
+      row: row.sourceRowNumber,
+    }] : []),
   ]);
   const result = await withRlsTransaction(deps, async (tx, session) => {
     const db = tx.db as typeof defaultDb;
@@ -360,9 +469,17 @@ export async function stageMigration(input: StageMigrationInput): Promise<
           status: row.status,
           rawData: row.sourceData,
           normalizedData: row.normalizedData,
-          validationErrors: rowRequirements(row).length
-            ? rowRequirements(row)
-            : null,
+          validationErrors: [
+            ...rowRequirements(row),
+            ...migrationValueIssues(row.profileRole, row.normalizedData),
+            ...rowReferenceIssues(row),
+            ...(duplicateSourceRows.has(`${row.sheetName}:${row.sourceRowNumber}`) ? ["duplicate_source_record"] : []),
+          ].length ? [
+            ...rowRequirements(row),
+            ...migrationValueIssues(row.profileRole, row.normalizedData),
+            ...rowReferenceIssues(row),
+            ...(duplicateSourceRows.has(`${row.sheetName}:${row.sourceRowNumber}`) ? ["duplicate_source_record"] : []),
+          ] : null,
         })
         .returning({
           id: migrationSourceRows.id,
@@ -411,11 +528,13 @@ export async function getMigrationReview(batchId: string): Promise<
       reconciliation: MigrationReconciliationSummary[];
       exceptions: ActionIssue[];
       rows: {
+        sourceRowId: string;
         sheetName: string;
         sourceRowNumber: number;
         raw: unknown;
         normalized: unknown;
         status: string;
+        validationErrors: unknown;
       }[];
     }
   | { ok: false; error: string }
@@ -435,11 +554,13 @@ export async function getMigrationReview(batchId: string): Promise<
     if (!batch) return null;
     const rows = await db
       .select({
+        sourceRowId: migrationSourceRows.id,
         sheetName: migrationSourceRows.sheetName,
         sourceRowNumber: migrationSourceRows.sourceRowNumber,
         raw: migrationSourceRows.rawData,
         normalized: migrationSourceRows.normalizedData,
         status: migrationSourceRows.status,
+        validationErrors: migrationSourceRows.validationErrors,
       })
       .from(migrationSourceRows)
       .where(eq(migrationSourceRows.batchId, batchId))
@@ -514,15 +635,15 @@ export async function getMigrationReview(batchId: string): Promise<
         sheetNames: scope.sheetNames,
         boundary,
         openingCount:
-          scope.profileRole === "opening_snapshot" ? scopedRows.length : 0,
+          scope.profileRole === "opening_snapshot" ? scopedRows.filter((row) => row.status === "ready").length : 0,
         incomingCount:
-          scope.profileRole === "incoming_history" ? scopedRows.length : 0,
+          scope.profileRole === "incoming_history" ? scopedRows.filter((row) => row.status === "ready").length : 0,
         outgoingCount:
-          scope.profileRole === "outgoing_history" ? scopedRows.length : 0,
+          scope.profileRole === "outgoing_history" ? scopedRows.filter((row) => row.status === "ready").length : 0,
         masterDataCount:
-          scope.profileRole === "master_data" ? scopedRows.length : 0,
+          scope.profileRole === "master_data" ? scopedRows.filter((row) => row.status === "ready").length : 0,
         evidenceCount: scopedRows.filter(
-          (row) => row.status === "evidence_only",
+          (row) => row.status === "evidence_only" || row.status === "excluded",
         ).length,
       };
     });
@@ -595,6 +716,116 @@ export async function getMigrationReview(batchId: string): Promise<
   };
 }
 
+export async function excludeUnresolvedMigrationRows(
+  batchId: string,
+  reason: string,
+): Promise<{ ok: true; excludedRows: number } | { ok: false; error: string }> {
+  const userId = await authorized();
+  if (!userId) return { ok: false, error: "You do not have permission to prepare a migration import." };
+  const note = reason.trim();
+  if (!note || note.length > 500) return { ok: false, error: "Add a short reason for leaving unresolved rows out of this import." };
+  const result = await withRlsTransaction(deps, async (tx, session) => {
+    const db = tx.db as typeof defaultDb;
+    const [batch] = await db.select({ status: migrationBatches.status }).from(migrationBatches).where(eq(migrationBatches.id, batchId)).limit(1).for("update");
+    if (!batch || batch.status !== "staged") return { ok: false as const, error: "This batch is no longer available for changes. Refresh the migration and review its current status." };
+    const blockers = await db.select({ id: migrationExceptions.id }).from(migrationExceptions).where(and(eq(migrationExceptions.batchId, batchId), eq(migrationExceptions.severity, "blocking"), eq(migrationExceptions.resolutionStatus, "open"))).limit(1);
+    if (blockers.length) return { ok: false as const, error: "Correct the invalid quantity or date before importing ready records. Safety and reconciliation errors cannot be skipped." };
+    const rows = await db.select({ id: migrationSourceRows.id, sheetName: migrationSourceRows.sheetName, sourceRowNumber: migrationSourceRows.sourceRowNumber }).from(migrationSourceRows).where(and(eq(migrationSourceRows.batchId, batchId), eq(migrationSourceRows.status, "needs_review")));
+    for (const row of rows) {
+      await db.update(migrationSourceRows).set({ status: "excluded" }).where(and(eq(migrationSourceRows.id, row.id), eq(migrationSourceRows.batchId, batchId), eq(migrationSourceRows.status, "needs_review")));
+      const updated = await db.update(migrationExceptions).set({ resolutionStatus: "excluded", resolutionCategory: "ready_records_only", resolutionNote: note, resolvedByUserId: session.userId, resolvedAt: new Date() }).where(and(eq(migrationExceptions.batchId, batchId), eq(migrationExceptions.sourceRowId, row.id), eq(migrationExceptions.resolutionStatus, "open"))).returning({ id: migrationExceptions.id });
+      if (!updated.length) {
+        await db.insert(migrationExceptions).values({ batchId, sourceRowId: row.id, severity: "warning", code: "ready_records_only_exclusion", message: `Row ${row.sourceRowNumber} on ${row.sheetName} was left out of this import.`, resolutionStatus: "excluded", resolutionCategory: "ready_records_only", resolutionNote: note, resolvedByUserId: session.userId, resolvedAt: new Date() });
+      }
+    }
+    return { ok: true as const, excludedRows: rows.length };
+  });
+  if (result.kind === "unauthenticated") return { ok: false, error: "Your session is no longer authenticated." };
+  return result.value;
+}
+
+export async function correctMigrationSourceRow(input: {
+  batchId: string;
+  sourceRowId: string;
+  field: string;
+  value: string;
+}): Promise<{ ok: true; status: string; normalized: Record<string, unknown> } | { ok: false; error: string }> {
+  const userId = await authorized();
+  if (!userId) return { ok: false, error: "You do not have permission to correct migration data." };
+  const allowedFields = new Set([
+    "item_code", "customer_item_code", "item_name", "party_code", "party_name", "party_role",
+    "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty",
+    "spq", "uom", "zone", "rack", "level", "position", "location_type", "max_cbm_capacity",
+    "commercial_invoice_no", "ar_reference_no", "reference", "price", "volume_cbm", "volume_cm3",
+    "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter",
+  ]);
+  if (!allowedFields.has(input.field)) return { ok: false, error: "Choose a supported field for this correction." };
+  if (input.value.length > 500) return { ok: false, error: "This value is too long. Shorten it and try again." };
+  let correctedValue: unknown = input.value.trim();
+  const numberFields = new Set(["quantity", "spq", "max_cbm_capacity", "price", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]);
+  if (numberFields.has(input.field)) {
+    const number = Number(String(correctedValue).replaceAll(",", ""));
+    if (!String(correctedValue) || !Number.isFinite(number)) return { ok: false, error: "Enter a valid number for this field." };
+    correctedValue = number;
+  }
+  if (input.field === "movement_date") {
+    const date = String(correctedValue);
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return { ok: false, error: "Enter a valid date in year-month-day format." };
+  }
+  const result = await withRlsTransaction(deps, async (tx, session) => {
+    const db = tx.db as typeof defaultDb;
+    const [batch] = await db.select({ status: migrationBatches.status }).from(migrationBatches).where(eq(migrationBatches.id, input.batchId)).limit(1).for("update");
+    if (!batch || batch.status !== "staged") return { ok: false as const, error: "This batch is no longer open for corrections. Refresh the migration and review its current status." };
+    const [row] = await db.select({ id: migrationSourceRows.id, status: migrationSourceRows.status, phase: migrationSourceRows.phase, scopeId: migrationSourceRows.scopeId, normalizedData: migrationSourceRows.normalizedData, validationErrors: migrationSourceRows.validationErrors }).from(migrationSourceRows).where(and(eq(migrationSourceRows.id, input.sourceRowId), eq(migrationSourceRows.batchId, input.batchId))).limit(1).for("update");
+    if (!row || (row.status !== "needs_review" && row.status !== "ready")) return { ok: false as const, error: "This row is not available for correction. Refresh the review and try again." };
+    if (row.phase === "archive_only" || row.phase === "reconciliation_evidence") return { ok: false as const, error: "Reference-only rows cannot be changed for operational import." };
+    const [scope] = row.scopeId ? await db.select({ flowType: migrationSheetScopes.flowType }).from(migrationSheetScopes).where(eq(migrationSheetScopes.id, row.scopeId)).limit(1) : [];
+    if (!scope) return { ok: false as const, error: "The row's stock type could not be confirmed. Refresh the batch and review its scope." };
+    const before = (row.normalizedData ?? {}) as Record<string, unknown>;
+    const normalized = { ...before, [input.field]: correctedValue };
+    const missing = migrationMissingFields(row.phase as MigrationSheetRole, scope.flowType, normalized);
+    const invalid = migrationValueIssues(row.phase as MigrationSheetRole, normalized);
+    const referenceIssues: string[] = [];
+    if (["opening_snapshot", "incoming_history", "outgoing_history"].includes(row.phase)) {
+      const masterRows = await db.select({ normalizedData: migrationSourceRows.normalizedData }).from(migrationSourceRows).where(and(eq(migrationSourceRows.batchId, input.batchId), eq(migrationSourceRows.phase, "master_data")));
+      const validMasters = masterRows.map((candidate) => (candidate.normalizedData ?? {}) as Record<string, unknown>).filter((values) => migrationMissingFields("master_data", scope.flowType, values).length === 0 && migrationValueIssues("master_data", values).length === 0);
+      const correctedItemCode = String(normalized.item_code ?? "").trim();
+      const correctedLocation = String(normalized.location ?? "").trim();
+      if (correctedItemCode) {
+        const existing = await db.select({ code: items.code }).from(items).where(sql`lower(${items.code}) = lower(${correctedItemCode})`).limit(1);
+        const inBatch = validMasters.some((values) => String(values.item_code ?? "").trim().toLocaleLowerCase() === correctedItemCode.toLocaleLowerCase());
+        if (!existing.length && !inBatch) referenceIssues.push("unmatched_material");
+      }
+      if (correctedLocation) {
+        const existing = await db.select({ label: locations.label }).from(locations).where(sql`lower(${locations.label}) = lower(${correctedLocation})`).limit(1);
+        const inBatch = validMasters.some((values) => String(values.location ?? "").trim().toLocaleLowerCase() === correctedLocation.toLocaleLowerCase());
+        if (!existing.length && !inBatch) referenceIssues.push("invalid_location");
+      }
+    }
+    const priorValidation = Array.isArray(row.validationErrors) ? row.validationErrors.map(String) : [];
+    const duplicate = priorValidation.includes("duplicate_source_record");
+    const status = missing.length || invalid.length || referenceIssues.length || duplicate ? "needs_review" : "ready";
+    const validationErrors = [...missing, ...invalid, ...referenceIssues, ...(duplicate ? ["duplicate_source_record"] : [])];
+    await db.update(migrationSourceRows).set({ normalizedData: normalized, status, validationErrors: validationErrors.length ? validationErrors : null }).where(and(eq(migrationSourceRows.id, input.sourceRowId), eq(migrationSourceRows.batchId, input.batchId)));
+    const openExceptions = await db.select({ id: migrationExceptions.id, code: migrationExceptions.code, message: migrationExceptions.message }).from(migrationExceptions).where(and(eq(migrationExceptions.batchId, input.batchId), eq(migrationExceptions.sourceRowId, input.sourceRowId), eq(migrationExceptions.resolutionStatus, "open")));
+    const changedAt = new Date();
+    for (const exception of openExceptions) {
+      const matchesField = exception.code === "incomplete_row_evidence" && exception.message.includes(`'${input.field}'`);
+      const resolvedInvalid = exception.code === "invalid_source_value" && invalid.length === 0;
+      const resolvedReference = (exception.code === "unmatched_material" && !referenceIssues.includes("unmatched_material")) || (exception.code === "invalid_location" && !referenceIssues.includes("invalid_location"));
+      if (matchesField || resolvedInvalid || resolvedReference) {
+        await db.update(migrationExceptions).set({ resolutionStatus: "resolved", resolutionCategory: "inline_correction", resolutionNote: `Corrected ${input.field} in Check Data. Original source value is retained.`, resolvedByUserId: session.userId, resolvedAt: changedAt }).where(eq(migrationExceptions.id, exception.id));
+      }
+    }
+    await db.insert(migrationExceptions).values({ batchId: input.batchId, sourceRowId: input.sourceRowId, severity: "warning", code: "inline_correction", message: `A value was corrected for ${input.field}.`, resolutionStatus: "resolved", resolutionCategory: "inline_correction", resolutionNote: JSON.stringify({ field: input.field, before: before[input.field] ?? null, after: correctedValue }), resolvedByUserId: session.userId, resolvedAt: changedAt });
+    return { ok: true as const, status, normalized };
+  });
+  if (result.kind === "unauthenticated") return { ok: false, error: "Your session is no longer authenticated." };
+  if (result.value.ok) revalidatePath("/migration");
+  return result.value;
+}
+
 export async function approveMigration(
   batchId: string,
 ): Promise<{ ok: true; batchId: string } | { ok: false; error: string }> {
@@ -612,7 +843,7 @@ export async function approveMigration(
     };
   if (
     review.rows.some(
-      (row) => row.status !== "evidence_only" && row.status !== "ready",
+      (row) => row.status !== "evidence_only" && row.status !== "ready" && row.status !== "excluded",
     )
   )
     return {
@@ -1005,6 +1236,7 @@ export async function commitMigration(
                 await db.insert(items).values({
                   code,
                   name,
+                  customerItemCode: String(values.customer_item_code ?? "").trim() || null,
                   barcode: code,
                   uom,
                   itemType: "standard",

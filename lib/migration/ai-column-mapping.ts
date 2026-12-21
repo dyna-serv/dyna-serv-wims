@@ -14,6 +14,7 @@ const fieldDescriptions = {
   is_active: "Boolean active/inactive status.",
   notes: "Non-operational notes or remarks.",
   item_code: "Canonical item/product/material identifier.",
+  customer_item_code: "A customer-facing item identifier; never the internal WIMS item code.",
   item_name: "Item/product/material description or name.",
   category: "Item category label.",
   quantity: "Piece/unit quantity in a stock snapshot or movement.",
@@ -63,10 +64,10 @@ function allowedFields(role: MigrationSheetRole | undefined): Set<string> {
   if (role === "reconciliation_evidence" || role === "archive_only") return new Set();
   if (role === "opening_snapshot") return new Set(["item_code", "quantity", "lot_number", "location", "owner_party"]);
   if (role === "incoming_history") return new Set([
-    "item_code", "item_name", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "commercial_invoice_no", "reference", "spq", "uom", "price",
+    "item_code", "customer_item_code", "item_name", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "commercial_invoice_no", "reference", "spq", "uom", "price",
   ]);
   if (role === "outgoing_history") return new Set([
-    "item_code", "item_name", "quantity", "movement_date", "lot_number", "location", "counterparty", "ar_reference_no", "reference", "spq", "uom", "price",
+    "item_code", "customer_item_code", "item_name", "quantity", "movement_date", "lot_number", "location", "counterparty", "ar_reference_no", "reference", "spq", "uom", "price",
   ]);
   return new Set(Object.keys(fieldDescriptions));
 }

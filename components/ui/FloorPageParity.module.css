@@ -1,0 +1,47 @@
+/* Shared by Inventory, Receiving and Outgoing when the shell is in floor mode. */
+:global([data-surface="floor"]) .floorPage :is(
+  :global(.text-xs), :global(.text-sm), :global(.text-body-xs), :global(.text-body-sm),
+  :global(.text-label), :global(.text-label-xs), :global(.text-label-sm),
+  [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-[12px]"], [class~="text-[13px]"], [class~="text-[14px]"]
+) {
+  font-size: max(1rem, var(--text-body-md, 1rem)) !important;
+  line-height: 1.5 !important;
+}
+
+:global([data-surface="floor"]) .floorPage :is(button, a, select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), summary) {
+  min-height: 56px !important;
+  min-width: 56px;
+}
+
+:global([data-surface="floor"]) .floorPage :is(button, a, select, input, summary):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+:global([data-surface="floor"]) .floorPage [data-floor-primary] {
+  min-height: 64px !important;
+  width: 100%;
+}
+
+:global([data-surface="floor"]) .floorPage [data-floor-summary] {
+  display: none;
+}
+
+:global([data-surface="floor"]) .floorPage :global(.truncate) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: none;
+}
+
+:global([data-surface="floor"]) .floorPage [data-floor-tabs] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  overflow: visible;
+}
+
+:global([data-surface="floor"]) .floorPage :is(button, a):active {
+  opacity: 0.85;
+}

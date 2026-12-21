@@ -1,37 +1,18 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
-## 2026-12-21 — Migration ledger duplicate replay dispositions
 
-Rechecked the 89-row live production ledger read-only; the latest version
-remains `20261220182317`. The source map records five proven exact-content
-replay exclusions, two additional timestamped migrations held out pending
-effect-level reconciliation, and one archived source that the active-only
-fixture omits unless supplied by its baseline. Every distinct production row
-is preserved. Exact historical source comparison remains unresolved
-for the two ledger entries whose statement arrays are NULL. Archived early SQL
-was compared with the live `user_profiles` columns and remains a disposable
-baseline candidate only; dependency order and provenance do not establish a
-trusted canonical baseline. No production migration was applied.
+## 2026-12-21 — Data migration workbook drop zone
 
-## 2026-12-21 — Receiving exception hold and pallet evidence
+Migration Setup now accepts `.xlsx`, `.xls`, and `.csv` files by drag and drop
+or by keyboard-accessible file browsing. The drop target shows an active drag
+state, reports the selected filename and size, rejects unsupported extensions
+with guidance, and keeps workbook discovery behind the existing Read workbook
+action. Discovery and migration approval/commit behavior are unchanged.
 
-The receiving reconciliation action now keeps the WRR open when an unexpected
-item/lot exception is unresolved, when a shortage discrepancy is open, or when
-an inbound Inspection case remains pending. An approved unexpected receipt is
-marked received only when the amended WRR line has an exact matching pallet
-quantity; the status change is audited in the same transaction. Resolving an
-OS&D shortage now rechecks whether the full WRR can close. The receiving floor
-screen records unexpected item/lot observations against a staged Pallet ID; an
-open exception blocks placement. The WRR detail screen exposes supervisor
-outcomes and current exception states, and vendor return requires an explicit
-physical-return attestation. Customer-facing status text distinguishes
-reconciled totals from a confirmed receipt.
-
-Reviewed Apple HIG Text Fields, Entering Data, Writing, and Design Principles
-guidance. Applied persistent field labels, numeric input modes, nearby errors,
-visible action feedback, keyboard-compatible controls, and large web touch
-targets. This web workflow does not claim Apple-platform conformance. TypeScript,
-diff checks, and focused receiving/pallet tests passed; PostgreSQL replay and
-the full receiving workflow remain unverified.
+Reviewed Apple HIG Drag and Drop, Accessibility, and Entering Data guidance.
+Applied visible drop feedback, an equivalent browse action, a visible label,
+keyboard focus, and immediate file-selection feedback for this web surface.
+Applied local `/ui-ux-pro-max` accessibility, touch, and form-feedback guidance.
+No Apple-platform conformance is claimed.
 
 ## 2026-12-21 — Dashboard overview focus and global warehouse search
 
@@ -4291,221 +4272,45 @@ failed on missing `handling_unit_type`. Adding the active timestamped 0100
 mixed-pallet SQL after its archived counterpart failed on an already-existing
 trigger. The archive and active sources require a reconciled single baseline
 and dependency order; production remains unchanged.
-### 2026-12-21 — Reconcile workflow branch with current v1
+# 2026-12-21 — Spec 24 warehouse-friendly migration flow
 
-- Fast-forwarded `codex/receiving-pick-dispatch-completion` to current
-  `origin/v1` head `9bebd963a76c3fd30e7025176fd095a749c7eaf0` while retaining
-  its uncommitted workflow/SPQ state in a recoverable stash.
-- Kept current v1 canonical receiving and pallet pick/dispatch routes as the
-  integration base. Porting of unique pallet workflow and SPQ behavior remains
-  under verification; no claim of end-to-end completion is made.
-- Rechecked the production Supabase migration ledger read-only: 89 rows, ending
-  at `20261220182317`. The repository map covers all versions, but historical
-  SQL equivalence for the two NULL-statement rows remains unprovable.
-- Moved unledgered workflow SQL into `supabase/migration-candidates/` pending
-  source reconciliation, canonical replay, and workflow verification. No
-  production migration was applied.
-- A follow-up read-only ledger query confirmed rows `20261214161537` and
-  `20261214163820` have NULL `statements`, `rollback`, `created_by`, and
-  `idempotency_key`. Their local 0118/0119 source mappings cannot be treated as
-  verified historical SQL. The archived early schema remains a disposable
-  replay candidate only; full source reconciliation and canonical replay are
-  still blocked.
+Approved and implemented the Spec 24 amendment replacing Setup → Review →
+Confirm with Upload → Check Data → Import. The flow adds selectable detected
+sheet cards, inline row correction and explicit row exclusion, plain-language
+scope labels, and a ready-record import path. Existing server-side validation,
+permission checks, opening stock palletization, reconciliation, and atomic
+commit flow remain in place. Customer Item Code is distinct from internal Item
+Code; because the current item catalog has no customer-scoped alias relation,
+customer codes alone do not resolve an operational item. The UI review records
+Apple HIG Layout, Accessibility, Entering Data, Feedback, and Writing guidance
+and local `/ui-ux-pro-max` guidance. Production build and typecheck passed;
+tests were not run.
 
-### Transfer pallet confirmation and location entry (2026-12-21)
+## 2026-12-22 — Spec 24 Receiving-style guided wizard
 
-The Product Owner approved one exact source Pallet ID scan per transfer
-request. Multiple item/lot lines may be included only when their contents
-match that pallet; moving multiple source pallets requires separate requests
-because storage permits one active pallet per position. Location selection
-uses searchable autosuggest over active storage labels; the warehouse has no
-location QR codes. Keep the original Pallet ID for an intact whole-pallet
-move, and issue a child ID with parent lineage only for a physical split.
-Updated Spec 11 design/tasks with this decision. Reviewed Apple HIG Search
-Fields, Entering Data, Text Fields, and Writing; applied relevant guidance as
-accessible web patterns without claiming native Apple-platform conformance.
-Runtime and candidate-schema verification remain pending; no migration was
-applied.
+Approved and implemented the five-stage organization, material,
+inventory/movement, billing-source, and final-review flow. It supersedes the
+visible three-step flow while retaining its safeguards. Unsupported billing
+data stays source evidence. HIG topics reviewed: Layout, Accessibility,
+Entering Data, Text Fields, Feedback, Design Principles, and Writing. Local
+`/ui-ux-pro-max` review covers inline validation, labelled forms, submit
+feedback, responsive no-overflow layouts, and progressive disclosure.
+# 2026-12-22 — Migration mapping UI switched to field-based detection
 
-The candidate transfer movement table now declares one movement per transfer
-line to prevent a retried line from posting twice. On 2026-12-21, the matching
-unique constraint was applied to a fresh clone of the disposable `wims_test`
-schema; the clone had zero movement rows and zero duplicate line groups. This
-checks only the constraint shape. It is not a full migration-chain replay or
-workflow test, and no production migration was applied.
+Approved `specs/24-data-migration-and-seeding/amendment-field-based-automatic-detection.md`.
+It supersedes the Receiving-style amendment's sheet-card UI while retaining
+its five workflow stages and all server-side migration safeguards. Product
+sign-off came from the user's field-based detection request; technical review
+approved implementation against the existing discovery and staging contracts.
+The design review records Apple HIG Layout, Accessibility, Entering Data, Text
+Fields, Feedback, Design Principles, and Writing topics plus local
+`/ui-ux-pro-max` guidance.
 
-The transfer execute path now uses active-storage location-label autosuggest,
-requires the one source Pallet ID scan, validates line content against the
-exact source pallet allocation, and writes the transfer movement plus
-destination allocation in the same RLS transaction as the balance and
-inventory transaction updates. Completed-transfer retries return the posted
-result. A request that does not move all remaining pallet contents fails
-closed; child-pallet physical split execution is still incomplete pending
-additive RLS/schema work and disposable replay. Focused transfer, dispatch,
-receiving-exception, and schema checks passed (9 files, 66 tests), followed by
-`npx tsc --noEmit` and `git diff --check`. No production migration was applied.
+## 2026-12-22 — Restore compact detected-sheet choices in migration stages
 
-The transfer location-update guard, transfer read access, event authorization,
-and event-type additions were merged into the existing pallet-aware transfer
-candidate. The additive guard block replayed on a disposable clone of
-`wims_test`; PostgreSQL accepted the SQL and rejected an unaudited location
-update. The clone was dropped. Full candidate replay and the canonical
-migration baseline remain unresolved. No production migration was applied.
-
-Dispatch recovery re-audit confirmed that the current canonical resolver only
-closes an independently approved unchanged-quantity false alarm. Damaged-stock
-Inspection routing, atomic reservation/source-content/FIFO-or-FEFO alternate
-reconciliation, replacement-manifest creation and independent verification
-remain unimplemented end to end. Candidate `20261221060004` uses a parallel
-legacy table family and violates the intact-pallet ID rule; its earlier replay
-claim was corrected in the migration source map and candidate README. Focused
-dispatch tests passed 36/36, but they do not cover that missing workflow. The
-two NULL-statement production rows remain unprovable from the ledger and no
-canonical full-chain replay or production migration was performed.
-
-The migration provenance audit searched nearby backup/check-out paths and
-found no trusted pre-ledger dump or CI schema artifact. For ledger rows
-`20261214161537` and `20261214163820`, local SQL matches archived copies and
-Git blobs; contemporaneous records describe their atomic application, and
-production RPC names/ownership corroborate their intended semantics. Because
-ledger SQL is NULL and live function bodies differ in length, mark the files
-high-confidence source candidates with exact applied SQL unverifiable. Keep
-their already-applied versions unchanged; do not replay or renumber them.
-
-The migration map was joined read-only against the live Supabase ledger by
-version and name: all 89 pairs matched, no production rows were unmapped, no
-pair was missing locally, and there were no duplicate local versions. All 89
-active migration targets exist. Normalized SQL matches for 87 rows; the two
-0118/0119 rows keep the high-confidence candidate disposition above. Four
-normalized hashes repeat across distinct local files and their ledger versions
-remain separate. Version/name reconciliation is complete; the trusted baseline
-and full replay are still blocked. No production migration was applied.
-
-An independent replay-helper audit corrected two false “exact duplicate”
-labels. Timestamped `20261218092603` and `20261218092732` differ in normalized
-hash and policy/grant DDL from `0142`/`0143`; they stay excluded from scoped
-fixtures pending effect reconciliation. The active-only fixture also omits
-`20261220100821`, whose identical `0072` source is archived outside the scan.
-The replay helper comments and source-map dispositions now state these limits
-and do not claim canonical replay. Focused migration-order tests passed 4/4;
-the full canonical replay remains blocked.
-
-A disposable forward-candidate rehearsal cloned `wims_test` and stopped on
-`20261220200522_pallet_aware_stock_count.sql`, because the cloned schema
-already had `cycle_count_lines_pallet_shape_check`. PostgreSQL rolled back the
-candidate transaction; the clone was dropped. This confirms `wims_test` is not
-a clean pre-candidate baseline. No production database was touched.
-
-A read-only schema-only export of the live production database was restored to
-disposable PostgreSQL 17.6. Public table/view/column/constraint/policy/trigger/
-function counts matched live production; unavailable managed extensions were
-omitted from the local restore. Nine forward candidates then replayed in
-individual transactions against this snapshot, including receiving exceptions,
-transfer movements, stock count, inbound disposition, manifest-source fix,
-pick-list revision/allocation generation, canonical outbound discrepancy DDL,
-and pack policy. Legacy discrepancy candidates `20261221060001` and
-`20261221060004` were excluded. This is a forward DDL rehearsal only, not a
-historical replay or runtime/RLS/workflow verification. No production
-migration was applied.
-
-## 2026-12-22 — Outbound source recount evidence shape
-
-Added a candidate-only additive schema for cumulative source recount fields:
-good, picked (a sub-count of good), damaged, and missing cartons. A database
-check enforces picked ≤ good and good + damaged + missing = the exact source
-reservation. The dispatch recount form and action now capture these counts,
-and dispatch still blocks stock-changing cases until their atomic recovery is
-implemented. A disposable PostgreSQL 17.12 fixture accepted conserved counts,
-bound recount values to their approval snapshot, rejected post-recount edits
-and unaccounted/picked-greater-than-good counts, and accepted the unique
-outbound discrepancy movement shape. Focused UI/schema tests passed. The
-candidate has not been replayed against the production
-schema snapshot. Inspection routing, reservation adjustment, FIFO/FEFO alternate
-recovery, replacement-manifest lifecycle, and the end-to-end dispatch resolver
-remain incomplete. No production migration was applied.
-
-## 2026-12-22 — Separate outbound physical staging evidence
-
-Added candidate-only `20261222110000_outbound_staged_contents.sql` and a
-Drizzle representation for frozen outbound pallet contents. Staged content
-links each outbound Pallet ID and manifest source to its exact allocation,
-source Pallet ID, content, location, item, lot, SPQ, and quantity. It remains
-separate from source `pallet_contents` so pick-time source reductions are not
-counted a second time. Manifest creation now records this snapshot, and an
-unresolved source discrepancy prevents reuse of the old active manifest.
-
-The candidate now includes an atomic physical disposition command that writes
-damage-to-Inspection and missing-stock movements, reconciles source commitment
-and allocation quantities, voids the prior manifest, records physical posting,
-and consumes its approval while leaving final case closure for replacement
-verification. An audited source-return movement restores the exact good-but-
-unpicked quantity to its source content and pallet so the normal pick action
-can pick it before alternate recovery. The dispatch page exposes approved
-counts, requires an Inspection location for damage, and hides void manifests.
-Focused schema, recovery, source-count, and dispatch-panel tests pass; so do
-TypeScript and diff checks. The revised candidate chain replayed in order on a
-fresh disposable PostgreSQL 17 database restored from the local schema-only
-production snapshot; pg_cron, pg_net, and supabase_vault were omitted because
-that image does not provide them. This proves forward DDL replay only. The
-resolver has not been exercised with realistic user, RLS, inventory, and
-approval fixtures. Intact whole-pallet Inspection moves, replacement-manifest
-linkage and independent verification, concurrency/rollback, and final
-discrepancy closure remain unverified. It is not ready for production
-promotion. No production migration was applied.
-
-## 2026-12-22 — Deferred opening-stock palletization
-
-The Product/Operations Lead approved moving physical pallet creation out of
-the migration commit. Migration still requires confirmed physical counts and
-exact locations, then commits opening stock as visible `Palletization pending`
-inventory. Pending stock is excluded from available/pallet-based operations.
-The post-commit builder lets staff search item/lot rows by position, generate a
-Pallet ID, confirm contents and location, then build and print. Location-based
-grouping is only a suggestion; it does not infer physical pallet identity.
-
-Reviewed Apple HIG Feedback, Search Fields, Searching, Accessibility, and
-Layout; applied the relevant guidance to accessible web patterns. The local
-unslop skill informed the lower-density hierarchy, quiet chrome, concise
-labels, and single primary build action. No Apple-platform conformance is
-claimed. Implementation and focused verification are in progress; no
-production database was changed.
-
-## 2026-12-21 — Source-pallet disposition and replacement verification follow-up
-
-The candidate-only staged-content resolver now includes the approved intact
-whole-pallet Inspection branch: when the source content is the complete single
-content of the pallet, all cartons are damaged, none were picked or missing,
-and no other content exists, it moves the original Pallet ID to Inspection.
-Partial physical splits use a child Pallet ID. The pick board now subtracts
-released damage/missing cartons from pickable quantity and permits remaining
-good cartons to be completed before alternate recovery. Targeted component,
-schema, and source-count tests passed, as did TypeScript. The candidate DDL
-replayed on a disposable PostgreSQL 17 restore of the local production-schema
-snapshot. This does not establish the trusted historical migration baseline or
-prove resolver runtime, RLS, retries, concurrency, rollback, replacement
-verification, or final discrepancy closure. No production migration was
-applied.
-
-## 2026-12-22 — Outbound runtime findings and production gate
-
-The disposable PostgreSQL runtime attempt exposed and informed candidate fixes
-for a manifest-source trigger reading a nonexistent column, pallet-ID issuance
-for the Inspection split, inspection allocation provenance, storage-capacity
-checks being applied to Inspection locations, and movement writes naming
-columns absent from `pallet_allocation_movements`. Post-dispatch alternate
-recovery now uses the approved released-carton count, and source recount
-quantities are no longer deducted from the smaller already-picked staging
-ledger. The candidate retry check uses the exact source-recount movement.
-
-The runtime attempt did not pass. Its last failure was the disposable fixture's
-unverified storage-position capacity while invoking the resolver. The fixture
-was corrected afterward, but the current candidate edits have not been replayed.
-Independent review also
-found no explicit physical transfer of already-picked good cartons from the
-voided outbound pallet into replacement staging, so end-to-end pallet
-conservation and discrepancy closure remain unproven. Per the request to stop
-the repeated TDD loop, no further tests were run in this pass.
-
-Production migration remains blocked: the complete local-to-production source
-comparison and trusted historical replay baseline are unresolved, and runtime
-recovery is unverified. No production migration was applied.
+The Product Owner clarified that all detected sheets must remain selectable and
+that selecting a sheet should reveal its own columns. The approved amendment
+now includes a compact stage-specific sheet list (not a card grid); auto-detected
+sheets start selected, and their columns and sample values appear inline.
+Unresolved field suggestions are filtered to selected sheets. Existing backend
+validation and overlap controls remain unchanged.

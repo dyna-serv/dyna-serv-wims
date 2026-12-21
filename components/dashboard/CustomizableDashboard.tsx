@@ -1,8 +1,8 @@
 "use client";
 
 
-import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { Component, useEffect, useMemo, useState } from "react";
+import type { ErrorInfo, ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,6 +79,26 @@ const PersonalRemindersWidget = dynamic(
   () => import("./PersonalRemindersWidget").then((module) => module.PersonalRemindersWidget),
   { ssr: false, loading: () => <div className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" role="status">Loading your reminders</div> },
 );
+
+/** Catch a failed editor chunk import as well as errors inside the grid itself. */
+export class DashboardGridLoadBoundary extends Component<{
+  children: ReactNode;
+  fallback: ReactNode;
+}, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Dashboard editor could not load; showing the responsive card editor fallback.", error, info);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 export type DashboardWidgetData = {
   flowData?: Record<string, MonthlyFlowDatum[]>;
@@ -801,16 +821,16 @@ export function CustomizableDashboard({
       >
         <div className={`relative flex min-w-0 flex-col rounded-xl ${isEditing ? "h-full" : ""}`}>
           {isEditing && (
-            <div className="mb-2 flex min-h-12 min-w-0 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface-white px-2 py-1 shadow-elevation-1">
-              <button type="button" className="dashboard-widget-drag-handle flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-text-grey hover:bg-background" aria-label={`Drag ${widgetTitle(widget)} to reposition`}>
+            <div className={styles.widgetEditorBar}>
+              <button type="button" className={`dashboard-widget-drag-handle ${styles.widgetDragHandle}`} aria-label={`Drag ${widgetTitle(widget)} to reposition`}>
                 <GripVertical size={18} aria-hidden="true" />
               </button>
-              <span className="min-w-0 flex-1 truncate font-body text-[14px] font-semibold leading-5 text-on-surface">{widgetTitle(widget)}</span>
-              <Button size="sm" variant="outline" leftIcon={<Settings2 size={16} aria-hidden="true" />} onClick={() => setSettingsWidgetId(widget.instanceId)} aria-label={`Settings for ${widgetTitle(widget)}`}>
-                Settings
+              <span className={styles.widgetEditorTitle}>{widgetTitle(widget)}</span>
+              <Button size="sm" variant="outline" className={styles.widgetEditorControl} onClick={() => setSettingsWidgetId(widget.instanceId)} aria-label={`Settings for ${widgetTitle(widget)}`}>
+                <Settings2 size={16} aria-hidden="true" />
               </Button>
               <Dropdown surface="office">
-                <DropdownTrigger aria-label={`More options for ${widgetTitle(widget)}`} className="!h-11 !w-11 !min-w-11 shrink-0 justify-center px-0">
+                <DropdownTrigger aria-label={`More options for ${widgetTitle(widget)}`} className={`!h-11 !w-11 !min-w-11 shrink-0 justify-center px-0 ${styles.widgetEditorControl}`}>
                   <Ellipsis size={18} aria-hidden="true" />
                 </DropdownTrigger>
                 <DropdownPopover aria-label={`${widgetTitle(widget)} options`} variant="compact" className="w-64">
@@ -975,13 +995,17 @@ export function CustomizableDashboard({
     {isEditing ? (
       <>
         {!gridReady && <div className={styles.widgetGrid}>{widgetCards}</div>}
-        <DashboardGridEditor
-          widgets={draft.widgets}
-          onLayoutChange={handleGridLayoutChange}
-          onReady={() => setGridReady(true)}
+        <DashboardGridLoadBoundary
+          fallback={gridReady ? <div className={styles.editorFallback}>{widgetCards}</div> : null}
         >
-          {gridReady ? widgetCards : null}
-        </DashboardGridEditor>
+          <DashboardGridEditor
+            widgets={draft.widgets}
+            onLayoutChange={handleGridLayoutChange}
+            onReady={() => setGridReady(true)}
+          >
+            {gridReady ? widgetCards : null}
+          </DashboardGridEditor>
+        </DashboardGridLoadBoundary>
       </>
     ) : (
       <>

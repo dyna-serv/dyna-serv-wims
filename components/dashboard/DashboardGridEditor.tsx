@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from "react";
 import { Responsive, useContainerWidth, type Layout, type ResponsiveLayouts } from "react-grid-layout";
 import { WIDGET_REGISTRY, type DashboardWidget } from "@/lib/dashboard/config";
 import styles from "./CustomizableDashboard.module.css";
 
-const BREAKPOINTS = { lg: 1120, md: 768, sm: 0 } as const;
-const COLUMNS = { lg: 12, md: 6, sm: 1 } as const;
+// Breakpoints are based on the editor's measured content width, not viewport
+// width, so the grid responds when the sidebar or split-screen width changes.
+const BREAKPOINTS = { lg: 1120, md: 640, sm: 0 } as const;
+const COLUMNS = { lg: 12, md: 12, sm: 1 } as const;
 
 type Props = {
   widgets: DashboardWidget[];
@@ -14,6 +16,25 @@ type Props = {
   onLayoutChange: (layout: Layout) => void;
   onReady: () => void;
 };
+
+class GridRuntimeBoundary extends Component<{
+  children: ReactNode;
+  fallback: ReactNode;
+}, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Dashboard grid editor failed; showing the accessible card editor fallback.", error, info);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 export function stackLayout(widgets: DashboardWidget[], columns: number, draggable: boolean): Layout {
   let y = 0;
@@ -83,7 +104,7 @@ export function tabletLayout(widgets: DashboardWidget[]): Layout {
 }
 
 export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady }: Props) {
-  const { width, containerRef, mounted } = useContainerWidth({ initialWidth: 1120 });
+  const { width, containerRef, mounted } = useContainerWidth({ initialWidth: 1280 });
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
@@ -93,10 +114,9 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
     observer.observe(root, { attributes: true, attributeFilter: ["data-density"] });
     return () => observer.disconnect();
   }, []);
-  // RGL cannot resolve a breakpoint at a zero-width container (common during
-  // first paint and in layout-less test environments). Preserve the mobile
-  // breakpoint until a real measurement is available.
-  const measuredWidth = Math.max(width, 320);
+  // Keep the grid width tied to the observed editor container. A synthetic
+  // minimum width picks the wrong responsive layout in split-screen/sidebar
+  // states and can leave grid columns wider than their actual container.
   const layouts = useMemo<ResponsiveLayouts>(() => ({
     lg: widgets.map((widget) => ({
       i: widget.instanceId,
@@ -108,9 +128,9 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
         : WIDGET_REGISTRY[widget.widgetKey].minSize.h,
       maxH: WIDGET_REGISTRY[widget.widgetKey].maxSize.h,
     })),
-    // Match view mode with a single full-width tablet stack. Only desktop
-    // geometry is persisted, so the tablet layout never rewrites saved spans.
-    md: stackLayout(widgets, COLUMNS.md, false),
+    // Reflow cards into two tablet columns. Only desktop geometry is
+    // persisted, so responsive tablet positions never rewrite saved spans.
+    md: tabletLayout(widgets),
     sm: stackLayout(widgets, COLUMNS.sm, false),
   }), [widgets]);
 
@@ -121,23 +141,25 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
   return (
     <div ref={containerRef} className={styles.editorContainer}>
       {mounted ? (
-        <Responsive
-          className={styles.editor}
-          width={measuredWidth}
-          layouts={layouts}
-          breakpoints={BREAKPOINTS}
-          cols={COLUMNS}
-          rowHeight={48}
-          margin={compact ? [12, 12] : [16, 16]}
-          containerPadding={[0, 0]}
-          dragConfig={{ enabled: true, handle: ".dashboard-widget-drag-handle", cancel: "input,textarea,select,[data-grid-cancel]", enableUserSelectHack: false }}
-          resizeConfig={{ enabled: true, handles: ["se"], enableUserSelectHack: false }}
-          onLayoutChange={(_layout, nextLayouts) => {
-            if (nextLayouts.lg) onLayoutChange(nextLayouts.lg);
-          }}
-        >
-          {children}
-        </Responsive>
+        <GridRuntimeBoundary fallback={<div className={styles.editorFallback}>{children}</div>}>
+          <Responsive
+            className={styles.editor}
+            width={width}
+            layouts={layouts}
+            breakpoints={BREAKPOINTS}
+            cols={COLUMNS}
+            rowHeight={48}
+            margin={compact ? [12, 12] : [16, 16]}
+            containerPadding={[0, 0]}
+            dragConfig={{ enabled: true, handle: ".dashboard-widget-drag-handle", cancel: "input,textarea,select,[data-grid-cancel]", enableUserSelectHack: false }}
+            resizeConfig={{ enabled: true, handles: ["se"], enableUserSelectHack: false }}
+            onLayoutChange={(_layout, nextLayouts) => {
+              if (nextLayouts.lg) onLayoutChange(nextLayouts.lg);
+            }}
+          >
+            {children}
+          </Responsive>
+        </GridRuntimeBoundary>
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4" aria-hidden="true">
           {widgets.map((widget) => <div key={widget.instanceId} className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" />)}
