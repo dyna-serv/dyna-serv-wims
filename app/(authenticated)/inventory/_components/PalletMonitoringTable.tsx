@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type FormEvent } from "react";
+import { useRef } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight, Package } from "@/components/ui/icons";
@@ -132,42 +132,17 @@ export function PalletMonitoringTable({
     },
   ] satisfies ColumnDef<PalletMonitorRow, unknown>[];
 
-  function handleSortSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    window.location.assign(hrefFor({ page: 1, sort: formData.get("sort") as PalletMonitorSort }));
-  }
-
-  const clearSearchParams = new URLSearchParams({ tab: "pallet-monitoring" });
-  if (filter !== "all") clearSearchParams.set("filter", filter);
-  if (sort !== "pallet-asc") clearSearchParams.set("sort", sort);
-  if (pageSize !== 10) clearSearchParams.set("size", String(pageSize));
-
   const actions = (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-      <form action="/inventory" method="get" className="flex min-w-0 flex-1 items-center gap-2">
+    <div className="flex w-full min-w-0 items-center gap-2">
+      <form action="/inventory" method="get" className="flex min-w-0 flex-1 items-center">
         <input type="hidden" name="tab" value="pallet-monitoring" />
         {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
         {sort !== "pallet-asc" && <input type="hidden" name="sort" value={sort} />}
         {pageSize !== 10 && <input type="hidden" name="size" value={pageSize} />}
         <label className="sr-only" htmlFor="pallet-monitor-search">Search pallets</label>
-        <input id="pallet-monitor-search" type="search" name="q" defaultValue={query} placeholder="Pallet ID, item, lot, or location" className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 font-body text-body-sm text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/30" />
-        <button type="submit" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">Search</button>
+        <input id="pallet-monitor-search" type="search" name="q" defaultValue={query} placeholder="Search pallets…" className="h-10 min-w-0 w-full rounded-lg border border-border bg-surface px-3 font-body text-body-sm text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/30 sm:h-11" />
       </form>
       <PalletStatusFilter query={query} filter={filter} sort={sort} pageSize={pageSize} />
-      <form onSubmit={handleSortSubmit} className="flex min-w-0 items-center gap-2">
-        <label className="sr-only" htmlFor="pallet-monitor-sort">Sort pallets</label>
-        <select id="pallet-monitor-sort" name="sort" defaultValue={sort} className="min-h-11 min-w-0 rounded-lg border border-border bg-surface px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/30">
-          <option value="pallet-asc">Pallet ID (A–Z)</option>
-          <option value="pallet-desc">Pallet ID (Z–A)</option>
-          <option value="cartons-desc">Most cartons</option>
-          <option value="cartons-asc">Fewest cartons</option>
-          <option value="received-desc">Newest first</option>
-          <option value="received-asc">Oldest first</option>
-        </select>
-        <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Sort</button>
-      </form>
-      {query && <Link href={`/inventory?${clearSearchParams.toString()}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Clear search</Link>}
     </div>
   );
 
@@ -190,6 +165,29 @@ export function PalletMonitoringTable({
         actions={actions}
         tableBreakpoint="md"
         emptyMessage={emptyMessage}
+        renderMobileCard={({ row }) => {
+          const pallet = row.original;
+          const isOpen = row.getIsExpanded();
+          return <article className="overflow-hidden rounded-xl border border-border bg-surface-white">
+            <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? "Hide" : "View"} contents for pallet ${pallet.palletId}`} onClick={() => row.toggleExpanded()} className="flex min-h-12 w-full items-center justify-between gap-3 p-3 text-left focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="min-w-0 break-all font-mono text-sm font-bold text-brand-navy">{pallet.palletId}</span>
+              <ChevronDown size={18} aria-hidden="true" className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+            </button>
+            {isOpen && <div className="space-y-2 border-t border-border bg-background p-3">
+              {pallet.contents.map((content, index) => {
+                const allocations = pallet.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId);
+                return <div key={`${content.itemId}:${content.lotId}:${index}`} className="rounded-lg border border-border bg-surface-white p-3">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0"><p className="break-words font-semibold text-on-surface">{content.itemName}</p><p className="mt-0.5 break-all font-mono text-xs text-text-secondary">{content.itemCode} · Lot {content.lotNumber}</p></div>
+                    <time dateTime={pallet.receivedAt.toISOString()} className="shrink-0 whitespace-nowrap text-right text-[10px] text-text-secondary">{pallet.receivedAt.toLocaleDateString()}</time>
+                  </div>
+                  <p className="mt-1 font-mono text-sm text-on-surface">{content.cartons} cartons</p>
+                  <p className="mt-1 break-words text-xs font-semibold text-brand-navy">{allocations.length ? `Locations: ${allocations.map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ")}` : "No current location allocation."}</p>
+                </div>;
+              })}
+            </div>}
+          </article>;
+        }}
         renderRowSubComponent={({ row }) => {
           const pallet = row.original;
           const status = statusFor(pallet);

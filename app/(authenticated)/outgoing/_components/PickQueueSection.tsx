@@ -77,9 +77,9 @@ export function PickQueueSection({
               key={row.id}
               className="rounded-2xl border border-slate-200/80 bg-surface-white p-3 transition-all duration-150 hover:border-slate-300 hover:shadow-xs sm:p-4"
             >
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-4">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-4">
                 <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+                  className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border md:flex ${
                     isDispatch
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200/60"
                       : "bg-blue-50 text-brand-navy border-blue-200/60"
@@ -88,7 +88,7 @@ export function PickQueueSection({
                   <Icon size={20} aria-hidden="true" />
                 </div>
 
-                <div className="min-w-0">
+                <div className="col-span-2 min-w-0 md:col-span-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-mono text-sm font-bold text-brand-navy">
                       {row.pickListNumber}
@@ -119,7 +119,7 @@ export function PickQueueSection({
                 </div>
 
                 {canExecute ? (
-                  <div className="col-start-2 flex flex-wrap items-center justify-end gap-2">
+                  <div className="col-start-2 row-start-2 flex flex-wrap items-center justify-end gap-2 md:col-start-auto md:row-start-auto">
                     {!isDispatch && (
                       <Link
                         href="/inventory?tab=pick-lists"

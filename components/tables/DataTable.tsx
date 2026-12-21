@@ -334,7 +334,7 @@ export function DataTable<TData>({
       maxLength={searchMaxLength}
       suggestionsLabel={`${title ?? "Table"} search suggestions`}
       emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
-      containerClassName={headerToolbarPlacement === "below-title" ? "w-full min-w-0 sm:w-80" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
+      containerClassName={headerToolbarPlacement === "below-title" ? "min-w-0 flex-1 basis-0 sm:w-80 sm:flex-none sm:basis-auto" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
       inputClassName="h-11 w-full rounded-lg border border-border bg-surface pl-10 pr-10 text-sm text-ellipsis text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
     />
   ) : null;

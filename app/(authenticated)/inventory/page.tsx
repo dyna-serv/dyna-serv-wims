@@ -117,6 +117,8 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   };
 
   const resolver = await createPageResolver();
+  const exportPermission = await requirePermission(resolver, "reporting.export");
+  const canExportInventory = exportPermission.kind === "authorized";
 
   if (activeTab === "stock-view") {
     const [stockPermission, inventoryPermission] = await Promise.all([
@@ -176,7 +178,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
             );
           })}
         </div>
-        {activeTab === "stock-view" && (
+        {activeTab === "stock-view" && canExportInventory && (
           <div className="flex items-center pb-2">
             <Link
               href="/inventory/export"

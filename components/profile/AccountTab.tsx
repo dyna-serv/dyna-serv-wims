@@ -235,7 +235,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
             type="submit"
             data-testid="save-display-name"
             variant="primary"
-            size="lg"
+            size="sm"
             className="font-bold tracking-wide uppercase"
             disabled={isSaving}
           >
@@ -296,6 +296,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
             type="button"
             variant="destructive"
             size="sm"
+          className="min-h-9 px-3 text-xs"
             onClick={handleDisconnect}
             disabled={isDisconnecting}
           >
@@ -353,10 +354,10 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
       </section>
 
       {/* ── 4. My Personal Activity Log (Self-Service Audit) ────── */}
-      <section className="rounded-2xl border border-border/80 bg-surface p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <div>
-            <h4 className="font-heading text-subgroup-title text-text-primary flex items-center gap-2">
+      <section className="min-w-0 rounded-2xl border border-border/80 bg-surface p-3 sm:p-5 space-y-4">
+        <div className="flex min-w-0 flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h4 className="flex min-w-0 items-start gap-2 break-words font-heading text-base text-text-primary sm:text-subgroup-title">
               <History className="h-4 w-4 text-text-primary" />
               My Personal Activity Log (Self-Service Audit)
             </h4>
@@ -364,7 +365,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
               Recent physical floor scans, intakes, picks, and system actions bound to your account.
             </p>
           </div>
-          <span className="rounded-full bg-background px-2 py-0.5 font-mono text-body-sm font-bold text-text-secondary">
+          <span className="w-fit shrink-0 rounded-full bg-background px-2 py-0.5 font-mono text-xs font-bold text-text-secondary sm:text-body-sm">
             {profile.recentActivity.length} recent
           </span>
         </div>
@@ -376,14 +377,14 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
         ) : (
           <div className="divide-y divide-border">
             {profile.recentActivity.map((act) => (
-              <div key={act.id} className="py-3 flex items-start justify-between gap-3 text-body-sm first:pt-0 last:pb-0">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-heading font-bold text-text-primary">
+              <div key={act.id} className="flex min-w-0 flex-col gap-1 py-3 text-body-sm first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="break-words font-heading font-bold text-text-primary">
                       {act.action}
                     </span>
                     {act.entityId && (
-                      <span className="font-mono text-body-sm font-bold text-primary bg-primary/5 px-1.5 py-0.2 rounded border border-primary/20">
+                      <span className="max-w-full break-all rounded border border-primary/20 bg-primary/5 px-1.5 py-0.5 font-mono text-xs font-bold text-primary sm:text-body-sm">
                         {act.entityId}
                       </span>
                     )}
@@ -392,7 +393,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
                     {act.details}
                   </p>
                 </div>
-                <span className="font-mono text-body-sm text-text-secondary shrink-0 mt-0.5">
+                <span className="mt-0.5 shrink-0 self-end font-mono text-xs text-text-secondary sm:self-auto sm:text-body-sm">
                   {formatTime(act.timestamp)}
                 </span>
               </div>

@@ -419,6 +419,7 @@ export function StockViewFilterableRegister({ items }: { items: GroupedItem[] })
         title="Master Inventory Register"
         subtitle="Filter by item code, lot or location, organization, model, category, quantity, and packaging."
         icon={<Package size={18} />}
+        headerToolbarPlacement="below-title"
         enableGrouping={false}
         initialSorting={[{ id: "totalQty", desc: true }]}
         tableBreakpoint="md"
