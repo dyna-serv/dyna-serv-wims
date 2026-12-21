@@ -119,6 +119,11 @@ export function isOpenRouterConfigured(): boolean {
   return process.env.NODE_ENV === "development" || hasSharedLimiter;
 }
 
+/** Product-level gate: only send WIMS-derived content after provider policy review is recorded. */
+export function isOpenRouterDataPolicyApproved(): boolean {
+  return process.env.OPENROUTER_DATA_POLICY_APPROVED === "true";
+}
+
 function validateConfiguration(): { apiKey: string; model: string } {
   const apiKey = process.env.OPENROUTER_API_KEY;
   const model = configuredModel();

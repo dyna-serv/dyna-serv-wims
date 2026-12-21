@@ -199,6 +199,27 @@ keyboard focus, progress indicators, and inline error placement; Next.js search
 covered server-side validation and authorization. Apply these ideas as
 accessible web patterns; do not claim Apple-platform conformance.
 
+## AI mapping implementation review — 2026-12-21
+
+The generic multi-organization mapper may request OpenRouter suggestions only
+for columns left unclear by deterministic inference. The server sends bounded
+neutral sheet labels, headers, detected roles, and value-shape summaries;
+workbook rows, cell values, organization assignments, and source sheet names are
+not included. Suggestions are stored
+with provider/schema provenance and require an explicit accept/reject decision
+before an accepted target is added to staging input. The deterministic parser,
+role constraints, validators, reconciliation, and administrator commit remain
+authoritative. The action fails closed unless `OPENROUTER_DATA_POLICY_APPROVED`
+is explicitly true and the configured free-model provider is available.
+
+The review controls consulted Apple HIG Buttons, Accessibility, and Feedback on
+2026-12-20. Web translations use clear text labels, keyboard focus, touch-sized
+targets, inline live status, and no modal interruption for per-column review.
+Platform-only button treatments are not applied. Local impeccable Operate,
+Harden, and craft-floor guidance was reviewed; the controls sit within each
+sheet's progressive-disclosure section and provider failure leaves deterministic
+mapping available.
+
 ## Sign-off
 
 - Technical Lead: User / System, 2026-10-17

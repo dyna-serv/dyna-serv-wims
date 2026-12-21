@@ -154,6 +154,9 @@ deterministic commit contract.
 
 - [x] Add a server-only suggestion service for UBoT mapping/exception review,
   bounded to deterministic stage output and server-produced candidate lists.
+- [x] Integrate bounded OpenRouter suggestions for unclear generic multi-
+  organization column mappings with server-side allowlists, explicit
+  accept/reject audit, data-policy gating, and deterministic staging validation.
 - [x] Add suggestion review UI that identifies AI-originated suggestions and
   requires an explicit human accept/reject choice.
 - [x] Revalidate accepted choices server-side; prevent model access to resolve,

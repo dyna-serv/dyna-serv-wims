@@ -8,6 +8,14 @@ afterEach(() => {
 });
 
 describe("OpenRouter provider privacy and free-model gate", () => {
+  it("keeps migration-derived requests disabled until the provider data policy is explicitly approved", async () => {
+    vi.stubEnv("OPENROUTER_DATA_POLICY_APPROVED", "false");
+    const { isOpenRouterDataPolicyApproved } = await import("../openrouter");
+    expect(isOpenRouterDataPolicyApproved()).toBe(false);
+    vi.stubEnv("OPENROUTER_DATA_POLICY_APPROVED", "true");
+    expect(isOpenRouterDataPolicyApproved()).toBe(true);
+  });
+
   it("refuses paid or unpinned models before making a network request", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-key");
     vi.stubEnv("OPENROUTER_FREE_MODEL_ALLOWLIST", "provider/model-paid");

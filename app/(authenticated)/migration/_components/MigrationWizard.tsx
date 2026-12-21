@@ -9,6 +9,11 @@ import {
   getMigrationReview,
   stageMigration,
 } from "@/lib/actions/multi-scope-migration";
+import {
+  decideMigrationColumnMappingSuggestion,
+  suggestMigrationColumnMappings,
+  type MigrationColumnMappingSuggestion,
+} from "@/lib/actions/import-ai-suggestions";
 import type {
   MigrationBoundary,
   MigrationDiscoveryResult,
@@ -77,6 +82,9 @@ export function MigrationWizard() {
   const [file, setFile] = useState<File | null>(null);
   const [profileKey, setProfileKey] = useState("");
   const [scopes, setScopes] = useState<Record<string, ScopeDraft>>({});
+  const [aiMappingSuggestions, setAiMappingSuggestions] = useState<MigrationColumnMappingSuggestion[]>([]);
+  const [aiMappingMessage, setAiMappingMessage] = useState("");
+  const [aiMappingLoading, setAiMappingLoading] = useState(false);
   const [batchId, setBatchId] = useState<string | null>(null);
   const [review, setReview] = useState<MigrationReviewData | null>(null);
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
@@ -99,14 +107,17 @@ export function MigrationWizard() {
     for (const sheet of discovery.sheets) {
       const draft = scopes[sheet.name];
       if (!draft) continue;
-      const inferred = sheet.mappingSuggestions.map(({ columnIndex, canonicalField }) => [columnIndex, canonicalField]);
+      const inferred = [
+        ...sheet.mappingSuggestions.map(({ columnIndex, canonicalField }) => [columnIndex, canonicalField]),
+        ...aiMappingSuggestions.filter((suggestion) => suggestion.sheetName === sheet.name && suggestion.decisionStatus === "accepted").map(({ sourceColumnIndex, canonicalField }) => [sourceColumnIndex, canonicalField]),
+      ];
       const key = `${draft.organizationPartyId}:${draft.flowType}:${draft.profileRole}:${draft.boundaryMode}:${draft.cutoffDate}:${draft.endDate}:${JSON.stringify(inferred)}`;
       const found = grouped.get(key) ?? { draft, sheets: [] };
       found.sheets.push(sheet.name);
       grouped.set(key, found);
     }
     return [...grouped.values()];
-  }, [discovery, scopes]);
+  }, [aiMappingSuggestions, discovery, scopes]);
 
   function discover() {
     if (!file) return;
@@ -129,6 +140,8 @@ export function MigrationWizard() {
           return;
         }
         setDiscovery(response.discovery);
+        setAiMappingSuggestions([]);
+        setAiMappingMessage("");
         setProfileKey(response.discovery.profiles[0]?.key ?? "");
         setScopes(
           Object.fromEntries(
@@ -160,6 +173,38 @@ export function MigrationWizard() {
       [sheetName]: { ...current[sheetName], ...patch },
     }));
   }
+  function requestAiMappings() {
+    if (!discovery) return;
+    startTransition(async () => {
+      setAiMappingLoading(true);
+      setAiMappingMessage("Checking unclear headers with AI. Workbook rows and cell values are not sent.");
+      try {
+        const response = await suggestMigrationColumnMappings({ sourcePath: discovery.sourcePath, sourceFileName: discovery.sourceFileName });
+        if (!response.ok) {
+          setAiMappingMessage(response.error);
+          return;
+        }
+        setAiMappingSuggestions(response.suggestions);
+        setAiMappingMessage(response.suggestions.length ? `${response.suggestions.length} AI mapping suggestion${response.suggestions.length === 1 ? "" : "s"} ready for review.` : "No additional confident column mappings were found.");
+      } catch {
+        setAiMappingMessage("AI mapping is unavailable. Continue with the deterministic mappings.");
+      } finally {
+        setAiMappingLoading(false);
+      }
+    });
+  }
+  function decideAiMapping(suggestion: MigrationColumnMappingSuggestion, decision: "accepted" | "rejected") {
+    startTransition(async () => {
+      setAiMappingMessage(decision === "accepted" ? "Saving the accepted mapping suggestion…" : "Saving the rejected mapping suggestion…");
+      const response = await decideMigrationColumnMappingSuggestion({ suggestionId: suggestion.id, decision });
+      if (!response.ok) {
+        setAiMappingMessage(response.error);
+        return;
+      }
+      setAiMappingSuggestions((current) => current.map((item) => item.id === suggestion.id ? { ...item, decisionStatus: decision } : item));
+      setAiMappingMessage(decision === "accepted" ? "AI suggestion accepted. It will still be checked during staging." : "AI suggestion rejected. The source column will remain available as evidence.");
+    });
+  }
   function mapSheet() {
     if (!discovery || !profile) return;
     const inputs: MigrationSheetScopeInput[] = activeScopes.map(
@@ -185,14 +230,13 @@ export function MigrationWizard() {
                 }
             : ({ kind: "evidence_only" } as MigrationBoundary),
         columnMappings: sheets.flatMap((name) =>
-          (discovery.sheets.find((sheet) => sheet.name === name)?.mappingSuggestions ?? [])
-            .filter((suggestion) => suggestion.canonicalField !== null)
-            .map((suggestion) => ({
-              sourceHeader: suggestion.sourceHeader,
-              sourceColumnIndex: suggestion.columnIndex,
-              canonicalField: suggestion.canonicalField!,
-              required: ["item_code", "quantity", "movement_date"].includes(suggestion.canonicalField!),
-            })),
+          [
+            ...(discovery.sheets.find((sheet) => sheet.name === name)?.mappingSuggestions ?? [])
+              .filter((suggestion) => suggestion.canonicalField !== null)
+              .map((suggestion) => ({ sourceHeader: suggestion.sourceHeader, sourceColumnIndex: suggestion.columnIndex, canonicalField: suggestion.canonicalField!, required: ["item_code", "quantity", "movement_date"].includes(suggestion.canonicalField!) })),
+            ...aiMappingSuggestions.filter((suggestion) => suggestion.sheetName === name && suggestion.decisionStatus === "accepted")
+              .map((suggestion) => ({ sourceHeader: suggestion.sourceHeader, sourceColumnIndex: suggestion.sourceColumnIndex, canonicalField: suggestion.canonicalField, required: ["item_code", "quantity", "movement_date"].includes(suggestion.canonicalField) })),
+          ],
         ),
       }),
     );
@@ -365,9 +409,16 @@ export function MigrationWizard() {
                   </option>
                 ))}
               </select>
-              <h3 className="font-heading text-title-sm font-semibold">
-                Review sheet mappings
-              </h3>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <h3 className="font-heading text-title-sm font-semibold">
+                  Review sheet mappings
+                </h3>
+                <button type="button" onClick={requestAiMappings} disabled={pending || aiMappingLoading || aiMappingSuggestions.length > 0} aria-busy={aiMappingLoading} className="min-h-11 rounded-lg border border-brand-blue px-3 font-label text-label font-semibold text-brand-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:opacity-60">
+                  {aiMappingLoading ? "Reviewing headers…" : aiMappingSuggestions.length ? "AI suggestions loaded" : "Suggest unclear mappings with AI"}
+                </button>
+              </div>
+              <p className="text-sm text-text-grey">OpenRouter receives neutral sheet labels, column headers, detected roles, and non-sensitive shape summaries. Workbook rows and cell values are not sent. Review each suggestion; deterministic validation still controls staging.</p>
+              {aiMappingMessage && <p role="status" aria-live="polite" className="rounded-lg bg-surface-grey p-3 text-sm text-text-grey">{aiMappingMessage}</p>}
               <p className="font-body text-body-sm text-text-grey">
                 A snapshot cutoff is the opening stock date; the movement
                 interval is the exact period to replay. Each sheet needs an
@@ -541,9 +592,11 @@ export function MigrationWizard() {
                             )}
                             {sheet.headers.map((header, columnIndex) => {
                               const suggestion = sheet.mappingSuggestions.find((item) => item.columnIndex === columnIndex);
+                              const aiSuggestion = aiMappingSuggestions.find((item) => item.sheetName === sheet.name && item.sourceColumnIndex === columnIndex);
+                              const canonicalField = suggestion?.canonicalField ?? (aiSuggestion?.decisionStatus === "accepted" ? aiSuggestion.canonicalField : null);
                               const duplicateHeader = sheet.headers.filter((item) => item === header).length > 1;
                               return (
-                              <label
+                              <div
                                 key={`${header}:${columnIndex}`}
                                 className="grid gap-2 font-label text-label sm:grid-cols-2"
                               >
@@ -554,14 +607,25 @@ export function MigrationWizard() {
                                       Mapped to {suggestion.canonicalField.replaceAll("_", " ")} · {suggestion.confidence === "high" ? "header match" : "inferred from header or sample values"}. {suggestion.reason}
                                     </span>
                                   )}
-                                  {suggestion && !suggestion.canonicalField && (
+                                  {aiSuggestion && (
+                                    <span className="mt-1 block text-xs text-slate-600">AI suggests {aiSuggestion.canonicalField.replaceAll("_", " ")} ({aiSuggestion.confidence} confidence). {aiSuggestion.explanation}</span>
+                                  )}
+                                  {suggestion && !suggestion.canonicalField && !aiSuggestion && (
                                     <span className="mt-1 block text-xs text-slate-500">Kept with source data. {suggestion.reason}</span>
                                   )}
+                                  {aiSuggestion?.decisionStatus === "pending" && (
+                                    <span className="mt-2 flex flex-wrap gap-2">
+                                      <button type="button" onClick={() => decideAiMapping(aiSuggestion, "accepted")} disabled={pending} className="min-h-11 rounded-lg bg-brand-blue px-3 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:opacity-60">Accept suggestion</button>
+                                      <button type="button" onClick={() => decideAiMapping(aiSuggestion, "rejected")} disabled={pending} className="min-h-11 rounded-lg border border-outline px-3 text-sm font-semibold text-text-grey focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:opacity-60">Keep source data</button>
+                                    </span>
+                                  )}
+                                  {aiSuggestion?.decisionStatus === "accepted" && <span className="mt-1 block text-xs font-semibold text-brand-blue">AI suggestion accepted; staging will validate it.</span>}
+                                  {aiSuggestion?.decisionStatus === "rejected" && <span className="mt-1 block text-xs text-text-grey">AI suggestion rejected; source data is preserved.</span>}
                                 </span>
                                 <span className="self-center rounded-lg border border-outline bg-white px-3 py-2 text-sm text-slate-700">
-                                  {suggestion?.canonicalField?.replaceAll("_", " ") ?? "Preserved as source data"}
+                                  {canonicalField?.replaceAll("_", " ") ?? "Preserved as source data"}
                                 </span>
-                              </label>
+                              </div>
                               );
                             })}
                           </div>
