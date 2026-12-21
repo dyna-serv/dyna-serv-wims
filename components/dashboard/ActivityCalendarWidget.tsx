@@ -164,7 +164,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar", compact = 
   };
 
   return (
-    <section ref={containerRef} data-dashboard-widget="activity-calendar" data-testid="activity-calendar-widget" aria-labelledby={`${id}-title`} className={`min-w-0 rounded-xl border border-border bg-surface-white shadow-elevation-1 ${compact ? "p-2" : "p-3"}`}>
+    <section ref={containerRef} data-dashboard-widget="activity-calendar" data-testid="activity-calendar-widget" aria-labelledby={`${id}-title`} className={`min-w-0 rounded-xl border border-border bg-surface-white shadow-elevation-1 ${compact ? "flex h-full flex-col p-3" : "p-3"}`}>
       <div className={`flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border ${compact ? "pb-1" : "pb-2"}`}>
         <h2 id={`${id}-title`} className="flex min-w-0 items-center gap-2 font-body text-[16px] font-semibold leading-5 text-on-surface">
           <Calendar size={18} className="shrink-0 text-brand-navy" aria-hidden="true" />
@@ -226,7 +226,7 @@ export function ActivityCalendarWidget({ title = "Activity Calendar", compact = 
               </button>;
             })}
           </div>
-          <section aria-labelledby={`${id}-selected-day`} className={`mt-1 rounded-lg bg-surface-light-grey ${compact ? "px-2 py-1" : "px-2 py-2"}`}>
+          <section aria-labelledby={`${id}-selected-day`} className={`rounded-lg bg-surface-light-grey ${compact ? "mt-auto px-2 py-2" : "mt-1 px-2 py-2"}`}>
             <h3 id={`${id}-selected-day`} className={`font-body font-semibold leading-5 text-on-surface ${compact ? "text-[12px]" : "text-[14px]"}`}>{dayLabel(selectedDate)}</h3>
             <p aria-live="polite" className={`font-body leading-4 text-text-grey ${compact ? "text-[12px]" : "mt-1 text-[14px] leading-5"}`}>
               {effectiveState === "empty" ? "No recorded inventory movements were found for this month." : selectedCount === 0 ? "No recorded inventory movements on this date." : `${selectedCount ?? 0} recorded inventory ${selectedCount === 1 ? "movement" : "movements"}.`}

@@ -24,8 +24,12 @@
   min-width: 0;
   flex-wrap: wrap;
   align-items: flex-start;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 0.5rem;
+}
+
+.toolbarPrimary > * {
+  width: 100%;
 }
 
 .widgetGrid {
@@ -57,7 +61,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "work" "calendar";
-  align-items: start;
+  align-items: stretch;
   gap: 0.75rem;
 }
 
@@ -65,6 +69,17 @@
 .featuredCalendar { min-width: 0; }
 .featuredWork { grid-area: work; }
 .featuredCalendar { grid-area: calendar; }
+
+.featuredLayout .widget,
+.featuredLayout .widget > div:first-child,
+.featuredLayout .widgetBody,
+.featuredLayout .widgetBody > * {
+  height: 100%;
+}
+
+.featuredLayout .widgetBody {
+  flex: 1 1 auto;
+}
 
 .widget {
   min-width: 0;
