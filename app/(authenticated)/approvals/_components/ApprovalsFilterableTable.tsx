@@ -410,9 +410,9 @@ export function ApprovalsFilterableTable({
         <button
           type="button"
           onClick={() => setIsCreateModalOpen(true)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand-navy px-4 font-body text-body-sm font-bold text-surface-white hover:bg-brand-royal-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy cursor-pointer shrink-0"
+          className="inline-flex h-8 min-h-8 items-center gap-1 rounded-lg bg-brand-navy px-2.5 font-body text-[11px] font-bold leading-none text-surface-white hover:bg-brand-royal-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy cursor-pointer shrink-0"
         >
-          <Plus size={15} />
+          <Plus size={12} />
           <span>Request Override</span>
         </button>
       </div>

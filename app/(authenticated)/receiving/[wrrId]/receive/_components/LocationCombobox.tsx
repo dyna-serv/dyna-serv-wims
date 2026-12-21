@@ -193,7 +193,7 @@ export function LocationCombobox({
           setScanMessage("");
           setQuery(selected?.label ?? "");
         }}
-        className="h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy"
+        className="box-border h-14 min-w-0 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-body text-sm text-on-surface placeholder:text-text-grey focus:outline-hidden focus:ring-4 focus:ring-brand-navy sm:text-body-md"
       />
       {open && filtered.length > 0 && (
         <ul id={`${id}-suggestions`} role="listbox" aria-label="Location suggestions" className={`relative z-50 mt-1 w-full max-h-[min(18rem,40vh)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-outline-variant bg-surface-white py-1 shadow-elevation-3 ${compact ? "max-h-44" : ""}`}>

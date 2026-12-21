@@ -75,9 +75,9 @@ export function PickQueueSection({
           rows.map((row) => (
             <article
               key={row.id}
-              className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 transition-all duration-150 hover:border-slate-300 hover:shadow-xs"
+              className="rounded-2xl border border-slate-200/80 bg-surface-white p-3 transition-all duration-150 hover:border-slate-300 hover:shadow-xs sm:p-4"
             >
-              <div className="grid items-center gap-4 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-4">
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
                     isDispatch
@@ -111,7 +111,7 @@ export function PickQueueSection({
                   </p>
                 </div>
 
-                <div className="md:text-right">
+                <div className="min-w-0 md:text-right">
                   <p className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">Next step</p>
                   <p className="mt-0.5 font-body text-xs font-semibold text-text-primary">
                     {isDispatch ? "Confirm dispatch" : "Pick & verify"}
@@ -119,7 +119,7 @@ export function PickQueueSection({
                 </div>
 
                 {canExecute ? (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="col-start-2 flex flex-wrap items-center justify-end gap-2">
                     {!isDispatch && (
                       <Link
                         href="/inventory?tab=pick-lists"

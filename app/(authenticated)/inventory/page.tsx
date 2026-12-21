@@ -141,7 +141,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   return (
     <PageContainer>
       <PageHeader
-        title="Master Inventory"
+        title={<span className="flex flex-wrap items-center justify-between gap-3">Master Inventory{activeTab === "stock-view" && <Link href="/inventory/export" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-on-surface px-2.5 font-label text-xs font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"><Download size={14} aria-hidden="true" />Export</Link>}</span>}
         description="Review stock, original pallets, pick lists, and inspection work."
       />
       <div
@@ -178,17 +178,6 @@ export default async function InventoryPage({ searchParams }: PageProps) {
             );
           })}
         </div>
-        {activeTab === "stock-view" && (
-          <div className="flex items-center pb-2">
-            <Link
-              href="/inventory/export"
-              className="inline-flex h-11 items-center gap-2 rounded bg-on-surface px-4 font-label text-label font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-            >
-              <Download size={16} aria-hidden="true" />
-              Export Excel
-            </Link>
-          </div>
-        )}
       </div>
 
       {pickListError && (
@@ -282,7 +271,7 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
 
   return (
     <section aria-label="Pallet monitoring" className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-surface-white shadow-xs">
-      <form action="/inventory" method="get" className="flex flex-col gap-2 border-b border-slate-200/70 bg-[#F9F9F6] p-3.5 sm:flex-row sm:items-end">
+      <form action="/inventory" method="get" className="grid min-w-0 grid-cols-1 gap-2 border-b border-slate-200/70 bg-[#F9F9F6] p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-end sm:p-3.5">
         <input type="hidden" name="tab" value="pallet-monitoring" />
         {selectedSort !== "pallet-asc" && <input type="hidden" name="sort" value={selectedSort} />}
         {safePageSize !== 10 && <input type="hidden" name="size" value={safePageSize} />}
@@ -296,7 +285,7 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
             className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
           />
         </label>
-        <label className="font-label text-label-sm font-semibold text-on-surface sm:w-52 md:hidden">
+        <label className="min-w-0 font-label text-label-sm font-semibold text-on-surface sm:w-44 md:hidden">
           Status
           <select name="filter" defaultValue={selectedFilter} className="mt-1 block h-11 w-full rounded-xl border border-slate-200 bg-surface-white px-3 font-body text-body-sm font-normal text-on-surface focus:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
             <option value="all">All pallets</option>
@@ -304,7 +293,7 @@ async function PalletMonitoringTab({ query, page, pageSize, filter, sort }: { qu
             <option value="partially-dispatched">Partially dispatched</option>
           </select>
         </label>
-        <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 font-label text-label-sm font-semibold text-surface-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2">
+        <button type="submit" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-brand-navy px-3 text-sm font-label font-semibold text-surface-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2 sm:min-h-11 sm:px-4">
           Search
         </button>
         {query && <Link href={`/inventory?${clearSearchParams.toString()}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface-white px-3 font-label text-label-sm font-semibold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Clear</Link>}

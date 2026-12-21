@@ -323,7 +323,7 @@ export function DataTable<TData>({
       maxLength={searchMaxLength}
       suggestionsLabel={`${title ?? "Table"} search suggestions`}
       emptySuggestionsText={visibleGlobalFilter ? "No matching records." : "No suggestions available."}
-      containerClassName={headerToolbarPlacement === "below-title" ? "w-full min-w-0 sm:w-80" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
+      containerClassName={headerToolbarPlacement === "below-title" ? "min-w-0 flex-1 basis-0 sm:w-80 sm:flex-none sm:basis-auto" : "min-w-[180px] grow sm:min-w-[220px] sm:grow-0"}
       inputClassName="h-11 w-full rounded-xl border border-slate-200 bg-surface-white pl-10 pr-10 text-xs text-on-surface placeholder:text-text-grey shadow-xs focus:border-brand-navy focus:outline-hidden focus:ring-1 focus:ring-brand-navy"
     />
   ) : null;
@@ -331,7 +331,7 @@ export function DataTable<TData>({
     <button
       type="button"
       onClick={() => setMobileFilterDrawerOpen(!mobileFilterDrawerOpen)}
-      className="md:hidden inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
+      className="md:hidden inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-800 shadow-xs"
     >
       <SlidersHorizontal size={13} />
       Filters {columnFilters.length > 0 && `(${columnFilters.length})`}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpDown, Filter } from "@/components/ui/icons";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Filter } from "@/components/ui/icons";
 import type { PalletMonitorFilter, PalletMonitorRow, PalletMonitorSort } from "@/lib/db/queries/pallet-monitoring";
 
 function shortenPalletId(palletId: string): string {
@@ -78,30 +78,17 @@ export function PalletMonitoringTable({
       <div className="space-y-3 p-3 md:hidden">
         {rows.map((row) => {
           const isOpen = expanded.has(row.palletId);
-          const status = row.onHandCartons <= 0
-            ? row.dispatchedCartons > 0 ? "Dispatched" : "No stock"
-            : row.dispatchedCartons > 0 ? "Partially dispatched"
-            : row.availableCartons <= 0 && row.reservedCartons > 0 ? "Reserved"
-            : row.availableCartons <= 0 ? "Unavailable" : "Available";
-          const locations = row.currentLocations.filter((location) => location.cartons > 0);
           return <article key={row.id} className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-white">
             <button type="button" onClick={() => toggle(row.palletId)} aria-expanded={isOpen} aria-controls={`mobile-pallet-details-${row.id}`} aria-label={`${isOpen ? "Collapse" : "Expand"} pallet ${row.palletId} details`} className="block min-h-11 w-full p-3 text-left focus-visible:outline-2 focus-visible:outline-brand-navy">
-              <span className="flex items-start justify-between gap-2">
+              <span className="flex items-center justify-between gap-2">
                 <span className="min-w-0 break-all font-mono text-label-sm font-semibold text-brand-navy">{row.palletId}</span>
+                <ChevronDown size={18} aria-hidden="true" className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </span>
-              <span className="mt-2 flex flex-wrap items-center gap-2 text-body-xs">
-                <span className={`rounded-full px-2 py-0.5 font-label font-semibold ${status === "Available" ? "bg-status-available/10 text-status-available" : status === "Dispatched" || status === "No stock" ? "bg-surface-light-grey text-text-grey" : "bg-status-pending/10 text-status-pending"}`}>{status}</span>
-                <span>{row.onHandCartons} cartons on hand</span>
-                <time dateTime={row.receivedAt.toISOString()}>{row.receivedAt.toLocaleDateString()}</time>
-              </span>
-              <span className="mt-1 block break-words font-body text-body-xs font-semibold text-brand-navy">{locations.length ? locations.map((location) => location.label ?? "Unlabeled").join(" · ") : "No current location"}</span>
             </button>
             {isOpen && <div id={`mobile-pallet-details-${row.id}`} className="space-y-2 border-t border-blue-100 bg-[#F8FAFF] p-3 text-body-xs">
-              <div className="flex justify-end"><Link href={`/inventory/pallets/${encodeURIComponent(row.palletId)}`} className="inline-flex min-h-9 items-center rounded-lg border border-outline-variant bg-surface-white px-2 font-label font-semibold text-brand-navy">More details</Link></div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {row.contents.map((content, index) => <div key={`${content.itemId}:${content.lotId}:${index}`} className="min-h-28 min-w-0 rounded-lg border border-blue-100 bg-surface-white p-3">
-                <p className="font-semibold text-on-surface">{content.itemName} · {content.cartons} cartons</p>
-                <p className="font-mono text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p>
+                <div className="flex min-w-0 items-start justify-between gap-2"><div className="min-w-0"><p className="break-words font-semibold text-on-surface">{content.itemName} · {content.cartons} cartons</p><p className="break-words font-mono text-text-grey">{content.itemCode} · Lot {content.lotNumber}</p></div><time dateTime={row.receivedAt.toISOString()} className="shrink-0 whitespace-nowrap text-right font-label text-[10px] text-text-grey">{row.receivedAt.toLocaleDateString()}</time></div>
                 <p className="font-semibold text-brand-navy">{row.locationAllocations.filter((allocation) => allocation.itemId === content.itemId && allocation.lotId === content.lotId).map((allocation) => `${allocation.label ?? "Unlabeled"} (${allocation.cartons})`).join(" · ") || "No current location allocation"}</p>
               </div>)}
               </div>

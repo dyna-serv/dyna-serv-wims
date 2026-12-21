@@ -549,6 +549,7 @@ export function OutgoingLedgerClientTable({
         title="Outgoing Dispatch Ledger"
         subtitle="Immutable transaction audit log of released shipments with multi-field filtering, date ranges, and POD proof-of-delivery tracking."
         icon={<FileSpreadsheet size={18} />}
+        headerToolbarPlacement="below-title"
         initialSorting={[{ id: "createdAt", desc: true }]}
         emptyMessage="No outgoing transactions match the selected filters."
       />
