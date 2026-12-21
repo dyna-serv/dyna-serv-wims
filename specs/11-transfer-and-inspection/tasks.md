@@ -200,3 +200,13 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - [ ] Verify permission/RLS, conservation, retries, mobile accessibility, and audit history.
 
 Approval: Product Owner User; second approver System standing approval convention, 2026-12-20.
+
+## Approved implementation clarification — outbound count and Pallet ID contract (2026-12-21)
+
+- [ ] Reconcile cumulative good/damaged/missing whole-carton counts to reserved cartons and frozen SPQ; reject unaccounted quantities.
+- [ ] Preserve the original Pallet ID for an intact whole-pallet Inspection move; create a child ID only for a physically separated damaged pallet, with parent lineage.
+- [ ] Keep source allocation, reservations, Inspection case, pallet/location movement, and audit evidence atomic and idempotent under RLS.
+- [ ] Reconcile the existing outbound Inspection constraints through an additive candidate migration and replay on disposable PostgreSQL before wiring actions.
+- [ ] Verify rollback, retries, concurrent pick/dispatch, RLS, and conservation for whole-pallet and partial-split cases.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.

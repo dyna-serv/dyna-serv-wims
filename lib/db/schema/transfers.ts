@@ -138,6 +138,15 @@ export const inspectionCases = pgTable(
     // 0082: receiving_lot_groups.id (0077; not modelled in Drizzle, FK ON DELETE RESTRICT in SQL).
     // Unique per group while status <> 'cancelled'; NULL for legacy/transfer cases.
     lotGroupId: uuid("lot_group_id"),
+    // Outbound pick damage linkage (migration 20261220101019).
+    pickListId: uuid("pick_list_id"),
+    palletPickAllocationId: uuid("pallet_pick_allocation_id"),
+    sourcePalletId: uuid("source_pallet_id"),
+    sourceLocationId: uuid("source_location_id"),
+    inspectionLocationId: uuid("inspection_location_id"),
+    childPalletId: uuid("child_pallet_id"),
+    heldQuantity: numeric("held_quantity"),
+    heldCartonCount: integer("held_carton_count"),
   },
   (table) => ({
     statusValid: check(
@@ -146,11 +155,15 @@ export const inspectionCases = pgTable(
     ),
     contextTypeValid: check(
       "context_type_valid",
-      sql`${table.contextType} IN ('inbound', 'transfer')`,
+      sql`${table.contextType} IN ('inbound', 'transfer', 'outbound')`,
     ),
     sourceRefTypeValid: check(
       "source_ref_type_valid",
-      sql`${table.sourceRefType} IN ('wrr_item', 'transfer_line')`,
+      sql`${table.sourceRefType} IN ('wrr_item', 'transfer_line', 'pallet_pick_allocation')`,
+    ),
+    outboundLinks: check(
+      "inspection_cases_outbound_links",
+      sql`${table.contextType} <> 'outbound' OR (${table.sourceRefType} = 'pallet_pick_allocation' AND ${table.sourceRefId} = ${table.palletPickAllocationId} AND ${table.pickListId} IS NOT NULL AND ${table.sourcePalletId} IS NOT NULL AND ${table.sourceLocationId} IS NOT NULL AND ${table.inspectionLocationId} IS NOT NULL AND ${table.childPalletId} IS NOT NULL AND ${table.heldQuantity} IS NOT NULL AND ${table.heldCartonCount} IS NOT NULL)`,
     ),
   }),
 );

@@ -26,6 +26,8 @@ import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
+import { outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
+import { pallets } from "@/lib/db/schema/pallets";
 
 const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
@@ -82,7 +84,7 @@ async function checkApproveCapability(
 async function recordDecision(
   db: DbLike,
   requestId: string,
-  reviewerUserId: string,
+  reviewerCapabilities: { fifoUserId?: string; pickRecoveryUserId?: string },
   reason: string,
   event: ApprovalEvent,
   outcome: "approved" | "rejected",
@@ -95,6 +97,10 @@ async function recordDecision(
       expiryAt: approvalRequests.expiryAt,
       createdAt: approvalRequests.createdAt,
       requesterUserId: approvalRequests.requesterUserId,
+      approvalType: approvalRequests.approvalType,
+      targetResourceType: approvalRequests.targetResourceType,
+      targetResourceId: approvalRequests.targetResourceId,
+      targetSnapshot: approvalRequests.targetSnapshot,
     })
     .from(approvalRequests)
     .where(eq(approvalRequests.id, requestId));
@@ -106,11 +112,29 @@ async function recordDecision(
         expiryAt: Date;
         createdAt: Date;
         requesterUserId: string;
+        approvalType?: string;
+        targetResourceType?: string;
+        targetResourceId?: string;
+        targetSnapshot?: Record<string, unknown>;
       }
     | undefined;
 
   if (!request) {
     return { ok: false, error: "Not found" };
+  }
+
+  const isOutboundDiscrepancy = request.approvalType === "outbound_source_discrepancy";
+  const reviewerUserId = isOutboundDiscrepancy ? reviewerCapabilities.pickRecoveryUserId : reviewerCapabilities.fifoUserId;
+  if (!reviewerUserId || (isOutboundDiscrepancy && request.targetResourceType !== "outbound_pallet_discrepancies")) {
+    return { ok: false, error: "You do not have permission to review this request type." };
+  }
+  if (isOutboundDiscrepancy) {
+    const snapshot = request.targetSnapshot ?? {};
+    const [caseRow] = await db.select({ status: outboundPalletDiscrepancies.status, version: outboundPalletDiscrepancies.version, manifestLineId: outboundPalletDiscrepancies.manifestLineId, manifestSourceId: outboundPalletDiscrepancies.manifestSourceId, allocationId: outboundPalletDiscrepancies.allocationId, sourcePalletId: outboundPalletDiscrepancies.sourcePalletId, sourcePalletLabel: pallets.palletId, palletContentId: outboundPalletDiscrepancies.palletContentId, sourceLocationId: outboundPalletDiscrepancies.sourceLocationId, sourceContentUpdatedAt: outboundPalletDiscrepancies.sourceContentUpdatedAt, sourceAllocationUpdatedAt: outboundPalletDiscrepancies.sourceAllocationUpdatedAt, spqSnapshot: outboundPalletDiscrepancies.spqSnapshot, condition: outboundPalletDiscrepancies.condition, openedByUserId: outboundPalletDiscrepancies.openedByUserId, recountByUserId: outboundPalletDiscrepancies.recountByUserId, expectedCartons: outboundPalletDiscrepancies.expectedCartons, expectedQuantity: outboundPalletDiscrepancies.expectedQuantity, observedCartons: outboundPalletDiscrepancies.observedCartons, observedQuantity: outboundPalletDiscrepancies.observedQuantity })
+      .from(outboundPalletDiscrepancies).innerJoin(pallets, eq(pallets.id, outboundPalletDiscrepancies.sourcePalletId)).where(eq(outboundPalletDiscrepancies.id, request.targetResourceId ?? "")).limit(1).for("update");
+    if (!caseRow || caseRow.status !== "recounted" || caseRow.version !== Number(snapshot.discrepancy_version) || caseRow.manifestLineId !== snapshot.manifest_line_id || caseRow.manifestSourceId !== snapshot.manifest_source_id || caseRow.allocationId !== snapshot.allocation_id || caseRow.sourcePalletId !== snapshot.source_pallet_id || caseRow.sourcePalletLabel !== snapshot.source_pallet_label || caseRow.palletContentId !== snapshot.pallet_content_id || caseRow.sourceLocationId !== snapshot.source_location_id || caseRow.sourceContentUpdatedAt.toISOString() !== snapshot.source_content_updated_at || caseRow.sourceAllocationUpdatedAt.toISOString() !== snapshot.source_allocation_updated_at || caseRow.spqSnapshot !== Number(snapshot.spq_snapshot) || caseRow.condition !== snapshot.condition || caseRow.openedByUserId !== snapshot.opened_by_user_id || caseRow.recountByUserId !== snapshot.recounted_by_user_id || caseRow.expectedCartons !== Number(snapshot.expected_cartons) || caseRow.expectedQuantity !== Number(snapshot.expected_quantity) || caseRow.observedCartons !== Number(snapshot.recounted_cartons) || caseRow.observedQuantity !== Number(snapshot.recounted_quantity)) {
+      return { ok: false, error: "The source-pallet recount changed after this approval request was created. Refresh the discrepancy and request a new review." };
+    }
   }
 
   // Expiry check — fail-closed (null expiryAt → expired per expiry.ts contract)
@@ -150,6 +174,12 @@ async function recordDecision(
     .set({ status: transition.nextStatus })
     .where(eq(approvalRequests.id, requestId));
 
+  if (isOutboundDiscrepancy) {
+    const [caseRow] = await db.select({ status: outboundPalletDiscrepancies.status, version: outboundPalletDiscrepancies.version }).from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.id, request.targetResourceId ?? "")).limit(1).for("update");
+    if (!caseRow || caseRow.status !== "recounted") return { ok: false, error: "The discrepancy changed while the decision was being recorded. Refresh the queue and retry." };
+    await db.update(outboundPalletDiscrepancies).set({ status: outcome, approvedByUserId: reviewerUserId, approvedAt: new Date(), decisionReason: reason, version: caseRow.version + 1, updatedAt: new Date() }).where(eq(outboundPalletDiscrepancies.id, request.targetResourceId ?? ""));
+  }
+
   return { ok: true };
 }
 
@@ -169,15 +199,22 @@ export async function approveRequest(
   reason: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<ApprovalActionResult> {
-  const authResult = await checkApproveCapability(resolver);
-  if (!authResult.ok) return authResult;
+  const [fifoPermission, recoveryPermission] = await Promise.all([
+    requirePermission(resolver, "fifo_override.approve"),
+    requirePermission(resolver, "pick_recovery.approve"),
+  ]);
+  const reviewerCapabilities = {
+    fifoUserId: fifoPermission.kind === "authorized" ? fifoPermission.context.userId : undefined,
+    pickRecoveryUserId: recoveryPermission.kind === "authorized" ? recoveryPermission.context.userId : undefined,
+  };
+  if (!reviewerCapabilities.fifoUserId && !reviewerCapabilities.pickRecoveryUserId) return { ok: false, error: "Forbidden" };
 
   const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
     return recordDecision(
       db,
       requestId,
-      authResult.userId,
+      reviewerCapabilities,
       reason,
       "approve",
       "approved",
@@ -206,15 +243,22 @@ export async function rejectRequest(
   reason: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<ApprovalActionResult> {
-  const authResult = await checkApproveCapability(resolver);
-  if (!authResult.ok) return authResult;
+  const [fifoPermission, recoveryPermission] = await Promise.all([
+    requirePermission(resolver, "fifo_override.approve"),
+    requirePermission(resolver, "pick_recovery.approve"),
+  ]);
+  const reviewerCapabilities = {
+    fifoUserId: fifoPermission.kind === "authorized" ? fifoPermission.context.userId : undefined,
+    pickRecoveryUserId: recoveryPermission.kind === "authorized" ? recoveryPermission.context.userId : undefined,
+  };
+  if (!reviewerCapabilities.fifoUserId && !reviewerCapabilities.pickRecoveryUserId) return { ok: false, error: "Forbidden" };
 
   const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
     return recordDecision(
       db,
       requestId,
-      authResult.userId,
+      reviewerCapabilities,
       reason,
       "reject",
       "rejected",

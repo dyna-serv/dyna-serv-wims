@@ -8,8 +8,10 @@ import {
   index,
   integer,
   pgTable,
+  text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -154,6 +156,8 @@ export const palletLocationAllocations = pgTable(
     committedAt: timestamp("committed_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    // Added by 20261220101019 for the linked outbound Inspection split.
+    inspectionCaseId: uuid("inspection_case_id"),
   },
   (table) => ({
     draftAllocationUnique: unique(
@@ -162,6 +166,9 @@ export const palletLocationAllocations = pgTable(
     destinationUnique: unique(
       "pallet_location_allocations_destination_unique",
     ).on(table.palletUuid, table.palletContentId, table.locationId),
+    inspectionCaseUnique: uniqueIndex(
+      "pallet_location_allocations_inspection_case_unique",
+    ).on(table.inspectionCaseId).where(sql`${table.inspectionCaseId} IS NOT NULL`),
     palletIdx: index("pallet_location_allocations_pallet_idx").on(
       table.palletUuid,
       table.locationId,
@@ -193,5 +200,38 @@ export const palletLocationAllocations = pgTable(
       "pallet_location_allocations_lot_nonblank",
       sql`btrim(${table.lotNumber}) <> ''`,
     ),
+  }),
+);
+
+/** Append-only allocation movement ledger; columns mirror 0136 and 20261220101019. */
+export const palletAllocationMovements = pgTable(
+  "pallet_allocation_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    palletPickAllocationId: uuid("pallet_pick_allocation_id").notNull(),
+    palletContentId: uuid("pallet_content_id").notNull(),
+    palletId: uuid("pallet_id").notNull(),
+    pickListId: uuid("pick_list_id").notNull(),
+    locationId: uuid("location_id").notNull(),
+    movementType: text("movement_type").notNull(),
+    cartonsRemoved: integer("cartons_removed").notNull(),
+    quantityRemoved: integer("quantity_removed").notNull(),
+    spqSnapshot: integer("spq_snapshot").notNull(),
+    actorUserId: uuid("actor_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    destinationPalletId: uuid("destination_pallet_id"),
+    destinationLocationId: uuid("destination_location_id"),
+    inspectionCaseId: uuid("inspection_case_id"),
+    cycleCountSessionId: uuid("cycle_count_session_id"),
+  },
+  (table) => ({
+    quantityConserved: check("pallet_allocation_movement_quantity_conserved", sql`${table.cartonsRemoved} > 0 AND ${table.quantityRemoved} = ${table.cartonsRemoved} * ${table.spqSnapshot} AND ${table.spqSnapshot} > 0`),
+    destinationValid: check("pallet_allocation_movement_destination_check", sql`(${table.movementType} = 'dispatch' AND ${table.destinationPalletId} IS NULL AND ${table.destinationLocationId} IS NULL AND ${table.inspectionCaseId} IS NULL AND ${table.cycleCountSessionId} IS NULL) OR (${table.movementType} = 'inspection_hold' AND ${table.destinationPalletId} IS NOT NULL AND ${table.destinationLocationId} IS NOT NULL AND ${table.inspectionCaseId} IS NOT NULL AND ${table.cycleCountSessionId} IS NULL) OR (${table.movementType} = 'source_reconciliation' AND ${table.destinationPalletId} IS NULL AND ${table.destinationLocationId} IS NULL AND ${table.inspectionCaseId} IS NULL AND ${table.cycleCountSessionId} IS NOT NULL)`),
+    allocationTypeUnique: uniqueIndex("pallet_allocation_movements_allocation_type_unique")
+      .on(table.palletPickAllocationId, table.movementType)
+      .where(sql`${table.movementType} IN ('dispatch', 'inspection_hold')`),
+    cycleCountUnique: uniqueIndex("pallet_allocation_movements_cycle_count_unique")
+      .on(table.cycleCountSessionId)
+      .where(sql`${table.cycleCountSessionId} IS NOT NULL`),
   }),
 );

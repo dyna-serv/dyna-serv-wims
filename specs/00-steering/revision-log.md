@@ -4181,10 +4181,79 @@ comparison remain incomplete. No production migration was applied.
 
 Reconciled the local active migration directory to the 89 distinct production
 ledger version/name rows. Eighty-seven statement-bearing entries have
-normalized source matches; two ledger rows have NULL statements and remain
-filename-only/unverified. The per-row map is `supabase/migration-source-map-2026-12-21.csv`.
+normalized source matches. The two ledger rows with NULL statements have
+byte-for-byte local matches to the named files on their recorded source branch
+(SHA-256 recorded in the per-row map), although the production ledger cannot
+confirm their historical SQL text. The per-row map is
+`supabase/migration-source-map-2026-12-21.csv`.
 Unapplied, duplicate, and colliding SQL sources are preserved under
 `supabase/migration-archive/non-ledger/`; the source-pallet discrepancy DDL
 remains a candidate outside the active migration directory. No production SQL
 was applied. Canonical disposable replay and resolver/RLS verification remain
 required before migration application.
+
+The candidate's decision-policy ordering and enum/text comparison were corrected
+and replayed successfully against a disposable clone of the existing local
+`wims_test` schema. This proves candidate DDL compatibility with that schema,
+not a fresh canonical migration-chain replay. The wired resolver remains limited
+to an independently approved exact-pallet recount that confirms no quantity
+change. Damaged-to-Inspection, atomic alternate recovery, reservation
+reconciliation, replacement manifest/verification, and realistic PostgreSQL
+RLS/concurrency/rollback/conservation checks remain open. Fresh full-chain replay
+still stops at `0130_personal_reminders.sql` because its `user_profiles` baseline
+is unavailable. No production migration was applied.
+
+Review of the approved Spec 11 pick-damage amendment against active migration
+`20261220101019_pick_damage_inspection_isolation.sql` found a contract mismatch:
+the spec permits a child Pallet ID only when stock is physically split, but the
+schema currently requires a child ID for every outbound Inspection case. Do not
+wire the damage action against that mismatch. Resolve it with an approved,
+additive schema candidate and disposable PostgreSQL replay first.
+
+The discrepancy reviewer read policies now include the independent
+`pick_recovery.approve` capability so reviewers can read the exact source rows
+required by decision RLS. Revised candidate DDL replay passed again on the
+disposable local schema clone. Focused approval/manifest tests passed (47 tests);
+the broader legacy `withdrawals.test.ts` focused file remains failing (31 of 49)
+with stale pallet-traceability fixtures and old dispatch expectations. It is not
+counted as passing. Production remains untouched.
+
+The user authorized checking archived early SQL as a baseline candidate. Live
+production `user_profiles` matches the base columns, `user_profile_status`
+labels, and self-reference in archived `0004_rbac_tables.sql`; production has
+the later `password_changed_at` column as well. `0004` alone depends on prior
+`flow_type` and party schema, so the full archived sequence is still under
+disposable replay review and is not yet accepted as the canonical baseline.
+
+The Product Owner confirmed the damage identity/count contract: an intact
+whole-pallet move to Inspection retains its Pallet ID; a physical split gets a
+child Pallet ID with parent lineage; cumulative good/damaged/missing counts are
+separate and must sum to reserved cartons. Good includes already-picked and
+remaining-good cartons, with picked as a sub-count. Specs 08 and 11
+requirements/design/tasks record this clarification. The archived replay probe
+passed through 0038 and initially failed at 0039 (`trading_policies` absent);
+after applying its separately numbered creator `003301_trading_pricing.sql`
+before 0039, that pair replayed on disposable PostgreSQL. The archive's full
+ordering and production equivalence remain unresolved. No production writes
+were made.
+
+Further disposable baseline work replayed the 0062 rack-alignment and migration-
+origin files in both orders; tested table signatures matched. The archived
+alignment yields 472 A–I positions, while the live production rack counts are
+A=120, B–G=60 each, H/I=112 each, plus other rack/location groups. Later layout
+migrations may explain the difference, so this is not enough to select a
+canonical archived source.
+
+Drizzle models now mirror the deployed Spec 11 damage-isolation fields and the
+`pallet_allocation_movements` inspection links. Focused schema tests passed
+55/55 and `npx tsc --noEmit` passed. This is model reconciliation only; runtime
+damage isolation and same-ID whole-pallet action support remain unimplemented,
+and the database's outbound-case constraint still requires a child ID until an
+additive candidate migration is replayed and verified.
+
+Disposable archive replay through 0099 plus active 0130–0134 passed after the
+archived mixed-pallet 0100 supplied `receiving_pallet_drafts`. Active 0135 then
+failed on missing `handling_unit_type`. Adding the active timestamped 0100
+mixed-pallet SQL after its archived counterpart failed on an already-existing
+trigger. The archive and active sources require a reconciled single baseline
+and dependency order; production remains unchanged.

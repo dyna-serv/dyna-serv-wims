@@ -316,6 +316,14 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 - Outcome transitions update `lot_location_balances` and `lots` status; they do not reopen the receiving line.
 - Open: stored-stock case grain, sampling rule, hold reasons, re-inspection (`amendment-inspection-sampling-and-holds.md` §4).
 
+## Approved outbound pick-damage design clarification (2026-12-21)
+
+Outbound pick damage uses the source allocation as its reconciliation boundary. The worker records cumulative good, damaged, and missing carton counts; good includes already-picked and remaining-good cartons, with picked recorded as a separate sub-count. Their sum must equal the frozen reserved carton count and each quantity is derived from SPQ. No unaccounted remainder is implicitly accepted.
+
+When every affected content and allocation on a physical pallet is moved intact to Inspection, preserve its existing Pallet ID. When only damaged stock is separated onto another physical pallet, create one child Pallet ID and preserve parent lineage. The child is a real physical pallet identity, never a database-only identity. The atomic transaction locks the source pallet/content/allocation/reservation, destination, pick list, and case; updates only conserved source and reservation deltas; and appends movement/audit evidence under one idempotency key. Any stale or incomplete state rolls back and keeps demand open.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.
+
 ## Spec 14 quarantine-notice lifecycle contract (2026-12-18)
 
 Opening a quarantine-linked inbound inspection case emits a `quarantine` attention notice to current global `inspection.resolve` capability holders through Spec 14. When the case is resolved, its notice is expired by the linked `wrr_item` source ID. The notice is generic, links to Master Inventory, and never changes the inspection case or disposition.

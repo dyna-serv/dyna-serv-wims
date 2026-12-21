@@ -385,3 +385,10 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [x] Product Owner implementation approval — User, explicit instruction to approve and implement, 2026-11-04.
 - [x] Second specification approval — System standing auto-sign-off convention after design reconciliation, 2026-11-04.
 - [ ] Complete applicable runtime migration, real-Postgres/RLS, unit, integration, and E2E verification from the linked plan; record evidence separately from specification approval.
+
+## Approved amendment — pick recovery review capability (2026-12-21)
+
+- [ ] Add `pick_recovery.approve` to the capability catalog and grant it globally to Supervisor and Administrator.
+- [ ] Add focused RLS and capability tests for discrepancy review, self-review prevention, and role isolation.
+
+Product Owner explicitly requested completion of the approved Spec 08 workflow in conversation; System standing second sign-off applies. Runtime verification remains separate.

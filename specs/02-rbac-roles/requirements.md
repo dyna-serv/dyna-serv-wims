@@ -323,3 +323,7 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 Bind policy edits to items.manage and acknowledgements to the existing authorized receiving/pick-list/dispatch command; retain Organization/Inventory Model scope and independent inspection/write-off authorization.
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
+
+## Approved amendment — pick recovery review capability (2026-12-21)
+
+Add the `pick_recovery.approve` operational capability for independent review of exact outbound source discrepancy reconciliations defined in approved Spec 08. Grant it globally to Supervisor and Administrator. It does not grant dispatch or stock mutation. The approval reviewer must remain distinct from the request opener and physical recount actor. Product Owner explicitly requested completion of this approved workflow in conversation; System standing second sign-off applies.

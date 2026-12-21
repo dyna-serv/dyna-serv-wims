@@ -183,6 +183,26 @@ The queue is an office surface under `05`:
 
 - desktop may use a list/table plus detail panel;
 - mobile remains a stacked list/detail flow with no required horizontal scrolling;
+
+## Approved adapter amendment — outbound source discrepancy
+
+Register `outbound_source_discrepancy` as a distinct workflow policy. Request
+creation requires `dispatch.execute`; review requires `pick_recovery.approve`.
+The request snapshot is a bounded immutable copy of the discrepancy ID/version,
+manifest line/source, allocation, source pallet/content/location IDs, expected
+and recounted cartons/base quantity, condition, and reason. The request target
+is the discrepancy row. The reviewer decision handler locks the request, checks
+type, target, expiry, current capability, and requester identity, then appends a
+decision. The owning discrepancy resolver separately locks the discrepancy
+and exact source rows, compares the full snapshot/version, and consumes the
+approved decision within its transaction. Approval alone never changes stock.
+
+RLS grants request creation only to the authenticated dispatch executor who
+owns the request. Reviewers with `pick_recovery.approve` can read and decide
+only this approval type; existing FIFO policies and capabilities remain
+unchanged. The floor UI shows Pallet ID, item/lot, location, source allocation,
+expected/recounted quantities, and condition in a stacked mobile layout.
+Unknown approval types and stale snapshots fail closed.
 - one primary decision action is emphasized at a time, with rejection/secondary actions clearly separated;
 - pending/stale/approved/rejected/expired states use text/icon/status semantics, not color alone;
 - loading, empty, stale, forbidden, and error states are recoverable;

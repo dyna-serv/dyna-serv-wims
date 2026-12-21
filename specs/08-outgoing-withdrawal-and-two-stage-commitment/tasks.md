@@ -369,3 +369,12 @@ Approval: Product Owner User; second approver System standing approval conventio
 - [ ] Verify retries, concurrency, rollback, RLS, source quantity conservation, and pause/cancel interactions against disposable PostgreSQL.
 
 Approval: Product Owner User; second approver System standing approval convention, 2026-12-21.
+
+## Approved task clarification — damage counts and Pallet ID preservation (2026-12-21)
+
+- [ ] Replace ambiguous single-count damage input with cumulative good, damaged, and missing whole-carton counts; include already-picked and remaining-good in good, keep picked as a sub-count, require good + damaged + missing = reserved cartons, and derive base quantities from frozen SPQ.
+- [ ] Preserve the source Pallet ID when its intact complete contents move to Inspection; create a child Pallet ID only for a physical partial split, retaining parent lineage.
+- [ ] Add the additive candidate migration needed to reconcile existing outbound Inspection constraints; keep it outside active migrations until canonical replay is proven.
+- [ ] Test intact whole-pallet and child-pallet paths for RLS, idempotency, rollback, concurrency, and full quantity/reservation conservation.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.

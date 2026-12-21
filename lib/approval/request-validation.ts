@@ -1,5 +1,6 @@
 import { policyRegistry } from "./policy-registry";
 import { FifoOverrideSnapshotSchema } from "./fifo-override-snapshot";
+import { OutboundSourceDiscrepancySnapshotSchema } from "./outbound-source-discrepancy-snapshot";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -37,6 +38,12 @@ const SNAPSHOT_VALIDATORS: Record<
       };
     }
     return { ok: true };
+  },
+  outbound_source_discrepancy: (snapshot) => {
+    const parsed = OutboundSourceDiscrepancySnapshotSchema.safeParse(snapshot);
+    return parsed.success
+      ? { ok: true }
+      : { ok: false, messages: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`) };
   },
 };
 

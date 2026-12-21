@@ -10,7 +10,9 @@ import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
-import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletManifestSources, outboundPalletObservations, outboundPalletObservationEvents } from "@/lib/db/schema/pallet-pick-canonical";
+import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletManifestSources, outboundPalletObservations, outboundPalletObservationEvents, outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
+import { approvalRequests } from "@/lib/db/schema/approvals";
+import { validateCreateRequest } from "@/lib/approval/request-validation";
 import { pallets } from "@/lib/db/schema/pallets";
 import { palletContents, palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { locations } from "@/lib/db/schema/locations";
@@ -18,9 +20,122 @@ import { locations } from "@/lib/db/schema/locations";
 const defaultDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { select: (...args: any[]) => any; insert: (...args: any[]) => any; update: (...args: any[]) => any; execute: (...args: any[]) => any };
-export type CanonicalPalletResult = { ok: true; pickedCartons: number; remainingDemand: number; palletId?: string; observationState?: "matched" | "mismatch" } | { ok: false; code: string; message: string; nextAction: string };
+export type CanonicalPalletResult = { ok: true; pickedCartons: number; remainingDemand: number; palletId?: string; observationState?: "matched" | "mismatch"; discrepancyId?: string; approvalRequestId?: string } | { ok: false; code: string; message: string; nextAction: string };
 
 function fail(code: string, message: string, nextAction: string): CanonicalPalletResult { return { ok: false, code, message, nextAction }; }
+
+export async function openCanonicalOutboundDiscrepancy(
+  resolver: RequestAuthorizationResolver,
+  input: { pickListId: string; manifestLineId: string; manifestSourceId: string; operationRequestId: string; condition: "missing" | "damaged" | "wrong_lot" | "extra"; reason: string },
+  deps: RlsTransactionDeps = defaultDeps,
+): Promise<CanonicalPalletResult> {
+  const permission = await requirePermission(resolver, "dispatch.execute");
+  if (permission.kind !== "authorized") return fail("forbidden", "You cannot open an outbound source discrepancy.", "Ask a supervisor for dispatch access.");
+  if (!(await verifyFloorNetworkAccess()).allowed) return fail("network_restricted", "Discrepancy evidence needs the warehouse network.", "Reconnect and retry the same source-pallet observation.");
+  if (!input.reason.trim() || !/^[0-9a-f-]{36}$/i.test(input.operationRequestId ?? "")) return fail("invalid_discrepancy", "A reason and unique request ID are required.", "Explain the observed source-pallet discrepancy and retry the same request.");
+  try {
+    const result = await withRlsTransaction(deps, async (tx) => {
+      const db = tx.db as Db;
+      const [prior] = await db.select({ id: outboundPalletDiscrepancies.id, approvalRequestId: outboundPalletDiscrepancies.approvalRequestId })
+        .from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.operationRequestId, input.operationRequestId)).limit(1);
+      if (prior) return { ok: true as const, pickedCartons: 0, remainingDemand: 0, discrepancyId: prior.id, approvalRequestId: prior.approvalRequestId ?? undefined };
+      const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, input.pickListId)).limit(1).for("update");
+      if (!list || list.status !== "picked") return fail("pick_list_unavailable", "This pick list is not in its dispatch phase.", "Refresh the pick list and review the current dispatch state.");
+      if (list.pausedAt) return fail("pick_list_paused", "This pick list is paused. No discrepancy was opened.", "Resume the pick list before continuing dispatch verification.");
+      const [line] = await db.select({ line: outboundPalletManifestLines, manifest: outboundPalletManifests })
+        .from(outboundPalletManifestLines).innerJoin(outboundPalletManifests, eq(outboundPalletManifests.id, outboundPalletManifestLines.manifestId))
+        .where(and(eq(outboundPalletManifestLines.id, input.manifestLineId), eq(outboundPalletManifests.pickListId, input.pickListId))).limit(1).for("update");
+      if (!line || !["verified", "frozen"].includes(line.manifest.status)) return fail("manifest_unavailable", "The frozen outbound manifest line is unavailable.", "Refresh and scan the outbound Pallet ID before recording its source discrepancy.");
+      const [source] = await db.select({ source: outboundPalletManifestSources, allocation: palletPickAllocations, pallet: pallets, content: palletContents, location: locations })
+        .from(outboundPalletManifestSources).innerJoin(palletPickAllocations, eq(palletPickAllocations.id, outboundPalletManifestSources.palletPickAllocationId))
+        .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId)).innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
+        .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
+        .where(and(eq(outboundPalletManifestSources.id, input.manifestSourceId), eq(outboundPalletManifestSources.manifestLineId, line.line.id))).limit(1).for("update");
+      if (!source || source.allocation.sourcePalletId !== source.pallet.id || source.allocation.palletContentId !== source.content.id || source.allocation.sourceLocationId !== source.location.id) return fail("source_provenance_mismatch", "The manifest source no longer matches its pallet, content, and location.", "Keep dispatch blocked and ask a supervisor to verify the source provenance.");
+      const discrepancyId = randomUUID();
+      await db.insert(outboundPalletDiscrepancies).values({ id: discrepancyId, operationRequestId: input.operationRequestId, manifestLineId: line.line.id, manifestSourceId: source.source.id, allocationId: source.allocation.id, sourcePalletId: source.pallet.id, palletContentId: source.content.id, sourceLocationId: source.allocation.sourceLocationId, sourceContentUpdatedAt: source.content.updatedAt, sourceAllocationUpdatedAt: source.allocation.updatedAt, spqSnapshot: source.allocation.spqSnapshot, expectedCartons: source.source.cartons, expectedQuantity: source.source.quantity, condition: input.condition, openedByUserId: permission.context.userId });
+      return { ok: true as const, pickedCartons: 0, remainingDemand: 0, discrepancyId };
+    });
+    return result.kind === "unauthenticated" ? fail("forbidden", "Your session has expired.", "Sign in and reload the manifest.") : result.value;
+  } catch (error) {
+    console.error("Outbound source discrepancy open failed", error);
+    return fail("discrepancy_not_opened", "The source discrepancy was not opened.", "Refresh the manifest and retry the same request ID.");
+  }
+}
+
+export async function recordCanonicalOutboundSourceRecount(
+  resolver: RequestAuthorizationResolver,
+  input: { pickListId: string; discrepancyId: string; operationRequestId: string; observedCartons: number; reason: string },
+  deps: RlsTransactionDeps = defaultDeps,
+): Promise<CanonicalPalletResult> {
+  const permission = await requirePermission(resolver, "dispatch.execute");
+  if (permission.kind !== "authorized") return fail("forbidden", "You cannot record a source-pallet recount.", "Ask a supervisor for dispatch access.");
+  if (!/^[0-9a-f-]{36}$/i.test(input.operationRequestId ?? "") || !Number.isInteger(input.observedCartons) || input.observedCartons < 0 || !input.reason.trim()) return fail("invalid_recount", "A whole-carton count, reason, and unique request ID are required.", "Recount this exact source pallet and enter the confirmed quantity and reason.");
+  try {
+    const result = await withRlsTransaction(deps, async (tx) => {
+      const db = tx.db as Db;
+      const [prior] = await db.select({ discrepancyId: outboundPalletDiscrepancies.id, observedCartons: outboundPalletDiscrepancies.observedCartons }).from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.recountRequestId, input.operationRequestId)).limit(1);
+      if (prior) return prior.discrepancyId === input.discrepancyId && Number(prior.observedCartons) === input.observedCartons ? { ok: true as const, pickedCartons: input.observedCartons, remainingDemand: 0 } : fail("request_conflict", "This recount request ID was already used for different evidence.", "Refresh the discrepancy and create a new recount request.");
+      const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, input.pickListId)).limit(1).for("update");
+      if (!list || list.status !== "picked") return fail("pick_list_unavailable", "This pick list is no longer in its dispatch phase.", "Refresh and review the current dispatch state.");
+      if (list.pausedAt) return fail("pick_list_paused", "This pick list is paused. The recount was not recorded.", "Resume the pick list before continuing.");
+      const [caseRow] = await db.select().from(outboundPalletDiscrepancies).where(and(eq(outboundPalletDiscrepancies.id, input.discrepancyId), eq(outboundPalletDiscrepancies.status, "open"))).limit(1).for("update");
+      if (!caseRow) return fail("discrepancy_unavailable", "This discrepancy is no longer open for recount.", "Refresh the case and follow its current review status.");
+      const [source] = await db.select({ allocation: palletPickAllocations, content: palletContents, pallet: pallets })
+        .from(palletPickAllocations).innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId)).innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
+        .where(eq(palletPickAllocations.id, caseRow.allocationId)).limit(1).for("update");
+      if (!source || source.allocation.sourcePalletId !== caseRow.sourcePalletId || source.allocation.palletContentId !== caseRow.palletContentId || source.allocation.sourceLocationId !== caseRow.sourceLocationId || source.content.updatedAt.getTime() !== caseRow.sourceContentUpdatedAt.getTime() || source.allocation.updatedAt.getTime() !== caseRow.sourceAllocationUpdatedAt.getTime()) return fail("stale_source", "The source pallet, content, location, or allocation changed after the discrepancy was opened.", "Keep the case blocked and ask a supervisor to open a fresh source-specific review.");
+      const quantity = input.observedCartons * caseRow.spqSnapshot;
+      const approvalRequestId = randomUUID();
+      const snapshot = { discrepancy_id: caseRow.id, discrepancy_version: caseRow.version + 1, manifest_line_id: caseRow.manifestLineId, manifest_source_id: caseRow.manifestSourceId, allocation_id: caseRow.allocationId, source_pallet_id: caseRow.sourcePalletId, source_pallet_label: source.pallet.palletId, pallet_content_id: caseRow.palletContentId, source_location_id: caseRow.sourceLocationId, source_content_updated_at: caseRow.sourceContentUpdatedAt.toISOString(), source_allocation_updated_at: caseRow.sourceAllocationUpdatedAt.toISOString(), spq_snapshot: caseRow.spqSnapshot, expected_cartons: caseRow.expectedCartons, expected_quantity: caseRow.expectedQuantity, recounted_cartons: input.observedCartons, recounted_quantity: quantity, condition: caseRow.condition, opened_by_user_id: caseRow.openedByUserId, recounted_by_user_id: permission.context.userId };
+      const approvalValidation = validateCreateRequest({ type: "outbound_source_discrepancy", idempotency_key: `OUTBOUND-DISCREPANCY-${input.operationRequestId}`, reason: input.reason.trim(), target_snapshot: snapshot });
+      if (!approvalValidation.ok) return fail("approval_snapshot_invalid", "The source-pallet recount could not be submitted for independent review.", "Refresh the discrepancy and recount the exact Pallet ID, content, and location.");
+      await db.insert(approvalRequests).values({ id: approvalRequestId, idempotencyKey: `OUTBOUND-DISCREPANCY-${input.operationRequestId}`, approvalType: "outbound_source_discrepancy", requestedAction: "resolve_outbound_source_discrepancy", targetResourceType: "outbound_pallet_discrepancies", targetResourceId: caseRow.id, targetSnapshot: snapshot, requesterUserId: permission.context.userId, reason: input.reason.trim(), expiryAt: new Date(Date.now() + 24 * 60 * 60 * 1000), sourceCommand: "recount_outbound_source_discrepancy", sourceReference: caseRow.id });
+      await db.update(outboundPalletDiscrepancies).set({ observedCartons: input.observedCartons, observedQuantity: quantity, recountByUserId: permission.context.userId, recountedAt: new Date(), recountReason: input.reason.trim(), recountRequestId: input.operationRequestId, approvalRequestId, status: "recounted", version: caseRow.version + 1, updatedAt: new Date() }).where(eq(outboundPalletDiscrepancies.id, caseRow.id));
+      return { ok: true as const, pickedCartons: input.observedCartons, remainingDemand: 0, discrepancyId: caseRow.id, approvalRequestId };
+    });
+    return result.kind === "unauthenticated" ? fail("forbidden", "Your session has expired.", "Sign in and reload the discrepancy.") : result.value;
+  } catch (error) {
+    console.error("Outbound source recount failed", error);
+    return fail("recount_not_recorded", "The source-pallet recount was not recorded.", "Refresh the discrepancy and retry the same request ID.");
+  }
+}
+
+export async function resolveCanonicalOutboundSourceDiscrepancy(
+  resolver: RequestAuthorizationResolver,
+  input: { pickListId: string; discrepancyId: string; operationRequestId: string; reason: string },
+  deps: RlsTransactionDeps = defaultDeps,
+): Promise<CanonicalPalletResult> {
+  const permission = await requirePermission(resolver, "dispatch.execute");
+  if (permission.kind !== "authorized") return fail("forbidden", "You cannot resolve an outbound source discrepancy.", "Ask a supervisor for dispatch access.");
+  if (!/^[0-9a-f-]{36}$/i.test(input.operationRequestId ?? "") || !input.reason.trim()) return fail("invalid_resolution", "A unique request ID and resolution reason are required.", "Explain the verified same-source reconciliation and retry.");
+  try {
+    const result = await withRlsTransaction(deps, async (tx) => {
+      const db = tx.db as Db;
+      const [replay] = await db.select({ id: outboundPalletDiscrepancies.id, status: outboundPalletDiscrepancies.status }).from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.resolutionRequestId, input.operationRequestId)).limit(1);
+      if (replay) return replay.id === input.discrepancyId && replay.status === "resolved" ? { ok: true as const, pickedCartons: 0, remainingDemand: 0, discrepancyId: replay.id } : fail("request_conflict", "This resolution request ID was already used.", "Refresh the discrepancy and use a new request ID.");
+      const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, input.pickListId)).limit(1).for("update");
+      if (!list || list.status !== "picked") return fail("pick_list_unavailable", "This pick list is no longer in its dispatch phase.", "Refresh and review the current dispatch state.");
+      if (list.pausedAt) return fail("pick_list_paused", "This pick list is paused. The discrepancy was not resolved.", "Resume the pick list before continuing.");
+      const [caseRow] = await db.select().from(outboundPalletDiscrepancies).where(and(eq(outboundPalletDiscrepancies.id, input.discrepancyId), eq(outboundPalletDiscrepancies.status, "approved"))).limit(1).for("update");
+      if (!caseRow) return fail("approval_required", "The discrepancy has no current independent approval.", "Ask an authorized recovery reviewer to approve the exact recount before resolving it.");
+      if (caseRow.condition !== "missing" || caseRow.observedCartons !== caseRow.expectedCartons || caseRow.observedQuantity !== caseRow.expectedQuantity) return fail("recovery_path_required", "This count does not prove an unchanged same-source quantity.", "Keep the discrepancy blocked and use the approved damage, alternate, wrong-lot, or provenance recovery path.");
+      const [source] = await db.select({ allocation: palletPickAllocations, content: palletContents, pallet: pallets })
+        .from(palletPickAllocations).innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId)).innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
+        .where(eq(palletPickAllocations.id, caseRow.allocationId)).limit(1).for("update");
+      if (!source || source.allocation.sourcePalletId !== caseRow.sourcePalletId || source.allocation.palletContentId !== caseRow.palletContentId || source.allocation.sourceLocationId !== caseRow.sourceLocationId || source.content.updatedAt.getTime() !== caseRow.sourceContentUpdatedAt.getTime() || source.allocation.updatedAt.getTime() !== caseRow.sourceAllocationUpdatedAt.getTime()) return fail("stale_source", "The source pallet or allocation changed after recount or approval.", "Keep this case open and ask a supervisor to review a fresh source-pallet count.");
+      if (!caseRow.approvalRequestId) return fail("approval_required", "The exact source recount has no linked approval request.", "Request independent recovery review before resolving the discrepancy.");
+      await db.execute(sql`SELECT public.consume_outbound_source_discrepancy_approval(${caseRow.approvalRequestId}, ${caseRow.id}, ${caseRow.version})`);
+      await db.execute(sql`SELECT set_config('app.outbound_discrepancy_resolve', 'on', true)`);
+      await db.update(outboundPalletDiscrepancies).set({ status: "resolved", resolutionRequestId: input.operationRequestId, resolvedByUserId: permission.context.userId, resolvedAt: new Date(), resolutionReason: input.reason.trim(), version: caseRow.version + 1, updatedAt: new Date() }).where(eq(outboundPalletDiscrepancies.id, caseRow.id));
+      return { ok: true as const, pickedCartons: 0, remainingDemand: 0, discrepancyId: caseRow.id };
+    });
+    return result.kind === "unauthenticated" ? fail("forbidden", "Your session has expired.", "Sign in and reload the discrepancy.") : result.value;
+  } catch (error) {
+    console.error("Outbound source discrepancy resolution failed", error);
+    return fail("resolution_not_recorded", "The source discrepancy remains unresolved.", "Refresh and confirm the latest approval, recount, and source allocation.");
+  }
+}
 
 export async function recordCanonicalPalletPick(
   resolver: RequestAuthorizationResolver,

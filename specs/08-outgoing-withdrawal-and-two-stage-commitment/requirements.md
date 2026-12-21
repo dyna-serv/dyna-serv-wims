@@ -196,6 +196,14 @@ Approval: Product Owner User; second approver System standing approval conventio
 
 Approval: Product Owner User, explicit request in conversation, 2026-12-21; second approver System standing approval convention. Runtime, PostgreSQL/RLS, concurrency, rollback, and production migration verification remain open.
 
+## Approved clarification — damage counts and Pallet ID preservation (2026-12-21)
+
+1. A physical allocation reconciliation SHALL record cumulative good, damaged, and missing whole-carton counts separately. Good cartons include both already-picked good cartons and good cartons remaining at the source; picked cartons remain a separate sub-count of good. All counts SHALL be non-negative, picked SHALL NOT exceed good, and good + damaged + missing SHALL equal the allocation's reserved carton quantity; base quantities SHALL equal each carton count multiplied by the frozen SPQ. A recount that cannot account for the complete reserved quantity SHALL leave the allocation and demand blocked.
+2. Moving an intact whole pallet to Inspection SHALL preserve its existing Pallet ID. A child Pallet ID SHALL be issued only when damaged stock is physically separated onto a different pallet, and SHALL retain the source pallet as parent.
+3. Reconciliation, source reservation release, Inspection isolation, and corresponding audit/movement records SHALL commit atomically and idempotently. The system SHALL NOT create a child identity solely to satisfy a database constraint.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.
+
 ## Material expiry policy amendment (2026-11-04)
 
 Status: Approved

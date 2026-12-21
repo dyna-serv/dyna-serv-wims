@@ -63,7 +63,7 @@ import type {
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { palletContents, palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
-import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletManifestSources, outboundPalletObservations } from "@/lib/db/schema/pallet-pick-canonical";
+import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletManifestSources, outboundPalletObservations, outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { positiveInteger } from "@/lib/inventory/quantities";
 import { expiryReleaseReview, recordExpiryAcknowledgement } from "@/lib/inventory/expiry-acknowledgement";
@@ -1096,6 +1096,16 @@ export async function dispatchPickList(
       // actually finalized, not a still-in-progress pick.
       if (pickList.status !== "picked") {
         return { ok: false as const, errors: ["pick_not_completed"] };
+      }
+
+      const unresolvedDiscrepancies = await db.select({ id: outboundPalletDiscrepancies.id })
+        .from(outboundPalletDiscrepancies)
+        .innerJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.id, outboundPalletDiscrepancies.manifestLineId))
+        .innerJoin(outboundPalletManifests, eq(outboundPalletManifests.id, outboundPalletManifestLines.manifestId))
+        .where(and(eq(outboundPalletManifests.pickListId, pickListId), sql`${outboundPalletDiscrepancies.status} <> 'resolved'`))
+        .limit(1);
+      if (unresolvedDiscrepancies.length) {
+        return { ok: false as const, errors: ["source_discrepancy_unresolved"] };
       }
 
       // Step 4a: Load pick_list_items — one row per requested line, iterated

@@ -75,7 +75,7 @@ import { DispatchDiscrepancyClient } from "./_components/DispatchDiscrepancyClie
 import { PickListInteractiveChecklist } from "./_components/PickListInteractiveChecklist";
 import { OutboundPalletManifestPanel } from "./_components/OutboundPalletManifestPanel";
 import { getOutboundPalletBoard } from "@/lib/db/queries/withdrawals";
-import { attestCanonicalOutboundLine, stageCanonicalOutboundPallets, verifyCanonicalOutboundPallet } from "@/lib/actions/canonical-pallet-pick-dispatch";
+import { attestCanonicalOutboundLine, stageCanonicalOutboundPallets, verifyCanonicalOutboundPallet, openCanonicalOutboundDiscrepancy, recordCanonicalOutboundSourceRecount, resolveCanonicalOutboundSourceDiscrepancy } from "@/lib/actions/canonical-pallet-pick-dispatch";
 import { expiryReviewKey } from "@/lib/inventory/expiry-policy";
 import { randomUUID } from "node:crypto";
 import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle";
@@ -289,6 +289,27 @@ export default async function DispatchConfirmationPage({
       : { ok: false, message: saved.message, nextAction: saved.nextAction };
   }
 
+  async function handleOpenSourceDiscrepancy(manifestLineId: string, manifestSourceId: string, condition: "missing" | "damaged" | "wrong_lot" | "extra", reason: string, operationRequestId: string) {
+    "use server";
+    const saved = await openCanonicalOutboundDiscrepancy(await createPageResolver(), { pickListId, manifestLineId, manifestSourceId, operationRequestId, condition, reason });
+    revalidatePath(`/pick-lists/${pickListId}/dispatch`);
+    return saved.ok ? { ok: true, message: "Exact source-pallet discrepancy opened.", nextAction: "Record a same-source recount. Dispatch remains blocked until independent review and supported resolution.", discrepancyId: saved.discrepancyId, approvalRequestId: saved.approvalRequestId } : { ok: false, message: saved.message, nextAction: saved.nextAction };
+  }
+
+  async function handleSourceRecount(discrepancyId: string, observedCartons: number, reason: string, operationRequestId: string) {
+    "use server";
+    const saved = await recordCanonicalOutboundSourceRecount(await createPageResolver(), { pickListId, discrepancyId, operationRequestId, observedCartons, reason });
+    revalidatePath(`/pick-lists/${pickListId}/dispatch`);
+    return saved.ok ? { ok: true, message: "Source-pallet recount recorded for independent review.", nextAction: "Open the recovery approval and ask a distinct supervisor to review it.", discrepancyId: saved.discrepancyId, approvalRequestId: saved.approvalRequestId } : { ok: false, message: saved.message, nextAction: saved.nextAction };
+  }
+
+  async function handleSourceResolution(discrepancyId: string, reason: string, operationRequestId: string) {
+    "use server";
+    const saved = await resolveCanonicalOutboundSourceDiscrepancy(await createPageResolver(), { pickListId, discrepancyId, operationRequestId, reason });
+    revalidatePath(`/pick-lists/${pickListId}/dispatch`);
+    return saved.ok ? { ok: true, message: "Exact source discrepancy resolved with no stock quantity change.", nextAction: "Refresh the manifest and continue dispatch verification.", discrepancyId: saved.discrepancyId } : { ok: false, message: saved.message, nextAction: saved.nextAction };
+  }
+
   async function handleConfirmPalletDispatch(acknowledgement?: { acknowledged: boolean; reason: string; reviewKey: string }) {
     "use server";
     const result = await dispatchPickList(await createPageResolver(), pickListId, items.map((item) => item.id), undefined, acknowledgement);
@@ -316,7 +337,7 @@ export default async function DispatchConfirmationPage({
       <form action={handlePausePickList} className="mt-5 rounded-xl border border-outline-variant/50 bg-surface-white p-4"><label className="block font-label text-label-md font-semibold">Pause reason<textarea name="reason" required maxLength={1000} className="mt-2 min-h-20 w-full rounded-xl border border-outline-variant bg-surface-white p-3 font-body text-body-md focus-visible:outline-2 focus-visible:outline-brand-navy" /></label><button className="mt-3 min-h-14 w-full rounded-xl border border-outline-variant px-4 font-label text-body-md font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy">Pause pick list</button></form>
       {expiryBlocked && <section role="alert" className="mt-5 rounded-xl border border-status-held/40 bg-status-held/5 p-4"><h2 className="font-label text-body-md font-bold">Stock cannot be released</h2><p className="mt-1 font-body text-body-md">At least one lot is blocked by its expiry or availability policy. No inventory will be dispatched.</p><form action={handleExpiryRecovery} className="mt-4 space-y-3"><label className="flex min-h-14 items-start gap-3 font-body text-body-md"><input type="checkbox" name="physicallyReturned" value="yes" required className="mt-1 h-5 w-5" />I have accounted for and returned any physically picked quantities.</label><label className="block font-label text-body-md font-semibold">Reason<textarea name="recoveryReason" required maxLength={1000} className="mt-1 min-h-20 w-full rounded-lg border border-outline-variant bg-surface-white p-3 font-body text-body-md" /></label><button className="min-h-14 w-full rounded-xl border border-outline-variant px-4 font-label text-body-md font-semibold">Release reservations and review replacement stock</button></form></section>}
       {!outboundPallets.length ? <section className="mt-6 rounded-2xl border border-outline-variant/50 bg-surface-white p-5 shadow-elevation-1"><h2 className="font-heading text-headline-sm font-bold">Create outbound pallet manifest</h2><p className="mt-2 font-body text-body-md text-text-grey">This creates a new outbound Pallet ID and freezes every picked item/lot quantity into its manifest. Picking exceptions or quantity mismatches block this step.</p><form action={handleStageOutbound} className="mt-5"><button disabled={!allLines} className="min-h-16 w-full rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy disabled:opacity-50">Build outbound pallet and manifest</button></form></section>
-        : expiryBlocked ? <p className="mt-5 rounded-xl border border-outline-variant/50 bg-surface-white p-4 font-body text-body-md">Outbound pallet verification and dispatch remain unavailable until the blocked expiry reservation is resolved.</p> : <section className="mt-5"><OutboundPalletManifestPanel pickListNumber={pickList.pickListNumber} pallets={outboundPallets} onScan={handleOutboundScan} onAttest={handleOutboundAttestation} onConfirmDispatch={handleConfirmPalletDispatch} expiryAcknowledgementRequired={expiryReviewLines.length > 0} expiryReviewKey={expiryReviewKey(expiryReviewLines)} /></section>}
+        : expiryBlocked ? <p className="mt-5 rounded-xl border border-outline-variant/50 bg-surface-white p-4 font-body text-body-md">Outbound pallet verification and dispatch remain unavailable until the blocked expiry reservation is resolved.</p> : <section className="mt-5"><OutboundPalletManifestPanel pickListNumber={pickList.pickListNumber} pallets={outboundPallets} onScan={handleOutboundScan} onAttest={handleOutboundAttestation} onOpenSourceDiscrepancy={handleOpenSourceDiscrepancy} onRecountSourceDiscrepancy={handleSourceRecount} onResolveSourceDiscrepancy={handleSourceResolution} onConfirmDispatch={handleConfirmPalletDispatch} expiryAcknowledgementRequired={expiryReviewLines.length > 0} expiryReviewKey={expiryReviewKey(expiryReviewLines)} /></section>}
     </main>;
   }
 

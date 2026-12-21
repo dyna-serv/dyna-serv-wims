@@ -3,6 +3,17 @@
 Status: Approved
 Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24 hours)
 
+## Approved amendment — outbound source discrepancy review (2026-12-21)
+
+- [ ] Register `outbound_source_discrepancy` with exact discrepancy/version snapshot validation and 24-hour expiry.
+- [ ] Add `pick_recovery.approve` reviewer capability and narrowly scoped requester/reviewer RLS.
+- [ ] Add request-type-aware review actions while preserving FIFO override authorization and behavior.
+- [ ] Show exact source Pallet ID, pallet content, location, manifest source, condition, and expected/recounted quantities in review UI.
+- [ ] Verify self-review prevention, stale target/version rejection, retry/idempotency, RLS, concurrency, and that approval alone does not mutate stock.
+
+Product Owner approval: explicit request to complete the approved Spec 08
+workflow in conversation, 2026-12-21. System standing second sign-off applies.
+
 ## Implementation gate
 
 No approval tables, queue routes, reviewer actions, notifications, Realtime subscription, or workflow adapter may be implemented until:

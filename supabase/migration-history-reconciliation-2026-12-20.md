@@ -242,8 +242,12 @@ arrays: `20261214161537` (`0118_save_reflowed_warehouse_racks`) and
 (89 files). The 87 rows with recorded statements match a source file by the
 recorded normalized comparison (MD5 after removing comments, semicolons, and
 whitespace); this is a normalized-content check, not byte-for-byte proof.
-The two NULL-source entries are mapped by version/name only and remain
-unverified. See `supabase/migration-source-map-2026-12-21.csv` for each
+For the two NULL-source entries, the named SQL files on the recorded source
+branch match the active files byte-for-byte after line-ending normalization
+(SHA-256 values are recorded in the source map). This verifies the local
+source-tree mapping, but the production ledger did not retain those SQL
+statements, so exact historical production-source comparison remains
+unavailable. See `supabase/migration-source-map-2026-12-21.csv` for each
 ledger row's source tree/file and verification state.
 
 All other local SQL files remain preserved under
@@ -254,10 +258,50 @@ preserves colliding workflow SQL, including the prior pallet workflow migration
 source, without allowing it to masquerade as a new production version. No SQL
 was applied to production.
 
-The active filename inventory is reconciled, but migration application remains
-blocked: the two NULL-source rows lack source proof, a canonical disposable
-PostgreSQL replay has not passed, and the outbound source-specific discrepancy
-resolver/action/UI and realistic RLS/concurrency/rollback tests remain
-incomplete. The full safe execution plan must use the existing production
-ledger, confirm the canonical baseline/replay and produce zero unexpected
-pending versions before any production DDL. Do not run `supabase db push`.
+The active filename inventory and local source mapping are reconciled, but
+migration application remains blocked. Exact historical comparison for the two
+NULL-source rows cannot be confirmed from the production ledger. A fresh-database
+replay of the local migration chain fails at `0130_personal_reminders.sql`
+because the required `public.user_profiles` baseline is absent. The revised
+candidate DDL does replay successfully on 2026-12-21 against a disposable clone
+of the existing `wims_test` schema, but this is not a canonical full-chain replay.
+The archived `0004_rbac_tables.sql` is now being evaluated as a baseline
+candidate. Its `user_profiles` definition matches the live table's base fields,
+status enum and self-referencing activation foreign key; production also has
+`password_changed_at`, added later. The archived file alone is not standalone:
+it depends on the earlier `flow_type` and party schema. This comparison does
+not yet establish the full archived sequence as a canonical baseline.
+On disposable PostgreSQL, archive files 0001-0038 applied with local Supabase
+stubs. Applying the separately numbered `003301_trading_pricing.sql` before
+0039 resolved the missing `trading_policies` dependency. Further dependency
+reordering was also required for 0040 and 0057. The archive is therefore a
+runnable candidate only; its full source order and provenance are not yet
+verified against production.
+The archived 0062 rack-alignment and 0062 migration-origin files both replayed
+in either order on disposable clones and produced the same tested table
+signatures, but replay success cannot identify the authoritative source. The
+archived rack result is 472 A–I positions, while live production currently has
+A=120, B–G=60 each, H/I=112 each, plus FS/HOLD/J and other positions. Later
+layout migrations may account for this difference; it is not evidence for
+selecting one archived source.
+The candidate archive replay through 0099 plus active 0130–0134 succeeded after
+the archived mixed-pallet 0100 source supplied `receiving_pallet_drafts`.
+Active 0135 then failed because `handling_unit_type` was missing. Applying the
+active timestamped 0100 mixed-pallet source on top of the archive version hit a
+duplicate trigger before completing. This demonstrates that the archived and
+active 0100 sources cannot simply be concatenated; the pre-0130 baseline must
+select/reconcile a single verified source and replay order.
+The candidate's wired recount/review/resolver path only resolves an approved
+no-stock-change false alarm where the exact pallet recount matches the frozen
+source quantity. Damage, wrong-lot, extra, and quantity-changing outcomes remain
+blocked. In particular, damaged-to-Inspection, atomic FIFO/FEFO replacement,
+reservation reconciliation, replacement manifest, independent verification,
+and realistic RLS/concurrency/rollback/conservation tests remain incomplete.
+The approved Spec 11 picking amendment permits a child Pallet ID only when
+damaged stock is physically separated, while active migration
+`20261220101019_pick_damage_inspection_isolation.sql` currently requires a
+child Pallet ID on every outbound inspection case. Resolve this schema/contract
+mismatch in an approved additive candidate migration before wiring the action.
+The full safe execution plan must use the existing production ledger, establish
+the canonical baseline/replay, and produce zero unexpected pending versions
+before any production DDL. Do not run `supabase db push`.

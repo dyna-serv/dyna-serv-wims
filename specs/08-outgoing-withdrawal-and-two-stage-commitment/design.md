@@ -395,3 +395,13 @@ The command locks the pick list, discrepancy, manifest line/source, allocation, 
 Schema dependency remains Spec 01; this amendment adds a source-specific case relation and does not create a second inventory ledger. Verify RLS, triggers, replay/rollback, quantity conservation, retries, and concurrent dispatch in disposable real PostgreSQL before applying its additive timestamped migration to production.
 
 Approval: Product Owner User; second approver System standing approval convention, 2026-12-21.
+
+## Approved design clarification — damage count conservation and Pallet IDs (2026-12-21)
+
+At allocation reconciliation, the latest physical observation records cumulative `good_cartons`, `damaged_cartons`, and `missing_cartons`. Good includes already-picked cartons plus good cartons remaining at source; `picked_cartons` is a separate sub-count of good. All counts are non-negative, picked does not exceed good, good + damaged + missing equals `cartons_reserved`, and each corresponding base quantity is derived from frozen SPQ. A partial/unaccounted observation remains open and blocks demand completion and dispatch. The actor, reason, idempotency key, prior observation, and current observation are retained in event history.
+
+An intact physical pallet moved as a whole to an Inspection position retains the same Pallet ID. When only part of its contents is moved onto another physical pallet, the separated pallet receives one child Pallet ID with parent lineage. A child ID is not a database-only workaround. Same-ID whole-pallet movement is allowed only when the pallet's complete contents and every affected allocation/reservation are included in the atomic move; otherwise the damaged quantity must be physically separated and assigned a child ID.
+
+The online RLS transaction locks the pick list, source allocation, source pallet/content/location, affected reservation rows, destination Inspection location, and linked case. It records the complete count reconciliation, stock/reservation deltas, Inspection case and physical pallet/location movement, and append-only audit events with one idempotency key. Any failed provenance, conservation, capacity, authorization, or concurrency check rolls the whole transaction back.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.

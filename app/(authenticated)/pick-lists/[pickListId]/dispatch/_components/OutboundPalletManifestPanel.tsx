@@ -17,6 +17,7 @@ export type OutboundManifestRow = {
   state: "expected" | "matched" | "missing" | "extra";
   observedCartons?: number | null;
   observationState?: "pending" | "matched" | "mismatch";
+  sources?: Array<{ manifestLineId: string; manifestSourceId: string; allocationId: string; sourcePalletId: string; palletContentId: string; sourceLocationId: string; sourcePalletLabel: string; sourceLocationLabel: string; cartons: number; discrepancyId?: string; discrepancyStatus?: string; discrepancyCondition?: string; expectedCartons?: number; observedCartons?: number | null; approvalRequestId?: string | null }>;
 };
 
 export type OutboundPalletCard = {
@@ -30,6 +31,8 @@ export type DispatchActionResult = {
   message: string;
   nextAction?: string;
   receiptNeedsRetry?: boolean;
+  discrepancyId?: string;
+  approvalRequestId?: string;
 };
 
 type Props = {
@@ -41,6 +44,9 @@ type Props = {
   receiptNeedsRetry?: boolean;
   onScan: (palletId: string) => Promise<DispatchActionResult>;
   onAttest?: (palletId: string, manifestRowId: string, observedCartons: number, reason: string) => Promise<DispatchActionResult>;
+  onOpenSourceDiscrepancy?: (manifestLineId: string, manifestSourceId: string, condition: "missing" | "damaged" | "wrong_lot" | "extra", reason: string, requestId: string) => Promise<DispatchActionResult>;
+  onRecountSourceDiscrepancy?: (discrepancyId: string, observedCartons: number, reason: string, requestId: string) => Promise<DispatchActionResult>;
+  onResolveSourceDiscrepancy?: (discrepancyId: string, reason: string, requestId: string) => Promise<DispatchActionResult>;
   onConfirmDispatch: (acknowledgement?: { acknowledged: boolean; reason: string; reviewKey: string }) => Promise<DispatchActionResult>;
   onRetryReceipt?: () => Promise<DispatchActionResult>;
   expiryAcknowledgementRequired?: boolean;
@@ -56,6 +62,9 @@ export function OutboundPalletManifestPanel({
   receiptNeedsRetry = false,
   onScan,
   onAttest,
+  onOpenSourceDiscrepancy,
+  onRecountSourceDiscrepancy,
+  onResolveSourceDiscrepancy,
   onConfirmDispatch,
   onRetryReceipt,
   expiryAcknowledgementRequired = false,
@@ -76,11 +85,14 @@ export function OutboundPalletManifestPanel({
   const [savedObservations, setSavedObservations] = useState<Record<string, number>>({});
   const [verifiedPalletIds, setVerifiedPalletIds] = useState<string[]>([]);
   const [attestingRow, setAttestingRow] = useState<string | null>(null);
+  const [sourceCondition, setSourceCondition] = useState<Record<string, "missing" | "damaged" | "wrong_lot" | "extra">>({});
+  const [sourceReasons, setSourceReasons] = useState<Record<string, string>>({});
+  const [sourceCounts, setSourceCounts] = useState<Record<string, string>>({});
   const isPalletVerified = (pallet: OutboundPalletCard) => pallet.status === "verified" || verifiedPalletIds.includes(pallet.palletId);
   const observedFor = (pallet: OutboundPalletCard, row: OutboundManifestRow) => savedObservations[`${pallet.palletId}:${row.id}`] ?? row.observedCartons ?? null;
   const isObservationMatched = (pallet: OutboundPalletCard, row: OutboundManifestRow) => (row.state === "expected" || row.state === "matched") && observedFor(pallet, row) === row.cartonCount && (row.observationState === "matched" || savedObservations[`${pallet.palletId}:${row.id}`] === row.cartonCount);
   const verified = useMemo(() => pallets.filter((pallet) => pallet.status === "verified" || verifiedPalletIds.includes(pallet.palletId)).length, [pallets, verifiedPalletIds]);
-  const allVerified = pallets.length > 0 && verified === pallets.length && pallets.every((pallet) => pallet.manifest.length > 0 && pallet.manifest.every((row) => isObservationMatched(pallet, row)));
+  const allVerified = pallets.length > 0 && verified === pallets.length && pallets.every((pallet) => pallet.manifest.length > 0 && pallet.manifest.every((row) => isObservationMatched(pallet, row) && (row.sources ?? []).every((source) => !source.discrepancyId || source.discrepancyStatus === "resolved")));
 
   async function submitAttestation(pallet: OutboundPalletCard, row: OutboundManifestRow) {
     const key = `${pallet.palletId}:${row.id}`;
@@ -102,6 +114,56 @@ export function OutboundPalletManifestPanel({
     } finally {
       setAttestingRow(null);
     }
+  }
+
+  async function submitSourceDiscrepancy(row: OutboundManifestRow, source: NonNullable<OutboundManifestRow["sources"]>[number]) {
+    const key = `${palletKey(row, source)}`;
+    const reason = sourceReasons[key]?.trim() ?? "";
+    if (!onOpenSourceDiscrepancy || !reason || attestingRow || confirmed) return;
+    setAttestingRow(key);
+    setFeedback(null);
+    try {
+      const result = await onOpenSourceDiscrepancy(source.manifestLineId, source.manifestSourceId, sourceCondition[key] ?? "missing", reason, crypto.randomUUID());
+      setFeedback(result);
+      if (result.ok) router.refresh();
+    } catch {
+      setFeedback({ ok: false, message: "The source-pallet discrepancy was not opened.", nextAction: "Keep dispatch blocked and retry the same source after checking the manifest." });
+    } finally { setAttestingRow(null); }
+  }
+
+  async function submitSourceRecount(row: OutboundManifestRow, source: NonNullable<OutboundManifestRow["sources"]>[number]) {
+    const key = `${palletKey(row, source)}`;
+    const cartons = Number(sourceCounts[key] ?? "");
+    const reason = sourceReasons[key]?.trim() ?? "";
+    if (!onRecountSourceDiscrepancy || !source.discrepancyId || !Number.isInteger(cartons) || cartons < 0 || !reason || attestingRow || confirmed) return;
+    setAttestingRow(key);
+    setFeedback(null);
+    try {
+      const result = await onRecountSourceDiscrepancy(source.discrepancyId, cartons, reason, crypto.randomUUID());
+      setFeedback(result);
+      if (result.ok) router.refresh();
+    } catch {
+      setFeedback({ ok: false, message: "The source-pallet recount was not recorded.", nextAction: "Keep this pallet blocked and retry the same confirmed count." });
+    } finally { setAttestingRow(null); }
+  }
+
+  async function submitSourceResolution(row: OutboundManifestRow, source: NonNullable<OutboundManifestRow["sources"]>[number]) {
+    const key = `${palletKey(row, source)}`;
+    const reason = sourceReasons[key]?.trim() ?? "";
+    if (!onResolveSourceDiscrepancy || !source.discrepancyId || !reason || attestingRow || confirmed) return;
+    setAttestingRow(key);
+    setFeedback(null);
+    try {
+      const result = await onResolveSourceDiscrepancy(source.discrepancyId, reason, crypto.randomUUID());
+      setFeedback(result);
+      if (result.ok) router.refresh();
+    } catch {
+      setFeedback({ ok: false, message: "The source discrepancy remains unresolved.", nextAction: "Refresh the case and verify its source and approval state." });
+    } finally { setAttestingRow(null); }
+  }
+
+  function palletKey(row: OutboundManifestRow, source: NonNullable<OutboundManifestRow["sources"]>[number]) {
+    return `${row.id}:${source.manifestSourceId}`;
   }
 
   async function submitScan(event: FormEvent<HTMLFormElement>) {
@@ -220,6 +282,22 @@ export function OutboundPalletManifestPanel({
                 {((row.observationState === "mismatch" && savedObservations[`${pallet.palletId}:${row.id}`] === undefined) || (savedObservations[`${pallet.palletId}:${row.id}`] !== undefined && savedObservations[`${pallet.palletId}:${row.id}`] !== row.cartonCount)) && <p role="alert" className="mt-2 rounded-lg border border-error/30 bg-error/5 p-2 font-body text-body-sm text-error">Recorded count differs from the manifest. Recount and enter the confirmed picked quantity; dispatch stays blocked.</p>}
                 {isObservationMatched(pallet, row) && <p role="status" className="mt-2 font-body text-body-sm text-status-available">Physical count matches the manifest.</p>}
               </div>
+              {row.sources?.map((source) => { const sourceKey = palletKey(row, source); return <section key={source.manifestSourceId} className="mt-3 rounded-xl border border-outline-variant/50 bg-surface-white p-3" aria-label={`Source pallet ${source.sourcePalletLabel}`}>
+                <p className="font-label text-label-sm font-semibold text-on-surface">Source Pallet ID {source.sourcePalletLabel}</p>
+                <p className="mt-1 font-body text-body-sm text-text-grey">{source.sourceLocationLabel} · {source.cartons} assigned cartons</p>
+                {!source.discrepancyId && <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+                  <label className="block font-label text-label-sm font-semibold">Observed condition<select aria-label={`Condition for source pallet ${source.sourcePalletLabel}`} value={sourceCondition[sourceKey] ?? "missing"} onChange={(event) => setSourceCondition((current) => ({ ...current, [sourceKey]: event.target.value as "missing" | "damaged" | "wrong_lot" | "extra" }))} className="mt-1 min-h-12 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md"><option value="missing">Missing quantity</option><option value="damaged">Damaged stock</option><option value="wrong_lot">Wrong lot</option><option value="extra">Unexpected extra</option></select></label>
+                  <label className="block font-label text-label-sm font-semibold">Reason<textarea value={sourceReasons[sourceKey] ?? ""} onChange={(event) => setSourceReasons((current) => ({ ...current, [sourceKey]: event.target.value }))} maxLength={1000} className="mt-1 min-h-12 w-full rounded-lg border border-outline-variant bg-surface-white p-3 font-body text-body-md" /></label>
+                  <button type="button" onClick={() => void submitSourceDiscrepancy(row, source)} disabled={offline || !palletVerified || !onOpenSourceDiscrepancy || !sourceReasons[sourceKey]?.trim() || attestingRow !== null || confirmed} className="min-h-12 self-end rounded-lg border border-brand-navy px-3 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">{attestingRow === sourceKey ? "Opening…" : "Open source case"}</button>
+                </div>}
+                {source.discrepancyId && <div className="mt-3 space-y-3">
+                  <p role={source.discrepancyStatus === "resolved" ? "status" : "alert"} className="font-body text-body-sm text-on-surface">Source case: {source.discrepancyStatus} · {source.discrepancyCondition?.replaceAll("_", " ")}; expected {source.expectedCartons ?? source.cartons}, recounted {source.observedCartons ?? "not yet counted"} cartons.</p>
+                  {source.discrepancyStatus === "open" && <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"><label className="block font-label text-label-sm font-semibold">Recount cartons for this source pallet<input type="number" min="0" step="1" inputMode="numeric" value={sourceCounts[sourceKey] ?? ""} onChange={(event) => setSourceCounts((current) => ({ ...current, [sourceKey]: event.target.value }))} className="mt-1 min-h-12 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-body-md" /></label><label className="block font-label text-label-sm font-semibold">Recount reason<textarea value={sourceReasons[sourceKey] ?? ""} onChange={(event) => setSourceReasons((current) => ({ ...current, [sourceKey]: event.target.value }))} maxLength={1000} className="mt-1 min-h-12 w-full rounded-lg border border-outline-variant bg-surface-white p-3 font-body text-body-md" /></label><button type="button" onClick={() => void submitSourceRecount(row, source)} disabled={offline || !palletVerified || !onRecountSourceDiscrepancy || !sourceReasons[sourceKey]?.trim() || !Number.isInteger(Number(sourceCounts[sourceKey])) || Number(sourceCounts[sourceKey]) < 0 || attestingRow !== null || confirmed} className="min-h-12 self-end rounded-lg border border-brand-navy px-3 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">{attestingRow === sourceKey ? "Saving…" : "Record source recount"}</button></div>}
+                  {source.discrepancyStatus === "recounted" && source.approvalRequestId && <p className="font-body text-body-sm text-text-grey">Independent review required. <a href={`/approvals/${source.approvalRequestId}`} className="font-semibold text-brand-navy underline">Open recovery approval</a></p>}
+                  {source.discrepancyStatus === "approved" && <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"><label className="block font-label text-label-sm font-semibold">Resolution reason<textarea value={sourceReasons[sourceKey] ?? ""} onChange={(event) => setSourceReasons((current) => ({ ...current, [sourceKey]: event.target.value }))} maxLength={1000} className="mt-1 min-h-12 w-full rounded-lg border border-outline-variant bg-surface-white p-3 font-body text-body-md" /></label><button type="button" onClick={() => void submitSourceResolution(row, source)} disabled={offline || !onResolveSourceDiscrepancy || !sourceReasons[sourceKey]?.trim() || attestingRow !== null || confirmed} className="min-h-12 self-end rounded-lg border border-brand-navy px-3 font-label text-label-sm font-semibold text-brand-navy disabled:opacity-50">{attestingRow === sourceKey ? "Resolving…" : "Resolve source case"}</button></div>}
+                  {source.discrepancyStatus === "rejected" && <p className="font-body text-body-sm text-status-held">This case was rejected and remains blocked. Ask a supervisor to review the source again.</p>}
+                </div>}
+              </section>; })}
             </li>)}
           </ul>}
           </article>; })}

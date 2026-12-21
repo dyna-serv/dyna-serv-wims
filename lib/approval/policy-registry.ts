@@ -1,4 +1,5 @@
 import { FifoOverrideSnapshotSchema } from "./fifo-override-snapshot";
+import { OutboundSourceDiscrepancySnapshotSchema } from "./outbound-source-discrepancy-snapshot";
 
 // ---------------------------------------------------------------------------
 // Result type shared across the approval module
@@ -108,6 +109,31 @@ const fifoOverridePolicy: ApprovalPolicy = {
 };
 
 policyRegistry.register(fifoOverridePolicy);
+
+const outboundSourceDiscrepancyPolicy: ApprovalPolicy = {
+  type: "outbound_source_discrepancy",
+  requestedAction: "resolve_outbound_source_discrepancy",
+  requesterCapability: "dispatch.execute",
+  reviewerCapability: "pick_recovery.approve",
+  targetVersion: "discrepancy_version",
+  requiresReason: true,
+  selfApproval: "blocked",
+  expiry: "required",
+  validateRequest(input: unknown): Result<unknown> {
+    const parsed = OutboundSourceDiscrepancySnapshotSchema.safeParse(
+      (input as Record<string, unknown>)?.["target_snapshot"] ?? input,
+    );
+    return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: parsed.error.message };
+  },
+  canReview(_context: unknown, _request: unknown): Result<unknown> {
+    return { ok: true, value: null };
+  },
+  canConsume(_decision: unknown, _currentTarget: unknown): Result<unknown> {
+    return { ok: true, value: null };
+  },
+};
+
+policyRegistry.register(outboundSourceDiscrepancyPolicy);
 
 // ---------------------------------------------------------------------------
 // Convenience helper — wraps registry lookup in a typed Result

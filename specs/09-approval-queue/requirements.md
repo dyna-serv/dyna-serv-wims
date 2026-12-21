@@ -71,3 +71,21 @@ Across all user-facing approval screens, tables, headers, and UI feedback:
 ## Superseded amendment — Receiving physical-fit approval (2026-12-19)
 
 Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving physical-fit checks and supervisor approvals are not part of the approval queue contract. This does not remove unrelated approval workflows or historical `receiving_physical_fit` records/permissions.
+
+## Approved amendment — outbound source discrepancy review (2026-12-21)
+
+The approved Spec 08 source-specific outbound discrepancy amendment adds the
+`outbound_source_discrepancy` approval type. The request is created by an
+authorized dispatch executor and binds one discrepancy ID/version to its exact
+frozen manifest line, manifest source, allocation, source Pallet ID, pallet
+content, location, and expected/recounted cartons and base quantity. It expires
+after 24 hours and requires a review reason. Only a distinct actor with
+`pick_recovery.approve` may approve or reject it. Approval records a decision
+only; it never changes inventory, reservations, pallet contents, or dispatch
+state. The owning Spec 08 resolver must revalidate the exact snapshot and
+consume the decision atomically with any supported quantity reconciliation.
+Stale or mismatched requests fail closed. Self-review and duplicate consumption
+are prohibited.
+
+Product Owner approval: explicit request to complete the approved Spec 08
+workflow in conversation, 2026-12-21. System standing second sign-off applies.

@@ -82,6 +82,12 @@ Source: `23-carton-level-traceability/amendment-inspection-sampling-and-holds.md
 When damage is found during outbound picking, the worker can open a linked Inspection case while keeping good cartons in the pick flow and demand open. The damaged whole-carton quantity is isolated at an Inspection location through an online, authorized, atomic quantity/location split. A child Pallet ID is created only when damaged stock is physically moved to a separate pallet; parent lineage is required. Case resolution requires online capability, evidence, accountable actor, and auditable disposition. Offline evidence capture is limited to encrypted queued photos/notes under Spec 03 and does not change stock or resolve a case.
 
 Approval: Product Owner User; second approver System standing approval convention, 2026-12-20.
+
+## Approved clarification — outbound Pallet ID and count contract (2026-12-21)
+
+An intact whole pallet moved to Inspection retains its existing Pallet ID. A child Pallet ID is created only when damaged stock is physically separated onto a different pallet, with the original Pallet ID recorded as parent. The linked pick-allocation reconciliation records cumulative good, damaged, and missing whole-carton counts that sum exactly to the allocation's reserved carton quantity; good includes already-picked and remaining-good cartons, with picked as a separate sub-count. Base quantities use frozen SPQ. An unaccounted count remains blocked. Source allocation/reservation changes, Inspection case, physical movement, and audit evidence commit atomically with idempotent retry behavior.
+
+Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.
 ## Approved amendment — inspection cases from picking (2026-12-20)
 
 When damage is found during outbound picking, the worker can open a linked Inspection case while keeping good cartons in the pick flow and demand open. The damaged whole-carton quantity is isolated at an Inspection location through an online, authorized, atomic quantity/location split. A child Pallet ID is created only when damaged stock is physically moved to a separate pallet; parent lineage is required. Case resolution requires online capability, evidence, accountable actor, and auditable disposition. Offline evidence capture is limited to encrypted queued photos/notes under Spec 03 and does not change stock or resolve a case.

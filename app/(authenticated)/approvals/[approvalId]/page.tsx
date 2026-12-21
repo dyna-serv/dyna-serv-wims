@@ -158,13 +158,14 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   // Approval detail supports FIFO reviewers and physical-fit supervisors.
   // notFound rather than forbidden: existence of a specific approval ID should
   // not be disclosed to non-reviewers (design.md §7, requirements.md R7.5).
-  const [fifoPermission, fitPermission] = await Promise.all([
+  const [fifoPermission, fitPermission, recoveryPermission] = await Promise.all([
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "receiving_physical_fit.approve"),
+    requirePermission(resolver, "pick_recovery.approve"),
   ]);
   const requesterPermission = await requirePermission(resolver, "fifo_override.request");
 
-  const hasReviewerAccess = fifoPermission.kind === "authorized" || fitPermission.kind === "authorized";
+  const hasReviewerAccess = fifoPermission.kind === "authorized" || fitPermission.kind === "authorized" || recoveryPermission.kind === "authorized";
   const canLoadRequesterRecord = requesterPermission.kind === "authorized" && !hasReviewerAccess;
   if (!hasReviewerAccess && !canLoadRequesterRecord) notFound();
 
@@ -183,13 +184,18 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   }
 
   const isPhysicalFit = request.approvalType === "receiving_physical_fit";
-  const canReview = isPhysicalFit ? fitPermission.kind === "authorized" : fifoPermission.kind === "authorized";
+  const isOutboundDiscrepancy = request.approvalType === "outbound_source_discrepancy";
+  const canReview = isPhysicalFit
+    ? fitPermission.kind === "authorized"
+    : isOutboundDiscrepancy ? recoveryPermission.kind === "authorized" : fifoPermission.kind === "authorized";
   const isRequesterView = !isPhysicalFit
     && requesterPermission.kind === "authorized"
     && requesterPermission.context.userId === request.requesterUserId;
   if (!canReview && !isRequesterView) notFound();
   const reviewerUserId = isPhysicalFit && fitPermission.kind === "authorized"
     ? fitPermission.context.userId
+    : isOutboundDiscrepancy && recoveryPermission.kind === "authorized"
+      ? recoveryPermission.context.userId
     : fifoPermission.kind === "authorized"
       ? fifoPermission.context.userId
       : requesterPermission.kind === "authorized" ? requesterPermission.context.userId : "";
@@ -234,7 +240,13 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   }
 
   // Cast targetSnapshot — FifoOverrideSnapshot per design.md §3.
-  const snapshot = request.targetSnapshot as FifoOverrideSnapshot | null;
+  const snapshot = isOutboundDiscrepancy ? null : request.targetSnapshot as FifoOverrideSnapshot | null;
+  const discrepancySnapshot = isOutboundDiscrepancy ? request.targetSnapshot as {
+    discrepancy_id?: string; discrepancy_version?: number; manifest_line_id?: string; manifest_source_id?: string;
+    allocation_id?: string; source_pallet_id?: string; source_pallet_label?: string; pallet_content_id?: string; source_location_id?: string;
+    expected_cartons?: number; expected_quantity?: number; recounted_cartons?: number; recounted_quantity?: number;
+    condition?: string;
+  } : null;
   const status = request.status as ApprovalStatus;
 
   const formatPreferences = await getFormatPreferences();
@@ -439,6 +451,8 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <dd className="mt-1 font-body text-body-md text-on-surface">
               {request.approvalType === "fifo_override"
                 ? "FIFO Override"
+                : request.approvalType === "outbound_source_discrepancy"
+                  ? "Outbound Source Discrepancy"
                 : request.approvalType}
             </dd>
           </div>
@@ -506,6 +520,24 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
       </div>
 
       {/* Item / Lot snapshot — FifoOverrideSnapshot per design.md §3 */}
+      {discrepancySnapshot && (
+        <section aria-labelledby="source-discrepancy-snapshot" className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-white p-6 shadow-elevation-1">
+          <h2 id="source-discrepancy-snapshot" className="font-heading font-semibold text-data-display text-on-surface">Exact source pallet recount</h2>
+          <p className="mt-1 font-body text-body-sm text-text-grey">Review this frozen source identity and recount before deciding. Approval records a decision; dispatch remains blocked until the source resolver confirms the same current allocation.</p>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div><dt className="font-label text-label text-text-grey">Discrepancy / version</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.discrepancy_id ?? "Unavailable"} / {discrepancySnapshot.discrepancy_version ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Condition</dt><dd className="mt-1 font-body text-body-md capitalize text-on-surface">{discrepancySnapshot.condition?.replaceAll("_", " ") ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Source Pallet ID</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.source_pallet_label ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Pallet content / location</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.pallet_content_id ?? "Unavailable"} / {discrepancySnapshot.source_location_id ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Manifest line / source</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.manifest_line_id ?? "Unavailable"} / {discrepancySnapshot.manifest_source_id ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Allocation</dt><dd className="mt-1 break-all font-mono text-mono-md text-on-surface">{discrepancySnapshot.allocation_id ?? "Unavailable"}</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Expected</dt><dd className="mt-1 font-mono text-mono-md text-on-surface">{discrepancySnapshot.expected_cartons ?? "?"} cartons / {discrepancySnapshot.expected_quantity ?? "?"} units</dd></div>
+            <div><dt className="font-label text-label text-text-grey">Recounted</dt><dd className="mt-1 font-mono text-mono-md text-on-surface">{discrepancySnapshot.recounted_cartons ?? "?"} cartons / {discrepancySnapshot.recounted_quantity ?? "?"} units</dd></div>
+          </dl>
+        </section>
+      )}
+
+      {!isOutboundDiscrepancy && (
       <div className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1 p-6">
         <h2 className="font-heading font-semibold text-data-display text-on-surface">
           Item / Lot Snapshot
@@ -569,6 +601,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           </p>
         )}
       </div>
+      )}
 
       {/* Reason section — category chip + optional free-text note */}
       <div className="mt-6 rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1 p-6">
