@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import { DEFAULT_DASHBOARD_CONFIGURATION } from "@/lib/dashboard/config";
 import { DashboardGridEditor, stackLayout, tabletLayout } from "../DashboardGridEditor";
 
-describe("dashboard stacked grid layouts", () => {
+describe("dashboard responsive editor layouts", () => {
   it("keeps mobile layouts full-width and non-draggable when desktop geometry is the only persisted layout", () => {
     const layout = stackLayout(DEFAULT_DASHBOARD_CONFIGURATION.widgets.slice(0, 2), 1, false);
 
@@ -27,9 +27,11 @@ describe("dashboard stacked grid layouts", () => {
     }));
     const layout = tabletLayout(widgets);
 
-    expect(layout[0]).toMatchObject({ x: 0, w: 3, isDraggable: false, isResizable: false });
-    expect(layout[1]).toMatchObject({ x: 3, w: 3, isDraggable: false, isResizable: false });
-    expect(layout[2]?.y).toBeGreaterThan(layout[0]!.y);
+    expect(layout[0]).toMatchObject({ x: 0, w: 6, isDraggable: false, isResizable: false });
+    expect(layout[1]).toMatchObject({ x: 6, w: 6, isDraggable: false, isResizable: false });
+    expect(layout[2]).toMatchObject({ x: 0, w: 6 });
+    expect(layout[2]!.y).toBeGreaterThan(layout[0]!.y);
+    expect(layout[3]).toMatchObject({ x: 0, w: 12 });
   });
 
   it("renders keyed widgets when the responsive grid is mounted", async () => {

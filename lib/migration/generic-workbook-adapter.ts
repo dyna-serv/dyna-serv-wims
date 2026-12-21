@@ -8,7 +8,7 @@ export type MappedWorkbookRow = {
   organizationPartyId: string;
   flowType: MigrationSheetScopeInput["flowType"];
   profileRole: MigrationSheetScopeInput["profileRole"];
-  status: "ready" | "evidence_only";
+  status: "ready" | "evidence_only" | "needs_review";
   sourceData: Record<string, unknown>;
   normalizedData: Record<string, unknown>;
 };
@@ -22,6 +22,13 @@ function cellText(value: unknown): string {
 }
 
 function normalizeMappedValue(value: unknown, canonicalField: string): unknown {
+  const numberFields = new Set(["quantity", "spq", "max_cbm_capacity", "price", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]);
+  if (numberFields.has(canonicalField)) {
+    const text = cellText(value).replaceAll(",", "");
+    if (!text) return "";
+    const number = Number(text);
+    return Number.isFinite(number) ? number : value;
+  }
   if (canonicalField !== "movement_date") return value;
   if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString().slice(0, 10);
   if (typeof value === "number" && Number.isFinite(value)) {
@@ -92,6 +99,7 @@ export function parseMappedWorkbook(
               : mappedFields.has("location") ? ["location", "zone", "location_type"] : []
           : ["item_code", "quantity"];
         for (const field of requiredFields) {
+          if (field === "item_code" && usedCanonical.has("customer_item_code")) continue;
           if (!usedCanonical.has(field)) errors.push(`Sheet '${name}' must explicitly map required field '${field}'.`);
         }
       }
@@ -120,7 +128,7 @@ export function parseMappedWorkbook(
       }
     }
   }
-  const unassigned = workbook.SheetNames.filter((name) => !assignedSheets.has(name));
-  if (unassigned.length > 0) errors.push(`Every workbook sheet needs an explicit scope or evidence-only mapping: ${unassigned.join(", ")}.`);
+  // Unselected sheets remain available in the immutable source workbook but
+  // are deliberately not turned into staged rows or canonical records.
   return errors.length > 0 ? { ok: false, errors } : { ok: true, rows };
 }

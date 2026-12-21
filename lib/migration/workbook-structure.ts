@@ -13,6 +13,7 @@ export type WorkbookSheetStructure = {
   headers: string[];
   rowCount: number;
   sampleRows: Array<Record<string, string>>;
+  distinctSampleValues?: Record<number, string[]>;
   mappingSuggestions: MappingSuggestion[];
 };
 
@@ -25,6 +26,7 @@ const aliases: Record<string, string[]> = {
   payment_terms: ["payment terms", "terms", "credit terms"],
   is_active: ["active", "active?", "is active"],
   notes: ["notes", "remarks", "comment"],
+  customer_item_code: ["customer item code", "customer part number", "customer material code", "client item code", "buyer item code"],
   item_code: ["item code", "item id", "item ref", "item no", "item number", "sku", "part", "part no", "part number", "product code", "product no", "material code", "material no", "stock code", "article number"],
   item_name: ["item name", "item description", "item desc", "product name", "product description", "product desc", "description", "material name", "material description"],
   category: ["category", "item category", "product category", "product group", "item group"],
@@ -86,6 +88,9 @@ function looksLikeItemCode(value: string): boolean {
 
 function suggestField(header: string, values: string[], sheetName: string, role?: MigrationSheetRole, allHeaders: string[] = []): { field: string; confidence: "high" | "review"; reason: string } | null {
   const normalized = key(header);
+  if (/^(customer|client|buyer) (item|material|part|product) (code|id|number|no)$/.test(normalized)) {
+    return { field: "customer_item_code", confidence: "high", reason: "This is a customer-facing item identifier, separate from the internal WIMS item code." };
+  }
   const sheetKey = key(sheetName);
   const headerKeys = allHeaders.map(key);
   const partyMaster = role === "master_data" && (/party|supplier|vendor|customer|client|organization|organisation|account/.test(sheetKey) || headerKeys.some((value) => ["party role", "supplier type", "vendor type", "customer type", "party type", "role"].includes(value)));
@@ -292,6 +297,7 @@ export function inspectSheetMatrix(name: string, matrix: unknown[][]): WorkbookS
       headers: [],
       rowCount: 0,
       sampleRows: [],
+      distinctSampleValues: {},
       mappingSuggestions: [],
     };
   }
@@ -303,11 +309,22 @@ export function inspectSheetMatrix(name: string, matrix: unknown[][]): WorkbookS
     const duplicatesBefore = headers.slice(0, index).filter((candidate) => candidate === header).length;
     return [duplicatesBefore === 0 ? header : `${header} [column ${index + 1}]`, text(row[index])];
   })));
+  const distinctSampleValues = Object.fromEntries(headers.slice(0, 200).map((_, columnIndex) => {
+    const distinct = new Map<string, string>();
+    for (const row of dataRows) {
+      const value = text(row[columnIndex]);
+      if (!value || distinct.size >= 25) continue;
+      const normalized = value.toLocaleLowerCase();
+      if (!distinct.has(normalized)) distinct.set(normalized, value);
+    }
+    return [columnIndex, [...distinct.values()]];
+  }));
   return {
     headerRowNumber: headerIndex + 1,
     headers,
     rowCount: dataRows.length,
     sampleRows,
+    distinctSampleValues,
     mappingSuggestions: inferMappings(headers, dataRows, name),
   };
 }

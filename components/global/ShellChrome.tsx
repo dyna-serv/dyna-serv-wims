@@ -33,6 +33,7 @@ import { filterVisibleHelpGuides } from "@/lib/help/visibility";
 import { PageGuideControl } from "@/components/help/PageGuideControl";
 import { AssistantLauncher } from "@/components/ai/AssistantLauncher";
 import { ThemeToggle } from "./ThemeToggle";
+import { RolePreviewPanel } from "./RolePreviewPanel";
 
 const CONNECTIVITY_LABEL: Record<
   ReturnType<typeof useConnectivityStatus>,
@@ -84,6 +85,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   const [email, setEmail] = useState<string | null>(null);
   const [organizationScope, setOrganizationScope] = useState<string | null>(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isRolePreviewOpen, setIsRolePreviewOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const accountMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -330,6 +332,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <header
+        inert={isRolePreviewOpen}
         className={`print-hide fixed inset-x-0 top-0 z-50 isolate flex h-14 items-center gap-4 overflow-visible border-b border-border bg-surface px-4 transition-[left] duration-300 ease-in-out motion-reduce:transition-none lg:h-[76px] lg:px-0 lg:gap-0 ${isDesktopOpen ? "lg:left-[264px]" : "lg:left-[88px]"}`}
       >
         {tier !== "floor" && (
@@ -569,6 +572,20 @@ export function ShellChrome({ children }: { children: ReactNode }) {
                   >
                     Profile
                   </Link>
+                  {context?.activeRoleKeys.includes("supervisor") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAccountMenuOpen(false);
+                        setIsNotificationPanelOpen(false);
+                        setIsShortcutPanelOpen(false);
+                        setIsRolePreviewOpen(true);
+                      }}
+                      className="mt-1 block min-h-11 w-full rounded-xl px-3 py-2 text-left font-label text-body-sm font-semibold text-text-primary hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      View as Role
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -701,19 +718,21 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <ShellNavigation
-        tier={tier}
-        context={{ grants: context?.grants ?? [] }}
-        pendingApprovalCount={pendingApprovalCount}
-        currentPath={pathname}
-        mobileNavOpen={isOpen}
-        onCloseMobileNav={close}
-        onOpenAssistant={() => {
-          setAssistantOpenRequest((request) => request + 1);
-          close();
-        }}
-        desktopOpen={isDesktopOpen}
-      />
+      {!isRolePreviewOpen && (
+        <ShellNavigation
+          tier={tier}
+          context={{ grants: context?.grants ?? [] }}
+          pendingApprovalCount={pendingApprovalCount}
+          currentPath={pathname}
+          mobileNavOpen={isOpen}
+          onCloseMobileNav={close}
+          onOpenAssistant={() => {
+            setAssistantOpenRequest((request) => request + 1);
+            close();
+          }}
+          desktopOpen={isDesktopOpen}
+        />
+      )}
 
       <div
         role="status"
@@ -725,6 +744,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
 
       <main
         id="main-content"
+        inert={isRolePreviewOpen}
         data-surface={tier}
         className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] duration-300 ease-in-out motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
           isDesktopOpen ? "lg:pl-[264px]" : "lg:pl-[88px]"
@@ -739,11 +759,20 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               : "min-w-0 max-w-full px-4 py-5 md:px-6 lg:px-office-margin lg:py-6 print:p-0! print:m-0!"
           }
         >
-          {children}
+          {!isRolePreviewOpen && children}
         </div>
       </main>
+      {isRolePreviewOpen && context?.activeRoleKeys.includes("supervisor") && (
+        <RolePreviewPanel
+          myViewGrants={context.grants}
+          onClose={() => {
+            setIsRolePreviewOpen(false);
+            window.requestAnimationFrame(() => accountMenuTriggerRef.current?.focus());
+          }}
+        />
+      )}
       <IdleSessionTracker tier={tier} />
-      <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} openRequest={assistantOpenRequest} />
+      {!isRolePreviewOpen && <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} openRequest={assistantOpenRequest} />}
     </>
   );
 }

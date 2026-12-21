@@ -19,6 +19,13 @@ this design. Required Specs 01, 04, 07, and 08 historical-import contract
 amendments are approved and linked from their parent specs. Spec 10 documents
 are not synthesized by the approved ledger-only history contract.
 
+The approved [Receiving-style guided wizard amendment](amendment-receiving-style-guided-wizard.md)
+owns the current operator UX. It supersedes the visible three-step flow with
+Receiving-style progress, automatic organization/material/movement/billing
+detection, sheet-specific mapping, and progressive disclosure. Opening pallet
+counts, location checks, and manifest reconciliation remain required in Review
+& Import. Unsupported billing data remains linked source evidence.
+
 ## Confirmed Initial Profile Decisions
 
 The first simulation seed is for UBoT Incorporated Limited under the VMI
@@ -184,9 +191,9 @@ server-side and must not rely on a client-only review screen.
 - Playwright coverage for dry-run preview, error review, approval, commit, and
   post-seed inventory verification.
 
-## Approved UX review record
+## Superseded three-step UX review record
 
-The approved three-step Setup → Review → Confirm flow applies progressive
+The former approved three-step Setup → Review → Confirm flow applied progressive
 disclosure, a compact readiness/reconciliation summary, issue-first drilldown,
 and one primary action per step. Relevant Apple Human Interface Guidelines
 topics reviewed: Layout (visual hierarchy, progressive disclosure, adaptability),
@@ -196,8 +203,11 @@ guidance reviewed: distill and operate; reduce simultaneous controls and
 surface only the next useful decision while preserving access to detail. The
 repository `/ui-ux-pro-max` skill was applied: UX search covered visible
 keyboard focus, progress indicators, and inline error placement; Next.js search
-covered server-side validation and authorization. Apply these ideas as
-accessible web patterns; do not claim Apple-platform conformance.
+covered server-side validation and authorization. These notes are retained as
+history; the current layout and HIG review are recorded in
+[amendment-receiving-style-guided-wizard.md](amendment-receiving-style-guided-wizard.md).
+Apply all guidance as accessible web patterns; do not claim Apple-platform
+conformance.
 
 ## AI mapping implementation review — 2026-12-21
 

@@ -4272,3 +4272,26 @@ failed on missing `handling_unit_type`. Adding the active timestamped 0100
 mixed-pallet SQL after its archived counterpart failed on an already-existing
 trigger. The archive and active sources require a reconciled single baseline
 and dependency order; production remains unchanged.
+# 2026-12-21 — Spec 24 warehouse-friendly migration flow
+
+Approved and implemented the Spec 24 amendment replacing Setup → Review →
+Confirm with Upload → Check Data → Import. The flow adds selectable detected
+sheet cards, inline row correction and explicit row exclusion, plain-language
+scope labels, and a ready-record import path. Existing server-side validation,
+permission checks, opening stock palletization, reconciliation, and atomic
+commit flow remain in place. Customer Item Code is distinct from internal Item
+Code; because the current item catalog has no customer-scoped alias relation,
+customer codes alone do not resolve an operational item. The UI review records
+Apple HIG Layout, Accessibility, Entering Data, Feedback, and Writing guidance
+and local `/ui-ux-pro-max` guidance. Production build and typecheck passed;
+tests were not run.
+
+## 2026-12-22 — Spec 24 Receiving-style guided wizard
+
+Approved and implemented the five-stage organization, material,
+inventory/movement, billing-source, and final-review flow. It supersedes the
+visible three-step flow while retaining its safeguards. Unsupported billing
+data stays source evidence. HIG topics reviewed: Layout, Accessibility,
+Entering Data, Text Fields, Feedback, Design Principles, and Writing. Local
+`/ui-ux-pro-max` review covers inline validation, labelled forms, submit
+feedback, responsive no-overflow layouts, and progressive disclosure.

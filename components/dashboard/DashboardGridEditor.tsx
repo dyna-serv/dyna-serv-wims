@@ -5,8 +5,10 @@ import { Responsive, useContainerWidth, type Layout, type ResponsiveLayouts } fr
 import { WIDGET_REGISTRY, type DashboardWidget } from "@/lib/dashboard/config";
 import styles from "./CustomizableDashboard.module.css";
 
-const BREAKPOINTS = { lg: 1120, md: 768, sm: 0 } as const;
-const COLUMNS = { lg: 12, md: 6, sm: 1 } as const;
+// Breakpoints are based on the editor's measured content width, not viewport
+// width, so the grid responds when the sidebar or split-screen width changes.
+const BREAKPOINTS = { lg: 1120, md: 640, sm: 0 } as const;
+const COLUMNS = { lg: 12, md: 12, sm: 1 } as const;
 
 type Props = {
   widgets: DashboardWidget[];
@@ -83,7 +85,7 @@ export function tabletLayout(widgets: DashboardWidget[]): Layout {
 }
 
 export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady }: Props) {
-  const { width, containerRef, mounted } = useContainerWidth({ initialWidth: 1120 });
+  const { width, containerRef, mounted } = useContainerWidth({ initialWidth: 1280 });
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
@@ -93,10 +95,9 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
     observer.observe(root, { attributes: true, attributeFilter: ["data-density"] });
     return () => observer.disconnect();
   }, []);
-  // RGL cannot resolve a breakpoint at a zero-width container (common during
-  // first paint and in layout-less test environments). Preserve the mobile
-  // breakpoint until a real measurement is available.
-  const measuredWidth = Math.max(width, 320);
+  // Keep the grid width tied to the observed editor container. A synthetic
+  // minimum width picks the wrong responsive layout in split-screen/sidebar
+  // states and can leave grid columns wider than their actual container.
   const layouts = useMemo<ResponsiveLayouts>(() => ({
     lg: widgets.map((widget) => ({
       i: widget.instanceId,
@@ -108,9 +109,9 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
         : WIDGET_REGISTRY[widget.widgetKey].minSize.h,
       maxH: WIDGET_REGISTRY[widget.widgetKey].maxSize.h,
     })),
-    // Match view mode with a single full-width tablet stack. Only desktop
-    // geometry is persisted, so the tablet layout never rewrites saved spans.
-    md: stackLayout(widgets, COLUMNS.md, false),
+    // Reflow cards into two tablet columns. Only desktop geometry is
+    // persisted, so responsive tablet positions never rewrite saved spans.
+    md: tabletLayout(widgets),
     sm: stackLayout(widgets, COLUMNS.sm, false),
   }), [widgets]);
 
@@ -123,7 +124,7 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
       {mounted ? (
         <Responsive
           className={styles.editor}
-          width={measuredWidth}
+          width={width}
           layouts={layouts}
           breakpoints={BREAKPOINTS}
           cols={COLUMNS}

@@ -20,7 +20,7 @@ export function validateMigrationScopes(scopes: MigrationSheetScopeInput[]): { o
       if (seen.has(key)) errors.push(`Sheet ${name} is assigned more than once.`);
       seen.add(key);
     }
-    if (scope.profileRole !== "archive_only" && scope.profileRole !== "reconciliation_evidence" && !scope.columnMappings.some((m) => m.required && m.canonicalField === "item_code")) errors.push("Operational sheets require an item code mapping.");
+    if (scope.profileRole !== "archive_only" && scope.profileRole !== "reconciliation_evidence" && !scope.columnMappings.some((m) => m.required && (m.canonicalField === "item_code" || m.canonicalField === "customer_item_code"))) errors.push("Operational sheets require an internal or customer item code mapping.");
   }
   return errors.length ? { ok: false, errors } : { ok: true };
 }

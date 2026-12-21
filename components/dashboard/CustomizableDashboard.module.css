@@ -13,11 +13,79 @@
   align-self: stretch;
   width: 100%;
   min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
 }
 
 .editor {
+  position: relative;
+  display: block;
   width: 100%;
   min-width: 0;
+  max-width: 100%;
+}
+
+.editor :global(.react-grid-layout) {
+  width: 100%;
+  min-width: 0;
+}
+
+.editor :global(.react-grid-item) {
+  min-width: 0;
+}
+
+.editor :global(.react-grid-item > *) {
+  height: 100%;
+  min-width: 0;
+}
+
+.widgetEditorBar {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 3rem;
+  margin-bottom: 0.5rem;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface-white);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-brand-navy) 7%, transparent);
+}
+
+.widgetDragHandle,
+.widgetEditorControl {
+  display: inline-flex;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 0.5rem;
+}
+
+.widgetDragHandle {
+  cursor: grab;
+  touch-action: none;
+  color: var(--color-text-grey);
+}
+
+.widgetDragHandle:hover {
+  background: var(--color-background);
+}
+
+.widgetEditorTitle {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dashboardToolbar {

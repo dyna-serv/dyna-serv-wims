@@ -19,6 +19,16 @@ are approved and linked from their parent specs. Historical pick-list or
 acknowledgement-receipt documents are not synthesized; Spec 10 is not a write
 dependency for the approved ledger-only history contract.
 
+The approved [warehouse-friendly three-step flow amendment](amendment-warehouse-friendly-three-step-flow.md)
+supersedes the visible Setup → Review → Confirm UX. Upload → Check Data →
+Import adds sheet selection, warehouse-language labels, server-persisted
+corrections, and acknowledged ready-record imports while retaining existing
+data-integrity and palletization gates. The approved
+[Receiving-style guided wizard amendment](amendment-receiving-style-guided-wizard.md)
+supersedes that amendment's visible three-step flow with Organization
+Detection → Material Identification → Inventory & Movements → Billing Data →
+Review & Import. The earlier amendment's safeguards remain binding.
+
 ## Confirmed Initial Migration Decisions
 
 Confirmed 2026-10-17:

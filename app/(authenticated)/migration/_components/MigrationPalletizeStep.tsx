@@ -294,7 +294,7 @@ export function MigrationPalletizeStep({
           id="palletize-title"
           className="font-heading text-title-md font-semibold"
         >
-          Palletize opening stock
+          Prepare opening stock
         </h2>
         <p className="mt-1 font-body text-body-sm text-text-grey">
           Count real stock, assign it to physical pallets and one storage
@@ -769,7 +769,7 @@ export function MigrationPalletizeStep({
           onClick={onBack}
           className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold"
         >
-          Back to review
+          Back to Check Data
         </button>
         <div className="flex flex-col gap-2 sm:flex-row">
           <button
@@ -786,7 +786,7 @@ export function MigrationPalletizeStep({
             disabled={!saved || !complete || pending}
             className="min-h-12 rounded-lg bg-brand-blue px-5 font-label text-label font-semibold text-white disabled:opacity-50"
           >
-            Continue to confirmation
+            Continue import
           </button>
         </div>
       </div>
