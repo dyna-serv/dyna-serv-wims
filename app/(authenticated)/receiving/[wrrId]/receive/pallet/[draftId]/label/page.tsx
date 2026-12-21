@@ -9,6 +9,7 @@ import { items } from "@/lib/db/schema/items";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { PrintPalletLabelButton } from "./PrintPalletLabelButton";
+import { LogOut, Pencil, ScanLine } from "lucide-react";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
@@ -63,15 +64,19 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
           </article>;
         })}
       </section>
-      <div className="mx-auto mt-5 w-full max-w-md space-y-3 print-hide">
+      <section aria-label="Pallet label actions" className="mx-auto mt-4 w-full max-w-md print-hide">
         <p className="text-sm text-slate-700">{draft.status === "committed" ? "These pallet labels were placed. Reprinting keeps each identity." : "Print this ID-only label and attach it to the pallet. Scan the label in Step 4 to confirm placement."}</p>
-        <PrintPalletLabelButton labelCount={labelDrafts.length} />
+        <div className="mt-3 grid gap-2">
+          <PrintPalletLabelButton labelCount={labelDrafts.length} />
         {draft.status === "staged" && <>
-          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-body-md font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Continue to scan the Pallet ID</Link>
-          <Link href={`/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`} className="flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 text-sm font-bold text-brand-navy hover:bg-background focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Edit pallet</Link>
-          <Link href="/receiving" className="flex min-h-11 items-center justify-center rounded-lg border border-brand-navy bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Save &amp; exit</Link>
+          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-12 sm:px-4 sm:text-base"><ScanLine aria-hidden="true" size={18} />Continue to scan</Link>
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-white px-2 text-sm font-bold text-brand-navy shadow-sm transition-colors hover:bg-background active:bg-background/70 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-12 sm:gap-2 sm:px-3 sm:text-base"><Pencil aria-hidden="true" size={18} />Edit pallet</Link>
+            <Link href="/receiving" className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-white px-2 text-sm font-bold text-brand-navy shadow-sm transition-colors hover:bg-background active:bg-background/70 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-12 sm:gap-2 sm:px-3 sm:text-base"><LogOut aria-hidden="true" size={18} />Save &amp; exit</Link>
+          </div>
         </>}
-      </div>
+        </div>
+      </section>
     </ReceivingPageLayout>
   );
 }

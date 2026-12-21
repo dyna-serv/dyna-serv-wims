@@ -57,7 +57,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageBreadcrumb backHref={wrrContext ? `/receiving/new?resumeDraftId=${encodeURIComponent(wrrContext.draftId)}` : "/enrollment?tab=items"} backLabel={wrrContext ? "Return to WRR" : "Items"} currentLabel="New Item" />
+      <PageBreadcrumb backHref={wrrContext ? `/receiving/new?resumeDraftId=${encodeURIComponent(wrrContext.draftId)}` : "/enrollment?tab=items"} backLabel={wrrContext ? "Back" : "Items"} currentLabel="New Item" />
       <div className="mb-6">
         <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
           New Item Enrollment
@@ -79,7 +79,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
           initialPartyId={organizationId}
           initialValues={wrrContext?.values}
           wrrResumeContext={wrrContext ? { draftId: wrrContext.draftId, lineKey: wrrContext.lineKey, submitLabel: "Save Item & Continue to WRR" } : undefined}
-          cancelLabel={wrrContext ? "Return to WRR" : "Cancel"}
+          cancelLabel="Cancel"
           suggestedDsgcCode={suggestedCodes.nextDsgcCode}
           suggestedGenericCode={suggestedCodes.nextGenericCode}
         />

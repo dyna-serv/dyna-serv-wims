@@ -126,12 +126,13 @@ export function ProfileContainer({
         id="profile-section-sign-out"
         testId="profile-section-sign-out"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="!-mt-3 flex items-center justify-end gap-2">
           <form action={signOutAction}>
             <Button
               type="submit"
               variant="destructive"
               size="sm"
+              className="profile-compact-action"
             >
               <LogOut className="h-4 w-4" />
               Sign Out

@@ -1084,12 +1084,12 @@ export function ItemForm({
       <div className={MASTER_DATA_STICKY_FORM_ACTION_ROW}>
         {wrrResumeContext && <input type="hidden" name="wrrDraftId" value={wrrResumeContext.draftId} />}
         {wrrResumeContext && <input type="hidden" name="wrrLineKey" value={wrrResumeContext.lineKey} />}
-        <Link
+        {!wrrResumeContext && <Link
           href={cancelHref}
           className={MASTER_DATA_SECONDARY_ACTION}
         >
           {cancelLabel}
-        </Link>
+        </Link>}
         <button
           type="submit"
           disabled={isPending}

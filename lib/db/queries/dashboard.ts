@@ -64,21 +64,26 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
       trading: { currentInbound: 0, previousInbound: 0, currentOutbound: 0, previousOutbound: 0 },
       supplies: { currentInbound: 0, previousInbound: 0, currentOutbound: 0, previousOutbound: 0 },
     };
-    for (const row of movementRows) flowMovement[row.flowType] = {
-      currentInbound: row.currentInbound,
-      previousInbound: row.previousInbound,
-      currentOutbound: row.currentOutbound,
-      previousOutbound: row.previousOutbound,
-    };
+    for (const row of movementRows) {
+      const flowType = row.flowType as keyof typeof flowMovement;
+      flowMovement[flowType] = {
+        currentInbound: row.currentInbound,
+        previousInbound: row.previousInbound,
+        currentOutbound: row.currentOutbound,
+        previousOutbound: row.previousOutbound,
+      };
+    }
     const allMovement = Object.values(flowMovement).reduce((all, flow) => ({
       currentInbound: all.currentInbound + flow.currentInbound,
       previousInbound: all.previousInbound + flow.previousInbound,
       currentOutbound: all.currentOutbound + flow.currentOutbound,
       previousOutbound: all.previousOutbound + flow.previousOutbound,
     }), { currentInbound: 0, previousInbound: 0, currentOutbound: 0, previousOutbound: 0 });
-    const movementComparison = Object.fromEntries([
-      ["all", allMovement], ...Object.entries(flowMovement),
-    ].map(([flow, values]) => {
+    const movementComparisonEntries: Array<[string, typeof allMovement]> = [["all", allMovement]];
+    for (const flow of ["vmi", "trading", "supplies"] as const) {
+      movementComparisonEntries.push([flow, flowMovement[flow]]);
+    }
+    const movementComparison = Object.fromEntries(movementComparisonEntries.map(([flow, values]) => {
       const inbound = periodComparison(values.currentInbound, values.previousInbound);
       const outbound = periodComparison(values.currentOutbound, values.previousOutbound);
       return [flow, { inbound, outbound, total: periodComparison(inbound.current + outbound.current, inbound.previous + outbound.previous) }];

@@ -2,6 +2,13 @@
 
 Status: Approved
 
+## Compact Step 3 pallet label actions (2026-12-21)
+
+- [x] Arrange print, continue, edit, and save/exit actions in a compact three-row layout; retain batch printing alongside the current-label print action.
+- [x] Use consistent 44px mobile and 48px desktop controls, compact text and icons, and clear focus/hover/pressed feedback.
+- [x] Preserve current print behavior, pallet editing, scan navigation, and receiving-queue exit behavior.
+- [x] Review Apple HIG Buttons, Layout, and Accessibility guidance and record the web-specific application in the design.
+
 ## Compact mobile WRR scanner controls — 2026-12-21
 
 - [x] Keep the WRR input, Open WRR, and icon-only camera control in one row;

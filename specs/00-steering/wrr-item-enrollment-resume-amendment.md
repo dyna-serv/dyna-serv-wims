@@ -50,11 +50,14 @@ queued for offline sync.
 
 ## UI review
 
-Preserve the existing DynaServ responsive form hierarchy. Use a clear return
-action, retain entered values on server validation errors, and make the source
-WRR/line context visible without duplicating enrollment fields. Reviewed Apple
-HIG Navigation, Forms, and Feedback guidance alongside the approved UI plan;
-apply accessible web patterns for context, recovery, and confirmed outcomes.
+Preserve the existing DynaServ responsive form hierarchy. Use a compact
+breadcrumb labeled “Back” for navigation to the saved WRR. Do not show a second
+“Return to WRR” link in the sticky form action row; keep the primary
+“Save Item & Continue to WRR” action there. Retain entered values on server
+validation errors and make the source WRR/line context visible without
+duplicating enrollment fields. Reviewed Apple HIG Navigation, Forms, Buttons,
+and Feedback guidance alongside the approved UI plan; apply accessible web
+patterns for context, recovery, and confirmed outcomes.
 
 ## Sign-off
 

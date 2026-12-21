@@ -33,6 +33,14 @@ The profile layout is a centered, card-based interface focused on the individual
 
 **Amendment (2026-08-08; Profile disclosure update approved 2026-12-16):** `05-ui-shell-and-navigation` design.md §3.3 states that shared routes (reachable by any authenticated user, including floor staff — `/profile` is registered as `surface: "shared"` in `lib/shell/registry.ts`) use floor-first layout and touch targets by default, and may only use the `lg` sidebar/office enhancement if the feature spec explicitly declares that exception. This section did not declare such an exception. `design-system-auditor` flagged the original implementation (glassmorphism card, `<Tabs>` navigation, 44px touch targets, hover-only states, 14px text, `text-grey` body copy) as a real violation of that rule. Per Product Owner decision, `/profile` is rebuilt to floor defaults: solid `surface-white` Level-2 cards (no `backdrop-blur`), stacked full-page sections instead of `<Tabs>` (tabs/side-by-side panels are named explicitly as an office-only pattern in `ui-ux-design-plan.md` §3), 56px minimum touch targets (`ui-ux-design-plan.md` §3), `active:` press feedback instead of `hover:` (§9), `on-surface` body text (§1.2), and no text below 16px (§2). Account, Security, and Preferences remain on the same continuous page and are individually expandable disclosures, not sequential screens. Account is expanded by default; Security and Preferences start collapsed to reduce the initial page length while keeping the primary profile task visible. Each disclosure keeps its heading, concise description, and a 56px keyboard/touch target visible. This 2026-12-16 change replaces the earlier judgment that the three sections did not need collapsing. `/settings` (§1.2 below) remains office-first, since `02-rbac-roles`/admin routes are not floor-reachable surfaces.
 
+**Profile utility-action refinement (2026-12-21):** The Save Identity Changes,
+View Effective Permissions, Disconnect Device, and Sign Out controls use
+compact 44px actions to reduce excess visual weight while retaining the
+minimum accessible touch target. The Sign Out action aligns to the right edge
+of its section. Reviewed Apple HIG Buttons and Layout guidance and the
+`ui-ux-pro-max` touch-target and visual-hierarchy rules; applied them as web
+patterns without changing action behavior.
+
 ### 1.2 Admin Settings Shell (`/settings`)
 The settings area requires deeper navigation to manage the warehouse system. It will employ a secondary left-rail navigation pattern inside the main app shell.
 

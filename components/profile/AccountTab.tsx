@@ -236,7 +236,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
             data-testid="save-display-name"
             variant="primary"
             size="sm"
-            className="font-bold tracking-wide uppercase"
+            className="profile-compact-action font-bold tracking-wide uppercase"
             disabled={isSaving}
           >
             {isSaving ? "Saving..." : "Save Identity Changes"}
@@ -260,6 +260,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
             type="button"
             variant="outline"
             size="sm"
+            className="profile-compact-action"
             onClick={() => setPermissionsModalOpen(true)}
           >
             <ExternalLink className="h-3.5 w-3.5 text-text-secondary" />
@@ -296,7 +297,7 @@ export function AccountTab({ profile }: { profile: OwnProfile }) {
             type="button"
             variant="destructive"
             size="sm"
-          className="min-h-9 px-3 text-xs"
+            className="profile-compact-action"
             onClick={handleDisconnect}
             disabled={isDisconnecting}
           >

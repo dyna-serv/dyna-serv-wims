@@ -71,31 +71,31 @@ export function SettingsSaveBar({
           )}
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:w-auto xl:grid-cols-[repeat(3,minmax(0,14rem))] xl:justify-end">
-          <div className="relative h-12 min-w-0 w-full">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:flex xl:w-fit xl:items-center xl:justify-end">
+          <div className="relative h-11 min-w-0 w-full xl:w-fit">
             <Button
               type="button"
-              size="md"
+              size="sm"
               variant="secondary"
               onClick={onResetDefaults}
               disabled={saving || isDefault}
-              className="h-12 min-w-0 w-full pr-16"
+              className="h-11 min-w-0 w-full whitespace-nowrap pr-14 xl:w-fit"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Reset to defaults
             </Button>
-            <span className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center">
+            <span className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center">
               <SettingsFieldTooltip
                 label="Reset to defaults"
                 content="Replace every field on this tab with its built-in default. Save to apply the defaults."
               />
             </span>
           </div>
-          <Button type="button" size="md" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty} className="h-12 min-w-0 w-full">
+          <Button type="button" size="sm" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty} className="h-11 min-w-0 w-full whitespace-nowrap xl:w-fit">
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             Discard changes
           </Button>
-          <Button type="submit" size="md" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="settings-save-button h-12 min-w-0 w-full sm:col-span-2 xl:col-span-1">
+          <Button type="submit" size="sm" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="settings-save-button h-11 min-w-0 w-full whitespace-nowrap sm:col-span-2 xl:col-span-1 xl:w-fit">
             <Save className="h-4 w-4" aria-hidden="true" />
             {saving ? "Saving…" : saveLabel}
           </Button>

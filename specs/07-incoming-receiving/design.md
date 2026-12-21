@@ -8,6 +8,22 @@ The visual review recorded Apple HIG Layout, Accessibility, Buttons, Inputs, Fee
 
 Status: Approved
 
+## Compact Step 3 pallet label actions (2026-12-21)
+
+Keep label actions within the existing receiving content width. Present Print
+Label first as the outlined action, Continue to Scan second as the solid
+primary action, then Edit Pallet and Save & Exit as equal secondary actions in
+one row. For staged batches, keep the existing Print All action alongside
+Print Label. Use 44px controls on narrow screens and 48px controls at the
+desktop breakpoint, with 18px icons, short labels, visible focus, and hover and
+pressed states. Preserve each action's current print, edit, resume, or exit
+destination and keep print output unchanged.
+
+Reviewed Apple HIG Buttons, Layout, and Accessibility guidance and the
+`ui-ux-pro-max` touch, responsive layout, hierarchy, and state feedback rules.
+Applied these principles as accessible web patterns; no Apple-platform
+conformance is claimed.
+
 ## Compact mobile WRR scanner controls (2026-12-21)
 
 Keep the WRR number field, **Open WRR**, and camera control on one row. Let

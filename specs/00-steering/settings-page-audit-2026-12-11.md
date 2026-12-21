@@ -214,6 +214,15 @@ X7 per-render settings reads.
 - **Server-side audit filtering.** Module/severity/search still filter client-side over the loaded
   page; "Load all" raises the ceiling to 5,000 rows rather than paginating on the server.
 
+## 6. Save-bar width refinement — 2026-12-21
+
+The shared sticky settings save bar now uses 44px controls and content-sized
+buttons on wide screens. This avoids oversized equal-width actions while
+preserving full-width stacking on mobile and the existing status feedback.
+Reviewed Apple HIG Buttons and Layout guidance and the local `ui-ux-pro-max`
+touch-target, responsive-layout, and visual-hierarchy rules. Applied them as
+web patterns without changing the settings workflow or button behavior.
+
 ### 5.5 Status of the §5.4 items (2026-12-11, later the same day)
 
 > **Superseded in part by §5.6.** The sign-offs this section describes as pending were given on

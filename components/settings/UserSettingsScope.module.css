@@ -225,6 +225,22 @@
   min-height: 64px;
 }
 
+/* Profile utility actions stay compact while retaining accessible touch size. */
+.floor :global(button.profile-compact-action) {
+  height: 44px;
+  min-height: 44px;
+  padding-inline: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.floor :global(button.profile-compact-action svg) {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+}
+
 /* The printed-document preview is a fixed-scale artifact inside General.
    Keep its typography faithful to the PDF instead of applying page form sizes. */
 .scope :global([data-pdf-template-preview] [class*="text-xs"]),
