@@ -118,6 +118,42 @@ consistent dark palette, clear navigation separation, and legible full-color
 brand imagery. Apply these as responsive web patterns; this does not claim
 Apple-platform conformance.
 
+### R20 mobile WIMS Assistant entry point (2026-12-21)
+
+On mobile, place a labeled WIMS Assistant action in the navigation sheet and
+remove the floating launcher to preserve page space. Activating the action
+closes the sheet and opens the existing assistant modal over the current page;
+it does not navigate or reset page state. Desktop keeps the floating launcher.
+The action remains available in the floor More sheet between scan workflows;
+active scan loops continue to hide navigation as already specified.
+
+Apple HIG Sheets, Modality, Layout, and Accessibility guidance was reviewed
+for retaining the current page context, clear dismissal, adaptive sizing, and
+keyboard/touch access. Translate those principles to the existing accessible
+web modal and Dyna-Serv styling; do not claim Apple-platform conformance.
+
+### R21 icon-only mobile floor navigation (2026-12-21)
+
+The mobile floor bottom bar shows its four primary destinations and More as
+equally sized icon-only targets. Use 30px icons inside 56px targets, with the
+wide Receiving truck icon at 36px and the More hamburger at 28px so both fit
+their slots clearly. Keep
+four-pixel gaps and consistent inset panel padding so targets stay separate on
+narrow screens. Give the panel a soft elevation-2 floating shadow. The active target
+uses a tinted blue surface, the darker primary-hover icon color, and the
+existing subtle inset selection treatment. Keep the rounded white panel and
+use a smaller rounded-square active surface inside the outer pill,
+border, reduced-motion-aware transitions, and safe-area offset. Increase page
+bottom clearance to account for the taller fixed bar. Each control retains
+its visible focus treatment and accessible name; destination links also keep
+a short title. Desktop navigation is unchanged.
+
+Apple HIG Tab Bars, Layout, and Accessibility were reviewed for persistent
+navigation, clear targets, adaptive spacing, and accessible control names.
+Although HIG recommends visible labels, this requested compact web treatment
+keeps names available to assistive technology and on hover/focus. Apply this
+as an accessible web pattern without claiming Apple-platform conformance.
+
 ## 1. Design intent
 
 The shell is a thin, shared frame that makes feature routes discoverable and safe without owning feature business logic. It provides one authenticated route boundary, a typed navigation registry, responsive shell variants, and shared page-state conventions.

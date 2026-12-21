@@ -91,6 +91,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<ShellNotification[]>([]);
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
   const [isShortcutPanelOpen, setIsShortcutPanelOpen] = useState(false);
+  const [assistantOpenRequest, setAssistantOpenRequest] = useState(0);
   const notificationPanelRef = useRef<HTMLDivElement | null>(null);
   const desktopBellRef = useRef<HTMLButtonElement | null>(null);
   const mobileBellRef = useRef<HTMLButtonElement | null>(null);
@@ -707,6 +708,10 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         currentPath={pathname}
         mobileNavOpen={isOpen}
         onCloseMobileNav={close}
+        onOpenAssistant={() => {
+          setAssistantOpenRequest((request) => request + 1);
+          close();
+        }}
         desktopOpen={isDesktopOpen}
       />
 
@@ -723,7 +728,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         data-surface={tier}
         className={`min-w-0 max-w-full min-h-screen pt-14 transition-[padding-left] duration-300 ease-in-out motion-reduce:transition-none lg:pt-[76px] print:min-h-0! print:p-0! print:m-0! ${
           isDesktopOpen ? "lg:pl-[264px]" : "lg:pl-[88px]"
-        } ${showFloorTabBar ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : "lg:pb-6"} ${
+        } ${showFloorTabBar ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : "lg:pb-6"} ${
           tier === "floor" ? "bg-surface" : "bg-background"
         }`}
       >
@@ -738,7 +743,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
         </div>
       </main>
       <IdleSessionTracker tier={tier} />
-      <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} />
+      <AssistantLauncher floor={tier === "floor"} scanFlow={isScanLoopRoute(pathname)} desktopSidebarOpen={isDesktopOpen} openRequest={assistantOpenRequest} />
     </>
   );
 }
