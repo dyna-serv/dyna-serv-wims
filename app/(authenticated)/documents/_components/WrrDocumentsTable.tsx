@@ -60,8 +60,8 @@ export function WrrDocumentsTable({ rows, filters, compactFilters }: WrrDocument
           generatedAt: record.confirmedAt ?? record.createdAt,
           organizationName: record.vendorPartyName,
           actorName: record.stagedByUserName,
-          previewUrl: type === "wrr" ? `/receiving/${record.id}/print` : `/receiving/${record.id}/receipt`,
-          downloadUrl: type === "wrr" ? `/api/receiving/${record.id}/pdf` : `/receiving/${record.id}/receipt`,
+          previewUrl: type === "wrr" ? `/api/receiving/${record.id}/pdf?inline=1` : `/api/receiving/${record.id}/receipt-pdf?inline=1`,
+          downloadUrl: type === "wrr" ? `/api/receiving/${record.id}/pdf` : `/api/receiving/${record.id}/receipt-pdf`,
         });
         return <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => openPreview("wrr")} aria-label={`Preview WRR ${record.wrrNumber}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 font-label text-label font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-brand-royal-blue"><Eye size={14} /> WRR</button>
