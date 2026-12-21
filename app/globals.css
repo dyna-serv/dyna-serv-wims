@@ -2035,6 +2035,35 @@ html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [data-testid="floor
 }
 
 :is([role="tablist"] [role="tab"], [data-tab-navigation] button, [data-tab-navigation] a):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+:is(
+  [role="tablist"] [role="tab"][aria-selected="true"],
+  [role="tablist"] [role="tab"]:focus-visible,
+  nav[aria-label$="sections"] > a[aria-current="page"],
+  [data-tab-navigation] [data-tab-active="true"],
+  [data-tab-navigation] button:focus-visible,
+  [data-tab-navigation] a:focus-visible
+)::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 0 !important;
+  background: currentColor;
+  box-shadow: none;
+  content: "";
+  pointer-events: none;
+}
+
+:is([role="tablist"] [role="tab"], [data-tab-navigation] button, [data-tab-navigation] a):focus-visible::after {
+  height: 4px;
+}
+
+:is([role="tablist"] [role="tab"], [data-tab-navigation] button, [data-tab-navigation] a):focus-visible {
   z-index: 1;
 }
 
@@ -2174,6 +2203,10 @@ html[data-theme="dark"] :is([data-ui-tone="success"], [data-ui-tone="warning"], 
 html[data-theme="dark"] :focus-visible {
   outline-color: var(--dark-focus) !important;
   box-shadow: 0 0 0 2px var(--dark-shell), 0 0 0 4px var(--dark-focus) !important;
+}
+
+html[data-theme="dark"] [data-testid="notification-bell"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dark-focus) !important;
 }
 
 ::view-transition-old(root) {

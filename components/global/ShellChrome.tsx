@@ -391,7 +391,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             aria-haspopup="dialog"
             aria-expanded={isNotificationPanelOpen}
             onClick={() => setIsNotificationPanelOpen((open) => !open)}
-            className="relative flex h-14 w-14 shrink-0 items-center justify-center text-text-primary active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+            className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary"
           >
             <Bell size={18} aria-hidden="true" />
             {unreadCount > 0 && (
@@ -461,7 +461,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
               aria-haspopup="dialog"
               aria-expanded={isNotificationPanelOpen}
               onClick={() => setIsNotificationPanelOpen((open) => !open)}
-              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-primary/6 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary"
             >
               <Bell size={18} aria-hidden="true" />
               {unreadCount > 0 && (
