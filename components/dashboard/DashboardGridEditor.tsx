@@ -119,7 +119,7 @@ export function DashboardGridEditor({ widgets, children, onLayoutChange, onReady
   }, [mounted, onReady]);
 
   return (
-    <div ref={containerRef} className="min-w-0">
+    <div ref={containerRef} className="w-full min-w-0">
       {mounted ? (
         <Responsive
           className={styles.editor}
