@@ -240,6 +240,31 @@ Approval: Product Owner User, explicit implementation request in conversation,
 2026-12-21. Technical/design sign-off: System after dashboard and HIG review,
 2026-12-21.
 
+### R16 — Focused operational overview and truthful availability feedback
+
+1. The recommended default SHALL focus on four complementary signals:
+   actionable work in Current Work; movement by day in Calendar; stock and
+   capacity in Inventory Health & Operations and Warehouse Occupancy; and
+   active or recent operational records in Recent Activity.
+2. The recommended default SHALL omit separate summary/chart widgets that
+   repeat the same current work, receiving/outgoing totals, or movement period
+   already represented by those signals. The widget library and user-authored
+   layouts SHALL remain available.
+3. A single `Some dashboard data is unavailable. Choose Refresh from Actions
+   to try again.` status SHALL appear only when a dashboard read is actually
+   unavailable. It SHALL not be presented as a persistent or prominent action
+   button. The Refresh action SHALL remain in the secondary Actions menu.
+4. The default layout SHALL keep Current Work and Calendar adjacent as a
+   balanced pair, then show stock/capacity and recent activity in a compact,
+   content-fitting sequence. Data growth SHALL not clip card content or cause
+   overlapping cards.
+5. Existing user-authored dashboard configurations SHALL not be overwritten by
+   this default change. The new grouping applies to new defaults and explicit
+   reset-to-default operations.
+
+Approval: Product Owner User, explicit approval in conversation, 2026-12-21.
+Technical/design sign-off: System after dashboard and HIG review, 2026-12-21.
+
 ## Acceptance criteria for pending amendment
 
 - The greeting uses authenticated display-name data or the defined fallback,

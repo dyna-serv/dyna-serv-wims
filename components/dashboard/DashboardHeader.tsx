@@ -74,16 +74,10 @@ export function DashboardHeader({
       <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
         {showDateHorizon && <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-3 font-label text-[14px] font-semibold text-on-surface transition-colors hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-primary"><Filter size={16} aria-hidden="true" />Chart date range <span className="font-normal text-text-grey">{dateHorizon}</span></button>}
 
-        {dataUnavailable && <details className="min-w-0 max-w-full">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-status-pending/40 bg-status-pending/10 px-3 font-label text-[14px] font-semibold leading-5 text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy [&::-webkit-details-marker]:hidden">
-              <AlertTriangle size={16} className="shrink-0 text-status-pending" aria-hidden="true" />
-              <span>Data unavailable</span>
-            </summary>
-            <p className="mt-2 max-w-sm rounded-lg border border-border bg-surface-white p-3 font-body text-[14px] leading-5 text-on-surface">
-              Some live dashboard data is unavailable. Affected values are withheld until the data source responds. Refresh the dashboard to try again.
-            </p>
-            <span className="sr-only" role="status">Some live dashboard data is unavailable.</span>
-          </details>}
+        {dataUnavailable && <p role="status" className="flex min-w-0 max-w-sm items-start gap-2 px-1 font-body text-[13px] leading-4 text-text-grey">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-status-pending" aria-hidden="true" />
+          <span>Some dashboard data is unavailable. Choose Refresh from Actions to try again.</span>
+        </p>}
 
         <details className="group relative z-30">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg bg-brand-navy px-3.5 font-label text-[14px] font-semibold text-white transition-colors hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DASHBOARD_CONFIGURATION, type DashboardConfiguration } from "@/lib/dashboard/config";
 import {
+  DASHBOARD_TEMPLATE_VERSION,
   DASHBOARD_TEMPLATE_WIDGETS,
   parseDashboardWorkspace,
   restrictDashboardWorkspace,
@@ -78,7 +79,7 @@ describe("daily productivity R2, R3, R7 — workspace validation", () => {
     };
     const parsed = parseDashboardWorkspace({
       ...base,
-      layouts: [{ id: daily.id, name: daily.name, configuration: daily.configuration, pinnedWidgetIds: ["existing-stock-widget"] }, custom],
+      layouts: [{ id: daily.id, name: daily.name, templateVersion: 1, configuration: daily.configuration, pinnedWidgetIds: ["existing-stock-widget"] }, custom],
     });
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -93,7 +94,7 @@ describe("daily productivity R2, R3, R7 — workspace validation", () => {
     const retainedNote = upgradedDaily.configuration.widgets.find((widget) => widget.instanceId === "operator-note")!;
     const keys = upgradedDaily.configuration.widgets.map((widget) => widget.widgetKey);
 
-    expect(upgradedDaily.templateVersion).toBe(3);
+    expect(upgradedDaily.templateVersion).toBe(DASHBOARD_TEMPLATE_VERSION);
     expect(keys).toEqual(expect.arrayContaining([...DASHBOARD_TEMPLATE_WIDGETS["Daily Operations"]]));
     expect(new Set(keys).size).toBe(keys.length);
     expect(upgraded.layouts.map((layout) => layout.name)).toEqual(["Daily Operations", "My Arrangement"]);
@@ -151,7 +152,7 @@ describe("daily productivity R2, R3, R7 — workspace validation", () => {
     const customBefore = parsed.data.layouts[1]!.configuration;
     const upgraded = upgradeDashboardTemplateLayouts(parsed.data, new Set());
     expect(upgraded.layouts[0]?.configuration).toEqual(DEFAULT_DASHBOARD_CONFIGURATION);
-    expect(upgraded.layouts[0]?.templateVersion).toBe(3);
+    expect(upgraded.layouts[0]?.templateVersion).toBe(DASHBOARD_TEMPLATE_VERSION);
     expect(upgraded.layouts[1]?.configuration).toEqual(customBefore);
     expect(upgraded.layouts[1]?.templateVersion).toBe(priorDaily.templateVersion);
   });
@@ -174,8 +175,9 @@ describe("daily productivity R2, R3, R7 — workspace validation", () => {
     const filtered = restrictDashboardWorkspace(upgraded, new Set(["receiving.view"]));
     const keys = filtered.layouts[0]!.configuration.widgets.map((widget) => widget.widgetKey);
     expect(keys).toContain("work-queue");
-    expect(keys).toContain("shift-summary");
+    expect(keys).not.toContain("shift-summary");
     expect(keys).not.toContain("activity-calendar");
+    expect(keys).toContain("recent-activity");
     expect(keys).not.toContain("inspection-queue");
     expect(keys).not.toContain("stock-count-progress");
     expect(keys).not.toContain("stock-health");

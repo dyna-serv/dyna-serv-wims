@@ -353,6 +353,13 @@ function WidgetContent({
   const resolvedOccupancyData = instanceData?.occupancyData ?? occupancyData;
   const resolvedDeliveryPerformance = instanceData?.deliveryPerformance ?? deliveryPerformance;
   const resolvedRecentActivity = instanceData?.recentActivity ?? recentActivity;
+  const activeWorkLabels = Object.values(productivityData ?? {}).flatMap((data) =>
+    [data.queue.approvals, data.queue.inspections, data.queue.discrepancies, data.queue.picks]
+      .flatMap((source) => source.data?.items.map((item) => item.label) ?? []),
+  );
+  const nonRepeatedRecentActivity = resolvedRecentActivity.filter((item) =>
+    !activeWorkLabels.some((label) => label.length > 0 && item.description.includes(label)),
+  );
   const resolvedWeeklyTrendData = instanceData?.weeklyTrendData ?? weeklyTrendData;
   const resolvedMonthlyOutgoingQty = instanceData?.monthlyOutgoingQty ?? monthlyOutgoingQty;
   const format = typeof widget.settings.format === "string"
@@ -398,7 +405,7 @@ function WidgetContent({
     case "recent-outgoing":
       return (instanceData ? instanceData.unavailable : unavailableWidgets?.recentOutgoing) ? <MetricWidget title={widgetTitle(widget)} value="—" detail={widgetUnavailableDetail("recent outgoing activity", true, instanceData?.unavailableReason)} /> : hasPickListAccess ? <ActivityList title={widgetTitle(widget)} items={resolvedRecentActivity.filter((item) => item.description.toLowerCase().includes("pick list"))} empty="No recent outgoing records match the current view." format={format} limit={Number(widget.settings.recordLimit ?? 10)} /> : <MetricWidget title={widgetTitle(widget)} value="—" detail={unavailableDetail("Outgoing activity", hasPickListAccess)} />;
     case "recent-activity":
-      return (instanceData ? instanceData.unavailable : unavailableWidgets?.recentActivity) ? <MetricWidget title={widgetTitle(widget)} value="—" detail={widgetUnavailableDetail("Recent activity", true, instanceData?.unavailableReason)} /> : <ActivityList title={widgetTitle(widget)} items={resolvedRecentActivity} empty="No recent warehouse activity was found." format={format} limit={Number(widget.settings.recordLimit ?? 10)} />;
+      return (instanceData ? instanceData.unavailable : unavailableWidgets?.recentActivity) ? <MetricWidget title={widgetTitle(widget)} value="—" detail={widgetUnavailableDetail("Recent activity", true, instanceData?.unavailableReason)} /> : <ActivityList title={widgetTitle(widget)} items={nonRepeatedRecentActivity} empty="No recent warehouse activity was found." format={format} limit={Number(widget.settings.recordLimit ?? 10)} />;
     case "quick-access":
       return <section className="flex h-full flex-col gap-3 rounded-xl border border-border bg-surface-white p-4"><h2 className="font-body text-[16px] leading-5 font-semibold text-on-surface">{widgetTitle(widget)}</h2>{quickLinks.length ? <nav aria-label="Dashboard quick access" className="grid gap-2 sm:grid-cols-2">{quickLinks.map((link) => <Link key={link.href} className="flex min-h-11 items-center rounded-lg border border-border px-3 py-2 font-body text-[14px] leading-5 text-brand-navy hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-navy" href={link.href}>{link.label}</Link>)}</nav> : <p className="text-[14px] leading-5 text-text-grey">No shortcuts are available for your current access.</p>}</section>;
     case "announcement":
@@ -772,8 +779,9 @@ export function CustomizableDashboard({
   const mobilePriority: Partial<Record<WidgetKey, number>> = {
     "work-queue": 0,
     "activity-calendar": 1,
-    "actionable-alerts": 2,
-    "movement-trend": 3,
+    "stock-health": 2,
+    "location-occupancy": 3,
+    "recent-activity": 4,
   };
   const displayWidgets = isEditing ? [...draft.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x) : [
     ...pinnedIds.flatMap((id) => orderedWidgets.filter((widget) => widget.instanceId === id)),
