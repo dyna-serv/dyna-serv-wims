@@ -146,6 +146,8 @@ export const palletContents = pgTable(
       .notNull(),
     cartonCount: integer("carton_count").notNull(),
     quantity: integer("quantity").notNull(),
+    remainingCartonCount: integer("remaining_carton_count").notNull().default(0),
+    remainingQuantity: integer("remaining_quantity").notNull().default(0),
     spqSnapshot: integer("spq_snapshot").notNull(),
     unitCbmSnapshot: numeric("unit_cbm_snapshot", { precision: 10, scale: 4 }),
     unitWeightKgSnapshot: numeric("unit_weight_kg_snapshot", {

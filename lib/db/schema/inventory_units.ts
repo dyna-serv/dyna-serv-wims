@@ -20,6 +20,7 @@ export const inventoryUnits = pgTable("inventory_units", {
   // 0081: pallet link. Both-or-neither; carton_id = pallets.pallet_id || '-' || lpad(position, 3, '0')
   // when linked (enforced by trigger, rejected not rewritten). NULL for legacy units.
   palletRef: uuid("pallet_ref").references(() => pallets.id, { onDelete: "restrict" }),
+  currentHandlingUnitRef: uuid("current_handling_unit_ref").references(() => pallets.id, { onDelete: "restrict" }),
   palletPosition: integer("pallet_position"),
   lotId: uuid("lot_id").references(() => lots.id).notNull(),
   locationId: uuid("location_id").references(() => locations.id).notNull(),

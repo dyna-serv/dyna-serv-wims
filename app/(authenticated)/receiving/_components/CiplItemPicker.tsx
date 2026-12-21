@@ -11,15 +11,16 @@ interface CiplItemPickerProps {
   organizationId: string;
   sourceCode: string;
   rowNumber?: number;
+  showEnrollmentLink?: boolean;
   onChange: (id: string) => void;
 }
 
 function optionLabel(item: WrrItemOption) {
-  return [item.code, item.name, item.supplierItemCode, item.customerItemCode]
-    .filter(Boolean).join(" · ");
+  return [...new Set([item.code, item.name, item.supplierItemCode, item.customerItemCode]
+    .filter((value): value is string => Boolean(value)))].join(" · ");
 }
 
-export function CiplItemPicker({ options, value, organizationId, sourceCode, rowNumber, onChange }: CiplItemPickerProps) {
+export function CiplItemPicker({ options, value, organizationId, sourceCode, rowNumber, showEnrollmentLink = true, onChange }: CiplItemPickerProps) {
   const id = useId();
   const [search, setSearch] = useState("");
   const selected = options.find((item) => item.id === value);
@@ -52,7 +53,7 @@ export function CiplItemPicker({ options, value, organizationId, sourceCode, row
         }}
         inputClassName="min-h-11 w-full rounded border border-outline-variant/50 bg-surface-white pl-10 pr-10 py-1 text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
       />
-      {!selected && (
+      {showEnrollmentLink && !selected && (
         <Link
           href={`/master-data/items/new?organizationId=${encodeURIComponent(organizationId)}&code=${encodeURIComponent(search || sourceCode)}`}
           target="_blank"

@@ -231,3 +231,33 @@ Source and allocation freshness snapshots are represented with timestamps in
 the candidate, but no resolver compares and reconciles them with the approved
 reservation and inventory transaction in one operation. Do not apply this
 candidate to production.
+
+## Superseding migration inventory reconciliation (2026-12-21)
+
+The production ledger currently has 89 distinct rows, ending at
+`20261220182317`. Its management listing omits two rows with NULL statement
+arrays: `20261214161537` (`0118_save_reflowed_warehouse_racks`) and
+`20261214163820` (`0119_save_rack_configuration`). The active
+`supabase/migrations/` directory now has one file per ledger version/name
+(89 files). The 87 rows with recorded statements match a source file by the
+recorded normalized comparison (MD5 after removing comments, semicolons, and
+whitespace); this is a normalized-content check, not byte-for-byte proof.
+The two NULL-source entries are mapped by version/name only and remain
+unverified. See `supabase/migration-source-map-2026-12-21.csv` for each
+ledger row's source tree/file and verification state.
+
+All other local SQL files remain preserved under
+`supabase/migration-archive/non-ledger/`; the source-specific outbound
+reconciliation DDL remains under `supabase/migration-candidates/`. These
+locations are outside Supabase's active migration scan. This classification
+preserves colliding workflow SQL, including the prior pallet workflow migration
+source, without allowing it to masquerade as a new production version. No SQL
+was applied to production.
+
+The active filename inventory is reconciled, but migration application remains
+blocked: the two NULL-source rows lack source proof, a canonical disposable
+PostgreSQL replay has not passed, and the outbound source-specific discrepancy
+resolver/action/UI and realistic RLS/concurrency/rollback tests remain
+incomplete. The full safe execution plan must use the existing production
+ledger, confirm the canonical baseline/replay and produce zero unexpected
+pending versions before any production DDL. Do not run `supabase db push`.

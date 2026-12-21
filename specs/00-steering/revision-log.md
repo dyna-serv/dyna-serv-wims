@@ -4176,3 +4176,15 @@ RLS tests, and production application remain open.
 Read-only ledger review found 89 distinct rows; the list endpoint omits two
 rows whose SQL statements are null. The local migration map and full source
 comparison remain incomplete. No production migration was applied.
+
+## 2026-12-21 — Migration inventory reconciliation
+
+Reconciled the local active migration directory to the 89 distinct production
+ledger version/name rows. Eighty-seven statement-bearing entries have
+normalized source matches; two ledger rows have NULL statements and remain
+filename-only/unverified. The per-row map is `supabase/migration-source-map-2026-12-21.csv`.
+Unapplied, duplicate, and colliding SQL sources are preserved under
+`supabase/migration-archive/non-ledger/`; the source-pallet discrepancy DDL
+remains a candidate outside the active migration directory. No production SQL
+was applied. Canonical disposable replay and resolver/RLS verification remain
+required before migration application.

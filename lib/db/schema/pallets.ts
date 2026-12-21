@@ -5,6 +5,7 @@ import {
   check,
   index,
   integer,
+  numeric,
   pgTable,
   text,
   timestamp,
@@ -35,6 +36,7 @@ export const pallets = pgTable(
     wrrItemId: uuid("wrr_item_id").references(() => wrrItems.id), // optional provenance
     cartonCount: integer("carton_count").notNull(),
     status: text("status").$type<PalletStatus>().notNull().default("active"),
+    handlingUnitType: text("handling_unit_type").notNull().default("pallet"),
     parentPalletId: uuid("parent_pallet_id").references(
       (): AnyPgColumn => pallets.id,
       { onDelete: "restrict" },
@@ -46,6 +48,10 @@ export const pallets = pgTable(
       { onDelete: "restrict" },
     ),
     locationZone: text("location_zone"), // derived by trigger from locations.zone; never client-set
+    lengthCm: numeric("length_cm", { precision: 10, scale: 2 }),
+    widthCm: numeric("width_cm", { precision: 10, scale: 2 }),
+    heightCm: numeric("height_cm", { precision: 10, scale: 2 }),
+    weightKg: numeric("weight_kg", { precision: 10, scale: 3 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

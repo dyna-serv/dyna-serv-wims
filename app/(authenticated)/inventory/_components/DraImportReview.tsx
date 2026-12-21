@@ -9,6 +9,7 @@ import { X } from "@/components/ui/icons";
 import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import type { DraParseOptions, DraParseResult, ParsedDraRow } from "@/lib/parsers/dra-parser";
 import { parseDraDocumentAction } from "../_actions";
+import { decideImportColumnMapping, suggestImportColumnMappings, type ImportColumnMappingSuggestion } from "@/lib/actions/import-column-mappings";
 import { decideImportItemSuggestion, suggestDraItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
 
 type Model = "vmi" | "trading" | "supplies";
@@ -74,6 +75,9 @@ export function DraImportReview(props: Props) {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMessage, setAiMessage] = useState("");
   const [aiSuggestions, setAiSuggestions] = useState<ImportMatchSuggestion[]>([]);
+  const [aiColumnBusy, setAiColumnBusy] = useState(false);
+  const [aiColumnMessage, setAiColumnMessage] = useState("");
+  const [aiColumnSuggestions, setAiColumnSuggestions] = useState<ImportColumnMappingSuggestion[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const organizations = useMemo(() => [...new Map(stock.filter((s) => s.organizationId).map((s) => [s.organizationId!, {
@@ -151,6 +155,7 @@ export function DraImportReview(props: Props) {
   }
 
   useEffect(() => {
+    setOptions({}); setMappingDirty(false); setAiColumnSuggestions([]); setAiColumnMessage("");
     void readDocument({}, true);
     // One file per mounted review; header changes must not upload it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -230,6 +235,33 @@ export function DraImportReview(props: Props) {
     }
   }
 
+  async function requestAiColumnMappings() {
+    if (!result?.spreadsheet) return;
+    setAiColumnBusy(true); setAiColumnMessage(""); setAiColumnSuggestions([]);
+    try {
+      const response = await suggestImportColumnMappings({ kind: "dra", sourceRecordId: crypto.randomUUID(), columns: result.spreadsheet.columns, deterministicMap: options.columnMap ?? result.spreadsheet.columnMap });
+      if (!response.ok) { setAiColumnMessage(response.error); return; }
+      setAiColumnSuggestions(response.suggestions);
+      setAiColumnMessage(response.suggestions.length ? "Review each suggested column, then re-read the file to apply accepted mappings." : "No additional column mappings were suggested. Continue with the detected mappings or edit them manually.");
+    } catch { setAiColumnMessage("AI column suggestions are unavailable. Continue with the detected mappings or review columns manually."); }
+    finally { setAiColumnBusy(false); }
+  }
+
+  async function decideAiColumnMapping(suggestion: ImportColumnMappingSuggestion, decision: "accepted" | "rejected") {
+    const response = await decideImportColumnMapping({ suggestionId: suggestion.id, decision });
+    if (!response.ok) { setAiColumnMessage(response.error); return; }
+    if (decision === "accepted" && response.field && response.columnIndex !== undefined && response.field in columnLabels) {
+      const field = response.field as keyof typeof columnLabels;
+      setOptions((current) => ({ ...current, columnMap: {
+        ...Object.fromEntries(Object.entries(current.columnMap ?? {}).filter(([key, index]) => key === field || index !== response.columnIndex)),
+        [field]: response.columnIndex,
+      } }));
+      setMappingDirty(true);
+    }
+    setAiColumnSuggestions((current) => current.filter((row) => row.id !== suggestion.id));
+    setAiColumnMessage(decision === "accepted" ? "Column suggestion accepted. Re-read the file to review the updated rows." : "Column suggestion rejected.");
+  }
+
   async function decideAiMatch(suggestion: ImportMatchSuggestion, decision: "accepted" | "rejected") {
     try {
       const response = await decideImportItemSuggestion({ suggestionId: suggestion.id, decision });
@@ -280,14 +312,28 @@ export function DraImportReview(props: Props) {
           {result?.spreadsheet && <details open={result.rows.length === 0 || undefined} className="rounded-lg border border-outline-variant/40 p-3">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">Review spreadsheet columns</summary>
             <p className="mb-3">Map the columns present in your file. A location column is not required. Re-reading columns resets row corrections.</p>
+            <div className="mb-3 rounded-lg bg-surface-container-low p-3">
+              <button type="button" className={buttonClass} disabled={aiColumnBusy || busy} onClick={() => void requestAiColumnMappings()}>
+                {aiColumnBusy ? "Suggesting columns…" : "Suggest unclear columns with AI"}
+              </button>
+              <p className="mt-1 text-xs text-on-surface-variant">Only header names are sent. Suggestions never change quantities or create a pick list.</p>
+              {aiColumnMessage && <p role="status" aria-live="polite" className="mt-2">{aiColumnMessage}</p>}
+              {aiColumnSuggestions.length > 0 && <ul className="mt-2 space-y-2">
+                {aiColumnSuggestions.map((suggestion) => <li key={suggestion.id} className="rounded-md border border-outline-variant/40 bg-surface-white p-3">
+                  <p><strong>{suggestion.fieldLabel}</strong> ← “{suggestion.columnLabel || `Column ${suggestion.columnIndex + 1}`}” <span className="text-on-surface-variant">({suggestion.confidence} confidence)</span></p>
+                  <p className="mt-1 text-on-surface-variant">{suggestion.explanation}</p>
+                  <div className="mt-2 flex flex-wrap gap-2"><button type="button" className={buttonClass} onClick={() => void decideAiColumnMapping(suggestion, "accepted")}>Accept suggestion</button><button type="button" className={buttonClass} onClick={() => void decideAiColumnMapping(suggestion, "rejected")}>Reject</button></div>
+                </li>)}
+              </ul>}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label>Worksheet<SearchableSelect className={inputClass} value={options.sheetName ?? ""} disabled={busy} onChange={(e) => { setMappingDirty(true); void readDocument({ sheetName: e.target.value }); }}>
+              <label>Worksheet<SearchableSelect className={inputClass} value={options.sheetName ?? ""} disabled={busy} onChange={(e) => { setMappingDirty(true); setAiColumnSuggestions([]); setAiColumnMessage(""); void readDocument({ sheetName: e.target.value }); }}>
                 {result.spreadsheet.sheetNames.map((name) => <option key={name}>{name}</option>)}</SearchableSelect></label>
               <label>Header row<input type="number" min="1" max="10000" className={inputClass} value={(options.headerRowIndex ?? 0) + 1} disabled={busy}
-                onChange={(e) => { setOptions((current) => ({ ...current, headerRowIndex: Number(e.target.value) - 1 })); setMappingDirty(true); }} /></label>
+                onChange={(e) => { setOptions((current) => ({ ...current, headerRowIndex: Number(e.target.value) - 1 })); setMappingDirty(true); setAiColumnSuggestions([]); setAiColumnMessage(""); }} /></label>
               {(Object.keys(columnLabels) as Array<keyof typeof columnLabels>).map((key) => <label key={key}>{columnLabels[key]} column
                 <SearchableSelect className={inputClass} aria-label={`${columnLabels[key]} column`} value={options.columnMap?.[key] ?? ""} disabled={busy}
-                  onChange={(e) => { const index = e.target.value; setOptions((current) => ({ ...current, columnMap: { ...current.columnMap, [key]: index === "" ? undefined : Number(index) } })); setMappingDirty(true); }}>
+                  onChange={(e) => { const index = e.target.value; setOptions((current) => ({ ...current, columnMap: { ...current.columnMap, [key]: index === "" ? undefined : Number(index) } })); setMappingDirty(true); setAiColumnSuggestions([]); setAiColumnMessage(""); }}>
                   <option value="">Not in file</option>{result.spreadsheet!.columns.map((column) => <option key={column.index} value={column.index}>{column.index + 1}: {column.label || "Unnamed column"}</option>)}
                 </SearchableSelect></label>)}
             </div>

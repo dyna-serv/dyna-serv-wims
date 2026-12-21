@@ -18,6 +18,10 @@ import { uploadAndParseCiplDocument } from "@/lib/actions/receiving";
 import type { ParsedCiplRow } from "@/lib/parsers/cipl-parser";
 
 vi.mock("@/lib/actions/receiving", () => ({ uploadAndParseCiplDocument: vi.fn() }));
+vi.mock("@/lib/actions/import-ai-suggestions", () => ({ suggestCiplItemMatches: vi.fn(), decideImportItemSuggestion: vi.fn() }));
+vi.mock("@/lib/actions/import-column-mappings", () => ({
+  suggestImportColumnMappings: vi.fn(), decideImportColumnMapping: vi.fn(), reparseCiplImportWithMappings: vi.fn(),
+}));
 
 const item = {
   id: "item-1",
@@ -58,7 +62,7 @@ async function importRow(
 
   const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   fireEvent.change(input, { target: { files: [new File(["x"], "cipl.xlsx")] } });
-  await screen.findByText(/Extracted Line Items/i);
+  await screen.findByRole("heading", { name: /Extracted line items/i });
   return { onApply };
 }
 
@@ -66,7 +70,7 @@ const applied = (onApply: ReturnType<typeof vi.fn>): ImportedCiplLine =>
   (onApply.mock.calls[0][1] as ImportedCiplLine[])[0];
 
 const firstItemPicker = () => screen.getAllByLabelText(/Master item for row 1/i)[0];
-const itemLabel = [item.code, item.name, item.supplierItemCode, item.customerItemCode].join(" · ");
+const itemLabel = [item.code, item.name, item.customerItemCode].join(" · ");
 
 describe("CIPL import quantity reconciliation", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -76,7 +80,7 @@ describe("CIPL import quantity reconciliation", () => {
       itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 5, uom: "BOX", disposition: "store",
     });
 
-    expect(screen.getByLabelText(/Quantity unit for row 1/i)).toHaveValue("boxes");
+    expect(screen.getByLabelText(/Quantity unit for row 1/i)).toHaveValue("Cartons");
     expect(screen.getByText("100 units")).toBeInTheDocument();
     expect(screen.getByText("5 cartons")).toBeInTheDocument();
 
@@ -89,7 +93,7 @@ describe("CIPL import quantity reconciliation", () => {
       itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
     });
 
-    expect(screen.getByLabelText(/Quantity unit for row 1/i)).toHaveValue("units");
+    expect(screen.getByLabelText(/Quantity unit for row 1/i)).toHaveValue("Base units");
 
     fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));
     expect(applied(onApply)).toMatchObject({ expectedQty: "100", packageCount: "5" });
@@ -109,7 +113,8 @@ describe("CIPL import quantity reconciliation", () => {
       itemCode: "ITEM-101", lotNumber: "LOT-A", expectedQty: 100, uom: "PC", disposition: "store",
     });
 
-    fireEvent.change(screen.getByLabelText(/Quantity unit for row 1/i), { target: { value: "boxes" } });
+    fireEvent.keyDown(screen.getByLabelText(/Quantity unit for row 1/i), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "Cartons" }));
     await waitFor(() => expect(screen.getByText("2,000 units")).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: /Apply Lines to WRR Form/i }));

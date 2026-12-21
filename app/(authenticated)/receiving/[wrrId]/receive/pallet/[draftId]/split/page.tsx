@@ -19,7 +19,8 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
   if(!draft||draft.status!=="staged") notFound();
   const rows=await db.select({wrrItemId:receivingPalletDraftContents.wrrItemId,lotNumber:receivingPalletDraftContents.lotNumber,cartonCount:receivingPalletDraftContents.cartonCount,spq:receivingPalletDraftContents.spqSnapshot,item:items.name})
     .from(receivingPalletDraftContents).innerJoin(items,eq(items.id,receivingPalletDraftContents.itemId)).where(eq(receivingPalletDraftContents.draftId,draftId));
-  if(!rows.length||rows.reduce((sum,row)=>sum+row.cartonCount,0)<2) notFound();
+  if(!rows.length||rows.some((row)=>row.wrrItemId===null)||rows.reduce((sum,row)=>sum+row.cartonCount,0)<2) notFound();
+  const splitRows=rows.map((row)=>({ ...row, wrrItemId: row.wrrItemId! }));
   const requestId=randomUUID();
   async function save(formData:FormData){
     "use server";
@@ -35,6 +36,6 @@ export default async function SplitReceivingPalletPage({params}:{params:Promise<
     <p className="mt-3 text-body-md font-semibold uppercase tracking-wide text-on-surface">Pallet split · new labels</p>
     <h1 className="mt-1 text-2xl font-bold">Split {draft.palletId}</h1>
     <p className="mt-2 text-body-md text-on-surface">Use this when its contents need different destinations or more than one physical Pallet ID. The current label will be cancelled, and the carton counts must balance across both child pallets.</p>
-    <div className="mt-5"><SplitDraftForm rows={rows} requestId={requestId} save={save}/></div>
+    <div className="mt-5"><SplitDraftForm rows={splitRows} requestId={requestId} save={save}/></div>
   </main>;
 }

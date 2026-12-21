@@ -168,7 +168,6 @@ export function WrrLedgerFilterableTable({ rows }: { rows: WrrDocumentRow[] }) {
 
   return (
     <DataTable
-      personalTableKey="receivingLedger"
       columns={columns}
       data={rows}
       stickyColumnIds={["wrrNumber"]}

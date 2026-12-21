@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight, Package } from "@/components/ui/icons";
@@ -28,6 +28,7 @@ function palletContentsSearchText(pallet: PalletInventoryRow) {
 }
 
 export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
+  const [query, setQuery] = useState(initialQuery);
   const columns = useMemo<ColumnDef<PalletInventoryRow, unknown>[]>(() => [
     {
       accessorKey: "palletId",
@@ -109,12 +110,13 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
     <DataTable
       columns={columns}
       data={pallets}
+      searchValue={query}
+      onSearchValueChange={setQuery}
       title="Pallet monitoring"
       subtitle="Review pallet status, location, quantities, and item/lot contents."
       icon={<Package size={18} aria-hidden="true" />}
       searchLabel="Search pallets, contents, lots, WRRs, or locations"
       searchPlaceholder="Search pallet, item, lot, or location"
-      initialSearchValue={initialQuery}
       emptyMessage="Pallets appear here after receiving confirms their placement."
       tableBreakpoint="lg"
       renderRowSubComponent={({ row }) => {

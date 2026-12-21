@@ -30,6 +30,19 @@ export interface CiplParseResult {
   rows: ParsedCiplRow[];
   errors: string[];
   warnings: string[];
+  spreadsheet?: {
+    sheetNames: string[];
+    sheetName: string;
+    headerRowIndex: number;
+    columns: Array<{ index: number; label: string }>;
+    columnMap: Partial<Record<CiplColumn, number>>;
+  };
+}
+
+export interface CiplImportOptions {
+  sheetName?: string;
+  headerRowIndex?: number;
+  columnMap?: Partial<Record<CiplColumn, number>>;
 }
 
 // Excel's day-zero. Serial 1 is 1900-01-01, and the format carries Lotus
@@ -232,13 +245,13 @@ export function isCartonUom(uom: string | undefined): boolean {
 /**
  * Parses Commercial Invoice & Packing List (CIPL) files in Excel (.xlsx, .xls, .csv) or PDF (.pdf) format.
  */
-export async function parseCiplDocument(buffer: Buffer, fileName: string): Promise<CiplParseResult> {
+export async function parseCiplDocument(buffer: Buffer, fileName: string, options: CiplImportOptions = {}): Promise<CiplParseResult> {
   const ext = fileName.slice(((fileName.lastIndexOf(".") - 1) >>> 0) + 2).toLowerCase();
 
   if (ext === "pdf") {
     return parseCiplPdf(buffer, fileName);
   } else if (["xlsx", "xls", "csv"].includes(ext)) {
-    return parseCiplExcel(buffer, fileName);
+    return parseCiplExcel(buffer, fileName, options);
   } else {
     return {
       ok: false,
@@ -251,7 +264,7 @@ export async function parseCiplDocument(buffer: Buffer, fileName: string): Promi
   }
 }
 
-async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplParseResult> {
+async function parseCiplExcel(buffer: Buffer, fileName: string, options: CiplImportOptions): Promise<CiplParseResult> {
   const result: CiplParseResult = {
     ok: true,
     fileName,
@@ -274,9 +287,15 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       return result;
     }
 
+    if (options.sheetName !== undefined && !workbook.SheetNames.includes(options.sheetName)) {
+      result.ok = false;
+      result.errors.push("The selected worksheet is unavailable. Select a worksheet from this workbook.");
+      return result;
+    }
+
     // Look for preferred sheets: "Invoice", "Packing List", "CIPL", or default to first sheet
-    let targetSheetName = workbook.SheetNames[0];
-    for (const name of workbook.SheetNames) {
+    let targetSheetName = options.sheetName && workbook.SheetNames.includes(options.sheetName) ? options.sheetName : workbook.SheetNames[0];
+    for (const name of options.sheetName ? [] : workbook.SheetNames) {
       const lower = name.toLowerCase();
       if (lower.includes("invoice") || lower.includes("cipl") || lower.includes("packing")) {
         targetSheetName = name;
@@ -290,6 +309,11 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
     if (!rawRows || rawRows.length === 0) {
       result.ok = false;
       result.errors.push(`Sheet "${targetSheetName}" contains no data.`);
+      return result;
+    }
+    if (options.headerRowIndex !== undefined && (!Number.isInteger(options.headerRowIndex) || options.headerRowIndex < 0 || options.headerRowIndex >= rawRows.length)) {
+      result.ok = false;
+      result.errors.push("The selected header row is outside this worksheet. Review the spreadsheet headers and try again.");
       return result;
     }
 
@@ -400,19 +424,48 @@ async function parseCiplExcel(buffer: Buffer, fileName: string): Promise<CiplPar
       }
     }
 
-    if (bestHeaderRowIndex === -1) {
+    if (bestHeaderRowIndex === -1 && options.headerRowIndex === undefined) {
       // Unknown headers never fall back to fixed column positions — the same
       // rule specs/08…/design.md §3.2 states for the DRA import. Guessing
       // positions presents arbitrary columns of an unrecognized spreadsheet to
       // the operator as item codes and quantities.
+      const fallbackHeader = rawRows.findIndex((row) => row.filter((cell) => String(cell ?? "").trim() !== "").length >= 2);
+      if (fallbackHeader >= 0) result.spreadsheet = {
+        sheetNames: workbook.SheetNames, sheetName: targetSheetName, headerRowIndex: fallbackHeader,
+        columns: (rawRows[fallbackHeader] ?? []).map((cell, index) => ({ index, label: String(cell ?? "").trim() || `Column ${XLSX.utils.encode_col(index)}` })),
+        columnMap: {},
+      };
       result.warnings.push(
         "The line item table could not be identified in this file. Upload a CIPL whose table has column headers such as Item Code and Quantity, or enter the expected lines manually.",
       );
       return result;
     }
 
-    headerRowIndex = bestHeaderRowIndex;
-    Object.assign(colMap, bestColMap);
+    headerRowIndex = options.headerRowIndex ?? bestHeaderRowIndex;
+    if (!Number.isInteger(headerRowIndex) || headerRowIndex < 0 || headerRowIndex >= rawRows.length) headerRowIndex = bestHeaderRowIndex;
+    const sourceColumnCount = Math.max(...rawRows.map((row) => row.length));
+    const configuredIndexes = Object.values(options.columnMap ?? {});
+    if (configuredIndexes.some((index) => !Number.isInteger(index) || index < 0 || index >= sourceColumnCount) || new Set(configuredIndexes).size !== configuredIndexes.length) {
+      result.ok = false;
+      result.errors.push("The selected columns are invalid. Choose a different existing source column for each field.");
+      return result;
+    }
+    Object.assign(colMap, options.columnMap ?? (headerRowIndex === bestHeaderRowIndex ? bestColMap : {}));
+    if (options.headerRowIndex !== undefined && options.columnMap === undefined) {
+      const top = rawRows[headerRowIndex] ?? [];
+      const bottom = rawRows[headerRowIndex + 1] ?? [];
+      for (let c = 0; c < Math.max(top.length, bottom.length); c++) {
+        const field = columnFor(String(top[c] ?? "")) ?? columnFor(`${String(top[c] ?? "")} ${String(bottom[c] ?? "")}`.trim());
+        if (field && colMap[field] === undefined) colMap[field] = c;
+      }
+    }
+    result.spreadsheet = {
+      sheetNames: workbook.SheetNames, sheetName: targetSheetName, headerRowIndex,
+      columns: Array.from({ length: Math.max(rawRows[headerRowIndex]?.length ?? 0, rawRows[headerRowIndex + 1]?.length ?? 0) }, (_, index) => ({
+        index, label: String(rawRows[headerRowIndex]?.[index] ?? rawRows[headerRowIndex + 1]?.[index] ?? "").trim() || `Column ${XLSX.utils.encode_col(index)}`,
+      })),
+      columnMap: colMap as Partial<Record<CiplColumn, number>>,
+    };
 
     // Some WRR sheets put document-level values in the first data row under
     // adjacent metadata headings immediately before the line-item columns.

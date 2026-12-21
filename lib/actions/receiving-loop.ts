@@ -885,8 +885,6 @@ export async function confirmReceivingLinePlacement(
     return perm.kind !== "authorized" ? fail("forbidden") : fail("idempotency_key_required");
   }
   let quarantined = false;
-  let quarantineFlowType: "vmi" | "trading" | "supplies" | null = null;
-  let quarantineActorUserId: string | undefined;
   const result = await runLineAction<Extract<ConfirmReceivingLinePlacementResult, { ok: true }>>(resolver, "receiving.confirm", input?.wrrId, input?.wrrItemId, rlsDeps, { allowCommitted: true, needsLocations: true }, async ({ tx, db, ctx, userId, spq, expectedCartons }) => {
     // Idempotency: the first recorded result for this line is authoritative,
     // regardless of the WRR's current status (it may already be 'confirmed').
@@ -1034,8 +1032,6 @@ export async function confirmReceivingLinePlacement(
       if (g.destination === "inspection") {
         inspectionCaseCount += 1;
         quarantined = true;
-        quarantineFlowType = ctx.doc.flowType;
-        quarantineActorUserId = userId;
         // One inspection case per lot group (R-RL-9, R-IN-1).
         await db.insert(inspectionCases).values({
           contextType: "inbound", sourceRefType: "wrr_item", sourceRefId: ctx.line.id, lotId: lot.id, itemId: ctx.line.itemId!,
@@ -1097,7 +1093,7 @@ export async function confirmReceivingLinePlacement(
     // Best effort: the line is already committed, so a notification failure must
     // not turn the confirmed result into an error. Logged server-side only.
     try {
-      if (quarantined) await emitQuarantineAlert(input.wrrItemId, `WRR ${input.wrrId}`, quarantineActorUserId, quarantineFlowType);
+      if (quarantined) await emitQuarantineAlert(input.wrrItemId, `WRR ${input.wrrId}`);
     } catch (error) {
       console.error("Quarantine alert failed after receiving line commit", { wrrItemId: input.wrrItemId, message: pgError(error).message });
     }
