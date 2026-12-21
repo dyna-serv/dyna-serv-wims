@@ -7,7 +7,7 @@ import { Upload, AlertTriangle, Check } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { WrrItemOption } from "@/lib/db/queries/items";
-import type { CiplParseResult } from "@/lib/parsers/cipl-parser";
+import type { CiplImportOptions, CiplParseResult } from "@/lib/parsers/cipl-parser";
 import { isCartonUom } from "@/lib/parsers/cipl-parser";
 import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import { uploadAndParseCiplDocument } from "@/lib/actions/receiving";
@@ -17,6 +17,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { CiplItemPicker } from "./CiplItemPicker";
 import { refreshCiplItemOptions } from "@/lib/actions/cipl-item-options";
 import { decideImportItemSuggestion, suggestCiplItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
+import { decideImportColumnMapping, reparseCiplImportWithMappings, suggestImportColumnMappings, type ImportColumnMappingSuggestion } from "@/lib/actions/import-column-mappings";
 import styles from "./CiPlImportModal.module.css";
 
 export interface ImportedCiplLine {
@@ -130,6 +131,11 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
   const [loading, setLoading] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState("");
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [columnOptions, setColumnOptions] = useState<CiplImportOptions>({});
+  const [aiColumnBusy, setAiColumnBusy] = useState(false);
+  const [aiColumnMessage, setAiColumnMessage] = useState("");
+  const [aiColumnSuggestions, setAiColumnSuggestions] = useState<ImportColumnMappingSuggestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [parseResult, setParseResult] = useState<CiplParseResult | null>(null);
   const [editedHeader, setEditedHeader] = useState<{
@@ -171,18 +177,22 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     }
   }
 
-  async function handleFileSelect(selectedFile: File) {
+  async function handleFileSelect(selectedFile: File, parseOptions?: CiplImportOptions) {
     setIsDragOver(false);
     setLoading(true);
     setError(null);
     setSelectedFileName(selectedFile.name);
+    if (parseOptions === undefined) { setSourceFile(selectedFile); setColumnOptions({}); setAiColumnSuggestions([]); setAiColumnMessage(""); }
+    else { setAiSuggestions([]); setAiMessage(""); setAiColumnSuggestions([]); }
 
     const formData = new FormData();
     formData.set("file", selectedFile);
 
-    let res: Awaited<ReturnType<typeof uploadAndParseCiplDocument>>;
+    let parseResponse: { ok: boolean; error?: string; parseResult?: CiplParseResult; path?: string | null };
     try {
-      res = await uploadAndParseCiplDocument(wrrId, formData);
+      parseResponse = parseOptions === undefined
+        ? await uploadAndParseCiplDocument(wrrId, formData)
+        : await reparseCiplImportWithMappings(wrrId, selectedFile, parseOptions);
     } catch {
       setError("The CIPL could not be processed. Check your connection and select the file again.");
       setLoading(false);
@@ -190,27 +200,27 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     }
     setLoading(false);
 
-    if (!res.ok || !res.parseResult) {
-      setError(res.error || "Failed to process document.");
+    if (!parseResponse.ok || !parseResponse.parseResult) {
+      setError(parseResponse.error || "Failed to process document.");
       return;
     }
 
-    if (res.parseResult.rows.length === 0) {
+    if (parseResponse.parseResult.rows.length === 0 && !parseResponse.parseResult.spreadsheet) {
       setError("No shipment line items were found in this document. Select another file or enter the lines manually.");
       return;
     }
 
-    setParseResult(res.parseResult);
-    setCiplFilePath(res.path ?? null);
+    setParseResult(parseResponse.parseResult);
+    setCiplFilePath((current) => parseResponse.path ?? current);
     setEditedHeader({
-      ciplReference: res.parseResult.header.ciplReference || "",
-      invoiceDate: res.parseResult.header.invoiceDate || "",
-      ipNumber: res.parseResult.header.ipNumber || "",
-      mawbMbl: res.parseResult.header.mawbMbl || "",
+      ciplReference: parseResponse.parseResult.header.ciplReference || "",
+      invoiceDate: parseResponse.parseResult.header.invoiceDate || "",
+      ipNumber: parseResponse.parseResult.header.ipNumber || "",
+      mawbMbl: parseResponse.parseResult.header.mawbMbl || "",
     });
 
     // Map extracted rows to form lines using multi-tier fuzzy matching engine
-    const mapped: EditedRow[] = res.parseResult.rows.map((row) => {
+    const mapped: EditedRow[] = parseResponse.parseResult.rows.map((row) => {
       const matchRes = matchItemAgainstCatalog(
         {
           itemCode: row.itemCode,
@@ -275,35 +285,39 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
       };
     });
 
-    // Import directly into the WRR form. The WRR line editor is where the
-    // operator resolves unmapped items and any carton quantities that need a
-    // verified SPQ, so keep the source quantity and unit for that follow-up.
-    onApply(
-      res.parseResult.header,
-      mapped.map((row) => {
-        const { totalUnits, cartons } = resolveQuantity(row);
-        return {
-          itemId: row.itemId,
-          sourceItemCode: row.sourceItemCode,
-          customerItemCode: row.customerItemCode,
-          description: row.description,
-          lotNumber: row.lotNumber,
-          mfgDate: row.mfgDate,
-          expiryDate: row.expiryDate,
-          expectedQty: totalUnits !== undefined ? String(totalUnits) : "",
-          sourceQuantity: row.quantity,
-          quantityUnit: row.quantityUnit,
-          spq: row.spq,
-          packageCount: cartons !== undefined ? String(cartons) : undefined,
-          unitCbm: row.unitCbm,
-          uom: row.uom,
-          remarks: row.remarks,
-          disposition: row.disposition,
-        };
-      }),
-      res.path ?? null,
-    );
-    onClose();
+    // Keep parsing and column review inside this modal. Applying remains a
+    // separate explicit action after the operator checks the staged lines.
+    setEditedRows(mapped);
+  }
+
+  async function requestAiColumnMappings() {
+    if (!parseResult?.spreadsheet) return;
+    setAiColumnBusy(true); setAiColumnMessage(""); setAiColumnSuggestions([]);
+    try {
+      const response = await suggestImportColumnMappings({ kind: "cipl", sourceRecordId: wrrId, columns: parseResult.spreadsheet.columns, deterministicMap: parseResult.spreadsheet.columnMap });
+      if (!response.ok) { setAiColumnMessage(response.error); return; }
+      setAiColumnSuggestions(response.suggestions);
+      setAiColumnMessage(response.suggestions.length ? "Review each suggestion, then re-read the file to apply accepted mappings." : "No additional column mappings were suggested. Continue with detected rows or review the document manually.");
+    } catch { setAiColumnMessage("AI column suggestions are unavailable. Continue with detected rows or review the document manually."); }
+    finally { setAiColumnBusy(false); }
+  }
+
+  async function decideAiColumnMapping(suggestion: ImportColumnMappingSuggestion, decision: "accepted" | "rejected") {
+    const response = await decideImportColumnMapping({ suggestionId: suggestion.id, decision });
+    if (!response.ok) { setAiColumnMessage(response.error); return; }
+    if (decision === "accepted" && response.field && response.columnIndex !== undefined) {
+      setColumnOptions((current) => {
+        const merged = { ...(parseResult?.spreadsheet?.columnMap ?? {}), ...(current.columnMap ?? {}) };
+        return { ...current, headerRowIndex: current.headerRowIndex ?? parseResult?.spreadsheet?.headerRowIndex,
+          columnMap: { ...Object.fromEntries(Object.entries(merged).filter(([key, index]) => key === response.field || index !== response.columnIndex)), [response.field!]: response.columnIndex } };
+      });
+    }
+    setAiColumnSuggestions((current) => current.filter((row) => row.id !== suggestion.id));
+    setAiColumnMessage(decision === "accepted" ? "Column suggestion accepted. Re-read the file to review updated lines." : "Column suggestion rejected.");
+  }
+
+  function rereadWithAcceptedMappings() {
+    if (sourceFile) void handleFileSelect(sourceFile, columnOptions);
   }
 
   function handleFileDrop(event: DragEvent<HTMLDivElement>) {
@@ -390,7 +404,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
   // an enrolled organization-owned item on a WRR line.
   const rowsWithIdentity = editedRows.filter((r) => Boolean(r.itemId));
   const unresolvedRows = editedRows.filter((r) => resolveQuantity(r).totalUnits === undefined && !(r.quantityUnit === "boxes" && Number.isInteger(Number(r.quantity)) && Number(r.quantity) > 0));
-  const canApply = editedRows.length > 0 && unresolvedRows.length === 0;
+  const canApply = editedRows.length > 0 && rowsWithIdentity.length === editedRows.length && unresolvedRows.length === 0;
 
   const reviewData = editedRows.map((row, rowIndex) => ({ ...row, rowIndex }));
   type ReviewRow = (typeof reviewData)[number];
@@ -557,6 +571,24 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
                   />
                 </div>
               </div>
+
+              {parseResult.spreadsheet && <details className="rounded-lg border border-outline-variant/40 p-3">
+                <summary className="min-h-11 cursor-pointer py-2 font-label text-sm font-semibold">Review spreadsheet columns</summary>
+                <p className="mb-3 text-sm text-on-surface-variant">Recognized headers are mapped automatically. AI can suggest unclear columns; review each one before re-reading the file.</p>
+                <button type="button" onClick={() => void requestAiColumnMappings()} disabled={aiColumnBusy || loading} className="min-h-11 rounded-lg border border-brand-navy px-4 font-label text-sm font-semibold text-brand-navy disabled:opacity-50">
+                  {aiColumnBusy ? "Suggesting columns…" : "Suggest unclear columns with AI"}
+                </button>
+                <p className="mt-1 text-xs text-on-surface-variant">Only header names are sent. AI cannot set quantities, lots, item identities, or receiving outcomes.</p>
+                {aiColumnMessage && <p role="status" aria-live="polite" className="mt-2 text-sm">{aiColumnMessage}</p>}
+                {aiColumnSuggestions.length > 0 && <ul className="mt-3 space-y-2">
+                  {aiColumnSuggestions.map((suggestion) => <li key={suggestion.id} className="rounded-md border border-outline-variant/40 bg-surface-white p-3">
+                    <p className="text-sm"><strong>{suggestion.fieldLabel}</strong> ← “{suggestion.columnLabel || `Column ${suggestion.columnIndex + 1}`}” <span className="text-on-surface-variant">({suggestion.confidence} confidence)</span></p>
+                    <p className="mt-1 text-sm text-on-surface-variant">{suggestion.explanation}</p>
+                    <div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => void decideAiColumnMapping(suggestion, "accepted")} className="min-h-11 rounded-lg border border-brand-navy px-4 font-label text-sm font-semibold text-brand-navy">Accept suggestion</button><button type="button" onClick={() => void decideAiColumnMapping(suggestion, "rejected")} className="min-h-11 rounded-lg border border-outline-variant px-4 font-label text-sm font-semibold">Reject</button></div>
+                  </li>)}
+                </ul>}
+                {Object.keys(columnOptions.columnMap ?? {}).length > 0 && <button type="button" onClick={rereadWithAcceptedMappings} disabled={loading} className="mt-3 min-h-11 rounded-lg bg-brand-navy px-4 font-label text-sm font-semibold text-white disabled:opacity-50">Re-read with accepted mappings</button>}
+              </details>}
 
               {parseResult.warnings.length > 0 && (
                 <div className="rounded-lg bg-amber-500/10 p-3 border border-amber-500/20 text-amber-800 font-body text-body-xs">

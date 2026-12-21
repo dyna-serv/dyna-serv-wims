@@ -46,6 +46,24 @@ describe("cipl-parser", () => {
     expect(result.rows[1].disposition).toBe("store");
   });
 
+  it("exposes spreadsheet headers and re-parses a reviewed column mapping", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Invoice lines");
+    worksheet.addRow(["Material Ref", "Released Units", "Lot Ref"]);
+    worksheet.addRow(["ITEM-77", 240, "LOT-77"]);
+    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+
+    const initial = await parseCiplDocument(buffer, "mapped-cipl.xlsx");
+    expect(initial.spreadsheet).toMatchObject({ sheetName: "Invoice lines", headerRowIndex: 0 });
+    expect(initial.spreadsheet?.columns.map((column) => column.label)).toEqual(["Material Ref", "Released Units", "Lot Ref"]);
+
+    const reviewed = await parseCiplDocument(buffer, "mapped-cipl.xlsx", {
+      sheetName: "Invoice lines", headerRowIndex: 0,
+      columnMap: { itemCode: 0, expectedQty: 1, lotNumber: 2 },
+    });
+    expect(reviewed.rows).toMatchObject([{ itemCode: "ITEM-77", expectedQty: 240, lotNumber: "LOT-77" }]);
+  });
+
   it("handles unsupported file extensions cleanly", async () => {
     const result = await parseCiplDocument(Buffer.from("dummy"), "document.txt");
     expect(result.ok).toBe(false);

@@ -7,6 +7,10 @@ import { DraImportReview } from "../DraImportReview";
 import type { DraParseResult } from "@/lib/parsers/dra-parser";
 
 vi.mock("../../_actions", () => ({ parseDraDocumentAction: vi.fn() }));
+vi.mock("@/lib/actions/import-ai-suggestions", () => ({ suggestDraItemMatches: vi.fn(), decideImportItemSuggestion: vi.fn() }));
+vi.mock("@/lib/actions/import-column-mappings", () => ({
+  suggestImportColumnMappings: vi.fn(), decideImportColumnMapping: vi.fn(), reparseCiplImportWithMappings: vi.fn(),
+}));
 
 const stock = [{
   itemId: "item-1",
