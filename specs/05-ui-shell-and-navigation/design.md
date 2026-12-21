@@ -135,10 +135,15 @@ web modal and Dyna-Serv styling; do not claim Apple-platform conformance.
 ### R21 icon-only mobile floor navigation (2026-12-21)
 
 The mobile floor bottom bar shows its four primary destinations and More as
-equally sized icon-only targets. Increase icons to 26px, preserve the 56px
-minimum target height, and keep clear spacing between targets. Each control
-retains its visible focus treatment and an accessible name; destination links
-also retain a short title. Desktop navigation is unchanged.
+equally sized icon-only targets. Use 26px icons inside 64px targets, four-pixel
+gaps, and consistent inset panel padding so targets stay separate on narrow
+screens. Give the panel a soft elevation-2 floating shadow. The active target
+uses a tinted blue surface, the darker primary-hover icon color, and the
+existing subtle inset selection treatment. Keep the rounded white panel,
+border, reduced-motion-aware transitions, and safe-area offset. Increase page
+bottom clearance to account for the taller fixed bar. Each control retains
+its visible focus treatment and accessible name; destination links also keep
+a short title. Desktop navigation is unchanged.
 
 Apple HIG Tab Bars, Layout, and Accessibility were reviewed for persistent
 navigation, clear targets, adaptive spacing, and accessible control names.

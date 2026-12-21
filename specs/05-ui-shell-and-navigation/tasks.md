@@ -309,8 +309,9 @@ and exposes a keyboard focus indicator.
 
 - [x] Remove visible text from the mobile floor bottom bar while preserving
   accessible names and titles for all destinations.
-- [x] Enlarge icons and keep five navigation targets evenly sized with clear
-  spacing and the existing minimum touch target.
+- [x] Use 26px icons in 64px targets; keep five destinations evenly spaced
+  with a rounded elevated container and a clearer selected state.
+- [x] Reserve enough page bottom padding for the taller bar and safe area.
 - [x] Review Apple HIG Tab Bars, Layout, and Accessibility guidance; preserve
   readable focus and accessible names.
 

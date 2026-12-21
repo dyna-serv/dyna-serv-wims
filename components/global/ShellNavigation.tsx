@@ -380,11 +380,11 @@ function NavLink({
         aria-label={tabLabel}
         onClick={onNavigate}
         title={label}
-        className={`group relative flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-full px-1 py-1
+        className={`group relative flex min-h-16 min-w-0 flex-1 items-center justify-center rounded-full px-1 py-1
           font-label tracking-normal transition-[transform,color,background-color] duration-200 ease-out
           active:scale-[0.94] active:opacity-75 hover:bg-primary/5
           focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none
-          ${isActive ? "bg-primary/8 text-primary" : "text-text-secondary"}`}
+          ${isActive ? "bg-primary/8 text-primary-hover shadow-nav-selected" : "text-text-secondary"}`}
       >
         <Icon size={26} strokeWidth={2.25} className="shrink-0 transition-transform duration-200 ease-out group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
       </Link>
@@ -755,7 +755,7 @@ export function ShellNavigation({
               onClick={() => setMoreOpen(true)}
               aria-expanded={isMoreOpen}
               aria-label="More navigation options"
-              className="group flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-full px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+              className="group flex min-h-16 min-w-0 flex-1 items-center justify-center rounded-full px-1 py-1 font-label tracking-normal text-text-secondary transition-[transform,color,background-color] duration-200 ease-out hover:bg-primary/5 hover:text-primary active:scale-[0.94] active:opacity-75 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
             >
               <Menu size={26} strokeWidth={2.25} className="shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
             </button>
