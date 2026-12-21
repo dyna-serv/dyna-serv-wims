@@ -8,6 +8,18 @@
   gap: 0.75rem;
 }
 
+.editorContainer {
+  display: block;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.editor {
+  width: 100%;
+  min-width: 0;
+}
+
 .dashboardToolbar {
   display: flex;
   min-width: 0;
