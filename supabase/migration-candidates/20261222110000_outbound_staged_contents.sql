@@ -69,15 +69,25 @@ BEGIN
   IF TG_OP='UPDATE'
      AND NULLIF(current_setting('app.outbound_source_recount_request',true),'') IS NOT NULL
      AND rbac_internal.has_permission('pick_list','execute','global')
-     AND NEW.pallet_id=OLD.pallet_id AND NEW.wrr_item_id=OLD.wrr_item_id
+     AND NEW.pallet_id=OLD.pallet_id AND NEW.wrr_item_id IS NOT DISTINCT FROM OLD.wrr_item_id
      AND NEW.item_id=OLD.item_id AND NEW.lot_id=OLD.lot_id
      AND NEW.carton_count=OLD.carton_count AND NEW.quantity=OLD.quantity
      AND NEW.spq_snapshot=OLD.spq_snapshot
      AND EXISTS (SELECT 1 FROM public.outbound_source_pallet_recount_movements m
        WHERE m.client_request_id=current_setting('app.outbound_source_recount_request',true)::uuid
          AND m.pallet_content_id=NEW.id
-         AND NEW.remaining_carton_count=m.remaining_good_cartons
-         AND NEW.remaining_quantity=m.remaining_good_cartons*m.spq_snapshot) THEN
+         AND NEW.remaining_carton_count=m.remaining_physical_cartons
+         AND NEW.remaining_quantity=m.remaining_physical_cartons*m.spq_snapshot) THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP='UPDATE' AND current_setting('app.pallet_pick_commit',true)='on'
+     AND rbac_internal.has_permission('pick_list','execute','global')
+     AND (NEW.pallet_id,NEW.wrr_item_id,NEW.migration_batch_id,NEW.migration_source_row_id,
+       NEW.item_id,NEW.lot_id,NEW.carton_count,NEW.quantity,NEW.spq_snapshot,NEW.created_at)
+       IS NOT DISTINCT FROM (OLD.pallet_id,OLD.wrr_item_id,OLD.migration_batch_id,OLD.migration_source_row_id,
+       OLD.item_id,OLD.lot_id,OLD.carton_count,OLD.quantity,OLD.spq_snapshot,OLD.created_at)
+     AND NEW.remaining_carton_count <= OLD.remaining_carton_count
+     AND NEW.remaining_quantity = NEW.remaining_carton_count * NEW.spq_snapshot THEN
     RETURN NEW;
   END IF;
   IF TG_OP='INSERT' AND NEW.wrr_item_id IS NULL AND NEW.migration_batch_id IS NOT NULL
@@ -290,7 +300,7 @@ BEGIN
       END IF;
       CONTINUE;
     END IF;
-    SELECT count(*), COALESCE(sum(pc.carton_count),0)::integer INTO v_count,v_total
+    SELECT count(*), COALESCE(sum(pc.remaining_carton_count),0)::integer INTO v_count,v_total
       FROM public.pallet_contents pc WHERE pc.pallet_id = v_target_id;
     IF v_count = 0 OR v_total <> v_pallet.carton_count THEN
       RAISE EXCEPTION 'active pallet carton count must equal the sum of its content rows'
@@ -379,7 +389,7 @@ BEGIN
     END IF;
     UPDATE public.outbound_replacement_custody SET replacement_stage_id=NEW.id,
       transferred_by=auth.uid(),transferred_at=now() WHERE original_stage_id=v_carry.original_stage_id;
-    UPDATE public.pallets SET carton_count=carton_count-v_carry.cartons,
+    UPDATE public.pallets SET carton_count=CASE WHEN carton_count>v_carry.cartons THEN carton_count-v_carry.cartons ELSE carton_count END,
       status=CASE WHEN carton_count=v_carry.cartons THEN 'consumed' ELSE 'active' END
       WHERE id=v_carry.outbound_pallet_id AND status='active' AND carton_count>=v_carry.cartons;
     IF NOT FOUND THEN RAISE EXCEPTION 'original outbound pallet contents changed'; END IF;
@@ -725,6 +735,8 @@ CREATE TABLE public.outbound_source_pallet_recount_movements (
   source_location_id uuid NOT NULL REFERENCES public.locations(id) ON DELETE RESTRICT,
   previous_remaining_cartons integer NOT NULL CHECK (previous_remaining_cartons >= 0),
   remaining_good_cartons integer NOT NULL CHECK (remaining_good_cartons >= 0),
+  unrelated_remaining_cartons integer NOT NULL CHECK (unrelated_remaining_cartons >= 0),
+  remaining_physical_cartons integer NOT NULL CHECK (remaining_physical_cartons >= 0),
   picked_cartons integer NOT NULL CHECK (picked_cartons >= 0),
   damaged_cartons integer NOT NULL CHECK (damaged_cartons >= 0),
   missing_cartons integer NOT NULL CHECK (missing_cartons >= 0),
@@ -752,6 +764,7 @@ BEGIN
      OR NOT rbac_internal.has_permission('dispatch','execute','global')
      OR NOT EXISTS (SELECT 1 FROM public.outbound_pallet_discrepancies d
        JOIN public.pallet_contents pc ON pc.id = d.pallet_content_id
+       JOIN public.outbound_pallet_staging_contents stage ON stage.manifest_source_id=d.manifest_source_id
        WHERE d.id = NEW.discrepancy_id AND d.status = 'approved'
          AND d.physical_disposition_applied_at IS NULL
          AND d.source_pallet_id = NEW.source_pallet_id
@@ -764,6 +777,13 @@ BEGIN
          AND d.spq_snapshot = NEW.spq_snapshot
          AND pc.pallet_id = NEW.source_pallet_id
          AND pc.remaining_carton_count = NEW.previous_remaining_cartons
+         AND NEW.unrelated_remaining_cartons = NEW.previous_remaining_cartons - (d.expected_cartons-stage.cartons_staged)
+         AND NEW.remaining_physical_cartons = NEW.unrelated_remaining_cartons + NEW.remaining_good_cartons
+           + CASE WHEN EXISTS (SELECT 1 FROM public.inspection_cases i
+              WHERE i.pallet_pick_allocation_id=d.allocation_id AND i.status='open'
+                AND i.source_pallet_id=d.source_pallet_id AND i.child_pallet_id=d.source_pallet_id)
+             THEN d.damaged_cartons ELSE 0 END
+         AND NEW.remaining_physical_cartons <= pc.carton_count
          AND pc.spq_snapshot = NEW.spq_snapshot) THEN
     RAISE EXCEPTION 'source recount movement does not match the approved exact-pallet evidence';
   END IF;
@@ -791,14 +811,14 @@ BEGIN
       OLD.item_id, OLD.lot_id, OLD.carton_count, OLD.quantity, OLD.spq_snapshot, OLD.created_at) THEN
     RAISE EXCEPTION 'received pallet manifest rows are immutable';
   END IF;
-  IF current_setting('app.outbound_source_recount_request', true) IS NOT NULL THEN
+  IF NULLIF(current_setting('app.outbound_source_recount_request', true), '') IS NOT NULL THEN
     SELECT * INTO v_recount FROM public.outbound_source_pallet_recount_movements
       WHERE client_request_id = current_setting('app.outbound_source_recount_request', true)::uuid
         AND pallet_content_id = OLD.id AND source_pallet_id = OLD.pallet_id
       FOR UPDATE;
     IF v_recount.id IS NULL OR v_recount.previous_remaining_cartons <> OLD.remaining_carton_count
-       OR NEW.remaining_carton_count <> v_recount.remaining_good_cartons
-       OR NEW.remaining_quantity <> v_recount.remaining_good_cartons * v_recount.spq_snapshot
+       OR NEW.remaining_carton_count <> v_recount.remaining_physical_cartons
+       OR NEW.remaining_quantity <> v_recount.remaining_physical_cartons * v_recount.spq_snapshot
        OR NOT rbac_internal.has_permission('dispatch','execute','global') THEN
       RAISE EXCEPTION 'source content correction requires its exact approved recount movement';
     END IF;
@@ -847,6 +867,8 @@ DECLARE v_used integer;
 DECLARE v_loss integer;
 DECLARE v_qty integer;
 DECLARE v_remaining_good integer;
+DECLARE v_unrelated_remaining integer;
+DECLARE v_remaining_physical integer;
 DECLARE v_remaining_total integer;
 DECLARE v_request uuid;
 DECLARE v_intact_move boolean := false;
@@ -909,7 +931,13 @@ BEGIN
      OR v_case.damaged_cartons IS NULL OR v_case.missing_cartons IS NULL
      OR v_case.picked_cartons > v_case.good_cartons
      OR v_case.good_cartons + v_case.damaged_cartons + v_case.missing_cartons <> v_case.expected_cartons
-     OR v_stage.cartons_staged <> v_case.expected_cartons
+     OR v_case.expected_cartons <> v_alloc.cartons_reserved
+     OR v_case.expected_quantity <> v_alloc.quantity_reserved
+     OR v_stage.cartons_staged <> v_alloc.cartons_picked
+     OR v_stage.quantity_staged <> v_alloc.quantity_picked
+     OR v_case.picked_cartons > v_stage.cartons_staged
+     OR v_alloc.cartons_released <> 0
+     OR v_alloc.quantity_released <> 0
      OR v_source_pallet.location_id <> v_case.source_location_id
      OR v_source_pallet.status NOT IN ('active','consumed')
      OR v_approval.requester_user_id <> v_case.recount_by_user_id
@@ -925,7 +953,11 @@ BEGIN
   v_loss := v_case.damaged_cartons + v_case.missing_cartons;
   v_qty := v_loss * v_case.spq_snapshot;
   v_remaining_good := v_case.good_cartons - v_case.picked_cartons;
-  IF v_loss <= 0 OR v_case.damaged_cartons > v_stage.cartons_staged
+  -- The frozen stage contains the recorded pick, while the case accounts for
+  -- the entire reservation. Preserve the unreserved portion of this content.
+  v_unrelated_remaining := v_content.remaining_carton_count - (v_case.expected_cartons-v_stage.cartons_staged);
+  v_remaining_physical := v_unrelated_remaining + v_remaining_good;
+  IF v_loss <= 0 OR v_unrelated_remaining < 0 OR v_remaining_physical > v_content.carton_count
      OR v_commit.qty_committed < v_qty OR v_source_balance.qty_remaining < v_qty
      OR v_source_balance.qty_committed < v_qty THEN
     RAISE EXCEPTION 'source reservation or physical quantity cannot cover the approved disposition';
@@ -933,9 +965,10 @@ BEGIN
   SELECT v_case.damaged_cartons > 0 AND v_case.picked_cartons = 0 AND v_case.missing_cartons = 0
       AND v_case.damaged_cartons = v_case.expected_cartons
       AND v_content.carton_count = v_case.expected_cartons
-      AND v_content.remaining_carton_count = v_case.expected_cartons
+      AND v_unrelated_remaining = 0
       AND (SELECT count(*) FROM public.pallet_contents pc WHERE pc.pallet_id = v_case.source_pallet_id) = 1
     INTO v_intact_move;
+  IF v_intact_move THEN v_remaining_physical := v_case.damaged_cartons; END IF;
   IF v_case.damaged_cartons > 0 THEN
     IF p_inspection_location_id IS NULL OR NOT EXISTS (
       SELECT 1 FROM public.locations WHERE id = p_inspection_location_id AND is_active AND location_type = 'inspection'
@@ -1004,24 +1037,20 @@ BEGIN
   -- already-picked outbound staging quantity.
   INSERT INTO public.outbound_source_pallet_recount_movements(
     discrepancy_id,source_pallet_id,pallet_content_id,source_location_id,
-    previous_remaining_cartons,remaining_good_cartons,picked_cartons,damaged_cartons,
+    previous_remaining_cartons,remaining_good_cartons,unrelated_remaining_cartons,remaining_physical_cartons,picked_cartons,damaged_cartons,
     missing_cartons,spq_snapshot,actor_user_id,client_request_id
   ) VALUES(v_case.id,v_case.source_pallet_id,v_case.pallet_content_id,v_case.source_location_id,
-    v_content.remaining_carton_count,v_remaining_good,v_case.picked_cartons,v_case.damaged_cartons,
+    v_content.remaining_carton_count,v_remaining_good,v_unrelated_remaining,v_remaining_physical,v_case.picked_cartons,v_case.damaged_cartons,
     v_case.missing_cartons,v_case.spq_snapshot,auth.uid(),p_request_id);
   PERFORM set_config('app.outbound_source_recount_request',p_request_id::text,true);
-  IF NOT v_intact_move THEN
-    UPDATE public.pallet_contents SET remaining_carton_count=v_remaining_good,
-      remaining_quantity=v_remaining_good*v_case.spq_snapshot,updated_at=now()
-      WHERE id=v_content.id;
-  END IF;
+  UPDATE public.pallet_contents SET remaining_carton_count=v_remaining_physical,
+    remaining_quantity=v_remaining_physical*v_case.spq_snapshot,updated_at=now()
+    WHERE id=v_content.id;
   SELECT COALESCE(sum(pc.remaining_carton_count),0)::integer INTO v_remaining_total
     FROM public.pallet_contents pc WHERE pc.pallet_id=v_case.source_pallet_id;
-  IF NOT v_intact_move THEN
-    UPDATE public.pallets SET carton_count=v_remaining_total,
-      status=CASE WHEN v_remaining_total > 0 THEN 'active' ELSE 'consumed' END,updated_at=now()
-      WHERE id=v_case.source_pallet_id;
-  END IF;
+  UPDATE public.pallets SET carton_count=CASE WHEN v_remaining_total>0 THEN v_remaining_total ELSE carton_count END,
+    status=CASE WHEN v_remaining_total > 0 THEN 'active' ELSE 'consumed' END,updated_at=now()
+    WHERE id=v_case.source_pallet_id;
 
   UPDATE public.lot_location_balances SET qty_remaining=qty_remaining-v_qty,qty_committed=qty_committed-v_qty,
     version=version+1,updated_at=now() WHERE id=v_source_balance.id;
@@ -1044,7 +1073,7 @@ BEGIN
       AND (s.id<>v_stage.id OR v_case.picked_cartons>0);
   SELECT COALESCE(sum(cartons),0) INTO v_remaining_total FROM public.outbound_replacement_custody
     WHERE discrepancy_id=v_case.id;
-  UPDATE public.pallets SET carton_count=v_remaining_total,
+  UPDATE public.pallets SET carton_count=CASE WHEN v_remaining_total>0 THEN v_remaining_total ELSE carton_count END,
     status=CASE WHEN v_remaining_total=0 THEN 'consumed' ELSE 'active' END,updated_at=now()
     WHERE id=v_manifest.pallet_id AND status='active';
   PERFORM set_config('app.outbound_discrepancy_physical_disposition',v_case.id::text,true);

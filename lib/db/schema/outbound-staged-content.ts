@@ -64,6 +64,8 @@ export const outboundSourcePalletRecountMovements = pgTable("outbound_source_pal
   sourceLocationId: uuid("source_location_id").references(() => locations.id, { onDelete: "restrict" }).notNull(),
   previousRemainingCartons: integer("previous_remaining_cartons").notNull(),
   remainingGoodCartons: integer("remaining_good_cartons").notNull(),
+  unrelatedRemainingCartons: integer("unrelated_remaining_cartons").notNull(),
+  remainingPhysicalCartons: integer("remaining_physical_cartons").notNull(),
   pickedCartons: integer("picked_cartons").notNull(),
   damagedCartons: integer("damaged_cartons").notNull(),
   missingCartons: integer("missing_cartons").notNull(),

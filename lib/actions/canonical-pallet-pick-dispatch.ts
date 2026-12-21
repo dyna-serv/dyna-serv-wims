@@ -200,7 +200,13 @@ export async function recordCanonicalPalletPick(
         return fail("physical_recovery_required", "A short source allocation must be reconciled before picking resumes.", "Ask a supervisor to finish the recount and source disposition first.");
       }
       if (a.status === "short" && Number(a.cartonsReleased ?? 0) > 0) {
-        const [physicalRecovery] = await db.select({ id: palletAllocationMovements.id })
+        const [outboundRecovery] = await db.select({ id: outboundPalletDiscrepancies.id })
+          .from(outboundPalletDiscrepancies)
+          .where(and(eq(outboundPalletDiscrepancies.allocationId, a.id), eq(outboundPalletDiscrepancies.sourcePalletId, a.sourcePalletId),
+            eq(outboundPalletDiscrepancies.palletContentId, a.palletContentId), eq(outboundPalletDiscrepancies.sourceLocationId, a.sourceLocationId),
+            eq(outboundPalletDiscrepancies.status, "approved"), sql`${outboundPalletDiscrepancies.physicalDispositionAppliedAt} IS NOT NULL`))
+          .limit(1);
+        const [physicalRecovery] = outboundRecovery ? [outboundRecovery] : await db.select({ id: palletAllocationMovements.id })
           .from(palletAllocationMovements)
           .where(and(eq(palletAllocationMovements.palletPickAllocationId, a.id), inArray(palletAllocationMovements.movementType, ["outbound_discrepancy_hold", "inspection_hold", "source_reconciliation"])))
           .limit(1);
@@ -223,10 +229,15 @@ export async function recordCanonicalPalletPick(
         return result;
       }
 
+      const sourceRemaining = Number(row.content.remainingCartonCount ?? row.content.cartonCount);
+      const quantityRemaining = Number(row.content.remainingQuantity ?? row.content.quantity);
+      if (input.actualCartons > sourceRemaining || input.actualCartons * Number(a.spqSnapshot) > quantityRemaining) {
+        return fail("source_quantity_unavailable", "The recorded pick exceeds the available source pallet contents.", "Recount the exact source pallet before continuing.");
+      }
       const pickedCartons = Number(a.cartonsPicked) + input.actualCartons;
       const pickedQty = Number(a.quantityPicked) + input.actualCartons * Number(a.spqSnapshot);
       const complete = pickedCartons + Number(a.cartonsReleased ?? 0) === Number(a.cartonsReserved);
-      const remainingContent = Math.max(0, Number(row.content.remainingCartonCount ?? row.content.cartonCount) - input.actualCartons);
+      const remainingContent = sourceRemaining - input.actualCartons;
       await db.execute(sql`SELECT set_config('app.pallet_pick_commit', 'on', true)`);
       await db.update(palletContents).set({ remainingCartonCount: remainingContent, remainingQuantity: sql`COALESCE(${palletContents.remainingQuantity}, ${palletContents.quantity}) - ${input.actualCartons * Number(a.spqSnapshot)}`, updatedAt: new Date() }).where(eq(palletContents.id, a.palletContentId));
       const remainingRows = await db.select({ cartons: sql<number>`COALESCE(sum(${palletContents.remainingCartonCount}), 0)::integer` }).from(palletContents).where(eq(palletContents.palletId, row.pallet.id));
@@ -261,18 +272,45 @@ export async function stageCanonicalOutboundPallets(resolver: RequestAuthorizati
         .from(outboundPalletDiscrepancies)
         .innerJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.id, outboundPalletDiscrepancies.manifestLineId))
         .innerJoin(outboundPalletManifests, eq(outboundPalletManifests.id, outboundPalletManifestLines.manifestId))
-        .where(and(eq(outboundPalletManifests.pickListId, pickListId), sql`${outboundPalletDiscrepancies.status} <> 'resolved'`, sql`NOT EXISTS (SELECT 1 FROM public.outbound_staged_content_movements sm WHERE sm.discrepancy_id = ${outboundPalletDiscrepancies.id} AND sm.movement_type IN ('inspection_hold','missing'))`))
+        .where(and(eq(outboundPalletManifests.pickListId, pickListId), sql`${outboundPalletDiscrepancies.status} <> 'resolved'`, sql`(${outboundPalletDiscrepancies.status} <> 'approved' OR ${outboundPalletDiscrepancies.physicalDispositionAppliedAt} IS NULL)`))
         .limit(1);
       if (unresolved) return fail("source_discrepancy_unresolved", "An outbound source discrepancy is still open. No manifest was created or reused.", "Complete its approved physical, reservation, and alternate recovery before staging replacement pallets.");
-      const existing = await db.select({ palletId: pallets.palletId }).from(outboundPalletManifests).innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId)).where(and(eq(outboundPalletManifests.pickListId, pickListId), inArray(outboundPalletManifests.status, ["draft", "frozen", "verified", "dispatched"]))).limit(1);
-      if (existing[0]) return { ok: true as const, pickedCartons: 0, remainingDemand: 0, palletId: String(existing[0].palletId) };
-      const allocations = await db.select({ allocation: palletPickAllocations, lineId: pickListItems.id, lineQty: pickListItems.qty }).from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId)).where(eq(pickListItems.pickListId, pickListId)).for("update");
+      const manifests = await db.select({ id: outboundPalletManifests.id, requestId: outboundPalletManifests.clientRequestId, palletId: pallets.palletId, status: outboundPalletManifests.status })
+        .from(outboundPalletManifests).innerJoin(pallets, eq(pallets.id, outboundPalletManifests.palletId))
+        .where(eq(outboundPalletManifests.pickListId, pickListId));
+      const existing = manifests.filter((manifest: { status: string }) => manifest.status !== "void");
+      const allocations = await db.select({ allocation: palletPickAllocations, lineId: pickListItems.id, lineQty: pickListItems.qty }).from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId)).where(and(eq(pickListItems.pickListId, pickListId), sql`${palletPickAllocations.status} <> 'voided'`)).for("update");
       if (!allocations.length || allocations.some((row: { allocation: typeof palletPickAllocations.$inferSelect }) => row.allocation.status !== "picked" || row.allocation.quantityPicked !== row.allocation.quantityReserved)) return fail("pick_incomplete", "A short, damaged, or unpicked source allocation remains.", "Resolve every exception before creating an outbound manifest.");
       const lineTotals = new Map<string, number>();
       for (const row of allocations as Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string; lineQty: number }>) lineTotals.set(row.lineId, (lineTotals.get(row.lineId) ?? 0) + row.allocation.quantityPicked);
       if (allocations.some((row: { lineId: string; lineQty: number }) => lineTotals.get(row.lineId) !== row.lineQty)) return fail("demand_mismatch", "Picked quantities do not reconcile to committed demand.", "Ask a supervisor to review the remaining demand before packing.");
+      const covered = new Map<string, { cartons: number; quantity: number }>();
+      if (existing.length) {
+        const activeSources = await db.select({ allocationId: outboundPalletManifestSources.palletPickAllocationId, cartons: outboundPalletManifestSources.cartons, quantity: outboundPalletManifestSources.quantity })
+          .from(outboundPalletManifestSources)
+          .innerJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.id, outboundPalletManifestSources.manifestLineId))
+          .where(inArray(outboundPalletManifestLines.manifestId, existing.map((manifest: { id: string }) => manifest.id)));
+        for (const source of activeSources as Array<{ allocationId: string; cartons: number; quantity: number }>) {
+          if (covered.has(source.allocationId)) return fail("manifest_mismatch", "A source allocation appears in more than one active manifest.", "Ask a supervisor to reconcile the staged pallets.");
+          covered.set(source.allocationId, source);
+        }
+      }
+      const activeAllocations = new Map<string, typeof palletPickAllocations.$inferSelect>(allocations.map((row: { allocation: typeof palletPickAllocations.$inferSelect }) => [row.allocation.id, row.allocation]));
+      for (const [allocationId, source] of covered) {
+        const allocation = activeAllocations.get(allocationId);
+        if (!allocation || Number(source.cartons) !== Number(allocation.cartonsPicked) || Number(source.quantity) !== Number(allocation.quantityPicked)) {
+          return fail("manifest_mismatch", "An active manifest differs from the picked source allocation.", "Ask a supervisor to reconcile the staged pallets.");
+        }
+      }
+      if (allocations.every((row: { allocation: typeof palletPickAllocations.$inferSelect }) => covered.has(row.allocation.id))) {
+        return { ok: true as const, pickedCartons: 0, remainingDemand: 0, palletId: String(existing[0].palletId) };
+      }
       const bySource = new Map<string, Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string }>>();
-      for (const row of allocations as Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string }>) bySource.set(row.allocation.sourcePalletId, [...(bySource.get(row.allocation.sourcePalletId) ?? []), row]);
+      for (const row of allocations as Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string }>) {
+        if (!covered.has(row.allocation.id)) bySource.set(row.allocation.sourcePalletId, [...(bySource.get(row.allocation.sourcePalletId) ?? []), row]);
+      }
+      // A retry after a manifest was voided must never reuse its immutable request ID.
+      const nextRequestId = manifests.some((manifest: { requestId: string }) => manifest.requestId === requestId) ? randomUUID() : requestId;
       let firstPalletId = "";
       let idx = 0;
       for (const sourceRows of bySource.values()) {
@@ -282,7 +320,7 @@ export async function stageCanonicalOutboundPallets(resolver: RequestAuthorizati
         firstPalletId ||= palletId;
         const totalCartons = sourceRows.reduce((sum, row) => sum + row.allocation.cartonsPicked, 0);
         const [pallet] = await db.insert(pallets).values({ palletId, itemId: null, lotNumber: null, lotId: null, wrrItemId: null, cartonCount: totalCartons, locationId: null, status: "active" }).returning({ id: pallets.id });
-        const [manifest] = await db.insert(outboundPalletManifests).values({ clientRequestId: idx++ === 0 ? requestId : randomUUID(), pickListId, palletId: pallet.id, createdByUserId: permission.context.userId }).returning({ id: outboundPalletManifests.id });
+        const [manifest] = await db.insert(outboundPalletManifests).values({ clientRequestId: idx++ === 0 ? nextRequestId : randomUUID(), pickListId, palletId: pallet.id, createdByUserId: permission.context.userId }).returning({ id: outboundPalletManifests.id });
         const byItemLot = new Map<string, Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string }>>();
         for (const sourceRow of sourceRows) {
           const key = `${sourceRow.allocation.itemId}:${sourceRow.allocation.lotId}`;
