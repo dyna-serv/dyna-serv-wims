@@ -391,7 +391,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
             aria-haspopup="dialog"
             aria-expanded={isNotificationPanelOpen}
             onClick={() => setIsNotificationPanelOpen((open) => !open)}
-            className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary hover:shadow-elevation-1 active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary hover:shadow-elevation-1 active:scale-[0.97] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary"
           >
             <Bell size={18} aria-hidden="true" />
             {unreadCount > 0 && (

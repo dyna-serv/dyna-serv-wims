@@ -68,6 +68,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
         <PrintPalletLabelButton labelCount={labelDrafts.length} />
         {draft.status === "staged" && <>
           <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-14 items-center justify-center rounded-lg bg-primary px-4 text-body-md font-bold text-white hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Continue to scan the Pallet ID</Link>
+          <Link href="/receiving" className="flex min-h-11 items-center justify-center rounded-lg border border-brand-navy bg-white px-4 text-sm font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Save &amp; exit</Link>
         </>}
       </div>
     </ReceivingPageLayout>

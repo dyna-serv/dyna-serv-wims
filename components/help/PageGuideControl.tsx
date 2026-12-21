@@ -85,7 +85,7 @@ export function PageGuideControl({
       aria-expanded={isOpen}
       aria-controls={panelId}
       onClick={() => setIsOpen((open) => !open)}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary hover:shadow-elevation-1 active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary ${floor ? "h-14 w-14" : "h-11 w-11"}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl border border-border/80 bg-surface text-text-secondary shadow-xs transition-[color,background-color,border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:bg-primary/8 hover:text-primary hover:shadow-elevation-1 active:scale-[0.98] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-offset-0 focus-visible:ring-primary ${floor ? "h-10 w-10 rounded-lg" : "h-11 w-11"}`}
     >
       <BookOpen size={18} aria-hidden="true" />
       <span className="sr-only">Page guide</span>
