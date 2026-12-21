@@ -8,6 +8,19 @@ The visual review recorded Apple HIG Layout, Accessibility, Buttons, Inputs, Fee
 
 Status: Approved
 
+## Receiving report sign-off area (2026-12-21)
+
+The printable Warehouse Receiving Report places three blank handwriting lines
+for **Received by**, **QC verified by**, and **Authorized supervisor** after
+the report header and reference details, before the item table. Keep the names
+and order clear, leave enough room for handwritten signatures, and do not
+interpret these lines as electronic approval or as a change to the WRR's
+confirmed status.
+
+Reviewed Apple HIG Layout, Typography, and Accessibility guidance for clear
+grouping, readable labels, and adequate space to interact; applied these as
+print-document principles without claiming Apple-platform conformance.
+
 ## Compact Step 3 pallet label actions (2026-12-21)
 
 Keep label actions within the existing receiving content width. Present Print
