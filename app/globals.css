@@ -2275,6 +2275,91 @@ html[data-reduced-motion="true"] [data-testid="theme-toggle"] svg {
   transform: none !important;
 }
 
+/* Dark mode keeps white foregrounds on filled actions. The surface token is
+ * remapped for charcoal cards; its foreground token must not follow it. */
+html[data-theme="dark"] :is(.text-surface-white, .text-white):not([data-document-root] *) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme="dark"] button:disabled:is(.text-surface-white, .text-white) {
+  opacity: 1 !important;
+  background-color: #41413f !important;
+  border-color: #797974 !important;
+  color: #d1d2ce !important;
+  -webkit-text-fill-color: #d1d2ce !important;
+}
+
+/* Table cells and mobile stacked cards include light-theme text utilities
+ * directly, bypassing the shared table foreground. Give them readable dark
+ * theme colours and preserve the meaning of status/model pills. */
+html[data-theme="dark"] .bui-table :is(
+  .text-brand-navy, [class*="text-brand-navy/"],
+  .text-blue-700, .text-blue-800, .text-blue-900,
+  .text-indigo-700, .text-indigo-800, .text-indigo-900
+):not([data-document-root] *) {
+  color: var(--dark-link) !important;
+}
+html[data-theme="dark"] .bui-table :is(.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600):not([data-document-root] *) {
+  color: var(--dark-text-secondary) !important;
+}
+html[data-theme="dark"] .bui-table :is(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400):not([data-document-root] *) {
+  color: var(--dark-text-muted) !important;
+}
+html[data-theme="dark"] .bui-table :is(
+  [class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-indigo-50"], [class*="bg-indigo-100"],
+  [class*="bg-brand-navy/"], [class*="bg-primary/"]
+) { color: #bfdbfe !important; }
+html[data-theme="dark"] .bui-table :is([class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"]) { color: #a7f3d0 !important; }
+html[data-theme="dark"] .bui-table :is([class*="bg-rose-50"], [class*="bg-rose-100"], [class*="bg-red-50"], [class*="bg-red-100"]) { color: #fecdd3 !important; }
+html[data-theme="dark"] .bui-table :is([class*="bg-amber-50"], [class*="bg-amber-100"]) { color: #fde68a !important; }
+html[data-theme="dark"] .bui-table :is([class*="bg-slate-100"], [class*="bg-gray-100"]) { color: var(--dark-text-secondary) !important; }
+
+/* Several feature tables own their mobile cards instead of using .bui-table. */
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is(.text-brand-navy, [class*="text-brand-navy/"], .text-blue-700, .text-blue-800, .text-blue-900, .text-indigo-700, .text-indigo-800, .text-indigo-900):not([data-document-root] *) {
+  color: var(--dark-link) !important;
+}
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-indigo-50"], [class*="bg-indigo-100"], [class*="bg-brand-navy/"], [class*="bg-primary/"]):not([data-document-root] *) { color: #bfdbfe !important; }
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-green-600, .text-green-700, .text-green-800, [class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"]):not([data-document-root] *) { color: #a7f3d0 !important; }
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is(.text-rose-600, .text-rose-700, .text-rose-800, .text-red-600, .text-red-700, .text-red-800, [class*="bg-rose-50"], [class*="bg-rose-100"], [class*="bg-red-50"], [class*="bg-red-100"]):not([data-document-root] *) { color: #fecdd3 !important; }
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is(.text-amber-600, .text-amber-700, .text-amber-800, [class*="bg-amber-50"], [class*="bg-amber-100"]):not([data-document-root] *) { color: #fde68a !important; }
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class*="bg-slate-100"], [class*="bg-gray-100"]):not([data-document-root] *) { color: var(--dark-text-secondary) !important; }
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class~="bg-purple-50"], [class*="bg-purple-50/"], [class~="bg-purple-100"], [class*="bg-purple-100/"], [class~="bg-violet-50"], [class*="bg-violet-50/"], [class~="bg-violet-100"], [class*="bg-violet-100/"]):not([data-document-root] *) {
+  background-color: #302342 !important;
+  color: #e9d5ff !important;
+}
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class~="bg-orange-50"], [class*="bg-orange-50/"], [class~="bg-orange-100"], [class*="bg-orange-100/"]):not([data-document-root] *) {
+  background-color: #3a2a1a !important;
+  color: #fed7aa !important;
+}
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class~="bg-yellow-50"], [class*="bg-yellow-50/"], [class~="bg-yellow-100"], [class*="bg-yellow-100/"]):not([data-document-root] *) {
+  background-color: #393016 !important;
+  color: #fde68a !important;
+}
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class~="bg-teal-50"], [class*="bg-teal-50/"], [class~="bg-teal-100"], [class*="bg-teal-100/"]):not([data-document-root] *) {
+  background-color: #183632 !important;
+  color: #99f6e4 !important;
+}
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class~="bg-cyan-50"], [class*="bg-cyan-50/"], [class~="bg-cyan-100"], [class*="bg-cyan-100/"]):not([data-document-root] *) {
+  background-color: #18343b !important;
+  color: #a5f3fc !important;
+}
+html[data-theme="dark"] :is(main[data-surface="office"], main[data-surface="floor"], main[data-surface="party"])
+  :is([class~="bg-pink-50"], [class*="bg-pink-50/"], [class~="bg-pink-100"], [class*="bg-pink-100/"]):not([data-document-root] *) {
+  background-color: #3b2130 !important;
+  color: #fbcfe8 !important;
+}
+
 /* Keep icon artwork compact across the desktop app, including dashboard
  * actions, status cards, calendar controls and sidebar navigation. Interactive
  * controls retain their existing 44px and 56px hit areas. */
@@ -2430,4 +2515,37 @@ html[data-theme="dark"] [data-icon-tile] > svg {
 html[data-reduced-motion="true"] button:not([data-surface="floor"] *),
 html[data-reduced-motion="true"] [role="button"]:not([data-surface="floor"] *) {
   transition: none !important;
+}
+
+/* Final navigation-state override, after generic control hover rules. */
+@media (hover: hover) {
+  :is([data-testid="desktop-sidebar"], [role="dialog"][aria-label="Navigation menu"])
+    a[data-testid^="nav-entry-"]:not([data-active="true"]):not([aria-current="page"]):hover {
+    color: #ffffff !important;
+    background-color: #203354 !important;
+    border-color: transparent !important;
+    box-shadow: inset 0 0 0 1px #8ca5d3 !important;
+  }
+  :is([data-testid="desktop-sidebar"], [role="dialog"][aria-label="Navigation menu"])
+    a[data-testid^="nav-entry-"]:is([data-active="true"], [aria-current="page"]):hover {
+    color: #f8fafc !important;
+    background-color: color-mix(in srgb, var(--color-primary) 8%, transparent) !important;
+    box-shadow: var(--shadow-nav-selected) !important;
+  }
+  html[data-theme="dark"] :is([data-testid="desktop-sidebar"], [role="dialog"][aria-label="Navigation menu"])
+    a[data-testid^="nav-entry-"]:is([data-active="true"], [aria-current="page"]):hover {
+    background-color: #474745 !important;
+  }
+
+  :is([role="tablist"], [data-tab-navigation], [data-floor-tabs], nav[aria-label*="sections" i])
+    :is(button, a, [role="tab"]):not([aria-selected="true"]):not([data-tab-active="true"]):not([aria-current="page"]):hover {
+    color: var(--color-primary) !important;
+    background-color: transparent !important;
+    box-shadow: inset 0 0 0 1px var(--color-outline-variant) !important;
+  }
+  :is([role="tablist"], [data-tab-navigation], [data-floor-tabs], nav[aria-label*="sections" i])
+    :is(button, a, [role="tab"]):is([aria-selected="true"], [data-tab-active="true"], [aria-current="page"]):hover {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
 }
