@@ -148,11 +148,11 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
 
 export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
   type OutboundSource = { manifestLineId: string; manifestSourceId: string; allocationId: string; sourcePalletId: string; palletContentId: string; sourceLocationId: string; sourcePalletLabel: string; sourceLocationLabel: string; cartons: number; discrepancyId?: string; discrepancyStatus?: string; discrepancyCondition?: string; expectedCartons?: number; observedCartons?: number | null; goodCartons?: number | null; pickedCartons?: number | null; damagedCartons?: number | null; missingCartons?: number | null; physicalDispositionAppliedAt?: Date | null; approvalRequestId?: string | null; discrepancyVersion?: number };
-  type OutboundRow = { id: string; customerItemCode: string; itemName: string; lotNumber: string; sourceLocation: string; sourcePalletId: string; cartonCount: number; quantity: number; state: "expected" | "matched" | "missing" | "extra"; observedCartons?: number | null; observationState?: "pending" | "matched" | "mismatch"; sources: OutboundSource[] };
+  type OutboundRow = { id: string; customerItemCode: string; itemCode: string; itemName: string; lotNumber: string; sourceLocation: string; sourcePalletId: string; cartonCount: number; quantity: number; state: "expected" | "matched" | "missing" | "extra"; observedCartons?: number | null; observationState?: "pending" | "matched" | "mismatch"; sources: OutboundSource[] };
   type OutboundGroup = { palletId: string; status: "waiting" | "verified" | "mismatch"; manifest: OutboundRow[] };
   const rows: Array<Record<string, unknown>> = await db.select({
     manifestId: outboundPalletManifests.id, palletId: pallets.palletId, status: outboundPalletManifests.status,
-    rowId: outboundPalletManifestLines.id, customerItemCode: pickListItems.customerItemCode, itemName: items.description,
+    rowId: outboundPalletManifestLines.id, customerItemCode: pickListItems.customerItemCode, itemCode: outboundPalletManifestLines.itemCodeSnapshot, itemName: items.description,
     lotNumber: outboundPalletManifestLines.lotNumberSnapshot, sourceLocation: palletPickAllocations.locationLabelSnapshot,
     sourcePalletId: palletPickAllocations.sourcePalletIdSnapshot, cartons: outboundPalletManifestLines.cartonsExpected,
     quantity: outboundPalletManifestLines.quantityExpected, expectedQuantity: outboundPalletManifestLines.quantityExpected,
@@ -200,7 +200,7 @@ export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
           current.seenLineIds.add(lineId);
         }
       } else {
-        itemLotRows.set(itemLotKey, { group, itemId, lotId, seenLineIds: new Set([String(row.rowId)]), observedCartons: hasObservation ? Number(row.observedCartons) : null, observedQuantity: hasObservation ? Number(row.observedQuantity) : null, condition: hasObservation ? String(row.observationCondition) : null, row: { id: String(row.rowId), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"), itemName: String(row.itemName ?? ""), lotNumber: String(row.lotNumber ?? ""), sourceLocation: String(row.sourceLocation ?? ""), sourcePalletId: String(row.sourcePalletId ?? ""), cartonCount: Number(row.cartons), quantity: Number(row.quantity), state: "expected", observedCartons: null, observationState: "pending", sources: [] } });
+        itemLotRows.set(itemLotKey, { group, itemId, lotId, seenLineIds: new Set([String(row.rowId)]), observedCartons: hasObservation ? Number(row.observedCartons) : null, observedQuantity: hasObservation ? Number(row.observedQuantity) : null, condition: hasObservation ? String(row.observationCondition) : null, row: { id: String(row.rowId), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"), itemCode: String(row.itemCode ?? ""), itemName: String(row.itemName ?? ""), lotNumber: String(row.lotNumber ?? ""), sourceLocation: String(row.sourceLocation ?? ""), sourcePalletId: String(row.sourcePalletId ?? ""), cartonCount: Number(row.cartons), quantity: Number(row.quantity), state: "expected", observedCartons: null, observationState: "pending", sources: [] } });
       }
       const currentEntry = itemLotRows.get(itemLotKey)!;
       if (row.manifestSourceId && !currentEntry.row.sources.some((source) => source.manifestSourceId === String(row.manifestSourceId))) {

@@ -118,15 +118,14 @@ export function PickListInteractiveChecklist({
               {/* Line Details */}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2 break-words">
+                  <div className="flex min-w-0 flex-col items-start gap-1 break-words">
                     <span className="font-mono text-headline-sm font-bold text-on-surface">
-                      {item.itemCode}
+                      {item.customerItemCode || "Customer part number not recorded"}
                     </span>
-                    {item.customerItemCode && (
-                      <span className="font-mono text-body-md text-text-grey">
-                        (Cust: {item.customerItemCode})
-                      </span>
-                    )}
+                    <span className="font-body text-body-sm text-text-grey">
+                      Internal item code · <span className="font-mono font-semibold">{item.itemCode}</span>
+                    </span>
+                    <span className="font-body text-body-md text-on-surface">{item.itemDescription ?? "Description not recorded"}</span>
                   </div>
                   <span
                     className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-label text-body-md font-bold uppercase tracking-wide ${

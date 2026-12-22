@@ -137,7 +137,12 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
             <h3 className="font-heading text-headline-sm font-bold text-on-surface">Committed pick lines</h3>
             {items.map((item, index) => (
               <article key={item.id} className="min-w-0 rounded-2xl border border-outline-variant bg-surface-white p-4 text-body-md text-on-surface">
-                <h4 className="wrap-break-word font-mono text-body-lg font-bold">{index + 1}. {item.itemCode}</h4>
+                <h4 className="wrap-break-word font-mono text-body-lg font-bold">
+                  {index + 1}. {item.customerItemCode || "Customer part number not recorded"}
+                </h4>
+                <p className="mt-1 wrap-break-word">
+                  Internal item code · <span className="font-mono font-semibold">{item.itemCode}</span>
+                </p>
                 {item.itemDescription && <p className="mt-1 wrap-break-word">{item.itemDescription}</p>}
                 <dl className="mt-3 space-y-2 border-t border-border pt-3">
                   {[["Location", item.locationLabel], ["Lot", item.lotNumber], ["Boxes", item.numberOfBoxes], ["Units", item.qty], ["Manufactured", item.manufactureDate ?? "Not provided"], ["Expiry", item.expiryDate ?? "Not provided"]].map(([label, value]) => (

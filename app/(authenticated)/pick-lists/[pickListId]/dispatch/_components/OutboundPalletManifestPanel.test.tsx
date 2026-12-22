@@ -8,7 +8,7 @@ import { OutboundPalletManifestPanel, type OutboundPalletCard } from "./Outbound
 const pallets: OutboundPalletCard[] = [{
   palletId: "OUT-1",
   status: "waiting",
-  manifest: [{ id: "row-1", customerItemCode: "CUST-1", itemName: "Widget", lotNumber: "LOT-1", sourceLocation: "A-01", sourcePalletId: "SRC-1", cartonCount: 3, quantity: 30, state: "matched", observationState: "pending", sources: [{ manifestLineId: "row-1", manifestSourceId: "source-1", allocationId: "allocation-1", sourcePalletId: "pallet-uuid-1", palletContentId: "content-1", sourceLocationId: "location-1", sourcePalletLabel: "SRC-1", sourceLocationLabel: "A-01", cartons: 3 }] }],
+  manifest: [{ id: "row-1", customerItemCode: "CUST-1", itemCode: "ITEM-1", itemName: "Widget", lotNumber: "LOT-1", sourceLocation: "A-01", sourcePalletId: "SRC-1", cartonCount: 3, quantity: 30, state: "matched", observationState: "pending", sources: [{ manifestLineId: "row-1", manifestSourceId: "source-1", allocationId: "allocation-1", sourcePalletId: "pallet-uuid-1", palletContentId: "content-1", sourceLocationId: "location-1", sourcePalletLabel: "SRC-1", sourceLocationLabel: "A-01", cartons: 3 }] }],
 }];
 
 describe("outbound item/lot attestation", () => {
