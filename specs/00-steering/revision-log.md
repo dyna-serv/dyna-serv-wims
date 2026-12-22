@@ -4323,3 +4323,18 @@ Applied the independent forward repair to production project
 resolves `manifest_line_id` and both child triggers remain installed. The
 production ledger now contains 90 rows. Remaining workflow candidates require
 separate validation; this change does not post or rewrite stock.
+
+## 2026-12-22 — Pick-list notification trigger permission repair
+
+Company production logs showed pick-list inserts rolling back inside
+`enqueue_notification_workflow_event()` because its `SECURITY DEFINER` owner
+could execute `auth.uid()` but lacked `USAGE` on schema `auth`. The source for
+0149 already includes this grant; live privilege inspection found it missing
+on `notification_outbox_definer`. The ledgered grant migration
+`20261222051048_restore_notification_outbox_auth_usage` did not change the
+Supabase-owned schema ACL. Applied
+`20261222051525_notification_trigger_read_jwt_claims` to company project
+`zxcofgceiwgdfnzlzkku`; the trigger now reads the transaction-local JWT `sub`
+claim directly. Live inspection confirmed the function remains owned by
+`notification_outbox_definer`, remains `SECURITY DEFINER`, and no longer calls
+`auth.uid()`. Pick/dispatch behavior and actor attribution are unchanged.

@@ -462,3 +462,21 @@ therefore unresolved. This remains candidate work; none of these SQL changes
 were applied to production. Production application remains blocked by both
 runtime verification and the unresolved full source-to-ledger comparison and
 trusted historical replay baseline recorded above.
+
+## 2026-12-22 — Pick-list notification trigger permission repair
+
+The company project `zxcofgceiwgdfnzlzkku` logged pick-list inserts rolling
+back in `public.enqueue_notification_workflow_event()` because its
+`notification_outbox_definer` owner had `EXECUTE` on `auth.uid()` but lacked
+`USAGE` on schema `auth`. The function is `SECURITY DEFINER`, so the missing
+owner privilege prevented pick-list creation. The existing
+`0149_notification_outbox_jobs` source already grants this privilege, but the
+company project’s `postgres` role cannot grant access to the Supabase-owned
+`auth` schema. The ledgered grant attempt
+`20261222051048_restore_notification_outbox_auth_usage` did not change the
+schema ACL. The follow-up migration
+`20261222051525_notification_trigger_read_jwt_claims` replaces the trigger
+body to read the transaction-local JWT `sub` claim directly. The migration was
+applied to company project `zxcofgceiwgdfnzlzkku`; live function inspection
+confirmed the existing `notification_outbox_definer` owner and `SECURITY
+DEFINER` mode remain, while the trigger no longer calls `auth.uid()`.
