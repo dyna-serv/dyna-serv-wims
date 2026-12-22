@@ -28,10 +28,11 @@ import type {
 import { userFacingError } from "@/lib/ui/user-messages";
 import { createClient } from "@/lib/supabase/client";
 import { MigrationPalletizeStep } from "./MigrationPalletizeStep";
+import { modelAwareMappingField } from "@/lib/migration/workbook-structure";
 
 const roles: Array<{ value: MigrationSheetRole; label: string }> = [
-  { value: "master_data", label: "Materials, organizations, or locations" },
-  { value: "opening_snapshot", label: "Opening inventory" },
+  { value: "master_data", label: "Master data" },
+  { value: "opening_snapshot", label: "Opening stock" },
   { value: "incoming_history", label: "Receiving" },
   { value: "outgoing_history", label: "Outgoing" },
   { value: "reconciliation_evidence", label: "Compare totals" },
@@ -43,7 +44,8 @@ const models: Array<{ value: MigrationInventoryModel; label: string }> = [
   { value: "supplies", label: "Supplies" },
 ];
 const fieldLabels: Record<string, string> = {
-  item_code: "Internal item code", customer_item_code: "Customer item code",
+  item_code: "WIMS item code", customer_item_code: "End-customer item code",
+  supplier_item_code: "Supplier item code", dsgc_item_number: "DSGC part number (company-assigned)",
   item_name: "Item name or description", category: "Category", party_code: "Organization code",
   party_name: "Organization name", party_role: "Organization type",
   quantity: "Quantity", movement_date: "Movement date", lot_number: "Lot or batch number",
@@ -65,7 +67,10 @@ const purposeLabels: Record<MigrationSheetRole, string> = {
   archive_only: "Keep for reference",
 };
 function headerCouldMatchField(header: string, field: string) {
-  const value = header.toLocaleLowerCase();
+  const value = header.toLocaleLowerCase().replaceAll("-", " ");
+  if (field === "supplier_item_code") return /supplier|vendor/.test(value) && /item|part|material|product|code|number|no\b/.test(value) || /item|part|material|product/.test(value) && /code|number|no\b/.test(value);
+  if (field === "dsgc_item_number") return /dsgc|internal|company/.test(value) && /item|part|code|number|no\b/.test(value) || /supplier|vendor/.test(value) && /item|part|code|number|no\b/.test(value) || /item|part|material|product/.test(value) && /code|number|no\b/.test(value);
+  if (field === "customer_item_code") return /end.?customer|buyer|customer/.test(value) && /item|part|material|product|code|number|no\b/.test(value);
   if (field === "item_code") return /item|material|product|part|sku|stock code/.test(value);
   if (field === "quantity") return /quantity|qty|balance|on hand|received|issued|shipped/.test(value);
   if (field === "movement_date") return /date|dated|posting|transaction/.test(value);
@@ -78,8 +83,8 @@ function headerCouldMatchField(header: string, field: string) {
 type Organization = { id: string; name: string };
 type ScopeDraft = {
   organizationPartyId: string;
-  flowType: MigrationInventoryModel;
-  profileRole: MigrationSheetRole;
+  flowType: MigrationInventoryModel | "";
+  profileRole: MigrationSheetRole | "";
   boundaryMode: "snapshot" | "interval";
   cutoffDate: string;
   endDate: string;
@@ -125,12 +130,9 @@ export function MigrationWizard() {
   );
   const [file, setFile] = useState<File | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
-  const [selectedSheets, setSelectedSheets] = useState<string[]>([]);
-  const [selectedBillingSheets, setSelectedBillingSheets] = useState<string[]>([]);
   const [columnOverrides, setColumnOverrides] = useState<ColumnOverride>({});
   const [fieldSources, setFieldSources] = useState<FieldSource>({});
   const [showAllSourceColumns, setShowAllSourceColumns] = useState(false);
-  const [stageSheetSelections, setStageSheetSelections] = useState<Record<number, string[]>>({});
   const [profileKey, setProfileKey] = useState("");
   const [scopes, setScopes] = useState<Record<string, ScopeDraft>>({});
   const [aiMappingSuggestions, setAiMappingSuggestions] = useState<MigrationColumnMappingSuggestion[]>([]);
@@ -207,11 +209,10 @@ export function MigrationWizard() {
     if (!discovery) return [];
     const grouped = new Map<string, { draft: ScopeDraft; sheets: string[] }>();
     for (const sheet of discovery.sheets) {
-      if (!selectedSheets.includes(sheet.name) && !selectedBillingSheets.includes(sheet.name)) continue;
       const draft = scopes[sheet.name];
       if (!draft) continue;
       const inferred = [
-        ...sheet.mappingSuggestions.map(({ columnIndex, canonicalField }) => [columnIndex, columnOverrides[sheet.name]?.[columnIndex] ?? canonicalField]),
+        ...sheet.mappingSuggestions.map(({ columnIndex, sourceHeader, canonicalField }) => [columnIndex, columnOverrides[sheet.name]?.[columnIndex] ?? (draft.flowType ? modelAwareMappingField(sourceHeader, draft.flowType) ?? canonicalField : canonicalField)]),
         ...aiMappingSuggestions.filter((suggestion) => suggestion.sheetName === sheet.name && suggestion.decisionStatus === "accepted").map(({ sourceColumnIndex, canonicalField }) => [sourceColumnIndex, canonicalField]),
       ];
       const key = `${draft.organizationPartyId}:${draft.flowType}:${draft.profileRole}:${draft.boundaryMode}:${draft.cutoffDate}:${draft.endDate}:${JSON.stringify(inferred)}`;
@@ -220,7 +221,7 @@ export function MigrationWizard() {
       grouped.set(key, found);
     }
     return [...grouped.values()];
-  }, [aiMappingSuggestions, columnOverrides, discovery, scopes, selectedBillingSheets, selectedSheets]);
+  }, [aiMappingSuggestions, columnOverrides, discovery, scopes]);
 
   function discover() {
     if (!file) return;
@@ -251,10 +252,10 @@ export function MigrationWizard() {
             response.discovery.sheets.map((sheet) => [
               sheet.name,
               {
-                organizationPartyId: organizations.length === 1 ? organizations[0].id : "",
-                flowType: "vmi",
-                profileRole: sheet.detectedRole ?? "archive_only",
-                boundaryMode: sheet.detectedRole === "incoming_history" || sheet.detectedRole === "outgoing_history" ? "interval" : "snapshot",
+                organizationPartyId: "",
+                flowType: "",
+                profileRole: "",
+                boundaryMode: "snapshot",
                 cutoffDate: "",
                 endDate: "",
               },
@@ -262,11 +263,8 @@ export function MigrationWizard() {
           ),
         );
         setColumnOverrides({});
-        setSelectedSheets([]);
-        setSelectedBillingSheets([]);
         setFieldSources({});
         setShowAllSourceColumns(false);
-        setStageSheetSelections({});
         setStep(0);
         setImportPanel("review");
       } catch (error) {
@@ -290,7 +288,15 @@ export function MigrationWizard() {
       setAiMappingLoading(true);
       setAiMappingMessage("Checking unclear headers with AI. Workbook rows and cell values are not sent.");
       try {
-        const response = await suggestMigrationColumnMappings({ sourcePath: discovery.sourcePath, sourceFileName: discovery.sourceFileName });
+        const response = await suggestMigrationColumnMappings({
+          sourcePath: discovery.sourcePath,
+          sourceFileName: discovery.sourceFileName,
+          sheetRoles: discovery.sheets.map((sheet) => ({
+            sheetName: sheet.name,
+            profileRole: scopes[sheet.name]?.profileRole ?? "",
+            flowType: scopes[sheet.name]?.flowType ?? "",
+          })),
+        });
         if (!response.ok) {
           setAiMappingMessage(userFacingError(response.error, "AI column suggestions could not be saved. Continue with manual mapping."));
           return;
@@ -318,8 +324,18 @@ export function MigrationWizard() {
   }
   function mapSheet() {
     if (!discovery || !profile) return;
+    const incomplete = activeScopes.find(({ draft }) =>
+      !draft.organizationPartyId || !draft.flowType || !draft.profileRole ||
+      (["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole) &&
+        (!draft.cutoffDate || (draft.boundaryMode === "interval" && (!draft.endDate || draft.endDate < draft.cutoffDate)))),
+    );
+    if (incomplete) {
+      setMessage("Complete the organization, inventory model, treatment, and required dates for every sheet before reviewing mappings.");
+      return;
+    }
     const mappingsForSheet = (name: string) => {
       const sheet = discovery.sheets.find((candidate) => candidate.name === name);
+      const draft = scopes[name];
       if (!sheet) return [];
       return sheet.mappingSuggestions.flatMap((suggestion) => {
         const override = columnOverrides[name]?.[suggestion.columnIndex];
@@ -327,7 +343,9 @@ export function MigrationWizard() {
           candidate.sheetName === name && candidate.sourceColumnIndex === suggestion.columnIndex && candidate.decisionStatus === "accepted");
         const canonicalField = Object.prototype.hasOwnProperty.call(columnOverrides[name] ?? {}, suggestion.columnIndex)
           ? override
-          : suggestion.canonicalField ?? acceptedAi?.canonicalField ?? null;
+          : ((suggestion.confidence === "high" || (draft?.flowType && modelAwareMappingField(suggestion.sourceHeader, draft.flowType)))
+            ? (draft?.flowType ? modelAwareMappingField(suggestion.sourceHeader, draft.flowType) ?? suggestion.canonicalField : suggestion.canonicalField)
+            : null) ?? acceptedAi?.canonicalField ?? null;
         return canonicalField ? [{
           sourceHeader: suggestion.sourceHeader,
           sourceColumnIndex: suggestion.columnIndex,
@@ -340,12 +358,10 @@ export function MigrationWizard() {
       ({ draft, sheets }) => ({
         sheetNames: sheets,
         organizationPartyId: draft.organizationPartyId,
-        flowType: draft.flowType,
-        profileRole: draft.profileRole,
+        flowType: draft.flowType as MigrationInventoryModel,
+        profileRole: draft.profileRole as MigrationSheetRole,
         boundary:
-          draft.profileRole === "opening_snapshot" ||
-          draft.profileRole === "incoming_history" ||
-          draft.profileRole === "outgoing_history"
+          ["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole)
             ? draft.boundaryMode === "interval"
               ? {
                   kind: "movement_interval",
@@ -445,15 +461,21 @@ export function MigrationWizard() {
       );
     });
   }
-  const stepLabels = ["Organization Detection", "Material Identification", "Inventory & Movements", "Billing Data", "Review & Import"];
+  const stepLabels = ["Sheet Setup", "Item Mapping", "Inventory & Movements", "Billing Data", "Review & Import"];
   const summaries = review?.scopes ?? [];
   const hasOpening = summaries.some((scope) => scope.openingCount > 0);
+  const scopeSetupComplete = Boolean(discovery?.sheets.length) && discovery!.sheets.every((sheet) => {
+    const draft = scopes[sheet.name];
+    return Boolean(draft?.organizationPartyId && draft.flowType && draft.profileRole) &&
+      (!draft || !["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole) ||
+        Boolean(draft.cutoffDate && (draft.boundaryMode !== "interval" || (draft.endDate && draft.endDate >= draft.cutoffDate))));
+  });
   const currentStep = step;
   const candidateSheets = (stage: number) => {
     if (!discovery) return [];
     const fieldsByStage = [
       new Set(["party_code", "party_name", "party_role", "owner_party", "counterparty"]),
-      new Set(["item_code", "customer_item_code", "item_name", "category", "spq", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm"]),
+      new Set(["item_code", "customer_item_code", "supplier_item_code", "dsgc_item_number", "item_name", "category", "spq", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm"]),
       new Set(["quantity", "lot_number", "movement_date", "location", "owner_party", "counterparty"]),
       new Set(["price", "reference", "commercial_invoice_no", "ar_reference_no"]),
       new Set<string>(),
@@ -471,25 +493,31 @@ export function MigrationWizard() {
     return [...matchedSheets, ...discovery.sheets.filter((sheet) => !matchedSheets.includes(sheet))];
   };
   const stageFields: string[][] = [
-    ["party_name", "party_code", "party_role", "owner_party", "counterparty"],
-    ["item_code", "customer_item_code", "item_name", "category", "spq", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm"],
+    [],
+    ["party_name", "party_code", "party_role", "item_code", "customer_item_code", "supplier_item_code", "dsgc_item_number", "item_name", "category", "spq", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm"],
     ["item_code", "quantity", "lot_number", "movement_date", "location", "owner_party", "counterparty"],
     ["price", "reference", "commercial_invoice_no", "ar_reference_no"],
   ];
   const requiredFieldSets = [
-    new Set(["party_name"]),
+    new Set<string>(),
     new Set(["item_code", "item_name"]),
     new Set(["item_code", "quantity", "lot_number", "movement_date", "location"]),
   ];
 
-  const fieldCandidates = (field: string) => (discovery?.sheets ?? []).filter((sheet) => !(stageSheetSelections[step]?.length) || stageSheetSelections[step].includes(sheet.name)).flatMap((sheet) =>
-    sheet.mappingSuggestions.filter((suggestion) => suggestion.canonicalField === field || (showAllSourceColumns && suggestion.sourceHeader)).map((suggestion) => ({
+  const fieldCandidates = (field: string) => (discovery?.sheets ?? []).flatMap((sheet) => sheet.mappingSuggestions.flatMap((suggestion) => {
+    const model = scopes[sheet.name]?.flowType;
+    const modelAwareField = model ? modelAwareMappingField(suggestion.sourceHeader, model) : null;
+    const effectiveField = modelAwareField ?? suggestion.canonicalField;
+    const modelResolved = Boolean(modelAwareField);
+    const relevant = modelResolved ? effectiveField === field : effectiveField === field || showAllSourceColumns || headerCouldMatchField(suggestion.sourceHeader, field);
+    if (!relevant) return [];
+    return [{
       key: `${sheet.name}::${suggestion.columnIndex}`,
       sheet,
-      suggestion,
-      detected: suggestion.canonicalField === field,
-    })),
-  ).filter((candidate) => candidate.detected || showAllSourceColumns || headerCouldMatchField(candidate.suggestion.sourceHeader, field));
+      suggestion: { ...suggestion, canonicalField: effectiveField },
+      detected: effectiveField === field && (suggestion.confidence === "high" || modelResolved),
+    }];
+  }));
 
   function applyFieldSource(field: string, sourceKey: string) {
     if (!discovery) return;
@@ -497,7 +525,6 @@ export function MigrationWizard() {
     const [sheetName, columnText] = sourceKey.split("::");
     const columnIndex = Number(columnText);
     if (!sheetName || !Number.isInteger(columnIndex)) return;
-    setStageSheetSelections((current) => ({ ...current, [step]: [...new Set([...(current[step] ?? []), sheetName])] }));
     setColumnOverrides((current) => {
       const next: ColumnOverride = { ...current };
       for (const [index, mappedField] of Object.entries(next[sheetName] ?? {})) if (mappedField === field) next[sheetName][Number(index)] = null;
@@ -630,28 +657,88 @@ export function MigrationWizard() {
             <div><h2 className="font-heading text-title-md font-semibold">{stepLabels[step]}</h2><p className="mt-1 font-body text-body-sm text-text-grey">{discovery.sourceFileName} · {discovery.sheets.length} sheets checked</p></div>
             <span className="font-body text-body-sm text-text-grey">{step + 1} of 5</span>
           </header>
-          <details open className="rounded-lg border border-outline-variant">
-            <summary className="cursor-pointer px-3 py-2 font-label text-label font-semibold">Detected sheets <span className="font-body font-normal text-text-grey">· {discovery.sheets.length}</span></summary>
-            <div className="divide-y divide-outline-variant border-t border-outline-variant">
-              {discovery.sheets.map((sheet) => {
-                const selected = stageSheetSelections[step]?.includes(sheet.name) ?? false;
-                const role = sheet.detectedRole ? purposeLabels[sheet.detectedRole] : sheet.name;
-                return <div key={`${step}:${sheet.name}`} className="px-3 py-2">
-                  <label className="flex min-h-10 cursor-pointer items-center gap-3"><input type="checkbox" checked={selected} onChange={(event) => { const checked = event.target.checked; setStageSheetSelections((current) => ({ ...current, [step]: checked ? [...new Set([...(current[step] ?? []), sheet.name])] : (current[step] ?? []).filter((name) => name !== sheet.name) })); if (!checked) setFieldSources((current) => Object.fromEntries(Object.entries(current).filter(([key, source]) => !key.startsWith(`${step}:`) || source.split("::")[0] !== sheet.name))); }} className="h-5 w-5 accent-brand-blue" /><span className="min-w-0 flex-1"><span className="block truncate font-label text-label font-semibold">{sheet.name}</span><span className="font-body text-xs text-text-grey">{role} · {sheet.rowCount} rows · {sheet.mappingSuggestions.length} columns</span></span><span className="font-body text-xs text-text-grey">{selected ? "Columns shown" : sheet.detectedRole ? "Detected" : "Review"}</span></label>
-                  {selected && <div className="mt-2 max-h-80 space-y-3 overflow-y-auto border-l-2 border-brand-blue/30 pl-3">{sheet.mappingSuggestions.map((suggestion) => { const examples = sheet.distinctSampleValues?.[suggestion.columnIndex] ?? sheet.sampleRows.map((row) => row[suggestion.sourceHeader] ?? "").filter(Boolean); return <div key={`${sheet.name}:${suggestion.columnIndex}`}><p className="font-label text-label font-semibold text-on-surface">{suggestion.sourceHeader || `Column ${suggestion.columnIndex + 1}`}</p><p className="mt-0.5 break-words font-body text-body-sm text-text-grey">{examples.slice(0, 6).join(" · ") || "No sample values"}</p></div>; })}{sheet.mappingSuggestions.length === 0 && <p className="font-body text-body-sm text-text-grey">No columns were detected in this sheet.</p>}</div>}
-                </div>;
-              })}
+          {step === 0 ? (
+            <div className="space-y-3">
+              <p className="font-body text-body-sm text-text-grey">Choose how each sheet should be imported. Workbook names and contents can suggest column mappings, but they do not choose the organization, inventory model, or treatment.</p>
+              <p className="font-body text-xs text-text-grey">Opening stock uses a cutoff date. Receiving and outgoing history use a from and through date.</p>
+              <div className="space-y-3">
+                {discovery.sheets.map((sheet) => {
+                  const draft = scopes[sheet.name];
+                  if (!draft) return null;
+                  return (
+                    <section key={sheet.name} className="rounded-lg border border-outline-variant p-3 sm:p-4">
+                      <div className="mb-3 flex items-baseline justify-between gap-3">
+                        <h3 className="font-label text-label font-semibold">{sheet.name}</h3>
+                        <span className="font-body text-xs text-text-grey">{sheet.rowCount.toLocaleString()} rows</span>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="block font-label text-label font-semibold">Organization
+                          <select value={draft.organizationPartyId} onChange={(event) => updateScope(sheet.name, { organizationPartyId: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-3 font-body font-normal">
+                            <option value="">Choose organization</option>
+                            {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+                          </select>
+                        </label>
+                        <label className="block font-label text-label font-semibold">Inventory model
+                          <select value={draft.flowType} onChange={(event) => updateScope(sheet.name, { flowType: event.target.value as MigrationInventoryModel | "" })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-3 font-body font-normal">
+                            <option value="">Choose model</option>
+                            {models.map((model) => <option key={model.value} value={model.value}>{model.label}</option>)}
+                          </select>
+                        </label>
+                        <label className="block font-label text-label font-semibold">Import treatment
+                          <select value={draft.profileRole} onChange={(event) => updateScope(sheet.name, { profileRole: event.target.value as MigrationSheetRole | "", boundaryMode: ["incoming_history", "outgoing_history"].includes(event.target.value) ? "interval" : "snapshot" })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-3 font-body font-normal">
+                            <option value="">Choose treatment</option>
+                            {roles.map((role) => <option key={role.value} value={role.value}>{purposeLabels[role.value]}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      {draft.profileRole && ["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole) && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_1fr]">
+                        <label className="block font-label text-label font-semibold">Date boundary
+                          <select value={draft.boundaryMode} onChange={(event) => updateScope(sheet.name, { boundaryMode: event.target.value as "snapshot" | "interval", cutoffDate: "", endDate: "" })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-3 font-body font-normal">
+                            <option value="snapshot">Opening snapshot at cutoff</option>
+                            <option value="interval">Movement interval</option>
+                          </select>
+                        </label>
+                        <label className="block font-label text-label font-semibold">{draft.boundaryMode === "interval" ? "From date" : "Cutoff date"}<input type="date" value={draft.cutoffDate} onChange={(event) => updateScope(sheet.name, { cutoffDate: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-3 font-body font-normal" /></label>
+                        {draft.boundaryMode === "interval" && <label className="block font-label text-label font-semibold">Through date<input type="date" value={draft.endDate} onChange={(event) => updateScope(sheet.name, { endDate: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-outline bg-white px-3 font-body font-normal" /></label>}
+                      </div>}
+                    </section>
+                  );
+                })}
+              </div>
             </div>
-          </details>
+          ) : (
+          <>
+          {step > 0 && <details className="rounded-lg border border-outline-variant">
+            <summary className="cursor-pointer px-3 py-2 font-label text-label font-semibold">Sheets in this migration <span className="font-body font-normal text-text-grey">· {discovery.sheets.length}</span></summary>
+            <ul className="divide-y divide-outline-variant border-t border-outline-variant">
+              {discovery.sheets.map((sheet) => {
+                const scope = scopes[sheet.name];
+                return <li key={sheet.name} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
+                  <span className="font-label text-label font-semibold">{sheet.name}</span>
+                  <span className="font-body text-xs text-text-grey">{scope?.profileRole ? purposeLabels[scope.profileRole] : "Treatment not set"} · {scope?.flowType?.toUpperCase() || "Model not set"} · {sheet.rowCount} rows</span>
+                </li>;
+              })}
+            </ul>
+          </details>}
           {step < 3 && <div className="divide-y divide-outline-variant rounded-lg border border-outline-variant">
             {(stageFields[step] ?? []).map((field) => {
               const candidates = fieldCandidates(field);
+              const hasOperationalScope = activeScopes.some(({ draft }) => ["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole));
+              const hasTradingItemScope = activeScopes.some(({ draft }) => draft.flowType === "trading" && ["master_data", "opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole));
+              const hasNonTradingItemScope = activeScopes.some(({ draft }) => draft.flowType !== "trading" && ["master_data", "opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole));
+              const required = field === "item_code"
+                ? hasNonTradingItemScope
+                : field === "dsgc_item_number"
+                  ? hasTradingItemScope
+                  : field === "item_name"
+                    ? activeScopes.some(({ draft }) => draft.profileRole === "master_data")
+                    : hasOperationalScope && (requiredFieldSets[step]?.has(field) ?? false);
+              if (candidates.length === 0 && !required) return null;
               const explicitSource = candidates.find((candidate) => candidate.key === fieldSources[`${step}:${field}`]);
               const highConfidenceCandidates = candidates.filter((candidate) => candidate.detected && candidate.suggestion.confidence === "high");
               const detectedSource = explicitSource ?? (highConfidenceCandidates.length === 1 ? highConfidenceCandidates[0] : undefined);
               const selectedKey = detectedSource?.key ?? "";
               const selected = detectedSource ?? candidates[0];
-              const required = requiredFieldSets[step]?.has(field) ?? false;
               const missing = required && (!detectedSource || !detectedSource.detected);
               const samples = selected?.sheet.distinctSampleValues?.[selected.suggestion.columnIndex] ?? selected?.sheet.sampleRows.map((row) => row[selected.suggestion.sourceHeader] ?? "").filter(Boolean) ?? [];
               return <div key={field} className={`grid gap-2 p-3 sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.5fr)_minmax(180px,1fr)] sm:items-center ${missing ? "bg-warning/5" : ""}`}>
@@ -661,12 +748,13 @@ export function MigrationWizard() {
               </div>;
             })}
           </div>}
-          {step === 0 && <div className="rounded-lg border border-outline-variant p-3"><h3 className="font-label text-label font-semibold">Organizations by source sheet</h3><div className="mt-2 space-y-2">{discovery.sheets.filter((sheet) => sheet.mappingSuggestions.some((item) => ["party_name", "party_code"].includes(item.canonicalField ?? ""))).map((sheet) => { const draft = scopes[sheet.name]; if (!draft) return null; const found = sheet.mappingSuggestions.find((item) => ["party_name", "party_code"].includes(item.canonicalField ?? "")); return <div key={sheet.name} className="grid gap-2 sm:grid-cols-[1fr_1fr]"><p className="self-center font-body text-body-sm">{sheet.name} · {found?.sourceHeader} · {(sheet.distinctSampleValues?.[found?.columnIndex ?? -1] ?? []).slice(0, 4).join(" · ")}</p><select aria-label={`Organization for ${sheet.name}`} value={draft.organizationPartyId} onChange={(event) => updateScope(sheet.name, { organizationPartyId: event.target.value })} className="min-h-10 rounded-lg border border-outline bg-white px-2 font-body text-body-sm"><option value="">Choose organization if known</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}</select></div>; })}</div></div>}
           {step === 3 && <div className="rounded-lg border border-outline-variant p-3"><h3 className="font-label text-label font-semibold">Billing references found</h3><p className="mt-1 font-body text-body-sm text-text-grey">Optional · rates and calculated totals stay with the source and never create stock movements.</p><ul className="mt-2 space-y-1 font-body text-body-sm">{discovery.sheets.filter((sheet) => /rate|billing|soa|cbm ledger|storage ledger/i.test(sheet.name) || sheet.mappingSuggestions.some((item) => item.canonicalField === "price")).map((sheet) => <li key={sheet.name}>{sheet.name} · {sheet.rowCount} rows · reference only</li>)}</ul>{!discovery.sheets.some((sheet) => /rate|billing|soa|cbm ledger|storage ledger/i.test(sheet.name) || sheet.mappingSuggestions.some((item) => item.canonicalField === "price")) && <p className="mt-2 font-body text-body-sm text-text-grey">No billing references detected.</p>}</div>}
-          {step === 2 && discovery.sheets.some((sheet) => /\binventory\b/i.test(sheet.name)) && discovery.sheets.some((sheet) => /^(in|out)$/i.test(sheet.name.trim()) || ["incoming_history", "outgoing_history"].includes(sheet.detectedRole ?? "")) && <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 font-body text-body-sm">Inventory may be a total of the IN/OUT sheets. The import checks date ranges and overlap before stock is committed.</p>}
-          {(step === 1 || step === 2) && organizations.length > 1 && <div className="rounded-lg border border-outline-variant p-3"><h3 className="font-label text-label font-semibold">Organization for each source sheet</h3><div className="mt-2 space-y-2">{discovery.sheets.filter((sheet) => step === 1 ? sheet.mappingSuggestions.some((item) => ["item_code", "customer_item_code", "item_name"].includes(item.canonicalField ?? "")) : ["opening_snapshot", "incoming_history", "outgoing_history"].includes(sheet.detectedRole ?? "") || sheet.mappingSuggestions.some((item) => ["quantity", "movement_date", "location"].includes(item.canonicalField ?? ""))).map((sheet) => { const draft = scopes[sheet.name]; if (!draft) return null; return <div key={sheet.name} className="grid gap-2 sm:grid-cols-[1fr_1fr]"><p className="self-center font-body text-body-sm">{sheet.name} · {sheet.rowCount} rows</p><select aria-label={`Organization for ${sheet.name}`} value={draft.organizationPartyId} onChange={(event) => updateScope(sheet.name, { organizationPartyId: event.target.value })} className="min-h-10 rounded-lg border border-outline bg-white px-2 font-body text-body-sm"><option value="">Choose organization</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}</select></div>; })}</div></div>}
-          {step === 2 && <details className="rounded-lg border border-outline-variant p-3"><summary className="cursor-pointer font-label text-label font-semibold">Advanced Mapping</summary><div className="mt-3 space-y-3"><label className="flex items-center gap-2 font-body text-body-sm"><input type="checkbox" checked={showAllSourceColumns} onChange={(event) => setShowAllSourceColumns(event.target.checked)} className="h-4 w-4 accent-brand-blue" />View all source columns in field selectors</label><div className="flex flex-wrap gap-2"><button type="button" onClick={requestAiMappings} disabled={pending || aiMappingLoading} className="min-h-10 rounded-lg border border-outline px-3 font-label text-label font-semibold">{aiMappingLoading ? "Checking headers…" : "Suggest unclear columns"}</button>{aiMappingMessage && <span role="status" className="self-center font-body text-body-sm text-text-grey">{aiMappingMessage}</span>}</div>{[...new Set(discovery.sheets.filter((sheet) => sheet.detectedRole && sheet.detectedRole !== "archive_only").map((sheet) => sheet.name))].map((name) => { const draft = scopes[name]; if (!draft) return null; return <fieldset key={name} className="rounded-lg bg-surface-grey p-3"><legend className="px-1 font-label text-label font-semibold">{name}</legend><label className="block font-label text-label font-semibold">Data purpose<select value={draft.profileRole} onChange={(event) => updateScope(name, { profileRole: event.target.value as MigrationSheetRole, boundaryMode: ["incoming_history", "outgoing_history"].includes(event.target.value) ? "interval" : "snapshot" })} className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-white px-2 font-body font-normal">{roles.map((role) => <option key={role.value} value={role.value}>{purposeLabels[role.value]}</option>)}</select></label><label className="mt-2 block font-label text-label font-semibold">Stock type<select value={draft.flowType} onChange={(event) => updateScope(name, { flowType: event.target.value as MigrationInventoryModel })} className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-white px-2 font-body font-normal">{models.map((model) => <option key={model.value} value={model.value}>{model.label}</option>)}</select></label>{["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole) && <div className="mt-2 grid gap-2 sm:grid-cols-2"><label>From / stock date<input type="date" value={draft.cutoffDate} onChange={(event) => updateScope(name, { cutoffDate: event.target.value })} className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-white px-2" /></label>{draft.boundaryMode === "interval" && <label>Through<input type="date" value={draft.endDate} onChange={(event) => updateScope(name, { endDate: event.target.value })} className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-white px-2" /></label>}</div>}</fieldset>; })}</div></details>}
-          <div className="flex justify-between gap-2"><button type="button" onClick={() => setStep(Math.max(0, step - 1) as 0 | 1 | 2 | 3)} disabled={step === 0 || Boolean(batchId)} className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold disabled:opacity-50">Back</button><button type="button" onClick={() => { if (step < 3) { const fields = stageFields[step] ?? []; const autoSources = fields.flatMap((field) => { const candidates = fieldCandidates(field).filter((candidate) => candidate.detected && candidate.suggestion.confidence === "high"); return candidates.length === 1 ? [candidates[0]!.sheet.name] : []; }); const names = [...new Set([...(stageSheetSelections[step] ?? []), ...Object.entries(fieldSources).filter(([key]) => key.startsWith(`${step}:`)).map(([, source]) => source.split("::")[0]), ...autoSources])]; setSelectedSheets([...new Set([...Object.values(stageSheetSelections).flat(), ...names])]); for (const name of names) { const detected = discovery.sheets.find((sheet) => sheet.name === name)?.detectedRole; updateScope(name, { profileRole: step < 2 ? "master_data" : detected && detected !== "archive_only" ? detected : "opening_snapshot" }); } setStep((step + 1) as 0 | 1 | 2 | 3 | 4); } else { const billing = stageSheetSelections[3] ?? []; setSelectedBillingSheets(billing); for (const name of billing) updateScope(name, { profileRole: "reconciliation_evidence" }); mapSheet(); } }} disabled={pending || (step === 3 && (!activeScopes.length || activeScopes.some(({ draft }) => !draft.organizationPartyId || (["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole) && (!draft.cutoffDate || (draft.boundaryMode === "interval" && (!draft.endDate || draft.endDate < draft.cutoffDate)))))))} className="min-h-11 rounded-lg bg-brand-blue px-5 font-label text-label font-semibold text-white disabled:opacity-50">{pending ? "Checking workbook…" : step === 3 ? "Review records" : "Continue"}</button></div>
+          {step === 2 && discovery.sheets.some((sheet) => scopes[sheet.name]?.profileRole === "opening_snapshot" && /inventory/i.test(sheet.name)) && discovery.sheets.some((sheet) => ["incoming_history", "outgoing_history"].includes(scopes[sheet.name]?.profileRole ?? "") && /^(in|out)$/i.test(sheet.name.trim())) && <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 font-body text-body-sm">Inventory may be a total of the IN/OUT sheets. The import checks date ranges and overlap before stock is committed.</p>}
+                    {step === 1 && <p className="rounded-lg border border-outline-variant bg-surface-grey/40 p-3 font-body text-body-sm text-text-grey">Item-code meaning follows the model you selected. VMI uses the customer's Item Code as the WIMS item code. Trading uses the company's DSGC part number; adopting a supplier code requires mapping it deliberately. Customer Item Code means the end-customer's code.</p>}
+          {step === 2 && <section className="rounded-lg border border-outline-variant p-3"><h3 className="font-label text-label font-semibold">Unclear columns</h3><p className="mt-1 font-body text-body-sm text-text-grey">Suggestions use the organization, model, and treatment you selected for each sheet. They use headers and column shape only; review every suggestion before it is applied.</p><label className="mt-2 flex min-h-10 items-center gap-2 font-body text-body-sm"><input type="checkbox" checked={showAllSourceColumns} onChange={(event) => setShowAllSourceColumns(event.target.checked)} className="h-4 w-4 accent-brand-blue" />Show all source columns in field selectors</label><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" onClick={requestAiMappings} disabled={pending || aiMappingLoading} className="min-h-10 rounded-lg border border-outline px-3 font-label text-label font-semibold">{aiMappingLoading ? "Checking headers…" : "Suggest unclear columns"}</button>{aiMappingMessage && <span role="status" className="font-body text-body-sm text-text-grey">{aiMappingMessage}</span>}</div></section>}
+          </>
+          )}
+          <div className="flex justify-between gap-2"><button type="button" onClick={() => setStep(Math.max(0, step - 1) as 0 | 1 | 2 | 3)} disabled={step === 0 || Boolean(batchId)} className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold disabled:opacity-50">Back</button><button type="button" onClick={() => { if (step === 0) { setMessage(""); setStep(1); } else if (step < 3) { setStep((step + 1) as 0 | 1 | 2 | 3 | 4); } else { mapSheet(); } }} disabled={pending || (step === 0 && !scopeSetupComplete) || (step === 3 && (!activeScopes.length || activeScopes.some(({ draft }) => !draft.organizationPartyId || (["opening_snapshot", "incoming_history", "outgoing_history"].includes(draft.profileRole) && (!draft.cutoffDate || (draft.boundaryMode === "interval" && (!draft.endDate || draft.endDate < draft.cutoffDate)))))))} className="min-h-11 rounded-lg bg-brand-blue px-5 font-label text-label font-semibold text-white disabled:opacity-50">{pending ? "Checking workbook…" : step === 3 ? "Review records" : "Continue"}</button></div>
         </section>
       )}
       {discovery && step === 4 && importPanel === "review" && (
@@ -760,7 +848,7 @@ export function MigrationWizard() {
             <p>Kept out or for reference: {review?.rows?.filter((row) => row.status === "excluded" || row.status === "evidence_only").length ?? 0}</p>
           </div>
           <div className="space-y-2">
-            {discovery?.sheets.filter((sheet) => selectedSheets.includes(sheet.name) || selectedBillingSheets.includes(sheet.name)).map((sheet) => {
+            {discovery?.sheets.map((sheet) => {
               const draft = scopes[sheet.name];
               const scope = review?.scopes?.find((candidate) =>
                 candidate.sheetNames.includes(sheet.name),
@@ -782,7 +870,7 @@ export function MigrationWizard() {
                   className="rounded-lg border border-outline-variant p-3"
                 >
                   <summary className="cursor-pointer font-label text-label font-semibold">
-                    {sheet.name} · {purposeLabels[draft?.profileRole ?? "archive_only"]}
+                    {sheet.name} · {draft?.profileRole ? purposeLabels[draft.profileRole] : "Treatment not set"}
                   </summary>
                   <p className="mt-2 font-body text-body-sm">
                     Organization:{" "}

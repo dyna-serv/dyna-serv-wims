@@ -1,4 +1,4 @@
-import type { MigrationSheetRole } from "./types";
+import type { MigrationInventoryModel, MigrationSheetRole } from "./types";
 
 export type MappingSuggestion = {
   columnIndex: number;
@@ -26,8 +26,10 @@ const aliases: Record<string, string[]> = {
   payment_terms: ["payment terms", "terms", "credit terms"],
   is_active: ["active", "active?", "is active"],
   notes: ["notes", "remarks", "comment"],
-  customer_item_code: ["customer item code", "customer part number", "customer material code", "client item code", "buyer item code"],
-  item_code: ["item code", "item id", "item ref", "item no", "item number", "sku", "part", "part no", "part number", "product code", "product no", "material code", "material no", "stock code", "article number"],
+  customer_item_code: ["customer part number", "customer material code", "client item code", "buyer item code", "end customer item code", "end-customer item code", "end customer part number", "end-customer part number"],
+  supplier_item_code: ["supplier item code", "supplier part number", "supplier part no", "supplier material code", "vendor item code", "vendor part number"],
+  dsgc_item_number: ["dsgc item number", "dsgc part number", "dsgc part no", "company item number", "company part number", "internal dsgc number"],
+  item_code: ["item code", "item id", "item ref", "item no", "item number", "sku", "product code", "product no", "material no", "stock code", "article number"],
   item_name: ["item name", "item description", "item desc", "product name", "product description", "product desc", "description", "material name", "material description"],
   category: ["category", "item category", "product category", "product group", "item group"],
   quantity: ["quantity", "qty", "quantity in", "qty in", "on hand", "on hand qty", "stock qty", "stock balance", "current stock", "available qty", "ending stock", "ending balance", "closing stock", "closing balance", "opening stock", "opening balance", "received qty", "quantity received", "qty received", "issued qty", "quantity issued", "qty issued", "shipped qty", "quantity shipped", "pcs", "units"],
@@ -56,6 +58,14 @@ const aliases: Record<string, string[]> = {
   reference: ["reference", "reference no", "document ref", "doc ref", "document no", "document number", "transaction no", "transaction number", "crf ref", "purchase order no", "po number"],
   price: ["price", "unit price", "unit cost", "selling price", "sell price", "sales rate", "rate", "unit rate"],
 };
+
+/** Resolve the one customer-code header whose meaning depends on the operator-selected model. */
+export function modelAwareMappingField(header: string, model: MigrationInventoryModel): string | null {
+  const normalized = header.toLocaleLowerCase().replaceAll("-", " ").replace(/[^a-z0-9]+/g, " ").trim();
+  if (/\bend customer\b/.test(normalized) || /\bbuyer item code\b/.test(normalized)) return "customer_item_code";
+  if (/^customer item code$/.test(normalized)) return model === "vmi" ? "item_code" : "customer_item_code";
+  return null;
+}
 
 function text(value: unknown): string {
   return value === null || value === undefined ? "" : String(value).trim();
@@ -89,7 +99,7 @@ function looksLikeItemCode(value: string): boolean {
 function suggestField(header: string, values: string[], sheetName: string, role?: MigrationSheetRole, allHeaders: string[] = []): { field: string; confidence: "high" | "review"; reason: string } | null {
   const normalized = key(header);
   if (/^(customer|client|buyer) (item|material|part|product) (code|id|number|no)$/.test(normalized)) {
-    return { field: "customer_item_code", confidence: "high", reason: "This is a customer-facing item identifier, separate from the internal WIMS item code." };
+    return { field: "customer_item_code", confidence: "review", reason: "Confirm whether this is the VMI customer's WIMS code or the end-customer's code using the selected inventory model." };
   }
   const sheetKey = key(sheetName);
   const headerKeys = allHeaders.map(key);
@@ -139,6 +149,7 @@ function suggestField(header: string, values: string[], sheetName: string, role?
   if (exact) {
     if (["volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"].includes(exact) && !itemMaster) return null;
     if (exact === "quantity" && /\b(box|carton|pallet|cbm)\b/.test(normalized) && !/\b(piece|pcs|unit)\b/.test(normalized)) return null;
+    if (exact === "item_code" && ["item code", "item id", "item number", "item no", "sku"].includes(normalized)) return { field: exact, confidence: "review", reason: "Confirm which organization supplied this code. VMI may use the customer-provided code as the WIMS item code; trading uses the company's DSGC number unless the supplier code is explicitly adopted." };
     return { field: exact, confidence: "high", reason: `Header matches ${exact.replaceAll("_", " ")}.` };
   }
 

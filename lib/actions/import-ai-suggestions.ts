@@ -15,9 +15,9 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { createClient } from "@/lib/supabase/server";
 import { matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import { callOpenRouter, isOpenRouterConfigured, isOpenRouterDataPolicyApproved } from "@/lib/ai/provider/openrouter";
-import { detectSheetRole, inspectSheetMatrix } from "@/lib/migration/workbook-structure";
+import { inspectSheetMatrix, modelAwareMappingField } from "@/lib/migration/workbook-structure";
 import { buildAiColumnMappingPrompt, parseAiColumnMappings, type AiMappingSheetInput } from "@/lib/migration/ai-column-mapping";
-import type { MigrationSheetRole } from "@/lib/migration/types";
+import type { MigrationInventoryModel, MigrationSheetRole } from "@/lib/migration/types";
 import * as XLSX from "xlsx";
 import {
   buildImportReviewMessages,
@@ -67,6 +67,18 @@ export async function suggestMigrationColumnMappings(input: unknown): Promise<
   if (!input || typeof input !== "object") return { ok: false, error: "The workbook reference is invalid." };
   const sourcePath = (input as Record<string, unknown>).sourcePath;
   const sourceFileName = (input as Record<string, unknown>).sourceFileName;
+    const scopeInput = (input as Record<string, unknown>).sheetRoles;
+    const validRoles = new Set<MigrationSheetRole>(["master_data", "opening_snapshot", "incoming_history", "outgoing_history", "reconciliation_evidence", "archive_only"]);
+    const validModels = new Set<MigrationInventoryModel>(["vmi", "trading", "supplies"]);
+    if (!Array.isArray(scopeInput) || scopeInput.length < 1 || scopeInput.length > 100 || scopeInput.some((entry) => {
+      if (!entry || typeof entry !== "object") return true;
+      const row = entry as Record<string, unknown>;
+      return typeof row.sheetName !== "string" || !validRoles.has(row.profileRole as MigrationSheetRole) || !validModels.has(row.flowType as MigrationInventoryModel);
+    })) return { ok: false, error: "Choose an organization, inventory model, and treatment for each sheet before requesting suggestions." };
+    const selectedScopes = new Map<string, { profileRole: MigrationSheetRole; flowType: MigrationInventoryModel }>(scopeInput.map((entry) => {
+      const row = entry as Record<string, unknown>;
+      return [row.sheetName as string, { profileRole: row.profileRole as MigrationSheetRole, flowType: row.flowType as MigrationInventoryModel }];
+    }));
   if (typeof sourcePath !== "string" || sourcePath.length > 500 || !sourcePath.startsWith("migration/") || sourcePath.includes("..") || typeof sourceFileName !== "string" || !/\.(xlsx|xls|csv)$/i.test(sourceFileName)) return { ok: false, error: "The workbook reference is invalid." };
   const resolver = await createPageResolver();
   const permissions = await Promise.all([requirePermission(resolver, "parties.manage"), requirePermission(resolver, "items.manage"), requirePermission(resolver, "locations.manage")]);
@@ -79,12 +91,14 @@ export async function suggestMigrationColumnMappings(input: unknown): Promise<
     if (download.error || !download.data) return { ok: false, error: "The uploaded workbook could not be read. Continue with the deterministic mappings." };
     const workbook = XLSX.read(Buffer.from(await download.data.arrayBuffer()), { type: "buffer", cellDates: false, raw: true });
     if (workbook.SheetNames.length > 12) return { ok: false, error: "AI can review up to 12 sheets per workbook request. Continue with the deterministic mappings for this workbook." };
-    const sheets: AiMappingSheetInput[] = workbook.SheetNames.slice(0, 12).map((name) => {
+    const sheets: AiMappingSheetInput[] = workbook.SheetNames.slice(0, 12).flatMap((name) => {
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name], { header: 1, defval: "", raw: true });
       const structure = inspectSheetMatrix(name, matrix);
-      const detectedRole: MigrationSheetRole | undefined = detectSheetRole(name, structure.headers);
-      return { name, detectedRole, headers: structure.headers.slice(0, 60), columnProfiles: columnShapeSummary(matrix, structure.headerRowNumber, Math.min(structure.headers.length, 60)), deterministicMappings: structure.mappingSuggestions.slice(0, 60).map(({ columnIndex, canonicalField }) => ({ columnIndex, canonicalField })) };
-    }).filter((sheet) => sheet.headers.length > 0 && sheet.deterministicMappings.some((mapping) => mapping.canonicalField === null));
+      const selected = selectedScopes.get(name);
+      if (!selected) return [];
+      const sheet: AiMappingSheetInput = { name, operatorRole: selected.profileRole, flowType: selected.flowType, headers: structure.headers.slice(0, 60), columnProfiles: columnShapeSummary(matrix, structure.headerRowNumber, Math.min(structure.headers.length, 60)), deterministicMappings: structure.mappingSuggestions.slice(0, 60).map(({ columnIndex, sourceHeader, canonicalField }) => ({ columnIndex, canonicalField: modelAwareMappingField(sourceHeader, selected.flowType) ?? canonicalField })) };
+      return sheet.headers.length > 0 && sheet.deterministicMappings.some((mapping) => mapping.canonicalField === null) ? [sheet] : [];
+    });
     if (sheets.length === 0) return { ok: true, suggestions: [] };
     const originalSheetNames = new Map(sheets.map((sheet, index) => [`Sheet ${index + 1}`, sheet.name]));
     const promptSheets = sheets.map((sheet, index) => ({ ...sheet, name: `Sheet ${index + 1}` }));

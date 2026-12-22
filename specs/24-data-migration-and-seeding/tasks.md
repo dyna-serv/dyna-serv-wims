@@ -32,6 +32,10 @@ The approved [field-based automatic detection amendment](amendment-field-based-a
 supersedes the sheet-card presentation. Its checklist is the current operator
 mapping contract; existing backend safeguards remain binding.
 
+The approved [operator-selected sheet scope and item identifiers amendment](amendment-operator-selected-sheet-scope-and-item-identifiers.md)
+supersedes detection-based organization/model/treatment defaults and clarifies
+the model-aware item-code contract.
+
 ## Confirmed Initial Decisions
 
 - [x] Organization is UBoT Incorporated Limited.

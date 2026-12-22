@@ -228,6 +228,11 @@ not be treated as an active synchronization source.
 
 ## Acceptance criteria
 
+The approved [operator-selected sheet scope and item identifiers amendment](amendment-operator-selected-sheet-scope-and-item-identifiers.md)
+adds mandatory per-sheet operator scope and the distinct VMI, customer,
+supplier, and company DSGC identifier semantics. Its acceptance criteria are
+binding alongside the historical and UX amendments below.
+
 - The supplied workbook can be dry-run through `ubot-vmi-v1` without changing
   canonical data.
 - Review output identifies all blocking mapping and data-quality errors with

@@ -20,7 +20,9 @@ export function validateMigrationScopes(scopes: MigrationSheetScopeInput[]): { o
       if (seen.has(key)) errors.push(`Sheet ${name} is assigned more than once.`);
       seen.add(key);
     }
-    if (scope.profileRole !== "archive_only" && scope.profileRole !== "reconciliation_evidence" && !scope.columnMappings.some((m) => m.required && (m.canonicalField === "item_code" || m.canonicalField === "customer_item_code"))) errors.push("Operational sheets require an internal or customer item code mapping.");
+    const hasCanonicalItemCode = scope.columnMappings.some((mapping) => mapping.required && mapping.canonicalField === "item_code");
+    const hasTradingDsgcCode = scope.flowType === "trading" && scope.columnMappings.some((mapping) => mapping.canonicalField === "dsgc_item_number");
+    if (scope.profileRole !== "archive_only" && scope.profileRole !== "reconciliation_evidence" && !hasCanonicalItemCode && !hasTradingDsgcCode) errors.push("Operational sheets require a WIMS item code mapping. Trading sheets can map the company DSGC part number.");
   }
   return errors.length ? { ok: false, errors } : { ok: true };
 }

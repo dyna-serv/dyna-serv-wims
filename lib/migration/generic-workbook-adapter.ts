@@ -72,7 +72,7 @@ export function parseMappedWorkbook(
         continue;
       }
       const headerIndex = structure.headerRowNumber - 1;
-      const mappedIndexes = new Map<number, string>();
+      const mappedIndexes = new Map<number, Set<string>>();
       const usedCanonical = new Set<string>();
       for (const mapping of scope.columnMappings) {
         const matches = mapping.sourceColumnIndex !== undefined
@@ -82,7 +82,9 @@ export function parseMappedWorkbook(
           errors.push(`Sheet '${name}' has an ambiguous or duplicate mapping for '${mapping.sourceHeader}' → '${mapping.canonicalField}'.`);
           continue;
         }
-        mappedIndexes.set(matches[0], mapping.canonicalField);
+        const targetFields = mappedIndexes.get(matches[0]) ?? new Set<string>();
+        targetFields.add(mapping.canonicalField);
+        mappedIndexes.set(matches[0], targetFields);
         usedCanonical.add(mapping.canonicalField);
       }
       for (const mapping of scope.columnMappings.filter((item) => item.required)) {
@@ -95,11 +97,16 @@ export function parseMappedWorkbook(
         const mappedFields = new Set(scope.columnMappings.map((mapping) => mapping.canonicalField));
         const requiredFields = scope.profileRole === "master_data"
           ? mappedFields.has("party_name") ? ["party_name", "party_code", "party_role"]
-            : mappedFields.has("item_code") ? ["item_code", "item_name", "volume_cbm"]
+          : mappedFields.has("item_code") || mappedFields.has("dsgc_item_number") ? [
+            ...(scope.flowType === "trading" && mappedFields.has("dsgc_item_number") && !mappedFields.has("item_code") ? ["dsgc_item_number"] : ["item_code"]),
+            "item_name", "volume_cbm",
+          ]
               : mappedFields.has("location") ? ["location", "zone", "location_type"] : []
-          : ["item_code", "quantity"];
+          : [
+            ...(scope.flowType === "trading" && mappedFields.has("dsgc_item_number") && !mappedFields.has("item_code") ? ["dsgc_item_number"] : ["item_code"]),
+            "quantity",
+          ];
         for (const field of requiredFields) {
-          if (field === "item_code" && usedCanonical.has("customer_item_code")) continue;
           if (!usedCanonical.has(field)) errors.push(`Sheet '${name}' must explicitly map required field '${field}'.`);
         }
       }
@@ -114,7 +121,12 @@ export function parseMappedWorkbook(
           return [sourceKey || `Column ${column + 1}`, values[column] ?? ""];
         }));
         const normalizedData: Record<string, unknown> = {};
-        for (const [column, canonicalField] of mappedIndexes) normalizedData[canonicalField] = normalizeMappedValue(values[column] ?? "", canonicalField);
+        for (const [column, canonicalFields] of mappedIndexes) {
+          for (const canonicalField of canonicalFields) normalizedData[canonicalField] = normalizeMappedValue(values[column] ?? "", canonicalField);
+        }
+        if (scope.flowType === "trading" && !cellText(normalizedData.item_code) && cellText(normalizedData.dsgc_item_number)) {
+          normalizedData.item_code = normalizedData.dsgc_item_number;
+        }
         rows.push({
           sheetName: name,
           sourceRowNumber: index + 1,

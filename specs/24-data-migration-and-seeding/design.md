@@ -254,6 +254,29 @@ translated to accessible web patterns and do not claim Apple-platform
 conformance. The local unslop skill was applied for quiet chrome, consistent
 spacing, concise labels, and a single prominent build action.
 
+## Operator-selected scope and item-code meaning
+
+The approved [operator-selected sheet scope and item identifiers amendment](amendment-operator-selected-sheet-scope-and-item-identifiers.md)
+requires a per-sheet setup stage before mapping. Organization, inventory model,
+and treatment begin unset and are selected by the operator. Detection and AI
+may suggest source-column mappings only; neither can override scope. Once
+setup is complete, show a compact read-only scope summary while the operator
+reviews field mappings. Keep date boundary controls beside only the treatments
+that need them.
+
+In field mapping, `Item Code` remains reviewable when its meaning depends on
+model. VMI may map the customer's item code to WIMS `item_code`. Trading maps
+the company DSGC identifier to WIMS `item_code`; a supplier source may also be
+mapped to `supplier_item_code`, and only an explicit second mapping adopts it
+as `dsgc_item_number`. `customer_item_code` is reserved for the end-customer's
+identifier. The copy near these fields explains the distinctions without
+adding a separate dialog or stage.
+
+Apple HIG Layout, Accessibility, Entering Data, Labels, Feedback, and Design
+Principles were reviewed for this change. Use labelled native controls,
+progressive disclosure, visible focus, and inline missing-field feedback as
+web patterns. No Apple-platform conformance is claimed.
+
 ## Sign-off
 
 - Technical Lead: User / System, 2026-10-17

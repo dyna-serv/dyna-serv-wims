@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
 import { parseMappedWorkbook } from "../generic-workbook-adapter";
-import { detectSheetRole, inspectSheetMatrix } from "../workbook-structure";
+import { detectSheetRole, inspectSheetMatrix, modelAwareMappingField } from "../workbook-structure";
 import type { MigrationSheetScopeInput } from "../types";
 
 function workbookBuffer(): Buffer {
@@ -75,14 +75,14 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       "On Hand Qty": "12",
     });
     expect(structure.mappingSuggestions.map((suggestion) => [suggestion.canonicalField, suggestion.confidence])).toEqual([
-      ["item_code", "high"],
+      ["item_code", "review"],
       ["lot_number", "high"],
       ["quantity", "high"],
     ]);
   });
 
   it("reports a workbook sheet containing only formatted blank cells as empty", () => {
-    expect(inspectSheetMatrix("Empty", [["", ""], ["", ""]])).toEqual({
+    expect(inspectSheetMatrix("Empty", [["", ""], ["", ""]])).toMatchObject({
       headerRowNumber: 0,
       headers: [],
       rowCount: 0,
@@ -181,7 +181,7 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       ["2025-01-02", "I-1", "Buyer A", "A-100", 5, "", "LOT-1", "A-01", "Buyer A", 1, 0.006],
     ]);
     expect(incoming.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
-      ["CUSTOMER", "counterparty"], ["CUSTOMER ITEM CODE", "item_code"], ["SHIPPING LOT NO.", "lot_number"], ["LOCATION", "location"],
+      ["CUSTOMER", "counterparty"], ["CUSTOMER ITEM CODE", "customer_item_code"], ["SHIPPING LOT NO.", "lot_number"], ["LOCATION", "location"],
     ]));
     expect(incoming.mappingSuggestions.find(({ sourceHeader }) => sourceHeader.startsWith("MFG LOT"))?.canonicalField).toBeNull();
     expect(incoming.mappingSuggestions.find(({ sourceHeader }) => sourceHeader.startsWith("NO. OF PALLETS"))?.canonicalField).toBeNull();
@@ -226,9 +226,10 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       [44939, "INV-1", "V-10", "C-10", "PART-100", "Static dissipative bag", 252, 252, "LOT-1", "A-01", 0.02, 0.02],
     ]);
     expect(detectSheetRole("ESD 2026", opening.headers)).toBe("opening_snapshot");
+    expect(modelAwareMappingField("CUSTOMER ITEM CODE", "vmi")).toBe("item_code");
     expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
       ["Supplier Inv Ref", "commercial_invoice_no"], ["Supplier", "owner_party"], ["END-USER", "counterparty"],
-      ["CUSTOMER ITEM CODE", "item_code"], ["ITEM DESCRIPTION", "item_name"], ["OHS 2026", "quantity"],
+      ["CUSTOMER ITEM CODE", "customer_item_code"], ["ITEM DESCRIPTION", "item_name"], ["OHS 2026", "quantity"],
       ["LOT NO", "lot_number"], ["LOC", "location"],
     ]));
     expect(opening.mappingSuggestions.find(({ sourceHeader }) => sourceHeader === "DATE RECEIVED")?.canonicalField).toBeNull();
@@ -278,6 +279,35 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       expect.objectContaining({ sheetName: "Trading Out", profileRole: "outgoing_history", organizationPartyId: "party-trading", flowType: "trading", normalizedData: expect.objectContaining({ item_code: "ITEM-02", counterparty: "Buyer A", quantity: 4, movement_date: "2026-10-08" }) }),
       expect.objectContaining({ sheetName: "Reference Notes", profileRole: "reconciliation_evidence", status: "evidence_only", organizationPartyId: "party-vmi", flowType: "vmi" }),
     ]));
+  });
+
+  it("keeps supplier identity separate and derives the trading WIMS code only when explicitly adopted as DSGC", () => {
+    const tradingScope: MigrationSheetScopeInput = {
+      ...scopes[1],
+      columnMappings: [
+        { sourceHeader: "Part No", canonicalField: "supplier_item_code", required: true },
+        { sourceHeader: "Part No", canonicalField: "dsgc_item_number", required: true },
+        { sourceHeader: "Customer", canonicalField: "counterparty", required: true },
+        { sourceHeader: "Qty", canonicalField: "quantity", required: true },
+        { sourceHeader: "Date", canonicalField: "movement_date", required: true },
+      ],
+    };
+    const result = parseMappedWorkbook(workbookBuffer(), { profileKey: "generic-mapped-v1", profileVersion: "1", scopes: [tradingScope] });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0].normalizedData).toMatchObject({
+      item_code: "ITEM-02", supplier_item_code: "ITEM-02", dsgc_item_number: "ITEM-02",
+    });
+  });
+
+  it("resolves a generic Customer Item Code only after the operator selects its model", () => {
+    expect(modelAwareMappingField("Customer Item Code", "vmi")).toBe("item_code");
+    expect(modelAwareMappingField("Customer Item Code", "trading")).toBe("customer_item_code");
+    expect(modelAwareMappingField("End-Customer Item Code", "vmi")).toBe("customer_item_code");
+    const structure = inspectSheetMatrix("Items", [["Customer Item Code", "Supplier Item Code", "DSGC Part Number"], ["VMI-01", "SUP-01", "DSGC-01"]]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["Customer Item Code", "customer_item_code"], ["Supplier Item Code", "supplier_item_code"], ["DSGC Part Number", "dsgc_item_number"],
+    ]);
   });
 
   it("rejects ambiguous or required column mappings without silently choosing a header", () => {

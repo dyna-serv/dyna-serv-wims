@@ -753,7 +753,7 @@ export async function correctMigrationSourceRow(input: {
   const userId = await authorized();
   if (!userId) return { ok: false, error: "You do not have permission to correct migration data." };
   const allowedFields = new Set([
-    "item_code", "customer_item_code", "item_name", "party_code", "party_name", "party_role",
+    "item_code", "customer_item_code", "supplier_item_code", "dsgc_item_number", "item_name", "party_code", "party_name", "party_role",
     "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty",
     "spq", "uom", "zone", "rack", "level", "position", "location_type", "max_cbm_capacity",
     "commercial_invoice_no", "ar_reference_no", "reference", "price", "volume_cbm", "volume_cm3",
@@ -1174,6 +1174,9 @@ export async function commitMigration(
                 .select({
                   id: items.id,
                   name: items.name,
+                  supplierItemCode: items.supplierItemCode,
+                  customerItemCode: items.customerItemCode,
+                  dsgcItemNumber: items.dsgcItemNumber,
                   uom: items.uom,
                   volumeCbm: items.volumeCbm,
                   spq: items.spq,
@@ -1192,6 +1195,9 @@ export async function commitMigration(
                 (itemMatches[0] &&
                   (itemMatches[0].name.trim().toLocaleLowerCase() !==
                     name.toLocaleLowerCase() ||
+                    (String(values.supplier_item_code ?? "").trim() && String(itemMatches[0].supplierItemCode ?? "").trim().toLocaleLowerCase() !== String(values.supplier_item_code).trim().toLocaleLowerCase()) ||
+                    (String(values.customer_item_code ?? "").trim() && String(itemMatches[0].customerItemCode ?? "").trim().toLocaleLowerCase() !== String(values.customer_item_code).trim().toLocaleLowerCase()) ||
+                    (String(values.dsgc_item_number ?? (scope.flowType === "trading" ? code : "")).trim() && String(itemMatches[0].dsgcItemNumber ?? "").trim().toLocaleLowerCase() !== String(values.dsgc_item_number ?? (scope.flowType === "trading" ? code : "")).trim().toLocaleLowerCase()) ||
                     itemMatches[0].uom.trim().toLocaleLowerCase() !==
                       uom.toLocaleLowerCase() ||
                     Number(itemMatches[0].volumeCbm) !== volumeCbm ||
@@ -1213,7 +1219,7 @@ export async function commitMigration(
                 });
                 continue;
               }
-              if (!itemMatches.length) {
+          if (!itemMatches.length) {
                 const barcodeMatches = await db
                   .select({ id: items.id })
                   .from(items)
@@ -1236,7 +1242,9 @@ export async function commitMigration(
                 await db.insert(items).values({
                   code,
                   name,
+                  supplierItemCode: String(values.supplier_item_code ?? "").trim() || null,
                   customerItemCode: String(values.customer_item_code ?? "").trim() || null,
+                  dsgcItemNumber: String(values.dsgc_item_number ?? (scope.flowType === "trading" ? code : "")).trim() || null,
                   barcode: code,
                   uom,
                   itemType: "standard",
