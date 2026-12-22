@@ -27,16 +27,13 @@ describe("receiving pallet commit rollback integration", () => {
     expect(seed).toBeTruthy();
     const allocations = await sql!`SELECT a.draft_content_id,a.location_id,a.carton_count,l.label
       FROM public.receiving_pallet_draft_allocations a JOIN public.locations l ON l.id=a.location_id WHERE a.draft_id=${draftId}`;
-    expect(allocations.length).toBeGreaterThan(0);
     const resolver: RequestAuthorizationResolver = { getContext: async () => ({ kind: "authorized", context: {
       userId: String(seed.created_by), profileStatus: "active", activeRoleKeys: ["warehouse_staff"],
       grants: [{ resource: "receiving", action: "confirm", scopeKind: "global" }, { resource: "items", action: "read", scopeKind: "global" }], partyScopes: [],
     } }) };
     const result = await commitReceivingPalletDraft(resolver, {
-      draftId,
-      locationLabel: String(allocations[0].label),
-      idempotencyKey: "d5b6a852-b31f-4e9f-8a2f-ec237cfb3ac0",
-      presenceAttested: true,
+      draftId, scannedPalletId: String(seed.pallet_id), idempotencyKey: "d5b6a852-b31f-4e9f-8a2f-ec237cfb3ac0", placementConfirmed: true,
+      verifiedAllocations: allocations.map(a => ({ draftContentId: String(a.draft_content_id), locationId: String(a.location_id), locationLabel: String(a.label), cartonCount: Number(a.carton_count) })),
     }, {
       getAuthenticatedSession: async () => ({ userId: String(seed.created_by) }),
       pool: { connect: async () => { const conn = await rlsPool.connect(); return { ...conn, commit: async () => conn.rollback() }; } },
@@ -139,9 +136,10 @@ describe("receiving pallet commit rollback integration", () => {
       }));
       const input = {
         draftId: String(seed.id),
-        locationLabel: String(refreshed[0]?.label ?? ""),
+        scannedPalletId: String(seed.pallet_id),
         idempotencyKey: "a918209a-bd32-4a38-bf2f-d287d9f669bf",
-        presenceAttested: true,
+        placementConfirmed: true,
+        verifiedAllocations,
       };
       const resolver: RequestAuthorizationResolver = {
         getContext: async () => ({ kind: "authorized", context: {

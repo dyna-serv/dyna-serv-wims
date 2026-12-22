@@ -26,7 +26,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Sql } from "postgres";
 import {
-  replayMigrations,
+  allMigrations,
   applyMigrations,
   attempt,
   connect,
@@ -56,7 +56,7 @@ describe.skipIf(!hasLiveDb)("0081 receiving line loop: RLS, constraints, issue_p
   beforeAll(async () => {
     sql = connect();
     await resetDatabase(sql);
-    await applyMigrations(sql, replayMigrations());
+    await applyMigrations(sql, allMigrations());
     await sql`INSERT INTO auth.users (id) VALUES (${NOBODY}), (${STAFF})`;
     await sql`INSERT INTO user_profiles (id, display_name, status) VALUES (${NOBODY}, 'nobody', 'active'), (${STAFF}, 'staff', 'active')`;
     await sql`INSERT INTO user_roles (user_id, role_id) SELECT ${STAFF}, id FROM roles WHERE key = 'warehouse_staff'`;

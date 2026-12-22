@@ -29,7 +29,7 @@ import {
   hasLiveDb,
   connectionString,
   resetDatabase,
-  replayMigrations,
+  allMigrations,
   applyMigrations,
   truncateForTests,
   seedCapabilityUser,
@@ -106,7 +106,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
   beforeAll(async () => {
     sql = connect();
     await resetDatabase(sql);
-    await applyMigrations(sql, replayMigrations());
+    await applyMigrations(sql, allMigrations());
     await sql`INSERT INTO auth.users (id) VALUES (${STAFF}), (${SCAN_ONLY}), (${CONFIRM_ONLY}), (${VIEW_ONLY}), (${NOBODY})`;
     await sql`INSERT INTO user_profiles (id, display_name, status) VALUES (${STAFF}, 'staff', 'active'), (${NOBODY}, 'nobody', 'active')`;
     await sql`INSERT INTO user_roles (user_id, role_id) SELECT ${STAFF}, id FROM roles WHERE key = 'warehouse_staff'`;
@@ -136,7 +136,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
     );
     const [v] = await sql`INSERT INTO parties (code, name) VALUES ('VEND-L', 'Loop Vendor') RETURNING id`;
     vendorId = v.id as string;
-    const [i] = await sql`INSERT INTO items (code, name, barcode, volume_cbm, spq, default_supplier_party_id) VALUES ('ITEM-L', 'Loop Item', 'BC-L', 0.5, 10, ${vendorId}) RETURNING id`;
+    const [i] = await sql`INSERT INTO items (code, name, barcode, volume_cbm, spq) VALUES ('ITEM-L', 'Loop Item', 'BC-L', 0.5, 10) RETURNING id`;
     itemId = i.id as string;
     const mkLoc = async (label: string | null, zone: string, type: string, cap: number | null, active = true) => {
       const [l] = await sql`
