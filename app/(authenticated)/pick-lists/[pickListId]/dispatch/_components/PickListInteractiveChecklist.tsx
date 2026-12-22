@@ -122,7 +122,7 @@ export function PickListInteractiveChecklist({
                     <span className="font-mono text-headline-sm font-bold text-on-surface">
                       {item.customerItemCode || "Customer part number not recorded"}
                     </span>
-                    <span className="font-body text-body-sm text-text-grey">
+                    <span className="font-body text-body-md text-text-grey">
                       Internal item code · <span className="font-mono font-semibold">{item.itemCode}</span>
                     </span>
                     <span className="font-body text-body-md text-on-surface">{item.itemDescription ?? "Description not recorded"}</span>

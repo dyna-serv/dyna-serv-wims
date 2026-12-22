@@ -104,7 +104,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           <div>
             <h2 id="approval-heading" className="font-heading text-headline-md font-bold text-on-surface">Pick List Approval Gate</h2>
             <p className="mt-2 max-w-3xl font-body text-body-md text-on-surface">
-              Review the committed lines and the physical picking instructions. Approving this list moves it from To Pick to Dispatch; scanning is not available until that transition is complete.
+              Approving this list starts the physical pick checklist. Its committed FIFO/FEFO source allocations and reservations stay in place while picking begins.
             </p>
           </div>
         </div>
@@ -166,7 +166,7 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
             <input type="hidden" name="pickListId" value={pickListId} />
             <button type="submit" className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]">
               <Truck className="h-5 w-5" aria-hidden="true" />
-              Approve &amp; Move to Dispatch
+              Approve &amp; Start Pick Checklist
             </button>
           </form>
         </div>}
