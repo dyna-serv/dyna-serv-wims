@@ -98,7 +98,7 @@ export default async function WrrPrintPage({ params }: PageProps) {
               }
               @page {
                 size: A4 landscape;
-                margin: 8mm;
+                margin: 10mm 12mm 12mm 12mm;
               }
               table {
                 width: 100% !important;
@@ -128,10 +128,10 @@ export default async function WrrPrintPage({ params }: PageProps) {
 
       <div className="mx-auto w-full max-w-[1400px]">
         {/* Breadcrumb — hidden on print */}
-        <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="print:hidden print-hide" />
+        <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel={wrr.wrrNumber} monoCurrent className="print-hide" />
 
         {/* Screen-only print button */}
-        <div className="mb-6 flex gap-3 print:hidden print-hide">
+        <div className="mb-6 flex gap-3 print-hide">
           <PrintButton />
         </div>
 

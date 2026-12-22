@@ -204,7 +204,7 @@ function pgError(error: unknown): { code?: string; constraint?: string; message:
 type LineCtx = {
   doc: { id: string; wrrNumber: string; status: string; flowType: "vmi" | "trading" | "supplies"; vendorPartyId: string; pezaNumber: string | null; commercialInvoiceNo: string | null; ipNumber: string | null };
   line: { id: string; itemId: string | null; expectedQty: number; committedAt: Date | null; unitCbm: number; manufactureDate: string | null; expiryDate: string | null };
-  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; scanMode: "pallet" | "carton"; isActive: boolean; defaultSupplierPartyId: string | null };
+  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; isActive: boolean; defaultSupplierPartyId: string | null };
 };
 
 async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<LineCtx | null> {
@@ -229,7 +229,6 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
       isPerishable: itemCatalog.isPerishable,
       expiryPolicy: itemCatalog.expiryPolicy,
       expiryPolicyVersion: itemCatalog.expiryPolicyVersion,
-      scanMode: itemCatalog.scanMode,
       isActive: itemCatalog.isActive,
       defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
     })
@@ -243,7 +242,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
   return {
     doc: { id: r.docId, wrrNumber: r.wrrNumber, status: r.status, flowType: r.flowType, vendorPartyId: r.vendorPartyId, pezaNumber: r.pezaNumber ?? null, commercialInvoiceNo: r.commercialInvoiceNo ?? null, ipNumber: r.ipNumber ?? null },
     line: { id: r.lineId, itemId: r.itemId ?? null, expectedQty: Number(r.expectedQty), committedAt: r.committedAt ?? null, unitCbm: Number(r.unitCbm), manufactureDate: r.manufactureDate ?? null, expiryDate: r.expiryDate ?? null },
-    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, scanMode: r.scanMode === "carton" ? "carton" : "pallet", isActive: Boolean(r.isActive), defaultSupplierPartyId: r.defaultSupplierPartyId ?? null },
+    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, isActive: Boolean(r.isActive), defaultSupplierPartyId: r.defaultSupplierPartyId ?? null },
   };
 }
 
@@ -563,7 +562,7 @@ export async function scanReceivingPallet(
     if (!group) {
       const [created] = await db
         .insert(receivingLotGroups)
-        .values({ wrrItemId: ctx.line.id, lotNumber, cartonCount: count, quantity: boxesToPieces(count, spq), destination: input.destination, scanMode: ctx.item.scanMode, createdBy: userId })
+        .values({ wrrItemId: ctx.line.id, lotNumber, cartonCount: count, quantity: boxesToPieces(count, spq), destination: input.destination, scanMode: "pallet", createdBy: userId })
         .returning();
       group = created;
     } else {

@@ -39,7 +39,8 @@ export async function createPickList(formData: FormData): Promise<void> {
   }
 
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(withdrawalValidationMessages(result.errors))}`);
+    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
+    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
   }
 
   // Refresh the queues before returning to the Pick Lists confirmation. The
@@ -68,7 +69,8 @@ export async function requestPickListOverride(formData: FormData): Promise<void>
     redirect("/inventory?pickListError=override_request_failed");
   }
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(withdrawalValidationMessages(result.errors))}`);
+    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
+    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
   }
 
   revalidatePath("/inventory");
@@ -87,7 +89,8 @@ export async function createApprovedPickList(formData: FormData): Promise<void> 
     redirect("/inventory?pickListError=approval_unavailable");
   }
   if (!result.ok) {
-    redirect(`/inventory?pickListError=${encodeURIComponent(withdrawalValidationMessages(result.errors))}`);
+    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
+    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
   }
 
   revalidatePath("/inventory");

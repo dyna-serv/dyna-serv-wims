@@ -98,6 +98,10 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       primary: "The available stock changed before the reservation completed.",
       next: "Refresh the inventory and choose a new allocation.",
     },
+    no_available_stock: {
+      primary: "No available stock matches this item and Inventory Model.",
+      next: "Receive or locate stock first, then refresh the Pick List.",
+    },
     unable_to_reserve_stock: {
       primary: "The selected stock is no longer available for this Organization and location.",
       next: "Refresh inventory, select the current FIFO location, and try again.",

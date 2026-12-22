@@ -19,7 +19,6 @@ import { refreshCiplItemOptions } from "@/lib/actions/cipl-item-options";
 import { decideImportItemSuggestion, suggestCiplItemMatches, type ImportMatchSuggestion } from "@/lib/actions/import-ai-suggestions";
 import { decideImportColumnMapping, reparseCiplImportWithMappings, suggestImportColumnMappings, type ImportColumnMappingSuggestion } from "@/lib/actions/import-column-mappings";
 import styles from "./CiPlImportModal.module.css";
-import { userFacingError } from "@/lib/ui/user-messages";
 
 export interface ImportedCiplLine {
   itemId: string;
@@ -202,7 +201,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     setLoading(false);
 
     if (!parseResponse.ok || !parseResponse.parseResult) {
-      setError(userFacingError(parseResponse.error, "The CIPL could not be processed. Check the file and try again, or enter the lines manually."));
+      setError(parseResponse.error || "Failed to process document.");
       return;
     }
 
@@ -296,7 +295,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     setAiColumnBusy(true); setAiColumnMessage(""); setAiColumnSuggestions([]);
     try {
       const response = await suggestImportColumnMappings({ kind: "cipl", sourceRecordId: wrrId, columns: parseResult.spreadsheet.columns, deterministicMap: parseResult.spreadsheet.columnMap });
-      if (!response.ok) { setAiColumnMessage(userFacingError(response.error, "Column suggestions could not be loaded. Review the file manually and try again.")); return; }
+      if (!response.ok) { setAiColumnMessage(response.error); return; }
       setAiColumnSuggestions(response.suggestions);
       setAiColumnMessage(response.suggestions.length ? "Review each suggestion, then re-read the file to apply accepted mappings." : "No additional column mappings were suggested. Continue with detected rows or review the document manually.");
     } catch { setAiColumnMessage("AI column suggestions are unavailable. Continue with detected rows or review the document manually."); }
@@ -305,7 +304,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
 
   async function decideAiColumnMapping(suggestion: ImportColumnMappingSuggestion, decision: "accepted" | "rejected") {
     const response = await decideImportColumnMapping({ suggestionId: suggestion.id, decision });
-    if (!response.ok) { setAiColumnMessage(userFacingError(response.error, "Column suggestions could not be loaded. Review the file manually and try again.")); return; }
+    if (!response.ok) { setAiColumnMessage(response.error); return; }
     if (decision === "accepted" && response.field && response.columnIndex !== undefined) {
       setColumnOptions((current) => {
         const merged = { ...(parseResult?.spreadsheet?.columnMap ?? {}), ...(current.columnMap ?? {}) };
@@ -372,7 +371,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     try {
       const response = await suggestCiplItemMatches(wrrId, rows);
       if (!response.ok) {
-        setAiMessage(userFacingError(response.error, "Item suggestions could not be loaded. Match the Items manually and try again."));
+        setAiMessage(response.error);
         return;
       }
       setAiSuggestions(response.suggestions);
@@ -388,7 +387,7 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     try {
       const result = await decideImportItemSuggestion({ suggestionId: suggestion.id, decision });
       if (!result.ok) {
-        setAiMessage(userFacingError(result.error, "The item suggestion could not be saved. Review the item manually and try again."));
+        setAiMessage(result.error);
         return;
       }
       if (decision === "accepted" && result.candidateId === suggestion.candidateId) {

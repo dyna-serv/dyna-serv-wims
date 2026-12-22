@@ -1,53 +1,52 @@
 import { describe, expect, it } from "vitest";
 import { closeFullyReceivedWrr } from "../wrr-completion";
 
-function txFor(lines: Array<Record<string, unknown>>, options: { exception?: boolean; shortage?: boolean } = {}) {
-  const calls: string[] = [];
-  return {
-    calls,
-    tx: {
-      async execute(statement: unknown) {
-        const query = statement as { sql: string };
-        calls.push(query.sql);
-        if (query.sql.includes("receiving_pallet_drafts")) return [];
-        if (query.sql.includes("receiving_pallet_scans")) return [];
-        if (query.sql.includes("receiving_unexpected_exceptions")) return options.exception ? [{ exists: 1 }] : [];
-        if (query.sql.includes("receiving_discrepancies") && !query.sql.includes("SELECT wi.id")) return options.shortage ? [{ exists: 1 }] : [];
-        if (query.sql.includes("SELECT wi.id")) return lines;
-        if (query.sql.includes("UPDATE public.wrr_documents")) return [{ id: "wrr-1" }];
-        return [];
-      },
+type Statement = { sql: string; params: unknown[] };
+
+function transaction(lines: Array<Record<string, unknown>>, staged = false) {
+  const statements: Statement[] = [];
+  const tx = {
+    execute: async (statement: unknown) => {
+      const query = statement as Statement;
+      statements.push(query);
+      if (query.sql.includes("FROM public.receiving_pallet_drafts WHERE")) return staged ? [{ pending: 1 }] : [];
+      if (query.sql.includes("FROM public.receiving_pallet_scans s")) return [];
+      if (query.sql.includes("FROM public.wrr_items wi LEFT JOIN public.items")) return lines;
+      if (query.sql.startsWith("UPDATE public.wrr_documents")) return [{ id: query.params[0] }];
+      return [];
     },
   };
+  return { tx, statements };
 }
 
-const receivedLine = {
-  id: "line-1", expected_qty: 50, expected_carton_count: 5, scanned_qty: 5,
-  committed_at: null, spq: 10, received: 5, shortage_resolved: false, inspection: false,
-};
+describe("exact mixed-pallet WRR closeout", () => {
+  const wrrId = "11111111-1111-4111-8111-111111111111";
+  const userId = "22222222-2222-4222-8222-222222222222";
 
-describe("closeFullyReceivedWrr", () => {
-  it("keeps the WRR open while unexpected exceptions remain unresolved", async () => {
-    const setup = txFor([receivedLine], { exception: true });
-    await expect(closeFullyReceivedWrr(setup.tx, "wrr-1", "user-1")).resolves.toBe(false);
-    expect(setup.calls.some((sql) => sql.includes("UPDATE public.wrr_documents"))).toBe(false);
+  it("leaves a WRR open while another pallet is staged", async () => {
+    const { tx, statements } = transaction([], true);
+    expect(await closeFullyReceivedWrr(tx, wrrId, userId)).toBe(false);
+    expect(statements.some((entry) => entry.sql.startsWith("UPDATE"))).toBe(false);
   });
 
-  it("keeps the WRR open while an OS&D shortage is unresolved", async () => {
-    const setup = txFor([receivedLine], { shortage: true });
-    await expect(closeFullyReceivedWrr(setup.tx, "wrr-1", "user-1")).resolves.toBe(false);
-    expect(setup.calls.some((sql) => sql.includes("UPDATE public.wrr_documents"))).toBe(false);
+  it("leaves a partial WRR open even after one pallet was posted", async () => {
+    const { tx, statements } = transaction([{ id: "line-1", expected_qty: 10, expected_carton_count: 10, spq: 1, scanned_qty: 0, committed_at: null, received: 6 }]);
+    expect(await closeFullyReceivedWrr(tx, wrrId, userId)).toBe(false);
+    expect(statements.some((entry) => entry.sql.startsWith("UPDATE"))).toBe(false);
   });
 
-  it("keeps the WRR open while an inbound inspection case or quarantine is pending", async () => {
-    const setup = txFor([{ ...receivedLine, inspection: true }]);
-    await expect(closeFullyReceivedWrr(setup.tx, "wrr-1", "user-1")).resolves.toBe(false);
-    expect(setup.calls.some((sql) => sql.includes("UPDATE public.wrr_documents"))).toBe(false);
-  });
-
-  it("closes after a shortage is resolved and the received pallet quantity remains auditable", async () => {
-    const setup = txFor([{ ...receivedLine, expected_carton_count: 5, scanned_qty: 4, received: 4, committed_at: "2026-12-21T00:00:00Z", shortage_resolved: true }]);
-    await expect(closeFullyReceivedWrr(setup.tx, "wrr-1", "user-1")).resolves.toBe(true);
-    expect(setup.calls.some((sql) => sql.includes("UPDATE public.wrr_documents"))).toBe(true);
+  it("closes only after every expected carton is posted, including mixed-item pallets", async () => {
+    const { tx, statements } = transaction([
+      { id: "line-1", expected_qty: 6, expected_carton_count: 6, spq: 1, scanned_qty: 0, committed_at: null, received: 6, inspection: false },
+      { id: "line-2", expected_qty: 12, expected_carton_count: 4, spq: 3, scanned_qty: 0, committed_at: null, received: 4, inspection: true },
+    ]);
+    expect(await closeFullyReceivedWrr(tx, wrrId, userId)).toBe(true);
+    const lineUpdates = statements.filter((entry) => entry.sql.startsWith("UPDATE public.wrr_items"));
+    expect(lineUpdates.map((entry) => entry.params[3])).toEqual(["store", "inspect"]);
+    expect(lineUpdates[0].params[1]).toEqual(expect.any(String));
+    expect(Number.isNaN(Date.parse(String(lineUpdates[0].params[1])))).toBe(false);
+    expect(statements.at(-1)?.sql).toContain("status='confirmed'");
+    expect(statements.at(-1)?.params[1]).toBe(lineUpdates[0].params[1]);
+    expect(statements.at(-1)?.params[2]).toBe(userId);
   });
 });

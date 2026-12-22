@@ -52,7 +52,7 @@ export default async function PreAlertExportPage({ params }: PageProps) {
           __html: `
             @page {
               size: A4 landscape;
-              margin: 8mm;
+              margin: 10mm 12mm 12mm 12mm;
             }
             @media print {
               [data-testid="desktop-sidebar"], [data-testid="floor-tab-bar"], .print-hide {

@@ -85,6 +85,7 @@ function ApprovalSubmitButton({
 interface SnapshotData {
   item_id?: string;
   item_code?: string;
+  customer_item_code?: string | null;
   lot_id?: string;
   lot_number?: string;
   location_id?: string;
@@ -106,8 +107,9 @@ function getSnapshotData(snapshot: unknown): SnapshotData {
 
 function getSnapshotItemLotRef(snapshot: unknown): string {
   const s = getSnapshotData(snapshot);
-  if (s.item_code && s.lot_number) return `${s.item_code} / ${s.lot_number}`;
-  if (s.item_code) return s.item_code;
+  const primaryCode = s.customer_item_code || s.item_code;
+  if (primaryCode && s.lot_number) return `${primaryCode} / ${s.lot_number}`;
+  if (primaryCode) return primaryCode;
   if (s.lot_number) return s.lot_number;
   return "—";
 }
@@ -272,13 +274,15 @@ export function ApprovalsFilterableTable({
     {
       id: "itemTarget",
       accessorFn: (request) => getSnapshotItemLotRef(request.targetSnapshot),
-      header: "Item & Target Lot",
+      header: "Customer Part Number / Item Code",
       enableColumnFilter: false,
       cell: ({ row }) => {
         const snapshot = getSnapshotData(row.original.targetSnapshot);
         return (
           <div className="flex flex-col">
-            <span className="font-mono text-xs font-bold text-on-surface">{getSnapshotItemLotRef(row.original.targetSnapshot)}</span>
+            <span className="font-mono text-xs font-bold text-on-surface">{snapshot.customer_item_code || getSnapshotItemLotRef(row.original.targetSnapshot)}</span>
+            {snapshot.customer_item_code && <span className="font-mono text-[11px] text-text-grey">Internal item code · {snapshot.item_code ?? "—"}</span>}
+            {snapshot.customer_item_code && snapshot.lot_number && <span className="text-[11px] text-text-grey">Lot {snapshot.lot_number}</span>}
             {snapshot.location_code && <span className="text-[11px] text-text-grey">Loc: <strong className="text-on-surface font-mono">{snapshot.location_code}</strong> (Qty: {snapshot.requested_qty ?? "Not recorded"})</span>}
           </div>
         );
@@ -591,7 +595,11 @@ export function ApprovalsFilterableTable({
                     <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">Item Code</span>
+                          <span className="text-text-grey block text-[10px] uppercase font-bold">Customer Part Number</span>
+                          <span className="font-mono font-bold text-on-surface">{s.customer_item_code || "Not recorded"}</span>
+                        </div>
+                        <div>
+                          <span className="text-text-grey block text-[10px] uppercase font-bold">Internal Item Code</span>
                           <span className="font-mono font-bold text-on-surface">{s.item_code ?? "—"}</span>
                         </div>
                         <div>

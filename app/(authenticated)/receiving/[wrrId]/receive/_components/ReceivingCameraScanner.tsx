@@ -18,28 +18,7 @@ export function ReceivingCameraScanner({
   const [isOpen, setIsOpen] = useState(false);
 
   const handleScan = (decodedText: string) => {
-    // Play Web Audio API 800Hz beep sound for 100ms per specs/18 §1.2
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      if (AudioCtx) {
-        const audioCtx = new AudioCtx();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = 800;
-        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.1);
-      }
-    } catch {
-      // Audio playback restricted or unsupported — ignore silently
-    }
-
+    // MobileQRScanner owns optional audio and haptic feedback. Keep one signal only.
     onScanSubmitted(decodedText);
   };
 
@@ -49,32 +28,29 @@ export function ReceivingCameraScanner({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-surface-white font-heading font-semibold text-body-md text-brand-navy hover:bg-slate-50 active:scale-[0.98] transition-all focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+          aria-expanded={isOpen}
+          aria-controls="receiving-camera-scanner"
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-white px-4 font-label text-body-md font-semibold text-on-surface transition-colors hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none"
         >
           <Camera size={16} className="text-brand-navy" aria-hidden="true" />
-          <span>Open Camera Barcode / QR Scanner</span>
+          <span>Scan with camera</span>
         </button>
       ) : (
-        <div className="rounded-2xl border border-slate-200 bg-surface-white p-4 shadow-xs">
+        <div id="receiving-camera-scanner" role="region" aria-label="Camera scanner" className="rounded-xl border border-outline-variant bg-surface-white p-3 sm:p-4">
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
             <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span className="font-heading font-bold text-body-md text-brand-navy">
-                Live Camera Scanner Active
-              </span>
+              <span role="status" aria-live="polite" className="font-heading text-body-md font-bold text-on-surface">Camera scanner</span>
             </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="inline-flex min-h-14 items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-label text-label-xs font-semibold text-slate-700 hover:bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+              className="inline-flex min-h-14 items-center gap-1 rounded-lg border border-outline-variant bg-surface-light-grey px-3 py-1 font-label text-body-md font-semibold text-on-surface hover:bg-outline-variant focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <X size={13} />
-              <span>Close Camera</span>
+              <span>Close camera</span>
             </button>
           </div>
+          <p className="mb-2 font-body text-body-md text-text-grey">Hold the Pallet QR in view. A matching scan submits automatically.</p>
           <MobileQRScanner onScan={handleScan} />
         </div>
       )}

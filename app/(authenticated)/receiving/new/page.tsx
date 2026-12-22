@@ -17,7 +17,9 @@ import { db } from "@/lib/db/client";
 import { getActiveWrrOrganizations, listActiveWrrItemOptions } from "@/lib/db/queries/items";
 import { WrrNewForm } from "./_components/wrr-new-form";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
-import { receivingValidationMessages } from "@/lib/ui/user-messages";
+import { loadWrrCreationDraft, refreshWrrCreationDraft } from "./_actions";
+import { wrrCreationDrafts } from "@/lib/db/schema";
+import { and, eq, isNull, or } from "drizzle-orm";
 
 // ─── Inline server action ─────────────────────────────────────────────────────
 
@@ -90,24 +92,28 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
     lines,
   };
 
+  const draftId = String(formData.get("id") ?? "");
+  const refreshedDraft = await refreshWrrCreationDraft(draftId, formData);
+  if (!refreshedDraft) redirect(`/receiving/new?resumeDraftId=${encodeURIComponent(draftId)}&errors=${encodeURIComponent("The saved WRR draft could not be updated. Reload it and try again.")}`);
+
   const result = await createWrr(actionResolver, input);
   if (result.ok) {
     redirect(`/receiving/${result.wrrId}`);
   }
 
   // Redirect with encoded errors. The page re-reads them via searchParams.
-  const encodedErrors = encodeURIComponent(receivingValidationMessages(result.errors));
-  redirect(`/receiving/new?errors=${encodedErrors}`);
+  const encodedErrors = encodeURIComponent(result.errors.join("|"));
+  redirect(`/receiving/new?resumeDraftId=${encodeURIComponent(draftId)}&errors=${encodedErrors}`);
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ errors?: string }>;
+  searchParams: Promise<{ errors?: string; resumeDraftId?: string; lineKey?: string; itemId?: string }>;
 }
 
 export default async function NewWrrPage({ searchParams }: PageProps) {
-  const { errors: encodedErrors } = await searchParams;
+  const { errors: encodedErrors, resumeDraftId, lineKey, itemId } = await searchParams;
   const resolver = await createPageResolver();
 
   // Gate: receiving.confirm — matches specs/00-steering revision-log's
@@ -125,21 +131,67 @@ export default async function NewWrrPage({ searchParams }: PageProps) {
   // A WRR header holds a foreign key to parties.id. Showing the available
   // source organizations prevents operators from having to discover
   // and paste an internal UUID (and avoids a database exception on submit).
-  const [vendorParties, wrrItemOptions] = await Promise.all([
+  const [vendorParties, wrrItemOptions, itemPermission] = await Promise.all([
     getActiveWrrOrganizations(db),
     listActiveWrrItemOptions(db),
+    requirePermission(resolver, "items.manage"),
   ]);
 
-  const errors = encodedErrors ? [decodeURIComponent(encodedErrors)] : [];
+  let initialDraft: { id: string; payload: Record<string, string>; targetLineKey: string | null; resolvedItemId: string | null } | undefined;
+  if (resumeDraftId) {
+    const saved = await loadWrrCreationDraft(resumeDraftId);
+    if (saved && saved.formPayload && typeof saved.formPayload === "object") {
+      const payload = Object.fromEntries(Object.entries(saved.formPayload).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+      let resolvedItemId = saved.resolvedItemId;
+      if (lineKey && itemId && saved.targetLineKey === lineKey && /^line-\d+$/.test(lineKey)) {
+        const item = wrrItemOptions.find((candidate) => candidate.id === itemId);
+        if (item && item.defaultSupplierPartyId === saved.vendorPartyId && (!saved.resolvedItemId || saved.resolvedItemId === item.id)) {
+          const lineIndex = Number(lineKey.slice(5));
+          const spq = Number(item.spq);
+          const sourceQuantity = Number(payload[`line_${lineIndex}_sourceQuantity`]);
+          const unit = payload[`line_${lineIndex}_sourceQuantityUnit`];
+          const totalUnits = unit === "boxes" && Number.isInteger(sourceQuantity) && sourceQuantity > 0
+            ? sourceQuantity * spq
+            : Number(payload[`line_${lineIndex}_expectedQty`]) || sourceQuantity;
+          payload[`line_${lineIndex}_itemId`] = item.id;
+          payload[`line_${lineIndex}_itemCode`] = item.code;
+          payload[`line_${lineIndex}_itemDescription`] = item.description?.trim() || item.name;
+          payload[`line_${lineIndex}_uom`] = item.uom.toLowerCase();
+          payload[`line_${lineIndex}_unitCbm`] = item.volumeCbm;
+          payload[`line_${lineIndex}_sourceSpq`] = String(item.spq);
+          payload[`line_${lineIndex}_expectedQty`] = String(totalUnits || "");
+          if (unit === "boxes" && Number.isInteger(sourceQuantity)) payload[`line_${lineIndex}_expectedCartonCount`] = String(sourceQuantity);
+          else if (Number.isInteger(totalUnits) && spq > 0 && totalUnits % spq === 0) payload[`line_${lineIndex}_expectedCartonCount`] = String(totalUnits / spq);
+          payload[`line_${lineIndex}_isImportedSource`] = "true";
+          const updatedDraft = await db.update(wrrCreationDrafts).set({ formPayload: payload, resolvedItemId: item.id, updatedAt: new Date() }).where(and(
+            eq(wrrCreationDrafts.id, saved.id),
+            eq(wrrCreationDrafts.createdByUserId, saved.createdByUserId),
+            or(isNull(wrrCreationDrafts.resolvedItemId), eq(wrrCreationDrafts.resolvedItemId, item.id)),
+          )).returning({ id: wrrCreationDrafts.id });
+          if (updatedDraft.length === 1) resolvedItemId = item.id;
+          else {
+            const latest = await loadWrrCreationDraft(saved.id);
+            if (latest?.formPayload && typeof latest.formPayload === "object") Object.assign(payload, latest.formPayload);
+            resolvedItemId = latest?.resolvedItemId ?? null;
+          }
+        }
+      }
+      initialDraft = { id: saved.id, payload, targetLineKey: saved.targetLineKey, resolvedItemId };
+    }
+  }
+
+  const errors = encodedErrors
+    ? decodeURIComponent(encodedErrors).split("|").filter(Boolean)
+    : [];
 
   return (
-    <div className="mx-auto max-w-container">
+    <div className="mx-auto max-w-container space-y-2">
       <PageBreadcrumb backHref="/receiving" backLabel="Receiving Queue" currentLabel="New WRR" />
 
-      <h1 className="font-heading font-extrabold text-headline-md text-on-surface">
-        New Warehouse Receipt Record
+      <h1 className="font-heading text-[24px] leading-8 font-semibold text-on-surface">
+        New WRR
       </h1>
-      <p className="mt-1 font-body text-body-md text-text-grey">
+      <p className="max-w-3xl font-body text-body-md leading-6 text-text-grey">
         Encode the CIPL/packing-list reference and expected lines before
         physical receiving begins.
       </p>
@@ -172,6 +224,8 @@ export default async function NewWrrPage({ searchParams }: PageProps) {
         action={handleCreateWrr}
         vendorParties={vendorParties}
         itemOptions={wrrItemOptions}
+        canEnrollItems={itemPermission.kind === "authorized"}
+        initialDraft={initialDraft}
       />
     </div>
   );

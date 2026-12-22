@@ -62,7 +62,7 @@ export function ReceivingShipmentTable({
         <div className="border-b border-outline-variant/30 px-4 py-3 sm:px-6">
           <AutosuggestSearchInput
             aria-label="Search incoming shipment lines"
-            placeholder="Search item code, lot, or customer code"
+            placeholder="Search item, lot, or customer…"
             suggestions={suggestions}
             onSuggestionSelect={jumpToLine}
             suggestionsLabel="Incoming shipment line suggestions"

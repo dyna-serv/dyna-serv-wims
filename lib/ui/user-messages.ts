@@ -120,6 +120,12 @@ export function receivingValidationMessages(errors: readonly string[]): string {
 
 export function withdrawalValidationMessages(errors: readonly string[]): string {
   const messages = errors.map((error) => {
+    if (error === "no_available_stock") return "No available stock matches this item and Inventory Model. Receive or locate stock first, then refresh the Pick List.";
+    if (error === "insufficient_stock") return "Available stock changed or is too low for this request. Refresh inventory and adjust the requested quantity before retrying.";
+    if (error === "pallet_traceability_incomplete") return "The available stock is missing pallet source records. Complete its pallet inventory record before creating the Pick List.";
+    if (error === "pallet_traceability_conflict") return "Pallet availability changed before the Pick List was saved. Refresh inventory and retry.";
+    if (error === "provisional_item_code") return "This item needs its enrolled supplier or DSGC item code before a Pick List can be created.";
+    if (error === "forbidden") return "You do not have permission to create this Pick List. Ask an administrator for access.";
     if (error.includes("partyId") || error.includes("customerPartyId")) return "Select a valid customer Organization.";
     if (error.includes("flowType")) return "Choose a valid Inventory Model.";
     if (error.includes("lines must")) return "Add at least one Item to the Pick List.";

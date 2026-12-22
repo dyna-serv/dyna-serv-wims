@@ -49,6 +49,7 @@ type ApprovalStatus =
 interface FifoOverrideSnapshot {
   item_id: string;
   item_code: string;
+  customer_item_code?: string | null;
   lot_id: string;
   lot_number: string;
   location_id: string;
@@ -548,8 +549,12 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
         {snapshot ? (
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
+              <dt className="font-label text-label text-text-grey">Customer Part Number</dt>
+              <dd className="mt-1 font-mono text-mono-md text-on-surface">{snapshot.customer_item_code || "Not recorded"}</dd>
+            </div>
+            <div>
               <dt className="font-label text-label text-text-grey">
-                Item Code
+                Internal Item Code
               </dt>
               <dd className="mt-1 font-mono text-mono-md text-on-surface">
                 {snapshot.item_code}

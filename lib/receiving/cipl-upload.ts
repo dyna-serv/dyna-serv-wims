@@ -58,6 +58,61 @@ export type CiplFileUse = "parse" | "attach";
 
 export type CiplFileValidation = { ok: true } | { ok: false; error: string };
 
+function detectCiplContentType(bytes: Uint8Array): string | null {
+  const starts = (...signature: number[]) => signature.every((byte, index) => bytes[index] === byte);
+  if (starts(0x25, 0x50, 0x44, 0x46, 0x2d)) return "application/pdf";
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (starts(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)) return "application/vnd.ms-excel";
+  // XLSX is a ZIP package; the spreadsheet parser performs the structural
+  // validation after this signature check.
+  if (starts(0x50, 0x4b, 0x03, 0x04) || starts(0x50, 0x4b, 0x05, 0x06)) {
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  }
+  // CSV has no magic signature. Accept only valid UTF-8 text without binary
+  // NUL/control bytes; the extension and parser provide the format context.
+  if (bytes.length > 0 && !bytes.includes(0)) {
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return "text/csv";
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function getCiplContentTypeFromFilename(name: string): string {
+  const extension = name.trim().split(".").pop()?.toLowerCase();
+  if (extension === "pdf") return "application/pdf";
+  if (extension === "png") return "image/png";
+  if (extension === "jpg" || extension === "jpeg") return "image/jpeg";
+  if (extension === "xls") return "application/vnd.ms-excel";
+  if (extension === "xlsx") return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  return "text/csv";
+}
+
+/** Checks file bytes as well as the filename; browser-provided MIME is not trusted. */
+export function validateCiplFileContent(file: { name: string; size: number; declaredType?: string }, bytes: Uint8Array, use: CiplFileUse = "parse"): CiplFileValidation {
+  const metadata = validateCiplFile(file, use);
+  if (!metadata.ok) return metadata;
+  const extension = file.name.trim().split(".").pop()?.toLowerCase();
+  const detected = detectCiplContentType(bytes);
+  const expectedByExtension: Record<string, string[]> = {
+    pdf: ["application/pdf"],
+    png: ["image/png"],
+    jpg: ["image/jpeg"],
+    jpeg: ["image/jpeg"],
+    xls: ["application/vnd.ms-excel"],
+    xlsx: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+    csv: ["text/csv"],
+  };
+  if (!detected || !expectedByExtension[extension ?? ""]?.includes(detected)) {
+    return { ok: false, error: "The file contents do not match the selected file format. Choose the original CIPL file and try again." };
+  }
+  return { ok: true };
+}
+
 export function validateCiplFile(
   file: { name: string; size: number },
   use: CiplFileUse = "parse",

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "react-qr-code";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -9,44 +9,74 @@ import { items } from "@/lib/db/schema/items";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { PrintPalletLabelButton } from "./PrintPalletLabelButton";
+import { LogOut, Pencil, ScanLine } from "lucide-react";
+import { getWrrDocument } from "@/lib/db/queries/receiving";
+import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
+import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
+import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import "./PalletLabelPrint.css";
 
-export default async function ReceivingPalletLabelPage({ params }: { params: Promise<{ wrrId: string; draftId: string }> }) {
+export default async function ReceivingPalletLabelPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ location?: string; requestId?: string; batchTotal?: string }> }) {
   const { wrrId, draftId } = await params;
+  const query = await searchParams;
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "receiving.scan")).kind !== "authorized") notFound();
-  const draft = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
-    .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, draftId), eq(receivingPalletDrafts.wrrId, wrrId))).limit(1);
-  if (!draft[0] || draft[0].status === "cancelled") notFound();
-  const rows = await db.select({ itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, uom: wrrItems.uom })
+  const wrr = await getWrrDocument(db, wrrId);
+  if (!wrr) notFound();
+  const draftRows = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
+    .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.wrrId, wrrId), inArray(receivingPalletDrafts.status, ["staged", "committed"])));
+  const draft = draftRows.find((row) => row.id === draftId);
+  if (!draft) notFound();
+  const draftIds = draftRows.map((row) => row.id);
+  const allRows = await db.select({ draftId: receivingPalletDraftContents.draftId, wrrItemId: receivingPalletDraftContents.wrrItemId, itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: wrrItems.unitCbm, uom: wrrItems.uom })
     .from(receivingPalletDraftContents).innerJoin(items, eq(items.id, receivingPalletDraftContents.itemId)).innerJoin(wrrItems, eq(wrrItems.id, receivingPalletDraftContents.wrrItemId))
-    .where(eq(receivingPalletDraftContents.draftId, draftId));
+    .where(inArray(receivingPalletDraftContents.draftId, draftIds));
+  const labelDrafts = draft.status === "staged" ? draftRows.filter((row) => row.status === "staged") : [draft];
+  const rows = allRows.filter((row) => row.draftId === draft.id);
   if (!rows.length) notFound();
+  const labelGalleryClassName = labelDrafts.length === 1
+    ? "mx-auto flex w-full max-w-[22rem] justify-center"
+    : labelDrafts.length === 2
+      ? "mx-auto grid w-full max-w-[45rem] grid-cols-1 gap-3 sm:grid-cols-2"
+      : "mx-auto grid w-full max-w-[68rem] grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
   return (
-    <main data-surface="floor" className="pallet-label-print-root mx-auto min-h-screen max-w-xl bg-background px-4 py-6 text-on-surface">
-      <style>{`@page palletLabel { size: 2in 2in; margin: 0; }`}</style>
-      <Link href={`/receiving/${wrrId}/receive`} className="inline-flex min-h-14 items-center text-body-md font-semibold text-primary print:hidden">← WRR overview</Link>
-      <p className="mt-3 text-body-md font-semibold uppercase tracking-wide text-on-surface print:hidden">Pallet label · Step 2 of 3</p>
-      <h1 className="mt-1 text-2xl font-bold print:hidden">Print and apply the label</h1>
-      <section className="pallet-label-print-card mx-auto mt-6 max-w-sm rounded-xl border-2 border-slate-900 bg-white p-5 text-center print:mt-0 print:max-w-none print:border-0">
-        <p className="pallet-label-print-brand text-body-md font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
-        <div role="img" aria-label={`QR code for pallet ${draft[0].palletId}`} className="pallet-label-print-qr mx-auto my-4 w-52 bg-white p-2"><QRCode value={draft[0].palletId} size={192} level="M" /></div>
-        <p className="pallet-label-print-id break-all font-mono text-xl font-bold">{draft[0].palletId}</p>
-        <div className="pallet-label-print-contents mt-4 border-t border-slate-300 pt-3 text-left">
-          <p className="pallet-label-print-contents-heading text-body-md font-semibold">{rows.length === 1 ? "Contents" : "Mixed contents"}</p>
-          {rows.map((row, index) => <p key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-2 text-body-md">{row.itemName} · Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} {row.uom}</p>)}
+    <ReceivingPageLayout wrrNumber={wrr.wrrNumber} printHidden className="pallet-label-print-root">
+      <div className="print-hide"><ReceivingStepper current="qr" completed={["grouping", "location"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` }} /><ReceivingStepBackLink href={draft.status === "staged" ? `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` : `/receiving/${wrrId}/receive`} /></div>
+      <p className="mt-3 font-label text-body-md font-semibold text-text-grey print-hide">Pallet QR · Step 3 of 4</p>
+      <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface print-hide">Print and apply the label</h1>
+      <p className="mt-3 font-label text-body-md font-semibold text-on-surface print-hide">Pallet labels · {labelDrafts.length}</p>
+      <p className="mt-1 font-body text-body-md text-text-grey print-hide">{labelDrafts.length > 1 ? "Print this pallet’s label by itself, or print all staged pallet labels together in one job. Each label uses its own 2 × 2 inch page." : "Print this pallet label on its own 2 × 2 inch page. Reprinting keeps the same Pallet ID."}</p>
+      <section className={`mt-2 ${labelGalleryClassName} print:block`}>
+        {labelDrafts.map((labelDraft) => {
+          const labelRows = allRows.filter((row) => row.draftId === labelDraft.id);
+          return <article key={labelDraft.id} data-current-pallet-label={labelDraft.id === draft.id ? "true" : "false"} className="pallet-label-print-card w-full max-w-[22rem] justify-self-center rounded-2xl border-2 border-slate-900 bg-white p-3 text-center print:mt-0 print:max-w-none print:border-0">
+            <p className="pallet-label-print-brand text-xs font-bold uppercase tracking-wider">Dyna-Serv pallet</p>
+            <div className="pallet-label-print-qr mx-auto my-2 flex w-fit items-center justify-center bg-white p-1"><QRCode value={labelDraft.palletId} size={128} level="M" /></div>
+            <p className="pallet-label-print-id break-all font-mono text-base font-bold">{labelDraft.palletId}</p>
+            <div className="pallet-label-print-contents mt-2 border-t border-slate-300 pt-2 text-left">
+              <p className="pallet-label-print-contents-heading text-xs font-semibold">Contents</p>
+              {labelRows.map((row, index) => <div key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-1 text-xs">
+                <p>{row.itemName} · Lot {row.lotNumber}</p>
+                <p>{row.cartonCount} cartons · {row.quantity} {row.uom}</p>
+              </div>)}
+            </div>
+          </article>;
+        })}
+      </section>
+      <section aria-label="Pallet label actions" className="mx-auto mt-4 w-full max-w-md print-hide">
+        <p className="text-sm text-slate-700">{draft.status === "committed" ? "These pallet labels were placed. Reprinting keeps each identity." : "Print this ID-only label and attach it to the pallet. Scan the label in Step 4 to confirm placement."}</p>
+        <div className="mt-3 grid gap-2">
+          <PrintPalletLabelButton labelCount={labelDrafts.length} />
+        {draft.status === "staged" && <>
+          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(query.requestId ?? "")}&batchTotal=${labelDrafts.length}`} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-12 sm:px-4 sm:text-base"><ScanLine aria-hidden="true" size={18} />Continue to scan</Link>
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`} className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-white px-2 text-sm font-bold text-brand-navy shadow-sm transition-colors hover:bg-background active:bg-background/70 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-12 sm:gap-2 sm:px-3 sm:text-base"><Pencil aria-hidden="true" size={18} />Edit pallet</Link>
+            <Link href="/receiving" className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-white px-2 text-sm font-bold text-brand-navy shadow-sm transition-colors hover:bg-background active:bg-background/70 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-12 sm:gap-2 sm:px-3 sm:text-base"><LogOut aria-hidden="true" size={18} />Save &amp; exit</Link>
+          </div>
+        </>}
         </div>
       </section>
-      <div className="mx-auto mt-5 max-w-sm space-y-3 print:hidden">
-        <p className="text-body-md text-on-surface">{draft[0].status === "committed" ? "This pallet was placed and its inventory posting is confirmed. Reprinting keeps the same identity." : "This Pallet ID and its contents are saved. Reprinting keeps the same identity. Inventory has not been posted."}</p>
-        <PrintPalletLabelButton />
-        {draft[0].status === "staged" && <>
-          <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/place`} className="flex min-h-16 items-center justify-center rounded-full px-4 text-body-md font-bold text-white bg-primary">Scan destination and confirm placement</Link>
-          {(await requirePermission(resolver,"pallets.split")).kind === "authorized" && <Link href={`/receiving/${wrrId}/receive/pallet/${draftId}/split`} className="flex min-h-14 items-center justify-center rounded-lg border border-slate-400 px-4 text-body-md font-bold text-on-surface">Split into two Pallet IDs</Link>}
-        </>}
-        <Link href={`/receiving/${wrrId}/receive`} className="flex min-h-14 items-center justify-center rounded-lg border border-border px-4 text-body-md font-bold text-primary">Return to WRR overview</Link>
-      </div>
-    </main>
+    </ReceivingPageLayout>
   );
 }

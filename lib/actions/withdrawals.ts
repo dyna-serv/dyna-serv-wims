@@ -213,6 +213,7 @@ export async function requestFifoOverride(
           qtyCommitted: lotLocationBalances.qtyCommitted,
           itemId: items.id,
           itemCode: items.code,
+          customerItemCode: items.customerItemCode,
           organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
@@ -244,7 +245,8 @@ export async function requestFifoOverride(
         .orderBy(asc(lots.expiryDate), asc(lots.createdAt), asc(lotLocationBalances.id))) as AnyRecord[];
 
       const item = rows[0];
-      if (!item || stockOrganizationId(item) !== data.partyId) {
+      if (!item) throw new Error("no_available_stock");
+      if (stockOrganizationId(item) !== data.partyId) {
         throw new Error("unable_to_reserve_stock");
       }
       if (requestedQty <= 0 || requestedQty % positiveInteger(item.spq) !== 0) {
@@ -313,6 +315,7 @@ export async function requestFifoOverride(
         targetSnapshot: {
           item_id: selected.itemId,
           item_code: selected.itemCode,
+          customer_item_code: selected.customerItemCode,
           lot_id: selected.lotId,
           lot_number: selected.lotNumber,
           location_id: selected.locationId,
@@ -519,7 +522,8 @@ export async function commitWithdrawal(
         .orderBy(asc(lots.expiryDate), asc(lots.createdAt), asc(lotLocationBalances.id))) as AnyRecord[];
 
       const item = rows[0];
-      if (!item || stockOrganizationId(item) !== data.partyId) {
+      if (!item) throw new Error("no_available_stock");
+      if (stockOrganizationId(item) !== data.partyId) {
         throw new Error("unable_to_reserve_stock");
       }
       const itemCodeIsProvisional =
@@ -580,9 +584,7 @@ export async function commitWithdrawal(
         item.isPerishable,
         positiveInteger(item.spq),
       );
-      if (!allocation.ok) {
-        throw new Error("unable_to_reserve_stock");
-      }
+      if (!allocation.ok) throw new Error("insufficient_stock");
 
       // A Pick Lists-tab draft names the exact lot/location rows the operator
       // reviewed. It may only commit those sources directly when they are the
@@ -849,6 +851,10 @@ export async function commitWithdrawal(
       errors: [
         message === "provisional_item_code"
           ? "provisional_item_code"
+          : message === "no_available_stock"
+            ? "no_available_stock"
+          : message === "insufficient_stock"
+            ? "insufficient_stock"
           : message === "invalid_end_customer"
             ? "invalid_end_customer"
           : message.includes("stock_expiry_blocked") ? "material_expiry_blocked"

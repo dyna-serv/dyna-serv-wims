@@ -1,20 +1,24 @@
 .pallet-label-print-root {
-  page: palletLabel;
   print-color-adjust: exact;
 }
 
 @media print {
+  @page {
+    size: 50mm 50mm;
+    margin: 0;
+  }
+
   html,
   body {
-    width: 2in !important;
-    height: 2in !important;
-    min-width: 2in !important;
-    min-height: 2in !important;
-    max-width: 2in !important;
-    max-height: 2in !important;
+    width: 50mm !important;
+    height: auto !important;
+    min-width: 50mm !important;
+    min-height: 50mm !important;
+    max-width: 50mm !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
 
   body * {
@@ -27,16 +31,17 @@
   }
 
   .pallet-label-print-root {
-    position: absolute !important;
-    inset: 0 auto auto 0 !important;
+    position: static !important;
+    inset: auto !important;
     box-sizing: border-box !important;
-    width: 2in !important;
-    height: 2in !important;
-    min-height: 2in !important;
-    max-width: 2in !important;
+    width: 50mm !important;
+    height: auto !important;
+    min-height: 50mm !important;
+    max-height: none !important;
+    max-width: 50mm !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     background: #fff !important;
     font-size: 6pt !important;
     line-height: 1.1 !important;
@@ -52,22 +57,38 @@
     align-items: center !important;
     justify-content: space-between !important;
     gap: 1mm !important;
-    width: 2in !important;
-    height: 2in !important;
-    min-height: 2in !important;
-    max-width: 2in !important;
-    margin: 0 !important;
+    width: 49.5mm !important;
+    height: 49.5mm !important;
+    min-height: 49.5mm !important;
+    max-width: 49.5mm !important;
+    margin: 0.25mm auto !important;
     padding: 1.5mm !important;
     overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
     border: 0 !important;
     border-radius: 0 !important;
     text-align: center !important;
+    break-after: page !important;
+  }
+
+  .pallet-label-print-card:last-child {
+    break-after: auto !important;
   }
 
   .pallet-label-print-brand {
     margin: 0 !important;
     font-size: 6pt !important;
     line-height: 7pt !important;
+  }
+
+  body[data-pallet-label-print-mode="current"] .pallet-label-print-card:not([data-current-pallet-label="true"]) {
+    display: none !important;
+  }
+
+  body[data-pallet-label-print-mode="current"] .pallet-label-print-card[data-current-pallet-label="true"] {
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
 
   .pallet-label-print-qr {
@@ -113,5 +134,9 @@
     overflow-wrap: anywhere !important;
     font-size: 5pt !important;
     line-height: 1.05 !important;
+  }
+
+  .pallet-label-print-content-row > p {
+    margin: 0 !important;
   }
 }

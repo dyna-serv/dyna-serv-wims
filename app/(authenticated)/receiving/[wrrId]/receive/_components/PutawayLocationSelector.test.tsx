@@ -55,7 +55,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     ]);
 
     fireEvent.focus(screen.getByLabelText("Put all 3 declared boxes in"));
-    fireEvent.click(screen.getByRole("option", { name: /B2-05 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
     expect(JSON.parse(lotGroups?.value ?? "null")).toEqual([
       { lotNumber: "LOT-A", cartonCount: 2, quantity: 20, destination: "storage" },
       { lotNumber: "LOT-B", cartonCount: 1, quantity: 10, destination: "storage" },
@@ -79,7 +79,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
 
     fireEvent.change(screen.getByLabelText("Lot number 1"), { target: { value: "LOT-A" } });
     fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-0")!);
-    fireEvent.click(screen.getAllByRole("option", { name: "— Missing / Shortage —" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "— Missing / Shortage —" })[0]);
 
     expect(JSON.parse(lotGroups?.value ?? "null")[0].destination).toBe("missing");
     expect(screen.getByText(/All declared boxes are marked Missing/)).toBeInTheDocument();
@@ -126,8 +126,8 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     expect(JSON.parse(allocations?.value ?? "null")).toEqual([]);
 
     fireEvent.focus(screen.getByLabelText("Put all 3 declared boxes in"));
-    expect(screen.getByRole("option", { name: /B2-05 \(Storage\)/ }).className).toContain("min-h-14");
-    fireEvent.click(screen.getByRole("option", { name: /B2-05 \(Storage\)/ }));
+    expect(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }).className).toContain("min-h-14");
+    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
 
     expect(screen.getByText(/3\/3 Boxes Assigned/)).toBeInTheDocument();
     expect(screen.getByText("This receiving: 3 boxes assigned to this location.")).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     );
 
     fireEvent.focus(screen.getByLabelText("Put all 800 declared boxes in"));
-    fireEvent.click(screen.getByRole("option", { name: /B2-06 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B2-06 \(Storage\)/ }));
 
     const unitLocationIds = container.querySelector<HTMLInputElement>(
       'input[name="unitLocationIds"]',
@@ -209,9 +209,9 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     fireEvent.change(screen.getByLabelText("Lot number 2"), { target: { value: "LOT-B" } });
 
     fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-0")!);
-    fireEvent.click(screen.getByRole("option", { name: /B2-05 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
     fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-1")!);
-    fireEvent.click(screen.getByRole("option", { name: /B2-06 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B2-06 \(Storage\)/ }));
 
     const allocations = container.querySelector<HTMLInputElement>('input[name="allocations"]');
     expect(JSON.parse(allocations?.value ?? "null")).toEqual([

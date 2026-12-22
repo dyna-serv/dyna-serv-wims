@@ -9,8 +9,8 @@
 //   specs/07-incoming-receiving/design.md §5.1 — expected line fields.
 //   specs/07-incoming-receiving/design.md §5.2 — scan-line state and discrepancy.
 
-import { eq, asc, desc, sql, and, gte } from "drizzle-orm";
-import { wrrDocuments, wrrItems, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
+import { eq, asc, desc, sql, and, or, gte, lte, ilike, inArray } from "drizzle-orm";
+import { wrrDocuments, wrrItems, wrrItemPutawayAllocations, wrrInspectionLogs } from "@/lib/db/schema/wrr";
 import { locations } from "@/lib/db/schema/locations";
 // Aliased: getWrrDocument's own `items` local (the mapped WrrItemRow[]
 // result) would otherwise shadow this schema table within the same
@@ -21,6 +21,9 @@ import { items as itemsTable } from "@/lib/db/schema/items";
 // otherwise collide with the schema table.
 import { parties as partiesTable } from "@/lib/db/schema/parties";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { inventoryTransactions } from "@/lib/db/schema/transactions";
+import { lots } from "@/lib/db/schema/lots";
+import { alias } from "drizzle-orm/pg-core";
 import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { exactCartonCount } from "@/lib/inventory/quantities";
 import { dashboardDateRangeStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
@@ -159,7 +162,8 @@ type RawJoinRow = {
 
 /**
  * Returns paginated wrr_documents rows, optionally filtered by status.
- * Orders by createdAt ASC (oldest first).
+ * Orders oldest-first for the floor queue unless newestFirst is requested by
+ * the WRR history tab, whose paged first page must include recent creations.
  * Returns { rows, total } where total is the unpaginated count.
  *
  * The total is returned by the same query using COUNT(*) OVER (). Keeping the
@@ -171,7 +175,7 @@ type RawJoinRow = {
  */
 export async function listWrrDocuments(
   db: DbLike,
-  opts: { limit: number; offset: number; status?: string },
+  opts: { limit: number; offset: number; status?: string; newestFirst?: boolean },
 ): Promise<{ rows: WrrDocumentRow[]; total: number }> {
   // Left-join to parties to resolve the human-readable vendor name for the
   // list-view display. getWrrDocument uses the same join for the detail view.
@@ -198,7 +202,7 @@ export async function listWrrDocuments(
     const whereExpr = eq(wrrDocuments.status, opts.status as any);
     const resultRows = await dataBase
       .where(whereExpr)
-      .orderBy(asc(wrrDocuments.createdAt))
+      .orderBy(opts.newestFirst ? desc(wrrDocuments.createdAt) : asc(wrrDocuments.createdAt), opts.newestFirst ? desc(wrrDocuments.id) : asc(wrrDocuments.id))
       .limit(opts.limit)
       .offset(opts.offset);
     const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
@@ -208,7 +212,7 @@ export async function listWrrDocuments(
     };
   } else {
     const resultRows = await dataBase
-      .orderBy(asc(wrrDocuments.createdAt))
+      .orderBy(opts.newestFirst ? desc(wrrDocuments.createdAt) : asc(wrrDocuments.createdAt), opts.newestFirst ? desc(wrrDocuments.id) : asc(wrrDocuments.id))
       .limit(opts.limit)
       .offset(opts.offset);
     const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
@@ -460,4 +464,139 @@ export async function getWrrPutawayAllocations(
   } catch {
     return [];
   }
+}
+
+export type IncomingLedgerRow = {
+  transactionId: string;
+  transactionNumber: string;
+  movementType: string;
+  createdAt: Date;
+  itemCode: string;
+  itemName: string;
+  lotNumber: string;
+  qty: number;
+  uom: string | null;
+  flowType: string;
+  locationLabel: string | null;
+  wrrNumber: string | null;
+  wrrId: string | null;
+  organizationName: string | null;
+  organizationCode: string | null;
+  ciplReference: string | null;
+  performedByName: string | null;
+  conformance: string | null;
+};
+
+export type IncomingLedgerFilters = {
+  from?: string;
+  to?: string;
+  flow?: "vmi" | "trading" | "supplies";
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Validate URL-supplied ledger filters before they reach the query builder. */
+export function normalizeIncomingLedgerFilters(input: IncomingLedgerFilters) {
+  const from = input.from?.trim();
+  const to = input.to?.trim();
+  if ((from && !DATE_ONLY.test(from)) || (to && !DATE_ONLY.test(to))) return null;
+  const fromDate = from ? new Date(`${from}T00:00:00.000Z`) : undefined;
+  const toDate = to ? new Date(`${to}T23:59:59.999Z`) : undefined;
+  if ((fromDate && Number.isNaN(fromDate.getTime())) || (toDate && Number.isNaN(toDate.getTime()))) return null;
+  if ((from && fromDate?.toISOString().slice(0, 10) !== from) || (to && toDate?.toISOString().slice(0, 10) !== to)) return null;
+  if (fromDate && toDate && fromDate > toDate) return null;
+  const allowedFlows = ["vmi", "trading", "supplies"] as const;
+  if (input.flow && !allowedFlows.includes(input.flow)) return null;
+  return {
+    fromDate,
+    toDate,
+    flow: input.flow,
+    q: input.q?.trim().slice(0, 100) || undefined,
+    limit: Number.isInteger(input.limit) ? Math.max(1, Math.min(input.limit!, 100)) : 50,
+    offset: Number.isInteger(input.offset) ? Math.min(1_000_000, Math.max(0, input.offset!)) : 0,
+  };
+}
+
+/** Read-only incoming inventory transaction ledger. */
+export async function listIncomingLedger(
+  db: DbLike,
+  input: IncomingLedgerFilters = {},
+): Promise<{ rows: IncomingLedgerRow[]; total: number } | null> {
+  const filters = normalizeIncomingLedgerFilters(input);
+  if (!filters) return null;
+
+  const sourceWrr = alias(wrrDocuments, "incoming_source_wrr");
+  const sourceWrrItem = alias(wrrItems, "incoming_source_wrr_item");
+  const conditions = [inArray(inventoryTransactions.movementType, ["receiving", "putaway"])];
+  if (filters.fromDate) conditions.push(gte(inventoryTransactions.createdAt, filters.fromDate));
+  if (filters.toDate) conditions.push(lte(inventoryTransactions.createdAt, filters.toDate));
+  if (filters.flow) conditions.push(eq(inventoryTransactions.flowType, filters.flow));
+  if (filters.q) {
+    const pattern = `%${filters.q.replace(/[\\%_]/g, "\\$&")}%`;
+    conditions.push(or(
+      ilike(itemsTable.code, pattern),
+      ilike(itemsTable.name, pattern),
+      ilike(lots.lotNumber, pattern),
+      ilike(wrrDocuments.wrrNumber, pattern),
+      ilike(wrrDocuments.commercialInvoiceNo, pattern),
+      ilike(sourceWrr.wrrNumber, pattern),
+      ilike(sourceWrr.commercialInvoiceNo, pattern),
+      ilike(partiesTable.name, pattern),
+      ilike(partiesTable.code, pattern),
+    )!);
+  }
+  const where = and(...conditions);
+  const raw = await db
+    .select({
+      transactionId: inventoryTransactions.id,
+      transactionNumber: inventoryTransactions.transactionNumber,
+      movementType: inventoryTransactions.movementType,
+      createdAt: inventoryTransactions.createdAt,
+      itemCode: itemsTable.code,
+      itemName: itemsTable.name,
+      lotNumber: lots.lotNumber,
+      qty: inventoryTransactions.qty,
+      uom: sourceWrrItem.uom,
+      flowType: inventoryTransactions.flowType,
+      locationLabel: locations.label,
+      wrrNumber: sql<string | null>`coalesce(${wrrDocuments.wrrNumber}, ${sourceWrr.wrrNumber})`,
+      wrrId: sql<string | null>`coalesce(${wrrDocuments.id}, ${sourceWrr.id})`,
+      organizationName: partiesTable.name,
+      organizationCode: partiesTable.code,
+      ciplReference: sql<string | null>`coalesce(${inventoryTransactions.commercialInvoiceNo}, ${wrrDocuments.commercialInvoiceNo}, ${sourceWrr.commercialInvoiceNo})`,
+      performedByName: userProfiles.displayName,
+      conformance: sql<string | null>`(
+        select string_agg(distinct wil.conformance_status::text, ', ' order by wil.conformance_status::text)
+        from ${wrrInspectionLogs} wil
+        where wil.wrr_item_id = ${sourceWrrItem.id}
+          or wil.wrr_id = coalesce(${wrrDocuments.id}, ${sourceWrr.id})
+      )`,
+    })
+    .from(inventoryTransactions)
+    .innerJoin(itemsTable, eq(itemsTable.id, inventoryTransactions.itemId))
+    .innerJoin(lots, eq(lots.id, inventoryTransactions.lotId))
+    .leftJoin(locations, eq(locations.id, inventoryTransactions.toLocationId))
+    .leftJoin(wrrDocuments, eq(wrrDocuments.id, inventoryTransactions.wrrId))
+    .leftJoin(sourceWrrItem, eq(sourceWrrItem.id, lots.wrrItemId))
+    .leftJoin(sourceWrr, eq(sourceWrr.id, sourceWrrItem.wrrId))
+    .leftJoin(partiesTable, eq(partiesTable.id, sql`coalesce(${wrrDocuments.vendorPartyId}, ${sourceWrr.vendorPartyId})`))
+    .leftJoin(userProfiles, eq(userProfiles.id, inventoryTransactions.performedByUserId))
+    .where(where)
+    .orderBy(desc(inventoryTransactions.createdAt))
+    .limit(filters.limit)
+    .offset(filters.offset) as IncomingLedgerRow[];
+  const countRows = await db
+    .select({ count: sql<string>`count(*)` })
+    .from(inventoryTransactions)
+    .innerJoin(itemsTable, eq(itemsTable.id, inventoryTransactions.itemId))
+    .innerJoin(lots, eq(lots.id, inventoryTransactions.lotId))
+    .leftJoin(wrrDocuments, eq(wrrDocuments.id, inventoryTransactions.wrrId))
+    .leftJoin(sourceWrrItem, eq(sourceWrrItem.id, lots.wrrItemId))
+    .leftJoin(sourceWrr, eq(sourceWrr.id, sourceWrrItem.wrrId))
+    .leftJoin(partiesTable, eq(partiesTable.id, sql`coalesce(${wrrDocuments.vendorPartyId}, ${sourceWrr.vendorPartyId})`))
+    .where(where) as Array<{ count: string | number }>;
+  return { rows: raw, total: Number(countRows[0]?.count ?? 0) };
 }

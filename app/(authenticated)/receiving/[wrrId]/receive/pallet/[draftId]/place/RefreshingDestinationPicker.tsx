@@ -34,7 +34,6 @@ export function RefreshingDestinationPicker({
       options={options}
       defaultValue={defaultValue}
       required
-      autoFocus
       ariaDescribedBy="location-help"
       placeholder={placeholder}
     />

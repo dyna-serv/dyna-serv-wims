@@ -26,15 +26,10 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { getInspectionCase } from "@/lib/db/queries/transfers";
 import { resolveInspectionCase } from "@/lib/actions/transfers";
-import { commitInboundPalletDisposition } from "@/lib/actions/receiving-inspection-disposition";
 import { InspectionResolutionForm } from "./_components/InspectionResolutionForm";
 import { locations } from "@/lib/db/schema/locations";
-import { inspectionCasePalletHolds } from "@/lib/db/schema/inbound-pallet-dispositions";
-import { pallets } from "@/lib/db/schema/pallets";
-import { and, asc, eq, sql } from "drizzle-orm";
-import { InboundPalletDispositionForm } from "./_components/InboundPalletDispositionForm";
+import { and, asc, eq } from "drizzle-orm";
 import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
-import { workflowValidationSummary } from "@/lib/ui/user-messages";
 
 // ─── Disposition options — design.md §6.3 ────────────────────────────────────
 
@@ -128,42 +123,10 @@ export default async function InspectionDetailPage({
   }
 
   const storageLocations = (await db
-    .select({
-      id: locations.id,
-      label: locations.label,
-      remainingCbm: sql<number>`GREATEST(COALESCE(${locations.maxCbmCapacity},0) - COALESCE((
-        SELECT sum(GREATEST(a.carton_count
-          - COALESCE((SELECT sum(m.cartons_removed) FROM public.pallet_allocation_movements m
-            WHERE m.pallet_content_id=a.pallet_content_id AND m.location_id=a.location_id),0)
-          - COALESCE((SELECT sum(m.carton_count) FROM public.inbound_pallet_disposition_movements m
-            WHERE m.source_pallet_content_id=a.pallet_content_id AND m.source_location_id=a.location_id),0)
-          + COALESCE((SELECT sum(c.cartons_delta) FROM public.pallet_count_adjustments c
-            WHERE c.pallet_location_allocation_id=a.id),0),0) * a.unit_cbm)
-        FROM public.pallet_location_allocations a JOIN public.pallets p ON p.id=a.pallet_uuid
-        WHERE a.location_id=${locations.id} AND p.status='active'
-      ),0),0)`,
-      occupied: sql<boolean>`EXISTS (SELECT 1 FROM public.pallets p WHERE p.location_id=${locations.id} AND p.status='active')`,
-    })
+    .select({ id: locations.id, label: locations.label })
     .from(locations)
     .where(and(eq(locations.locationType, "storage"), eq(locations.isActive, true)))
-    .orderBy(asc(locations.label))) as Array<{ id: string; label: string; remainingCbm: number | string; occupied: boolean }>;
-
-  const inboundHolds = inspection.contextType === "inbound"
-    ? await db.select({
-        id: inspectionCasePalletHolds.id,
-        palletId: pallets.id,
-        palletCode: pallets.palletId,
-        contentId: inspectionCasePalletHolds.palletContentId,
-        locationId: inspectionCasePalletHolds.inspectionLocationId,
-        locationLabel: locations.label,
-        cartons: inspectionCasePalletHolds.cartonCount,
-        quantity: inspectionCasePalletHolds.quantity,
-        spq: inspectionCasePalletHolds.spqSnapshot,
-      }).from(inspectionCasePalletHolds)
-      .innerJoin(pallets, eq(pallets.id, inspectionCasePalletHolds.palletId))
-      .innerJoin(locations, eq(locations.id, inspectionCasePalletHolds.inspectionLocationId))
-      .where(eq(inspectionCasePalletHolds.inspectionCaseId, id))
-    : [];
+    .orderBy(asc(locations.label))) as Array<{ id: string; label: string }>;
 
   const isOpen = inspection.status === "open";
 
@@ -212,25 +175,16 @@ export default async function InspectionDetailPage({
     });
 
     if (submitResult.ok) {
-      redirect(`/inspection/${id}?result=${submitResult.pendingReview ? "pending" : "submitted"}`);
+      redirect(`/inspection/${id}?result=submitted`);
     } else {
       redirect(
-        `/inspection/${id}?result=error&reason=${encodeURIComponent(workflowValidationSummary("inspection", submitResult.errors))}`
+        `/inspection/${id}?result=error&reason=${encodeURIComponent(submitResult.errors.join(", "))}`
       );
     }
   }
 
-  async function handleInboundDisposition(input: Parameters<typeof commitInboundPalletDisposition>[0]) {
-    "use server";
-    return commitInboundPalletDisposition(input);
-  }
-
   const showSuccess = result === "submitted" && (inspection.status === "passed" || inspection.status === "failed");
-  const showPending = result === "pending" && inspection.status === "open";
   const showError = result === "error";
-  const visibleError = errorReason === "inbound_pallet_disposition_required"
-    ? "This inbound quantity is still quarantined. The pallet-specific putaway and disposition step is not available yet, so the inspection case remains open."
-    : "Could not record this inspection disposition. Check the quantities and locations, then try again.";
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-12">
@@ -290,7 +244,7 @@ export default async function InspectionDetailPage({
               Inspection disposition recorded
             </p>
             <p className="mt-0.5 font-body text-body-sm text-emerald-800">
-              The inspection case is closed. Return to the queue to review the receiving record.
+              The disposition has been committed to inventory ledgers. You may now return to the queue.
             </p>
             <div className="mt-3">
               <Link
@@ -300,16 +254,6 @@ export default async function InspectionDetailPage({
                 <ArrowLeft size={14} /> Return to Queue
               </Link>
             </div>
-          </div>
-        </div>
-      )}
-
-      {showPending && (
-        <div role="status" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 shadow-xs">
-          <Clock size={20} className="mt-0.5 shrink-0 text-amber-700" />
-          <div>
-            <p className="font-heading text-body-md font-bold text-amber-950">Inspection hold recorded</p>
-            <p className="mt-0.5 font-body text-body-sm text-amber-900">This case remains open and the inventory remains unavailable. Continue review or return to the inspection queue.</p>
           </div>
         </div>
       )}
@@ -325,7 +269,7 @@ export default async function InspectionDetailPage({
               Submission Failed
             </p>
             <p className="mt-0.5 font-body text-body-sm text-rose-800">
-              {visibleError}
+              {errorReason ?? "Could not record this inspection disposition. Please verify inputs and try again."}
             </p>
           </div>
         </div>
@@ -416,26 +360,7 @@ export default async function InspectionDetailPage({
         </div>
       )}
 
-      {isOpen && canResolve && inspection.contextType === "inbound" ? (
-        <InboundPalletDispositionForm
-          caseId={id}
-          caseVersion={inspection.resolutionVersion}
-          holds={inboundHolds.map((hold) => ({
-            id: hold.id, palletId: hold.palletId, palletCode: hold.palletCode,
-            contentId: hold.contentId, locationId: hold.locationId,
-            locationLabel: hold.locationLabel ?? undefined,
-            cartons: hold.cartons, quantity: hold.quantity, spq: hold.spq,
-          }))}
-          locations={storageLocations.map((location) => ({
-            id: location.id, label: location.label,
-            remainingCbm: Number(location.remainingCbm), occupied: location.occupied,
-          }))}
-          isAdministrator={permResult.kind === "authorized" && permResult.context.activeRoleKeys.includes("administrator")}
-          recipientPartyId={inspection.partyId}
-          itemUom={inspection.itemUom}
-          action={handleInboundDisposition}
-        />
-      ) : isOpen && canResolve ? (
+      {isOpen && canResolve ? (
         <InspectionResolutionForm
           inspectionId={id}
           qtyToInspect={inspection.qtyToInspect}

@@ -4,7 +4,7 @@
 // independently `db-migration-verifier`-verified schema amendment and is
 // intentionally NOT scaffolded here — it is added once its own
 // verification pass is complete.
-import { pgTable, uuid, varchar, text, integer, decimal, date, timestamp, index, unique, check } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, integer, decimal, date, timestamp, index, unique, check, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { flowTypeEnum, wrrStatusEnum, conformanceStatusEnum, nonConformanceReasonEnum } from "./enums";
 import { parties } from "./parties";
@@ -29,6 +29,21 @@ export const wrrDocuments = pgTable("wrr_documents", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+/** Private, non-inventory form state used while an operator enrolls an unmapped item. */
+export const wrrCreationDrafts = pgTable("wrr_creation_drafts", {
+  id: uuid("id").primaryKey(),
+  createdByUserId: uuid("created_by_user_id").notNull(),
+  vendorPartyId: uuid("vendor_party_id").references(() => parties.id).notNull(),
+  flowType: flowTypeEnum("flow_type").notNull(),
+  formPayload: jsonb("form_payload").$type<Record<string, unknown>>().notNull(),
+  targetLineKey: varchar("target_line_key", { length: 100 }),
+  resolvedItemId: uuid("resolved_item_id").references(() => items.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  ownerIdIndex: index("wrr_creation_drafts_owner_id_idx").on(table.createdByUserId, table.id),
+}));
+
 export const wrrItems = pgTable("wrr_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   wrrId: uuid("wrr_id").references(() => wrrDocuments.id, { onDelete: "cascade" }).notNull(),
@@ -43,8 +58,8 @@ export const wrrItems = pgTable("wrr_items", {
   manufactureDate: date("manufacture_date"), // Supplier-declared date, copied to lots on receipt
   expiryDate: date("expiry_date"), // Required for perishable items; copied to lots on receipt
   remarks: text("remarks"), // CIPL/receiving note; never an inventory adjustment
-  expectedQty: integer("expected_qty").notNull(), // Total expected base units; physical counts belong to pallet manifests
-  scannedQty: integer("scanned_qty").default(0).notNull(), // Legacy audit field; active receiving uses pallet manifest quantities
+  expectedQty: integer("expected_qty").notNull(), // Total base-unit quantity; carton count is derived from items.spq
+  scannedQty: integer("scanned_qty").default(0).notNull(), // Legacy scan count; current receiving uses pallet manifests
   unitCbm: decimal("unit_cbm", { precision: 10, scale: 4 }).notNull(),
   uom: varchar("uom", { length: 50 }).notNull(),
   disposition: text("disposition").default("store").notNull(), // 'store' | 'inspect'; CHECK constraint in migration 0012
@@ -89,7 +104,8 @@ export const wrrInspectionLogs = pgTable("wrr_inspection_logs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// Migration 0025_wrr_item_unit_scans.sql — specs/18-barcode-integration
+// Historical table from migration 0025. Kept for audit compatibility; current
+// receiving records pallet-level identity and does not issue carton QR labels.
 // design.md §2.2: tracks which per-unit printed labels (WRRUnitLabelGenerator's
 // `wrr_item_unit` payload, one unique unit_id per physical label) have
 // already been scanned against a given wrr_items line, so a repeat scan of

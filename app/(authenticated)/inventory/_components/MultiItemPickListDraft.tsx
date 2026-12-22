@@ -251,7 +251,7 @@ function PickListItemSearch({
   const selectedItem = catalog.find((item) => item.itemId === selectedItemId);
 
   useEffect(() => {
-    setInputValue(selectedItem ? itemCodeFor(selectedItem, flowType) : "");
+    setInputValue(selectedItem?.itemCode ?? "");
     setActiveIndex(-1);
   }, [flowType, selectedItem]);
 
@@ -343,7 +343,7 @@ function PickListItemSearch({
             const value = event.target.value;
             setInputValue(value);
             setActiveIndex(-1);
-            if (selectedItem && value !== itemCodeFor(selectedItem, flowType)) onSelectItem("");
+            if (selectedItem && value !== selectedItem.itemCode) onSelectItem("");
             if (!isOpen && !disabled) setIsOpen(true);
           }}
           onKeyDown={(event) => {
@@ -396,7 +396,8 @@ function PickListItemSearch({
           </div>
           <div id={listboxId} role="listbox" className="max-h-64 overflow-y-auto divide-y divide-slate-100 p-1">
             {filteredItems.length > 0 ? filteredItems.map((item) => {
-              const formattedCode = itemCodeFor(item, flowType);
+              const formattedCode = item.itemCode;
+              const flowCode = itemCodeFor(item, flowType);
               const isSelected = item.itemId === selectedItemId;
               const codeIsProvisional = !hasRequiredItemCode(item, flowType);
               const availableBoxes = item.sources.reduce(
@@ -418,7 +419,8 @@ function PickListItemSearch({
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-mono text-xs font-bold text-brand-navy">{formattedCode}</span>
-                      {item.customerItemCode && <span className="truncate font-mono text-[10px] text-slate-500">(Cust: {item.customerItemCode})</span>}
+                      {flowCode !== item.itemCode && <span className="truncate font-mono text-[10px] text-slate-500">(Flow code: {flowCode})</span>}
+                      {item.customerItemCode && <span className="truncate font-mono text-[10px] text-slate-500">(Customer PN: {item.customerItemCode})</span>}
                       <span className={`shrink-0 rounded px-1.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-wide ${codeIsProvisional ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{codeIsProvisional ? "Needs item code" : "Available"}</span>
                     </div>
                     <p className="mt-0.5 truncate font-body text-xs text-slate-700">{item.itemName}</p>
@@ -886,7 +888,9 @@ export function MultiItemPickListDraft({
 
   type PickLineDetail = (typeof lineDetails)[number];
   const lineColumns: ColumnDef<PickLineDetail>[] = [
-    { id: "itemCode", header: "Item Code", accessorFn: (row) => row.item ? itemCodeFor(row.item, flowType) : "Select an item", cell: ({ row }) => <PickListItemSearch catalog={catalog} flowType={flowType} selectedItemId={row.original.line.itemId} onSelectItem={(itemId) => { const selectedItem = catalog.find((candidate) => candidate.itemId === itemId); updateLine(row.original.line.id, { itemId, boxes: "", sourceBalanceId: "", manualSplit: true, manualAllocations: [], customerItemCode: selectedItem?.customerItemCode ?? "" }); }} disabled={!canEditLines} /> },
+    { id: "customerCode", header: "Customer Part Number", accessorFn: (row) => row.line.customerItemCode, cell: ({ row }) => <input aria-label="Customer part number" title="Customer part number snapshot" value={row.original.line.customerItemCode} onChange={(event) => updateLine(row.original.line.id, { customerItemCode: event.target.value })} placeholder={row.original.item?.customerItemCode || "Enter customer part number"} className="h-10 w-full min-w-[10rem] rounded-xl border border-slate-200 px-3 font-mono text-sm" /> },
+    { id: "itemCode", header: "Internal Item Code", accessorFn: (row) => row.item?.itemCode ?? "Select an item", cell: ({ row }) => <PickListItemSearch catalog={catalog} flowType={flowType} selectedItemId={row.original.line.itemId} onSelectItem={(itemId) => { const selectedItem = catalog.find((candidate) => candidate.itemId === itemId); updateLine(row.original.line.id, { itemId, boxes: "", sourceBalanceId: "", manualSplit: true, manualAllocations: [], customerItemCode: selectedItem?.customerItemCode ?? "" }); }} disabled={!canEditLines} /> },
+    { id: "description", header: "Item Description", accessorFn: (row) => row.item?.itemName ?? "—" },
     { id: "spq", header: "SPQ", accessorFn: (row) => row.item?.spq ?? "—", cell: ({ row }) => <span className="block rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-right font-mono text-xs font-semibold text-slate-900">{row.original.item?.spq ?? "—"}</span> },
     { id: "boxes", header: "Qty (Boxes)", accessorFn: (row) => row.line.boxes, cell: ({ row }) => <input aria-label="Quantity in boxes" value={row.original.line.boxes} onChange={(event) => handleBoxesChange(row.original.line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !row.original.item} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm font-semibold text-slate-900 disabled:bg-slate-50" placeholder="0" /> },
     { id: "units", header: "Qty (Units)", accessorFn: (row) => row.requestedUnits ?? "—", cell: ({ row }) => <span className="block rounded-xl bg-slate-50 px-3 py-2.5 text-right font-mono text-sm font-semibold">{row.original.requestedUnits ?? "—"}</span> },
@@ -898,8 +902,6 @@ export function MultiItemPickListDraft({
       {requestedBoxes !== null && allocatedBoxes < requestedBoxes && <p role="alert" className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900">{!line.manualSplit && selectedSource && requestedBoxes > selectedAvailableBoxes ? `Selected location has ${selectedAvailableBoxes} boxes; ${totalAvailableBoxes} are available across FIFO/FEFO locations.` : requestedBoxes > totalAvailableBoxes ? `Short ${requestedBoxes - allocatedBoxes} boxes: ${requestedBoxes} requested, ${totalAvailableBoxes} available.` : `${requestedBoxes - allocatedBoxes} requested boxes still need a location.`}</p>}
       {requiresOverride && <p className="text-xs font-semibold text-amber-700">Supervisor approval required for this source.</p>}
     </div>; } },
-    { id: "customerCode", header: "Cust PN", accessorFn: (row) => row.line.customerItemCode, cell: ({ row }) => <input aria-label="Customer part number" title="Customer part number snapshot" value={row.original.line.customerItemCode} onChange={(event) => updateLine(row.original.line.id, { customerItemCode: event.target.value })} placeholder={row.original.item?.customerItemCode || "Enter customer PN"} className="h-10 w-full min-w-[9rem] rounded-xl border border-slate-200 px-3 font-mono text-sm" /> },
-    { id: "description", header: "Item Description", accessorFn: (row) => row.item?.itemName ?? "—" },
     { id: "lot", header: "Lot Number", accessorFn: (row) => [...new Set(row.fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—" },
     { id: "manufactureDate", header: "Mfg Date", accessorFn: (row) => formatStockDate(row.fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? "Not recorded" },
     { id: "expiryDate", header: "Expiry Date", accessorFn: (row) => formatStockDate(row.fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? "Not recorded" },
@@ -1216,13 +1218,17 @@ export function MultiItemPickListDraft({
               {lineDetails.map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
                 <MobileDataCard
                   key={line.id}
-                  title={item ? itemCodeFor(item, flowType) : "Select an item"}
-                  subtitle={item?.itemName || "Item line requires selection"}
+                  title={line.customerItemCode || "Customer part number needed"}
+                  subtitle={`${item ? `Internal item code · ${item.itemCode}` : "Select an item code"}${item?.itemName ? ` · ${item.itemName}` : ""}`}
                   badge={<button type="button" onClick={() => removeLine(line.id)} className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy" aria-label="Remove line"><Trash2 size={18} aria-hidden="true" /></button>}
                 >
                   <div className="mt-3 grid min-w-0 gap-3">
                     <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
-                      Item Code
+                      Customer Part Number
+                      <input aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
+                    </label>
+                    <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                      Internal Item Code
                       <PickListItemSearch
                         catalog={catalog}
                         flowType={flowType}
@@ -1352,7 +1358,6 @@ export function MultiItemPickListDraft({
                     <dl className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 font-body text-sm">
                       <div><dt className="text-slate-500">SPQ</dt><dd className="mt-1 font-mono font-bold text-slate-900">{item?.spq ?? "—"}</dd></div>
                       <div><dt className="text-slate-500">Remaining after allocation</dt><dd className="mt-1 font-mono font-bold text-slate-900">{Math.max(0, totalAvailableBoxes - allocatedBoxes)} boxes</dd></div>
-                      <div><dt className="text-slate-500">Customer PN</dt><dd className="mt-1"><input title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer PN"} className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" /></dd></div>
                       <div><dt className="text-slate-500">Lot</dt><dd className="mt-1 wrap-break-word font-mono text-slate-900">{[...new Set(fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—"}</dd></div>
                       <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
                       <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
@@ -1373,7 +1378,7 @@ export function MultiItemPickListDraft({
             title="Pick list lines"
             enableGlobalSearch={false}
             enablePagination={false}
-            stickyColumnIds={["itemCode"]}
+            stickyColumnIds={["customerCode"]}
             emptyMessage="No pick lines added yet. Import a DRA document above or add an item line below."
             tableBreakpoint="md"
           />
