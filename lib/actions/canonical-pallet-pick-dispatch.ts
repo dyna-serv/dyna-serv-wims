@@ -311,6 +311,7 @@ export async function stageCanonicalOutboundPallets(resolver: RequestAuthorizati
       }
       // A retry after a manifest was voided must never reuse its immutable request ID.
       const nextRequestId = manifests.some((manifest: { requestId: string }) => manifest.requestId === requestId) ? randomUUID() : requestId;
+      await db.execute(sql`SELECT set_config('app.outbound_staging_pick_list', ${pickListId}, true)`);
       let firstPalletId = "";
       let idx = 0;
       for (const sourceRows of bySource.values()) {

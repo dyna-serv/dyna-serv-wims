@@ -27,6 +27,15 @@ The candidate preserves the original Pallet ID when the exact source content is
 the complete intact pallet moved to Inspection; a child Pallet ID is created
 for a physical partial split. Runtime verification of both branches remains
 required.
+
+The 2026-12-22 candidate now includes explicit guarded update paths for the
+intact-pallet branch: the existing pallet may move only to its approved
+Inspection location, and its allocation may change only the Inspection
+location and linked open Inspection case. The legacy pallet-transfer and
+immutable-allocation guards check the exact disposition context. This
+addresses the previously identified guard mismatches in the candidate source;
+the change has not been replayed in PostgreSQL and is not verified for runtime,
+RLS, or quantity conservation.
 The approved count contract is cumulative good/damaged/missing whole cartons
 summing to reserved cartons; good includes already-picked and remaining-good,
 with picked tracked as a sub-count.
