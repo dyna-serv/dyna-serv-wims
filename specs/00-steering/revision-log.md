@@ -1,5 +1,15 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-22 — Operator-selected migration scope and item identifiers
+
+Every workbook sheet now requires an explicit organization, inventory model,
+and import treatment before column mapping. Workbook content and AI may
+suggest field mappings but cannot supply or override those scope choices.
+VMI customer item codes, end-customer item codes, supplier item codes, and
+company DSGC identifiers have distinct mapping semantics; adopting a supplier
+code as the company/WIMS code requires an explicit mapping decision. See the
+approved Spec 24 amendment for requirements, design guidance, and sign-offs.
+
 ## 2026-12-21 — Data migration workbook drop zone
 
 Migration Setup now accepts `.xlsx`, `.xls`, and `.csv` files by drag and drop

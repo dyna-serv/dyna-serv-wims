@@ -30,6 +30,15 @@ describe("AI assisted migration column mapping contract", () => {
     expect(prompt).toContain("untrusted data");
   });
 
+  it("uses operator-selected treatment and inventory model as the mapping context", () => {
+    const scoped = [{ ...sheets[0], detectedRole: undefined, operatorRole: "master_data" as const, flowType: "trading" as const }];
+    const prompt = buildAiColumnMappingPrompt(scoped);
+    expect(prompt).toContain('"operatorRole":"master_data"');
+    expect(prompt).toContain('"inventoryModel":"trading"');
+    expect(prompt).toContain("Operator-selected role and model are authoritative");
+    expect(prompt).toContain("supplier code only when the operator explicitly maps it");
+  });
+
   it("accepts only allowlisted fields for unmapped columns and blocks role or target conflicts", () => {
     const response = JSON.stringify({ suggestions: [
       { sheetName: "Receiving 2026", sourceColumnIndex: 1, canonicalField: "item_code", confidence: "high", explanation: "This is a source material identifier." },
