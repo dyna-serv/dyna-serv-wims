@@ -198,6 +198,8 @@ describe.skipIf(!hasLiveDb)("outbound source disposition (real PostgreSQL)", () 
     const [first, second] = await Promise.all([call(one as unknown as Sql, APPROVER), call(two as unknown as Sql, APPROVER)]);
     await Promise.all([one.end(), two.end()]);
     expect(String(first[0].result)).toBe(String(second[0].result));
+    const retry = await call(sql, APPROVER);
+    expect(String(retry[0].result)).toBe(String(first[0].result));
     const [movementCounts] = await sql`SELECT
       (SELECT count(*) FROM outbound_source_pallet_recount_movements WHERE discrepancy_id=${discrepancyId})::int AS recounts,
       (SELECT count(*) FROM outbound_staged_content_movements WHERE discrepancy_id=${discrepancyId})::int AS movements`;

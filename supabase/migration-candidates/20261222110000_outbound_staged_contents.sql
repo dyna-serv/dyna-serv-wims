@@ -46,9 +46,17 @@ BEGIN
     ) INTO v_outbound_disposition;
   END IF;
   IF NOT v_outbound_disposition
+     AND NOT (rbac_internal.has_permission('pick_list','execute','global') AND EXISTS (
+       SELECT 1 FROM public.pick_lists pl
+       JOIN public.pick_list_items li ON li.pick_list_id = pl.id
+       JOIN public.pallet_pick_allocations a ON a.pick_list_item_id = li.id
+       WHERE pl.id::text = current_setting('app.outbound_staging_pick_list', true)
+         AND pl.status = 'picked' AND pl.paused_at IS NULL AND pl.deleted_at IS NULL
+         AND a.status = 'picked' AND a.cartons_picked > 0
+     ))
      AND NOT (rbac_internal.has_permission('receiving','scan','global')
               OR rbac_internal.has_permission('receiving','confirm','global')) THEN
-    RAISE EXCEPTION 'receiving or an approved outbound Inspection disposition is required to issue a pallet id'
+    RAISE EXCEPTION 'authorized receiving, outbound staging or Inspection disposition is required to issue a pallet id'
       USING ERRCODE='insufficient_privilege';
   END IF;
   v_id := 'DSGC-PLT-'
@@ -838,6 +846,146 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.pallet_contents_pick_decrement_guard() FROM PUBLIC, anon, authenticated;
+
+-- The intact-pallet branch updates its existing location allocation after
+-- creating the linked Inspection case. Keep allocation rows immutable except
+-- for this exact, same-pallet move inside the approved disposition command.
+-- Preserve the prior receiving, inbound disposition and transfer insert checks.
+-- Only a new outbound damage placement uses the case-specific insert guard.
+CREATE FUNCTION public.outbound_inspection_allocation_insert_guard()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.committed_by_user_id IS DISTINCT FROM auth.uid() OR NOT EXISTS (
+    SELECT 1 FROM public.outbound_pallet_discrepancies d
+    JOIN public.inspection_cases ic ON ic.id = NEW.inspection_case_id
+    JOIN public.pallets child ON child.id = NEW.pallet_uuid
+    JOIN public.pallet_contents pc ON pc.id = NEW.pallet_content_id
+    JOIN public.locations l ON l.id = NEW.location_id
+    WHERE d.id::text = current_setting('app.outbound_source_discrepancy', true)
+      AND d.status = 'approved' AND d.physical_disposition_applied_at IS NULL
+      AND d.source_pallet_id::text = current_setting('app.outbound_source_disposition', true)
+      AND ic.context_type = 'outbound' AND ic.status = 'open'
+      AND ic.pallet_pick_allocation_id = d.allocation_id AND ic.opened_by = auth.uid()
+      AND ic.source_pallet_id = d.source_pallet_id AND ic.child_pallet_id = child.id
+      AND child.parent_pallet_id = d.source_pallet_id AND child.status = 'active'
+      AND pc.pallet_id = child.id AND pc.item_id = NEW.item_id AND pc.lot_id = NEW.lot_id
+      AND pc.wrr_item_id IS NOT DISTINCT FROM NEW.wrr_item_id
+      AND pc.spq_snapshot = NEW.spq_snapshot AND pc.carton_count = NEW.carton_count
+      AND pc.quantity = NEW.quantity AND ic.held_quantity = NEW.quantity
+      AND ic.held_carton_count = NEW.carton_count AND NEW.carton_count = d.damaged_cartons
+      AND child.location_id = l.id AND ic.inspection_location_id = l.id
+      AND l.is_active AND l.location_type = 'inspection'
+      AND rbac_internal.has_permission('inspection', 'resolve', 'global')
+  ) THEN
+    RAISE EXCEPTION 'Inspection placement requires its approved split and exact child contents';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.outbound_inspection_allocation_insert_guard() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER pallet_location_allocation_guard ON public.pallet_location_allocations;
+CREATE TRIGGER pallet_location_allocation_guard BEFORE INSERT ON public.pallet_location_allocations
+  FOR EACH ROW WHEN (NEW.inspection_case_id IS NULL)
+  EXECUTE FUNCTION public.pallet_location_allocation_guard();
+CREATE TRIGGER outbound_inspection_allocation_guard BEFORE INSERT ON public.pallet_location_allocations
+  FOR EACH ROW WHEN (NEW.inspection_case_id IS NOT NULL)
+  EXECUTE FUNCTION public.outbound_inspection_allocation_insert_guard();
+
+CREATE OR REPLACE FUNCTION public.pallet_location_allocation_immutable_guard()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF TG_OP = 'UPDATE'
+     AND OLD.inspection_case_id IS NULL
+     AND NEW.inspection_case_id IS NOT NULL
+     AND current_setting('app.outbound_source_disposition', true) = OLD.pallet_uuid::text
+     AND NULLIF(current_setting('app.outbound_source_discrepancy', true), '') IS NOT NULL
+     AND rbac_internal.has_permission('pick_list', 'execute', 'global')
+     AND (to_jsonb(NEW) - ARRAY['location_id', 'inspection_case_id'])
+          IS NOT DISTINCT FROM
+         (to_jsonb(OLD) - ARRAY['location_id', 'inspection_case_id'])
+     AND EXISTS (
+       SELECT 1
+         FROM public.outbound_pallet_discrepancies d
+         JOIN public.inspection_cases ic ON ic.id = NEW.inspection_case_id
+        WHERE d.id::text = current_setting('app.outbound_source_discrepancy', true)
+          AND d.source_pallet_id = OLD.pallet_uuid
+          AND d.status = 'approved'
+          AND d.physical_disposition_applied_at IS NULL
+          AND ic.context_type = 'outbound'
+          AND ic.pallet_pick_allocation_id = d.allocation_id
+          AND ic.source_pallet_id = OLD.pallet_uuid
+          AND ic.source_location_id = OLD.location_id
+          AND ic.child_pallet_id = OLD.pallet_uuid
+          AND ic.inspection_location_id = NEW.location_id
+          AND ic.status = 'open'
+          AND EXISTS (
+            SELECT 1 FROM public.locations l
+             WHERE l.id = NEW.location_id AND l.is_active AND l.location_type = 'inspection'
+          )
+     ) THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'committed pallet allocations are immutable'
+    USING ERRCODE = 'read_only_sql_transaction';
+END;
+$$;
+ALTER FUNCTION public.pallet_location_allocation_immutable_guard() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.pallet_location_allocation_immutable_guard() FROM PUBLIC, anon, authenticated;
+
+-- The existing pallet location guard covers storage-to-storage transfers.
+-- Permit the exact intact outbound Inspection move through its own approved
+-- disposition context while keeping ordinary transfers storage-only.
+CREATE OR REPLACE FUNCTION public.pallet_transfer_location_guard()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.location_id IS NOT DISTINCT FROM OLD.location_id THEN
+    RETURN NEW;
+  END IF;
+
+  IF current_setting('app.outbound_source_disposition', true) = OLD.id::text
+     AND NULLIF(current_setting('app.outbound_source_discrepancy', true), '') IS NOT NULL
+     AND rbac_internal.has_permission('pick_list', 'execute', 'global')
+     AND NEW.status = 'active'
+     AND (to_jsonb(NEW) - ARRAY['location_id', 'location_zone', 'updated_at'])
+          IS NOT DISTINCT FROM
+         (to_jsonb(OLD) - ARRAY['location_id', 'location_zone', 'updated_at'])
+     AND EXISTS (
+       SELECT 1 FROM public.outbound_pallet_discrepancies d
+       JOIN public.locations l ON l.id = NEW.location_id
+       WHERE d.id::text = current_setting('app.outbound_source_discrepancy', true)
+         AND d.source_pallet_id = OLD.id AND d.status = 'approved'
+         AND d.physical_disposition_applied_at IS NULL
+         AND d.damaged_cartons > 0 AND d.missing_cartons = 0
+         AND d.good_cartons = 0 AND d.picked_cartons = 0
+         AND d.expected_cartons = OLD.carton_count
+         AND (SELECT count(*) FROM public.pallet_contents pc WHERE pc.pallet_id = OLD.id) = 1
+         AND l.is_active AND l.location_type = 'inspection'
+     ) THEN
+    RETURN NEW;
+  END IF;
+
+  IF current_setting('app.pallet_transfer_commit', true) IS DISTINCT FROM 'on'
+     OR NOT rbac_internal.has_permission('transfer', 'execute', 'global') THEN
+    RAISE EXCEPTION 'audited transfer execution is required to move a pallet location'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF (to_jsonb(NEW) - ARRAY['location_id', 'location_zone', 'updated_at'])
+       IS DISTINCT FROM
+     (to_jsonb(OLD) - ARRAY['location_id', 'location_zone', 'updated_at'])
+     OR NEW.status <> 'active' OR NEW.location_id IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM public.locations l
+        WHERE l.id = NEW.location_id AND l.is_active AND l.location_type = 'storage'
+     ) THEN
+    RAISE EXCEPTION 'transfer may change only the active pallet storage location'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+ALTER FUNCTION public.pallet_transfer_location_guard() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.pallet_transfer_location_guard() FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.apply_outbound_source_physical_disposition(
   p_discrepancy_id uuid,

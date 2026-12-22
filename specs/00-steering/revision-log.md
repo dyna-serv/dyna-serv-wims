@@ -1,5 +1,19 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-22 — Outbound intact-pallet Inspection guard candidate
+
+The candidate retains the inbound disposition and transfer allocation insert
+guard. A separate insert trigger matches outbound Inspection splits to their
+approved discrepancy, child contents, actor, and Inspection destination. The
+integration fixture now repeats the request after both concurrent transactions
+commit and checks the recorded movement count.
+
+The focused integration suite stopped during schema setup on disposable
+PostgreSQL 16. Migration `20261213153336_0081_receiving_line_loop.sql`
+references `public.receiving_lot_groups` before that table exists. The
+workflow test was skipped. RLS, retry, concurrency, rollback, and quantity
+conservation remain unverified for the candidate.
+
 ## 2026-12-21 — Data migration workbook drop zone
 
 Migration Setup now accepts `.xlsx`, `.xls`, and `.csv` files by drag and drop
