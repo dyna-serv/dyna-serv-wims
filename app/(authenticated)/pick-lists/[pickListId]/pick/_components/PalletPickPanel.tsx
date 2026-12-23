@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, MapPin, Package, QrCode } from "@/components/ui/icons";
 
@@ -35,12 +34,11 @@ type Props = {
   allocations: PalletPickAllocation[];
   onConfirmPick: (observation: PalletPickObservation) => Promise<{ ok: true; pickedCartons: number; remainingDemand: number } | { ok: false; code: string; message: string; nextAction: string }>;
   onRequestAlternate?: () => void;
-  continueHref?: string;
 };
 
 const REASONS = ["Short quantity", "Damage found", "Wrong item or lot", "Pallet contents do not match", "Other"] as const;
 
-export function PalletPickPanel({ allocations, onConfirmPick, onRequestAlternate, continueHref }: Props) {
+export function PalletPickPanel({ allocations, onConfirmPick, onRequestAlternate }: Props) {
   const router = useRouter();
   const ordered = useMemo(() => [...allocations].sort((a, b) => a.fifoRank - b.fifoRank || a.locationLabel.localeCompare(b.locationLabel) || a.palletId.localeCompare(b.palletId)), [allocations]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -56,7 +54,7 @@ export function PalletPickPanel({ allocations, onConfirmPick, onRequestAlternate
   const pickedCartonsSoFar = allocation ? (pickedByAllocation[allocation.allocationId] ?? allocation.pickedCartons) : 0;
   const allocationRemaining = allocation ? Math.max(0, allocation.allocatedCartons - pickedCartonsSoFar - (allocation.releasedCartons ?? 0)) : 0;
 
-  if (!allocation) return <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-6 text-center">{remainingDemand !== null && remainingDemand > 0 ? <><AlertTriangle className="mx-auto h-8 w-8 text-status-held" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">{remainingDemand} cartons remain unresolved</h2><p className="mx-auto mt-1 max-w-lg font-body text-body-md text-text-grey">This pick list is not ready for dispatch. Review a FIFO/FEFO alternate source or resolve the recorded shortage before continuing.</p>{onRequestAlternate && <button type="button" onClick={onRequestAlternate} className="mt-4 min-h-14 rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Review alternate source</button>}</> : allocations.length ? <><CheckCircle2 className="mx-auto h-8 w-8 text-status-available" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">Assigned pallet picks recorded</h2><p className="mt-1 font-body text-body-md text-text-grey">Continue to outbound pallet packing and dispatch verification.</p>{continueHref && <Link href={continueHref} className="mt-4 inline-flex min-h-14 items-center justify-center rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-brand-navy">Continue to outbound pallets</Link>}</> : <><Package className="mx-auto h-8 w-8 text-text-grey" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">No pallet picks are assigned</h2><p className="mt-1 font-body text-body-md text-text-grey">Refresh the pick list or ask a supervisor to review its allocation.</p></>}</section>;
+  if (!allocation) return <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-6 text-center">{remainingDemand !== null && remainingDemand > 0 ? <><AlertTriangle className="mx-auto h-8 w-8 text-status-held" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">{remainingDemand} cartons remain unresolved</h2><p className="mx-auto mt-1 max-w-lg font-body text-body-md text-text-grey">This pick list is not ready for dispatch. Review a FIFO/FEFO alternate source or resolve the recorded shortage before continuing.</p>{onRequestAlternate && <button type="button" onClick={onRequestAlternate} className="mt-4 min-h-14 rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Review alternate source</button>}</> : <><Package className="mx-auto h-8 w-8 text-text-grey" aria-hidden="true" /><h2 className="mt-3 font-heading text-title-lg font-semibold text-on-surface">Pick status is refreshing</h2><p className="mt-1 font-body text-body-md text-text-grey">Dispatch becomes available only after the server confirms every allocated carton was picked.</p></>}</section>;
 
   const progress = `${activeIndex + 1} of ${ordered.length}`;
 
@@ -98,7 +96,7 @@ export function PalletPickPanel({ allocations, onConfirmPick, onRequestAlternate
       setRemainingDemand(result.remainingDemand);
       operationRequestId.current = null;
       setActualCartons(""); setReason(""); setOutcome("picked");
-      if (!partial) setActiveIndex((current) => Math.min(current + 1, ordered.length));
+      router.refresh();
     } catch {
       setFeedback({ kind: "error", title: "Pick could not be confirmed", detail: "The server did not confirm this quantity. Check the connection, refresh the pick list, and retry the same pallet." });
     } finally { setBusy(false); }

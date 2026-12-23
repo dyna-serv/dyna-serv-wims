@@ -108,6 +108,7 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     cartons: palletPickAllocations.cartonsReserved,
     spq: palletPickAllocations.spqSnapshot,
     pickedCartons: palletPickAllocations.cartonsPicked,
+    pickedUnits: palletPickAllocations.quantityPicked,
     releasedCartons: palletPickAllocations.cartonsReleased,
     pickedQty: palletPickAllocations.quantityPicked,
     status: palletPickAllocations.status,
@@ -140,6 +141,7 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     locationId: String(row.locationId), locationLabel: String(row.locationLabel), palletId: String(row.palletId),
     allocatedCartons: Number(row.cartons), allocatedUnits: Number(row.allocatedQty),
     pickedCartons: Number(row.pickedCartons ?? 0),
+    pickedUnits: Number(row.pickedQty ?? 0),
     releasedCartons: Number(row.releasedCartons ?? 0),
     sourceRemainingCartons: Number(row.sourceRemaining), status: String(row.status),
     });
