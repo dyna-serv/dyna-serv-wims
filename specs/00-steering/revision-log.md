@@ -4452,3 +4452,16 @@ Sheets alongside Drag and Drop, Entering Data, and Feedback. The shared
 component keeps picker access keyboard-operable and uses the platform dialog
 focus behavior; `/ui-ux-pro-max` guidance was applied to compact responsive
 layout and clear file-type and progress feedback.
+
+## 2026-12-23 — Pick List line and allocation readability
+
+Removed the separate category filter above Pick List item lines; the item
+search continues to match item code, description, and category. Item details
+and the item suggestion menu now use consistent, larger labels and values.
+Location allocation is visible when a line is created or an item is selected,
+with side-by-side responsive cards for split allocations across FIFO/FEFO-ranked
+locations and the fixed FIFO/FEFO source. Both surfaces show receiving date, aging,
+available quantity, and selected quantity at readable sizes. Existing
+allocation ordering, approval checks, and quantity validation remain in use.
+Reviewed Apple HIG Typography, Layout, Accessibility, and Controls; applied
+relevant readability and adaptable-layout guidance for this web surface.

@@ -199,12 +199,12 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
   });
 
   return (
-    <div aria-label={`${plan.strategy} lot and location plan`} className="max-h-96 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
-      <p className="mb-2 font-body text-xs text-slate-600">Select locations and enter boxes below. {requestedBoxes !== null && allocated >= requestedBoxes ? "To move boxes, reduce an existing allocation first." : `${Math.max(0, (requestedBoxes ?? 0) - allocated)} boxes still need a location.`}</p>
+    <div aria-label={`${plan.strategy} lot and location plan`} className="max-h-96 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">
+      <p className="mb-3 font-body text-sm leading-5 text-slate-700">Select locations and enter boxes below. {requestedBoxes !== null && allocated >= requestedBoxes ? "To move boxes, reduce an existing allocation first." : `${Math.max(0, (requestedBoxes ?? 0) - allocated)} boxes still need a location.`}</p>
       <div className="grid gap-2">
         {rankGroups.map(({ rank, firstLot, lots }) => (
-          <section key={rank} aria-label={`${plan.strategy} rank ${rank}`} className="rounded-lg bg-slate-50 p-2">
-            <h4 className="font-heading text-subgroup-title text-brand-navy">
+          <section key={rank} aria-label={`${plan.strategy} rank ${rank}`} className="rounded-lg bg-slate-50 p-3">
+            <h4 className="font-heading text-base font-bold text-brand-navy">
               {plan.strategy} #{rank}
               {plan.strategy === "FIFO"
                 ? ` · Received ${formatDateMedium(firstLot.receivedAt) || "date not recorded"}`
@@ -215,8 +215,8 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
                 const available = lot.sources.reduce((sum, source) => sum + availableBoxesForSource(source), 0);
                 const lotAllocated = lot.sources.reduce((sum, source) => sum + (Number(selected.get(source.balanceId)) || 0), 0);
                 return (
-                  <div key={lot.lotNumber} role="group" aria-label={`Lot ${lot.lotNumber}`} className="rounded-lg border border-slate-200 bg-white p-2">
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                  <div key={lot.lotNumber} role="group" aria-label={`Lot ${lot.lotNumber}`} className="rounded-lg border border-slate-200 bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <span className="break-all font-semibold text-slate-800">Lot {lot.lotNumber}</span>
                       <span className="text-slate-600">{lotAllocated} allocated · {available} available</span>
                     </div>
@@ -227,15 +227,15 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
                         const availableBoxes = availableBoxesForSource(source);
                         const maximum = Math.min(availableBoxes, Math.max(0, (requestedBoxes ?? 0) - allocated + (Number(boxes) || 0)));
                         return (
-                          <div key={source.balanceId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1">
-                            <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs text-slate-700">
+                          <div key={source.balanceId} className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2">
+                            <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-slate-800">
                               <input type="checkbox" aria-label={`Select location ${source.locationLabel} from lot ${source.lotNumber}`} checked={isSelected} onChange={() => onToggle(source.balanceId)} disabled={disabled || requestedBoxes === null} className="h-4 w-4 accent-brand-navy" />
-                              <span><span className="block font-semibold">{source.locationLabel}</span><span className="text-slate-500">{availableBoxes} boxes available · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}</span>
-                                {source.palletSources?.map((pallet) => <span key={pallet.palletId} className="block text-slate-600">{pallet.palletId} · {pallet.availableCartons} cartons available</span>)}
+                              <span><span className="block font-semibold">{source.locationLabel}</span><span className="block text-slate-700">{availableBoxes} boxes available · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}</span>
+                                {source.palletSources?.map((pallet) => <span key={pallet.palletId} className="block text-slate-700">{pallet.palletId} · {pallet.availableCartons} cartons available</span>)}
                               </span>
                             </label>
-                            {isSelected && <label className="flex items-center gap-1 text-xs text-slate-500">
-                              <input aria-label={`Boxes from ${source.locationLabel}`} type="number" min="0" max={maximum} step="1" value={boxes} onChange={(event) => onChange(source.balanceId, event.target.value)} disabled={disabled} className="h-11 w-20 rounded-lg border border-brand-navy/30 bg-white px-2 text-right font-mono text-sm font-semibold text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
+                            {isSelected && <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                              <input aria-label={`Boxes from ${source.locationLabel}`} type="number" min="0" max={maximum} step="1" value={boxes} onChange={(event) => onChange(source.balanceId, event.target.value)} disabled={disabled} className="h-11 w-24 rounded-lg border border-brand-navy/30 bg-white px-2 text-right font-mono text-base font-semibold text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
                               boxes
                             </label>}
                           </div>
@@ -400,7 +400,7 @@ function PickListItemSearch({
             }
           }}
           placeholder={disabled ? "Complete organization and recipient first" : "Search by code, description, or category…"}
-          className={`h-10 w-full rounded-xl border pl-9 pr-9 font-body text-sm text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 ${
+          className={`h-11 w-full rounded-xl border pl-9 pr-9 font-body text-base text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 ${
             disabled ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"
           }`}
         />
@@ -423,8 +423,8 @@ function PickListItemSearch({
           setIsOpen(true);
           inputRef.current?.focus();
           inputRef.current?.select();
-        }} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Select Existing Item</button>
-        {canEnroll && <button type="button" onClick={onEnroll} className="min-h-9 rounded-lg bg-brand-navy px-3 text-xs font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Add to Master Data</button>}
+        }} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Select Existing Item</button>
+        {canEnroll && <button type="button" onClick={onEnroll} className="min-h-10 rounded-lg bg-brand-navy px-3 text-sm font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Add to Master Data</button>}
       </div>}
 
       {isOpen && !disabled && menuPosition && typeof document !== "undefined" && createPortal(
@@ -434,7 +434,7 @@ function PickListItemSearch({
           style={menuPosition}
         >
           <div className="border-b border-slate-100 bg-[#F0F4FF] px-3 py-2">
-            <p className="truncate font-label text-[10px] uppercase tracking-wider text-slate-500">
+            <p className="truncate font-label text-xs font-semibold uppercase tracking-wider text-slate-600">
               Available Item Recommendations ({filteredItems.length})
             </p>
           </div>
@@ -462,13 +462,13 @@ function PickListItemSearch({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-mono text-xs font-bold text-brand-navy">{formattedCode}</span>
-                      {flowCode !== item.itemCode && <span className="truncate font-mono text-[10px] text-slate-500">(Flow code: {flowCode})</span>}
-                      {item.customerItemCode && <span className="truncate font-mono text-[10px] text-slate-500">(Customer PN: {item.customerItemCode})</span>}
-                      <span className={`shrink-0 rounded px-1.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-wide ${codeIsProvisional ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{codeIsProvisional ? "Needs item code" : "Available"}</span>
+                      <span className="truncate font-mono text-sm font-bold text-brand-navy">{formattedCode}</span>
+                      {flowCode !== item.itemCode && <span className="truncate font-mono text-xs text-slate-700">(Flow code: {flowCode})</span>}
+                      {item.customerItemCode && <span className="truncate font-mono text-xs text-slate-700">(Customer PN: {item.customerItemCode})</span>}
+                      <span className={`shrink-0 rounded px-2 py-1 font-label text-xs font-bold ${codeIsProvisional ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900"}`}>{codeIsProvisional ? "Needs item code" : "Available"}</span>
                     </div>
-                    <p className="mt-0.5 truncate font-body text-xs text-slate-700">{item.itemName}{item.categoryName && ` · ${item.categoryName}`}</p>
-                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-slate-500">
+                    <p className="mt-1 truncate font-body text-sm text-slate-800">{item.itemName}{item.categoryName && ` · ${item.categoryName}`}</p>
+                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-slate-700">
                       <span>SPQ: {item.spq}</span>
                       <span aria-hidden="true">•</span>
                       <span>UOM: {item.uom}</span>
@@ -484,8 +484,8 @@ function PickListItemSearch({
             }) : (
               <div className="p-4 text-center">
                 <AlertCircle className="mx-auto h-7 w-7 text-rose-400" aria-hidden="true" />
-                <p className="mt-2 font-body text-xs font-semibold text-slate-800">No available item found</p>
-                <p className="mt-0.5 font-body text-[11px] text-slate-500">Try another item code, description, or customer code.</p>
+                <p className="mt-2 font-body text-sm font-semibold text-slate-800">No available item found</p>
+                <p className="mt-1 font-body text-sm text-slate-700">Try another item code, description, or customer code.</p>
               </div>
             )}
           </div>
@@ -641,9 +641,8 @@ export function MultiItemPickListDraft({
   // the organization, model, and required recipient are selected; additional
   // rows are added only after the first row becomes available for entry.
   const [lines, setLines] = useState<DraftLine[]>(() => [blankDraftLine("draft-line-1")]);
-  const [openAllocationLineIds, setOpenAllocationLineIds] = useState<Set<string>>(() => new Set());
+  const [openAllocationLineIds, setOpenAllocationLineIds] = useState<Set<string>>(() => new Set(["draft-line-1"]));
   const [activeId, setActiveId] = useState("draft-line-1");
-  const [category, setCategory] = useState("");
   const [enrolledItems, setEnrolledItems] = useState<CatalogItem[]>([]);
   const [enrollment, setEnrollment] = useState<{ lineId: string; options: NonNullable<Awaited<ReturnType<typeof import("../../master-data/items/_actions").loadDraEnrollmentOptions>>> } | null>(null);
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
@@ -947,19 +946,17 @@ export function MultiItemPickListDraft({
                 ? "The selected location cannot cover the request. Switch to multi-location allocation or choose a location with enough boxes."
                 : null;
 
-  const categories = [...new Set(catalog.flatMap((item) => item.categoryName ? [item.categoryName] : []))].sort();
   const activeDetail = lineDetails.find(({ line }) => line.id === activeId) ?? lineDetails[0];
   const editLine = (id: string) => {
     setActiveId(id);
-    setCategory("");
     setReview(null);
     requestAnimationFrame(() => editorRef.current?.focus());
   };
   const addLine = () => {
     const id = crypto.randomUUID();
     setLines((current) => [...current, blankDraftLine(id)]);
+    setOpenAllocationLineIds((current) => new Set(current).add(id));
     setActiveId(id);
-    setCategory("");
     setReview(null);
     requestAnimationFrame(() => lineRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
@@ -977,9 +974,8 @@ export function MultiItemPickListDraft({
   const resetDraft = () => {
     setLines([blankDraftLine("draft-line-1")]);
     setActiveId("draft-line-1");
-    setCategory("");
     setReview(null);
-    setOpenAllocationLineIds(new Set());
+    setOpenAllocationLineIds(new Set(["draft-line-1"]));
   };
   const toggleAllocationDetails = (lineId: string) => {
     setOpenAllocationLineIds((current) => {
@@ -993,8 +989,7 @@ export function MultiItemPickListDraft({
     setOrganizationId(value);
     const keepImportedLines = lines.some((line) => line.importedSourceRow !== undefined);
     if (keepImportedLines) {
-      setOpenAllocationLineIds(new Set());
-      setCategory("");
+      setOpenAllocationLineIds(new Set(lines.map((line) => line.id)));
     } else resetDraft();
     if (!value) {
       setFlowType("");
@@ -1122,8 +1117,7 @@ export function MultiItemPickListDraft({
       setLines(nextLines);
       setActiveId(nextLines[0]?.id ?? "");
       setReview(null);
-      setCategory("");
-      setOpenAllocationLineIds(new Set());
+      setOpenAllocationLineIds(new Set(nextLines.map((line) => line.id)));
       setShowAllUnmappedLines(false);
       const headerWarning = parsed.header.requestingOrganization && !requestedOrganization ? `Organization “${parsed.header.requestingOrganization}” was not matched automatically. Select the correct organization before resolving items.` : "";
       const recipientWarning = parsed.header.recipientOrganization && !requestedRecipient ? `Recipient “${parsed.header.recipientOrganization}” was not matched automatically. Review the recipient field.` : "";
@@ -1334,30 +1328,27 @@ export function MultiItemPickListDraft({
           {organizations.find((party) => party.id === organizationId)?.name} · {flowType.toUpperCase()} · Recipient: {flowType === "vmi" ? endCustomers.find((party) => party.id === endCustomerPartyId)?.name : flowType === "trading" ? customers.find((party) => party.id === customerPartyId)?.name : organizations.find((party) => party.id === organizationId)?.name}
         </p> : <>
         {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
-        <label className="grid w-full max-w-xs gap-1 font-label text-xs font-bold text-slate-700">
-          Filter item choices by category
-          <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={!canEditLines} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
-            <option value="">All categories</option>
-            {categories.map((name) => <option key={name}>{name}</option>)}
-          </select>
-        </label>
-        {lineDetails.map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
+        {lineDetails.map((detail) => {
+          const { line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride } = detail;
+          const recommendedSource = item?.sources[0] ?? null;
+          const allocationStrategy = allocationPlan?.strategy ?? (item?.isPerishable ? "FEFO" : "FIFO");
+          return (
           <fieldset key={line.id} ref={(node) => { if (node) lineRefs.current.set(line.id, node); else lineRefs.current.delete(line.id); }} className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <legend className="sr-only">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</legend>
             <div className="col-span-full flex min-h-8 items-center justify-between gap-2">
-              <h3 className="font-heading text-sm font-bold text-on-surface">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</h3>
-              <button type="button" onClick={() => removeLine(line.id)} aria-label={`Delete item line ${lines.findIndex((entry) => entry.id === line.id) + 1}`} title="Delete item line" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">
-                <Trash2 size={16} aria-hidden="true" />
+              <h3 className="font-heading text-lg font-bold text-on-surface">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</h3>
+              <button type="button" onClick={() => removeLine(line.id)} aria-label={`Delete item line ${lines.findIndex((entry) => entry.id === line.id) + 1}`} title="Delete item line" className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">
+                <Trash2 size={18} aria-hidden="true" />
               </button>
             </div>
-            <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+            <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Customer Part Number
-                      <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
+                      <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
                     </label>
-                    <div className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                    <div className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       <span>Internal Item Code</span>
                       <PickListItemSearch
-                        catalog={category ? catalog.filter((candidate) => candidate.categoryName === category || candidate.itemId === line.itemId) : catalog}
+                        catalog={catalog}
                         flowType={flowType}
                         selectedItemId={line.itemId}
                         importedItemCode={line.unmappedItemCode}
@@ -1380,120 +1371,97 @@ export function MultiItemPickListDraft({
                             unmappedItemCode: undefined,
                             unmappedDescription: undefined,
                           });
+                          setOpenAllocationLineIds((current) => new Set(current).add(line.id));
                         }}
                         disabled={!canEditLines}
                       />
                     </div>
-                    <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                    <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Category
-                      <input aria-label="Material category" readOnly value={item?.categoryName ?? ""} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700" />
+                      <input aria-label="Material category" readOnly value={item?.categoryName ?? ""} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-base font-normal text-slate-700" />
                     </label>
-                    <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                    <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Description
-                      <input aria-label="Material description" readOnly value={item?.description?.trim() || item?.itemName || line.unmappedDescription || ""} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700" />
+                      <input aria-label="Material description" readOnly value={item?.description?.trim() || item?.itemName || line.unmappedDescription || ""} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-base font-normal text-slate-700" />
                     </label>
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                      <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                         Qty (Boxes)
-                        <input value={line.boxes} onChange={(event) => handleBoxesChange(line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !item} className="h-10 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" placeholder="0" />
+                        <input value={line.boxes} onChange={(event) => handleBoxesChange(line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !item} className="h-11 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" placeholder="0" />
                       </label>
-                      <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                      <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                         Qty (Units)
-                        <div className="flex h-10 items-center justify-end rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-semibold text-slate-900">
+                        <div className="flex h-11 items-center justify-end rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-base font-semibold text-slate-900">
                           {requestedUnits ?? "—"}
                         </div>
                       </label>
                     </div>
                     {!item && line.importedSourceRow !== undefined && <p role="status" className="text-sm font-semibold text-red-700">Unmapped imported row {line.importedSourceRow}{line.unmappedItemCode ? ` · ${line.unmappedItemCode}` : ""}{line.unmappedDescription ? ` · ${line.unmappedDescription}` : ""}. Requested {line.unmappedQuantity} {line.unmappedQuantityUnit}. Select an enrolled material to continue.</p>}
                     {item && <PackConversionSummary packCount={requestedBoxes} spq={item.spq} />}
-                    <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700 sm:col-span-2 lg:col-span-4">
+                    <section className="grid min-w-0 gap-3 sm:col-span-2 lg:col-span-4" aria-label="Location allocation">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span>Location allocation</span>
-                        {item && (
-                          <button
-                            type="button"
-                            onClick={() => handleManualSplitToggle(line.id)}
-                            disabled={!canEditLines}
-                            className="inline-flex min-h-11 items-center rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy underline-offset-2 hover:bg-white hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
-                          >
-                            {line.manualSplit ? "Use fixed location" : "Split quantities manually"}
-                          </button>
-                        )}
+                        <h4 className="font-label text-base font-bold text-slate-800">Location allocation</h4>
+                        {requestedBoxes !== null && item && <p className="text-sm font-semibold text-slate-700">{allocatedBoxes} of {requestedBoxes} boxes allocated</p>}
                       </div>
-                      {requestedBoxes !== null && item && (
-                        <div aria-label="Allocation summary" className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-body text-[11px] leading-4 text-slate-600">
-                          <div className="flex flex-wrap items-start justify-start gap-3">
-                            <button
-                              type="button"
-                              onClick={() => toggleAllocationDetails(line.id)}
-                              aria-expanded={openAllocationLineIds.has(line.id)}
-                              aria-controls={`allocation-editor-mobile-${line.id}`}
-                              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-slate-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
-                            >
-                              {openAllocationLineIds.has(line.id) ? "Hide allocation" : "Edit allocation"}
-                              <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
-                            </button>
-                            <div className="min-w-0">
-                              <p className="font-label text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Current allocation</p>
-                              <div className="mt-1 grid gap-1 text-sm font-semibold text-slate-800" title={fifoAllocations.map(({ source }) => source.locationLabel).join(", ") || undefined}>
-                                {fifoAllocations.length > 0
-                                  ? fifoAllocations.map(({ source, boxes }) => <span key={source.balanceId} className="min-w-0"><span>{boxes} box{boxes === 1 ? "" : "es"} · {source.locationLabel}</span><span className="ml-2 block text-[11px] font-normal text-slate-500">Lot {source.lotNumber} · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}</span></span>)
-                                  : "No location allocated yet"}
+                      {requestedBoxes !== null && item && <>
+                        <div aria-label="Allocation summary" className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-4">
+                          <p><span className="block text-sm font-semibold text-slate-600">Requested</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{requestedBoxes} boxes</strong></p>
+                          <p><span className="block text-sm font-semibold text-slate-600">Available</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{totalAvailableBoxes} boxes</strong></p>
+                          <p><span className="block text-sm font-semibold text-slate-600">Allocated</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{allocatedBoxes} boxes</strong></p>
+                          <p><span className="block text-sm font-semibold text-slate-600">Still needed</span><strong className={`mt-0.5 block font-mono text-base ${allocationShortageBoxes > 0 ? "text-amber-800" : "text-emerald-800"}`}>{allocationShortageBoxes} boxes</strong></p>
+                        </div>
+                        <button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={openAllocationLineIds.has(line.id)} aria-controls={`allocation-editor-mobile-${line.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 font-label text-sm font-bold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                          {openAllocationLineIds.has(line.id) ? "Hide location options" : "Edit location allocation"}
+                          <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
+                        </button>
+                      </>}
+                      {openAllocationLineIds.has(line.id) && item && requestedBoxes !== null && (
+                        <div id={`allocation-editor-mobile-${line.id}`} className="grid min-w-0 gap-3 rounded-xl border border-brand-navy/15 bg-slate-50 p-3 font-normal md:grid-cols-2 md:p-4">
+                          <section aria-labelledby={`other-locations-${line.id}`} className={`min-w-0 rounded-xl border p-3 sm:p-4 ${line.manualSplit ? "border-brand-navy bg-blue-50/70" : "border-slate-200 bg-white"}`}>
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <h5 id={`other-locations-${line.id}`} className="font-heading text-base font-bold text-brand-navy">Other locations</h5>
+                                <p className="mt-1 text-sm leading-5 text-slate-700">Split boxes across eligible locations, keeping the {allocationStrategy} order visible.</p>
                               </div>
+                              {!line.manualSplit && <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines} className="min-h-11 shrink-0 rounded-lg border border-brand-navy bg-white px-3 text-sm font-bold text-brand-navy hover:bg-blue-50 disabled:opacity-50">Use multiple locations</button>}
                             </div>
-                          </div>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1">
-                            <span><strong className="text-slate-800">Requested:</strong> {requestedBoxes}</span>
-                            <span><strong className="text-slate-800">Available:</strong> {totalAvailableBoxes}</span>
-                            <span><strong className="text-slate-800">Allocated:</strong> {allocatedBoxes}</span>
-                            <span><strong className="text-slate-800">Remaining:</strong> {Math.max(0, totalAvailableBoxes - allocatedBoxes)}</span>
-                            {allocationShortageBoxes > 0 && <span className="font-semibold text-amber-700"><strong>Unallocated:</strong> {allocationShortageBoxes}</span>}
-                            {stockShortageBoxes > 0 && <span className="font-semibold text-amber-700"><strong>Stock short:</strong> {stockShortageBoxes}</span>}
-                          </div>
-                        </div>
-                      )}
-                      {openAllocationLineIds.has(line.id) && (
-                        <div id={`allocation-editor-mobile-${line.id}`} className="grid gap-2 rounded-xl border border-brand-navy/15 bg-brand-navy/3 p-3 font-normal">
-                          {!line.manualSplit ? (
-                            <>
-                              <SearchableSelect aria-label="Automatic source strategy" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50">
-                                <option value="">Select a fixed location</option>
-                                {item?.sources.map((source) => {
-                                  const lotRank = allocationPlan?.lots.find((lot) => lot.lotId === source.lotId)?.rank;
-                                  return (
-                                  <option key={source.balanceId} value={source.balanceId}>
-                                    {source.locationLabel} · Lot #{lotRank ?? "—"} {source.lotNumber} · {availableBoxesForSource(source)} boxes · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}{lotRank === 1 ? " · Recommended" : " · Supervisor approval"}
-                                  </option>
-                                  );
-                                })}
-                              </SearchableSelect>
-                              <div className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 font-body text-sm text-slate-700">
-                                {fifoAllocations.length > 0 ? fifoAllocations.map(({ source, boxes }) => (
-                                  <div key={source.balanceId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                    <span className="truncate">{boxes} boxes from {source.locationLabel} <span className="text-slate-500">· Lot {source.lotNumber}</span></span>
-                                  </div>
-                                )) : <span className="text-slate-400">{!item ? "Select item code first" : !hasWholeCartonQuantity ? "Enter a whole number of boxes" : "No FIFO source can fulfill this quantity"}</span>}
+                            {line.manualSplit ? <div className="mt-3"><AllocationRankPlan plan={allocationPlan} sources={item.sources} allocations={line.manualAllocations} requestedBoxes={requestedBoxes} disabled={!canEditLines} onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)} onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)} /></div> : <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">The fixed location is active. Choose “Use multiple locations” to add cartons from other {allocationStrategy}-ranked locations.</p>}
+                          </section>
+                          <section aria-labelledby={`fixed-location-${line.id}`} className={`min-w-0 rounded-xl border p-3 sm:p-4 ${!line.manualSplit ? "border-brand-navy bg-blue-50/70" : "border-slate-200 bg-white"}`}>
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <h5 id={`fixed-location-${line.id}`} className="font-heading text-base font-bold text-brand-navy">Fixed {allocationStrategy} location</h5>
+                                <p className="mt-1 text-sm leading-5 text-slate-700">Use one source location, starting with the {allocationStrategy === "FEFO" ? "earliest-expiring" : "oldest-received"} eligible stock.</p>
                               </div>
-                            </>
-                          ) : (
-                            <>
-                              <p className="text-[11px] font-semibold leading-4 text-slate-600">{allocationPlan?.strategy ?? "FIFO"} is applied automatically across lots. Adjust the locations below if needed.</p>
-                              <AllocationRankPlan
-                                plan={allocationPlan}
-                                sources={item?.sources ?? []}
-                                allocations={line.manualAllocations}
-                                requestedBoxes={requestedBoxes}
-                                disabled={!canEditLines}
-                                onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)}
-                                onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)}
-                              />
-                            </>
-                          )}
+                              {line.manualSplit && <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines} className="min-h-11 shrink-0 rounded-lg border border-brand-navy bg-white px-3 text-sm font-bold text-brand-navy hover:bg-blue-50 disabled:opacity-50">Use fixed {allocationStrategy}</button>}
+                            </div>
+                            {!line.manualSplit && <div className="mt-3 grid gap-3">
+                              <label className="grid gap-1 text-sm font-semibold text-slate-800">Select fixed location
+                                <SearchableSelect aria-label={`Fixed ${allocationStrategy} location`} value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines} className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15 disabled:bg-slate-100">
+                                  <option value="">Select a location</option>
+                                  {item.sources.map((source) => {
+                                    const lotRank = allocationPlan?.lots.find((lot) => lot.lotId === source.lotId)?.rank;
+                                    return <option key={source.balanceId} value={source.balanceId}>{source.locationLabel} · {allocationStrategy} #{lotRank ?? "—"} · Lot {source.lotNumber} · {availableBoxesForSource(source)} boxes · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}{lotRank === 1 ? " · Recommended" : " · Approval required"}</option>;
+                                  })}
+                                </SearchableSelect>
+                              </label>
+                              {(selectedSource ?? recommendedSource) && <div className="rounded-lg border border-blue-200 bg-white p-3 text-sm text-slate-800">
+                                <p className="font-semibold">{(selectedSource ?? recommendedSource)?.locationLabel} · Lot {(selectedSource ?? recommendedSource)?.lotNumber}</p>
+                                <p className="mt-1 text-sm text-slate-700">{receiptDetail((selectedSource ?? recommendedSource)?.receivedAt, formatDateMedium, formatDateKey)}</p>
+                                <p className="mt-2 font-semibold">{selectedSource ? selectedAvailableBoxes : availableBoxesForSource(recommendedSource!)} boxes available · {fifoAllocations.reduce((sum, allocation) => sum + allocation.boxes, 0)} allocated</p>
+                              </div>}
+                            </div>}
+                            {line.manualSplit && recommendedSource && <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/60 p-3 text-sm text-slate-800">
+                              <p className="font-semibold">Recommended first: {recommendedSource.locationLabel} · Lot {recommendedSource.lotNumber}</p>
+                              <p className="mt-1 text-sm text-slate-700">{receiptDetail(recommendedSource.receivedAt, formatDateMedium, formatDateKey)}</p>
+                              <p className="mt-2 font-semibold">{availableBoxesForSource(recommendedSource)} boxes available</p>
+                            </div>}
+                          </section>
                         </div>
                       )}
-                    </div>
+                    </section>
                     {requestedBoxes !== null && allocatedBoxes < requestedBoxes && (
-                      <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-body text-xs leading-5 text-amber-900">
+                      <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 font-body text-sm leading-5 text-amber-950">
                         {!line.manualSplit && selectedSource && requestedBoxes > selectedAvailableBoxes
                           ? `This location has ${selectedAvailableBoxes} boxes; ${totalAvailableBoxes} are available across FIFO/FEFO locations${requestedBoxes > totalAvailableBoxes ? `, leaving ${stockShortageBoxes} boxes short` : ""}. Keep the ${requestedBoxes}-box request and split across locations${stockShortageBoxes > 0 ? " or receive/locate more stock" : ""}.`
                           : requestedBoxes > totalAvailableBoxes
@@ -1505,7 +1473,8 @@ export function MultiItemPickListDraft({
                       {item?.isPerishable ? "This selection bypasses the recommended FEFO stock." : "This selection bypasses the recommended FIFO stock."} Use the recommended allocation or request supervisor approval.
                     </p>}
           </fieldset>
-        ))}
+          );
+        })}
         <button type="button" disabled={!canEditLines} onClick={addLine} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 font-label text-sm font-bold text-brand-navy disabled:opacity-50">
           <PackagePlus size={16} aria-hidden="true" /> Add item line
         </button>
