@@ -116,7 +116,6 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     status: palletPickAllocations.status,
     sourceRemaining: palletContents.remainingCartonCount,
     fifoDate: lots.createdAt,
-    pickSequence: locations.pickSequence,
   }).from(palletPickAllocations)
     .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
     .innerJoin(items, eq(items.id, palletPickAllocations.itemId))
@@ -125,7 +124,7 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
     .innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
     .where(eq(pickListItems.pickListId, pickListId))
-    .orderBy(asc(items.id), asc(lots.createdAt), asc(locations.pickSequence), asc(locations.label), asc(pallets.palletId));
+    .orderBy(asc(items.id), asc(lots.createdAt), asc(locations.label), asc(pallets.palletId));
   const rankByItemLot = new Map<string, number>();
   const nextRankByItem = new Map<string, number>();
   return rows.map((row: Record<string, unknown>) => {
