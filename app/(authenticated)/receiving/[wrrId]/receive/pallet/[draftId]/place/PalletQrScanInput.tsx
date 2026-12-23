@@ -27,10 +27,8 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
           </h2>
         ) : (
           <>
-            <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block font-heading text-body-lg font-bold text-on-surface">
-              Scan pallet{batchTotal > 1 ? ` ${batchOrdinal} of ${batchTotal}` : ""}
-            </label>
-            <p id="pallet-qr-help" className="font-body text-body-md text-text-grey">Scan the label attached to this pallet. The Pallet ID must match before placement can be posted.</p>
+            <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block font-heading text-body-lg font-bold text-on-surface">Scan any pallet QR to confirm.</label>
+            <p id="pallet-qr-help" className="font-body text-body-md text-text-grey">Pallets can be scanned in any order.</p>
           </>
         )}
         {verified && <p className="font-body text-body-md text-text-grey">This Pallet ID matches the staged record. Review its placement, then confirm below.</p>}

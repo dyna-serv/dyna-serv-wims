@@ -46,7 +46,7 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
     return [...byItem.values()];
   }, [rows]);
   const blocks = useMemo(() => {
-    const maxBlocks = compact ? 12 : 24;
+    const maxBlocks = compact ? 18 : 27;
     if (!rows.length) return [];
     const counts = rows.map((row) => Math.max(0, Math.floor(row.cartonCount)));
     if (totalCartons > maxBlocks) {
@@ -62,11 +62,11 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
       allocations.sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)));
       for (let index = 0; index < allocations.length && remaining > 0; index += 1, remaining -= 1) counts[allocations[index].index] += 1;
     }
-    const result: Array<{ itemCode: string; color: string; index: number; column: number; row: number }> = [];
+    const result: Array<{ itemCode: string; color: string; index: number; column: number; row: number; layer: number }> = [];
     rows.forEach((row, rowIndex) => {
       for (let index = 0; index < counts[rowIndex]; index += 1) {
         const palletIndex = result.length;
-        result.push({ itemCode: row.itemCode, color: colors.get(row.itemCode) ?? cartonColor, index, column: palletIndex % 6, row: Math.floor(palletIndex / 6) });
+        result.push({ itemCode: row.itemCode, color: colors.get(row.itemCode) ?? cartonColor, index, column: palletIndex % 3, row: Math.floor(palletIndex / 3) % 3, layer: Math.floor(palletIndex / 9) });
       }
     });
     return result;
@@ -103,8 +103,8 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
         <polygon points="382,229 410,213 410,223 382,239" fill="#765333" />
         <g>
           {blocks.slice().sort((a, b) => b.row - a.row || a.column - b.column).map((block) => {
-            const x = 34 + block.column * 56;
-            const y = 190 - block.row * 40;
+            const x = 78 + block.column * 60 + block.row * 20;
+            const y = 190 - block.row * 16 - block.layer * 42;
             const width = 50;
             const height = 40;
             const depth = 18;

@@ -34,6 +34,9 @@ const messages: Record<string, string> = {
   invalid_status: "This pallet changed before confirmation. Refresh the Receiving queue and review its current status.",
   placement_required: "Assign and save this pallet’s Storage location before scanning its Pallet ID.",
   pallet_scan_mismatch: "The scanned value did not match this pallet after normalization. The pallet has not been placed; scan its label again or check that the open pallet is the one on the physical load.",
+  already_scanned: "Already scanned.",
+  different_wrr: "This pallet belongs to a different WRR. No placement was recorded.",
+  pallet_not_found: "Pallet not found.",
   pallet_scan_required: "Scan this pallet's QR label before confirming placement. Nothing was posted.",
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
@@ -241,7 +244,18 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (flowAction === "verify_qr") {
-      if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) {
+        const scannedDraft = (await db.select({ id: receivingPalletDrafts.id, status: receivingPalletDrafts.status, wrrId: receivingPalletDrafts.wrrId })
+          .from(receivingPalletDrafts)
+          .where(sql`upper(regexp_replace(${receivingPalletDrafts.palletId}, '[^A-Za-z0-9]', '', 'g')) = ${normalisePalletId(scannedPallet)}`)
+          .limit(1))[0];
+        if (scannedDraft?.wrrId === wrrId && scannedDraft.status === "staged") {
+          redirect(`/receiving/${wrrId}/receive/pallet/${scannedDraft.id}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+        }
+        const reason = scannedDraft?.wrrId === wrrId && scannedDraft.status === "committed" ? "already_scanned"
+          : scannedDraft ? "different_wrr" : "pallet_not_found";
+        redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${reason}&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      }
     }
     if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) {
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
