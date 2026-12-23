@@ -407,22 +407,7 @@ export function WrrLineItems({
                 </div>
               </div>
 
-              {/* Col 2: Item Description (Auto-filled) */}
-              <div className="flex min-w-0 flex-col">
-                <label htmlFor={`line-${index}-itemDescription`} className="block min-h-6 font-label text-label text-text-grey">
-                  Item Description
-                </label>
-                <textarea
-                  id={`line-${index}-itemDescription`}
-                  value={line.itemDescription}
-                  readOnly
-                  rows={1}
-                  placeholder="Auto-filled from item selection"
-                  className="mt-1 h-11 min-h-11 w-full resize-none rounded-lg border border-slate-200 bg-surface-light-grey px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral"
-                />
-              </div>
-
-              {/* Col 3: Category follows the selected Data Management material. */}
+              {/* Col 2: Category follows the selected Data Management material. */}
               <div className="flex min-w-0 flex-col">
                 <label htmlFor={`line-${index}-category`} className="block min-h-6 font-label text-label text-text-grey">
                   Category
@@ -432,8 +417,21 @@ export function WrrLineItems({
                   aria-label={`Category for line ${index + 1}`}
                   value={selectedItem?.categoryName ?? ""}
                   readOnly
-                  placeholder="Auto-filled from item selection"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-light-grey px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-light-grey px-3 font-body text-body-md text-on-surface"
+                />
+              </div>
+
+              {/* Col 3: Description comes from the selected Data Management material. */}
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-itemDescription`} className="block min-h-6 font-label text-label text-text-grey">
+                  Description
+                </label>
+                <textarea
+                  id={`line-${index}-itemDescription`}
+                  value={line.itemDescription}
+                  readOnly
+                  rows={1}
+                  className="mt-1 h-11 min-h-11 w-full resize-none rounded-lg border border-slate-200 bg-surface-light-grey px-3 py-2 font-body text-body-md text-on-surface"
                 />
               </div>
 
@@ -448,7 +446,7 @@ export function WrrLineItems({
                   value={line.customerItemCode}
                   onChange={(e) => updateLine(index, "customerItemCode", e.target.value)}
                   placeholder="Customer SKU / reference"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-light-grey px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
             </div>

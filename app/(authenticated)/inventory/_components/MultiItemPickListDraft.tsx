@@ -1395,11 +1395,11 @@ export function MultiItemPickListDraft({
                     </div>
                     <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                       Category
-                      <input aria-label="Material category" readOnly value={item?.categoryName ?? ""} placeholder={line.itemId ? "Category not set in Data Management" : "Auto-filled from material"} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700 placeholder:text-slate-400" />
+                      <input aria-label="Material category" readOnly value={item?.categoryName ?? ""} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700" />
                     </label>
                     <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                       Description
-                      <input aria-label="Material description" readOnly value={item?.description?.trim() || item?.itemName || line.unmappedDescription || ""} placeholder="Auto-filled from material" className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700 placeholder:text-slate-400" />
+                      <input aria-label="Material description" readOnly value={item?.description?.trim() || item?.itemName || line.unmappedDescription || ""} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700" />
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
