@@ -649,6 +649,7 @@ export function MultiItemPickListDraft({
   const [overrideKey] = useState(() => crypto.randomUUID());
   const reviewRef = useRef<HTMLHeadingElement>(null);
   const editorRef = useRef<HTMLHeadingElement>(null);
+  const lineRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const [draDragOver, setDraDragOver] = useState(false);
   const [draImporting, setDraImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<{ type: "success" | "warning" | "error"; message: string; details?: string[] } | null>(null);
@@ -954,11 +955,16 @@ export function MultiItemPickListDraft({
   const addLine = () => {
     const id = crypto.randomUUID();
     setLines((current) => [...current, blankDraftLine(id)]);
-    editLine(id);
+    setActiveId(id);
+    setCategory("");
+    setReview(null);
+    requestAnimationFrame(() => lineRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const updateLine = (id: string, patch: Partial<DraftLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
   const removeLine = (id: string) => {
-    setLines((current) => current.filter((line) => line.id !== id));
+    const next = lines.filter((line) => line.id !== id);
+    setLines(next);
+    if (activeId === id) setActiveId(next[0]?.id ?? "");
     setOpenAllocationLineIds((current) => {
       const next = new Set(current);
       next.delete(id);
@@ -1256,23 +1262,23 @@ export function MultiItemPickListDraft({
             const shownLines = showAllUnmappedLines ? unmappedLines : unmappedLines.slice(0, 5);
             return <div role="group" aria-label="Unmapped imported lines" className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="rounded-full border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">{unmappedLines.length} Unmapped</span>
-              {shownLines.map((line) => <button key={line.id} type="button" onClick={() => { setActiveId(line.id); editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">Line {line.importedSourceRow}</button>)}
+              {shownLines.map((line) => <button key={line.id} type="button" onClick={() => { setActiveId(line.id); lineRefs.current.get(line.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">Line {line.importedSourceRow}</button>)}
               {unmappedLines.length > 5 && <button type="button" onClick={() => setShowAllUnmappedLines((value) => !value)} aria-expanded={showAllUnmappedLines} className="min-h-9 px-2 text-xs font-semibold text-red-700 underline underline-offset-2">{showAllUnmappedLines ? "Show fewer" : `View all (${unmappedLines.length})`}</button>}
             </div>;
           })()}
         </section>}
 
       </section>}
-      {!reviewed && <section aria-labelledby="pick-header" className="space-y-4 rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs sm:p-6">
+      {!reviewed && <section aria-labelledby="pick-header" className="space-y-3 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs sm:p-4">
         <h2 id="pick-header" className="font-heading text-lg font-bold text-brand-navy">Header Information</h2>
-        <div className="grid min-w-0 max-w-full gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 max-w-full gap-3 md:grid-cols-2">
           <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
             Organization
             <SearchableSelect
               aria-label="Organization"
               value={organizationId}
               onChange={(event) => handleOrganization(event.target.value)}
-              className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
+              className="h-10 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
             >
               <option value="">Select organization…</option>
               {organizations.map((organization) => (
@@ -1292,120 +1298,63 @@ export function MultiItemPickListDraft({
                 </span>
               )}
             </div>
-            <p className="font-body text-[11px] font-normal leading-4 text-slate-500">
-              The Inventory Model is inherited from the organization&apos;s active receiving relationship and cannot be overridden here.
-            </p>
             <div
               role="status"
               aria-label="Inventory Model"
-              className="flex h-11 min-w-0 items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 font-body text-sm text-slate-900"
+              className="flex h-10 min-w-0 items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 font-body text-sm text-slate-900"
             >
               <span>{flowType === "vmi" ? "VMI (Consignment)" : flowType === "trading" ? "Trading (Owned)" : flowType === "supplies" ? "Supplies" : "Select an organization first"}</span>
               {flowType && <span className="font-label text-[10px] font-bold text-emerald-700">AUTO</span>}
             </div>
           </div>
 
-          {flowType === "supplies" ? (
-            <div className="grid gap-1 font-label text-xs font-bold text-slate-700">
-              Internal Supplies Organization
-              <div className="flex min-h-9 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 font-body text-xs text-slate-700">
-                {organizations.find((organization) => organization.id === organizationId)?.name ?? "Selected Internal Supplies Organization"}
-              </div>
-              <span className="font-body text-[11px] font-normal text-slate-500">Supplies issues are assigned to the selected Internal Supplies Organization.</span>
-            </div>
-          ) : flowType === "trading" ? (
-            <div className="grid gap-1 font-label text-xs font-bold text-slate-700">
-              Customer / Recipient
-              <div className="flex min-h-9 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 font-body text-xs text-slate-700">
-                {customerPartyId
-                  ? visibleCustomers.find((party) => party.id === customerPartyId)?.name ?? "Selected trading customer"
-                  : "Select a trading customer below"}
-              </div>
-              <span className="font-body text-[11px] font-normal text-slate-500">Trading ships from Dyna-Serv to the selected trading customer.</span>
-            </div>
-          ) : (
-            <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
-              End Customer / Recipient
-              <SearchableSelect
-                aria-label="End Customer / Recipient"
-                value={endCustomerPartyId}
-                onChange={(event) => setEndCustomerPartyId(event.target.value)}
-                disabled={!customerPartyId || flowType !== "vmi"}
-                required={flowType === "vmi"}
-                aria-invalid={flowType === "vmi" && !endCustomerPartyId}
-                className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
-              >
-                <option value="">Select end customer...</option>
-                {endCustomers.map((party) => (
-                  <option key={party.id} value={party.id}>{party.name} ({party.code})</option>
-                ))}
-              </SearchableSelect>
-              <span className={`font-body text-[11px] font-normal ${flowType === "vmi" && !endCustomerPartyId ? "text-amber-700" : "text-slate-500"}`}>
-                {flowType === "vmi" && !endCustomerPartyId
-                  ? endCustomers.length === 0
-                    ? "No active End Customer is available."
-                    : "Required: select the downstream End Customer / Recipient to enable generation."
-                  : "VMI releases require the downstream end customer who will receive the stock."}
-              </span>
-            </label>
-          )}
-
-          {flowType === "vmi" ? null : (
-            <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
-              {flowType === "supplies" ? "Internal Supplies Organization" : "Trading Customer / Recipient"}
-              <SearchableSelect
-                value={customerPartyId}
-                onChange={(event) => {
-                  const nextCustomerId = event.target.value;
-                  setCustomerPartyId(nextCustomerId);
-                  setEndCustomerPartyId(flowType === "trading" ? nextCustomerId : organizationId);
-                }}
-                required={flowType !== "supplies"}
-                disabled={flowType === "supplies"}
-                className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400"
-              >
-                <option value="">Select customer…</option>
-                {flowType === "supplies" && (
-                  <option value={organizationId}>
-                    {organizations.find((organization) => organization.id === organizationId)?.name ?? "Internal Supplies Organization"}
-                  </option>
-                )}
-                {visibleCustomers.map((customer) => (
-                  <option key={`${customer.id}:${customer.relationship}`} value={customer.id}>
-                    {customer.name} — {customer.relationship === "trading_customer" ? "Customer · Trading" : "Customer"}
-                  </option>
-                ))}
-              </SearchableSelect>
-              <span className="font-body text-[11px] font-normal text-slate-500">
-                {flowType === "supplies"
-                  ? "The Internal Supplies Organization is the consuming recipient."
-                  : "The trading customer is both the bill-to and delivery recipient."}
-              </span>
-            </label>
-          )}
+          {flowType === "vmi" && <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+            End Customer / Recipient <span className="text-rose-600">*</span>
+            <SearchableSelect aria-label="End Customer / Recipient" value={endCustomerPartyId} onChange={(event) => setEndCustomerPartyId(event.target.value)} disabled={!organizationId} required aria-invalid={!endCustomerPartyId} className="h-10 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400">
+              <option value="">Select end customer…</option>
+              {endCustomers.map((party) => <option key={party.id} value={party.id}>{party.name} ({party.code})</option>)}
+            </SearchableSelect>
+          </label>}
+          {flowType === "trading" && <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+            Trading Customer / Recipient <span className="text-rose-600">*</span>
+            <SearchableSelect aria-label="Trading Customer / Recipient" value={customerPartyId} onChange={(event) => { const next = event.target.value; setCustomerPartyId(next); setEndCustomerPartyId(next); }} required className="h-10 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10">
+              <option value="">Select customer…</option>
+              {visibleCustomers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} — Customer · Trading</option>)}
+            </SearchableSelect>
+          </label>}
+          {flowType === "supplies" && <div className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+            Internal Supplies Organization
+            <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 font-body text-sm font-normal text-slate-700">{organizations.find((organization) => organization.id === organizationId)?.name ?? "Select an organization first"}</div>
+          </div>}
 
         </div>
 
       </section>}
-      <section aria-labelledby="item-details" className="space-y-4 rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs sm:p-6">
+      <section aria-labelledby="item-details" className="space-y-3 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs sm:p-4">
         <h2 id="item-details" ref={reviewed ? reviewRef : editorRef} tabIndex={-1} className="font-heading text-lg font-bold text-brand-navy">{reviewed ? "Review Pick List" : "Item Details"}</h2>
         {reviewed ? <p className="font-body text-sm text-text-grey">
           {organizations.find((party) => party.id === organizationId)?.name} · {flowType.toUpperCase()} · Recipient: {flowType === "vmi" ? endCustomers.find((party) => party.id === endCustomerPartyId)?.name : flowType === "trading" ? customers.find((party) => party.id === customerPartyId)?.name : organizations.find((party) => party.id === organizationId)?.name}
         </p> : <>
         {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
-        {activeDetail && [activeDetail].map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
-          <fieldset key={line.id} className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <legend className="mb-3 font-heading font-bold text-on-surface">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</legend>
+        {lineDetails.map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
+          <fieldset key={line.id} ref={(node) => { if (node) lineRefs.current.set(line.id, node); else lineRefs.current.delete(line.id); }} className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:grid-cols-2 lg:grid-cols-4">
+            <legend className="sr-only">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</legend>
+            <div className="col-span-full flex min-h-8 items-center justify-between gap-2">
+              <h3 className="font-heading text-sm font-bold text-on-surface">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</h3>
+              <button type="button" onClick={() => removeLine(line.id)} aria-label={`Delete item line ${lines.findIndex((entry) => entry.id === line.id) + 1}`} title="Delete item line" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            </div>
             <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
               Filter by category
-              <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={!canEditLines} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm">
+              <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={!canEditLines} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
                 <option value="">All categories</option>
                 {categories.map((name) => <option key={name}>{name}</option>)}
               </select>
             </label>
-                    <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+            <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                       Customer Part Number
-                      <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
+                      <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
                     </label>
                     <div className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                       <span>Internal Item Code</span>
@@ -1437,14 +1386,14 @@ export function MultiItemPickListDraft({
                         disabled={!canEditLines}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-2">
                       <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                         Qty (Boxes)
-                        <input value={line.boxes} onChange={(event) => handleBoxesChange(line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !item} className="h-11 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" placeholder="0" />
+                        <input value={line.boxes} onChange={(event) => handleBoxesChange(line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !item} className="h-10 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" placeholder="0" />
                       </label>
                       <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                         Qty (Units)
-                        <div className="flex h-11 items-center justify-end rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-base font-semibold text-slate-900">
+                        <div className="flex h-10 items-center justify-end rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-semibold text-slate-900">
                           {requestedUnits ?? "—"}
                         </div>
                       </label>
@@ -1452,8 +1401,8 @@ export function MultiItemPickListDraft({
                     {item && <p className="text-sm text-text-grey">{item.itemName} · {item.categoryName ?? "Uncategorized"}</p>}
                     {!item && line.importedSourceRow !== undefined && <p role="status" className="text-sm font-semibold text-red-700">Unmapped imported row {line.importedSourceRow}{line.unmappedItemCode ? ` · ${line.unmappedItemCode}` : ""}{line.unmappedDescription ? ` · ${line.unmappedDescription}` : ""}. Requested {line.unmappedQuantity} {line.unmappedQuantityUnit}. Select an enrolled material to continue.</p>}
                     {item && <PackConversionSummary packCount={requestedBoxes} spq={item.spq} />}
-                    <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700 sm:col-span-2">
-                      <div className="flex items-center justify-between gap-2">
+                    <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700 sm:col-span-2 lg:col-span-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span>Location allocation</span>
                         {item && (
                           <button
@@ -1468,25 +1417,25 @@ export function MultiItemPickListDraft({
                       </div>
                       {requestedBoxes !== null && item && (
                         <div aria-label="Allocation summary" className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-body text-[11px] leading-4 text-slate-600">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <p className="font-label text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Current allocation</p>
-                              <p className="mt-1 truncate text-sm font-semibold text-slate-800" title={fifoAllocations.map(({ source }) => source.locationLabel).join(", ") || undefined}>
-                                {fifoAllocations.length > 0
-                                  ? fifoAllocations.map(({ source, boxes }) => `${boxes} box${boxes === 1 ? "" : "es"} · ${source.locationLabel}`).join(", ")
-                                  : "No location allocated yet"}
-                              </p>
-                            </div>
+                          <div className="flex flex-wrap items-start justify-start gap-3">
                             <button
                               type="button"
                               onClick={() => toggleAllocationDetails(line.id)}
                               aria-expanded={openAllocationLineIds.has(line.id)}
                               aria-controls={`allocation-editor-mobile-${line.id}`}
-                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
+                              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 font-label text-[11px] font-bold text-brand-navy hover:bg-slate-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:text-slate-400"
                             >
-                              {openAllocationLineIds.has(line.id) ? "Hide details" : "Edit allocation"}
+                              {openAllocationLineIds.has(line.id) ? "Hide allocation" : "Edit allocation"}
                               <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
                             </button>
+                            <div className="min-w-0">
+                              <p className="font-label text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Current allocation</p>
+                              <div className="mt-1 grid gap-1 text-sm font-semibold text-slate-800" title={fifoAllocations.map(({ source }) => source.locationLabel).join(", ") || undefined}>
+                                {fifoAllocations.length > 0
+                                  ? fifoAllocations.map(({ source, boxes }) => <span key={source.balanceId} className="min-w-0"><span>{boxes} box{boxes === 1 ? "" : "es"} · {source.locationLabel}</span><span className="ml-2 block text-[11px] font-normal text-slate-500">Lot {source.lotNumber} · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}</span></span>)
+                                  : "No location allocated yet"}
+                              </div>
+                            </div>
                           </div>
                           <div className="flex flex-wrap gap-x-3 gap-y-1">
                             <span><strong className="text-slate-800">Requested:</strong> {requestedBoxes}</span>
@@ -1547,13 +1496,6 @@ export function MultiItemPickListDraft({
                             : `${requestedBoxes - allocatedBoxes} requested boxes still need a location. Add a location or complete the split.`}
                       </p>
                     )}
-                    <dl className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 font-body text-sm">
-                      <div><dt className="text-slate-500">SPQ</dt><dd className="mt-1 font-mono font-bold text-slate-900">{item?.spq ?? "—"}</dd></div>
-                      <div><dt className="text-slate-500">Remaining after allocation</dt><dd className="mt-1 font-mono font-bold text-slate-900">{Math.max(0, totalAvailableBoxes - allocatedBoxes)} boxes</dd></div>
-                      <div><dt className="text-slate-500">Lot</dt><dd className="mt-1 wrap-break-word font-mono text-slate-900">{[...new Set(fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—"}</dd></div>
-                      <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
-                      <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
-                    </dl>
                     {requiresOverride && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900 sm:col-span-2">
                       {item?.isPerishable ? "This selection bypasses the recommended FEFO stock." : "This selection bypasses the recommended FIFO stock."} Use the recommended allocation or request supervisor approval.
                     </p>}
@@ -1563,29 +1505,6 @@ export function MultiItemPickListDraft({
           <PackagePlus size={16} aria-hidden="true" /> Add item line
         </button>
         </>}
-        <div className="rounded-xl border border-slate-200">
-          <table aria-label="Pick list lines" className="w-full table-fixed text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-600"><tr>
-              <th scope="col" className="p-2">Material</th><th scope="col" className="w-1/5 p-2">Quantity</th>
-              <th scope="col" className="p-2">Allocation</th>{!reviewed && <th scope="col" className="w-14 p-2 sm:w-24">Actions</th>}
-            </tr></thead>
-            <tbody>{lineDetails.filter(({ line }) => line.itemId || line.boxes).map(({line, item, requestedBoxes, requestedUnits, fifoAllocations}) => (
-              <tr key={line.id} className="border-t border-slate-200 align-top">
-                <td className="wrap-anywhere p-2">
-                  {line.customerItemCode && <strong className="block">{line.customerItemCode}</strong>}
-                  <span className="block font-semibold">{item?.itemCode ?? "Choose material"}</span>{item?.itemName}
-                  {item?.categoryName && <span className="block text-xs text-text-grey">{item.categoryName}</span>}
-                </td>
-                <td className="wrap-anywhere p-2">{requestedBoxes ?? "—"} boxes<span className="block text-xs">{requestedUnits ?? "—"} units</span></td>
-                <td className="wrap-anywhere p-2">{fifoAllocations.length ? fifoAllocations.map(({source,boxes}) => <p key={source.balanceId} className="mb-1">{source.lotNumber} · {source.locationLabel} · {boxes} boxes<span className="block text-xs text-text-grey">{receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}</span></p>) : "Awaiting allocation"}</td>
-                {!reviewed && <td className="p-1"><button type="button" onClick={() => editLine(line.id)} aria-label={`Edit ${item?.itemCode ?? "item"}`} className="min-h-11 px-1 font-semibold text-brand-navy">Edit</button>
-                  <button type="button" onClick={() => removeLine(line.id)} aria-label={`Remove ${item?.itemCode ?? "item"}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-rose-700"><Trash2 size={16} /></button>
-                </td>}
-              </tr>
-            ))}</tbody>
-          </table>
-          {!lineDetails.some(({line}) => line.itemId || line.boxes) && <p className="border-t p-3 text-sm text-text-grey">Choose a material to start the pick list.</p>}
-        </div>
         <div className="flex flex-wrap items-end justify-end gap-3">
           {overrideDetails.length > 0 ? (
             <div className="flex flex-wrap items-end justify-end gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
