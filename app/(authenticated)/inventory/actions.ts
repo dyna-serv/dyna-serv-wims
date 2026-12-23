@@ -25,7 +25,7 @@ export async function lookupPalletForScan(palletId: string) {
   }
 }
 
-export async function createPickList(formData: FormData): Promise<{ error: string } | void> {
+export async function createPickList(formData: FormData): Promise<{ error: string } | { redirectTo: string }> {
   const raw = formData.get("request");
   if (typeof raw !== "string") return { error: "The Pick List request is incomplete. Review the materials and quantities, then try again." };
   let result: Awaited<ReturnType<typeof commitWithdrawal>>;
@@ -43,11 +43,12 @@ export async function createPickList(formData: FormData): Promise<{ error: strin
   }
 
   // Refresh the queues before returning to the Pick Lists confirmation. The
-  // operator explicitly chooses Dispatch beside the generated PDF.
+  // client invokes this action directly, so return a destination instead of
+  // throwing Next's redirect signal through its error handler.
   revalidatePath("/inventory");
   revalidatePath("/outgoing");
   revalidatePath("/pick-lists");
-  redirect(`/inventory?tab=pick-lists&pickListCreated=${encodeURIComponent(result.pickListId)}`);
+  return { redirectTo: `/inventory?tab=pick-lists&pickListCreated=${encodeURIComponent(result.pickListId)}` };
 }
 
 export async function requestPickListOverride(formData: FormData): Promise<{ error: string } | void> {

@@ -621,7 +621,7 @@ export function MultiItemPickListDraft({
   customers: Array<{ id: string; code: string; name: string; relationship: string }>;
   endCustomers: Array<{ id: string; code: string; name: string }>;
   canEnrollItems?: boolean;
-  createAction: (formData: FormData) => Promise<{ error: string } | void>;
+  createAction: (formData: FormData) => Promise<{ error: string } | { redirectTo: string }>;
   overrideAction: (formData: FormData) => void;
 }) {
   const { formatCalendarDateMedium, formatDateMedium, formatDateKey } = useFormatSettings();
@@ -952,7 +952,8 @@ export function MultiItemPickListDraft({
     try {
       formData.set("request", JSON.stringify({ ...JSON.parse(rawRequest), generationRequestId: crypto.randomUUID() }));
       const result = await createAction(formData);
-      if (result?.error) setGenerationError(result.error);
+      if ("error" in result) setGenerationError(result.error);
+      else window.location.assign(result.redirectTo);
     } catch {
       setGenerationError("The Pick List could not be generated. Your draft is still available; try again.");
     }
