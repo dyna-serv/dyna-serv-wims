@@ -1,6 +1,7 @@
 export type MigrationSeverity = "blocking" | "warning";
 
 export type MigrationInventoryModel = "vmi" | "trading" | "supplies";
+export type MigrationImportType = "organizations" | "items" | "incoming" | "outgoing" | "opening_inventory" | "mixed";
 export type MigrationSheetRole =
   | "master_data"
   | "opening_snapshot"
@@ -59,14 +60,16 @@ export interface MigrationColumnMapping {
 /** Explicit operator-confirmed target/mapping for one sheet or sheet group. */
 export interface MigrationSheetScopeInput {
   sheetNames: string[];
-  organizationPartyId: string;
-  flowType: MigrationInventoryModel;
+  importType: MigrationImportType;
+  organizationPartyId: string | null;
+  flowType: MigrationInventoryModel | null;
   profileRole: MigrationSheetRole;
   boundary: MigrationBoundary;
   columnMappings: MigrationColumnMapping[];
 }
 
 export interface StageMigrationInput {
+  importType: MigrationImportType;
   sourcePath: string;
   sourceFileName: string;
   profileKey: string;
@@ -76,9 +79,10 @@ export interface StageMigrationInput {
 
 export interface MigrationScopeSummary {
   scopeId: string;
-  organizationPartyId: string;
-  organizationName: string;
-  flowType: MigrationInventoryModel;
+  importType: MigrationImportType;
+  organizationPartyId: string | null;
+  organizationName: string | null;
+  flowType: MigrationInventoryModel | null;
   profileKey: string;
   profileVersion: string;
   sheetNames: string[];

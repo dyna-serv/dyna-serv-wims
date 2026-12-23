@@ -253,6 +253,16 @@ into the already-built dispatch flow).
 
 ## Capability vocabulary (locked — do not invent new capability strings)
 
+### Pending Spec 24 schema request — migration 0161
+
+The Data Migration implementation requested `0161_data_migration_import_types.sql`
+to persist the selected import type and permit `organization_party_id` and
+`flow_type` to be NULL only for Organization master-data and archive-only
+scopes. All other scopes remain organization/model-bound. The approved request is recorded in
+`specs/00-steering/revision-log.md`; coordinate schema edits with the owning
+`db-migration-verifier` before closing the request. Do not fabricate a parent
+organization or modify existing canonical records.
+
 All capability strings used in `requirePermission()` calls and RLS policies must exist in `specs/02-rbac-roles/design.md §3.2`. Adding a new capability requires a spec amendment to `02` and a corresponding migration. Both tracks are bound by this. **Check §3.2 before assuming a capability needs a fresh amendment** — `notifications.*`'s capabilities turned out to already exist when P1 needed them; the same may be true for whatever Milestone 2's punch list ends up needing.
 
 Currently confirmed strings relevant to Milestone 2's punch list:

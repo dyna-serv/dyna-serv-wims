@@ -3,10 +3,57 @@ import type { Sql } from "postgres";
 import { applyMigrations, connect, findMigration, hasLiveDb, migrationsThrough, resetDatabase } from "./helpers/real-postgres";
 
 const migration = () => findMigration(/^0158_historical_import_provenance\.sql$/, "Spec 24 R1/R4/R6 multi-scope historical import provenance");
+const importTypesMigration = () => findMigration(/^0161_data_migration_import_types\.sql$/, "Spec 24 selected import types and parentless Organization scopes");
 
 describe("Spec 24 R1/R4/R6 multi-scope historical import provenance", () => {
   it("includes the approved 0158 schema migration", () => {
     expect(migration()).toBe("0158_historical_import_provenance.sql");
+  });
+  it("includes the approved 0161 migration-type contract", () => {
+    expect(importTypesMigration()).toBe("0161_data_migration_import_types.sql");
+  });
+});
+
+describe.skipIf(!hasLiveDb)("Spec 24 import type scope integrity (real disposable Postgres)", () => {
+  let sql: Sql;
+
+  beforeAll(async () => {
+    sql = connect();
+    const file = importTypesMigration();
+    await resetDatabase(sql);
+    await applyMigrations(sql, migrationsThrough(file));
+  }, 180_000);
+
+  afterAll(async () => { await sql?.end({ timeout: 5 }); });
+
+  it("retains the mixed default and permits only Organization master scopes without a parent organization", async () => {
+    const batchId = "11111111-1111-4111-8111-111111111111";
+    await sql`INSERT INTO public.migration_batches (id, profile_key, source_file_name, source_file_hash, uploaded_by_user_id)
+      VALUES (${batchId}, 'generic-mapped-v1', 'organizations.csv', 'spec24-organization-import-fixture', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')`;
+    const batch = await sql`SELECT import_type FROM public.migration_batches WHERE id = ${batchId}`;
+    expect(batch[0]?.import_type).toBe("mixed");
+
+    await sql`UPDATE public.migration_batches SET import_type = 'organizations' WHERE id = ${batchId}`;
+    await sql`INSERT INTO public.migration_sheet_scopes
+      (batch_id, organization_party_id, flow_type, import_type, profile_key, profile_role, sheet_names, date_boundary_strategy)
+      VALUES (${batchId}, NULL, NULL, 'organizations', 'generic-mapped-v1', 'master_data', ARRAY['Clients'], 'evidence_only')`;
+    const scope = await sql`SELECT organization_party_id, flow_type, import_type FROM public.migration_sheet_scopes WHERE batch_id = ${batchId}`;
+    expect(scope[0]?.organization_party_id).toBeNull();
+    expect(scope[0]?.flow_type).toBeNull();
+    expect(scope[0]?.import_type).toBe("organizations");
+    await expect(sql`UPDATE public.migration_batches SET import_type = 'items' WHERE id = ${batchId}`).rejects.toThrow();
+  });
+
+  it("rejects null organization scopes for non-Organization imports and mismatched batch scope types", async () => {
+    const batchId = "22222222-2222-4222-8222-222222222222";
+    await sql`INSERT INTO public.migration_batches (id, profile_key, source_file_name, source_file_hash, uploaded_by_user_id, import_type)
+      VALUES (${batchId}, 'generic-mapped-v1', 'items.csv', 'spec24-item-import-fixture', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'items')`;
+    await expect(sql`INSERT INTO public.migration_sheet_scopes
+      (batch_id, organization_party_id, flow_type, import_type, profile_key, profile_role, sheet_names, date_boundary_strategy)
+      VALUES (${batchId}, NULL, 'vmi', 'items', 'generic-mapped-v1', 'master_data', ARRAY['Items'], 'evidence_only')`).rejects.toThrow();
+    await expect(sql`INSERT INTO public.migration_sheet_scopes
+      (batch_id, organization_party_id, flow_type, import_type, profile_key, profile_role, sheet_names, date_boundary_strategy)
+      VALUES (${batchId}, NULL, 'vmi', 'organizations', 'generic-mapped-v1', 'master_data', ARRAY['Clients'], 'evidence_only')`).rejects.toThrow();
   });
 });
 

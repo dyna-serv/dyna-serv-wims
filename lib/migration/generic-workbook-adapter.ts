@@ -5,7 +5,7 @@ import { inspectSheetMatrix } from "./workbook-structure";
 export type MappedWorkbookRow = {
   sheetName: string;
   sourceRowNumber: number;
-  organizationPartyId: string;
+  organizationPartyId: string | null;
   flowType: MigrationSheetScopeInput["flowType"];
   profileRole: MigrationSheetScopeInput["profileRole"];
   status: "ready" | "evidence_only" | "needs_review";
@@ -49,7 +49,8 @@ export function parseMappedWorkbook(
   const assignedSheets = new Set<string>();
 
   for (const scope of input.scopes) {
-    if (!scope.organizationPartyId || !scope.flowType || !scope.profileRole || scope.sheetNames.length === 0) {
+    const organizationImport = scope.importType === "organizations" && ["master_data", "archive_only"].includes(scope.profileRole);
+    if ((!organizationImport && (!scope.organizationPartyId || !scope.flowType)) || !scope.profileRole || scope.sheetNames.length === 0) {
       errors.push("Each sheet scope requires an organization, inventory model, profile role, and at least one sheet.");
       continue;
     }

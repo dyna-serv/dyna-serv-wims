@@ -31,6 +31,7 @@ export const migrationBatches = pgTable(
     organizationName: varchar("organization_name", { length: 255 }),
     flowType: flowTypeEnum("flow_type"),
     profileKey: varchar("profile_key", { length: 100 }).notNull(),
+    importType: varchar("import_type", { length: 30 }).notNull().default("mixed"),
     openingDate: date("opening_date"),
     sourceFileName: varchar("source_file_name", { length: 255 }).notNull(),
     sourceFileHash: varchar("source_file_hash", { length: 128 }).notNull(),
@@ -47,6 +48,7 @@ export const migrationBatches = pgTable(
       table.sourceFileHash,
     ),
     statusIdx: index("migration_batches_status_idx").on(table.status),
+    importTypeCheck: check("migration_batches_import_type_check", sql`${table.importType} IN ('organizations', 'items', 'incoming', 'outgoing', 'opening_inventory', 'mixed')`),
   }),
 );
 
@@ -58,9 +60,9 @@ export const migrationSheetScopes = pgTable(
       .references(() => migrationBatches.id, { onDelete: "cascade" })
       .notNull(),
     organizationPartyId: uuid("organization_party_id")
-      .references(() => parties.id)
-      .notNull(),
-    flowType: flowTypeEnum("flow_type").notNull(),
+      .references(() => parties.id),
+    flowType: flowTypeEnum("flow_type"),
+    importType: varchar("import_type", { length: 30 }).notNull().default("mixed"),
     profileKey: varchar("profile_key", { length: 100 }).notNull(),
     profileVersion: varchar("profile_version", { length: 40 })
       .notNull()
@@ -80,6 +82,9 @@ export const migrationSheetScopes = pgTable(
     partyIdx: index("migration_sheet_scopes_party_idx").on(
       table.organizationPartyId,
     ),
+    importTypeCheck: check("migration_sheet_scopes_import_type_check", sql`${table.importType} IN ('organizations', 'items', 'incoming', 'outgoing', 'opening_inventory', 'mixed')`),
+    organizationImportScopeCheck: check("migration_sheet_scopes_organization_import_scope_check", sql`${table.importType} <> 'organizations' OR (${table.profileRole} = 'master_data' AND ${table.organizationPartyId} IS NULL AND ${table.flowType} IS NULL)`),
+    organizationAndModelRequiredForOtherImportsCheck: check("migration_sheet_scopes_organization_model_required_check", sql`${table.importType} = 'organizations' OR (${table.organizationPartyId} IS NOT NULL AND ${table.flowType} IS NOT NULL)`),
     boundaryCheck: check(
       "migration_sheet_scopes_boundary_check",
       sql`(${table.dateBoundaryStrategy} = 'evidence_only' AND ${table.boundaryStartDate} IS NULL AND ${table.boundaryEndDate} IS NULL) OR (${table.dateBoundaryStrategy} = 'replay_interval' AND ${table.boundaryStartDate} IS NOT NULL AND ${table.boundaryEndDate} IS NOT NULL AND ${table.boundaryStartDate} <= ${table.boundaryEndDate}) OR (${table.dateBoundaryStrategy} = 'snapshot_then_movements' AND ${table.boundaryStartDate} IS NOT NULL AND ${table.boundaryEndDate} IS NULL)`,

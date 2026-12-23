@@ -27,7 +27,7 @@ function workbookBuffer(): Buffer {
 
 const scopes: MigrationSheetScopeInput[] = [
   {
-    sheetNames: ["VMI Stock"], organizationPartyId: "party-vmi", flowType: "vmi", profileRole: "opening_snapshot",
+    sheetNames: ["VMI Stock"], importType: "opening_inventory", organizationPartyId: "party-vmi", flowType: "vmi", profileRole: "opening_snapshot",
     boundary: { kind: "snapshot_cutoff", cutoffDate: "2026-10-09", historyAfterCutoff: false },
     columnMappings: [
       { sourceHeader: "Part", canonicalField: "item_code", required: true },
@@ -36,7 +36,7 @@ const scopes: MigrationSheetScopeInput[] = [
     ],
   },
   {
-    sheetNames: ["Trading Out"], organizationPartyId: "party-trading", flowType: "trading", profileRole: "outgoing_history",
+    sheetNames: ["Trading Out"], importType: "outgoing", organizationPartyId: "party-trading", flowType: "trading", profileRole: "outgoing_history",
     boundary: { kind: "movement_interval", fromDate: "2026-01-01", throughDate: "2026-10-08" },
     columnMappings: [
       { sourceHeader: "Part No", canonicalField: "item_code", required: true },
@@ -46,11 +46,11 @@ const scopes: MigrationSheetScopeInput[] = [
     ],
   },
   {
-    sheetNames: ["Reference Notes"], organizationPartyId: "party-vmi", flowType: "vmi", profileRole: "reconciliation_evidence",
+    sheetNames: ["Reference Notes"], importType: "mixed", organizationPartyId: "party-vmi", flowType: "vmi", profileRole: "reconciliation_evidence",
     boundary: { kind: "evidence_only" }, columnMappings: [],
   },
   {
-    sheetNames: ["Parties"], organizationPartyId: "party-vmi", flowType: "vmi", profileRole: "master_data",
+    sheetNames: ["Parties"], importType: "mixed", organizationPartyId: "party-vmi", flowType: "vmi", profileRole: "master_data",
     boundary: { kind: "evidence_only" }, columnMappings: [
       { sourceHeader: "Code", canonicalField: "party_code", required: true },
       { sourceHeader: "Name", canonicalField: "party_name", required: true },

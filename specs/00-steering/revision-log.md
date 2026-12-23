@@ -4491,3 +4491,34 @@ lots, transactions, pallet QR history, and previous audit records stay intact.
 Reviewed Apple HIG Alerts, Feedback, Modality, Layout, Typography, and
 Accessibility; applied relevant accessible web patterns for destructive
 confirmation, responsive dialogs, and result feedback.
+
+## 2026-12-23 — Data Migration import-type hub and workflow
+
+Approved the five independent import types and the Upload → Select Worksheet →
+Column Mapping → Preview & Validation → Confirm Import flow in
+`specs/24-data-migration-and-seeding/amendment-import-type-hub-and-five-step-workflow-2026-12-23`.
+The existing staging, historical-only movement, opening-stock cut-off,
+reconciliation, audit, idempotency, and deferred-palletization contracts remain
+binding. A schema extension is requested as migration `0161`: persist the
+selected import type and permit an organization/model-less scope only for
+Organization rows and archive-only sheets. This is needed because the existing scope
+requires an already-registered organization; it must not be worked around with
+a fabricated parent. No production records are changed by this request.
+Reviewed current Apple HIG Layout, Accessibility, Entering Data, Feedback, and
+Navigation topics for the web surface.
+
+## Pending cross-track request: Spec 24 organization import scope (2026-12-23)
+
+- Owner: Data Migration implementation.
+- Intended migration: `0161_data_migration_import_types.sql` (0160 is the
+  latest checked-in migration).
+- Request: add a constrained migration import-type value and make
+  `migration_sheet_scopes.organization_party_id` and `flow_type` nullable only
+  for Organizations master-data or archive-only scopes. Keep all other scope
+  types organization/model-scoped. Update Drizzle, RLS-safe server validation,
+  and real-Postgres tests.
+- Reason: importing new Organizations cannot reference an organization that
+  does not exist yet. Do not invent a parent organization or alter canonical
+  party ownership.
+- State: approved in the Spec 24 amendment; schema work pending db-migration
+  verification before task completion.

@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, like, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
@@ -29,6 +29,7 @@ import { parseMappedWorkbook } from "@/lib/migration/generic-workbook-adapter";
 import { detectSheetRole, inspectSheetMatrix } from "@/lib/migration/workbook-structure";
 import type {
   MigrationDiscoveryResult,
+  MigrationImportType,
   MigrationProfileOption,
   StageMigrationInput,
   MigrationScopeSummary,
@@ -107,6 +108,28 @@ export async function getMigrationOrganizationOptions(): Promise<
   return result.kind === "ok"
     ? { ok: true, organizations: result.value }
     : { ok: false, error: "Your session is no longer authenticated." };
+}
+
+export async function listMigrationHistory(input: { query?: string; page?: number; pageSize?: number } = {}) {
+  if (!(await authorized())) return { ok: false as const, error: "You do not have permission to view migration history." };
+  const pageSize = Math.min(50, Math.max(1, input.pageSize ?? 10));
+  const page = Math.max(1, input.page ?? 1);
+  const search = input.query?.trim();
+  const where = search ? or(ilike(migrationBatches.sourceFileName, `%${search}%`), ilike(migrationBatches.organizationName, `%${search}%`), sql`EXISTS (SELECT 1 FROM migration_sheet_scopes history_scope JOIN parties history_party ON history_party.id = history_scope.organization_party_id WHERE history_scope.batch_id = ${migrationBatches.id} AND history_party.name ILIKE ${`%${search}%`})`) : undefined;
+  const result = await withRlsTransaction(deps, async (tx) => {
+    const db = tx.db as typeof defaultDb;
+    const [total] = await db.select({ value: count() }).from(migrationBatches).where(where);
+    const batches = await db.select({ id: migrationBatches.id, type: migrationBatches.importType, fileName: migrationBatches.sourceFileName, organizationName: migrationBatches.organizationName, rows: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id})`, imported: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id} AND status = 'committed')`, skipped: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id} AND status IN ('excluded', 'evidence_only'))`, status: migrationBatches.status, createdAt: migrationBatches.createdAt }).from(migrationBatches).where(where).orderBy(desc(migrationBatches.createdAt)).limit(pageSize).offset((page - 1) * pageSize);
+    const history = [];
+    for (const batch of batches) {
+      const organizations = await db.selectDistinct({ name: parties.name }).from(migrationSheetScopes).innerJoin(parties, eq(migrationSheetScopes.organizationPartyId, parties.id)).where(eq(migrationSheetScopes.batchId, batch.id));
+      const typeLabels: Record<string, string> = { organizations: "Organizations", items: "Items", incoming: "Incoming (IN)", outgoing: "Outgoing (OUT)", opening_inventory: "Opening Inventory", mixed: "Multiple types" };
+      history.push({ id: batch.id, type: typeLabels[batch.type] ?? "Migration", organization: batch.organizationName ?? organizations.map((org) => org.name).join(", "), fileName: batch.fileName, rows: Number(batch.rows), imported: Number(batch.imported), skipped: Number(batch.skipped), status: batch.status, createdAt: batch.createdAt.toISOString() });
+    }
+    return { history, total: Number(total?.value ?? 0) };
+  });
+  if (result.kind !== "ok") return { ok: false as const, error: "Migration history could not be loaded. Refresh and try again." };
+  return { ok: true as const, ...result.value, page, pageSize, totalPages: Math.ceil(result.value.total / pageSize) };
 }
 
 export async function discoverMigrationWorkbook(input: {
@@ -243,7 +266,19 @@ export async function stageMigration(input: StageMigrationInput): Promise<
       error:
         "This adapter profile is not available in the multi-organization migration flow yet.",
     };
-  const scopeValidation = validateMigrationScopes(input.scopes);
+  if (!new Set<string>(["organizations", "items", "incoming", "outgoing", "opening_inventory"]).has(input.importType)) return { ok: false, error: "Choose one supported import type before staging this workbook." };
+  const roleByType = { organizations: "master_data", items: "master_data", incoming: "incoming_history", outgoing: "outgoing_history", opening_inventory: "opening_snapshot", mixed: "" } as const;
+  const expectedRole = roleByType[input.importType];
+  if (!expectedRole) return { ok: false, error: "Choose a supported import type before staging this workbook." };
+  const allowedFields: Record<Exclude<MigrationImportType, "mixed">, Set<string>> = {
+    organizations: new Set(["party_code", "party_name", "party_role"]),
+    items: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "spq", "uom", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]),
+    incoming: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
+    outgoing: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
+    opening_inventory: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "lot_number", "location", "owner_party", "uom"]),
+  };
+  if (input.scopes.some((scope) => (scope.profileRole !== expectedRole && scope.profileRole !== "archive_only") || scope.importType !== input.importType || scope.columnMappings.some((mapping) => !allowedFields[input.importType as Exclude<MigrationImportType, "mixed">].has(mapping.canonicalField)))) return { ok: false, error: "This workbook contains a worksheet or field outside the selected import type. Keep unrelated worksheets for reference and review the mappings." };
+  const scopeValidation = validateMigrationScopes(input.scopes, input.importType);
   if (!scopeValidation.ok) return { ok: false, error: scopeValidation.errors.join(" ") };
   const openingScopes = input.scopes.filter((scope) => scope.profileRole === "opening_snapshot");
   const movementScopes = input.scopes.filter((scope) => scope.profileRole === "incoming_history" || scope.profileRole === "outgoing_history");
@@ -398,6 +433,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
         and(
           eq(migrationBatches.sourceFileHash, hash),
           eq(migrationBatches.profileKey, input.profileKey),
+          eq(migrationBatches.importType, input.importType),
         ),
       )
       .limit(1);
@@ -409,6 +445,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
       };
     await db.insert(migrationBatches).values({
       id: batchId,
+      importType: input.importType,
       profileKey: input.profileKey,
       sourceFileName: input.sourceFileName,
       sourceFileHash: hash,
@@ -437,6 +474,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
         .insert(migrationSheetScopes)
         .values({
           batchId,
+          importType: scope.importType,
           organizationPartyId: scope.organizationPartyId,
           flowType: scope.flowType,
           profileKey: input.profileKey,
@@ -571,6 +609,7 @@ export async function getMigrationReview(batchId: string): Promise<
     const scopeRows = await db
       .select({
         id: migrationSheetScopes.id,
+        importType: migrationSheetScopes.importType,
         organizationPartyId: migrationSheetScopes.organizationPartyId,
         organizationName: parties.name,
         flowType: migrationSheetScopes.flowType,
@@ -583,7 +622,7 @@ export async function getMigrationReview(batchId: string): Promise<
         endDate: migrationSheetScopes.boundaryEndDate,
       })
       .from(migrationSheetScopes)
-      .innerJoin(
+      .leftJoin(
         parties,
         eq(migrationSheetScopes.organizationPartyId, parties.id),
       )
@@ -627,6 +666,7 @@ export async function getMigrationReview(batchId: string): Promise<
               };
       return {
         scopeId: scope.id,
+        importType: scope.importType as MigrationImportType,
         organizationPartyId: scope.organizationPartyId,
         organizationName: scope.organizationName,
         flowType: scope.flowType,
@@ -1042,7 +1082,7 @@ export async function commitMigration(
                 "end_customer",
                 "internal_supplies",
               ];
-              const roleMatchesModel =
+              const roleMatchesModel = scope.flowType === null ||
                 (role === "supplier" && scope.flowType === "trading") ||
                 ((role === "customer" || role === "end_customer") &&
                   (scope.flowType === "trading" || scope.flowType === "vmi")) ||
@@ -1113,7 +1153,7 @@ export async function commitMigration(
                     ? null
                     : scope.flowType === "vmi"
                       ? "vmi_customer"
-                      : "trading_customer";
+                      : scope.flowType === "trading" ? "trading_customer" : null;
               if (relationship)
                 await db
                   .insert(partyFlowRelationships)
@@ -1127,6 +1167,10 @@ export async function commitMigration(
               continue;
             }
             if ("item_code" in values) {
+              if (!scope.flowType || !scope.organizationPartyId) {
+                evidenceRows.push({ id: row.id, sheet: row.sheetName, row: row.sourceRowNumber, message: "This item row needs a confirmed organization and inventory model." });
+                continue;
+              }
               const code = String(values.item_code ?? "").trim();
               const name = String(values.item_name ?? "").trim();
               const uom = String(values.uom ?? "piece").trim() || "piece";
@@ -1366,6 +1410,10 @@ export async function commitMigration(
               row: row.sourceRowNumber,
               message: `The ${scope.profileRole} sheet role has no canonical transaction contract.`,
             });
+            continue;
+          }
+          if (!scope.flowType || !scope.organizationPartyId) {
+            evidenceRows.push({ id: row.id, sheet: row.sheetName, row: row.sourceRowNumber, message: "This stock or movement row needs a confirmed organization and inventory model." });
             continue;
           }
           const values = (row.normalizedData ?? {}) as Record<string, unknown>;
