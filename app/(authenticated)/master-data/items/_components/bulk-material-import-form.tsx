@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type DragEvent } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/Alert";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
@@ -11,6 +11,7 @@ import { MASTER_DATA_FIELD, MASTER_DATA_FORM_ACTION_ROW, MASTER_DATA_PRIMARY_ACT
 
 export function BulkMaterialImportForm({ organizations }: { organizations: SupplierPartyOption[] }) {
   const [file, setFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [partyId, setPartyId] = useState("");
   const [preview, setPreview] = useState<BulkImportPreview | null>(null);
   const [choices, setChoices] = useState<Record<number, string>>({});
@@ -18,6 +19,19 @@ export function BulkMaterialImportForm({ organizations }: { organizations: Suppl
   const [error, setError] = useState("");
   const [done, setDone] = useState(0);
   const [pending, startTransition] = useTransition();
+
+  function chooseFile(nextFile?: File) {
+    if (!nextFile) return;
+    setFile(nextFile);
+    setPreview(null);
+    setChoices({});
+    setError("");
+  }
+  function dropFile(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragOver(false);
+    chooseFile(event.dataTransfer.files?.[0]);
+  }
 
   function formData() {
     const data = new FormData();
@@ -75,10 +89,14 @@ export function BulkMaterialImportForm({ organizations }: { organizations: Suppl
       </SearchableSelect>
     </div>
     <div className="rounded-lg border border-brand-blue/20 bg-brand-blue/5 px-4 py-3 text-sm text-brand-navy">Inventory model is inherited from the organization. UOM is set to piece.</div>
-    <div>
-      <label htmlFor="file" className="block font-label text-label font-bold text-on-surface">Material CSV or Excel file <span className="text-brand-red">*</span></label>
-      <input id="file" type="file" required accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setPreview(null); }} className="mt-1 block min-h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3.5 py-2 font-body text-sm text-on-surface file:mr-3 file:min-h-9 file:rounded-md file:border-0 file:bg-surface-variant file:px-3 file:font-semibold file:text-on-surface focus-visible:ring-2 focus-visible:ring-brand-navy/30" />
-      <p className="mt-1 text-sm text-text-grey">Required column: ITEM CODE. Review every parsed row before enrollment.</p>
+    <div onDragEnter={(event) => { event.preventDefault(); setDragOver(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false); }} onDrop={dropFile} className={`rounded-xl border-2 border-dashed p-4 transition-colors ${dragOver ? "border-brand-navy bg-brand-navy/5" : "border-outline-variant bg-background"}`}>
+      <label htmlFor="file" className="mt-2 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-lg border border-outline-variant bg-surface-white p-3 text-center hover:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/30">
+        <span className="font-label text-label font-bold text-on-surface">Material CSV or Excel file <span className="text-brand-red">*</span></span>
+        <span className="font-semibold text-brand-navy">{file ? file.name : dragOver ? "Drop the material file to select it" : "Drop a CSV or Excel file here"}</span>
+        <span className="mt-1 text-sm text-text-grey">or choose a file · .csv, .xlsx, .xls</span>
+        <input id="file" type="file" required accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => chooseFile(event.target.files?.[0])} className="sr-only" />
+      </label>
+      <p className="mt-2 text-sm text-text-grey">Required column: ITEM CODE. Review every parsed row before enrollment.</p>
     </div>
     {preview && <>
       <section className="space-y-3" aria-label="Parsed material rows">

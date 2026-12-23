@@ -21,6 +21,7 @@ export function InlineCiplUpload({
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
+  const [dragOver, setDragOver] = useState(false);
   const organizationItems = filterReceivingItemOptions(itemOptions, vendorPartyId);
 
   async function parseFile(file: File) {
@@ -59,14 +60,16 @@ export function InlineCiplUpload({
 
   return <div
     onDragOver={(event) => event.preventDefault()}
-    onDrop={dropFile}
-    className="flex flex-col gap-3 rounded-xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+    onDragEnter={(event) => { event.preventDefault(); if (!loading && vendorPartyId) setDragOver(true); }}
+    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false); }}
+    onDrop={(event) => { setDragOver(false); dropFile(event); }}
+    className={`flex flex-col gap-3 rounded-xl border-2 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:p-5 ${dragOver ? "border-brand-navy bg-brand-navy/5" : "border-blue-200/80"}`}
   >
     <div className="flex min-w-0 items-start gap-3">
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white"><FileSpreadsheet className="h-5 w-5" aria-hidden="true" /></div>
       <div className="min-w-0">
         <h2 className="font-heading text-title-sm font-bold text-brand-navy">Auto-Parse Commercial Invoice / Packing List</h2>
-        <p className="mt-1 text-sm text-text-secondary">Upload Excel, CSV, or PDF. Detected header details and shipment lines fill the WRR below for review.</p>
+        <p className="mt-1 text-sm text-text-secondary">Drop an Excel, CSV, or PDF here, or choose a file. Detected header details and shipment lines fill the WRR below for review.</p>
         {loading && <p role="status" aria-live="polite" className="mt-2 text-sm font-semibold text-brand-navy">Parsing {fileName} and filling the WRR draft…</p>}
         {error && <p role="alert" className="mt-2 flex items-start gap-2 text-sm font-medium text-red-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{error}</p>}
         {warning && <p role="status" className="mt-2 text-sm text-amber-900">{warning}</p>}

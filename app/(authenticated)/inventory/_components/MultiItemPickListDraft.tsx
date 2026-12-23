@@ -5,7 +5,7 @@ import { evaluateExpiry, type ExpiryPolicy, type ExpiryReviewLine } from "@/lib/
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
 import { PackConversionSummary } from "@/components/inventory/PackConversionSummary";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { createPortal } from "react-dom";
 import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, PackagePlus, Search, Trash2, Upload } from "@/components/ui/icons";
@@ -619,6 +619,7 @@ export function MultiItemPickListDraft({
   const reviewRef = useRef<HTMLHeadingElement>(null);
   const editorRef = useRef<HTMLHeadingElement>(null);
   const [draFile, setDraFile] = useState<File | null>(null);
+  const [draDragOver, setDraDragOver] = useState(false);
   const [importSummary, setImportSummary] = useState<{ type: "success" | "warning" | "error"; message: string; details?: string[] } | null>(null);
   const [showAllUnmappedLines, setShowAllUnmappedLines] = useState(false);
   const visibleCustomers = useMemo(() => customers.filter((customer) =>
@@ -964,11 +965,18 @@ export function MultiItemPickListDraft({
       setEndCustomerPartyId("");
     }
   };
-  function handleDraImport(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+  function acceptDraFile(file?: File) {
     // Permit the same file to be selected after cancelling or correcting it.
-    event.target.value = "";
     if (file) setDraFile(file);
+  }
+  function handleDraImport(event: React.ChangeEvent<HTMLInputElement>) {
+    acceptDraFile(event.target.files?.[0]);
+    event.target.value = "";
+  }
+  function handleDraDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDraDragOver(false);
+    acceptDraFile(event.dataTransfer.files?.[0]);
   }
 
   function applyDraImport(review: ReviewedDraImport) {
@@ -1017,11 +1025,11 @@ export function MultiItemPickListDraft({
       {draFile && <DraImportReview file={draFile} stock={stock} customers={customers} endCustomers={endCustomers} canEnrollItems={canEnrollItems}
         initialOrganizationId={organizationId} initialFlowType={flowType} initialCustomerPartyId={customerPartyId} initialEndCustomerPartyId={endCustomerPartyId}
         onApply={applyDraImport} onCancel={() => setDraFile(null)} />}
-      {!reviewed && <section aria-labelledby="dra-import-heading" className="space-y-3 rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs">
+      {!reviewed && <section aria-labelledby="dra-import-heading" onDragEnter={(event) => { event.preventDefault(); setDraDragOver(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraDragOver(false); }} onDrop={handleDraDrop} className={`space-y-3 rounded-2xl border-2 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs transition-colors ${draDragOver ? "border-brand-navy bg-brand-navy/5" : "border-blue-200/80"}`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 id="dra-import-heading" className="font-heading text-lg font-bold text-brand-navy">Import DRA</h2>
-            <p className="mt-1 font-body text-sm text-text-grey">Choose an Excel, CSV, or PDF file to review and map its items.</p>
+            <p className="mt-1 font-body text-sm text-text-grey">Drop an Excel, CSV, or PDF here, or choose a file to review and map its items.</p>
           </div>
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white focus-within:ring-2 focus-within:ring-brand-navy focus-within:ring-offset-2">
             <Upload size={16} aria-hidden="true" /> Import DRA

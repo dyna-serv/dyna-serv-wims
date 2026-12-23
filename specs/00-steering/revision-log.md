@@ -4410,3 +4410,15 @@ uses the unique high-confidence code match helper. Upload remains draft-only.
 HIG topics reviewed: Entering Data, Layout, Text Fields, and Feedback; local
 `/ui-ux-pro-max` guidance was reviewed. Focused parser-to-draft and line-card
 tests and TypeScript passed.
+
+## 2026-12-23 — Drag-and-drop for document import surfaces
+
+Added visible drag-and-drop targets to the New WRR inline CIPL upload, DRA
+import, and bulk Material CSV/Excel import. The active migration workbook
+wizard and legacy CIPL importer already accept dropped files. Native file
+selection remains available in every flow, and each parser's existing file
+validation and review stages remain authoritative. Reviewed Apple HIG topics:
+Drag and Drop, Entering Data, Layout, and Feedback, applying file-drop
+progress/state feedback as accessible web patterns; `/ui-ux-pro-max` guidance
+was applied for visible target affordance, keyboard-accessible file-picker
+fallback, and responsive layout.
