@@ -11,7 +11,6 @@ import {
   ArrowRight,
   Search,
   Building2,
-  Sparkles,
   ExternalLink,
 } from "@/components/ui/icons";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
@@ -70,13 +69,6 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
     { id: "status", header: "Status", accessorFn: () => "Ready to Pick", cell: () => <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/20 bg-amber-50 px-2.5 py-1 font-label text-label-xs font-bold uppercase text-amber-900"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />Ready to Pick</span> },
     { id: "actions", header: "Actions", meta: { align: "right" }, cell: ({ row }) => <div className="flex flex-wrap items-center justify-end gap-2"><Link href={`/pick-lists/${row.original.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey"><FileText size={14} aria-hidden="true" /> PDF</Link><Link href={`/pick-lists/${row.original.id}/pick`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-surface-white hover:bg-brand-navy/90"><span>Review &amp; Approve</span><ArrowRight size={14} aria-hidden="true" /></Link></div> },
   ];
-
-  function handleScrollToDraft() {
-    const el = document.getElementById("draft-generator") || document.querySelector("form");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
 
   if (isDeleted) {
     return (
@@ -200,7 +192,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                 Allocate Stock
               </h4>
               <p className="mt-1 font-body text-body-xs text-text-grey">
-                Select items in the Multi-Item Draft builder above or import a DRA/WRF.
+                Open New Pick List to select materials or import a DRA.
               </p>
             </div>
 
@@ -230,14 +222,6 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
           </div>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleScrollToDraft}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-label text-label font-bold text-surface-white shadow-xs hover:bg-primary/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy transition-all active:scale-[0.98]"
-            >
-              <Sparkles size={16} />
-              <span>Create Pick List Draft</span>
-            </button>
             <Link
               href="/outgoing"
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-white px-5 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy transition-all"

@@ -8,19 +8,17 @@ import { PackConversionSummary } from "@/components/inventory/PackConversionSumm
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { createPortal } from "react-dom";
-import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, FileSpreadsheet, PackagePlus, Search, Trash2, Upload } from "@/components/ui/icons";
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, PackagePlus, Search, Trash2, Upload } from "@/components/ui/icons";
 import { DraImportReview, type ReviewedDraImport } from "./DraImportReview";
 import { boxesToPieces, piecesToBoxes } from "@/lib/inventory/quantities";
 import { buildAllocationPlan, orderLotLocationRows, type AllocationPlan } from "@/lib/withdrawal/allocation";
-import { MobileDataCard, MobileDataCardList } from "@/components/ui/MobileDataCard";
-import { DataTable } from "@/components/tables/DataTable";
-import type { ColumnDef } from "@tanstack/react-table";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type StockSource = {
   itemId: string;
   itemCode: string;
   itemName: string;
+  categoryName?: string | null;
   supplierItemCode?: string | null;
   dsgcItemNumber?: string | null;
   customerItemCode: string | null;
@@ -39,6 +37,7 @@ type StockSource = {
   locationLabel: string;
   availableQty: number;
   receivedAt?: Date;
+  palletSources?: Array<{ palletId: string; availableCartons: number }>;
   expiryDate?: string | null;
   expiryPolicy?: ExpiryPolicy;
   expiryPolicyVersion?: number;
@@ -103,6 +102,7 @@ type CatalogItem = {
   itemId: string;
   itemCode: string;
   itemName: string;
+  categoryName?: string | null;
   supplierItemCode?: string | null;
   dsgcItemNumber?: string | null;
   customerItemCode: string | null;
@@ -143,6 +143,12 @@ function formatStockDate(
   return format(dateOnly) || dateOnly;
 }
 
+function receiptDetail(receivedAt: Date | undefined, formatDate: (value: Date) => string, dateKey: (value: Date) => string) {
+  if (!receivedAt || !dateKey(receivedAt)) return "Receiving date unavailable";
+  const days = Math.max(0, Math.round((Date.parse(dateKey(new Date())) - Date.parse(dateKey(receivedAt))) / 86400000));
+  return `Received ${formatDate(receivedAt)} · ${days} ${days === 1 ? "day" : "days"} in stock`;
+}
+
 function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabled, onToggle, onChange }: {
   plan: AllocationPlan | null;
   sources: StockSource[];
@@ -152,7 +158,7 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
   onToggle: (balanceId: string) => void;
   onChange: (balanceId: string, value: string) => void;
 }) {
-  const { formatCalendarDateMedium, formatDateMedium } = useFormatSettings();
+  const { formatCalendarDateMedium, formatDateMedium, formatDateKey } = useFormatSettings();
   if (!plan || plan.lots.length === 0) return null;
   const selected = new Map(allocations.map((entry) => [entry.balanceId, entry.boxes]));
   const allocated = allocations.reduce((sum, entry) => sum + (Number(entry.boxes) || 0), 0);
@@ -207,7 +213,9 @@ function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabl
                           <div key={source.balanceId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1">
                             <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs text-slate-700">
                               <input type="checkbox" aria-label={`Select location ${source.locationLabel} from lot ${source.lotNumber}`} checked={isSelected} onChange={() => onToggle(source.balanceId)} disabled={disabled || requestedBoxes === null} className="h-4 w-4 accent-brand-navy" />
-                              <span><span className="block font-semibold">{source.locationLabel}</span><span className="text-slate-500">{availableBoxes} boxes available</span></span>
+                              <span><span className="block font-semibold">{source.locationLabel}</span><span className="text-slate-500">{availableBoxes} boxes available · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}</span>
+                                {source.palletSources?.map((pallet) => <span key={pallet.palletId} className="block text-slate-600">{pallet.palletId} · {pallet.availableCartons} cartons available</span>)}
+                              </span>
                             </label>
                             {isSelected && <label className="flex items-center gap-1 text-xs text-slate-500">
                               <input aria-label={`Boxes from ${source.locationLabel}`} type="number" min="0" max={maximum} step="1" value={boxes} onChange={(event) => onChange(source.balanceId, event.target.value)} disabled={disabled} className="h-11 w-20 rounded-lg border border-brand-navy/30 bg-white px-2 text-right font-mono text-sm font-semibold text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10" />
@@ -251,7 +259,7 @@ function PickListItemSearch({
   const selectedItem = catalog.find((item) => item.itemId === selectedItemId);
 
   useEffect(() => {
-    setInputValue(selectedItem?.itemCode ?? "");
+    if (selectedItem) setInputValue(itemCodeFor(selectedItem, flowType));
     setActiveIndex(-1);
   }, [flowType, selectedItem]);
 
@@ -304,6 +312,7 @@ function PickListItemSearch({
       itemCodeFor(item, flowType),
       item.itemCode,
       item.itemName,
+      item.categoryName,
       item.customerItemCode,
       item.supplierItemCode,
       item.dsgcItemNumber,
@@ -364,7 +373,7 @@ function PickListItemSearch({
               setActiveIndex(-1);
             }
           }}
-          placeholder={disabled ? "Complete organization and recipient first" : "Type item code, description, or customer code…"}
+          placeholder={disabled ? "Complete organization and recipient first" : "Search by code, description, or category…"}
           className={`h-10 w-full rounded-xl border pl-9 pr-9 font-body text-sm text-slate-900 outline-hidden transition-colors focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 ${
             disabled ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400" : "border-slate-200 bg-white"
           }`}
@@ -423,7 +432,7 @@ function PickListItemSearch({
                       {item.customerItemCode && <span className="truncate font-mono text-[10px] text-slate-500">(Customer PN: {item.customerItemCode})</span>}
                       <span className={`shrink-0 rounded px-1.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-wide ${codeIsProvisional ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{codeIsProvisional ? "Needs item code" : "Available"}</span>
                     </div>
-                    <p className="mt-0.5 truncate font-body text-xs text-slate-700">{item.itemName}</p>
+                    <p className="mt-0.5 truncate font-body text-xs text-slate-700">{item.itemName}{item.categoryName && ` · ${item.categoryName}`}</p>
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-slate-500">
                       <span>SPQ: {item.spq}</span>
                       <span aria-hidden="true">•</span>
@@ -569,16 +578,18 @@ export function MultiItemPickListDraft({
   stock,
   customers,
   endCustomers,
+  canEnrollItems = false,
   createAction,
   overrideAction,
 }: {
   stock: StockSource[];
   customers: Array<{ id: string; code: string; name: string; relationship: string }>;
   endCustomers: Array<{ id: string; code: string; name: string }>;
+  canEnrollItems?: boolean;
   createAction: (formData: FormData) => void;
   overrideAction: (formData: FormData) => void;
 }) {
-  const { formatCalendarDateMedium } = useFormatSettings();
+  const { formatCalendarDateMedium, formatDateMedium, formatDateKey } = useFormatSettings();
   const organizations = useMemo(() => {
     const unique = new Map<string, string>();
     stock.forEach((row) => {
@@ -596,6 +607,12 @@ export function MultiItemPickListDraft({
   // rows are added only after the first row becomes available for entry.
   const [lines, setLines] = useState<DraftLine[]>(() => [blankDraftLine("draft-line-1")]);
   const [openAllocationLineIds, setOpenAllocationLineIds] = useState<Set<string>>(() => new Set());
+  const [activeId, setActiveId] = useState("draft-line-1");
+  const [category, setCategory] = useState("");
+  const [review, setReview] = useState<{ request: string; generationRequestId: string } | null>(null);
+  const [overrideKey] = useState(() => crypto.randomUUID());
+  const reviewRef = useRef<HTMLHeadingElement>(null);
+  const editorRef = useRef<HTMLHeadingElement>(null);
   const [draFile, setDraFile] = useState<File | null>(null);
   const [importSummary, setImportSummary] = useState<{ type: "success" | "warning" | "error"; message: string; details?: string[] } | null>(null);
   const visibleCustomers = useMemo(() => customers.filter((customer) =>
@@ -621,6 +638,7 @@ export function MultiItemPickListDraft({
       itemId: sources[0].itemId,
       itemCode: sources[0].itemCode,
       itemName: sources[0].itemName,
+      categoryName: sources[0].categoryName,
       supplierItemCode: sources[0].supplierItemCode,
       dsgcItemNumber: sources[0].dsgcItemNumber,
       customerItemCode: sources[0].customerItemCode,
@@ -832,14 +850,13 @@ export function MultiItemPickListDraft({
       flowType,
       lines: prepared.map(({ valid: _valid, ...line }) => line),
       enforceSourceSelection: true,
-      idempotencyKey: crypto.randomUUID(),
+
     });
   };
 
-  const request = useMemo(
-    () => lineDetails.some(({ requiresOverride }) => requiresOverride) ? "" : buildRequest(lineDetails),
-    [customerPartyId, endCustomerPartyId, flowType, lineDetails, organizationId],
-  );
+  const request = lineDetails.some(({ requiresOverride }) => requiresOverride) ? "" : buildRequest(lineDetails);
+  const reviewed = Boolean(review && request && review.request === request);
+  useEffect(() => { if (reviewed) reviewRef.current?.focus(); }, [reviewed]);
 
   const overrideDetails = lineDetails.filter(({ requiresOverride }) => requiresOverride);
   const expiryBySource = new Map<string, ExpiryReviewLine>();
@@ -855,10 +872,8 @@ export function MultiItemPickListDraft({
   }
   const expiryReviewLines = [...expiryBySource.values()];
   const overrideDetail = overrideDetails[0] ?? null;
-  const overrideRequest = useMemo(
-    () => overrideDetails.length === 1 && overrideDetail ? buildRequest([overrideDetail]) : "",
-    [customerPartyId, endCustomerPartyId, flowType, lineDetails, organizationId, overrideDetail, overrideDetails.length],
-  );
+  const overridePayload = overrideDetails.length === 1 && overrideDetail ? buildRequest([overrideDetail]) : "";
+  const overrideRequest = overridePayload ? JSON.stringify({ ...JSON.parse(overridePayload), idempotencyKey: overrideKey }) : "";
   const [overrideReason, setOverrideReason] = useState("");
   const generationBlocker = !organizationId
     ? "Select an organization."
@@ -886,29 +901,19 @@ export function MultiItemPickListDraft({
                 ? "The selected location cannot cover the request. Switch to multi-location allocation or choose a location with enough boxes."
                 : null;
 
-  type PickLineDetail = (typeof lineDetails)[number];
-  const lineColumns: ColumnDef<PickLineDetail>[] = [
-    { id: "customerCode", header: "Customer Part Number", accessorFn: (row) => row.line.customerItemCode, cell: ({ row }) => <input aria-label="Customer part number" title="Customer part number snapshot" value={row.original.line.customerItemCode} onChange={(event) => updateLine(row.original.line.id, { customerItemCode: event.target.value })} placeholder={row.original.item?.customerItemCode || "Enter customer part number"} className="h-10 w-full min-w-[10rem] rounded-xl border border-slate-200 px-3 font-mono text-sm" /> },
-    { id: "itemCode", header: "Internal Item Code", accessorFn: (row) => row.item?.itemCode ?? "Select an item", cell: ({ row }) => <PickListItemSearch catalog={catalog} flowType={flowType} selectedItemId={row.original.line.itemId} onSelectItem={(itemId) => { const selectedItem = catalog.find((candidate) => candidate.itemId === itemId); updateLine(row.original.line.id, { itemId, boxes: "", sourceBalanceId: "", manualSplit: true, manualAllocations: [], customerItemCode: selectedItem?.customerItemCode ?? "" }); }} disabled={!canEditLines} /> },
-    { id: "description", header: "Item Description", accessorFn: (row) => row.item?.itemName ?? "—" },
-    { id: "spq", header: "SPQ", accessorFn: (row) => row.item?.spq ?? "—", cell: ({ row }) => <span className="block rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-right font-mono text-xs font-semibold text-slate-900">{row.original.item?.spq ?? "—"}</span> },
-    { id: "boxes", header: "Qty (Boxes)", accessorFn: (row) => row.line.boxes, cell: ({ row }) => <input aria-label="Quantity in boxes" value={row.original.line.boxes} onChange={(event) => handleBoxesChange(row.original.line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !row.original.item} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-sm font-semibold text-slate-900 disabled:bg-slate-50" placeholder="0" /> },
-    { id: "units", header: "Qty (Units)", accessorFn: (row) => row.requestedUnits ?? "—", cell: ({ row }) => <span className="block rounded-xl bg-slate-50 px-3 py-2.5 text-right font-mono text-sm font-semibold">{row.original.requestedUnits ?? "—"}</span> },
-    { id: "allocation", header: "Location allocation", accessorFn: (row) => row.fifoAllocations.map(({ source, boxes }) => `${boxes} · ${source.locationLabel}`).join(", "), cell: ({ row }) => { const detail = row.original; const { line, item, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, totalAvailableBoxes, stockShortageBoxes, allocationShortageBoxes, requiresOverride, selectedSource, selectedAvailableBoxes } = detail; const allocationOpen = openAllocationLineIds.has(line.id); return <div className="grid min-w-[20rem] gap-2">
-      <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines || !item} className="min-h-11 justify-self-start rounded-lg px-2 font-label text-xs font-bold text-brand-navy underline">{line.manualSplit ? "Use fixed location" : "Split quantities manually"}</button>
-      {!line.manualSplit ? <SearchableSelect aria-label="Fixed location" value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines || !item} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm"><option value="">Select a fixed location</option>{item?.sources.map((source) => <option key={source.balanceId} value={source.balanceId}>{source.locationLabel} · {source.lotNumber} · {availableBoxesForSource(source)} boxes</option>)}</SearchableSelect> : <><button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={allocationOpen} disabled={!canEditLines || !item} className="min-h-11 justify-self-start rounded-lg px-2 font-label text-xs font-bold text-brand-navy underline">{allocationOpen ? "Hide details" : "Edit allocation"}</button>{allocationOpen && <AllocationRankPlan plan={allocationPlan} sources={item?.sources ?? []} allocations={line.manualAllocations} requestedBoxes={requestedBoxes} disabled={!canEditLines} onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)} onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)} />}</>}
-      <p className="text-xs text-slate-600">{fifoAllocations.length ? fifoAllocations.map(({ source, boxes }) => `${boxes} boxes · ${source.locationLabel} · Lot ${source.lotNumber}`).join("; ") : "No location allocated yet"}</p>
-      {requestedBoxes !== null && <p className="text-xs text-slate-600">Requested {requestedBoxes} · Available {totalAvailableBoxes} · Allocated {allocatedBoxes} · Unallocated {allocationShortageBoxes}{stockShortageBoxes > 0 ? ` · Stock short ${stockShortageBoxes}` : ""}</p>}
-      {requestedBoxes !== null && allocatedBoxes < requestedBoxes && <p role="alert" className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900">{!line.manualSplit && selectedSource && requestedBoxes > selectedAvailableBoxes ? `Selected location has ${selectedAvailableBoxes} boxes; ${totalAvailableBoxes} are available across FIFO/FEFO locations.` : requestedBoxes > totalAvailableBoxes ? `Short ${requestedBoxes - allocatedBoxes} boxes: ${requestedBoxes} requested, ${totalAvailableBoxes} available.` : `${requestedBoxes - allocatedBoxes} requested boxes still need a location.`}</p>}
-      {requiresOverride && <p className="text-xs font-semibold text-amber-700">Supervisor approval required for this source.</p>}
-    </div>; } },
-    { id: "lot", header: "Lot Number", accessorFn: (row) => [...new Set(row.fifoAllocations.map(({ source }) => source.lotNumber))].join(", ") || "—" },
-    { id: "manufactureDate", header: "Mfg Date", accessorFn: (row) => formatStockDate(row.fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? "Not recorded" },
-    { id: "expiryDate", header: "Expiry Date", accessorFn: (row) => formatStockDate(row.fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? "Not recorded" },
-    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <button type="button" onClick={() => removeLine(row.original.line.id)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove line"><Trash2 size={16} aria-hidden="true" /></button> },
-  ];
-
-  const addLine = () => setLines((current) => [...current, blankDraftLine(crypto.randomUUID())]);
+  const categories = [...new Set(catalog.flatMap((item) => item.categoryName ? [item.categoryName] : []))].sort();
+  const activeDetail = lineDetails.find(({ line }) => line.id === activeId) ?? lineDetails[0];
+  const editLine = (id: string) => {
+    setActiveId(id);
+    setCategory("");
+    setReview(null);
+    requestAnimationFrame(() => editorRef.current?.focus());
+  };
+  const addLine = () => {
+    const id = crypto.randomUUID();
+    setLines((current) => [...current, blankDraftLine(id)]);
+    editLine(id);
+  };
   const updateLine = (id: string, patch: Partial<DraftLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
   const removeLine = (id: string) => {
     setLines((current) => current.filter((line) => line.id !== id));
@@ -919,7 +924,10 @@ export function MultiItemPickListDraft({
     });
   };
   const resetDraft = () => {
-    setLines([blankDraftLine(crypto.randomUUID())]);
+    setLines([blankDraftLine("draft-line-1")]);
+    setActiveId("draft-line-1");
+    setCategory("");
+    setReview(null);
     setOpenAllocationLineIds(new Set());
   };
   const toggleAllocationDetails = (lineId: string) => {
@@ -992,6 +1000,9 @@ export function MultiItemPickListDraft({
     setCustomerPartyId(review.customerPartyId);
     setEndCustomerPartyId(review.endCustomerPartyId);
     setLines(nextLines);
+    setActiveId(nextLines[0]?.id ?? "");
+    setReview(null);
+    setCategory("");
     setOpenAllocationLineIds(new Set());
     setDraFile(null);
     setImportSummary({ type: warnings.length || review.excludedCount ? "warning" : "success",
@@ -1000,49 +1011,20 @@ export function MultiItemPickListDraft({
 
   return (
     <div className="space-y-4">
-      {draFile && <DraImportReview file={draFile} stock={stock} customers={customers} endCustomers={endCustomers}
+      {draFile && <DraImportReview file={draFile} stock={stock} customers={customers} endCustomers={endCustomers} canEnrollItems={canEnrollItems}
         initialOrganizationId={organizationId} initialFlowType={flowType} initialCustomerPartyId={customerPartyId} initialEndCustomerPartyId={endCustomerPartyId}
         onApply={applyDraImport} onCancel={() => setDraFile(null)} />}
-      {/* Pick List Draft Builder Section */}
-      <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4 space-y-4 sm:p-5">
-        {/* Header with Integrated Compact DRA Import */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      {!reviewed && <section aria-labelledby="dra-import-heading" className="space-y-3 rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex min-w-0 items-start gap-2">
-              <h2 className="font-heading text-base font-bold text-slate-900">Create Pick List</h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-600">
-                {lines.length} {lines.length === 1 ? "line" : "lines"}
-              </span>
-            </div>
-            <p className="mt-0.5 font-body text-xs text-slate-500">
-              Select organization and inventory model, or import a DRA file (.xlsx, .csv, .pdf) to auto-populate lines.
-            </p>
+            <h2 id="dra-import-heading" className="font-heading text-lg font-bold text-brand-navy">Import DRA</h2>
+            <p className="mt-1 font-body text-sm text-text-grey">Choose an Excel, CSV, or PDF file to review and map its items.</p>
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-label text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-navy transition-colors">
-              <Upload className="h-3.5 w-3.5 text-slate-500" />
-              Import DRA (Excel/PDF)
-              <input
-                type="file"
-                accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv"
-                className="sr-only"
-                onChange={handleDraImport}
-              />
-            </label>
-
-            {lines.length > 0 && (
-              <button
-                type="button"
-                onClick={resetDraft}
-                className="font-label text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline px-1.5"
-              >
-                Clear All
-              </button>
-            )}
-          </div>
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white focus-within:ring-2 focus-within:ring-brand-navy focus-within:ring-offset-2">
+            <Upload size={16} aria-hidden="true" /> Import DRA
+            <input type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv" className="sr-only" onChange={handleDraImport} />
+          </label>
         </div>
-
         {/* DRA Import Feedback Banner */}
         {importSummary && (
           <div
@@ -1079,10 +1061,14 @@ export function MultiItemPickListDraft({
           </div>
         )}
 
+      </section>}
+      {!reviewed && <section aria-labelledby="pick-header" className="space-y-4 rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs sm:p-6">
+        <h2 id="pick-header" className="font-heading text-lg font-bold text-brand-navy">Header Information</h2>
         <div className="grid min-w-0 max-w-full gap-4 md:grid-cols-2">
           <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
             Organization
             <SearchableSelect
+              aria-label="Organization"
               value={organizationId}
               onChange={(event) => handleOrganization(event.target.value)}
               className="h-11 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10"
@@ -1199,38 +1185,31 @@ export function MultiItemPickListDraft({
 
         </div>
 
-        {!canEditLines && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-body text-sm text-slate-600">
-            Complete the Organization, Inventory Model, and required recipient first. The first item row will unlock automatically; use <span className="font-semibold text-slate-800">Add item line</span> only when you need a second line.
-          </div>
-        )}
-
-        {/* Pick List: mobile cards */}
-        <div className="md:hidden">
-          {lines.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-10 text-center">
-              <FileSpreadsheet className="mx-auto h-8 w-8 text-slate-400" />
-              <p className="mt-3 font-heading text-sm font-bold text-slate-700">No pick lines added yet</p>
-              <p className="mt-1 font-body text-sm text-slate-500">Import a DRA document or add an item line below.</p>
-            </div>
-          ) : (
-            <MobileDataCardList>
-              {lineDetails.map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
-                <MobileDataCard
-                  key={line.id}
-                  title={line.customerItemCode || "Customer part number needed"}
-                  subtitle={`${item ? `Internal item code · ${item.itemCode}` : "Select an item code"}${item?.itemName ? ` · ${item.itemName}` : ""}`}
-                  badge={<button type="button" onClick={() => removeLine(line.id)} className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy" aria-label="Remove line"><Trash2 size={18} aria-hidden="true" /></button>}
-                >
-                  <div className="mt-3 grid min-w-0 gap-3">
+      </section>}
+      <section aria-labelledby="item-details" className="space-y-4 rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs sm:p-6">
+        <h2 id="item-details" ref={reviewed ? reviewRef : editorRef} tabIndex={-1} className="font-heading text-lg font-bold text-brand-navy">{reviewed ? "Review Pick List" : "Item Details"}</h2>
+        {reviewed ? <p className="font-body text-sm text-text-grey">
+          {organizations.find((party) => party.id === organizationId)?.name} · {flowType.toUpperCase()} · Recipient: {flowType === "vmi" ? endCustomers.find((party) => party.id === endCustomerPartyId)?.name : flowType === "trading" ? customers.find((party) => party.id === customerPartyId)?.name : organizations.find((party) => party.id === organizationId)?.name}
+        </p> : <>
+        {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
+        {activeDetail && [activeDetail].map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
+          <fieldset key={line.id} className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <legend className="mb-3 font-heading font-bold text-on-surface">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</legend>
+            <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+              Filter by category
+              <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={!canEditLines} className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm">
+                <option value="">All categories</option>
+                {categories.map((name) => <option key={name}>{name}</option>)}
+              </select>
+            </label>
                     <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                       Customer Part Number
-                      <input aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
+                      <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
                     </label>
                     <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                       Internal Item Code
                       <PickListItemSearch
-                        catalog={catalog}
+                        catalog={category ? catalog.filter((candidate) => candidate.categoryName === category || candidate.itemId === line.itemId) : catalog}
                         flowType={flowType}
                         selectedItemId={line.itemId}
                         onSelectItem={(itemId) => {
@@ -1259,8 +1238,9 @@ export function MultiItemPickListDraft({
                         </div>
                       </label>
                     </div>
+                    {item && <p className="text-sm text-text-grey">{item.itemName} · {item.categoryName ?? "Uncategorized"}</p>}
                     {item && <PackConversionSummary packCount={requestedBoxes} spq={item.spq} />}
-                    <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700">
+                    <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700 sm:col-span-2">
                       <div className="flex items-center justify-between gap-2">
                         <span>Location allocation</span>
                         {item && (
@@ -1316,7 +1296,7 @@ export function MultiItemPickListDraft({
                                   const lotRank = allocationPlan?.lots.find((lot) => lot.lotId === source.lotId)?.rank;
                                   return (
                                   <option key={source.balanceId} value={source.balanceId}>
-                                    {source.locationLabel} · Lot #{lotRank ?? "—"} {source.lotNumber} · {availableBoxesForSource(source)} boxes{lotRank === 1 ? " · Recommended" : " · Supervisor approval"}
+                                    {source.locationLabel} · Lot #{lotRank ?? "—"} {source.lotNumber} · {availableBoxesForSource(source)} boxes · {receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}{lotRank === 1 ? " · Recommended" : " · Supervisor approval"}
                                   </option>
                                   );
                                 })}
@@ -1362,37 +1342,39 @@ export function MultiItemPickListDraft({
                       <div><dt className="text-slate-500">Mfg. Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.manufactureDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
                       <div><dt className="text-slate-500">Expiry Date</dt><dd className="mt-1 font-mono text-slate-900">{formatStockDate(fifoAllocations[0]?.source.expiryDate, formatCalendarDateMedium) ?? <span className="text-slate-400">Not recorded</span>}</dd></div>
                     </dl>
-                    {requiresOverride && <p className="text-sm font-medium text-amber-700">{selectedSource ? "This location is outside the recommended FIFO/FEFO source and needs supervisor approval." : "One or more selected locations are outside the recommended FIFO/FEFO source and need supervisor approval."}</p>}
-                  </div>
-                </MobileDataCard>
-              ))}
-            </MobileDataCardList>
-          )}
+                    {requiresOverride && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900 sm:col-span-2">
+                      {item?.isPerishable ? "This selection bypasses the recommended FEFO stock." : "This selection bypasses the recommended FIFO stock."} Use the recommended allocation or request supervisor approval.
+                    </p>}
+          </fieldset>
+        ))}
+        <button type="button" disabled={!canEditLines} onClick={addLine} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 font-label text-sm font-bold text-brand-navy disabled:opacity-50">
+          <PackagePlus size={16} aria-hidden="true" /> Add item line
+        </button>
+        </>}
+        <div className="rounded-xl border border-slate-200">
+          <table aria-label="Pick list lines" className="w-full table-fixed text-left text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-600"><tr>
+              <th scope="col" className="p-2">Material</th><th scope="col" className="w-1/5 p-2">Quantity</th>
+              <th scope="col" className="p-2">Allocation</th>{!reviewed && <th scope="col" className="w-14 p-2 sm:w-24">Actions</th>}
+            </tr></thead>
+            <tbody>{lineDetails.filter(({ line }) => line.itemId || line.boxes).map(({line, item, requestedBoxes, requestedUnits, fifoAllocations}) => (
+              <tr key={line.id} className="border-t border-slate-200 align-top">
+                <td className="wrap-anywhere p-2">
+                  {line.customerItemCode && <strong className="block">{line.customerItemCode}</strong>}
+                  <span className="block font-semibold">{item?.itemCode ?? "Choose material"}</span>{item?.itemName}
+                  {item?.categoryName && <span className="block text-xs text-text-grey">{item.categoryName}</span>}
+                </td>
+                <td className="wrap-anywhere p-2">{requestedBoxes ?? "—"} boxes<span className="block text-xs">{requestedUnits ?? "—"} units</span></td>
+                <td className="wrap-anywhere p-2">{fifoAllocations.length ? fifoAllocations.map(({source,boxes}) => <p key={source.balanceId} className="mb-1">{source.lotNumber} · {source.locationLabel} · {boxes} boxes<span className="block text-xs text-text-grey">{receiptDetail(source.receivedAt, formatDateMedium, formatDateKey)}</span></p>) : "Awaiting allocation"}</td>
+                {!reviewed && <td className="p-1"><button type="button" onClick={() => editLine(line.id)} aria-label={`Edit ${item?.itemCode ?? "item"}`} className="min-h-11 px-1 font-semibold text-brand-navy">Edit</button>
+                  <button type="button" onClick={() => removeLine(line.id)} aria-label={`Remove ${item?.itemCode ?? "item"}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-rose-700"><Trash2 size={16} /></button>
+                </td>}
+              </tr>
+            ))}</tbody>
+          </table>
+          {!lineDetails.some(({line}) => line.itemId || line.boxes) && <p className="border-t p-3 text-sm text-text-grey">Choose a material to start the pick list.</p>}
         </div>
-
-        {/* Pick List Table: desktop */}
-        <div className="hidden min-w-0 max-w-full md:block">
-          <DataTable
-            columns={lineColumns}
-            data={lineDetails}
-            title="Pick list lines"
-            enableGlobalSearch={false}
-            enablePagination={false}
-            stickyColumnIds={["customerCode"]}
-            emptyMessage="No pick lines added yet. Import a DRA document above or add an item line below."
-            tableBreakpoint="md"
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <button
-            type="button"
-            disabled={!canEditLines}
-            onClick={addLine}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 font-label text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white transition-colors"
-          >
-            <PackagePlus size={16} aria-hidden="true" />
-            Add item line
-          </button>
+        <div className="flex flex-wrap items-end justify-end gap-3">
           {overrideDetails.length > 0 ? (
             <div className="flex flex-wrap items-end justify-end gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
               <div className="min-w-[260px] max-w-md">
@@ -1424,18 +1406,14 @@ export function MultiItemPickListDraft({
           ) : (
             <div className="flex flex-wrap items-end justify-end gap-3">
               {!request && generationBlocker && <p className="max-w-sm text-right font-body text-xs text-amber-700">{generationBlocker}</p>}
-              <form action={createAction}>
-              <ExpiryAcknowledgementFields lines={expiryReviewLines} />
-              <input type="hidden" name="request" value={request} />
-              <PendingActionButton
-                pendingLabel="Creating…"
-                disabled={!request}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-xs font-bold text-white shadow-xs hover:bg-brand-navy/95 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
-              >
-                Generate Pick List
-                <ChevronRight size={16} aria-hidden="true" />
-              </PendingActionButton>
-              </form>
+              {reviewed && review ? <>
+                <button type="button" onClick={() => editLine(activeDetail?.line.id ?? "")} className="min-h-11 rounded-xl border border-slate-200 px-5 font-bold text-brand-navy">Edit draft</button>
+                <form action={createAction}>
+                  <ExpiryAcknowledgementFields lines={expiryReviewLines} />
+                  <input type="hidden" name="request" value={JSON.stringify({ ...JSON.parse(request), generationRequestId: review.generationRequestId })} />
+                  <PendingActionButton pendingLabel="Creating…" className="min-h-11 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white disabled:opacity-50">Generate Pick List</PendingActionButton>
+                </form>
+              </> : <button type="button" disabled={!request} onClick={() => setReview({ request, generationRequestId: crypto.randomUUID() })} className="min-h-11 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white disabled:opacity-50">Review Pick List</button>}
             </div>
           )}
         </div>

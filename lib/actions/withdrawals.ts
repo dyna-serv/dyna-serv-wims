@@ -410,6 +410,22 @@ export async function commitWithdrawal(
     rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
 
+    // Serialize retries of a reviewed draft. Its UUID identifies the pick list,
+    // and the commitment number binds the actor and exact reviewed payload.
+    const requestId = data.generationRequestId;
+    const commitmentNumber = requestId
+      ? `CMT-${hashSnapshot({ userId, data }).slice(0, 40)}`
+      : `CMT-${Date.now()}-${randomUUID().slice(0, 8)}`;
+    if (requestId) {
+      await db.execute!(sql`SELECT pg_advisory_xact_lock(hashtextextended(${requestId}::text, 0))`);
+      const [prior] = await db.select({ number: inventoryCommitments.commitmentNumber })
+        .from(inventoryCommitments).where(eq(inventoryCommitments.pickListId, requestId)).limit(1);
+      if (prior) {
+        if (prior.number !== commitmentNumber) throw new Error("reservation_request_conflict");
+        return { ok: true, pickListId: requestId, replayed: true } as const;
+      }
+    }
+
     // VMI stock ownership is the selected source Organization. The UI no
     // longer accepts a second customer selector for this flow, and the
     // server normalizes direct/tampered payloads to the same organization.
@@ -462,7 +478,7 @@ export async function commitWithdrawal(
     // that will be reserved. Rebuild each item's FIFO/FEFO allocation against
     // the current authoritative balances inside this transaction.
     const verifiedLines: Array<AnyRecord> = [];
-    const overridePickListId = data.approvalRequestId ? randomUUID() : null;
+    const overridePickListId = data.approvalRequestId ? (requestId ?? randomUUID()) : null;
     if (data.approvalRequestId && data.lines.length !== 1) {
       throw new Error("approval_mismatch");
     }
@@ -644,7 +660,7 @@ export async function commitWithdrawal(
     const [insertedPickList] = await db
       .insert(pickLists)
       .values({
-        ...(overridePickListId ? { id: overridePickListId } : {}),
+        ...((requestId || overridePickListId) ? { id: requestId ?? overridePickListId! } : {}),
         pickListNumber,
         customerPartyId,
         endCustomerPartyId: recipientPartyId,
@@ -668,7 +684,7 @@ export async function commitWithdrawal(
     const [insertedCommitment] = await db
       .insert(inventoryCommitments)
       .values({
-        commitmentNumber: `CMT-${Date.now()}-${randomUUID().slice(0, 8)}`,
+        commitmentNumber,
         pickListId,
         status: "active",
         expiresAt,
@@ -756,7 +772,7 @@ export async function commitWithdrawal(
         if (cartonsLeft <= 0) break;
         const activeRows = (await db.select({ cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked })
           .from(palletPickAllocations).where(and(eq(palletPickAllocations.sourcePalletId, source.palletUuid),
-            eq(palletPickAllocations.itemId, line.itemId), eq(palletPickAllocations.lotId, line.lotId),
+            eq(palletPickAllocations.palletContentId, source.contentId),
             inArray(palletPickAllocations.status, ["reserved", "picked", "short"])))) as AnyRecord[];
         const reservedCartons = activeRows.reduce((sum, row) => sum + Math.max(0, Number(row.cartonsReserved) - Number(row.cartonsPicked)), 0);
         const availableCartons = Math.max(0, Number(source.contentCartonsRemaining) - reservedCartons);
@@ -859,7 +875,7 @@ export async function commitWithdrawal(
             ? "invalid_end_customer"
           : message.includes("stock_expiry_blocked") ? "material_expiry_blocked"
           : message.includes("expiry_generation_acknowledgement_required") || message.includes("expiry_acknowledgement") ? "expiry_acknowledgement_required"
-          : ["material_expiry_blocked", "expiry_acknowledgement_required", "expiry_date_required", "expiry_date_invalid", "expiry_policy_unavailable"].includes(message)
+          : ["reservation_request_conflict", "material_expiry_blocked", "expiry_acknowledgement_required", "expiry_date_required", "expiry_date_invalid", "expiry_policy_unavailable"].includes(message)
             ? message : palletError ?? cartonError ?? pricingError ?? approvalError ?? "unable_to_reserve_stock",
       ],
     };
@@ -868,6 +884,7 @@ export async function commitWithdrawal(
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, errors: ["forbidden"] };
   }
+  if ("replayed" in rlsResult.value) return { ok: true, pickListId: rlsResult.value.pickListId };
   if (rlsResult.value.ok) {
     try {
       await notifyGlobalCapabilityAudience({

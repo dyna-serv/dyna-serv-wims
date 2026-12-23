@@ -4,6 +4,7 @@
 //   specs/06-party-and-item-enrollment/design.md §6 (Item model), §7
 
 import { eq, ilike, or, and, isNull, isNotNull, desc, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { items, itemCategories, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
 
@@ -14,7 +15,10 @@ export type DbLike = { select: (...args: any[]) => any };
 // Public types
 // ---------------------------------------------------------------------------
 
+const parentCategory = alias(itemCategories, "parent_category");
+
 export type ItemListRow = {
+  categoryName?: string | null;
   id: string;
   code: string;
   name: string;
@@ -195,6 +199,8 @@ export async function listItems(
   const whereClause = search
     ? or(
         ilike(items.code, `%${search}%`),
+        ilike(itemCategories.name, `%${search}%`),
+        ilike(parentCategory.name, `%${search}%`),
         ilike(items.name, `%${search}%`),
         ilike(items.barcode, `%${search}%`),
         ilike(items.supplierItemCode, `%${search}%`),
@@ -207,12 +213,15 @@ export async function listItems(
       id: items.id,
       code: items.code,
       name: items.name,
+      categoryName: sql<string | null>`coalesce(${parentCategory.name}, ${itemCategories.name})`,
       barcode: items.barcode,
       uom: items.uom,
       isActive: items.isActive,
       createdAt: items.createdAt,
     })
     .from(items)
+    .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
+    .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
     .where(whereClause)
     .orderBy(desc(items.createdAt))
     .limit(limit)
@@ -221,6 +230,8 @@ export async function listItems(
   const [countRow] = await db
     .select({ count: sql<string>`count(*)` })
     .from(items)
+    .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
+    .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
     .where(whereClause);
 
   return {

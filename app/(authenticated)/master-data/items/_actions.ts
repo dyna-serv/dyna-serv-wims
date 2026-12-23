@@ -13,7 +13,8 @@ import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-me
 import { db as _db } from "@/lib/db/client";
 import { createItem, updateItem, deactivateItem } from "@/lib/actions/items";
 import { loadWrrCreationDraft } from "../../receiving/new/_actions";
-import { getItemOperationalRecords } from "@/lib/db/queries/items";
+import { requirePermission } from "@/lib/rbac/guard";
+import { getActiveSupplierParties, getItemCategories, getNextSuggestedItemCodes, getItemOperationalRecords } from "@/lib/db/queries/items";
 
 // ---------------------------------------------------------------------------
 // FormState
@@ -90,6 +91,20 @@ export async function createItemAction(
   _prevState: ItemFormState,
   formData: FormData,
 ): Promise<ItemFormState> {
+  const result = await saveCatalogItem(formData);
+  if (!result.itemId) return result;
+  redirect(`/master-data/items/${result.itemId}?notice=created`);
+}
+
+export async function loadDraEnrollmentOptions(organizationId: string) {
+  const resolver = await createPageResolver();
+  if ((await requirePermission(resolver, "items.manage")).kind !== "authorized") return null;
+  const [categories, parties, codes] = await Promise.all([getItemCategories(_db), getActiveSupplierParties(_db), getNextSuggestedItemCodes(_db)]);
+  const supplierParties = parties.filter(party => party.id === organizationId);
+  return supplierParties.length ? { categories, supplierParties, ...codes } : null;
+}
+
+export async function saveCatalogItem(formData: FormData): Promise<ItemFormState & { itemId?: string }> {
   const resolver = await createPageResolver();
   const input = parseItemFormData(formData);
   let result: Awaited<ReturnType<typeof createItem>>;
@@ -111,7 +126,7 @@ export async function createItemAction(
 
   revalidatePath("/master-data/items");
   revalidatePath("/enrollment");
-  redirect(`/master-data/items/${result.data.id}?notice=created`);
+  return { ok: true, itemId: result.data.id };
 }
 
 /** Create an item through the canonical Master Data command for WRR mapping. */

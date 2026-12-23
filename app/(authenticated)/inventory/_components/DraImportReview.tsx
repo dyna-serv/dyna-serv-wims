@@ -1,5 +1,7 @@
 "use client";
 
+import { ItemForm } from "../../master-data/items/_components/item-form";
+import type { loadDraEnrollmentOptions } from "../../master-data/items/_actions";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -26,7 +28,7 @@ export type ReviewedDraImport = {
   fileName: string; excludedCount: number;
 };
 type Props = {
-  file: File; stock: Source[];
+  file: File; stock: Source[]; canEnrollItems?: boolean;
   customers: Array<{ id: string; code: string; name: string; relationship: string }>;
   endCustomers: Array<{ id: string; code: string; name: string }>;
   initialOrganizationId: string; initialFlowType: "" | Model;
@@ -81,13 +83,17 @@ export function DraImportReview(props: Props) {
   const [aiColumnSuggestions, setAiColumnSuggestions] = useState<ImportColumnMappingSuggestion[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
+  const [enrollment, setEnrollment] = useState<{ index: number; options: NonNullable<Awaited<ReturnType<typeof loadDraEnrollmentOptions>>> } | null>(null);
+  const [enrollmentMessage, setEnrollmentMessage] = useState("");
+  const [newMaterials, setNewMaterials] = useState<Source[]>([]);
   const organizations = useMemo(() => [...new Map(stock.filter((s) => s.organizationId).map((s) => [s.organizationId!, {
     id: s.organizationId!, name: s.organizationName ?? s.organizationId!,
     code: customers.find((c) => c.id === s.organizationId)?.code,
   }])).values()], [stock, customers]);
   const models = useMemo(() => [...new Set(stock.filter((s) => s.organizationId === organizationId).map((s) => s.flowType))], [stock, organizationId]);
-  const catalog = useMemo(() => [...new Map(stock.filter((s) => s.organizationId === organizationId && s.flowType === flowType)
+  const stockCatalog = useMemo(() => [...new Map(stock.filter((s) => s.organizationId === organizationId && s.flowType === flowType)
     .map((s) => [s.itemId, s])).values()], [stock, organizationId, flowType]);
+  const catalog = [...stockCatalog, ...newMaterials.filter(item => item.organizationId === organizationId && item.flowType === flowType)];
   const recipients = flowType === "trading" ? customers.filter((c) => c.relationship === "trading_customer") : endCustomers;
   const requester = result?.header.requestingOrganization?.trim().toLowerCase();
   const selectedOrganization = organizations.find((o) => o.id === organizationId);
@@ -161,7 +167,9 @@ export function DraImportReview(props: Props) {
     // One file per mounted review; header changes must not upload it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
-  useEffect(() => { setRows((result?.rows ?? []).map((row) => initialRow(row, catalog))); }, [result, catalog]);
+  const initialCatalog = useRef(stockCatalog);
+  initialCatalog.current = stockCatalog;
+  useEffect(() => { setRows((result?.rows ?? []).map((row) => initialRow(row, initialCatalog.current))); }, [result, organizationId, flowType]);
 
   const details = rows.map((row, index) => {
     const original = result?.rows[index];
@@ -185,7 +193,7 @@ export function DraImportReview(props: Props) {
   const shortageItems = [...requestedByItem].flatMap(([itemId, requested]) => {
     const sources = stock.filter((s) => s.itemId === itemId && s.organizationId === organizationId && s.flowType === flowType);
     const available = sources.reduce((sum, s) => sum + Math.max(0, Math.floor(s.availableQty / s.spq)), 0);
-    return requested > available ? [`${sources[0]?.itemCode}: ${requested} boxes requested, ${available} available, short ${requested - available}. The full demand will stay in the draft.`] : [];
+    return requested > available ? [`${catalog.find(item => item.itemId === itemId)?.itemCode ?? itemId}: ${requested} boxes requested, ${available} available, short ${requested - available}. The full demand will stay in the draft.`] : [];
   });
   const included = details.filter((d) => !d.row.excluded);
   const referencesByItem = new Map<string, Set<string>>();
@@ -288,12 +296,26 @@ export function DraImportReview(props: Props) {
     setFlowType(model); setCustomerPartyId(model === "vmi" || model === "supplies" ? value : ""); setEndCustomerPartyId("");
   }
 
+  async function openEnrollment(index: number) {
+    setEnrollmentMessage("");
+    setBusy(true);
+    try {
+      const { loadDraEnrollmentOptions } = await import("../../master-data/items/_actions");
+      const options = await loadDraEnrollmentOptions(organizationId);
+      if (options) setEnrollment({ index, options });
+      else setEnrollmentMessage("Material enrollment requires material management access for this Organization. Ask an authorized user to enroll the material.");
+    } catch {
+      setEnrollmentMessage("Enrollment could not be opened. Check your connection and try again.");
+    } finally { setBusy(false); }
+  }
+  const unmapped = details.flatMap((detail, index) => !detail.row.excluded && !detail.item ? [{ index, number: detail.original?.sourceRow ?? index + 1 }] : []);
+  const sourceRow = enrollment && result?.rows[enrollment.index];
   return createPortal(
     <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-900/60 p-2 sm:p-6">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="dra-review-title" aria-describedby="dra-review-description" tabIndex={-1}
         className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-surface-white text-on-surface shadow-elevation-2"
         onKeyDown={(event) => {
-          if (event.key === "Escape") { event.preventDefault(); onCancel(); }
+          if (!enrollment && event.key === "Escape") { event.preventDefault(); onCancel(); }
           if (event.key === "Tab") {
             const elements = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]');
             if (!elements?.length) return;
@@ -302,6 +324,26 @@ export function DraImportReview(props: Props) {
             else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialogRef.current)) { event.preventDefault(); first.focus(); }
           }
         }}>
+        {enrollment && sourceRow ? <section className="overflow-y-auto p-4">
+          <h2 id="dra-review-title" className="font-heading text-lg font-bold">Enroll material</h2>
+          <p id="dra-review-description">Row {sourceRow.sourceRow ?? enrollment.index + 1} · {sourceRow.itemDescription || sourceRow.itemCode}</p>
+          <ItemForm categories={enrollment.options.categories} supplierParties={enrollment.options.supplierParties}
+            initialPartyId={organizationId} initialCode={sourceRow.itemCode} initialValues={{name: sourceRow.itemDescription, description: sourceRow.itemDescription, customerItemCode: sourceRow.customerItemCode, spq: sourceRow.spq?.toString(), uom: sourceRow.uom}}
+            suggestedGenericCode={enrollment.options.nextGenericCode} suggestedDsgcCode={enrollment.options.nextDsgcCode}
+            cancelHref="#" onCancel={() => setEnrollment(null)} action={async (_, data) => {
+              const { saveCatalogItem } = await import("../../master-data/items/_actions");
+              let saved;
+              try { saved = await saveCatalogItem(data); } catch { return { error: "Material enrollment could not be confirmed. Check the catalog before retrying." }; }
+              if (saved.itemId && flowType) {
+                const value = (field: string) => String(data.get(field) ?? "");
+                setNewMaterials(current => [...current, { itemId: saved.itemId!, itemCode: value("code"), itemName: value("name"), customerItemCode: value("customerItemCode"), supplierItemCode: value("supplierItemCode"), dsgcItemNumber: value("dsgcItemNumber"), organizationId, organizationName: selectedOrganization?.name ?? null, flowType, spq: Number(value("spq")), availableQty: 0, uom: value("uom") }]);
+                patchRow(enrollment.index, { itemId: saved.itemId });
+                setEnrollment(null);
+                setEnrollmentMessage("Material enrolled and mapped. Receive stock before allocating this material.");
+              }
+              return saved;
+            }} />
+        </section> : <>
         <div className="flex items-start justify-between gap-3 border-b border-outline-variant/30 p-4">
           <div className="min-w-0"><h2 id="dra-review-title" className="font-heading text-lg font-bold">Review DRA import</h2>
             <p id="dra-review-description" className="mt-1 wrap-break-word font-body text-sm">{file.name} — review columns, Organization, items, and quantities before adding lines to the draft.</p></div>
@@ -328,7 +370,7 @@ export function DraImportReview(props: Props) {
               </ul>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label>Worksheet<SearchableSelect className={inputClass} value={options.sheetName ?? ""} disabled={busy} onChange={(e) => { setMappingDirty(true); setAiColumnSuggestions([]); setAiColumnMessage(""); void readDocument({ sheetName: e.target.value }); }}>
+              <label>Worksheet<SearchableSelect aria-label="Worksheet" className={inputClass} value={options.sheetName ?? ""} disabled={busy} onChange={(e) => { setMappingDirty(true); setAiColumnSuggestions([]); setAiColumnMessage(""); void readDocument({ sheetName: e.target.value }); }}>
                 {result.spreadsheet.sheetNames.map((name) => <option key={name}>{name}</option>)}</SearchableSelect></label>
               <label>Header row<input type="number" min="1" max="10000" className={inputClass} value={(options.headerRowIndex ?? 0) + 1} disabled={busy}
                 onChange={(e) => { setOptions((current) => ({ ...current, headerRowIndex: Number(e.target.value) - 1 })); setMappingDirty(true); setAiColumnSuggestions([]); setAiColumnMessage(""); }} /></label>
@@ -346,11 +388,11 @@ export function DraImportReview(props: Props) {
             {result.header.requestingOrganization && <p>Requesting Organization in document: <strong>{result.header.requestingOrganization}</strong></p>}
             {result.header.recipientOrganization && <p>Delivery to in document: <strong>{result.header.recipientOrganization}</strong></p>}
             <div className="grid gap-3 sm:grid-cols-2">
-              <label>Organization<SearchableSelect className={inputClass} value={organizationId} disabled={busy} onChange={(e) => changeOrganization(e.target.value)}>
+              <label>Organization<SearchableSelect aria-label="Organization" className={inputClass} value={organizationId} disabled={busy} onChange={(e) => changeOrganization(e.target.value)}>
                 <option value="">Select Organization</option>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</SearchableSelect></label>
-              <label>Inventory Model<SearchableSelect className={inputClass} value={flowType} disabled={busy || !organizationId} onChange={(e) => { const model = e.target.value as Model; setFlowType(model); setCustomerPartyId(model === "vmi" || model === "supplies" ? organizationId : ""); setEndCustomerPartyId(""); }}>
+              <label>Inventory Model<SearchableSelect aria-label="Inventory Model" className={inputClass} value={flowType} disabled={busy || !organizationId} onChange={(e) => { const model = e.target.value as Model; setFlowType(model); setCustomerPartyId(model === "vmi" || model === "supplies" ? organizationId : ""); setEndCustomerPartyId(""); }}>
                 <option value="">Select Inventory Model</option>{models.map((model) => <option key={model} value={model}>{model === "vmi" ? "VMI" : model === "trading" ? "Trading" : "Supplies"}</option>)}</SearchableSelect></label>
-              {(flowType === "vmi" || flowType === "trading") && <label>{flowType === "vmi" ? "End Customer" : "Trading Customer"}<SearchableSelect className={inputClass} value={flowType === "vmi" ? endCustomerPartyId : customerPartyId} disabled={busy}
+              {(flowType === "vmi" || flowType === "trading") && <label>{flowType === "vmi" ? "End Customer" : "Trading Customer"}<SearchableSelect aria-label={flowType === "vmi" ? "End Customer" : "Trading Customer"} className={inputClass} value={flowType === "vmi" ? endCustomerPartyId : customerPartyId} disabled={busy}
                 onChange={(e) => flowType === "vmi" ? setEndCustomerPartyId(e.target.value) : setCustomerPartyId(e.target.value)}>
                 <option value="">Select recipient</option>{recipients.map((recipient) => <option key={recipient.id} value={recipient.id}>{recipient.code} · {recipient.name}</option>)}</SearchableSelect></label>}
             </div>
@@ -363,9 +405,12 @@ export function DraImportReview(props: Props) {
               {aiMessage && <p role="status" className="mt-3">{aiMessage}</p>}
               {aiSuggestions.length > 0 && <ul className="mt-3 space-y-2">{aiSuggestions.map((suggestion) => <li key={suggestion.id} className="rounded-lg border border-outline-variant/40 p-3"><p>Row {suggestion.sourceRow}: <strong>{suggestion.candidateCode} · {suggestion.candidateName}</strong> ({suggestion.confidence} confidence)</p><p className="mt-1 text-text-grey">{suggestion.explanation}</p><div className="mt-2 flex gap-2"><button type="button" className={buttonClass} onClick={() => void decideAiMatch(suggestion, "accepted")}>Accept suggestion</button><button type="button" className={buttonClass} onClick={() => void decideAiMatch(suggestion, "rejected")}>Reject</button></div></li>)}</ul>}
             </section>
+            {enrollmentMessage && <p role="status">{enrollmentMessage}</p>}
+            {unmapped.length > 0 && <section className="rounded-lg border border-status-held p-3"><p role="status" className="font-semibold">{unmapped.length} unmapped {unmapped.length === 1 ? "item" : "items"}</p>
+              <div className="flex flex-wrap gap-2">{unmapped.map(({index, number}) => <button key={index} type="button" className={buttonClass} onClick={() => document.getElementById(`dra-line-${index}`)?.focus()}>Review row {number}</button>)}</div></section>}
             <div className="space-y-3">{details.map(({ row, original, item, boxes, issue, originalMismatch }, index) => {
               const rowNumber = original?.sourceRow ?? index + 1;
-              return <section key={index} aria-label={`DRA row ${rowNumber}`} className="rounded-lg border border-outline-variant/50 p-3">
+              return <section key={index} id={`dra-line-${index}`} tabIndex={-1} aria-label={`DRA row ${rowNumber}`} className={`rounded-lg border p-3 ${!item && !row.excluded ? "border-status-held" : "border-outline-variant/50"}`}>
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">Row {rowNumber}</h3><p className="break-all">{original?.customerItemCode || original?.itemCode || "No item code"}</p>{original?.itemDescription && <p className="wrap-break-word">{original.itemDescription}</p>}</div>
                   <label className="flex min-h-11 items-center gap-2"><input type="checkbox" aria-label={`Exclude row ${rowNumber}`} checked={row.excluded} onChange={(e) => patchRow(index, { excluded: e.target.checked })} />Exclude this row</label></div>
                 {!row.excluded && <>
@@ -376,6 +421,7 @@ export function DraImportReview(props: Props) {
                     <label>Quantity unit<SearchableSelect className={inputClass} aria-label={`Quantity unit for row ${rowNumber}`} value={row.unit} onChange={(e) => patchRow(index, { unit: e.target.value as ReviewRow["unit"], corrected: false })}><option value="boxes">Boxes</option><option value="units">Base units</option></SearchableSelect></label>
                     <label>Customer item code (optional)<input className={inputClass} aria-label={`Customer item code for row ${rowNumber}`} maxLength={100} value={row.customerItemCode} onChange={(e) => patchRow(index, { customerItemCode: e.target.value })} /></label>
                   </div>
+                  {props.canEnrollItems && !item && organizationId && flowType && <button type="button" className={buttonClass} disabled={busy} onClick={() => void openEnrollment(index)}>Enroll material for row {rowNumber}</button>}
                   {item && <p className="mt-2">Enrolled SPQ: {item.spq} {item.uom} per box{positiveInteger(boxes) ? ` · Requested: ${boxes} boxes (${boxes * item.spq} ${item.uom})` : ""}</p>}
                   {item && flowType !== "vmi" && !item.dsgcItemNumber?.trim() && <p role="status" className="mt-2 text-status-held">This item needs its enrolled DSGC item code before pick-list generation. Correct Item Enrollment, then refresh stock before generating.</p>}
                   {issue && <p role="status" className="mt-2 text-error">{issue}</p>}
@@ -397,7 +443,7 @@ export function DraImportReview(props: Props) {
                 fileName: file.name, excludedCount: rows.length - included.length,
                 rows: included.map((detail) => ({ itemId: detail.row.itemId, boxes: detail.boxes, customerItemCode: detail.row.customerItemCode.trim() })) });
             }}>Use reviewed lines</button></div>
-        </div>
+        </div></>}
       </div>
     </div>, document.body,
   );

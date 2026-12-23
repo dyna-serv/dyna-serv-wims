@@ -1,5 +1,26 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-23 — Pick List creation page and FIFO review
+
+The Pick List queue now links to a dedicated New Pick List page. The creation
+form uses material selection and a compact review summary before Stage 1
+reservation. DRA import keeps Excel, CSV, and PDF review, column suggestions,
+unmapped row navigation, and in-page material enrollment. Existing category
+references appear in material search, the catalog, and inventory search.
+
+The FIFO review displays receipt dates, aging, and eligible pallet/carton
+availability. Stage 1 keeps its existing balance reservation transaction and
+now serializes a retried reviewed request by its generation UUID. Existing
+pallet source availability is checked at the pallet-content level to avoid
+reusing a content allocation through separate records.
+
+Reviewed Apple HIG Entering Data, Lists and Tables, and Accessibility topics,
+and local /ui-ux-pro-max guidance. Applied clear field labels and early
+feedback, compact review rows, keyboard-operable line selection, visible focus,
+and responsive form layout as web patterns. No Apple-platform conformance is
+claimed. TypeScript check passed. Browser, full test suite, and production
+build were not run.
+
 ## 2026-12-22 — Outbound intact-pallet Inspection guard candidate
 
 The candidate retains the inbound disposition and transfer allocation insert

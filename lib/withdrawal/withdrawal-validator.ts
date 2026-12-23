@@ -27,6 +27,7 @@ export type ValidatedWithdrawal = {
   flowType: "vmi" | "trading" | "supplies";
   lines: ValidatedWithdrawalLine[];
   idempotencyKey?: string;
+  generationRequestId?: string;
   approvalRequestId?: string;
   enforceSourceSelection?: boolean;
   expiryAcknowledgement?: unknown;
@@ -73,6 +74,13 @@ export function validateWithdrawal(input: unknown): WithdrawalValidationResult {
   const customerPartyId = raw["customerPartyId"];
   if (customerPartyId !== undefined && (typeof customerPartyId !== "string" || customerPartyId.trim() === "")) {
     errors.push("customerPartyId must be a non-empty string when provided");
+  }
+
+  const generationRequestId = raw["generationRequestId"];
+  if (generationRequestId !== undefined &&
+      (typeof generationRequestId !== "string" ||
+       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(generationRequestId))) {
+    errors.push("generationRequestId must be a UUID");
   }
 
   // Validate idempotencyKey (optional)
@@ -129,6 +137,7 @@ export function validateWithdrawal(input: unknown): WithdrawalValidationResult {
     lines: validatedLines,
   };
 
+  if (typeof generationRequestId === "string") data.generationRequestId = generationRequestId.toLowerCase();
   if (typeof raw["idempotencyKey"] === "string") {
     data.idempotencyKey = raw["idempotencyKey"];
   }

@@ -46,6 +46,7 @@ interface ItemFormProps {
   categories: CategoryOption[];
   supplierParties: SupplierPartyOption[];
   cancelHref: string;
+  onCancel?: () => void;
   initialCode?: string;
   initialPartyId?: string;
   suggestedDsgcCode?: string;
@@ -78,6 +79,7 @@ export function ItemForm({
   categories,
   supplierParties,
   cancelHref,
+  onCancel,
   initialCode = "",
   initialPartyId = "",
   suggestedDsgcCode = "DSGC-TRD-0001",
@@ -1084,7 +1086,8 @@ export function ItemForm({
       <div className={MASTER_DATA_STICKY_FORM_ACTION_ROW}>
         {wrrResumeContext && <input type="hidden" name="wrrDraftId" value={wrrResumeContext.draftId} />}
         {wrrResumeContext && <input type="hidden" name="wrrLineKey" value={wrrResumeContext.lineKey} />}
-        {!wrrResumeContext && <Link
+        {onCancel && <button type="button" disabled={isPending} className={MASTER_DATA_SECONDARY_ACTION} onClick={onCancel}>{cancelLabel}</button>}
+        {!onCancel && !wrrResumeContext && <Link
           href={cancelHref}
           className={MASTER_DATA_SECONDARY_ACTION}
         >

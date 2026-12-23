@@ -120,6 +120,13 @@ export function receivingValidationMessages(errors: readonly string[]): string {
 
 export function withdrawalValidationMessages(errors: readonly string[]): string {
   const messages = errors.map((error) => {
+    if (error === "reservation_request_conflict") return "A different reservation already used this draft. Check the Pick List queue, then start a new draft if needed.";
+    if (error === "fifo_override_required") return "The selected allocation skips eligible stock. Use the recommended source or request supervisor approval.";
+    if (error === "override_single_pallet_required") return "Select one alternate pallet and location per approval request. Keep the recommended sources for the remaining quantity.";
+    if (error === "expiry_acknowledgement_required") return "Review the expiry warning and confirm the affected lots before generating the Pick List.";
+    if (error === "no_rate_configured") return "This material has no active Trading price for the selected organization. Ask an administrator to configure its rate card.";
+    if (error === "fx_rate_required") return "This Trading Pick List needs a current exchange rate. Ask an administrator to publish the rate and try again.";
+    if (error === "price_invalid") return "The configured Trading price is invalid. Ask an administrator to correct the rate card and try again.";
     if (error === "no_available_stock") return "No available stock matches this item and Inventory Model. Receive or locate stock first, then refresh the Pick List.";
     if (error === "insufficient_stock") return "Available stock changed or is too low for this request. Refresh inventory and adjust the requested quantity before retrying.";
     if (error === "pallet_traceability_incomplete") return "The available stock is missing pallet source records. Complete its pallet inventory record before creating the Pick List.";

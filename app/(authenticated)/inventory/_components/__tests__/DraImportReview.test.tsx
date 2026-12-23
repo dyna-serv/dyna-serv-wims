@@ -6,6 +6,13 @@ import { parseDraDocumentAction } from "../../_actions";
 import { DraImportReview } from "../DraImportReview";
 import type { DraParseResult } from "@/lib/parsers/dra-parser";
 
+// Exercise the import controller with the native select contract exposed by SearchableSelect.
+vi.mock("@/components/ui/SearchableSelect", () => ({
+  SearchableSelect: (props: React.SelectHTMLAttributes<HTMLSelectElement>) => <select {...props} />,
+}));
+vi.mock("../../../master-data/items/_actions", () => ({
+  loadDraEnrollmentOptions: vi.fn(async () => ({ categories: [], supplierParties: [], nextDsgcCode: "D-2", nextGenericCode: "I-2" })),
+}));
 vi.mock("../../_actions", () => ({ parseDraDocumentAction: vi.fn() }));
 vi.mock("@/lib/actions/import-ai-suggestions", () => ({ suggestDraItemMatches: vi.fn(), decideImportItemSuggestion: vi.fn() }));
 vi.mock("@/lib/actions/import-column-mappings", () => ({
@@ -35,9 +42,10 @@ const stock = [{
   isPerishable: false,
 }];
 
-function renderReview(onApply = vi.fn()) {
+function renderReview(onApply = vi.fn(), canEnrollItems = false) {
   render(<DraImportReview
     file={new File(["DRA"], "release.csv", { type: "text/csv" })}
+    canEnrollItems={canEnrollItems}
     stock={stock}
     customers={[{ id: "owner-1", code: "OWNER", name: "VMI Owner", relationship: "vmi_customer" }]}
     endCustomers={[{ id: "recipient-1", code: "END", name: "End Customer" }, { id: "recipient-2", code: "END-2", name: "Second End Customer" }]}
@@ -88,6 +96,9 @@ describe("DRA import review — spec 08 R1.8", () => {
     expect(await screen.findByText("UNMATCHED-99")).toBeInTheDocument();
     const apply = screen.getByRole("button", { name: "Use reviewed lines" });
     expect(apply).toBeDisabled();
+    expect(screen.getByText("1 unmapped item")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Review row 2" }));
+    expect(screen.getByRole("region", { name: "DRA row 2" })).toHaveFocus();
     expect(screen.getByLabelText("Enrolled item for row 2")).toHaveValue("");
     fireEvent.click(screen.getByLabelText("Exclude row 2"));
     expect(apply).toBeEnabled();
@@ -97,6 +108,21 @@ describe("DRA import review — spec 08 R1.8", () => {
       excludedCount: 1,
       rows: [{ itemId: "item-1", boxes: 1, customerItemCode: "" }],
     }));
+  });
+
+  it("preserves reviewed quantities when an operator cancels material enrollment", async () => {
+    vi.mocked(parseDraDocumentAction).mockResolvedValue({ ok: true, parseResult: {
+      ok: true, fileName: "release.csv", header: {}, errors: [], warnings: [],
+      rows: [{ itemCode: "SUP-ITEM-1", packageCount: 1 }, { itemCode: "NEW", packageCount: 1 }],
+    } });
+    renderReview(vi.fn(), true);
+    const quantity = await screen.findByLabelText("Requested quantity for row 1");
+    fireEvent.change(quantity, { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enroll material for row 2" }));
+    expect(await screen.findByRole("heading", {name: "Enroll material"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button", {name: "Cancel"}));
+    expect(screen.getByLabelText("Requested quantity for row 1")).toHaveValue(2);
+    expect(screen.getByText("1 unmapped item")).toBeVisible();
   });
 
   it("uses enrolled SPQ for unit conversion and keeps full requested demand above available stock", async () => {

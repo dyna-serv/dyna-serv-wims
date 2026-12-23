@@ -151,7 +151,7 @@ export function EditPickListClient({ pickListId, pickListNumber, status, error, 
       <div className="flex items-start gap-3"><ShieldCheck aria-hidden="true" /><p className="text-base">Each revision keeps the previous demand, source Pallet IDs, reservation generation, actor, and reason in audit history.</p></div>
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href={`/pick-lists/${pickListId}/print`} target="_blank" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 font-bold"><FileText size={16} aria-hidden="true" />View PDF</Link>
-        <Link href="/inventory?tab=pick-lists" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 font-bold"><RefreshCw size={16} aria-hidden="true" />Replacement draft</Link>
+        <Link href="/pick-lists/new" className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 font-bold"><RefreshCw size={16} aria-hidden="true" />Replacement draft</Link>
       </div>
     </section>
   </main>;

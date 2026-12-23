@@ -25,9 +25,9 @@ export async function lookupPalletForScan(palletId: string) {
   }
 }
 
-export async function createPickList(formData: FormData): Promise<void> {
+export async function createPickList(formData: FormData): Promise<{ error: string } | void> {
   const raw = formData.get("request");
-  if (typeof raw !== "string") redirect("/inventory?pickListError=invalid_request");
+  if (typeof raw !== "string") return { error: "The Pick List request is incomplete. Review the materials and quantities, then try again." };
   let result: Awaited<ReturnType<typeof commitWithdrawal>>;
   try {
     const resolver = await createPageResolver();
@@ -35,12 +35,11 @@ export async function createPickList(formData: FormData): Promise<void> {
       acknowledged: formData.get("expiryAcknowledged") === "yes", reason: String(formData.get("expiryReason") ?? ""), reviewKey: String(formData.get("expiryReviewKey") ?? ""),
     } });
   } catch {
-    redirect("/inventory?pickListError=unable_to_reserve_stock");
+    return { error: "The reservation could not be confirmed. Check the Pick List queue before trying again." };
   }
 
   if (!result.ok) {
-    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
-    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
+    return { error: withdrawalValidationMessages(result.errors) };
   }
 
   // Refresh the queues before returning to the Pick Lists confirmation. The
@@ -51,11 +50,11 @@ export async function createPickList(formData: FormData): Promise<void> {
   redirect(`/inventory?tab=pick-lists&pickListCreated=${encodeURIComponent(result.pickListId)}`);
 }
 
-export async function requestPickListOverride(formData: FormData): Promise<void> {
+export async function requestPickListOverride(formData: FormData): Promise<{ error: string } | void> {
   const raw = formData.get("request");
   const reason = formData.get("reason");
   if (typeof raw !== "string" || typeof reason !== "string") {
-    redirect("/inventory?pickListError=invalid_override_request");
+    return { error: "The override request is incomplete. Select the alternate source and enter a reason." };
   }
 
   let result: Awaited<ReturnType<typeof requestFifoOverride>>;
@@ -66,16 +65,15 @@ export async function requestPickListOverride(formData: FormData): Promise<void>
       reason,
     );
   } catch {
-    redirect("/inventory?pickListError=override_request_failed");
+    return { error: "The override request could not be confirmed. Check the approval queue before trying again." };
   }
   if (!result.ok) {
-    const stableCode = result.errors.find((code) => ["no_available_stock", "insufficient_stock", "pallet_traceability_incomplete", "pallet_traceability_conflict"].includes(code));
-    redirect(`/inventory?pickListError=${encodeURIComponent(stableCode ?? withdrawalValidationMessages(result.errors))}`);
+    return { error: withdrawalValidationMessages(result.errors) };
   }
 
   revalidatePath("/inventory");
   revalidatePath("/approvals");
-  redirect(`/inventory?overrideRequested=${encodeURIComponent(result.requestNumber)}`);
+  redirect(`/inventory?tab=pick-lists&overrideRequested=${encodeURIComponent(result.requestNumber)}`);
 }
 
 export async function createApprovedPickList(formData: FormData): Promise<void> {

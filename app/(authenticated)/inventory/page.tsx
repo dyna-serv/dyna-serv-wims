@@ -27,15 +27,14 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
-import { listActiveEndCustomers, listActiveCustomerFlowParties } from "@/lib/db/queries/parties";
 import { listInspectionAndTransferQueue } from "@/lib/db/queries/transfers";
 import { WorkflowState } from "@/components/ui/WorkflowState";
 import { resolveInventoryTab, type TabKey } from "./_lib/resolveInventoryTab";
 import { InspectionTab } from "./_components/InspectionTab";
-import { MultiItemPickListDraft } from "./_components/MultiItemPickListDraft";
+import { CreatePickListLink } from "../pick-lists/_components/CreatePickListLink";
 import { ToPickQueue } from "./_components/ToPickQueue";
 import { StockViewFilterableRegister, type GroupedItem } from "./_components/StockViewFilterableRegister";
-import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction, createPickList, requestPickListOverride } from "./actions";
+import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction } from "./actions";
 import { piecesToBoxes } from "@/lib/inventory/quantities";
 import { evaluateExpiry } from "@/lib/inventory/expiry-policy";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
@@ -149,10 +148,14 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   const canManageMigration = permResult.kind === "authorized" &&
     permResult.context.activeRoleKeys.includes("administrator");
 
+  const canGenerate = activeTab === "pick-lists"
+    && (await requirePermission(resolver, "pick_list.generate")).kind === "authorized";
+
   return (
     <PageContainer className={floorParity.floorPage}>
       <PageHeader
         title="Master Inventory"
+        actions={canGenerate ? <CreatePickListLink /> : undefined}
         description="Search stock, generate pick lists, and review inspection work."
       />
       <nav
@@ -256,7 +259,7 @@ async function StockCountTabSection({ countId, error }: { countId?: string; erro
 async function StockViewTab({ query, canManageMigration }: { query?: string; canManageMigration: boolean }) {
   const rows = await listStockView(db);
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
-  const items = groupStockByItem(rows).filter((item) => !normalizedQuery || `${item.itemCode} ${item.itemName} ${item.lots.map((lot) => lot.lotNumber).join(" ")}`.toLowerCase().includes(normalizedQuery));
+  const items = groupStockByItem(rows).filter((item) => !normalizedQuery || `${item.itemCode} ${item.itemName} ${item.categoryName ?? ""} ${item.subcategoryName ?? ""} ${item.lots.map((lot) => lot.lotNumber).join(" ")}`.toLowerCase().includes(normalizedQuery));
 
   return (
     <div className="mt-5 space-y-5">
@@ -440,14 +443,9 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
   const isDeleted = view === "deleted";
   // Only allocated lists belong in this To Pick view. Picked lists move to the
   // Dispatch queue and dispatched records remain in the Outgoing Ledger.
-  const [{ rows }, stockRows] = await Promise.all([
-    listPickLists(db, { limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : { status: "allocated" }) }),
-    listStockView(db),
-  ]);
-  const [endCustomers, customers] = await Promise.all([
-    listActiveEndCustomers(db),
-    listActiveCustomerFlowParties(db),
-  ]);
+  const { rows } = await listPickLists(db, {
+    limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : { status: "allocated" }),
+  });
 
   return (
     <div className="mt-6 space-y-6">
@@ -484,7 +482,7 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
         <ToPickQueue rows={rows} isDeleted={true} />
       ) : (
         <>
-          {createdPickListId && (
+          {createdPickListId && rows.some((row) => row.id === createdPickListId) && (
             <AutoDismissNotice>
               <section
                 role="status"
@@ -522,41 +520,6 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
               </section>
             </AutoDismissNotice>
           )}
-
-          <div id="draft-generator">
-            <MultiItemPickListDraft
-              endCustomers={endCustomers}
-              customers={customers}
-              stock={stockRows.filter((row) => evaluateExpiry({ ...row, expiryPolicy: row.expiryPolicy ?? "block_release" }).eligible).map((row) => ({
-                itemId: row.itemId,
-                itemCode: row.itemCode,
-                itemName: row.itemName,
-                supplierItemCode: row.supplierItemCode ?? null,
-                dsgcItemNumber: row.dsgcItemNumber ?? null,
-                customerItemCode: row.customerItemCode ?? null,
-                organizationId: row.organizationId ?? null,
-                organizationName: row.organizationName ?? null,
-                flowType: row.flowType,
-                uom: row.uom,
-                volumeCbm: row.volumeCbm ?? null,
-                spq: row.spq ?? 1,
-                balanceId: row.balanceId ?? `${row.lotId}:${row.locationId}`,
-                lotId: row.lotId,
-                lotNumber: row.lotNumber,
-                receivedAt: row.receivedAt,
-                expiryDate: row.expiryDate,
-                expiryPolicy: row.expiryPolicy,
-                expiryPolicyVersion: row.expiryPolicyVersion,
-                isPerishable: row.isPerishable,
-                manufactureDate: row.manufactureDate ?? null,
-                locationId: row.locationId,
-                locationLabel: row.locationLabel,
-                availableQty: row.qtyRemaining - row.qtyCommitted,
-              }))}
-              createAction={createPickList}
-              overrideAction={requestPickListOverride}
-            />
-          </div>
 
           <ToPickQueue rows={rows} />
         </>

@@ -48,6 +48,13 @@ export function ItemsEnrollmentTable({
       ),
     },
 
+    {
+      accessorKey: "categoryName",
+      header: "Category",
+      meta: { filterVariant: "multi-select", filterLabel: "Category" },
+      cell: ({ getValue }) => String(getValue() || "Uncategorized"),
+    },
+
     // 4. UOM
     {
       accessorKey: "uom",
@@ -148,6 +155,7 @@ export function ItemsEnrollmentTable({
             columns={[
               { header: "Material Code", key: "code" },
               { header: "Description", key: "name" },
+              { header: "Category", key: "categoryName" },
               { header: "UOM", key: "uom" },
               { header: "Status", format: (r) => (r.isActive ? "Active" : "Inactive") },
               { header: "Enrolled Date", format: (r) => new Date(r.createdAt).toISOString().split("T")[0] },

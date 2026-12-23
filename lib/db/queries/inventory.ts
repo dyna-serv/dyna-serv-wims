@@ -25,6 +25,7 @@ const parentCategories = alias(itemCategories, "parent_categories");
 export type DbLike = { select: (...args: any[]) => any };
 
 export type StockViewRow = {
+  palletSources?: Array<{ palletId: string; availableCartons: number }>;
   balanceId?: string;
   allocationVersion?: number;
   itemId: string;
@@ -72,9 +73,30 @@ export type StockAllocationPreview =
  * at the database boundary; `buildStockAllocationPreview` re-applies the
  * domain gate so a stale or broader caller cannot allocate held stock.
  */
-export async function listStockView(db: DbLike): Promise<StockViewRow[]> {
+export async function listStockView(db: DbLike, options: { includePalletSources?: boolean } = {}): Promise<StockViewRow[]> {
   return (await db
     .select({
+      ...(options.includePalletSources ? {
+        // Preview the same physical cartons and ordering used by Stage 1.
+        // All contents in this balance inherit the original receipt from lots.
+        palletSources: sql<StockViewRow["palletSources"]>`(
+          SELECT coalesce(jsonb_agg(jsonb_build_object(
+            'palletId', source.pallet_id, 'availableCartons', source.available_cartons
+          ) ORDER BY source.created_at, source.pallet_id), '[]'::jsonb)
+          FROM (
+            SELECT p.pallet_id, p.created_at,
+              pc.remaining_carton_count - coalesce((
+                SELECT sum(greatest(0, a.cartons_reserved - a.cartons_picked))
+                FROM public.pallet_pick_allocations a
+                WHERE a.pallet_content_id = pc.id AND a.status IN ('reserved','picked','short')
+              ), 0) AS available_cartons
+            FROM public.pallet_contents pc JOIN public.pallets p ON p.id = pc.pallet_id
+            WHERE pc.lot_id = ${lots.id} AND pc.item_id = ${items.id}
+              AND p.location_id = ${locations.id} AND p.status = 'active'
+              AND pc.spq_snapshot = ${items.spq}
+          ) source WHERE source.available_cartons > 0
+        )`,
+      } : {}),
       balanceId: lotLocationBalances.id,
       allocationVersion: lotLocationBalances.version,
       itemId: items.id,

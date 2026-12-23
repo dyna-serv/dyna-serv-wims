@@ -1,6 +1,5 @@
 // Pick Lists — dedicated operational queue for committed outbound work.
 //
-// The Stock View on /inventory remains the authoritative generation surface.
 // This index provides the allocated To Pick queue. Approved lists move to the
 // separate Dispatch queue under /outgoing.
 
@@ -10,6 +9,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { db } from "@/lib/db/client";
 import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { requirePermission } from "@/lib/rbac/guard";
+import { CreatePickListLink } from "./_components/CreatePickListLink";
 import { PickListsFilterableTable } from "./_components/PickListsFilterableTable";
 
 export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -20,6 +20,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
     notFound();
   }
 
+  const canGenerate = (await requirePermission(resolver, "pick_list.generate")).kind === "authorized";
   const canExecute =
     (await requirePermission(resolver, "pick_list.execute")).kind === "authorized";
   const { tab } = await searchParams;
@@ -41,12 +42,15 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
             Review allocated outbound work, edit it before approval, and move approved lists to Dispatch.
           </p>
         </div>
-        <Link
-          href="/inventory"
-          className="inline-flex min-h-11 items-center justify-center rounded border border-outline-variant/30 bg-surface-white px-4 font-label text-label font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-        >
-          Stock View
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/inventory"
+            className="inline-flex min-h-11 items-center justify-center rounded border border-outline-variant/30 bg-surface-white px-4 font-label text-label font-semibold text-on-surface focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+          >
+            Stock View
+          </Link>
+          {canGenerate && <CreatePickListLink />}
+        </div>
       </div>
 
       <nav data-floor-tabs className="mt-6 flex gap-1 border-b border-outline-variant/30" aria-label="Pick list views">
