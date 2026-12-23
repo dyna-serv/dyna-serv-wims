@@ -24,7 +24,7 @@ type Source = {
 };
 export type ReviewedDraImport = {
   organizationId: string; flowType: Model; customerPartyId: string; endCustomerPartyId: string;
-  rows: Array<{ itemId: string; boxes: number; customerItemCode: string }>;
+  rows: Array<{ itemId: string; boxes: number; rawQuantity: number; quantityUnit: "boxes" | "units"; customerItemCode: string; sourceRow: number; itemCode: string; itemDescription: string }>;
   fileName: string; excludedCount: number;
 };
 type Props = {
@@ -181,10 +181,10 @@ export function DraImportReview(props: Props) {
       || (original.packageCount !== undefined && original.requestedQty !== undefined
         && original.requestedQty !== original.packageCount * (boxUom(original.uom) ? 1 : item.spq))
     ));
-    const issue = !item ? "Select an enrolled item for this row."
+    const issue = !item && row.unit !== "boxes" ? "Select an enrolled item before converting this quantity to boxes."
       : row.customerItemCode.trim().length > 100 ? "Customer item code exceeds 100 characters. Correct the reference before using this row."
-      : !positiveInteger(quantity) || !positiveInteger(boxes) || !positiveInteger(item.spq)
-        ? `Enter a positive whole-box quantity or units divisible by enrolled SPQ ${item.spq}.`
+      : !positiveInteger(quantity) || (item ? !positiveInteger(boxes) || !positiveInteger(item.spq) : !positiveInteger(boxes))
+        ? `Enter a positive whole-box quantity${item ? ` or units divisible by enrolled SPQ ${item.spq}` : ""}.`
         : originalMismatch && !row.corrected ? "Document quantities or SPQ disagree with enrollment. Check the quantity and confirm the correction below." : null;
     return { row, original, item, boxes, issue, originalMismatch };
   });
@@ -209,7 +209,8 @@ export function DraImportReview(props: Props) {
   const recipientValid = flowType === "vmi" ? endCustomers.some((c) => c.id === endCustomerPartyId)
     : flowType === "trading" ? recipients.some((c) => c.id === customerPartyId) : flowType === "supplies";
   const canApply = !busy && !error && !mappingDirty && Boolean(organizationId && flowType && models.includes(flowType))
-    && recipientValid && (!headerConflict || headerConfirmed) && !conflictingReferences && included.length > 0 && included.every((d) => !d.issue);
+    && recipientValid && (!headerConflict || headerConfirmed) && !conflictingReferences && included.length > 0
+    && included.every((detail) => detail.row.itemId ? !detail.issue : positiveInteger(Number(detail.row.quantity)));
   const patchRow = (index: number, patch: Partial<ReviewRow>) => setRows((current) => current.map((row, i) => i === index ? { ...row, ...patch } : row));
 
   async function requestAiMatches() {
@@ -441,7 +442,7 @@ export function DraImportReview(props: Props) {
               onApply({ organizationId, flowType, customerPartyId: flowType === "vmi" || flowType === "supplies" ? organizationId : customerPartyId,
                 endCustomerPartyId: flowType === "vmi" ? endCustomerPartyId : flowType === "supplies" ? organizationId : customerPartyId,
                 fileName: file.name, excludedCount: rows.length - included.length,
-                rows: included.map((detail) => ({ itemId: detail.row.itemId, boxes: detail.boxes, customerItemCode: detail.row.customerItemCode.trim() })) });
+                rows: included.map((detail, index) => ({ itemId: detail.row.itemId, boxes: detail.row.itemId ? detail.boxes : detail.row.unit === "boxes" ? Number(detail.row.quantity) : 0, rawQuantity: Number(detail.row.quantity), quantityUnit: detail.row.unit, customerItemCode: detail.row.customerItemCode.trim(), sourceRow: detail.original?.sourceRow ?? index + 1, itemCode: detail.row.itemId ? (detail.item?.itemCode ?? "") : (detail.original?.itemCode ?? ""), itemDescription: detail.original?.itemDescription ?? "" })) });
             }}>Use reviewed lines</button></div>
         </div></>}
       </div>

@@ -79,11 +79,11 @@ describe("DRA import review — spec 08 R1.8", () => {
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
       organizationId: "owner-1", flowType: "vmi", endCustomerPartyId: "recipient-1",
       fileName: "release.csv", excludedCount: 0,
-      rows: [{ itemId: "item-1", boxes: 2, customerItemCode: "" }],
+      rows: [expect.objectContaining({ itemId: "item-1", boxes: 2, customerItemCode: "", sourceRow: 1 })],
     }));
   });
 
-  it("retains unmatched rows and blocks applying until they are mapped or explicitly excluded", async () => {
+  it("retains unmatched rows in the applied draft so they can be resolved there", async () => {
     vi.mocked(parseDraDocumentAction).mockResolvedValue({ ok: true, parseResult: {
       ok: true, fileName: "release.csv", header: {},
       rows: [
@@ -95,18 +95,19 @@ describe("DRA import review — spec 08 R1.8", () => {
 
     expect(await screen.findByText("UNMATCHED-99")).toBeInTheDocument();
     const apply = screen.getByRole("button", { name: "Use reviewed lines" });
-    expect(apply).toBeDisabled();
+    await waitFor(() => expect(apply).toBeEnabled());
     expect(screen.getByText("1 unmapped item")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Review row 2" }));
     expect(screen.getByRole("region", { name: "DRA row 2" })).toHaveFocus();
     expect(screen.getByLabelText("Enrolled item for row 2")).toHaveValue("");
-    fireEvent.click(screen.getByLabelText("Exclude row 2"));
-    expect(apply).toBeEnabled();
     fireEvent.click(apply);
 
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
-      excludedCount: 1,
-      rows: [{ itemId: "item-1", boxes: 1, customerItemCode: "" }],
+      excludedCount: 0,
+      rows: [
+        expect.objectContaining({ itemId: "item-1", boxes: 1, customerItemCode: "", sourceRow: 1, rawQuantity: 10, quantityUnit: "units" }),
+        expect.objectContaining({ itemId: "", boxes: 0, customerItemCode: "", sourceRow: 2, itemCode: "UNMATCHED-99", rawQuantity: 10, quantityUnit: "units" }),
+      ],
     }));
   });
 
@@ -141,7 +142,7 @@ describe("DRA import review — spec 08 R1.8", () => {
     fireEvent.click(apply);
 
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
-      rows: [{ itemId: "item-1", boxes: 5, customerItemCode: "" }],
+      rows: [expect.objectContaining({ itemId: "item-1", boxes: 5, customerItemCode: "", sourceRow: 1 })],
     }));
   });
 
@@ -161,7 +162,7 @@ describe("DRA import review — spec 08 R1.8", () => {
     expect(apply).toBeEnabled();
     fireEvent.click(apply);
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
-      rows: [{ itemId: "item-1", boxes: 3, customerItemCode: "" }],
+      rows: [expect.objectContaining({ itemId: "item-1", boxes: 3, customerItemCode: "", sourceRow: 1 })],
     }));
   });
 
@@ -193,7 +194,7 @@ describe("DRA import review — spec 08 R1.8", () => {
     expect(JSON.parse(String(vi.mocked(parseDraDocumentAction).mock.calls[1][0].get("options")))).toMatchObject({ columnMap: { requestedQty: 2 } });
     expect(apply).toBeEnabled();
     fireEvent.click(apply);
-    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ rows: [{ itemId: "item-1", boxes: 3, customerItemCode: "" }] }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ itemId: "item-1", boxes: 3, customerItemCode: "", sourceRow: 1 })] }));
   });
 
   it("requires Organization conflict review again after another worksheet is read", async () => {
@@ -246,7 +247,7 @@ describe("DRA import review — spec 08 R1.8", () => {
     fireEvent.change(screen.getByLabelText("Customer item code for row 1"), { target: { value: "CORRECTED-PN" } });
     expect(apply).toBeEnabled();
     fireEvent.click(apply);
-    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ rows: [{ itemId: "item-1", boxes: 1, customerItemCode: "CORRECTED-PN" }] }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ itemId: "item-1", boxes: 1, customerItemCode: "CORRECTED-PN", sourceRow: 1 })] }));
   });
 
   it("clears a previous worksheet recipient when the newly read worksheet names an unknown recipient", async () => {

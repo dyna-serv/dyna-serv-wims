@@ -54,6 +54,11 @@ type DraftLine = {
   manualSplit: boolean;
   manualAllocations: Array<{ balanceId: string; boxes: string }>;
   customerItemCode: string;
+  importedSourceRow?: number;
+  unmappedItemCode?: string;
+  unmappedDescription?: string;
+  unmappedQuantity?: number;
+  unmappedQuantityUnit?: "boxes" | "units";
 };
 
 function blankDraftLine(id: string): DraftLine {
@@ -615,6 +620,7 @@ export function MultiItemPickListDraft({
   const editorRef = useRef<HTMLHeadingElement>(null);
   const [draFile, setDraFile] = useState<File | null>(null);
   const [importSummary, setImportSummary] = useState<{ type: "success" | "warning" | "error"; message: string; details?: string[] } | null>(null);
+  const [showAllUnmappedLines, setShowAllUnmappedLines] = useState(false);
   const visibleCustomers = useMemo(() => customers.filter((customer) =>
     flowType === "vmi"
       ? customer.relationship === "vmi_customer"
@@ -969,30 +975,26 @@ export function MultiItemPickListDraft({
     const hasDraft = lines.some((line) => line.itemId || line.boxes || line.customerItemCode || line.manualAllocations.length > 0);
     if (hasDraft && !window.confirm("Replace the current draft with the reviewed DRA lines? Your current draft entries will be discarded.")) return;
     const availableStock = stock.filter((source) => source.organizationId === review.organizationId && source.flowType === review.flowType);
-    const requests = new Map<string, { itemId: string; boxes: number; customerItemCode: string }>();
-    for (const row of review.rows) {
-      const key = JSON.stringify([row.itemId, row.customerItemCode]);
-      const existing = requests.get(key);
-      if (existing) existing.boxes += row.boxes;
-      else requests.set(key, { ...row });
-    }
     const remainingByBalance = new Map(availableStock.map((source) => [source.balanceId, source.availableQty]));
     const nextLines: DraftLine[] = [];
     const warnings: string[] = [];
     let requested = 0;
     let allocated = 0;
-    for (const request of requests.values()) {
-      const sources = availableStock.filter((source) => source.itemId === request.itemId)
-        .map((source) => ({ ...source, availableQty: remainingByBalance.get(source.balanceId) ?? 0 }));
-      const allocations = allocateDefaultFifoLocation(orderedSourcesForItem(sources, sources[0]?.isPerishable ?? false), request.boxes, sources[0]?.isPerishable ?? false);
+    for (const request of review.rows) {
+      const boxes = request.itemId ? request.boxes : request.quantityUnit === "boxes" ? request.rawQuantity : 0;
+      const sources = request.itemId ? availableStock.filter((source) => source.itemId === request.itemId)
+        .map((source) => ({ ...source, availableQty: remainingByBalance.get(source.balanceId) ?? 0 })) : [];
+      const allocations = request.itemId
+        ? allocateDefaultFifoLocation(orderedSourcesForItem(sources, sources[0]?.isPerishable ?? false), boxes, sources[0]?.isPerishable ?? false)
+        : [];
       const allocatedBoxes = allocations.reduce((sum, allocation) => sum + Number(allocation.boxes), 0);
       for (const allocation of allocations) {
         const source = sources.find((candidate) => candidate.balanceId === allocation.balanceId);
         if (source) remainingByBalance.set(source.balanceId, Math.max(0, source.availableQty - Number(allocation.boxes) * source.spq));
       }
-      if (allocatedBoxes < request.boxes) warnings.push(`${sources[0]?.itemCode ?? request.itemId}: requested ${request.boxes}, allocated ${allocatedBoxes}, short ${request.boxes - allocatedBoxes} boxes. Receive or locate stock, or intentionally reduce demand before generating the pick list.`);
-      nextLines.push({ id: crypto.randomUUID(), itemId: request.itemId, boxes: String(request.boxes), sourceBalanceId: "", manualSplit: true, manualAllocations: allocations, customerItemCode: request.customerItemCode });
-      requested += request.boxes;
+      if (request.itemId && allocatedBoxes < request.boxes) warnings.push(`${sources[0]?.itemCode ?? request.itemId}: requested ${request.boxes}, allocated ${allocatedBoxes}, short ${request.boxes - allocatedBoxes} boxes. Receive or locate stock, or intentionally reduce demand before generating the pick list.`);
+      nextLines.push({ id: crypto.randomUUID(), itemId: request.itemId, boxes: request.itemId || request.quantityUnit === "boxes" ? String(boxes) : "", sourceBalanceId: "", manualSplit: true, manualAllocations: allocations, customerItemCode: request.customerItemCode, importedSourceRow: request.sourceRow, ...(request.itemId ? {} : { unmappedItemCode: request.itemCode, unmappedDescription: request.itemDescription, unmappedQuantity: request.rawQuantity, unmappedQuantityUnit: request.quantityUnit }) });
+      requested += request.rawQuantity;
       allocated += allocatedBoxes;
     }
     setOrganizationId(review.organizationId);
@@ -1004,6 +1006,7 @@ export function MultiItemPickListDraft({
     setReview(null);
     setCategory("");
     setOpenAllocationLineIds(new Set());
+    setShowAllUnmappedLines(false);
     setDraFile(null);
     setImportSummary({ type: warnings.length || review.excludedCount ? "warning" : "success",
       message: `Imported ${nextLines.length} line(s) from ${review.fileName} into the draft: ${requested} boxes requested, ${allocated} allocated in preview. ${review.excludedCount} source row(s) explicitly excluded. Review the lot and location allocations before generating the pick list.`, details: warnings });
@@ -1060,6 +1063,22 @@ export function MultiItemPickListDraft({
             </button>
           </div>
         )}
+        {lines.some((line) => line.importedSourceRow !== undefined) && <section aria-label="Parsed DRA lines" className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="flex items-center gap-2 font-bold"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600" />{lines.filter((line) => line.importedSourceRow !== undefined).length} line item(s) parsed and applied below from document</span>
+            <button type="button" onClick={() => { const blankLine = blankDraftLine(crypto.randomUUID()); setLines([blankLine]); setActiveId(blankLine.id); setImportSummary(null); setShowAllUnmappedLines(false); }} className="min-h-8 font-bold text-emerald-800 underline hover:text-emerald-950">Clear Parsed Lines</button>
+          </div>
+          {(() => {
+            const unmappedLines = lines.filter((line) => line.importedSourceRow !== undefined && !line.itemId);
+            if (!unmappedLines.length) return <p role="status" className="mt-2 text-xs font-semibold text-emerald-800">All items mapped.</p>;
+            const shownLines = showAllUnmappedLines ? unmappedLines : unmappedLines.slice(0, 5);
+            return <div role="group" aria-label="Unmapped imported lines" className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">{unmappedLines.length} Unmapped</span>
+              {shownLines.map((line) => <button key={line.id} type="button" onClick={() => { setActiveId(line.id); editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">Line {line.importedSourceRow}</button>)}
+              {unmappedLines.length > 5 && <button type="button" onClick={() => setShowAllUnmappedLines((value) => !value)} aria-expanded={showAllUnmappedLines} className="min-h-9 px-2 text-xs font-semibold text-red-700 underline underline-offset-2">{showAllUnmappedLines ? "Show fewer" : `View all (${unmappedLines.length})`}</button>}
+            </div>;
+          })()}
+        </section>}
 
       </section>}
       {!reviewed && <section aria-labelledby="pick-header" className="space-y-4 rounded-2xl border border-slate-200/80 bg-surface-white p-4 shadow-xs sm:p-6">
@@ -1214,13 +1233,20 @@ export function MultiItemPickListDraft({
                         selectedItemId={line.itemId}
                         onSelectItem={(itemId) => {
                           const selectedItem = catalog.find((candidate) => candidate.itemId === itemId);
+                          const resolvedBoxes = line.unmappedQuantityUnit === "units" && selectedItem?.spq
+                            ? line.unmappedQuantity && line.unmappedQuantity % selectedItem.spq === 0
+                              ? String(line.unmappedQuantity / selectedItem.spq) : ""
+                            : line.unmappedQuantityUnit === "boxes" && line.unmappedQuantity
+                              ? String(line.unmappedQuantity) : "";
                           updateLine(line.id, {
                             itemId,
-                            boxes: "",
+                            boxes: resolvedBoxes,
                             sourceBalanceId: "",
                             manualSplit: true,
                             manualAllocations: [],
                             customerItemCode: selectedItem?.customerItemCode ?? "",
+                            unmappedItemCode: undefined,
+                            unmappedDescription: undefined,
                           });
                         }}
                         disabled={!canEditLines}
@@ -1239,6 +1265,7 @@ export function MultiItemPickListDraft({
                       </label>
                     </div>
                     {item && <p className="text-sm text-text-grey">{item.itemName} · {item.categoryName ?? "Uncategorized"}</p>}
+                    {!item && line.importedSourceRow !== undefined && <p role="status" className="text-sm font-semibold text-red-700">Unmapped imported row {line.importedSourceRow}{line.unmappedItemCode ? ` · ${line.unmappedItemCode}` : ""}{line.unmappedDescription ? ` · ${line.unmappedDescription}` : ""}. Requested {line.unmappedQuantity} {line.unmappedQuantityUnit}. Select an enrolled material to continue.</p>}
                     {item && <PackConversionSummary packCount={requestedBoxes} spq={item.spq} />}
                     <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700 sm:col-span-2">
                       <div className="flex items-center justify-between gap-2">
