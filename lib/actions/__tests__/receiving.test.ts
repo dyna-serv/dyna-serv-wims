@@ -375,6 +375,29 @@ describe("createWrr — invalid input (R1.3, design.md §5.1)", () => {
 // ---------------------------------------------------------------------------
 
 describe("createWrr — success (R1.1, R1.4, design.md §4)", () => {
+  it("saves a line-level IP Number with the expected WRR item", async () => {
+    const db = makeReceivingDb([], [{
+      id: "item-master-uuid-1",
+      defaultSupplierPartyId: "party-uuid-vendor",
+      isActive: true,
+      isPerishable: false,
+      spq: 1,
+      uom: "piece",
+    }]);
+
+    const result = await createWrr(
+      authorizedConfirmResolver(),
+      {
+        ...validCreateWrrInput(),
+        lines: [{ ...validCreateWrrInput().lines[0], ipNumber: " IP-2026-0042 " }],
+      },
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result.ok).toBe(true);
+    expect((db._inserted[1] as AnyRecord[])[0].ipNumber).toBe("IP-2026-0042");
+  });
+
   it("(AC: staged header and lines are written atomically, wrrId returned) returns { ok: true, wrrId } and writes the WRR plus its expected lines", async () => {
     const db = makeReceivingDb([], [{
       id: "item-master-uuid-1",

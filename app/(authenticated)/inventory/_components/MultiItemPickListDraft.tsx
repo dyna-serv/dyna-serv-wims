@@ -166,6 +166,12 @@ function receiptDetail(receivedAt: Date | undefined, formatDate: (value: Date) =
   return `Received ${formatDate(receivedAt)} · ${days} ${days === 1 ? "day" : "days"} in stock`;
 }
 
+function stockAge(receivedAt: Date | undefined, dateKey: (value: Date) => string) {
+  if (!receivedAt || !dateKey(receivedAt)) return null;
+  const days = Math.max(0, Math.round((Date.parse(dateKey(new Date())) - Date.parse(dateKey(receivedAt))) / 86400000));
+  return `${days} ${days === 1 ? "day" : "days"} in stock`;
+}
+
 function AllocationRankPlan({ plan, sources, allocations, requestedBoxes, disabled, onToggle, onChange }: {
   plan: AllocationPlan | null;
   sources: StockSource[];
@@ -1334,6 +1340,7 @@ export function MultiItemPickListDraft({
         {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
         {lineDetails.map((detail) => {
           const { line, item, requestedUnits, requestedBoxes, fifoAllocations, recommendedAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride } = detail;
+          const recommendedAge = stockAge(recommendedAllocations[0]?.source.receivedAt, formatDateKey);
           const recommendedSource = item?.sources[0] ?? null;
           const allocationStrategy = allocationPlan?.strategy ?? (item?.isPerishable ? "FEFO" : "FIFO");
           return (
@@ -1411,13 +1418,8 @@ export function MultiItemPickListDraft({
                           <p><span className="block text-sm font-semibold text-slate-600">Requested</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{requestedBoxes} boxes</strong></p>
                           <p><span className="block text-sm font-semibold text-slate-600">Available</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{totalAvailableBoxes} boxes</strong></p>
                           <p><span className="block text-sm font-semibold text-slate-600">Allocated</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{allocatedBoxes} boxes</strong></p>
-                          <p><span className="block text-sm font-semibold text-slate-600">Still needed</span><strong className={`mt-0.5 block font-mono text-base ${allocationShortageBoxes > 0 ? "text-amber-800" : "text-emerald-800"}`}>{allocationShortageBoxes} boxes</strong></p>
+                          {recommendedAllocations[0] && <p className="self-center font-semibold text-slate-800">{recommendedAllocations[0].source.locationLabel}{recommendedAge ? ` · ${recommendedAge}` : ""}</p>}
                         </div>
-                        {recommendedAllocations[0] && <p className="rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-sm leading-5 text-slate-800">
-                          <span className="font-semibold">Default {allocationStrategy} location:</span> {recommendedAllocations[0].source.locationLabel} · {receiptDetail(recommendedAllocations[0].source.receivedAt, formatDateMedium, formatDateKey)} · Lot {recommendedAllocations[0].source.lotNumber} · {recommendedAllocations[0].boxes} {recommendedAllocations[0].boxes === 1 ? "box" : "boxes"}
-                          {recommendedAllocations.length > 1 && `, plus ${recommendedAllocations.length - 1} more ${recommendedAllocations.length - 1 === 1 ? "location" : "locations"} in ${allocationStrategy} order`}.
-                        </p>}
-                        <p className="text-sm leading-5 text-slate-600">{allocationStrategy} is applied automatically. Open location options only when you need to change the recommended allocation.</p>
                         <button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={openAllocationLineIds.has(line.id)} aria-controls={`allocation-editor-mobile-${line.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 font-label text-sm font-bold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
                           {openAllocationLineIds.has(line.id) ? "Hide location options" : `Change from ${allocationStrategy}`}
                           <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
