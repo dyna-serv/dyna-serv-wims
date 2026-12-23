@@ -621,7 +621,7 @@ export function MultiItemPickListDraft({
   customers: Array<{ id: string; code: string; name: string; relationship: string }>;
   endCustomers: Array<{ id: string; code: string; name: string }>;
   canEnrollItems?: boolean;
-  createAction: (formData: FormData) => void;
+  createAction: (formData: FormData) => Promise<{ error: string } | void>;
   overrideAction: (formData: FormData) => void;
 }) {
   const { formatCalendarDateMedium, formatDateMedium, formatDateKey } = useFormatSettings();
@@ -647,9 +647,8 @@ export function MultiItemPickListDraft({
   const [enrollment, setEnrollment] = useState<{ lineId: string; options: NonNullable<Awaited<ReturnType<typeof import("../../master-data/items/_actions").loadDraEnrollmentOptions>>> } | null>(null);
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
   const [enrollmentMessage, setEnrollmentMessage] = useState("");
-  const [review, setReview] = useState<{ request: string; generationRequestId: string } | null>(null);
+  const [generationError, setGenerationError] = useState("");
   const [overrideKey] = useState(() => crypto.randomUUID());
-  const reviewRef = useRef<HTMLHeadingElement>(null);
   const editorRef = useRef<HTMLHeadingElement>(null);
   const lineRefs = useRef(new Map<string, HTMLFieldSetElement>());
   const [draImporting, setDraImporting] = useState(false);
@@ -900,9 +899,6 @@ export function MultiItemPickListDraft({
   };
 
   const request = lineDetails.some(({ requiresOverride }) => requiresOverride) ? "" : buildRequest(lineDetails);
-  const reviewed = Boolean(review && request && review.request === request);
-  useEffect(() => { if (reviewed) reviewRef.current?.focus(); }, [reviewed]);
-
   const overrideDetails = lineDetails.filter(({ requiresOverride }) => requiresOverride);
   const expiryBySource = new Map<string, ExpiryReviewLine>();
   for (const detail of lineDetails) {
@@ -946,18 +942,27 @@ export function MultiItemPickListDraft({
                 ? "The selected location cannot cover the request. Switch to multi-location allocation or choose a location with enough boxes."
                 : null;
 
-  const activeDetail = lineDetails.find(({ line }) => line.id === activeId) ?? lineDetails[0];
-  const editLine = (id: string) => {
-    setActiveId(id);
-    setReview(null);
-    requestAnimationFrame(() => editorRef.current?.focus());
-  };
+  async function generateDirect(formData: FormData) {
+    setGenerationError("");
+    const rawRequest = formData.get("request");
+    if (typeof rawRequest !== "string") {
+      setGenerationError("The Pick List draft is incomplete. Review the required fields and try again.");
+      return;
+    }
+    try {
+      formData.set("request", JSON.stringify({ ...JSON.parse(rawRequest), generationRequestId: crypto.randomUUID() }));
+      const result = await createAction(formData);
+      if (result?.error) setGenerationError(result.error);
+    } catch {
+      setGenerationError("The Pick List could not be generated. Your draft is still available; try again.");
+    }
+  }
+
   const addLine = () => {
     const id = crypto.randomUUID();
     setLines((current) => [...current, blankDraftLine(id)]);
     setOpenAllocationLineIds((current) => new Set(current).add(id));
     setActiveId(id);
-    setReview(null);
     requestAnimationFrame(() => lineRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const updateLine = (id: string, patch: Partial<DraftLine>) => setLines((current) => current.map((line) => line.id === id ? { ...line, ...patch } : line));
@@ -974,7 +979,6 @@ export function MultiItemPickListDraft({
   const resetDraft = () => {
     setLines([blankDraftLine("draft-line-1")]);
     setActiveId("draft-line-1");
-    setReview(null);
     setOpenAllocationLineIds(new Set(["draft-line-1"]));
   };
   const toggleAllocationDetails = (lineId: string) => {
@@ -1116,7 +1120,6 @@ export function MultiItemPickListDraft({
       setEndCustomerPartyId(nextEndCustomerPartyId);
       setLines(nextLines);
       setActiveId(nextLines[0]?.id ?? "");
-      setReview(null);
       setOpenAllocationLineIds(new Set(nextLines.map((line) => line.id)));
       setShowAllUnmappedLines(false);
       const headerWarning = parsed.header.requestingOrganization && !requestedOrganization ? `Organization “${parsed.header.requestingOrganization}” was not matched automatically. Select the correct organization before resolving items.` : "";
@@ -1198,7 +1201,7 @@ export function MultiItemPickListDraft({
             }} />
         </section>
       </div>}
-      {!reviewed && <section aria-labelledby="dra-import-heading" className="space-y-3 rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-4 shadow-xs sm:p-5">
+      <section aria-labelledby="dra-import-heading" className="space-y-3 rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-4 shadow-xs sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 id="dra-import-heading" className="font-heading text-lg font-bold text-brand-navy">Import DRA</h2>
@@ -1260,8 +1263,8 @@ export function MultiItemPickListDraft({
           })()}
         </section>}
 
-      </section>}
-      {!reviewed && <section aria-labelledby="pick-header" className="space-y-3 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs sm:p-4">
+      </section>
+      <section aria-labelledby="pick-header" className="space-y-3 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs sm:p-4">
         <h2 id="pick-header" className="font-heading text-lg font-bold text-brand-navy">Header Information</h2>
         <div className="grid min-w-0 max-w-full gap-3 md:grid-cols-2">
           <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
@@ -1321,12 +1324,9 @@ export function MultiItemPickListDraft({
 
         </div>
 
-      </section>}
+      </section>
       <section aria-labelledby="item-details" className="space-y-3 rounded-2xl border border-slate-200/80 bg-surface-white p-3 shadow-xs sm:p-4">
-        <h2 id="item-details" ref={reviewed ? reviewRef : editorRef} tabIndex={-1} className="font-heading text-lg font-bold text-brand-navy">{reviewed ? "Review Pick List" : "Item Details"}</h2>
-        {reviewed ? <p className="font-body text-sm text-text-grey">
-          {organizations.find((party) => party.id === organizationId)?.name} · {flowType.toUpperCase()} · Recipient: {flowType === "vmi" ? endCustomers.find((party) => party.id === endCustomerPartyId)?.name : flowType === "trading" ? customers.find((party) => party.id === customerPartyId)?.name : organizations.find((party) => party.id === organizationId)?.name}
-        </p> : <>
+        <h2 id="item-details" ref={editorRef} tabIndex={-1} className="font-heading text-lg font-bold text-brand-navy">Item Details</h2>
         {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
         {lineDetails.map((detail) => {
           const { line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride } = detail;
@@ -1478,7 +1478,6 @@ export function MultiItemPickListDraft({
         <button type="button" disabled={!canEditLines} onClick={addLine} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 font-label text-sm font-bold text-brand-navy disabled:opacity-50">
           <PackagePlus size={16} aria-hidden="true" /> Add item line
         </button>
-        </>}
         <div className="flex flex-wrap items-end justify-end gap-3">
           {overrideDetails.length > 0 ? (
             <div className="flex flex-wrap items-end justify-end gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -1511,14 +1510,12 @@ export function MultiItemPickListDraft({
           ) : (
             <div className="flex flex-wrap items-end justify-end gap-3">
               {!request && generationBlocker && <p className="max-w-sm text-right font-body text-xs text-amber-700">{generationBlocker}</p>}
-              {reviewed && review ? <>
-                <button type="button" onClick={() => editLine(activeDetail?.line.id ?? "")} className="min-h-11 rounded-xl border border-slate-200 px-5 font-bold text-brand-navy">Edit draft</button>
-                <form action={createAction}>
-                  <ExpiryAcknowledgementFields lines={expiryReviewLines} />
-                  <input type="hidden" name="request" value={JSON.stringify({ ...JSON.parse(request), generationRequestId: review.generationRequestId })} />
-                  <PendingActionButton pendingLabel="Creating…" className="min-h-11 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white disabled:opacity-50">Generate Pick List</PendingActionButton>
-                </form>
-              </> : <button type="button" disabled={!request} onClick={() => setReview({ request, generationRequestId: crypto.randomUUID() })} className="min-h-11 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white disabled:opacity-50">Review Pick List</button>}
+              {request && <form action={generateDirect} className="flex flex-wrap items-end gap-3">
+                <ExpiryAcknowledgementFields lines={expiryReviewLines} />
+                {generationError && <p role="alert" className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900">{generationError}</p>}
+                <input type="hidden" name="request" value={request} />
+                <PendingActionButton pendingLabel="Generating…" className="min-h-11 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white disabled:opacity-50">Generate Pick List</PendingActionButton>
+              </form>}
             </div>
           )}
         </div>

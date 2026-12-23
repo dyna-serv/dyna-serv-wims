@@ -3,8 +3,31 @@
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { hardDeleteMasterRecord } from "@/lib/actions/master-data-hard-delete";
+import { clearAllMasterDataRecords, type BulkClearTarget } from "@/lib/actions/master-data-bulk-clear";
 
-export type HardDeleteFormState = { ok?: boolean; error?: string; blockers?: string[] };
+export type HardDeleteFormState = { ok?: boolean; error?: string; blockers?: string[]; count?: number };
+
+export async function clearAllMasterDataAction(
+  target: BulkClearTarget,
+  _previous: HardDeleteFormState,
+  formData: FormData,
+): Promise<HardDeleteFormState> {
+  if (String(formData.get("confirmation") ?? "").trim() !== "CLEAR") return { error: "Type CLEAR to confirm this action." };
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 8 || reason.length > 500) return { error: "Enter a reason between 8 and 500 characters." };
+  try {
+    const result = await clearAllMasterDataRecords(await createPageResolver(), target, reason);
+    if (!result.ok) return { error: result.error, blockers: result.blockers };
+    revalidatePath("/enrollment");
+    revalidatePath("/inventory");
+    revalidatePath("/outgoing");
+    revalidatePath("/pick-lists");
+    return { ok: true, count: result.count };
+  } catch (error) {
+    console.error("Bulk Data Management clear failed", error);
+    return { error: "No records were cleared. Refresh Data Management and try again. If the problem continues, contact support." };
+  }
+}
 
 export async function hardDeleteMasterRecordAction(
   target: "organization" | "material" | "location",

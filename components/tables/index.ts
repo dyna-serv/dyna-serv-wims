@@ -7,3 +7,4 @@ export * from "./ItemsEnrollmentTable";
 export * from "./LocationsEnrollmentTable";
 export * from "./OrganizationLedgerTable";
 export * from "./WrrDocumentsTable";
+export * from "./ClearAllMasterData";

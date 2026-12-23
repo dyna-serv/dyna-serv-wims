@@ -4465,3 +4465,29 @@ available quantity, and selected quantity at readable sizes. Existing
 allocation ordering, approval checks, and quantity validation remain in use.
 Reviewed Apple HIG Typography, Layout, Accessibility, and Controls; applied
 relevant readability and adaptable-layout guidance for this web surface.
+
+## 2026-12-23 — Generate Pick List directly from the visible draft
+
+Removed the separate read-only review step. Operators can inspect the complete
+editable draft, all item lines, and FIFO/FEFO allocations before using the
+single Generate Pick List action. Required expiry acknowledgements remain in
+the submission form. The existing atomic server commitment revalidates all
+items and reservations; confirmed generation returns to the existing Pick
+List queue, and failed validation leaves draft state available. Reviewed Apple
+HIG Layout, Typography, Accessibility, Controls, and Feedback; applied the
+guidance to readable line review, responsive controls, visible blockers, and
+recoverable submission feedback.
+
+## 2026-12-23 — All-or-nothing Data Management clear controls
+
+Added full-section clear actions for Organizations, Materials, Locations, and
+current stock balances. Organization, Material, and Location clears stop if
+any target row has a foreign-key or audit-history reference. Current stock
+clearing directly deletes only eligible `lot_location_balances`, with
+`inventory.manage`, a reason, typed confirmation, a complete blocker scan,
+transaction locks, and a permanent before-state audit record per deleted
+balance. Any committed or pallet-linked balance blocks the entire stock clear;
+lots, transactions, pallet QR history, and previous audit records stay intact.
+Reviewed Apple HIG Alerts, Feedback, Modality, Layout, Typography, and
+Accessibility; applied relevant accessible web patterns for destructive
+confirmation, responsive dialogs, and result feedback.
