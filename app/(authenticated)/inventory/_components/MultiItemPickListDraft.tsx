@@ -9,7 +9,10 @@ import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type React
 import { useFormStatus } from "react-dom";
 import { createPortal } from "react-dom";
 import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, PackagePlus, Search, Trash2, Upload } from "@/components/ui/icons";
-import { DraImportReview, type ReviewedDraImport } from "./DraImportReview";
+import { parseDraDocumentAction } from "../_actions";
+import type { DraParseResult, ParsedDraRow } from "@/lib/parsers/dra-parser";
+import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
+import { ItemForm } from "../../master-data/items/_components/item-form";
 import { boxesToPieces, piecesToBoxes } from "@/lib/inventory/quantities";
 import { buildAllocationPlan, orderLotLocationRows, type AllocationPlan } from "@/lib/withdrawal/allocation";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
@@ -55,6 +58,10 @@ type DraftLine = {
   manualAllocations: Array<{ balanceId: string; boxes: string }>;
   customerItemCode: string;
   importedSourceRow?: number;
+  importedSourceCode?: string;
+  importedSourceDescription?: string;
+  importedRawQuantity?: number;
+  importedQuantityUnit?: "boxes" | "units";
   unmappedItemCode?: string;
   unmappedDescription?: string;
   unmappedQuantity?: number;
@@ -105,6 +112,8 @@ type FifoBoxAllocation = {
 
 type CatalogItem = {
   itemId: string;
+  organizationId?: string | null;
+  flowType?: string;
   itemCode: string;
   itemName: string;
   categoryName?: string | null;
@@ -245,18 +254,25 @@ function PickListItemSearch({
   catalog,
   flowType,
   selectedItemId,
+  importedItemCode,
+  canEnroll,
+  onEnroll,
   onSelectItem,
   disabled = false,
 }: {
   catalog: CatalogItem[];
   flowType: string;
   selectedItemId: string;
+  importedItemCode?: string;
+  canEnroll?: boolean;
+  onEnroll?: () => void;
   onSelectItem: (itemId: string) => void;
   disabled?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -265,8 +281,9 @@ function PickListItemSearch({
 
   useEffect(() => {
     if (selectedItem) setInputValue(itemCodeFor(selectedItem, flowType));
+    else if (importedItemCode) setInputValue(importedItemCode);
     setActiveIndex(-1);
-  }, [flowType, selectedItem]);
+  }, [flowType, importedItemCode, selectedItem]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -336,6 +353,7 @@ function PickListItemSearch({
       <div className="relative flex items-center">
         <Search className="absolute left-3 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
         <input
+          ref={inputRef}
           type="text"
           disabled={disabled}
           value={inputValue}
@@ -396,6 +414,15 @@ function PickListItemSearch({
           <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
       </div>
+
+      {!selectedItem && importedItemCode && !disabled && <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => {
+          setIsOpen(true);
+          inputRef.current?.focus();
+          inputRef.current?.select();
+        }} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Select Existing Item</button>
+        {canEnroll && <button type="button" onClick={onEnroll} className="min-h-9 rounded-lg bg-brand-navy px-3 text-xs font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Add to Master Data</button>}
+      </div>}
 
       {isOpen && !disabled && menuPosition && typeof document !== "undefined" && createPortal(
         <div
@@ -600,8 +627,8 @@ export function MultiItemPickListDraft({
     stock.forEach((row) => {
       if (row.organizationId) unique.set(row.organizationId, row.organizationName ?? row.organizationId);
     });
-    return [...unique].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-  }, [stock]);
+    return [...unique].map(([id, name]) => ({ id, name, code: customers.find((party) => party.id === id)?.code })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [customers, stock]);
 
   const [organizationId, setOrganizationId] = useState("");
   const [customerPartyId, setCustomerPartyId] = useState("");
@@ -614,12 +641,16 @@ export function MultiItemPickListDraft({
   const [openAllocationLineIds, setOpenAllocationLineIds] = useState<Set<string>>(() => new Set());
   const [activeId, setActiveId] = useState("draft-line-1");
   const [category, setCategory] = useState("");
+  const [enrolledItems, setEnrolledItems] = useState<CatalogItem[]>([]);
+  const [enrollment, setEnrollment] = useState<{ lineId: string; options: NonNullable<Awaited<ReturnType<typeof import("../../master-data/items/_actions").loadDraEnrollmentOptions>>> } | null>(null);
+  const [enrollmentLoading, setEnrollmentLoading] = useState(false);
+  const [enrollmentMessage, setEnrollmentMessage] = useState("");
   const [review, setReview] = useState<{ request: string; generationRequestId: string } | null>(null);
   const [overrideKey] = useState(() => crypto.randomUUID());
   const reviewRef = useRef<HTMLHeadingElement>(null);
   const editorRef = useRef<HTMLHeadingElement>(null);
-  const [draFile, setDraFile] = useState<File | null>(null);
   const [draDragOver, setDraDragOver] = useState(false);
+  const [draImporting, setDraImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<{ type: "success" | "warning" | "error"; message: string; details?: string[] } | null>(null);
   const [showAllUnmappedLines, setShowAllUnmappedLines] = useState(false);
   const visibleCustomers = useMemo(() => customers.filter((customer) =>
@@ -641,8 +672,10 @@ export function MultiItemPickListDraft({
     stock
       .filter((row) => row.organizationId === organizationId && row.flowType === flowType)
       .forEach((row) => grouped.set(row.itemId, [...(grouped.get(row.itemId) ?? []), row]));
-    return [...grouped.values()].map((sources): CatalogItem => ({
+    const availableItems = [...grouped.values()].map((sources): CatalogItem => ({
       itemId: sources[0].itemId,
+      organizationId: sources[0].organizationId,
+      flowType: sources[0].flowType,
       itemCode: sources[0].itemCode,
       itemName: sources[0].itemName,
       categoryName: sources[0].categoryName,
@@ -655,7 +688,9 @@ export function MultiItemPickListDraft({
       isPerishable: sources[0].isPerishable ?? false,
       sources: orderedSourcesForItem(sources, sources[0].isPerishable ?? false),
     }));
-  }, [flowType, organizationId, stock]);
+    const addedItems = enrolledItems.filter((item) => item.organizationId === organizationId && item.flowType === flowType);
+    return [...availableItems, ...addedItems.filter((item) => !availableItems.some((candidate) => candidate.itemId === item.itemId))];
+  }, [enrolledItems, flowType, organizationId, stock]);
 
   const lineDetails = lines.map((line) => {
     const item = catalog.find((candidate) => candidate.itemId === line.itemId);
@@ -947,7 +982,11 @@ export function MultiItemPickListDraft({
   };
   const handleOrganization = (value: string) => {
     setOrganizationId(value);
-    resetDraft();
+    const keepImportedLines = lines.some((line) => line.importedSourceRow !== undefined);
+    if (keepImportedLines) {
+      setOpenAllocationLineIds(new Set());
+      setCategory("");
+    } else resetDraft();
     if (!value) {
       setFlowType("");
       return;
@@ -959,84 +998,218 @@ export function MultiItemPickListDraft({
       setFlowType(availableFlows[0]);
       setCustomerPartyId(availableFlows[0] === "vmi" || availableFlows[0] === "supplies" ? value : "");
       setEndCustomerPartyId(availableFlows[0] === "supplies" ? value : "");
+      if (keepImportedLines) {
+        const sources = stock.filter((row) => row.organizationId === value && row.flowType === availableFlows[0]);
+        const uniqueItems = [...new Map(sources.map((source) => [source.itemId, source])).values()];
+        setLines((current) => current.map((line) => {
+          if (line.importedSourceRow === undefined) return line;
+          const match = matchItemAgainstCatalog({ itemCode: line.importedSourceCode, customerItemCode: line.customerItemCode, description: line.importedSourceDescription }, uniqueItems.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName })));
+          const matched = isAutomaticIdentity(match) ? uniqueItems.find((item) => item.itemId === match.bestMatch?.item.id) : undefined;
+          const boxes = matched ? line.importedQuantityUnit === "boxes" ? line.importedRawQuantity ?? 0 : line.importedRawQuantity && matched.spq > 0 && line.importedRawQuantity % matched.spq === 0 ? line.importedRawQuantity / matched.spq : 0 : 0;
+          return { ...line, itemId: matched?.itemId ?? "", boxes: matched ? String(boxes || "") : line.importedQuantityUnit === "boxes" ? String(line.importedRawQuantity || "") : "", manualAllocations: [], sourceBalanceId: "", customerItemCode: line.customerItemCode, unmappedItemCode: matched ? undefined : line.importedSourceCode, unmappedDescription: matched ? undefined : line.importedSourceDescription, unmappedQuantity: line.importedRawQuantity, unmappedQuantityUnit: line.importedQuantityUnit };
+        }));
+      }
     } else {
       setFlowType("");
       setCustomerPartyId("");
       setEndCustomerPartyId("");
     }
   };
-  function acceptDraFile(file?: File) {
-    // Permit the same file to be selected after cancelling or correcting it.
-    if (file) setDraFile(file);
+  function resolveHeaderName<T extends { id: string; name: string; code?: string }>(value: string | undefined, options: T[]): T | undefined {
+    const normalized = value?.trim().toLocaleLowerCase();
+    if (!normalized) return undefined;
+    const matches = options.filter((option) => [option.name, option.code, option.id]
+      .some((candidate) => candidate?.trim().toLocaleLowerCase() === normalized));
+    return matches.length === 1 ? matches[0] : undefined;
   }
+
+  function mapDraRow(row: ParsedDraRow, sourceIndex: number, availableStock: StockSource[]) {
+    const itemCatalog = [...new Map(availableStock.map((source) => [source.itemId, source])).values()];
+    const match = matchItemAgainstCatalog(
+      { itemCode: row.itemCode, customerItemCode: row.customerItemCode, description: row.itemDescription },
+      itemCatalog.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName })),
+    );
+    const item = isAutomaticIdentity(match) ? itemCatalog.find((candidate) => candidate.itemId === match.bestMatch?.item.id) : undefined;
+    const quantityUnit: "boxes" | "units" = row.packageCount !== undefined || /^(?:box(?:es)?|ctns?|cartons?|pkgs?|packages?)$/i.test(row.uom?.trim() ?? "") ? "boxes" : "units";
+    const rawQuantity = row.packageCount ?? row.requestedQty ?? 0;
+    const boxes = item
+      ? quantityUnit === "boxes" ? rawQuantity : item.spq > 0 && rawQuantity % item.spq === 0 ? rawQuantity / item.spq : 0
+      : quantityUnit === "boxes" ? rawQuantity : 0;
+    return {
+      item,
+      rawQuantity,
+      quantityUnit,
+      boxes,
+      sourceRow: row.sourceRow ?? sourceIndex + 1,
+      code: row.itemCode?.trim() || row.customerItemCode?.trim() || "",
+      description: row.itemDescription?.trim() || "",
+      customerItemCode: row.customerItemCode?.trim() || "",
+    };
+  }
+
+  async function importDraFile(file?: File) {
+    if (!file || draImporting) return;
+    setDraImporting(true);
+    setImportSummary(null);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const response = await parseDraDocumentAction(form);
+      if (!response.ok || !response.parseResult) {
+        setImportSummary({ type: "error", message: response.error ?? "The DRA could not be read. Choose another file and try again." });
+        return;
+      }
+      const parsed: DraParseResult = response.parseResult;
+      if (parsed.rows.length === 0) {
+        setImportSummary({ type: "error", message: parsed.errors[0] ?? parsed.warnings[0] ?? "No DRA line items were found. Choose a file with item codes and requested quantities." });
+        return;
+      }
+      const hasDraft = lines.some((line) => line.itemId || line.boxes || line.customerItemCode || line.manualAllocations.length > 0);
+      if (hasDraft && !window.confirm("Replace the current draft with the imported DRA lines? Your current draft entries will be discarded.")) return;
+
+      const requestedOrganization = resolveHeaderName(parsed.header.requestingOrganization, organizations);
+      const nextOrganizationId = requestedOrganization?.id ?? organizationId;
+      const availableFlows = (["vmi", "trading", "supplies"] as const).filter((flow) => stock.some((source) => source.organizationId === nextOrganizationId && source.flowType === flow));
+      const nextFlow = availableFlows.length === 1 ? availableFlows[0] : availableFlows.includes(flowType as typeof availableFlows[number]) ? flowType as typeof availableFlows[number] : "";
+      const recipientOptions = nextFlow === "vmi" ? endCustomers : nextFlow === "trading" ? customers.filter((party) => party.relationship === "trading_customer") : [];
+      const requestedRecipient = resolveHeaderName(parsed.header.recipientOrganization, recipientOptions);
+      const nextCustomerPartyId = nextFlow === "trading" ? requestedRecipient?.id ?? (customerPartyId && recipientOptions.some((party) => party.id === customerPartyId) ? customerPartyId : "") : nextFlow === "supplies" ? nextOrganizationId : nextOrganizationId;
+      const nextEndCustomerPartyId = nextFlow === "vmi" ? requestedRecipient?.id ?? (endCustomerPartyId && recipientOptions.some((party) => party.id === endCustomerPartyId) ? endCustomerPartyId : "") : nextFlow === "supplies" ? nextOrganizationId : "";
+      const availableStock = stock.filter((source) => source.organizationId === nextOrganizationId && source.flowType === nextFlow);
+    const remainingByBalance = new Map(availableStock.map((source) => [source.balanceId, source.availableQty]));
+    const nextLines: DraftLine[] = [];
+    const warnings: string[] = [];
+      let allocated = 0;
+      let unmapped = 0;
+      parsed.rows.forEach((row, index) => {
+        const request = mapDraRow(row, index, availableStock);
+        const boxes = request.boxes;
+        const sources = request.item
+          ? availableStock.filter((source) => source.itemId === request.item?.itemId)
+            .map((source) => ({ ...source, availableQty: remainingByBalance.get(source.balanceId) ?? 0 }))
+          : [];
+        const allocations = request.item
+          ? allocateDefaultFifoLocation(orderedSourcesForItem(sources, sources[0]?.isPerishable ?? false), boxes, sources[0]?.isPerishable ?? false)
+          : [];
+        const allocatedBoxes = allocations.reduce((sum, allocation) => sum + Number(allocation.boxes), 0);
+        for (const allocation of allocations) {
+          const source = sources.find((candidate) => candidate.balanceId === allocation.balanceId);
+          if (source) remainingByBalance.set(source.balanceId, Math.max(0, source.availableQty - Number(allocation.boxes) * source.spq));
+        }
+        if (request.item && allocatedBoxes < boxes) warnings.push(`${sources[0]?.itemCode ?? request.item.itemCode}: requested ${boxes}, allocated ${allocatedBoxes}, short ${boxes - allocatedBoxes} boxes. Review the allocation before generating the pick list.`);
+        if (!request.item) {
+          unmapped += 1;
+          warnings.push(`DRA row ${request.sourceRow} needs an item match${request.code ? ` (${request.code})` : ""}. Select an enrolled item in the draft.`);
+        }
+        if (request.item && request.quantityUnit === "units" && request.rawQuantity > 0 && !boxes) warnings.push(`DRA row ${request.sourceRow}: ${request.rawQuantity} units do not match ${request.item.spq} units per box. Enter the intended box quantity before generating.`);
+        if (!request.rawQuantity || request.rawQuantity < 0 || !Number.isSafeInteger(request.rawQuantity)) warnings.push(`DRA row ${request.sourceRow} has an invalid or missing quantity. Correct it in the draft before generating.`);
+        nextLines.push({ id: crypto.randomUUID(), itemId: request.item?.itemId ?? "", boxes: request.item ? String(boxes || "") : request.quantityUnit === "boxes" ? String(boxes || "") : "", sourceBalanceId: "", manualSplit: true, manualAllocations: allocations, customerItemCode: request.customerItemCode, importedSourceRow: request.sourceRow, importedSourceCode: request.code, importedSourceDescription: request.description, importedRawQuantity: request.rawQuantity, importedQuantityUnit: request.quantityUnit, ...(!request.item ? { unmappedItemCode: request.code, unmappedDescription: request.description, unmappedQuantity: request.rawQuantity, unmappedQuantityUnit: request.quantityUnit } : {}) });
+        allocated += allocatedBoxes;
+      });
+      setOrganizationId(nextOrganizationId);
+      setFlowType(nextFlow);
+      setCustomerPartyId(nextCustomerPartyId);
+      setEndCustomerPartyId(nextEndCustomerPartyId);
+      setLines(nextLines);
+      setActiveId(nextLines[0]?.id ?? "");
+      setReview(null);
+      setCategory("");
+      setOpenAllocationLineIds(new Set());
+      setShowAllUnmappedLines(false);
+      const headerWarning = parsed.header.requestingOrganization && !requestedOrganization ? `Organization “${parsed.header.requestingOrganization}” was not matched automatically. Select the correct organization before resolving items.` : "";
+      const recipientWarning = parsed.header.recipientOrganization && !requestedRecipient ? `Recipient “${parsed.header.recipientOrganization}” was not matched automatically. Review the recipient field.` : "";
+      setImportSummary({ type: warnings.length || parsed.warnings.length || parsed.errors.length || headerWarning || recipientWarning ? "warning" : "success",
+        message: `Imported ${nextLines.length} line(s) from ${file.name} into the draft. ${unmapped} item(s) need mapping; ${allocated} box(es) are allocated in the FIFO preview. Review all lines and allocations before generating the pick list.`, details: [...(headerWarning ? [headerWarning] : []), ...(recipientWarning ? [recipientWarning] : []), ...parsed.errors, ...parsed.warnings, ...warnings] });
+    } catch {
+      setImportSummary({ type: "error", message: "The DRA could not be imported. Your current draft is still available; try the file again or choose another copy." });
+    } finally {
+      setDraImporting(false);
+    }
+  }
+
   function handleDraImport(event: React.ChangeEvent<HTMLInputElement>) {
-    acceptDraFile(event.target.files?.[0]);
+    void importDraFile(event.target.files?.[0]);
     event.target.value = "";
   }
   function handleDraDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDraDragOver(false);
-    acceptDraFile(event.dataTransfer.files?.[0]);
+    void importDraFile(event.dataTransfer.files?.[0]);
   }
 
-  function applyDraImport(review: ReviewedDraImport) {
-    const hasDraft = lines.some((line) => line.itemId || line.boxes || line.customerItemCode || line.manualAllocations.length > 0);
-    if (hasDraft && !window.confirm("Replace the current draft with the reviewed DRA lines? Your current draft entries will be discarded.")) return;
-    const availableStock = stock.filter((source) => source.organizationId === review.organizationId && source.flowType === review.flowType);
-    const remainingByBalance = new Map(availableStock.map((source) => [source.balanceId, source.availableQty]));
-    const nextLines: DraftLine[] = [];
-    const warnings: string[] = [];
-    let requested = 0;
-    let allocated = 0;
-    for (const request of review.rows) {
-      const boxes = request.itemId ? request.boxes : request.quantityUnit === "boxes" ? request.rawQuantity : 0;
-      const sources = request.itemId ? availableStock.filter((source) => source.itemId === request.itemId)
-        .map((source) => ({ ...source, availableQty: remainingByBalance.get(source.balanceId) ?? 0 })) : [];
-      const allocations = request.itemId
-        ? allocateDefaultFifoLocation(orderedSourcesForItem(sources, sources[0]?.isPerishable ?? false), boxes, sources[0]?.isPerishable ?? false)
-        : [];
-      const allocatedBoxes = allocations.reduce((sum, allocation) => sum + Number(allocation.boxes), 0);
-      for (const allocation of allocations) {
-        const source = sources.find((candidate) => candidate.balanceId === allocation.balanceId);
-        if (source) remainingByBalance.set(source.balanceId, Math.max(0, source.availableQty - Number(allocation.boxes) * source.spq));
-      }
-      if (request.itemId && allocatedBoxes < request.boxes) warnings.push(`${sources[0]?.itemCode ?? request.itemId}: requested ${request.boxes}, allocated ${allocatedBoxes}, short ${request.boxes - allocatedBoxes} boxes. Receive or locate stock, or intentionally reduce demand before generating the pick list.`);
-      nextLines.push({ id: crypto.randomUUID(), itemId: request.itemId, boxes: request.itemId || request.quantityUnit === "boxes" ? String(boxes) : "", sourceBalanceId: "", manualSplit: true, manualAllocations: allocations, customerItemCode: request.customerItemCode, importedSourceRow: request.sourceRow, ...(request.itemId ? {} : { unmappedItemCode: request.itemCode, unmappedDescription: request.itemDescription, unmappedQuantity: request.rawQuantity, unmappedQuantityUnit: request.quantityUnit }) });
-      requested += request.rawQuantity;
-      allocated += allocatedBoxes;
+  async function openEnrollment(lineId: string) {
+    if (!canEnrollItems || !organizationId || enrollmentLoading) return;
+    setEnrollmentMessage("");
+    setEnrollmentLoading(true);
+    try {
+      const { loadDraEnrollmentOptions } = await import("../../master-data/items/_actions");
+      const options = await loadDraEnrollmentOptions(organizationId);
+      if (options) setEnrollment({ lineId, options });
+      else setEnrollmentMessage("Material enrollment requires material management access for this Organization. Ask an authorized user to enroll the material.");
+    } catch {
+      setEnrollmentMessage("Enrollment could not be opened. Check your connection and try again.");
+    } finally {
+      setEnrollmentLoading(false);
     }
-    setOrganizationId(review.organizationId);
-    setFlowType(review.flowType);
-    setCustomerPartyId(review.customerPartyId);
-    setEndCustomerPartyId(review.endCustomerPartyId);
-    setLines(nextLines);
-    setActiveId(nextLines[0]?.id ?? "");
-    setReview(null);
-    setCategory("");
-    setOpenAllocationLineIds(new Set());
-    setShowAllUnmappedLines(false);
-    setDraFile(null);
-    setImportSummary({ type: warnings.length || review.excludedCount ? "warning" : "success",
-      message: `Imported ${nextLines.length} line(s) from ${review.fileName} into the draft: ${requested} boxes requested, ${allocated} allocated in preview. ${review.excludedCount} source row(s) explicitly excluded. Review the lot and location allocations before generating the pick list.`, details: warnings });
   }
+
+  const enrollmentLine = enrollment ? lines.find((line) => line.id === enrollment.lineId) : undefined;
 
   return (
     <div className="space-y-4">
-      {draFile && <DraImportReview file={draFile} stock={stock} customers={customers} endCustomers={endCustomers} canEnrollItems={canEnrollItems}
-        initialOrganizationId={organizationId} initialFlowType={flowType} initialCustomerPartyId={customerPartyId} initialEndCustomerPartyId={endCustomerPartyId}
-        onApply={applyDraImport} onCancel={() => setDraFile(null)} />}
+      {enrollment && enrollmentLine && <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-900/60 p-2 sm:p-6">
+        <section role="dialog" aria-modal="true" aria-labelledby="pick-enroll-title" className="max-h-[94dvh] w-full max-w-5xl overflow-y-auto rounded-xl bg-surface-white p-4 text-on-surface shadow-elevation-2 sm:p-6">
+          <h2 id="pick-enroll-title" className="mb-4 font-heading text-lg font-bold text-brand-navy">Enroll material from DRA line {enrollmentLine.importedSourceRow}</h2>
+          <ItemForm categories={enrollment.options.categories} supplierParties={enrollment.options.supplierParties}
+            initialPartyId={organizationId} initialCode={enrollmentLine.importedSourceCode}
+            initialValues={{ name: enrollmentLine.importedSourceDescription, description: enrollmentLine.importedSourceDescription, customerItemCode: enrollmentLine.customerItemCode, spq: "1" }}
+            suggestedGenericCode={enrollment.options.nextGenericCode} suggestedDsgcCode={enrollment.options.nextDsgcCode}
+            cancelHref="#" onCancel={() => setEnrollment(null)} action={async (_, data) => {
+              const { saveCatalogItem } = await import("../../master-data/items/_actions");
+              let saved;
+              try { saved = await saveCatalogItem(data); } catch { return { error: "Material enrollment could not be confirmed. Check the catalog before retrying." }; }
+              if (!saved.itemId) return saved;
+              const value = (field: string) => String(data.get(field) ?? "");
+              const spq = Number(value("spq")) || 1;
+              const item: CatalogItem = {
+                itemId: saved.itemId,
+                organizationId,
+                flowType,
+                itemCode: value("code"),
+                itemName: value("name"),
+                categoryName: enrollment.options.categories.find((entry) => entry.id === value("categoryId"))?.name,
+                supplierItemCode: value("supplierItemCode"),
+                dsgcItemNumber: value("dsgcItemNumber"),
+                customerItemCode: value("customerItemCode"),
+                uom: value("uom") || "piece",
+                spq,
+                volumeCbm: value("volumeCbm"),
+                isPerishable: value("isPerishable") === "true",
+                sources: [],
+              };
+              setEnrolledItems((current) => [...current.filter((candidate) => candidate.itemId !== item.itemId), item]);
+              const raw = enrollmentLine.importedRawQuantity ?? 0;
+              const boxes = enrollmentLine.importedQuantityUnit === "boxes" ? raw : raw > 0 && raw % spq === 0 ? raw / spq : 0;
+              setLines((current) => current.map((line) => line.id === enrollmentLine.id ? { ...line, itemId: item.itemId, boxes: String(boxes || ""), manualAllocations: [], sourceBalanceId: "", unmappedItemCode: undefined, unmappedDescription: undefined } : line));
+              setEnrollment(null);
+              setEnrollmentMessage("Material enrolled and mapped. Receive stock before allocating this material.");
+              return saved;
+            }} />
+        </section>
+      </div>}
       {!reviewed && <section aria-labelledby="dra-import-heading" onDragEnter={(event) => { event.preventDefault(); setDraDragOver(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraDragOver(false); }} onDrop={handleDraDrop} className={`space-y-3 rounded-2xl border-2 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs transition-colors ${draDragOver ? "border-brand-navy bg-brand-navy/5" : "border-blue-200/80"}`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 id="dra-import-heading" className="font-heading text-lg font-bold text-brand-navy">Import DRA</h2>
-            <p className="mt-1 font-body text-sm text-text-grey">Drop an Excel, CSV, or PDF here, or choose a file to review and map its items.</p>
+            <p className="mt-1 font-body text-sm text-text-grey">Drop an Excel, CSV, or PDF here, or choose a file. Its detected lines fill this draft directly; unmatched items stay here for resolution.</p>
           </div>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white focus-within:ring-2 focus-within:ring-brand-navy focus-within:ring-offset-2">
-            <Upload size={16} aria-hidden="true" /> Import DRA
-            <input type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv" className="sr-only" onChange={handleDraImport} />
+          <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white focus-within:ring-2 focus-within:ring-brand-navy focus-within:ring-offset-2 ${draImporting ? "cursor-wait opacity-70" : ""}`}>
+            <Upload size={16} aria-hidden="true" /> {draImporting ? "Importing DRA…" : "Import DRA"}
+            <input type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv" className="sr-only" onChange={handleDraImport} disabled={draImporting} />
           </label>
         </div>
         {/* DRA Import Feedback Banner */}
+        {draImporting && <p role="status" aria-live="polite" className="text-sm font-semibold text-brand-navy">Reading DRA and filling the draft…</p>}
         {importSummary && (
           <div
             className={`flex items-center justify-between rounded-lg px-3 py-2 border font-body text-xs ${
@@ -1071,6 +1244,7 @@ export function MultiItemPickListDraft({
             </button>
           </div>
         )}
+        {(enrollmentLoading || enrollmentMessage) && <p role="status" aria-live="polite" className="text-xs font-semibold text-slate-700">{enrollmentLoading ? "Opening material enrollment…" : enrollmentMessage}</p>}
         {lines.some((line) => line.importedSourceRow !== undefined) && <section aria-label="Parsed DRA lines" className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="flex items-center gap-2 font-bold"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600" />{lines.filter((line) => line.importedSourceRow !== undefined).length} line item(s) parsed and applied below from document</span>
@@ -1233,12 +1407,15 @@ export function MultiItemPickListDraft({
                       Customer Part Number
                       <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
                     </label>
-                    <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
-                      Internal Item Code
+                    <div className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                      <span>Internal Item Code</span>
                       <PickListItemSearch
                         catalog={category ? catalog.filter((candidate) => candidate.categoryName === category || candidate.itemId === line.itemId) : catalog}
                         flowType={flowType}
                         selectedItemId={line.itemId}
+                        importedItemCode={line.unmappedItemCode}
+                        canEnroll={canEnrollItems}
+                        onEnroll={() => void openEnrollment(line.id)}
                         onSelectItem={(itemId) => {
                           const selectedItem = catalog.find((candidate) => candidate.itemId === itemId);
                           const resolvedBoxes = line.unmappedQuantityUnit === "units" && selectedItem?.spq
@@ -1259,7 +1436,7 @@ export function MultiItemPickListDraft({
                         }}
                         disabled={!canEditLines}
                       />
-                    </label>
+                    </div>
                     <div className="grid grid-cols-2 gap-3">
                       <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                         Qty (Boxes)
