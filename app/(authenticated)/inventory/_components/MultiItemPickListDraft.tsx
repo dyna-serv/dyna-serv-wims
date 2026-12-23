@@ -5,10 +5,11 @@ import { evaluateExpiry, type ExpiryPolicy, type ExpiryReviewLine } from "@/lib/
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
 import { PackConversionSummary } from "@/components/inventory/PackConversionSummary";
 
-import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { createPortal } from "react-dom";
-import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, PackagePlus, Search, Trash2, Upload } from "@/components/ui/icons";
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRight, PackagePlus, Search, Trash2 } from "@/components/ui/icons";
+import { FileImportDialog } from "@/components/ui/FileImportDialog";
 import { parseDraDocumentAction } from "../_actions";
 import type { DraParseResult, ParsedDraRow } from "@/lib/parsers/dra-parser";
 import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
@@ -652,7 +653,6 @@ export function MultiItemPickListDraft({
   const reviewRef = useRef<HTMLHeadingElement>(null);
   const editorRef = useRef<HTMLHeadingElement>(null);
   const lineRefs = useRef(new Map<string, HTMLFieldSetElement>());
-  const [draDragOver, setDraDragOver] = useState(false);
   const [draImporting, setDraImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<{ type: "success" | "warning" | "error"; message: string; details?: string[] } | null>(null);
   const [showAllUnmappedLines, setShowAllUnmappedLines] = useState(false);
@@ -1140,12 +1140,6 @@ export function MultiItemPickListDraft({
     void importDraFile(event.target.files?.[0]);
     event.target.value = "";
   }
-  function handleDraDrop(event: DragEvent<HTMLElement>) {
-    event.preventDefault();
-    setDraDragOver(false);
-    void importDraFile(event.dataTransfer.files?.[0]);
-  }
-
   async function openEnrollment(lineId: string) {
     if (!canEnrollItems || !organizationId || enrollmentLoading) return;
     setEnrollmentMessage("");
@@ -1210,16 +1204,13 @@ export function MultiItemPickListDraft({
             }} />
         </section>
       </div>}
-      {!reviewed && <section aria-labelledby="dra-import-heading" onDragEnter={(event) => { event.preventDefault(); setDraDragOver(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraDragOver(false); }} onDrop={handleDraDrop} className={`space-y-3 rounded-2xl border-2 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs transition-colors ${draDragOver ? "border-brand-navy bg-brand-navy/5" : "border-blue-200/80"}`}>
+      {!reviewed && <section aria-labelledby="dra-import-heading" className="space-y-3 rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-4 shadow-xs sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 id="dra-import-heading" className="font-heading text-lg font-bold text-brand-navy">Import DRA</h2>
-            <p className="mt-1 font-body text-sm text-text-grey">Drop an Excel, CSV, or PDF here, or choose a file. Its detected lines fill this draft directly; unmatched items stay here for resolution.</p>
+            <p className="mt-1 font-body text-sm text-text-grey">Upload a document to fill detected lines into this draft. Unmatched items stay here for resolution.</p>
           </div>
-          <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white focus-within:ring-2 focus-within:ring-brand-navy focus-within:ring-offset-2 ${draImporting ? "cursor-wait opacity-70" : ""}`}>
-            <Upload size={16} aria-hidden="true" /> {draImporting ? "Importing DRA…" : "Import DRA"}
-            <input type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv" className="sr-only" onChange={handleDraImport} disabled={draImporting} />
-          </label>
+          <FileImportDialog triggerLabel={draImporting ? "Importing DRA…" : "Import DRA"} title="Upload a DRA file" description="Choose or drop an Excel, CSV, or PDF document. Detected lines will fill this Pick List draft." accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv" fileTypes="Excel (.xlsx, .xls) · CSV · PDF" onFile={(file) => void importDraFile(file)} disabled={draImporting} />
         </div>
         {/* DRA Import Feedback Banner */}
         {draImporting && <p role="status" aria-live="polite" className="text-sm font-semibold text-brand-navy">Reading DRA and filling the draft…</p>}

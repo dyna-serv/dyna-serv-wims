@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition, type DragEvent } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/Alert";
+import { FileImportDialog } from "@/components/ui/FileImportDialog";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import type { SupplierPartyOption } from "@/lib/db/queries/items";
 import { confirmMaterialsImport, previewMaterialsImport, type BulkImportPreview } from "../_bulk-actions";
@@ -11,7 +12,6 @@ import { MASTER_DATA_FIELD, MASTER_DATA_FORM_ACTION_ROW, MASTER_DATA_PRIMARY_ACT
 
 export function BulkMaterialImportForm({ organizations }: { organizations: SupplierPartyOption[] }) {
   const [file, setFile] = useState<File | null>(null);
-  const [dragOver, setDragOver] = useState(false);
   const [partyId, setPartyId] = useState("");
   const [preview, setPreview] = useState<BulkImportPreview | null>(null);
   const [choices, setChoices] = useState<Record<number, string>>({});
@@ -27,12 +27,6 @@ export function BulkMaterialImportForm({ organizations }: { organizations: Suppl
     setChoices({});
     setError("");
   }
-  function dropFile(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    setDragOver(false);
-    chooseFile(event.dataTransfer.files?.[0]);
-  }
-
   function formData() {
     const data = new FormData();
     if (file) data.set("file", file);
@@ -89,13 +83,12 @@ export function BulkMaterialImportForm({ organizations }: { organizations: Suppl
       </SearchableSelect>
     </div>
     <div className="rounded-lg border border-brand-blue/20 bg-brand-blue/5 px-4 py-3 text-sm text-brand-navy">Inventory model is inherited from the organization. UOM is set to piece.</div>
-    <div onDragEnter={(event) => { event.preventDefault(); setDragOver(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOver(false); }} onDrop={dropFile} className={`rounded-xl border-2 border-dashed p-4 transition-colors ${dragOver ? "border-brand-navy bg-brand-navy/5" : "border-outline-variant bg-background"}`}>
-      <label htmlFor="file" className="mt-2 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-lg border border-outline-variant bg-surface-white p-3 text-center hover:border-brand-navy focus-within:ring-2 focus-within:ring-brand-navy/30">
+    <div className="space-y-2 rounded-xl border border-outline-variant bg-background p-4">
+      <div className="flex flex-wrap items-center gap-3">
         <span className="font-label text-label font-bold text-on-surface">Material CSV or Excel file <span className="text-brand-red">*</span></span>
-        <span className="font-semibold text-brand-navy">{file ? file.name : dragOver ? "Drop the material file to select it" : "Drop a CSV or Excel file here"}</span>
-        <span className="mt-1 text-sm text-text-grey">or choose a file · .csv, .xlsx, .xls</span>
-        <input id="file" type="file" required accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => chooseFile(event.target.files?.[0])} className="sr-only" />
-      </label>
+        <FileImportDialog triggerLabel={file ? "Choose a different file" : "Choose CSV or Excel file"} title="Upload material file" description="Choose or drop a CSV or Excel workbook to review material records before enrollment." accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" fileTypes="CSV · Excel (.xlsx, .xls)" onFile={chooseFile} />
+      </div>
+      {file && <p className="break-all text-sm font-semibold text-brand-navy" aria-live="polite">Selected: {file.name}</p>}
       <p className="mt-2 text-sm text-text-grey">Required column: ITEM CODE. Review every parsed row before enrollment.</p>
     </div>
     {preview && <>

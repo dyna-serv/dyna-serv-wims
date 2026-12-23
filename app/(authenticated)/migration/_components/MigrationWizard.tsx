@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition, type DragEvent } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   approveMigration,
   commitMigration,
@@ -26,6 +26,7 @@ import type {
   MigrationScopeSummary,
 } from "@/lib/migration/types";
 import { userFacingError } from "@/lib/ui/user-messages";
+import { FileImportDialog } from "@/components/ui/FileImportDialog";
 import { createClient } from "@/lib/supabase/client";
 import { MigrationPalletizeStep } from "./MigrationPalletizeStep";
 import { modelAwareMappingField } from "@/lib/migration/workbook-structure";
@@ -122,14 +123,11 @@ type MigrationReviewData = {
   }>;
 };
 export function MigrationWizard() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const dragDepthRef = useRef(0);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [discovery, setDiscovery] = useState<MigrationDiscoveryResult | null>(
     null,
   );
   const [file, setFile] = useState<File | null>(null);
-  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [columnOverrides, setColumnOverrides] = useState<ColumnOverride>({});
   const [fieldSources, setFieldSources] = useState<FieldSource>({});
   const [showAllSourceColumns, setShowAllSourceColumns] = useState(false);
@@ -175,29 +173,6 @@ export function MigrationWizard() {
     setBatchId(null);
     setReview(null);
     setCommitted(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  function handleFileDragEnter(event: DragEvent<HTMLElement>) {
-    event.preventDefault();
-    dragDepthRef.current += 1;
-    setIsDraggingFile(true);
-  }
-
-  function handleFileDragLeave(event: DragEvent<HTMLElement>) {
-    event.preventDefault();
-    dragDepthRef.current -= 1;
-    if (dragDepthRef.current <= 0) {
-      dragDepthRef.current = 0;
-      setIsDraggingFile(false);
-    }
-  }
-
-  function handleFileDrop(event: DragEvent<HTMLElement>) {
-    event.preventDefault();
-    dragDepthRef.current = 0;
-    setIsDraggingFile(false);
-    acceptWorkbook(event.dataTransfer.files?.[0]);
   }
   function updateColumnOverride(sheetName: string, columnIndex: number, field: string | null) {
     setColumnOverrides((current) => ({
@@ -595,51 +570,18 @@ export function MigrationWizard() {
               Add the complete workbook once. WIMS will check its sheets for you.
             </p>
           </div>
-          <div>
-            <label
-              htmlFor="migration-file"
-              className="block font-label text-label font-semibold text-on-surface"
-            >
-              File
-            </label>
-            <div
-              onDragEnter={handleFileDragEnter}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={handleFileDragLeave}
-              onDrop={handleFileDrop}
-              className={`mt-2 rounded-xl border-2 border-dashed p-5 text-center transition-colors sm:p-7 ${isDraggingFile ? "border-brand-blue bg-brand-blue/5" : "border-outline-variant bg-surface-white"}`}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                className="mx-auto h-8 w-8 text-brand-blue"
-              >
-                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5h14v-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <p className="mt-2 font-body text-body-sm font-semibold text-on-surface" aria-live="polite">
-                {file ? file.name : isDraggingFile ? "Drop the workbook to select it" : "Drag a workbook here"}
-              </p>
-              <p id="migration-file-help" className="mt-1 font-body text-body-sm text-text-grey">
-                {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · Ready to read` : "Excel (.xlsx, .xls) or CSV"}
-              </p>
-              <input
-                ref={fileInputRef}
-                id="migration-file"
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                aria-describedby="migration-file-help"
-                onChange={(event) => acceptWorkbook(event.target.files?.[0])}
-                className="sr-only"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="mt-4 min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold text-on-surface hover:bg-surface-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2"
-              >
-                {file ? "Choose a different file" : "Browse files"}
-              </button>
-            </div>
+          <div className="space-y-2">
+            <label className="block font-label text-label font-semibold text-on-surface">File</label>
+            <FileImportDialog
+              triggerLabel={file ? "Choose a different file" : "Choose workbook"}
+              title="Upload migration workbook"
+              description="Choose or drop an Excel workbook or CSV file. WIMS will check the workbook sheets before migration review."
+              accept=".xlsx,.xls,.csv"
+              fileTypes="Excel (.xlsx, .xls) · CSV"
+              onFile={acceptWorkbook}
+              triggerClassName="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-blue px-4 font-label text-label font-semibold text-white hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+            />
+            {file && <p className="break-all font-body text-body-sm text-text-grey" aria-live="polite">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB · Ready to read</p>}
           </div>
           <button
             type="button"

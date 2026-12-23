@@ -4440,3 +4440,15 @@ Drag and Drop, Entering Data, Layout, and Feedback, applying file-drop
 progress/state feedback as accessible web patterns; `/ui-ux-pro-max` guidance
 was applied for visible target affordance, keyboard-accessible file-picker
 fallback, and responsive layout.
+
+## 2026-12-23 — Centered file chooser for import actions
+
+Updated document and data import actions to open a compact centered dialog
+before file selection. The dialog supports both browsing and dropping a file;
+the chosen file then follows each importer's existing parse, validation, and
+review flow. Applied to New WRR CIPL, Pick List DRA, bulk Material CSV/Excel,
+and the active migration workbook wizard. Reviewed Apple HIG Modality and
+Sheets alongside Drag and Drop, Entering Data, and Feedback. The shared
+component keeps picker access keyboard-operable and uses the platform dialog
+focus behavior; `/ui-ux-pro-max` guidance was applied to compact responsive
+layout and clear file-type and progress feedback.
