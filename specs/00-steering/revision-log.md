@@ -4397,3 +4397,16 @@ balances directly. Apple HIG topics reviewed: Entering Data, Alerts, Action
 Sheets, and Feedback; local `/ui-ux-pro-max` guidance was reviewed. Focused unit
 tests and TypeScript passed. Real-PostgreSQL concurrency/rollback tests and
 hands-on responsive/accessibility review remain open.
+
+## 2026-12-23 — Restore direct CIPL fill on New WRR
+
+Approved and implemented `specs/07-incoming-receiving/amendment-inline-cipl-draft-fill-2026-12-23`.
+New WRR now parses Excel, CSV, and PDF directly into header fields and visible
+WRR line cards; it no longer gates population behind the CIPL import modal and
+Apply step. Unknown and ambiguous identities retain their source code,
+description, quantity, dates, and remarks in the draft and remain available to
+the existing inline item selection/enrollment controls. Identity auto-selection
+uses the unique high-confidence code match helper. Upload remains draft-only.
+HIG topics reviewed: Entering Data, Layout, Text Fields, and Feedback; local
+`/ui-ux-pro-max` guidance was reviewed. Focused parser-to-draft and line-card
+tests and TypeScript passed.

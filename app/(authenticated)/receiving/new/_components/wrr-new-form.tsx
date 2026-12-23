@@ -21,8 +21,8 @@ import Link from "next/link";
 import type { SupplierPartyOption, WrrItemOption } from "@/lib/db/queries/items";
 import { WrrLineItems, type ImportedWrrLine } from "./wrr-line-items";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
-import { CiPlImportModal } from "../../_components/CiPlImportModal";
-import { ChevronDown, ExternalLink, FileSpreadsheet, PlusCircle, Search } from "@/components/ui/icons";
+import { InlineCiplUpload } from "./InlineCiplUpload";
+import { ChevronDown, ExternalLink, PlusCircle, Search } from "@/components/ui/icons";
 import { useOfflineStatus } from "@/lib/offline/provider";
 import { saveWrrCreationDraft } from "../_actions";
 
@@ -65,7 +65,7 @@ interface WrrNewFormProps {
 export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems = false, initialDraft }: WrrNewFormProps & { initialDraft?: { id: string; payload: Record<string, string>; targetLineKey: string | null; resolvedItemId: string | null } }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const [catalogItems, setCatalogItems] = useState(itemOptions);
+  const catalogItems = itemOptions;
   const [importedLines, setImportedLines] = useState<ImportedWrrLine[]>(() => {
     if (!initialDraft) return [];
     const count = Number(initialDraft.payload.lineCount) || 0;
@@ -127,7 +127,6 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
   const [wrrId] = useState(() => initialDraft?.id ?? crypto.randomUUID());
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftError, setDraftError] = useState("");
-  const [showImportModal, setShowImportModal] = useState(false);
   // Storage path of the CIPL this form's lines were parsed from. Submitted
   // with the WRR so wrr_documents.cipl_file_url points at the source document
   // instead of the object being left unreferenced in the private bucket.
@@ -190,35 +189,28 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
       <input type="hidden" name="ciplFileUrl" value={ciplFileUrl ?? ""} />
 
       {/* ── Top Option: Fast Intake via Auto-Parse CIPL (Excel / PDF) ── */}
-      <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-linear-to-r from-blue-50/90 via-indigo-50/50 to-surface-white p-5 shadow-xs">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-surface-white shadow-xs">
-              <FileSpreadsheet className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-heading text-title-sm font-bold text-brand-navy">
-                  Auto-Parse Commercial Invoice / Packing List
-                </h2>
-              </div>
-              <p className="mt-0.5 font-body text-body-xs text-text-grey">
-                Upload an Excel spreadsheet (.xlsx, .csv) or PDF/image to automatically extract lines, quantities, and invoice references.
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              disabled={!vendorPartyId}
-              onClick={() => setShowImportModal(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-label font-bold text-surface-white shadow-xs hover:bg-brand-navy/90 motion-safe:active:scale-[0.98] transition-all focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              Auto-Parse Excel / PDF CIPL
-            </button>
-          </div>
-        </div>
+      <div className="space-y-3">
+        <InlineCiplUpload
+          wrrId={wrrId}
+          vendorPartyId={vendorPartyId}
+          itemOptions={catalogItems}
+          onApply={(header, lines, ciplFilePath) => {
+            if (header.ciplReference) {
+              const input = document.getElementById("commercialInvoiceNo") as HTMLInputElement | null;
+              if (input) input.value = header.ciplReference;
+            }
+            if (header.ipNumber) {
+              const input = document.getElementById("ipNumber") as HTMLInputElement | null;
+              if (input) input.value = header.ipNumber;
+            }
+            if (header.mawbMbl) {
+              const input = document.getElementById("mawbMblNumber") as HTMLInputElement | null;
+              if (input) input.value = header.mawbMbl;
+            }
+            setImportedLines(lines.map((line) => ({ ...line })));
+            setCiplFileUrl(ciplFilePath);
+          }}
+        />
 
         {importedLines.length > 0 && (
           <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-medium text-emerald-900">
@@ -234,35 +226,6 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
           </div>
         )}
       </div>
-
-      {showImportModal && (
-        <CiPlImportModal
-          wrrId={wrrId}
-          vendorPartyId={vendorPartyId}
-          itemOptions={catalogItems}
-          onCatalogRefresh={(items) => setCatalogItems((previous) => [
-            ...previous.filter((item) => item.defaultSupplierPartyId !== vendorPartyId),
-            ...items,
-          ])}
-          onClose={() => setShowImportModal(false)}
-          onApply={(header, lines, ciplFilePath) => {
-            if (header.ciplReference) {
-              const ciplInput = document.getElementById("commercialInvoiceNo") as HTMLInputElement | null;
-              if (ciplInput) ciplInput.value = header.ciplReference;
-            }
-            if (header.ipNumber) {
-              const ipInput = document.getElementById("ipNumber") as HTMLInputElement | null;
-              if (ipInput) ipInput.value = header.ipNumber;
-            }
-            if (header.mawbMbl) {
-              const mawbInput = document.getElementById("mawbMblNumber") as HTMLInputElement | null;
-              if (mawbInput) mawbInput.value = header.mawbMbl;
-            }
-            setImportedLines(lines.map((line) => ({ ...line, itemWasMatched: Boolean(line.itemId), isImportedSource: true })));
-            setCiplFileUrl(ciplFilePath);
-          }}
-        />
-      )}
 
       {/* Header section — clean card container */}
       <div className="rounded-2xl border border-slate-200/80 bg-surface-white p-6 shadow-xs">
