@@ -1030,7 +1030,7 @@ export function MultiItemPickListDraft({
           const match = matchItemAgainstCatalog({ itemCode: line.importedSourceCode, customerItemCode: line.customerItemCode, description: line.importedSourceDescription }, uniqueItems.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName })));
           const matched = isAutomaticIdentity(match) ? uniqueItems.find((item) => item.itemId === match.bestMatch?.item.id) : undefined;
           const boxes = matched ? line.importedQuantityUnit === "boxes" ? line.importedRawQuantity ?? 0 : line.importedRawQuantity && matched.spq > 0 && line.importedRawQuantity % matched.spq === 0 ? line.importedRawQuantity / matched.spq : 0 : 0;
-          return { ...line, itemId: matched?.itemId ?? "", boxes: matched ? String(boxes || "") : line.importedQuantityUnit === "boxes" ? String(line.importedRawQuantity || "") : "", manualAllocations: [], sourceBalanceId: "", customerItemCode: line.customerItemCode, unmappedItemCode: matched ? undefined : line.importedSourceCode, unmappedDescription: matched ? undefined : line.importedSourceDescription, unmappedQuantity: line.importedRawQuantity, unmappedQuantityUnit: line.importedQuantityUnit };
+          return { ...line, itemId: matched?.itemId ?? "", boxes: matched ? String(boxes || "") : line.importedQuantityUnit === "boxes" ? String(line.importedRawQuantity || "") : "", manualAllocations: [], sourceBalanceId: "", customerItemCode: matched?.customerItemCode ?? "", unmappedItemCode: matched ? undefined : line.importedSourceCode, unmappedDescription: matched ? undefined : line.importedSourceDescription, unmappedQuantity: line.importedRawQuantity, unmappedQuantityUnit: line.importedQuantityUnit };
         }));
       }
     } else {
@@ -1067,7 +1067,7 @@ export function MultiItemPickListDraft({
       sourceRow: row.sourceRow ?? sourceIndex + 1,
       code: row.itemCode?.trim() || row.customerItemCode?.trim() || "",
       description: row.itemDescription?.trim() || "",
-      customerItemCode: row.customerItemCode?.trim() || "",
+      customerItemCode: item?.customerItemCode ?? "",
     };
   }
 
@@ -1362,10 +1362,6 @@ export function MultiItemPickListDraft({
                 <Trash2 size={18} aria-hidden="true" />
               </button>
             </div>
-            <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
-                      Customer Part Number
-                      <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
-                    </label>
                     <div className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       <span>Internal Item Code</span>
                       <PickListItemSearch
@@ -1396,6 +1392,10 @@ export function MultiItemPickListDraft({
                         disabled={!canEditLines}
                       />
                     </div>
+                    <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
+                      Customer Part Number
+                      <input aria-label="Customer part number from Data Management" title="Inherited from the selected Data Management item" value={item?.customerItemCode ?? ""} readOnly placeholder="Inherited from Data Management" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-mono text-base text-slate-700" />
+                    </label>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Category
                       <input aria-label="Material category" readOnly value={item?.categoryName ?? ""} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-base font-normal text-slate-700" />

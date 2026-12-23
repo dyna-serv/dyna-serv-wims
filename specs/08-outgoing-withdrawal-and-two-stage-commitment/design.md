@@ -84,7 +84,7 @@ Pick Lists tab
   → To Pick queue + confirmation + View / PDF + Review & Approve
 ```
 
-Each row displays item code, customer item code, item description, lot number, selected location, boxes, UOM/SPQ, and source availability. The UI may show the FIFO/FEFO recommendation, but every selection is revalidated by the server. The draft can contain many item codes, but only one Organization and Inventory Model; a mixed-organization or mixed-model request is rejected before any reservation is made.
+Each row displays the selectable Internal Item Code first, then the read-only Customer Part Number inherited from that item's Data Management record, followed by item description, lot number, selected location, boxes, UOM/SPQ, and source availability. DRA customer references can assist matching but do not replace the selected catalog value. The UI may show the FIFO/FEFO recommendation, but every selection is revalidated by the server. The draft can contain many item codes, but only one Organization and Inventory Model; a mixed-organization or mixed-model request is rejected before any reservation is made. For this identity-field clarification, reviewed Apple HIG Text Fields and Labels guidance: label fields clearly, keep inherited information uneditable, and retain legible, consistently spaced form controls; applied as web UI guidance.
 
 The existing direct single-item Stock View control is replaced by a navigation affordance to this draft. It must not create a one-line list through a separate implementation path.
 

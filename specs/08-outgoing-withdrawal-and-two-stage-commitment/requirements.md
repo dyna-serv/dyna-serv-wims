@@ -2,7 +2,7 @@
 
 Status: Approved
 Historical outgoing import requirements are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original requirements remain otherwise unchanged.
-Updated: 2026-11-04 (DRA import implementation contract; approval unchanged)
+Updated: 2026-12-24 (Pick List item identity field contract; approval unchanged)
 
 ## 1. Purpose and scope
 
@@ -55,9 +55,15 @@ The Outgoing page (`/outgoing`) features 2 primary sub-tabs:
 - Import reviews every extracted source row before applying it to the browser-local draft. Unmatched, ambiguous, invalid, and zero-quantity rows remain visible until corrected or explicitly excluded; no partial row set is silently accepted.
 - Excel/CSV review supports worksheet selection, the header row, and explicit source-column mappings. Searchable PDFs use text extraction; scanned image PDFs require a searchable PDF or Excel/CSV copy. Uploads are limited to 10 MB.
 - Review confirms the requesting Organization, its Inventory Model, and the model-specific recipient. Unknown or changed recipient text clears an incompatible suggestion. A requesting-Organization mismatch requires an explicit acknowledgement before applying the import.
-- Only a unique exact or canonical item-code match may be selected automatically. Uncertain or description-only matches require manual item selection. Customer item code remains editable, is limited to 100 characters, and conflicting references for the same item must be reconciled, excluded, or placed on separate pick lists.
+- Only a unique exact or canonical item-code match may be selected automatically. Uncertain or description-only matches require manual item selection. The Internal Item Code selector is the primary item identity control. Customer Part Number is inherited from the selected Data Management item and displayed read-only; imported customer references may help match a row but cannot override the enrolled item's saved value.
 - Quantities distinguish boxes/cartons from base units and use enrolled SPQ for conversion. Conflicts with the document's box count, quantity, or SPQ require correction acknowledgement. Repeated demand is allocated cumulatively using FIFO/FEFO; shortages retain the requested quantity and block generation until resolved.
 - Applying an import requires confirmation before replacing an existing draft. Parsing and review never reserve stock or decrement inventory; the existing Stage 1 commitment remains authoritative.
+
+#### Approved UI clarification — Data Management item identity (2026-12-24)
+
+- The Pick List draft SHALL show the Internal Item Code selector before Customer Part Number.
+- Customer Part Number SHALL be read-only and populated from the selected item's Data Management record. Changing the selected item refreshes this inherited value. DRA customer references may support matching, but the selected catalog item's value is authoritative.
+- The field order and read-only value SHALL be consistent across manual and imported draft lines.
 
 ### R2. FIFO/FEFO allocation & Stage 1 commitment
 

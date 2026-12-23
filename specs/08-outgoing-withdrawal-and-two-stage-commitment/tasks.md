@@ -390,3 +390,11 @@ Approval: Product Owner User, explicit request to design and implement the SPQ w
 - [ ] Test intact whole-pallet and child-pallet paths for RLS, idempotency, rollback, concurrency, and full quantity/reservation conservation.
 
 Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.
+
+## Approved UI clarification — Data Management item identity (2026-12-24)
+
+- [x] Put Internal Item Code selection before Customer Part Number in Pick List draft item lines.
+- [x] Populate Customer Part Number from the selected Data Management item and prevent draft editing or imported references from overriding it.
+- [x] Keep manual and imported matched lines consistent with the catalog item's saved customer part number.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
