@@ -1373,7 +1373,7 @@ export function MultiItemPickListDraft({
               </button>
             </div>
                     <div className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
-                      <span>Customer Part Number</span>
+                      <span>WIMS Item Code</span>
                       <PickListItemSearch
                         catalog={catalog}
                         flowType={flowType}
@@ -1403,8 +1403,8 @@ export function MultiItemPickListDraft({
                       />
                     </div>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
-                      Internal Item Code
-                      <input aria-label="Customer part number from Data Management" title="Inherited from the selected Data Management item" value={item?.customerItemCode ?? ""} readOnly placeholder="Inherited from Data Management" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-mono text-base text-slate-700" />
+                      Customer Item Code
+                      <input aria-label="Customer Item Code from Data Management" title="Inherited from the selected Data Management item" value={item?.customerItemCode ?? ""} readOnly placeholder="Inherited from Data Management" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-mono text-base text-slate-700" />
                     </label>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Category
