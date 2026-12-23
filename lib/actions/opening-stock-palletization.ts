@@ -347,7 +347,7 @@ export async function saveOpeningPalletPlan(
     const batch = (
       await run(
         tx,
-        "SELECT status FROM public.migration_batches WHERE id=$1 FOR UPDATE",
+    "SELECT status,import_type AS \"importType\" FROM public.migration_batches WHERE id=$1 FOR UPDATE",
         [input.batchId],
       )
     )[0];
@@ -705,8 +705,12 @@ export async function commitOpeningPallets(
       const insertedLot = (
         await run(
           tx,
-          `INSERT INTO public.lots(lot_number,migration_batch_id,migration_source_row_id,item_id,flow_type,owner_party_id,status,spq_snapshot)
-           VALUES($1,$2,$3,$4,$5,$6,'staged',$7) RETURNING id`,
+          batch.importType === "opening_inventory"
+            ? `INSERT INTO public.lots(lot_number,migration_batch_id,migration_source_row_id,item_id,flow_type,owner_party_id,status,spq_snapshot,created_at)
+               SELECT $1,$2,$3,$4,$5,$6,'staged',$7,(r.normalized_data->>'movement_date')::date::timestamp AT TIME ZONE 'UTC'
+               FROM public.migration_source_rows r WHERE r.id=$3 RETURNING id`
+            : `INSERT INTO public.lots(lot_number,migration_batch_id,migration_source_row_id,item_id,flow_type,owner_party_id,status,spq_snapshot)
+               VALUES($1,$2,$3,$4,$5,$6,'staged',$7) RETURNING id`,
           [opening.lotNumber,batchId,sourceRowId,opening.itemId,opening.flowType,opening.ownerPartyId,opening.spqSnapshot],
         )
       )[0];

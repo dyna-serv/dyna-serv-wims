@@ -10,6 +10,7 @@ export type MappingSuggestion = {
 
 export type WorkbookSheetStructure = {
   headerRowNumber: number;
+  headerCandidates: Array<{ rowNumber: number; values: string[] }>;
   headers: string[];
   rowCount: number;
   sampleRows: Array<Record<string, string>>;
@@ -296,20 +297,25 @@ export function detectSheetRole(name: string, headers: string[]): MigrationSheet
   return undefined;
 }
 
-export function inspectSheetMatrix(name: string, matrix: unknown[][]): WorkbookSheetStructure {
+export function inspectSheetMatrix(name: string, matrix: unknown[][], selectedHeaderRow?: number): WorkbookSheetStructure {
   const scanLimit = Math.min(matrix.length, 30);
   let headerIndex = -1;
   let bestScore = -Infinity;
-  for (let index = 0; index < scanLimit; index += 1) {
-    const score = candidateScore(matrix[index] ?? [], matrix.slice(index + 1, index + 4));
-    if (score > bestScore) {
-      bestScore = score;
-      headerIndex = index;
+  if (selectedHeaderRow && Number.isInteger(selectedHeaderRow) && selectedHeaderRow > 0 && selectedHeaderRow <= scanLimit) {
+    headerIndex = selectedHeaderRow - 1;
+  } else {
+    for (let index = 0; index < scanLimit; index += 1) {
+      const score = candidateScore(matrix[index] ?? [], matrix.slice(index + 1, index + 4));
+      if (score > bestScore) {
+        bestScore = score;
+        headerIndex = index;
+      }
     }
   }
   if (headerIndex < 0) {
     return {
       headerRowNumber: 0,
+      headerCandidates: [],
       headers: [],
       rowCount: 0,
       sampleRows: [],
@@ -337,6 +343,7 @@ export function inspectSheetMatrix(name: string, matrix: unknown[][]): WorkbookS
   }));
   return {
     headerRowNumber: headerIndex + 1,
+    headerCandidates: matrix.slice(0, scanLimit).map((row, index) => ({ rowNumber: index + 1, values: row.map(text).slice(0, 12) })),
     headers,
     rowCount: dataRows.length,
     sampleRows,

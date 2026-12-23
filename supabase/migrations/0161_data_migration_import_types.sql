@@ -69,6 +69,6 @@ CREATE TRIGGER migration_batch_import_type_guard
 COMMENT ON COLUMN public.migration_batches.import_type IS
   'User-selected import type; legacy multi-scope batches retain mixed.';
 COMMENT ON COLUMN public.migration_sheet_scopes.organization_party_id IS
-  'Nullable only for Organization master-data imports; all other import types require a canonical organization.';
+  'Nullable only for Organization master-data/archive scopes; all other import types require a canonical organization.';
 
 COMMIT;

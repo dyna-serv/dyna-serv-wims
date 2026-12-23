@@ -4507,6 +4507,18 @@ a fabricated parent. No production records are changed by this request.
 Reviewed current Apple HIG Layout, Accessibility, Entering Data, Feedback, and
 Navigation topics for the web surface.
 
+## 2026-12-23 — Migration worksheet boundaries, templates, and opening dates
+
+Added additive migrations `0162` through `0164` for operator-selected header
+and data-row boundaries, exact-header mapping templates, and Organization
+archive scope compatibility. Saved templates are offered only for the same
+organization, inventory model, import type, worksheet, and ordered header
+structure; all fields are revalidated during staging. Opening inventory now
+requires a verified original receiving date and applies it to the lot FIFO
+timestamp. Dates after the opening cut-off remain unresolved. Existing source
+rows, lots, and transactions are retained. Focused TypeScript verification
+passes; real-Postgres verification remains unavailable in this environment.
+
 ## Pending cross-track request: Spec 24 organization import scope (2026-12-23)
 
 - Owner: Data Migration implementation.

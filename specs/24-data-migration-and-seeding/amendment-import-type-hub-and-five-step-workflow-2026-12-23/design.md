@@ -23,7 +23,8 @@ and shows five compact import cards followed by the batch history table. Each
 card enters `/migration/new?type=…`; a route validates the type and provides a
 focused wizard. Upload and server-side discovery retain the immutable source
 file. Spreadsheet-only worksheet choice is omitted for CSV. Header suggestions
-remain advisory. Mapping and corrections persist through existing staged rows
+remain advisory; operators may choose a different header row and explicit
+first/last data rows, retained on the staged scope. Mapping and corrections persist through existing staged rows
 and scopes. Preview totals come from server validation. Confirm submits only
 reviewed ready rows to the owning canonical transaction contract. Historical
 incoming/outgoing data remains historical; opening balances remain pending

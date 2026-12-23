@@ -45,9 +45,11 @@ remain binding. Canonical data ownership stays with Specs 01, 04, 06, 07, 08,
    updates require a preview, field-level diff, and confirmation.
 9. Incoming and Outgoing imports SHALL use only approved historical contracts.
    They SHALL remain historical and excluded from active WRR, pick, dispatch,
-   and approval queues. Opening Inventory SHALL require a cut-off date,
-   preserve original receiving dates, and remain palletization-pending until
-   real physical pallet grouping is confirmed.
+   and approval queues. Opening Inventory SHALL require a cut-off date and
+   original receiving date. A row without a receiving date SHALL remain
+   unresolved until the operator provides the verified source date or excludes
+   the row; the migration date SHALL NOT be substituted. Opening stock remains
+   palletization-pending until real physical pallet grouping is confirmed.
 10. Migration History SHALL identify batch, organization, type, file, sheet,
     row totals, importer, time, status, and available details/reports. It may
     expose rollback eligibility and blockers; it SHALL NOT offer unrestricted

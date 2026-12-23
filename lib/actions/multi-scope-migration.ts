@@ -1,8 +1,9 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { and, count, desc, eq, ilike, inArray, like, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { createItem } from "@/lib/actions/items";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -30,6 +31,8 @@ import { detectSheetRole, inspectSheetMatrix } from "@/lib/migration/workbook-st
 import type {
   MigrationDiscoveryResult,
   MigrationImportType,
+  MigrationInventoryModel,
+  MigrationColumnMapping,
   MigrationProfileOption,
   StageMigrationInput,
   MigrationScopeSummary,
@@ -110,6 +113,92 @@ export async function getMigrationOrganizationOptions(): Promise<
     : { ok: false, error: "Your session is no longer authenticated." };
 }
 
+export async function findMigrationMappingTemplate(input: {
+  importType: Exclude<MigrationImportType, "mixed">;
+  organizationPartyId: string | null;
+  flowType: MigrationInventoryModel | null;
+  sheetName: string;
+  headerStructure: string[];
+}): Promise<{ ok: true; template: { fileName: string; mappings: MigrationColumnMapping[] } | null } | { ok: false; error: string }> {
+  if (!(await authorized())) return { ok: false, error: "You do not have permission to use migration mapping templates." };
+  if (!input.sheetName.trim() || input.headerStructure.length === 0 || input.headerStructure.length > 500) return { ok: false, error: "The worksheet header structure is not available for template matching." };
+  const result = await withRlsTransaction(deps, async (tx) => {
+    const db = tx.db as typeof defaultDb;
+    const headerArray = sql`ARRAY[${sql.join(input.headerStructure.map((header) => sql`${header}`), sql`, `)}]::text[]`;
+    const [match] = await db.select({ fileName: migrationBatches.sourceFileName, columnMappings: migrationSheetScopes.columnMappings })
+      .from(migrationSheetScopes)
+      .innerJoin(migrationBatches, eq(migrationSheetScopes.batchId, migrationBatches.id))
+      .where(and(
+        eq(migrationSheetScopes.importType, input.importType),
+        eq(migrationSheetScopes.saveMappingTemplate, true),
+        input.organizationPartyId ? eq(migrationSheetScopes.organizationPartyId, input.organizationPartyId) : isNull(migrationSheetScopes.organizationPartyId),
+        input.flowType ? eq(migrationSheetScopes.flowType, input.flowType) : isNull(migrationSheetScopes.flowType),
+        sql`${migrationSheetScopes.headerStructure} = ${headerArray}`,
+        sql`${input.sheetName} = ANY(${migrationSheetScopes.sheetNames})`,
+      ))
+      .orderBy(desc(migrationSheetScopes.createdAt))
+      .limit(1);
+    return match ? { fileName: match.fileName, mappings: match.columnMappings as MigrationColumnMapping[] } : null;
+  });
+  if (result.kind !== "ok") return { ok: false, error: "Saved mapping templates could not be loaded. Continue with the suggested mappings." };
+  return { ok: true, template: result.value };
+}
+
+export async function enrollMigrationMaterial(input: {
+  batchId: string;
+  sourceRowId: string;
+  code: string;
+  name: string;
+  uom: "piece" | "roll" | "meter";
+  spq: number;
+  volumeCbm: string;
+  categoryName?: string;
+  customerItemCode?: string;
+  supplierItemCode?: string;
+  dsgcItemNumber?: string;
+  spqMeter?: string;
+}): Promise<{ ok: true; itemId: string } | { ok: false; error: string }> {
+  if (!(await authorized())) return { ok: false, error: "You do not have permission to enroll a material from this import." };
+  const context = await withRlsTransaction(deps, async (tx) => {
+    const db = tx.db as typeof defaultDb;
+    const [row] = await db.select({ status: migrationSourceRows.status, role: migrationSourceRows.phase, organizationPartyId: migrationSheetScopes.organizationPartyId, flowType: migrationSheetScopes.flowType })
+      .from(migrationSourceRows)
+      .innerJoin(migrationSheetScopes, eq(migrationSourceRows.scopeId, migrationSheetScopes.id))
+      .where(and(eq(migrationSourceRows.id, input.sourceRowId), eq(migrationSourceRows.batchId, input.batchId)))
+      .limit(1);
+    return row ?? null;
+  });
+  if (context.kind !== "ok" || !context.value || context.value.status !== "needs_review" || !["opening_snapshot", "incoming_history", "outgoing_history"].includes(context.value.role) || !context.value.organizationPartyId || !context.value.flowType) return { ok: false, error: "This row is no longer available for material enrollment. Refresh the migration review." };
+  const code = input.code.trim();
+  const name = input.name.trim();
+  const volumeCbm = Number(input.volumeCbm);
+  if (!code || code.length > 100 || !name || name.length > 255 || !Number.isSafeInteger(input.spq) || input.spq < 1 || !Number.isFinite(volumeCbm) || volumeCbm <= 0) return { ok: false, error: "Enter a valid item code, name, positive SPQ, and positive volume in cubic metres." };
+  const categoryName = input.categoryName?.trim();
+  const categoryRows = categoryName ? await defaultDb.select({ id: itemCategories.id }).from(itemCategories).where(and(eq(itemCategories.name, categoryName), eq(itemCategories.flowType, context.value.flowType))).limit(1) : [];
+  if (categoryName && !categoryRows.length) return { ok: false, error: "That category is not enrolled for this inventory model. Select a registered category or add it in Data Management." };
+  const created = await createItem(await createPageResolver(), {
+    code,
+    name,
+    barcode: code,
+    customerItemCode: input.customerItemCode?.trim() || null,
+    supplierItemCode: input.supplierItemCode?.trim() || null,
+    dsgcItemNumber: input.dsgcItemNumber?.trim() || null,
+    uom: input.uom,
+    currency: "USD",
+    spq: input.spq,
+    spqMeter: input.uom === "roll" ? input.spqMeter?.trim() || null : null,
+    volumeCbm: volumeCbm.toFixed(4),
+    categoryId: categoryRows[0]?.id ?? null,
+    defaultSupplierPartyId: context.value.organizationPartyId,
+    itemType: "standard",
+    minReorderLevel: 0,
+    isActive: true,
+  });
+  if (!created.ok) return { ok: false, error: "fieldErrors" in created ? Object.values(created.fieldErrors).join(" ") : created.error };
+  revalidatePath("/master-data/items");
+  return { ok: true, itemId: created.data.id };
+}
+
 export async function listMigrationHistory(input: { query?: string; page?: number; pageSize?: number } = {}) {
   if (!(await authorized())) return { ok: false as const, error: "You do not have permission to view migration history." };
   const pageSize = Math.min(50, Math.max(1, input.pageSize ?? 10));
@@ -135,6 +224,7 @@ export async function listMigrationHistory(input: { query?: string; page?: numbe
 export async function discoverMigrationWorkbook(input: {
   sourcePath: string;
   sourceFileName: string;
+  headerRowOverrides?: Record<string, number>;
 }): Promise<
   | { ok: true; discovery: MigrationDiscoveryResult }
   | { ok: false; error: string }
@@ -167,7 +257,7 @@ export async function discoverMigrationWorkbook(input: {
         workbook.Sheets[name],
         { header: 1, defval: "", raw: true },
       );
-      const structure = inspectSheetMatrix(name, matrix);
+      const structure = inspectSheetMatrix(name, matrix, input.headerRowOverrides?.[name]);
       return {
         name,
         ...structure,
@@ -220,7 +310,7 @@ function migrationMissingFields(role: MigrationSheetRole, flowType: MigrationShe
     return ["party_name, item_code, or location"];
   }
   const required = ["item_code", "quantity", "lot_number", "location"];
-  if (role !== "opening_snapshot") required.push("movement_date");
+  required.push("movement_date");
   if (flowType === "vmi") required.push("owner_party");
   if (role === "incoming_history" || role === "outgoing_history") required.push("counterparty");
   return required.filter((field) => String(values[field] ?? "").trim() === "");
@@ -275,7 +365,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
     items: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "spq", "uom", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]),
     incoming: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
     outgoing: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
-    opening_inventory: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "lot_number", "location", "owner_party", "uom"]),
+    opening_inventory: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "uom"]),
   };
   if (input.scopes.some((scope) => (scope.profileRole !== expectedRole && scope.profileRole !== "archive_only") || scope.importType !== input.importType || scope.columnMappings.some((mapping) => !allowedFields[input.importType as Exclude<MigrationImportType, "mixed">].has(mapping.canonicalField)))) return { ok: false, error: "This workbook contains a worksheet or field outside the selected import type. Keep unrelated worksheets for reference and review the mappings." };
   const scopeValidation = validateMigrationScopes(input.scopes, input.importType);
@@ -323,6 +413,13 @@ export async function stageMigration(input: StageMigrationInput): Promise<
   // Customer-facing codes remain separate. This catalog has no customer-scoped
   // alias relation, so resolving one globally could attach stock to the wrong item.
   const preparedRows = mapped.rows;
+  const cutoffBySheet = new Map(input.scopes.flatMap((scope) => scope.boundary.kind === "snapshot_cutoff" ? scope.sheetNames.map((name) => [name, scope.boundary.kind === "snapshot_cutoff" ? scope.boundary.cutoffDate : ""] as const) : []));
+  const sourceBoundaryIssues = (row: (typeof preparedRows)[number]) => {
+    const cutoff = cutoffBySheet.get(row.sheetName);
+    return row.profileRole === "opening_snapshot" && cutoff && String(row.normalizedData.movement_date ?? "") > cutoff
+      ? ["receiving_date_after_cutoff"]
+      : [];
+  };
   const operationRows = preparedRows.filter((row) => ["opening_snapshot", "incoming_history", "outgoing_history"].includes(row.profileRole));
   const itemCodeCandidates = [...new Set([
     ...operationRows.map((row) => String(row.normalizedData.item_code ?? "").trim().toLocaleLowerCase()).filter(Boolean),
@@ -384,6 +481,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
       rowRequirements(row).length === 0 &&
       migrationValueIssues(row.profileRole, row.normalizedData).length === 0 &&
       rowReferenceIssues(row).length === 0 &&
+      sourceBoundaryIssues(row).length === 0 &&
       !duplicateSourceRows.has(`${row.sheetName}:${row.sourceRowNumber}`)
         ? ("ready" as const)
         : row.status === "evidence_only"
@@ -416,6 +514,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
       sheet: row.sheetName,
       row: row.sourceRowNumber,
     })),
+    ...sourceBoundaryIssues(row).map((code) => ({ severity: "warning" as const, code, message: "The original receiving date is after the opening inventory cut-off. Correct the date or keep this row out of the import.", sheet: row.sheetName, row: row.sourceRowNumber })),
     ...(duplicateSourceRows.has(`${row.sheetName}:${row.sourceRowNumber}`) ? [{
       severity: "warning" as const,
       code: "duplicate_source_record",
@@ -481,6 +580,11 @@ export async function stageMigration(input: StageMigrationInput): Promise<
           profileVersion: input.profileVersion,
           profileRole: scope.profileRole,
           sheetNames: scope.sheetNames,
+          headerRowNumber: scope.headerRowNumber ?? null,
+          dataStartRowNumber: scope.dataStartRowNumber ?? null,
+          dataEndRowNumber: scope.dataEndRowNumber ?? null,
+          headerStructure: scope.headerStructure ?? null,
+          saveMappingTemplate: scope.saveMappingTemplate ?? false,
           columnMappings: scope.columnMappings,
           dateBoundaryStrategy: strategy,
           boundaryStartDate: start,
@@ -617,6 +721,9 @@ export async function getMigrationReview(batchId: string): Promise<
         profileVersion: migrationSheetScopes.profileVersion,
         profileRole: migrationSheetScopes.profileRole,
         sheetNames: migrationSheetScopes.sheetNames,
+        headerRowNumber: migrationSheetScopes.headerRowNumber,
+        dataStartRowNumber: migrationSheetScopes.dataStartRowNumber,
+        dataEndRowNumber: migrationSheetScopes.dataEndRowNumber,
         strategy: migrationSheetScopes.dateBoundaryStrategy,
         startDate: migrationSheetScopes.boundaryStartDate,
         endDate: migrationSheetScopes.boundaryEndDate,
@@ -673,6 +780,9 @@ export async function getMigrationReview(batchId: string): Promise<
         profileKey: scope.profileKey,
         profileVersion: scope.profileVersion,
         sheetNames: scope.sheetNames,
+        headerRowNumber: scope.headerRowNumber,
+        dataStartRowNumber: scope.dataStartRowNumber,
+        dataEndRowNumber: scope.dataEndRowNumber,
         boundary,
         openingCount:
           scope.profileRole === "opening_snapshot" ? scopedRows.filter((row) => row.status === "ready").length : 0,
@@ -820,12 +930,13 @@ export async function correctMigrationSourceRow(input: {
     const [row] = await db.select({ id: migrationSourceRows.id, status: migrationSourceRows.status, phase: migrationSourceRows.phase, scopeId: migrationSourceRows.scopeId, normalizedData: migrationSourceRows.normalizedData, validationErrors: migrationSourceRows.validationErrors }).from(migrationSourceRows).where(and(eq(migrationSourceRows.id, input.sourceRowId), eq(migrationSourceRows.batchId, input.batchId))).limit(1).for("update");
     if (!row || (row.status !== "needs_review" && row.status !== "ready")) return { ok: false as const, error: "This row is not available for correction. Refresh the review and try again." };
     if (row.phase === "archive_only" || row.phase === "reconciliation_evidence") return { ok: false as const, error: "Reference-only rows cannot be changed for operational import." };
-    const [scope] = row.scopeId ? await db.select({ flowType: migrationSheetScopes.flowType }).from(migrationSheetScopes).where(eq(migrationSheetScopes.id, row.scopeId)).limit(1) : [];
+    const [scope] = row.scopeId ? await db.select({ flowType: migrationSheetScopes.flowType, cutoffDate: migrationSheetScopes.boundaryStartDate }).from(migrationSheetScopes).where(eq(migrationSheetScopes.id, row.scopeId)).limit(1) : [];
     if (!scope) return { ok: false as const, error: "The row's stock type could not be confirmed. Refresh the batch and review its scope." };
     const before = (row.normalizedData ?? {}) as Record<string, unknown>;
     const normalized = { ...before, [input.field]: correctedValue };
     const missing = migrationMissingFields(row.phase as MigrationSheetRole, scope.flowType, normalized);
     const invalid = migrationValueIssues(row.phase as MigrationSheetRole, normalized);
+    const boundaryIssues = row.phase === "opening_snapshot" && scope.cutoffDate && String(normalized.movement_date ?? "") > scope.cutoffDate ? ["receiving_date_after_cutoff"] : [];
     const referenceIssues: string[] = [];
     if (["opening_snapshot", "incoming_history", "outgoing_history"].includes(row.phase)) {
       const masterRows = await db.select({ normalizedData: migrationSourceRows.normalizedData }).from(migrationSourceRows).where(and(eq(migrationSourceRows.batchId, input.batchId), eq(migrationSourceRows.phase, "master_data")));
@@ -845,8 +956,8 @@ export async function correctMigrationSourceRow(input: {
     }
     const priorValidation = Array.isArray(row.validationErrors) ? row.validationErrors.map(String) : [];
     const duplicate = priorValidation.includes("duplicate_source_record");
-    const status = missing.length || invalid.length || referenceIssues.length || duplicate ? "needs_review" : "ready";
-    const validationErrors = [...missing, ...invalid, ...referenceIssues, ...(duplicate ? ["duplicate_source_record"] : [])];
+    const status = missing.length || invalid.length || referenceIssues.length || boundaryIssues.length || duplicate ? "needs_review" : "ready";
+    const validationErrors = [...missing, ...invalid, ...referenceIssues, ...boundaryIssues, ...(duplicate ? ["duplicate_source_record"] : [])];
     await db.update(migrationSourceRows).set({ normalizedData: normalized, status, validationErrors: validationErrors.length ? validationErrors : null }).where(and(eq(migrationSourceRows.id, input.sourceRowId), eq(migrationSourceRows.batchId, input.batchId)));
     const openExceptions = await db.select({ id: migrationExceptions.id, code: migrationExceptions.code, message: migrationExceptions.message }).from(migrationExceptions).where(and(eq(migrationExceptions.batchId, input.batchId), eq(migrationExceptions.sourceRowId, input.sourceRowId), eq(migrationExceptions.resolutionStatus, "open")));
     const changedAt = new Date();
@@ -854,7 +965,8 @@ export async function correctMigrationSourceRow(input: {
       const matchesField = exception.code === "incomplete_row_evidence" && exception.message.includes(`'${input.field}'`);
       const resolvedInvalid = exception.code === "invalid_source_value" && invalid.length === 0;
       const resolvedReference = (exception.code === "unmatched_material" && !referenceIssues.includes("unmatched_material")) || (exception.code === "invalid_location" && !referenceIssues.includes("invalid_location"));
-      if (matchesField || resolvedInvalid || resolvedReference) {
+      const resolvedBoundary = exception.code === "receiving_date_after_cutoff" && !boundaryIssues.includes("receiving_date_after_cutoff");
+      if (matchesField || resolvedInvalid || resolvedReference || resolvedBoundary) {
         await db.update(migrationExceptions).set({ resolutionStatus: "resolved", resolutionCategory: "inline_correction", resolutionNote: `Corrected ${input.field} in Check Data. Original source value is retained.`, resolvedByUserId: session.userId, resolvedAt: changedAt }).where(eq(migrationExceptions.id, exception.id));
       }
     }

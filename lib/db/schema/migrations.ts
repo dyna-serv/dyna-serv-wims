@@ -3,6 +3,7 @@
 // inventory_transactions; these tables are not an alternate stock ledger.
 import {
   pgTable,
+  boolean,
   uuid,
   varchar,
   text,
@@ -14,7 +15,6 @@ import {
   check,
   uniqueIndex,
   unique,
-  boolean,
   foreignKey,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -69,6 +69,11 @@ export const migrationSheetScopes = pgTable(
       .default("1"),
     profileRole: varchar("profile_role", { length: 60 }).notNull(),
     sheetNames: text("sheet_names").array().notNull(),
+    headerRowNumber: integer("header_row_number"),
+    dataStartRowNumber: integer("data_start_row_number"),
+    dataEndRowNumber: integer("data_end_row_number"),
+    headerStructure: text("header_structure").array(),
+    saveMappingTemplate: boolean("save_mapping_template").notNull().default(false),
     columnMappings: jsonb("column_mappings").notNull().default([]),
     dateBoundaryStrategy: varchar("date_boundary_strategy", {
       length: 30,
@@ -82,9 +87,14 @@ export const migrationSheetScopes = pgTable(
     partyIdx: index("migration_sheet_scopes_party_idx").on(
       table.organizationPartyId,
     ),
+    savedTemplateIdx: index("migration_sheet_scopes_saved_template_idx")
+      .on(table.importType, table.organizationPartyId, table.flowType)
+      .where(sql`${table.saveMappingTemplate} = true`),
     importTypeCheck: check("migration_sheet_scopes_import_type_check", sql`${table.importType} IN ('organizations', 'items', 'incoming', 'outgoing', 'opening_inventory', 'mixed')`),
-    organizationImportScopeCheck: check("migration_sheet_scopes_organization_import_scope_check", sql`${table.importType} <> 'organizations' OR (${table.profileRole} = 'master_data' AND ${table.organizationPartyId} IS NULL AND ${table.flowType} IS NULL)`),
+    organizationImportScopeCheck: check("migration_sheet_scopes_organization_import_scope_check", sql`${table.importType} <> 'organizations' OR (${table.profileRole} IN ('master_data', 'archive_only') AND ${table.organizationPartyId} IS NULL AND ${table.flowType} IS NULL)`),
     organizationAndModelRequiredForOtherImportsCheck: check("migration_sheet_scopes_organization_model_required_check", sql`${table.importType} = 'organizations' OR (${table.organizationPartyId} IS NOT NULL AND ${table.flowType} IS NOT NULL)`),
+    selectedSourceRowsCheck: check("migration_sheet_scopes_selected_source_rows_check", sql`(${table.headerRowNumber} IS NULL OR ${table.headerRowNumber} > 0) AND (${table.dataStartRowNumber} IS NULL OR ${table.dataStartRowNumber} > COALESCE(${table.headerRowNumber}, 0)) AND (${table.dataEndRowNumber} IS NULL OR ${table.dataEndRowNumber} >= COALESCE(${table.dataStartRowNumber}, ${table.headerRowNumber}, 1))`),
+    savedMappingTemplateStructureCheck: check("migration_sheet_scopes_saved_mapping_template_structure_check", sql`NOT ${table.saveMappingTemplate} OR (${table.headerStructure} IS NOT NULL AND cardinality(${table.headerStructure}) > 0 AND jsonb_typeof(${table.columnMappings}) = 'array')`),
     boundaryCheck: check(
       "migration_sheet_scopes_boundary_check",
       sql`(${table.dateBoundaryStrategy} = 'evidence_only' AND ${table.boundaryStartDate} IS NULL AND ${table.boundaryEndDate} IS NULL) OR (${table.dateBoundaryStrategy} = 'replay_interval' AND ${table.boundaryStartDate} IS NOT NULL AND ${table.boundaryEndDate} IS NOT NULL AND ${table.boundaryStartDate} <= ${table.boundaryEndDate}) OR (${table.dateBoundaryStrategy} = 'snapshot_then_movements' AND ${table.boundaryStartDate} IS NOT NULL AND ${table.boundaryEndDate} IS NULL)`,

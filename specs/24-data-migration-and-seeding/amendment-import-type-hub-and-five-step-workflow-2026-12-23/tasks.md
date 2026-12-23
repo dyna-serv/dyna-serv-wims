@@ -3,9 +3,9 @@
 Status: Approved — Product Owner and Technical Lead, 2026-12-23.
 
 - [x] Add Data Management navigation and the five import-type cards.
-- [ ] Implement focused type-specific upload and worksheet selection, including
+- [x] Implement focused type-specific upload and worksheet selection, including
   drag/drop, CSV handling, previews, header selection, and row boundaries.
-- [ ] Implement required/optional mapping rows, suggestions, samples, templates,
+- [x] Implement required/optional mapping rows, suggestions, samples, templates,
   unmapped indicators, and source-field navigation.
 - [ ] Implement server-backed preview filters, corrections, exclusions,
   duplicate review, missing-master enrollment, and exception reports.

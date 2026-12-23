@@ -19,6 +19,7 @@ export interface MigrationDiscoveredSheet {
   name: string;
   rowCount: number;
   headerRowNumber: number;
+  headerCandidates: Array<{ rowNumber: number; values: string[] }>;
   headers: string[];
   sampleRows: Array<Record<string, string>>;
   /** Bounded distinct previews used for identity and ambiguous-column review. */
@@ -60,6 +61,11 @@ export interface MigrationColumnMapping {
 /** Explicit operator-confirmed target/mapping for one sheet or sheet group. */
 export interface MigrationSheetScopeInput {
   sheetNames: string[];
+  headerRowNumber?: number;
+  dataStartRowNumber?: number;
+  dataEndRowNumber?: number | null;
+  headerStructure?: string[];
+  saveMappingTemplate?: boolean;
   importType: MigrationImportType;
   organizationPartyId: string | null;
   flowType: MigrationInventoryModel | null;
@@ -86,6 +92,9 @@ export interface MigrationScopeSummary {
   profileKey: string;
   profileVersion: string;
   sheetNames: string[];
+  headerRowNumber: number | null;
+  dataStartRowNumber: number | null;
+  dataEndRowNumber: number | null;
   boundary: MigrationBoundary;
   openingCount: number;
   incomingCount: number;

@@ -4,6 +4,9 @@ import { applyMigrations, connect, findMigration, hasLiveDb, migrationsThrough, 
 
 const migration = () => findMigration(/^0158_historical_import_provenance\.sql$/, "Spec 24 R1/R4/R6 multi-scope historical import provenance");
 const importTypesMigration = () => findMigration(/^0161_data_migration_import_types\.sql$/, "Spec 24 selected import types and parentless Organization scopes");
+const rowSelectionMigration = () => findMigration(/^0162_migration_sheet_row_selection\.sql$/, "Spec 24 worksheet header and row bounds");
+const archiveScopeMigration = () => findMigration(/^0163_allow_organization_archive_scopes\.sql$/, "Spec 24 Organization workbook reference sheets");
+const mappingTemplateMigration = () => findMigration(/^0164_migration_mapping_templates\.sql$/, "Spec 24 migration header-row selection and saved mapping templates");
 
 describe("Spec 24 R1/R4/R6 multi-scope historical import provenance", () => {
   it("includes the approved 0158 schema migration", () => {
@@ -12,6 +15,15 @@ describe("Spec 24 R1/R4/R6 multi-scope historical import provenance", () => {
   it("includes the approved 0161 migration-type contract", () => {
     expect(importTypesMigration()).toBe("0161_data_migration_import_types.sql");
   });
+  it("includes the approved 0162 worksheet row-selection contract", () => {
+    expect(rowSelectionMigration()).toBe("0162_migration_sheet_row_selection.sql");
+  });
+  it("includes the approved 0163 Organization archive-scope contract", () => {
+    expect(archiveScopeMigration()).toBe("0163_allow_organization_archive_scopes.sql");
+  });
+  it("includes the approved 0164 mapping-template contract", () => {
+    expect(mappingTemplateMigration()).toBe("0164_migration_mapping_templates.sql");
+  });
 });
 
 describe.skipIf(!hasLiveDb)("Spec 24 import type scope integrity (real disposable Postgres)", () => {
@@ -19,7 +31,7 @@ describe.skipIf(!hasLiveDb)("Spec 24 import type scope integrity (real disposabl
 
   beforeAll(async () => {
     sql = connect();
-    const file = importTypesMigration();
+    const file = mappingTemplateMigration();
     await resetDatabase(sql);
     await applyMigrations(sql, migrationsThrough(file));
   }, 180_000);
@@ -35,12 +47,20 @@ describe.skipIf(!hasLiveDb)("Spec 24 import type scope integrity (real disposabl
 
     await sql`UPDATE public.migration_batches SET import_type = 'organizations' WHERE id = ${batchId}`;
     await sql`INSERT INTO public.migration_sheet_scopes
+      (batch_id, organization_party_id, flow_type, import_type, profile_key, profile_role, sheet_names, header_row_number, data_start_row_number, data_end_row_number, header_structure, save_mapping_template, column_mappings, date_boundary_strategy)
+      VALUES (${batchId}, NULL, NULL, 'organizations', 'generic-mapped-v1', 'master_data', ARRAY['Clients'], 1, 2, 10, ARRAY['Org Code', 'Org Name', 'Type'], true, '[]'::jsonb, 'evidence_only')`;
+    await sql`INSERT INTO public.migration_sheet_scopes
       (batch_id, organization_party_id, flow_type, import_type, profile_key, profile_role, sheet_names, date_boundary_strategy)
-      VALUES (${batchId}, NULL, NULL, 'organizations', 'generic-mapped-v1', 'master_data', ARRAY['Clients'], 'evidence_only')`;
-    const scope = await sql`SELECT organization_party_id, flow_type, import_type FROM public.migration_sheet_scopes WHERE batch_id = ${batchId}`;
+      VALUES (${batchId}, NULL, NULL, 'organizations', 'generic-mapped-v1', 'archive_only', ARRAY['Notes'], 'evidence_only')`;
+    const scope = await sql`SELECT organization_party_id, flow_type, import_type, profile_role, save_mapping_template FROM public.migration_sheet_scopes WHERE batch_id = ${batchId} ORDER BY profile_role`;
     expect(scope[0]?.organization_party_id).toBeNull();
     expect(scope[0]?.flow_type).toBeNull();
     expect(scope[0]?.import_type).toBe("organizations");
+    expect(scope[0]?.profile_role).toBe("archive_only");
+    expect(scope[1]?.save_mapping_template).toBe(true);
+    await expect(sql`INSERT INTO public.migration_sheet_scopes
+      (batch_id, organization_party_id, flow_type, import_type, profile_key, profile_role, sheet_names, save_mapping_template, date_boundary_strategy)
+      VALUES (${batchId}, NULL, NULL, 'organizations', 'generic-mapped-v1', 'master_data', ARRAY['Other Clients'], true, 'evidence_only')`).rejects.toThrow();
     await expect(sql`UPDATE public.migration_batches SET import_type = 'items' WHERE id = ${batchId}`).rejects.toThrow();
   });
 
