@@ -104,15 +104,9 @@ export function parseMappedWorkbook(
         const mappedFields = new Set(scope.columnMappings.map((mapping) => mapping.canonicalField));
         const requiredFields = scope.profileRole === "master_data"
           ? mappedFields.has("party_name") ? ["party_name", "party_code", "party_role"]
-          : mappedFields.has("item_code") || mappedFields.has("dsgc_item_number") ? [
-            ...(scope.flowType === "trading" && mappedFields.has("dsgc_item_number") && !mappedFields.has("item_code") ? ["dsgc_item_number"] : ["item_code"]),
-            "item_name", "volume_cbm",
-          ]
+          : mappedFields.has("item_code") || mappedFields.has("dsgc_item_number") ? ["item_code", "item_name", "volume_cbm"]
               : mappedFields.has("location") ? ["location", "zone", "location_type"] : []
-          : [
-            ...(scope.flowType === "trading" && mappedFields.has("dsgc_item_number") && !mappedFields.has("item_code") ? ["dsgc_item_number"] : ["item_code"]),
-            "quantity",
-          ];
+          : ["item_code", "quantity"];
         for (const field of requiredFields) {
           if (!usedCanonical.has(field)) errors.push(`Sheet '${name}' must explicitly map required field '${field}'.`);
         }
@@ -130,9 +124,6 @@ export function parseMappedWorkbook(
         const normalizedData: Record<string, unknown> = {};
         for (const [column, canonicalFields] of mappedIndexes) {
           for (const canonicalField of canonicalFields) normalizedData[canonicalField] = normalizeMappedValue(values[column] ?? "", canonicalField);
-        }
-        if (scope.flowType === "trading" && !cellText(normalizedData.item_code) && cellText(normalizedData.dsgc_item_number)) {
-          normalizedData.item_code = normalizedData.dsgc_item_number;
         }
         rows.push({
           sheetName: name,

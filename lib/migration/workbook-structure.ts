@@ -60,11 +60,12 @@ const aliases: Record<string, string[]> = {
   price: ["price", "unit price", "unit cost", "selling price", "sell price", "sales rate", "rate", "unit rate"],
 };
 
-/** Resolve the one customer-code header whose meaning depends on the operator-selected model. */
+/** Resolve common customer-code headers without conflating them with WIMS identity. */
 export function modelAwareMappingField(header: string, model: MigrationInventoryModel): string | null {
+  void model;
   const normalized = header.toLocaleLowerCase().replaceAll("-", " ").replace(/[^a-z0-9]+/g, " ").trim();
   if (/\bend customer\b/.test(normalized) || /\bbuyer item code\b/.test(normalized)) return "customer_item_code";
-  if (/^customer item code$/.test(normalized)) return model === "vmi" ? "item_code" : "customer_item_code";
+  if (/^customer item code$/.test(normalized)) return "customer_item_code";
   return null;
 }
 
@@ -100,7 +101,7 @@ function looksLikeItemCode(value: string): boolean {
 function suggestField(header: string, values: string[], sheetName: string, role?: MigrationSheetRole, allHeaders: string[] = []): { field: string; confidence: "high" | "review"; reason: string } | null {
   const normalized = key(header);
   if (/^(customer|client|buyer) (item|material|part|product) (code|id|number|no)$/.test(normalized)) {
-    return { field: "customer_item_code", confidence: "review", reason: "Confirm whether this is the VMI customer's WIMS code or the end-customer's code using the selected inventory model." };
+    return { field: "customer_item_code", confidence: "review", reason: "This is a customer reference. Keep it separate from the WIMS primary item code for every inventory model." };
   }
   const sheetKey = key(sheetName);
   const headerKeys = allHeaders.map(key);

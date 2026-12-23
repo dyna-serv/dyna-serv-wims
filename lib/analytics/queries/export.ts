@@ -31,7 +31,7 @@ export async function getTransactionLedgerExport(range: DateRange, flow: Analyti
   assertDateRange(range);
   const rows = await executor.execute<{ id: string }>(sql`
     SELECT it.id, it.transaction_number, it.created_at, it.movement_type, it.flow_type, it.qty,
-      l.lot_number, CASE WHEN it.flow_type = 'vmi' THEN COALESCE(i.supplier_item_code, i.code) ELSE COALESCE(i.dsgc_item_number, i.code) END AS item_code,
+      l.lot_number, i.code AS item_code,
       i.name AS item_name, COALESCE(wd.vendor_party_id, pl.customer_party_id, l.owner_party_id) AS party_id
     FROM inventory_transactions it
     JOIN lots l ON l.id = it.lot_id

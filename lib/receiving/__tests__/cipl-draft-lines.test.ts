@@ -31,4 +31,24 @@ describe("mapCiplParseToDraftLines", () => {
     }]), [item]);
     expect(line).toMatchObject({ itemId: "item-1", itemWasMatched: true, sourceQuantity: "1", quantityUnit: "boxes", expectedQty: "250", packageCount: "1" });
   });
+
+  it("resolves an explicit customer code only against items.customer_item_code", () => {
+    const customerItem = { ...item, id: "item-customer", code: "WIMS-100", customerItemCode: "UBOT-PN-1" };
+    const conflictingWimsItem = { ...item, id: "item-wims", code: "UBOT-PN-1", customerItemCode: "OTHER-PN" };
+    const [line] = mapCiplParseToDraftLines(parsed([{
+      itemCode: "WIMS-100", customerItemCode: "UBOT-PN-1", expectedQty: 250, uom: "PC",
+    }]), [customerItem, conflictingWimsItem]);
+    expect(line.itemId).toBe("item-customer");
+    expect(line.itemWasMatched).toBe(true);
+  });
+
+  it("leaves an ambiguous customer code unresolved", () => {
+    const first = { ...item, id: "item-a", customerItemCode: "UBOT-PN-1" };
+    const second = { ...item, id: "item-b", code: "OTHER-WIMS", customerItemCode: "UBOT-PN-1" };
+    const [line] = mapCiplParseToDraftLines(parsed([{
+      customerItemCode: "UBOT-PN-1", expectedQty: 250, uom: "PC",
+    }]), [first, second]);
+    expect(line.itemId).toBe("");
+    expect(line.itemWasMatched).toBe(false);
+  });
 });

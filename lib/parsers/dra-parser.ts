@@ -127,7 +127,6 @@ function extractRows(rows: unknown[][], headerIndex: number, map: DraColumnMap, 
     if (/^(?:item|item code|item no\.?|part|part no\.?|part number|sku|cust|cust pn|cust p\/n|customer part|customer item|n\/f|#|total(?: qty| quantity)?|subtotal)$/i.test(code)) continue;
     const firstText = row.find(present);
     if (/^(?:total(?:\s+(?:qty|quantity|boxes|cartons))?|subtotal|delivery instructions|n\/f)\s*:?$/i.test(textOf(firstText))) continue;
-    if (columnFor(code) === "customerItemCode" || columnFor(code) === "itemCode") continue;
     const sourceRow = index + 1;
     let requestedQty = numberOf(get("requestedQty"), "requested quantity", sourceRow, result.warnings);
     const packageCount = numberOf(get("packageCount"), "box count", sourceRow, result.warnings);

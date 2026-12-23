@@ -226,7 +226,7 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       [44939, "INV-1", "V-10", "C-10", "PART-100", "Static dissipative bag", 252, 252, "LOT-1", "A-01", 0.02, 0.02],
     ]);
     expect(detectSheetRole("ESD 2026", opening.headers)).toBe("opening_snapshot");
-    expect(modelAwareMappingField("CUSTOMER ITEM CODE", "vmi")).toBe("item_code");
+    expect(modelAwareMappingField("CUSTOMER ITEM CODE", "vmi")).toBe("customer_item_code");
     expect(opening.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual(expect.arrayContaining([
       ["Supplier Inv Ref", "commercial_invoice_no"], ["Supplier", "owner_party"], ["END-USER", "counterparty"],
       ["CUSTOMER ITEM CODE", "customer_item_code"], ["ITEM DESCRIPTION", "item_name"], ["OHS 2026", "quantity"],
@@ -281,7 +281,7 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
     ]));
   });
 
-  it("keeps supplier identity separate and derives the trading WIMS code only when explicitly adopted as DSGC", () => {
+  it("does not infer a required WIMS item code from a Trading DSGC identifier", () => {
     const tradingScope: MigrationSheetScopeInput = {
       ...scopes[1],
       columnMappings: [
@@ -293,15 +293,13 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
       ],
     };
     const result = parseMappedWorkbook(workbookBuffer(), { profileKey: "generic-mapped-v1", profileVersion: "1", scopes: [tradingScope] });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.rows[0].normalizedData).toMatchObject({
-      item_code: "ITEM-02", supplier_item_code: "ITEM-02", dsgc_item_number: "ITEM-02",
-    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toContain("Sheet 'Trading Out' must explicitly map required field 'item_code'.");
   });
 
   it("resolves a generic Customer Item Code only after the operator selects its model", () => {
-    expect(modelAwareMappingField("Customer Item Code", "vmi")).toBe("item_code");
+    expect(modelAwareMappingField("Customer Item Code", "vmi")).toBe("customer_item_code");
     expect(modelAwareMappingField("Customer Item Code", "trading")).toBe("customer_item_code");
     expect(modelAwareMappingField("End-Customer Item Code", "vmi")).toBe("customer_item_code");
     const structure = inspectSheetMatrix("Items", [["Customer Item Code", "Supplier Item Code", "DSGC Part Number"], ["VMI-01", "SUP-01", "DSGC-01"]]);

@@ -29,8 +29,7 @@ export function validateMigrationScopes(scopes: MigrationSheetScopeInput[], impo
       seen.add(key);
     }
     const hasCanonicalItemCode = scope.columnMappings.some((mapping) => mapping.required && mapping.canonicalField === "item_code");
-    const hasTradingDsgcCode = scope.flowType === "trading" && scope.columnMappings.some((mapping) => mapping.canonicalField === "dsgc_item_number");
-    if (importType !== "organizations" && scope.profileRole !== "archive_only" && scope.profileRole !== "reconciliation_evidence" && !hasCanonicalItemCode && !hasTradingDsgcCode) errors.push("Operational sheets require a WIMS item code mapping. Trading sheets can map the company DSGC part number.");
+    if (importType !== "organizations" && scope.profileRole !== "archive_only" && scope.profileRole !== "reconciliation_evidence" && !hasCanonicalItemCode) errors.push("Operational sheets require an explicit WIMS item code mapping. Customer, supplier, and DSGC identifiers do not replace it.");
   }
   return errors.length ? { ok: false, errors } : { ok: true };
 }

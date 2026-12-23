@@ -51,6 +51,22 @@ export interface MatchOptions {
   maxCandidates?: number;
 }
 
+export type CustomerItemCodeMatch<T extends MatchableItem> =
+  | { status: "not_provided" | "unmatched" }
+  | { status: "matched"; item: T }
+  | { status: "ambiguous" };
+
+/** Resolve a customer reference only against items.customer_item_code. */
+export function matchByCustomerItemCode<T extends MatchableItem>(customerItemCode: string | null | undefined, catalog: T[]): CustomerItemCodeMatch<T> {
+  const value = customerItemCode?.trim() ?? "";
+  if (!value || /^(?:n\s*\/\s*a|na|none|unknown|not\s+available|not\s+applicable|[-–—]+)$/i.test(value)) return { status: "not_provided" };
+  const normalized = normalizeCode(value);
+  if (!normalized) return { status: "unmatched" };
+  const matches = catalog.filter((item) => normalizeCode(item.customerItemCode ?? "") === normalized);
+  if (matches.length > 1) return { status: "ambiguous" };
+  return matches.length === 1 ? { status: "matched", item: matches[0] } : { status: "unmatched" };
+}
+
 /**
  * Normalizes a part code by lowercasing, stripping punctuation/symbols,
  * and removing non-essential leading zeroes while retaining single zero.

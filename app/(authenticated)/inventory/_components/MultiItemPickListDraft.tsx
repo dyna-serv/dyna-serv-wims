@@ -13,7 +13,7 @@ import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRi
 import { FileImportDialog } from "@/components/ui/FileImportDialog";
 import { parseDraDocumentAction } from "../_actions";
 import type { DraParseResult, ParsedDraRow } from "@/lib/parsers/dra-parser";
-import { isAutomaticIdentity, matchItemAgainstCatalog, normalizeCode } from "@/lib/parsers/item-matcher";
+import { isAutomaticIdentity, matchByCustomerItemCode, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import { ItemForm } from "../../master-data/items/_components/item-form";
 import { boxesToPieces, piecesToBoxes } from "@/lib/inventory/quantities";
 import { buildAllocationPlan, orderLotLocationRows, type AllocationPlan } from "@/lib/withdrawal/allocation";
@@ -131,9 +131,8 @@ type CatalogItem = {
   sources: StockSource[];
 };
 
-function itemCodeFor(item: Pick<CatalogItem, "itemCode" | "supplierItemCode" | "dsgcItemNumber">, flowType: string) {
-  const enrolledCode = flowType === "vmi" ? item.supplierItemCode : item.dsgcItemNumber;
-  return enrolledCode?.trim() || item.itemCode;
+function itemCodeFor(item: Pick<CatalogItem, "itemCode">, _flowType: string) {
+  return item.itemCode;
 }
 
 function hasRequiredItemCode(item: Pick<CatalogItem, "itemCode" | "supplierItemCode" | "dsgcItemNumber">, flowType: string): boolean {
@@ -1049,17 +1048,16 @@ export function MultiItemPickListDraft({
 
   function mapDraRow(row: ParsedDraRow, sourceIndex: number, availableStock: StockSource[]) {
     const itemCatalog = [...new Map(availableStock.map((source) => [source.itemId, source])).values()];
-    const customerCode = row.customerItemCode?.trim();
-    const customerCodeMatches = customerCode
-      ? itemCatalog.filter((candidate) => normalizeCode(candidate.customerItemCode ?? "") === normalizeCode(customerCode))
-      : [];
-    const customerCodeIsAmbiguous = customerCodeMatches.length > 1;
-    const match = customerCode ? null : matchItemAgainstCatalog(
+    const catalogItems = itemCatalog.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName }));
+    const customerMatch = matchByCustomerItemCode(row.customerItemCode, catalogItems);
+    const customerCodeIsAmbiguous = customerMatch.status === "ambiguous";
+    const match = customerMatch.status === "not_provided" ? matchItemAgainstCatalog(
       { itemCode: row.itemCode, description: row.itemDescription },
-      itemCatalog.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName })),
-    );
-    const item = customerCode
-      ? (customerCodeMatches.length === 1 ? customerCodeMatches[0] : undefined)
+      catalogItems,
+    ) : null;
+    const item = customerMatch.status === "matched"
+      ? itemCatalog.find((candidate) => candidate.itemId === customerMatch.item.id)
+      : customerMatch.status === "unmatched" ? undefined
       : match && isAutomaticIdentity(match) ? itemCatalog.find((candidate) => candidate.itemId === match.bestMatch?.item.id) : undefined;
     const quantityUnit: "boxes" | "units" = row.packageCount !== undefined || /^(?:box(?:es)?|ctns?|cartons?|pkgs?|packages?)$/i.test(row.uom?.trim() ?? "") ? "boxes" : "units";
     const rawQuantity = row.packageCount ?? row.requestedQty ?? 0;
@@ -1107,7 +1105,9 @@ export function MultiItemPickListDraft({
       const requestedRecipient = resolveHeaderName(parsed.header.recipientOrganization, recipientOptions);
       const nextCustomerPartyId = nextFlow === "trading" ? requestedRecipient?.id ?? (customerPartyId && recipientOptions.some((party) => party.id === customerPartyId) ? customerPartyId : "") : nextFlow === "supplies" ? nextOrganizationId : nextOrganizationId;
       const nextEndCustomerPartyId = nextFlow === "vmi" ? requestedRecipient?.id ?? (endCustomerPartyId && recipientOptions.some((party) => party.id === endCustomerPartyId) ? endCustomerPartyId : "") : nextFlow === "supplies" ? nextOrganizationId : "";
-      const availableStock = stock.filter((source) => source.organizationId === nextOrganizationId && source.flowType === nextFlow);
+      const availableStock = (!parsed.header.requestingOrganization || requestedOrganization)
+        ? stock.filter((source) => source.organizationId === nextOrganizationId && source.flowType === nextFlow)
+        : [];
     const remainingByBalance = new Map(availableStock.map((source) => [source.balanceId, source.availableQty]));
     const nextLines: DraftLine[] = [];
     const warnings: string[] = [];

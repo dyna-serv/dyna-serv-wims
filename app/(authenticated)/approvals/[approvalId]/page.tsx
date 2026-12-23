@@ -577,7 +577,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             </div>
             <div>
               <dt className="font-label text-label text-text-grey">
-                Internal Item Code
+                WIMS Item Code
               </dt>
               <dd className="mt-1 font-mono text-mono-md text-on-surface">
                 {snapshot.item_code}

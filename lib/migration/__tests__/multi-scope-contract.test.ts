@@ -13,6 +13,11 @@ describe("Spec 24 R1/R2/R4/R6 approved multi-scope migration contract", () => {
       { sheetNames: ["Trading Out"], importType: "mixed", organizationPartyId: "party-trading", flowType: "trading", profileRole: "outgoing_history", boundary: { kind: "movement_interval", fromDate: "2026-01-01", throughDate: "2026-10-09" }, columnMappings: [{ sourceHeader: "Part", canonicalField: "item_code", required: true }] },
     ]);
     expect(result.ok).toBe(true);
+    expect(validateMigrationScopes([{
+      sheetNames: ["Trading Out"], importType: "mixed", organizationPartyId: "party-trading", flowType: "trading",
+      profileRole: "outgoing_history", boundary: { kind: "movement_interval", fromDate: "2026-01-01", throughDate: "2026-10-09" },
+      columnMappings: [{ sourceHeader: "DSGC Part No", canonicalField: "dsgc_item_number", required: true }],
+    }]).ok).toBe(false);
     expect(validateMigrationScopes([{ sheetNames: ["Unknown"], importType: "mixed", organizationPartyId: "", flowType: "vmi", profileRole: "opening_snapshot", boundary: { kind: "evidence_only" }, columnMappings: [] }]).ok).toBe(false);
   });
 

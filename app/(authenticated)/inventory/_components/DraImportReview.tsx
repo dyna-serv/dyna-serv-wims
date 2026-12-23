@@ -424,7 +424,6 @@ export function DraImportReview(props: Props) {
                   </div>
                   {props.canEnrollItems && !item && organizationId && flowType && <button type="button" className={buttonClass} disabled={busy} onClick={() => void openEnrollment(index)}>Enroll material for row {rowNumber}</button>}
                   {item && <p className="mt-2">Enrolled SPQ: {item.spq} {item.uom} per box{positiveInteger(boxes) ? ` · Requested: ${boxes} boxes (${boxes * item.spq} ${item.uom})` : ""}</p>}
-                  {item && flowType !== "vmi" && !item.dsgcItemNumber?.trim() && <p role="status" className="mt-2 text-status-held">This item needs its enrolled DSGC item code before pick-list generation. Correct Item Enrollment, then refresh stock before generating.</p>}
                   {issue && <p role="status" className="mt-2 text-error">{issue}</p>}
                   {originalMismatch && <label className="mt-2 flex min-h-11 items-center gap-2"><input type="checkbox" checked={row.corrected} aria-label={`Use corrected quantity for row ${rowNumber}`} onChange={(e) => patchRow(index, { corrected: e.target.checked })} />I checked this quantity against the DRA and will use the corrected quantity with enrolled SPQ.</label>}
                 </>}

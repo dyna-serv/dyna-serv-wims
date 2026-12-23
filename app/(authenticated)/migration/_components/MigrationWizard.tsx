@@ -41,8 +41,8 @@ const models: Array<{ value: MigrationInventoryModel; label: string }> = [
   { value: "supplies", label: "Supplies" },
 ];
 const fieldLabels: Record<string, string> = {
-  item_code: "WIMS item code", customer_item_code: "End-customer item code",
-  supplier_item_code: "Supplier item code", dsgc_item_number: "DSGC part number (company-assigned)",
+  item_code: "WIMS item code", customer_item_code: "Customer Item Code",
+  supplier_item_code: "Supplier item code", dsgc_item_number: "DSGC item number (optional)",
   item_name: "Item name or description", category: "Category", party_code: "Organization code",
   party_name: "Organization name", party_role: "Organization type",
   quantity: "Quantity", movement_date: "Original receiving / transaction date", lot_number: "Lot or batch number",
@@ -646,11 +646,9 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
   const requiredForImportType = (field: string) => {
     if (importType === "organizations") return ["party_name", "party_code", "party_role"].includes(field);
     if (importType === "items") {
-      const trading = selectedSheets.some((sheet) => scopes[sheet.name]?.flowType === "trading");
-      return ["item_code", "dsgc_item_number"].includes(field) && (field === "dsgc_item_number" ? trading : !trading) || ["item_name", "volume_cbm"].includes(field);
+      return ["item_code", "item_name", "volume_cbm"].includes(field);
     }
-    const identityRequired = (field === "item_code" && selectedSheets.some((sheet) => scopes[sheet.name]?.flowType !== "trading")) || (field === "dsgc_item_number" && selectedSheets.some((sheet) => scopes[sheet.name]?.flowType === "trading"));
-    if (identityRequired || field === "quantity" || ["lot_number", "location"].includes(field)) return true;
+    if (field === "item_code" || field === "quantity" || ["lot_number", "location"].includes(field)) return true;
     return ["incoming", "outgoing", "opening_inventory"].includes(importType) && field === "movement_date";
   };
   const missingRequiredMappings = (stageFields[1] ?? []).filter((field) => {
@@ -860,7 +858,7 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
             </div>
           </div>}
           {step === 2 && discovery.sheets.some((sheet) => scopes[sheet.name]?.profileRole === "opening_snapshot" && /inventory/i.test(sheet.name)) && discovery.sheets.some((sheet) => ["incoming_history", "outgoing_history"].includes(scopes[sheet.name]?.profileRole ?? "") && /^(in|out)$/i.test(sheet.name.trim())) && <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 font-body text-body-sm">Inventory may be a total of the IN/OUT sheets. The import checks date ranges and overlap before stock is committed.</p>}
-                    {step === 1 && <p className="rounded-lg border border-outline-variant bg-surface-grey/40 p-3 font-body text-body-sm text-text-grey">Item-code meaning follows the model you selected. VMI uses the customer's Item Code as the WIMS item code. Trading uses the company's DSGC part number; adopting a supplier code requires mapping it deliberately. Customer Item Code means the end-customer's code.</p>}
+                    {step === 1 && <p className="rounded-lg border border-outline-variant bg-surface-grey/40 p-3 font-body text-body-sm text-text-grey">Map the WIMS primary item code explicitly. Customer Item Code, Supplier Item Code, and the optional DSGC item number are separate references; none is inferred from another.</p>}
           {step === 1 && <section className="rounded-lg border border-outline-variant p-3"><h3 className="font-label text-label font-semibold">Unclear columns</h3><p className="mt-1 font-body text-body-sm text-text-grey">Review the suggested source columns. Required fields that need attention are highlighted; optional columns may remain unmapped.</p><label className="mt-2 flex min-h-10 items-center gap-2 font-body text-body-sm"><input type="checkbox" checked={showAllSourceColumns} onChange={(event) => setShowAllSourceColumns(event.target.checked)} className="h-4 w-4 accent-brand-blue" />Show all source columns in field selectors</label><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" onClick={requestAiMappings} disabled={pending || aiMappingLoading} className="min-h-10 rounded-lg border border-outline px-3 font-label text-label font-semibold">{aiMappingLoading ? "Checking headers…" : "Suggest unclear columns"}</button>{aiMappingMessage && <span role="status" className="font-body text-body-sm text-text-grey">{aiMappingMessage}</span>}</div></section>}
           </>
           )}

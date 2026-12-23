@@ -387,13 +387,12 @@ describe("MultiItemPickListDraft organization selection", () => {
 
     fireEvent.change(locationSelectors[0], { target: { value: "" } });
 
-    const customerPnInputs = screen.getAllByTitle("Customer part number snapshot");
-    fireEvent.change(customerPnInputs[0], { target: { value: "CUSTOMER-PN-42" } });
-
-    expect(customerPnInputs[0]).toHaveValue("CUSTOMER-PN-42");
+    const customerItemCodeInputs = screen.getAllByTitle("Inherited from the selected Data Management item");
+    expect(customerItemCodeInputs[0]).toHaveAttribute("readonly");
+    expect(customerItemCodeInputs[0]).toHaveValue("");
     const request = screen.getByDisplayValue(/party-vmi-owner/) as HTMLInputElement;
     expect(JSON.parse(request.value).lines.reduce((sum: number, line: { qty: number }) => sum + line.qty, 0)).toBe(12);
-    expect(JSON.parse(request.value).lines.every((line: { customerItemCode: string }) => line.customerItemCode === "CUSTOMER-PN-42")).toBe(true);
+    expect(JSON.parse(request.value).lines.every((line: { customerItemCode?: string }) => !line.customerItemCode)).toBe(true);
   });
 
   it("groups split lot records by lot number and edits exact location allocations inside the plan", () => {
@@ -449,7 +448,7 @@ describe("MultiItemPickListDraft organization selection", () => {
       ok: true,
       parseResult: {
         rows: [
-          { itemCode: "SUP-ITEM-1", customerItemCode: "SUP-ITEM-1", itemDescription: "Test item", requestedQty: 20, packageCount: 20, spq: 1 },
+          { itemCode: "SUP-ITEM-1", itemDescription: "Test item", requestedQty: 20, packageCount: 20, spq: 1 },
           { itemDescription: "Test item", requestedQty: 1 },
           { itemCode: "SUP-ITEM-1", requestedQty: 0 },
         ],

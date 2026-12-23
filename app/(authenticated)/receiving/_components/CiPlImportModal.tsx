@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import type { CiplImportOptions, CiplParseResult } from "@/lib/parsers/cipl-parser";
 import { isCartonUom } from "@/lib/parsers/cipl-parser";
-import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
+import { isAutomaticIdentity, matchByCustomerItemCode, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
 import { uploadAndParseCiplDocument } from "@/lib/actions/receiving";
 import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
 import { DataTable } from "@/components/tables/DataTable";
@@ -221,21 +221,18 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
 
     // Map extracted rows to form lines using multi-tier fuzzy matching engine
     const mapped: EditedRow[] = parseResponse.parseResult.rows.map((row) => {
-      const matchRes = matchItemAgainstCatalog(
-        {
-          itemCode: row.itemCode,
-          customerItemCode: row.customerItemCode,
-          description: row.description,
-        },
-        organizationItems
-      );
+      const customerMatch = matchByCustomerItemCode(row.customerItemCode, organizationItems);
+      const matchRes = customerMatch.status === "not_provided" ? matchItemAgainstCatalog(
+        { itemCode: row.itemCode, description: row.description },
+        organizationItems,
+      ) : null;
 
-      const best = matchRes.bestMatch;
-      const matchedItem = best?.item;
+      const best = matchRes?.bestMatch;
+      const matchedItem = customerMatch.status === "matched" ? customerMatch.item : best?.item;
       // A fuzzy or description match is a suggestion, never an automatic
       // identity — the same rule DraImportReview applies, now shared so the
       // two review surfaces cannot drift apart again.
-      const autoPopulate = isAutomaticIdentity(matchRes);
+      const autoPopulate = customerMatch.status === "matched" || Boolean(matchRes && isAutomaticIdentity(matchRes));
 
       // A carton UOM means the document's quantity column counts cartons.
       // Where the document gave only a carton count, that is the quantity.
@@ -272,10 +269,10 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
         remarks: row.remarks || "",
         disposition: "store",
         documentConflict,
-        matchScore: best ? best.score : 0,
-        matchReason: best ? best.matchReason : "No catalog match found",
-        matchConfidence: matchRes.confidenceLevel,
-        suggestedItems: matchRes.candidates.map((c) => ({
+        matchScore: customerMatch.status === "matched" ? 100 : best ? best.score : 0,
+        matchReason: customerMatch.status === "matched" ? "Exact Customer Item Code match" : best?.matchReason ?? "No catalog match found",
+        matchConfidence: customerMatch.status === "matched" ? "high" : matchRes?.confidenceLevel ?? "none",
+        suggestedItems: customerMatch.status === "matched" ? [{ id: customerMatch.item.id, code: customerMatch.item.code, name: customerMatch.item.name ?? "", score: 100, reason: "Exact Customer Item Code match" }] : (matchRes?.candidates ?? []).map((c) => ({
           id: c.item.id,
           code: c.item.code,
           name: c.item.name ?? "",

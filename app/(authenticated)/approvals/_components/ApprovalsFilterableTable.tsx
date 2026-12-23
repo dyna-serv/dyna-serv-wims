@@ -281,7 +281,7 @@ export function ApprovalsFilterableTable({
         return (
           <div className="flex flex-col">
             <span className="font-mono text-xs font-bold text-on-surface">{snapshot.customer_item_code || getSnapshotItemLotRef(row.original.targetSnapshot)}</span>
-            {snapshot.customer_item_code && <span className="font-mono text-[11px] text-text-grey">Internal item code · {snapshot.item_code ?? "—"}</span>}
+            {snapshot.customer_item_code && <span className="font-mono text-[11px] text-text-grey">WIMS item code · {snapshot.item_code ?? "—"}</span>}
             {snapshot.customer_item_code && snapshot.lot_number && <span className="text-[11px] text-text-grey">Lot {snapshot.lot_number}</span>}
             {snapshot.location_code && <span className="text-[11px] text-text-grey">Loc: <strong className="text-on-surface font-mono">{snapshot.location_code}</strong> (Qty: {snapshot.requested_qty ?? "Not recorded"})</span>}
           </div>
@@ -599,7 +599,7 @@ export function ApprovalsFilterableTable({
                           <span className="font-mono font-bold text-on-surface">{s.customer_item_code || "Not recorded"}</span>
                         </div>
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">Internal Item Code</span>
+                          <span className="text-text-grey block text-[10px] uppercase font-bold">WIMS Item Code</span>
                           <span className="font-mono font-bold text-on-surface">{s.item_code ?? "—"}</span>
                         </div>
                         <div>

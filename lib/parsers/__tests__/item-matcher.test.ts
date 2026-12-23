@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isAutomaticIdentity,
+  matchByCustomerItemCode,
   matchItemAgainstCatalog,
   normalizeCode,
   stripPackagingSuffix,
@@ -65,6 +66,23 @@ describe("item-matcher engine", () => {
   });
 
   describe("matchItemAgainstCatalog", () => {
+    it("resolves a customer code only through customerItemCode", () => {
+      const codeCollision: MatchableItem[] = [
+        { id: "wims-collision", code: "UBOT-42", customerItemCode: "OTHER" },
+        { id: "customer-match", code: "WIMS-99", customerItemCode: "UBOT-42" },
+      ];
+      expect(matchByCustomerItemCode("UBOT 42", codeCollision)).toEqual({ status: "matched", item: codeCollision[1] });
+      expect(matchByCustomerItemCode("NO-SUCH-CUSTOMER", codeCollision)).toEqual({ status: "unmatched" });
+    });
+
+    it("does not silently choose between duplicate customer codes", () => {
+      const duplicateCustomerCode: MatchableItem[] = [
+        { id: "item-a", code: "WIMS-A", customerItemCode: "UBOT-42" },
+        { id: "item-b", code: "WIMS-B", customerItemCode: "UBOT 42" },
+      ];
+      expect(matchByCustomerItemCode("UBOT-42", duplicateCustomerCode)).toEqual({ status: "ambiguous" });
+    });
+
     it("identifies exact case-insensitive matches with 100 score", () => {
       const res = matchItemAgainstCatalog({ itemCode: "dsw-itm-001" }, sampleCatalog);
       expect(res.bestMatch).not.toBeNull();
