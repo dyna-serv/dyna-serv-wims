@@ -4519,6 +4519,19 @@ timestamp. Dates after the opening cut-off remain unresolved. Existing source
 rows, lots, and transactions are retained. Focused TypeScript verification
 passes; real-Postgres verification remains unavailable in this environment.
 
+## 2026-12-23 — Migration typed-source guard and in-review enrollment
+
+Added migration `0165` and the matching Drizzle partial unique index to prevent
+duplicate staging of a typed source file under the same profile. Migration
+history now includes worksheet names, importing user, and read-only rollback
+review blockers. Operators can enroll a missing material (including a category
+scoped to the selected inventory model) or location from the unresolved-row
+review modal; the source row is then corrected through the existing validation
+path. TypeScript and `git diff --check` pass. Focused migration integration
+tests pass locally (6 passed); 6 PostgreSQL-backed tests were skipped because
+no live database is configured. Authorization/isolation and database migration
+execution remain to be verified against disposable real Postgres.
+
 ## Pending cross-track request: Spec 24 organization import scope (2026-12-23)
 
 - Owner: Data Migration implementation.
@@ -4532,5 +4545,7 @@ passes; real-Postgres verification remains unavailable in this environment.
 - Reason: importing new Organizations cannot reference an organization that
   does not exist yet. Do not invent a parent organization or alter canonical
   party ownership.
-- State: approved in the Spec 24 amendment; schema work pending db-migration
-  verification before task completion.
+- State: implemented as migration `0161` with schema, RLS-safe scope checks,
+  and integration coverage. The local test run passed 6 tests; 6 real-Postgres
+  tests were skipped because this environment has no live database. Continue
+  to track disposable database verification in the amendment task checklist.

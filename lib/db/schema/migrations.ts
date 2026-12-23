@@ -47,6 +47,9 @@ export const migrationBatches = pgTable(
     sourceHashIdx: index("migration_batches_source_hash_idx").on(
       table.sourceFileHash,
     ),
+    typedSourceProfileUnique: uniqueIndex("migration_batches_typed_source_profile_unique")
+      .on(table.sourceFileHash, table.profileKey, table.importType)
+      .where(sql`${table.importType} <> 'mixed'`),
     statusIdx: index("migration_batches_status_idx").on(table.status),
     importTypeCheck: check("migration_batches_import_type_check", sql`${table.importType} IN ('organizations', 'items', 'incoming', 'outgoing', 'opening_inventory', 'mixed')`),
   }),

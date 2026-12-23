@@ -7,6 +7,7 @@ const importTypesMigration = () => findMigration(/^0161_data_migration_import_ty
 const rowSelectionMigration = () => findMigration(/^0162_migration_sheet_row_selection\.sql$/, "Spec 24 worksheet header and row bounds");
 const archiveScopeMigration = () => findMigration(/^0163_allow_organization_archive_scopes\.sql$/, "Spec 24 Organization workbook reference sheets");
 const mappingTemplateMigration = () => findMigration(/^0164_migration_mapping_templates\.sql$/, "Spec 24 migration header-row selection and saved mapping templates");
+const typedSourceUniquenessMigration = () => findMigration(/^0165_unique_typed_migration_source\.sql$/, "Spec 24 duplicate typed-source staging guard");
 
 describe("Spec 24 R1/R4/R6 multi-scope historical import provenance", () => {
   it("includes the approved 0158 schema migration", () => {
@@ -24,6 +25,9 @@ describe("Spec 24 R1/R4/R6 multi-scope historical import provenance", () => {
   it("includes the approved 0164 mapping-template contract", () => {
     expect(mappingTemplateMigration()).toBe("0164_migration_mapping_templates.sql");
   });
+  it("includes the approved 0165 typed-source uniqueness contract", () => {
+    expect(typedSourceUniquenessMigration()).toBe("0165_unique_typed_migration_source.sql");
+  });
 });
 
 describe.skipIf(!hasLiveDb)("Spec 24 import type scope integrity (real disposable Postgres)", () => {
@@ -31,7 +35,7 @@ describe.skipIf(!hasLiveDb)("Spec 24 import type scope integrity (real disposabl
 
   beforeAll(async () => {
     sql = connect();
-    const file = mappingTemplateMigration();
+    const file = typedSourceUniquenessMigration();
     await resetDatabase(sql);
     await applyMigrations(sql, migrationsThrough(file));
   }, 180_000);
@@ -74,6 +78,16 @@ describe.skipIf(!hasLiveDb)("Spec 24 import type scope integrity (real disposabl
     await expect(sql`INSERT INTO public.migration_sheet_scopes
       (batch_id, organization_party_id, flow_type, import_type, profile_key, profile_role, sheet_names, date_boundary_strategy)
       VALUES (${batchId}, NULL, 'vmi', 'organizations', 'generic-mapped-v1', 'master_data', ARRAY['Clients'], 'evidence_only')`).rejects.toThrow();
+  });
+
+  it("rejects staging the same typed source and profile twice", async () => {
+    const sourceHash = "spec24-duplicate-typed-source-fixture";
+    await sql`INSERT INTO public.migration_batches
+      (id, profile_key, source_file_name, source_file_hash, uploaded_by_user_id, import_type)
+      VALUES ('33333333-3333-4333-8333-333333333333', 'generic-mapped-v1', 'incoming.csv', ${sourceHash}, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'incoming')`;
+    await expect(sql`INSERT INTO public.migration_batches
+      (id, profile_key, source_file_name, source_file_hash, uploaded_by_user_id, import_type)
+      VALUES ('44444444-4444-4444-8444-444444444444', 'generic-mapped-v1', 'incoming-copy.csv', ${sourceHash}, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'incoming')`).rejects.toThrow();
   });
 });
 

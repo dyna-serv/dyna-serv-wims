@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { and, count, desc, eq, ilike, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { createItem } from "@/lib/actions/items";
+import { createLocation } from "@/lib/actions/locations";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -19,6 +20,7 @@ import { items, itemCategories } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
+import { userProfiles } from "@/lib/db/schema/rbac";
 import {
   migrationBatches,
   migrationExceptions,
@@ -174,8 +176,16 @@ export async function enrollMigrationMaterial(input: {
   const volumeCbm = Number(input.volumeCbm);
   if (!code || code.length > 100 || !name || name.length > 255 || !Number.isSafeInteger(input.spq) || input.spq < 1 || !Number.isFinite(volumeCbm) || volumeCbm <= 0) return { ok: false, error: "Enter a valid item code, name, positive SPQ, and positive volume in cubic metres." };
   const categoryName = input.categoryName?.trim();
-  const categoryRows = categoryName ? await defaultDb.select({ id: itemCategories.id }).from(itemCategories).where(and(eq(itemCategories.name, categoryName), eq(itemCategories.flowType, context.value.flowType))).limit(1) : [];
-  if (categoryName && !categoryRows.length) return { ok: false, error: "That category is not enrolled for this inventory model. Select a registered category or add it in Data Management." };
+  if (categoryName && categoryName.length > 100) return { ok: false, error: "Category names can contain up to 100 characters." };
+  const flowType = context.value.flowType;
+  const categoryResult = categoryName ? await withRlsTransaction(deps, async (tx) => {
+    const db = tx.db as typeof defaultDb;
+    const [existing] = await db.select({ id: itemCategories.id }).from(itemCategories).where(and(sql`lower(${itemCategories.name}) = lower(${categoryName})`, eq(itemCategories.flowType, flowType))).limit(1);
+    if (existing) return existing.id;
+    const [createdCategory] = await db.insert(itemCategories).values({ name: categoryName, flowType }).returning({ id: itemCategories.id });
+    return createdCategory?.id ?? null;
+  }) : null;
+  if (categoryName && (categoryResult?.kind !== "ok" || !categoryResult.value)) return { ok: false, error: "The category could not be enrolled for this inventory model. Refresh and try again." };
   const created = await createItem(await createPageResolver(), {
     code,
     name,
@@ -188,7 +198,7 @@ export async function enrollMigrationMaterial(input: {
     spq: input.spq,
     spqMeter: input.uom === "roll" ? input.spqMeter?.trim() || null : null,
     volumeCbm: volumeCbm.toFixed(4),
-    categoryId: categoryRows[0]?.id ?? null,
+    categoryId: categoryResult?.kind === "ok" ? categoryResult.value : null,
     defaultSupplierPartyId: context.value.organizationPartyId,
     itemType: "standard",
     minReorderLevel: 0,
@@ -197,6 +207,33 @@ export async function enrollMigrationMaterial(input: {
   if (!created.ok) return { ok: false, error: "fieldErrors" in created ? Object.values(created.fieldErrors).join(" ") : created.error };
   revalidatePath("/master-data/items");
   return { ok: true, itemId: created.data.id };
+}
+
+export async function enrollMigrationLocation(input: {
+  batchId: string;
+  sourceRowId: string;
+  zone: string;
+  rack: string;
+  level: string;
+  position: string;
+  locationType: "storage" | "receiving_bay" | "inspection" | "picking" | "dispatch";
+  maxCbmCapacity: string;
+}): Promise<{ ok: true; label: string } | { ok: false; error: string }> {
+  if (!(await authorized())) return { ok: false, error: "You do not have permission to enroll a location from this import." };
+  const context = await withRlsTransaction(deps, async (tx) => {
+    const db = tx.db as typeof defaultDb;
+    const [row] = await db.select({ status: migrationSourceRows.status, role: migrationSourceRows.phase, locationMapped: migrationSheetScopes.columnMappings })
+      .from(migrationSourceRows).innerJoin(migrationSheetScopes, eq(migrationSourceRows.scopeId, migrationSheetScopes.id))
+      .where(and(eq(migrationSourceRows.id, input.sourceRowId), eq(migrationSourceRows.batchId, input.batchId))).limit(1);
+    return row ?? null;
+  });
+  if (context.kind !== "ok" || !context.value || context.value.status !== "needs_review" || !["opening_snapshot", "incoming_history", "outgoing_history"].includes(context.value.role)) return { ok: false, error: "This row is no longer available for location enrollment. Refresh the migration review." };
+  const hasLocationField = Array.isArray(context.value.locationMapped) && context.value.locationMapped.some((mapping) => mapping && typeof mapping === "object" && "canonicalField" in mapping && mapping.canonicalField === "location");
+  if (!hasLocationField) return { ok: false, error: "Map a source location column before enrolling a location from this row." };
+  const created = await createLocation(await createPageResolver(), { zone: input.zone, rack: input.rack, level: input.level, position: input.position, locationType: input.locationType, maxCbmCapacity: input.locationType === "storage" ? input.maxCbmCapacity : null, isActive: true });
+  if (!created.ok) return { ok: false, error: "fieldErrors" in created ? Object.values(created.fieldErrors).join(" ") : created.error };
+  revalidatePath("/master-data/locations");
+  return { ok: true, label: created.data.label ?? "" };
 }
 
 export async function listMigrationHistory(input: { query?: string; page?: number; pageSize?: number } = {}) {
@@ -208,12 +245,27 @@ export async function listMigrationHistory(input: { query?: string; page?: numbe
   const result = await withRlsTransaction(deps, async (tx) => {
     const db = tx.db as typeof defaultDb;
     const [total] = await db.select({ value: count() }).from(migrationBatches).where(where);
-    const batches = await db.select({ id: migrationBatches.id, type: migrationBatches.importType, fileName: migrationBatches.sourceFileName, organizationName: migrationBatches.organizationName, rows: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id})`, imported: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id} AND status = 'committed')`, skipped: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id} AND status IN ('excluded', 'evidence_only'))`, status: migrationBatches.status, createdAt: migrationBatches.createdAt }).from(migrationBatches).where(where).orderBy(desc(migrationBatches.createdAt)).limit(pageSize).offset((page - 1) * pageSize);
+    const batches = await db.select({ id: migrationBatches.id, type: migrationBatches.importType, fileName: migrationBatches.sourceFileName, organizationName: migrationBatches.organizationName, importedBy: userProfiles.displayName, rows: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id})`, imported: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id} AND status = 'committed')`, skipped: sql<number>`(SELECT count(*) FROM migration_source_rows WHERE batch_id = ${migrationBatches.id} AND status IN ('excluded', 'evidence_only'))`, status: migrationBatches.status, createdAt: migrationBatches.createdAt }).from(migrationBatches).leftJoin(userProfiles, eq(migrationBatches.uploadedByUserId, userProfiles.id)).where(where).orderBy(desc(migrationBatches.createdAt)).limit(pageSize).offset((page - 1) * pageSize);
     const history = [];
     for (const batch of batches) {
       const organizations = await db.selectDistinct({ name: parties.name }).from(migrationSheetScopes).innerJoin(parties, eq(migrationSheetScopes.organizationPartyId, parties.id)).where(eq(migrationSheetScopes.batchId, batch.id));
+      const scopes = await db.select({ sheetNames: migrationSheetScopes.sheetNames }).from(migrationSheetScopes).where(eq(migrationSheetScopes.batchId, batch.id));
+      const [transactionRefs] = await db.select({ value: count() }).from(inventoryTransactions).where(eq(inventoryTransactions.migrationBatchId, batch.id));
+      const [lotRefs] = await db.select({ value: count() }).from(lots).where(eq(lots.migrationBatchId, batch.id));
       const typeLabels: Record<string, string> = { organizations: "Organizations", items: "Items", incoming: "Incoming (IN)", outgoing: "Outgoing (OUT)", opening_inventory: "Opening Inventory", mixed: "Multiple types" };
-      history.push({ id: batch.id, type: typeLabels[batch.type] ?? "Migration", organization: batch.organizationName ?? organizations.map((org) => org.name).join(", "), fileName: batch.fileName, rows: Number(batch.rows), imported: Number(batch.imported), skipped: Number(batch.skipped), status: batch.status, createdAt: batch.createdAt.toISOString() });
+      const imported = Number(batch.imported);
+      const transactionCount = Number(transactionRefs?.value ?? 0);
+      const lotCount = Number(lotRefs?.value ?? 0);
+      const rollbackReview = batch.status !== "committed"
+        ? "Not committed; no canonical rollback is available."
+        : imported === 0
+          ? "No canonical records were imported."
+          : batch.type === "organizations" || batch.type === "items"
+            ? "Blocked: master-data dependencies need manual review."
+            : transactionCount || lotCount
+              ? `Blocked: ${transactionCount} inventory transaction(s) and ${lotCount} lot(s) reference this batch.`
+              : "Eligible for manual review; rollback is not available here.";
+      history.push({ id: batch.id, type: typeLabels[batch.type] ?? "Migration", organization: batch.organizationName ?? organizations.map((org) => org.name).join(", "), worksheets: scopes.flatMap((scope) => scope.sheetNames), fileName: batch.fileName, rows: Number(batch.rows), imported, skipped: Number(batch.skipped), status: batch.status, createdAt: batch.createdAt.toISOString(), importedBy: batch.importedBy ?? "Unavailable user", rollbackReview });
     }
     return { history, total: Number(total?.value ?? 0) };
   });
