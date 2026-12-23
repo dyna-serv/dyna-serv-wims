@@ -35,24 +35,24 @@ export function ItemsEnrollmentTable({
       ),
     },
 
-    // 2. Item Name / Description
-    {
-      accessorKey: "name",
-      header: "Item Name",
-      meta: {
-        filterVariant: "text",
-        filterLabel: "Item Name",
-      },
-      cell: (info) => (
-        <span className="font-medium text-slate-800">{String(info.getValue())}</span>
-      ),
-    },
-
     {
       accessorKey: "categoryName",
       header: "Category",
       meta: { filterVariant: "multi-select", filterLabel: "Category" },
       cell: ({ getValue }) => String(getValue() || "Uncategorized"),
+    },
+
+    // 3. Imported material description is stored as the canonical item name.
+    {
+      accessorKey: "name",
+      header: "Description",
+      meta: {
+        filterVariant: "text",
+        filterLabel: "Description",
+      },
+      cell: (info) => (
+        <span className="font-medium text-slate-800">{String(info.getValue())}</span>
+      ),
     },
 
     // 4. UOM
@@ -154,8 +154,8 @@ export function ItemsEnrollmentTable({
             buttonLabel="Export loaded rows"
             columns={[
               { header: "Material Code", key: "code" },
-              { header: "Description", key: "name" },
               { header: "Category", key: "categoryName" },
+              { header: "Description", key: "name" },
               { header: "UOM", key: "uom" },
               { header: "Status", format: (r) => (r.isActive ? "Active" : "Inactive") },
               { header: "Enrolled Date", format: (r) => new Date(r.createdAt).toISOString().split("T")[0] },
