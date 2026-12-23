@@ -84,7 +84,16 @@ async function main() {
 
     if (existing) {
       authUserId = existing.id;
-      console.log(`Auth user already exists: ${authUserId}`);
+      // The seed account may have been created by an older bootstrap utility
+      // with a different password. Keep the documented dev credentials
+      // repairable on every seed run instead of treating existence as proof
+      // that the account is usable.
+      const { error: updateError } = await supabase.auth.admin.updateUserById(authUserId, {
+        password: DEV_PASSWORD,
+        email_confirm: true,
+      });
+      if (updateError) throw updateError;
+      console.log(`Auth user already exists; password repaired: ${authUserId}`);
     } else {
       const { data: created, error: createError } = await supabase.auth.admin.createUser({
         email: account.email,
@@ -168,7 +177,7 @@ async function main() {
     }
   }
 
-  console.log(`\nDone. Password for every seeded account: ${DEV_PASSWORD}`);
+  console.log("\nDone. Seeded account credentials are ready.");
   process.exit(0);
 }
 
