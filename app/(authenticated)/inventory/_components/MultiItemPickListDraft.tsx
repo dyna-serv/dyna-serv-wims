@@ -641,7 +641,7 @@ export function MultiItemPickListDraft({
   // the organization, model, and required recipient are selected; additional
   // rows are added only after the first row becomes available for entry.
   const [lines, setLines] = useState<DraftLine[]>(() => [blankDraftLine("draft-line-1")]);
-  const [openAllocationLineIds, setOpenAllocationLineIds] = useState<Set<string>>(() => new Set(["draft-line-1"]));
+  const [openAllocationLineIds, setOpenAllocationLineIds] = useState<Set<string>>(() => new Set());
   const [activeId, setActiveId] = useState("draft-line-1");
   const [enrolledItems, setEnrolledItems] = useState<CatalogItem[]>([]);
   const [enrollment, setEnrollment] = useState<{ lineId: string; options: NonNullable<Awaited<ReturnType<typeof import("../../master-data/items/_actions").loadDraEnrollmentOptions>>> } | null>(null);
@@ -746,6 +746,7 @@ export function MultiItemPickListDraft({
       requestedUnits,
       requestedBoxes,
       fifoAllocations,
+      recommendedAllocations: fifoPlan,
       allocationPlan: standardPlanResult?.plan ?? null,
       allocatedBoxes,
       stockShortageBoxes,
@@ -962,7 +963,6 @@ export function MultiItemPickListDraft({
   const addLine = () => {
     const id = crypto.randomUUID();
     setLines((current) => [...current, blankDraftLine(id)]);
-    setOpenAllocationLineIds((current) => new Set(current).add(id));
     setActiveId(id);
     requestAnimationFrame(() => lineRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
@@ -980,7 +980,7 @@ export function MultiItemPickListDraft({
   const resetDraft = () => {
     setLines([blankDraftLine("draft-line-1")]);
     setActiveId("draft-line-1");
-    setOpenAllocationLineIds(new Set(["draft-line-1"]));
+    setOpenAllocationLineIds(new Set());
   };
   const toggleAllocationDetails = (lineId: string) => {
     setOpenAllocationLineIds((current) => {
@@ -992,10 +992,9 @@ export function MultiItemPickListDraft({
   };
   const handleOrganization = (value: string) => {
     setOrganizationId(value);
+    setOpenAllocationLineIds(new Set());
     const keepImportedLines = lines.some((line) => line.importedSourceRow !== undefined);
-    if (keepImportedLines) {
-      setOpenAllocationLineIds(new Set(lines.map((line) => line.id)));
-    } else resetDraft();
+    if (!keepImportedLines) resetDraft();
     if (!value) {
       setFlowType("");
       return;
@@ -1121,7 +1120,7 @@ export function MultiItemPickListDraft({
       setEndCustomerPartyId(nextEndCustomerPartyId);
       setLines(nextLines);
       setActiveId(nextLines[0]?.id ?? "");
-      setOpenAllocationLineIds(new Set(nextLines.map((line) => line.id)));
+      setOpenAllocationLineIds(new Set());
       setShowAllUnmappedLines(false);
       const headerWarning = parsed.header.requestingOrganization && !requestedOrganization ? `Organization “${parsed.header.requestingOrganization}” was not matched automatically. Select the correct organization before resolving items.` : "";
       const recipientWarning = parsed.header.recipientOrganization && !requestedRecipient ? `Recipient “${parsed.header.recipientOrganization}” was not matched automatically. Review the recipient field.` : "";
@@ -1305,14 +1304,18 @@ export function MultiItemPickListDraft({
           </div>
 
           {flowType === "vmi" && <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
-            End Customer / Recipient <span className="text-rose-600">*</span>
+            <span className="inline-flex items-baseline gap-1">
+              End Customer / Recipient <span aria-hidden="true" className="text-sm font-extrabold leading-none text-rose-600">*</span>
+            </span>
             <SearchableSelect aria-label="End Customer / Recipient" value={endCustomerPartyId} onChange={(event) => setEndCustomerPartyId(event.target.value)} disabled={!organizationId} required aria-invalid={!endCustomerPartyId} className="h-10 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50 disabled:text-slate-400">
               <option value="">Select end customer…</option>
               {endCustomers.map((party) => <option key={party.id} value={party.id}>{party.name} ({party.code})</option>)}
             </SearchableSelect>
           </label>}
           {flowType === "trading" && <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
-            Trading Customer / Recipient <span className="text-rose-600">*</span>
+            <span className="inline-flex items-baseline gap-1">
+              Trading Customer / Recipient <span aria-hidden="true" className="text-sm font-extrabold leading-none text-rose-600">*</span>
+            </span>
             <SearchableSelect aria-label="Trading Customer / Recipient" value={customerPartyId} onChange={(event) => { const next = event.target.value; setCustomerPartyId(next); setEndCustomerPartyId(next); }} required className="h-10 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10">
               <option value="">Select customer…</option>
               {visibleCustomers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} — Customer · Trading</option>)}
@@ -1330,7 +1333,7 @@ export function MultiItemPickListDraft({
         <h2 id="item-details" ref={editorRef} tabIndex={-1} className="font-heading text-lg font-bold text-brand-navy">Item Details</h2>
         {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
         {lineDetails.map((detail) => {
-          const { line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride } = detail;
+          const { line, item, requestedUnits, requestedBoxes, fifoAllocations, recommendedAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride } = detail;
           const recommendedSource = item?.sources[0] ?? null;
           const allocationStrategy = allocationPlan?.strategy ?? (item?.isPerishable ? "FEFO" : "FIFO");
           return (
@@ -1372,7 +1375,6 @@ export function MultiItemPickListDraft({
                             unmappedItemCode: undefined,
                             unmappedDescription: undefined,
                           });
-                          setOpenAllocationLineIds((current) => new Set(current).add(line.id));
                         }}
                         disabled={!canEditLines}
                       />
@@ -1411,8 +1413,13 @@ export function MultiItemPickListDraft({
                           <p><span className="block text-sm font-semibold text-slate-600">Allocated</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{allocatedBoxes} boxes</strong></p>
                           <p><span className="block text-sm font-semibold text-slate-600">Still needed</span><strong className={`mt-0.5 block font-mono text-base ${allocationShortageBoxes > 0 ? "text-amber-800" : "text-emerald-800"}`}>{allocationShortageBoxes} boxes</strong></p>
                         </div>
+                        {recommendedAllocations[0] && <p className="rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-sm leading-5 text-slate-800">
+                          <span className="font-semibold">Default {allocationStrategy} location:</span> {recommendedAllocations[0].source.locationLabel} · {receiptDetail(recommendedAllocations[0].source.receivedAt, formatDateMedium, formatDateKey)} · Lot {recommendedAllocations[0].source.lotNumber} · {recommendedAllocations[0].boxes} {recommendedAllocations[0].boxes === 1 ? "box" : "boxes"}
+                          {recommendedAllocations.length > 1 && `, plus ${recommendedAllocations.length - 1} more ${recommendedAllocations.length - 1 === 1 ? "location" : "locations"} in ${allocationStrategy} order`}.
+                        </p>}
+                        <p className="text-sm leading-5 text-slate-600">{allocationStrategy} is applied automatically. Open location options only when you need to change the recommended allocation.</p>
                         <button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={openAllocationLineIds.has(line.id)} aria-controls={`allocation-editor-mobile-${line.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 font-label text-sm font-bold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
-                          {openAllocationLineIds.has(line.id) ? "Hide location options" : "Edit location allocation"}
+                          {openAllocationLineIds.has(line.id) ? "Hide location options" : `Change from ${allocationStrategy}`}
                           <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${openAllocationLineIds.has(line.id) ? "rotate-180" : ""}`} />
                         </button>
                       </>}

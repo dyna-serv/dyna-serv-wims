@@ -858,7 +858,7 @@ export async function commitWithdrawal(
     ].find((code) => message.includes(code));
     const pricingError = ["no_rate_configured", "fx_rate_required", "price_invalid"]
       .find((code) => message.includes(code));
-    const palletError = ["pallet_traceability_incomplete", "pallet_traceability_conflict"]
+    const palletError = ["pallet_traceability_incomplete", "pallet_traceability_conflict", "pallet_spq_mismatch"]
       .find((code) => message.includes(code));
     const cartonError = ["carton_traceability_incomplete", "carton_traceability_conflict"]
       .find((code) => message.includes(code));
@@ -871,6 +871,8 @@ export async function commitWithdrawal(
             ? "no_available_stock"
           : message === "insufficient_stock"
             ? "insufficient_stock"
+          : ["invalid_pick_quantity", "quantity_must_match_spq"].includes(message)
+            ? message
           : message === "invalid_end_customer"
             ? "invalid_end_customer"
           : message.includes("stock_expiry_blocked") ? "material_expiry_blocked"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
@@ -35,9 +35,10 @@ const FLOW_LABELS: Record<string, { label: string; style: string }> = {
 interface ToPickQueueProps {
   rows: PickListRow[];
   isDeleted?: boolean;
+  createAction?: ReactNode;
 }
 
-export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
+export function ToPickQueue({ rows, isDeleted = false, createAction }: ToPickQueueProps) {
   const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -122,8 +123,8 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
       className="overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-white shadow-elevation-2"
     >
       {/* Header Bar */}
-      <div className="border-b border-outline-variant/30 bg-linear-to-r from-surface-white via-surface-white to-[#F6F9FF] px-5 py-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="border-b border-outline-variant/30 bg-linear-to-r from-surface-white via-surface-white to-[#F6F9FF] px-5 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-brand-navy">
               <Boxes size={22} className="stroke-[2.2]" />
@@ -151,8 +152,10 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
             </div>
           </div>
 
-          {rows.length > 0 && (
-            <div className="w-full sm:w-auto min-w-[220px]">
+          <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            {!isDeleted && createAction && <div className="w-full sm:w-auto">{createAction}</div>}
+            {rows.length > 0 && (
+            <div className="w-full sm:min-w-[220px] sm:w-auto">
               <div className="relative">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-grey/60" />
                 <input
@@ -164,72 +167,20 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
                 />
               </div>
             </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
       {/* Main Content */}
       {rows.length === 0 ? (
-        /* Empty State */
-        <div className="px-6 py-12 sm:py-16 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF3FF] text-brand-navy">
-            <Boxes size={32} className="stroke-[1.8]" />
-          </div>
-          <h3 className="mt-4 font-heading text-title-md font-bold text-on-surface">
-            No pick lists waiting for physical picking
-          </h3>
-          <p className="mx-auto mt-2 max-w-lg font-body text-body-sm text-text-grey">
-            Allocated pick lists will appear here ready for warehouse staff to pull boxes from storage locations.
+        <div role="status" className="flex items-center justify-center gap-3 px-5 py-4 text-center sm:px-6">
+          {!isDeleted && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF3FF] text-brand-navy">
+            <Boxes size={19} className="stroke-[1.8]" aria-hidden="true" />
+          </div>}
+          <p className="font-heading text-body-md font-semibold text-on-surface">
+            {isDeleted ? "No deleted pick lists found." : "No pick lists yet."}
           </p>
-
-          {/* 3-Step Workflow Guide */}
-          <div className="mx-auto mt-8 grid max-w-2xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
-            <div className="rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 p-3.5 transition-all hover:bg-surface-light-grey/70">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-navy font-mono text-[11px] font-bold text-surface-white">
-                1
-              </span>
-              <h4 className="mt-2 font-label text-label-sm font-bold text-on-surface">
-                Allocate Stock
-              </h4>
-              <p className="mt-1 font-body text-body-xs text-text-grey">
-                Open New Pick List to select materials or import a DRA.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 p-3.5 transition-all hover:bg-surface-light-grey/70">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-navy font-mono text-[11px] font-bold text-surface-white">
-                2
-              </span>
-              <h4 className="mt-2 font-label text-label-sm font-bold text-on-surface">
-                Physical Pick
-              </h4>
-              <p className="mt-1 font-body text-body-xs text-text-grey">
-                Pull cartons from warehouse racks using the generated Pick List PDF.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-outline-variant/40 bg-surface-light-grey/40 p-3.5 transition-all hover:bg-surface-light-grey/70">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-navy font-mono text-[11px] font-bold text-surface-white">
-                3
-              </span>
-              <h4 className="mt-2 font-label text-label-sm font-bold text-on-surface">
-                Dispatch Scan
-              </h4>
-              <p className="mt-1 font-body text-body-xs text-text-grey">
-                Approve the list here, then scan source and outbound Pallet IDs during picking and dispatch.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/outgoing"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-white px-5 font-label text-label font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy transition-all"
-            >
-              <span>Go to Outgoing</span>
-              <ArrowRight size={15} />
-            </Link>
-          </div>
         </div>
       ) : filteredRows.length === 0 ? (
         <div className="px-6 py-12 text-center">
@@ -263,7 +214,7 @@ export function ToPickQueue({ rows, isDeleted = false }: ToPickQueueProps) {
             }}
           />
           {/* Table Footer Guidance */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 bg-surface-light-grey/30 px-5 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 bg-surface-light-grey/30 px-5 py-2.5 sm:px-6">
             <p className="font-body text-body-xs text-text-grey">
               These allocated lists are reserved and waiting for physical warehouse picking. After picking, proceed to{" "}
               <Link href="/outgoing" className="font-label font-bold text-brand-navy hover:underline">

@@ -92,6 +92,8 @@ The `/outgoing` page header exposes only actions that have an immediate operatio
 
 For the proposed SPQ workflow, Apple HIG Accessibility, Layout, Inputs, Controls, and Feedback guidance was reviewed on 2026-12-21. Apply clear reading/focus order, explicit labels and validation announcements, predictable numeric inputs, multiple input methods, readable responsive conversion summaries, and clear server-confirmed feedback as accessible web patterns. Preserve the approved Dyna-Serv floor design and do not claim Apple-platform conformance.
 
+For the 2026-12-23 Master Inventory → Pick Lists layout review, Apple HIG Layout and Buttons guidance was reviewed. Keep the primary queue action beside its heading at wide widths, allow it to wrap below the heading on narrow screens, and keep secondary queue detail compact using responsive web patterns. Preserve the approved colors, typography, card styling, and workflow.
+
 The active work view separates lifecycle phases rather than interleaving them in one list. `status = 'allocated'` renders under **To Pick** with the Start Pick action; `status = 'picked'` renders under **To Dispatch** with the Dispatch action. Each section has an independent count and empty state. Blue/amber cues identify pending picking, while emerald readiness cues distinguish work that can leave the warehouse.
 
 ### 3.2 DRA import runtime contract (implemented 2026-11-04)

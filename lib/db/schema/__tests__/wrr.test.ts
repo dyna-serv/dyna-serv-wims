@@ -96,6 +96,12 @@ describe("wrr.ts — wrr_items table (Req 6)", () => {
     expect(tableName(wrrItems)).toBe("wrr_items");
   });
 
+  it("stores an optional per-line Import Permit number", async () => {
+    const { wrrItems } = await import("../wrr");
+    expect(hasColumn(wrrItems, "ipNumber")).toBe(true);
+    expect(column(wrrItems, "ipNumber").notNull).toBe(false);
+  });
+
   it("has wrrId notNull referencing wrr_documents.id", async () => {
     const { wrrItems, wrrDocuments } = await import("../wrr");
     expect(column(wrrItems, "wrrId").notNull).toBe(true);

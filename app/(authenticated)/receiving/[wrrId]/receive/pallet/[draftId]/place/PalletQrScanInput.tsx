@@ -1,16 +1,25 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ReceivingCameraScanner } from "../../../_components/ReceivingCameraScanner";
 import { normalisePalletId } from "@/lib/receiving/loop-rules";
 
 type PlacementLine = { itemName: string; lotNumber: string; locationLabel: string; cartonCount: number };
 
-export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1, placementLines = [] }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number; placementLines?: PlacementLine[] }) {
+export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1, placementLines = [], autoConfirm = false }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number; placementLines?: PlacementLine[]; autoConfirm?: boolean }) {
   const verified = normalisePalletId(initialValue) === normalisePalletId(palletId);
   const [value, setValue] = useState(initialValue);
   const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue) && !verified);
   const inputRef = useRef<HTMLInputElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!autoConfirm || !verified) return;
+    const form = sectionRef.current?.closest("form");
+    if (!form) return;
+    const timer = window.setTimeout(() => form.requestSubmit(), 0);
+    return () => window.clearTimeout(timer);
+  }, [autoConfirm, verified]);
 
   function acceptScan(scanned: string) {
     setValue(normalisePalletId(scanned));
@@ -19,7 +28,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
   }
 
   return (
-    <section aria-labelledby="pallet-qr-heading" className="space-y-4 rounded-xl border border-outline-variant bg-surface-white p-4 sm:p-5">
+    <section ref={sectionRef} aria-labelledby="pallet-qr-heading" className="space-y-4 rounded-xl border border-outline-variant bg-surface-white p-4 sm:p-5">
       <header className="space-y-1">
         {verified ? (
           <h2 id="pallet-qr-heading" className="font-heading text-body-lg font-bold text-status-success-strong">
@@ -31,7 +40,7 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
             <p id="pallet-qr-help" className="font-body text-body-md text-text-grey">Pallets can be scanned in any order.</p>
           </>
         )}
-        {verified && <p className="font-body text-body-md text-text-grey">This Pallet ID matches the staged record. Review its placement, then confirm below.</p>}
+        {verified && <p role="status" aria-live="polite" className="font-body text-body-md font-semibold text-status-success-strong">Confirming the saved contents and locations…</p>}
       </header>
 
       <div className="rounded-lg border border-outline-variant/60 bg-background p-3 sm:p-4">

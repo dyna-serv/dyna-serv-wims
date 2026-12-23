@@ -155,7 +155,6 @@ export default async function InventoryPage({ searchParams }: PageProps) {
     <PageContainer className={floorParity.floorPage}>
       <PageHeader
         title="Master Inventory"
-        actions={canGenerate ? <CreatePickListLink /> : undefined}
         description="Search stock, generate pick lists, and review inspection work."
       />
       <nav
@@ -228,6 +227,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         <PickListsTab
           createdPickListId={pickListCreated}
           view={pickListView === "deleted" ? "deleted" : "open"}
+          canGenerate={canGenerate}
         />
       ) : activeTab === "stock-count" ? (
         <StockCountTabSection countId={countId} error={countError} />
@@ -439,7 +439,7 @@ function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
 
 // ─── Pick Lists tab ───────────────────────────────────────────────────────────
 
-async function PickListsTab({ createdPickListId, view }: { createdPickListId?: string; view: "open" | "deleted" }) {
+async function PickListsTab({ createdPickListId, view, canGenerate }: { createdPickListId?: string; view: "open" | "deleted"; canGenerate: boolean }) {
   const isDeleted = view === "deleted";
   // Only allocated lists belong in this To Pick view. Picked lists move to the
   // Dispatch queue and dispatched records remain in the Outgoing Ledger.
@@ -448,7 +448,7 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
   });
 
   return (
-    <div className="mt-6 space-y-6">
+    <div className="mt-4 space-y-4">
       {/* Segmented View Switcher */}
       <div className="flex items-center gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-white p-1.5 shadow-xs w-fit" aria-label="Pick list views">
         <Link
@@ -521,7 +521,7 @@ async function PickListsTab({ createdPickListId, view }: { createdPickListId?: s
             </AutoDismissNotice>
           )}
 
-          <ToPickQueue rows={rows} />
+          <ToPickQueue rows={rows} createAction={canGenerate ? <CreatePickListLink /> : undefined} />
         </>
       )}
     </div>

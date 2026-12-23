@@ -1,6 +1,6 @@
 # Lot-Level Import Permit Number — Design
 
-Status: Draft — Product/Operations and Technical approval required.
+Status: Approved — Product/Operations Lead and Technical Lead, 2026-12-23.
 
 ## Scope and dependencies
 
@@ -48,5 +48,5 @@ Postgres before marking database tasks complete.
 
 ## Sign-off
 
-- Product/Operations Lead: Pending.
-- Technical Lead: Pending.
+- Product/Operations Lead: User, approved in conversation, 2026-12-23.
+- Technical Lead: System, approved in conversation, 2026-12-23.

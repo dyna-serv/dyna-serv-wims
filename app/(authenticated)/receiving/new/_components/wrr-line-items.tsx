@@ -30,6 +30,7 @@ export interface ImportedWrrLine {
   customerItemCode: string;
   description?: string;
   lotNumber: string;
+  ipNumber?: string;
   mfgDate: string;
   expiryDate: string;
   expectedQty: string;
@@ -48,6 +49,7 @@ export interface ImportedWrrLine {
 interface LineState {
   cartonQty: string;
   lotNumber: string;
+  ipNumber: string;
   sourceItemCode: string;
   expectedQty: string;
   sourceQuantity: string;
@@ -69,6 +71,7 @@ interface LineState {
 const EMPTY_LINE: LineState = {
   cartonQty: "",
   lotNumber: "",
+  ipNumber: "",
   sourceItemCode: "",
   expectedQty: "",
   sourceQuantity: "",
@@ -137,6 +140,7 @@ export function WrrLineItems({
         return {
           cartonQty: imp.packageCount || (imp.quantityUnit === "boxes" ? imp.sourceQuantity || "" : item ? String(exactCartonCount(Number(imp.expectedQty), item.spq) ?? "") : ""),
           lotNumber: imp.lotNumber || "",
+          ipNumber: imp.ipNumber || "",
           sourceItemCode: imp.sourceItemCode || "",
           expectedQty: imp.expectedQty || (item && imp.quantityUnit === "boxes" && Number(imp.sourceQuantity) > 0 ? String(Number(imp.sourceQuantity) * item.spq) : imp.quantityUnit !== "boxes" ? imp.sourceQuantity || "" : ""),
           sourceQuantity: imp.sourceQuantity || "",
@@ -370,6 +374,7 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_itemCode`} value={line.itemCode} />
             <input type="hidden" name={`line_${index}_sourceItemCode`} value={line.sourceItemCode} />
             <input type="hidden" name={`line_${index}_lotNumber`} value={line.lotNumber} />
+            <input type="hidden" name={`line_${index}_ipNumber`} value={line.ipNumber} />
             <input type="hidden" name={`line_${index}_expectedCartonCount`} value={line.cartonQty} />
             <input type="hidden" name={`line_${index}_disposition`} value="store" />
             <input type="hidden" name={`line_${index}_itemDescription`} value={line.itemDescription} />
@@ -451,8 +456,16 @@ export function WrrLineItems({
               </div>
             </div>
 
-            {/* Lot identity is captured during physical pallet receiving, not on the WRR header line. */}
+            {/* Lot and permit references are recorded per expected WRR line. */}
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-lotNumber`} className="block min-h-6 font-label text-label text-text-grey">Lot Number</label>
+                <input id={`line-${index}-lotNumber`} value={line.lotNumber} onChange={(event) => updateLine(index, "lotNumber", event.target.value)} maxLength={100} className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy" />
+              </div>
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-ipNumber`} className="block min-h-6 font-label text-label text-text-grey">IP Number</label>
+                <input id={`line-${index}-ipNumber`} value={line.ipNumber} onChange={(event) => updateLine(index, "ipNumber", event.target.value)} maxLength={100} placeholder="Available when issued" className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy" />
+              </div>
               {/* Col 1: Manufacturing Date */}
               <div className="flex min-w-0 flex-col">
                 <label id={`line-${index}-manufactureDate-label`} htmlFor={`line-${index}-manufactureDate`} className="block min-h-6 font-label text-label text-text-grey">

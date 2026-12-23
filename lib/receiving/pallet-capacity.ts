@@ -1,0 +1,70 @@
+export type PalletCartonRow = { itemCode: string; cartonCount: number; lengthCm: number | null; widthCm: number | null; heightCm: number | null; boxesPerPallet?: number | null };
+export type CartonPlacement = { itemCode: string; x: number; y: number; z: number; length: number; width: number; height: number; layer: number };
+export type PalletCapacityResult = { ok: boolean; error?: string; placements: CartonPlacement[]; cartonCount: number; stackHeightCm: number; footprintCm: { length: number; width: number } };
+
+export function receivingPalletFootprintFits(lengthCm: number, widthCm: number): boolean {
+  return (lengthCm >= 120 && widthCm >= 100) || (lengthCm >= 100 && widthCm >= 120);
+}
+
+/** Conservative shelf packing. Every carton uses a real orientation and fits
+ * wholly inside the pallet footprint; mixed item rows share the same layers. */
+export function packReceivingCartons(rows: PalletCartonRow[], options: { lengthCm?: number; widthCm?: number; maxHeightCm?: number } = {}): PalletCapacityResult {
+  const length = options.lengthCm ?? 120;
+  const width = options.widthCm ?? 100;
+  const cartons = rows.reduce((sum, row) => sum + Math.max(0, Math.floor(row.cartonCount)), 0);
+  const fail = (error: string): PalletCapacityResult => ({ ok: false, error, placements: [], cartonCount: cartons, stackHeightCm: 0, footprintCm: { length, width } });
+  for (const row of rows) {
+    if (!Number.isSafeInteger(row.cartonCount) || row.cartonCount < 0) return fail(`${row.itemCode}: carton quantity must be a whole number of zero or more.`);
+    if (![row.lengthCm, row.widthCm, row.heightCm].every((value) => Number.isFinite(value) && Number(value) > 0)) return fail(`${row.itemCode}: carton length, width, and height are required in Data Management.`);
+    if (row.boxesPerPallet != null && row.boxesPerPallet > 0 && row.cartonCount > row.boxesPerPallet) return fail(`${row.itemCode}: ${row.cartonCount} cartons exceed the configured limit of ${row.boxesPerPallet} cartons per pallet.`);
+  }
+  type Carton = { code: string; l: number; w: number; h: number; serial: number };
+  const units: Carton[] = [];
+  for (const row of rows) for (let i = 0; i < row.cartonCount; i += 1) units.push({ code: row.itemCode, l: Number(row.lengthCm), w: Number(row.widthCm), h: Number(row.heightCm), serial: i });
+  const uniform = units.length > 0 && units.every((carton) => carton.l === units[0].l && carton.w === units[0].w && carton.h === units[0].h);
+  if (uniform) {
+    const carton = units[0];
+    const orientations = [
+      { l: carton.l, w: carton.w, columns: Math.floor(length / carton.l), rows: Math.floor(width / carton.w) },
+      { l: carton.w, w: carton.l, columns: Math.floor(length / carton.w), rows: Math.floor(width / carton.l) },
+    ].filter((orientation) => orientation.columns > 0 && orientation.rows > 0);
+    const orientation = orientations.sort((a, b) => {
+      const preferredA = a.columns >= 3 && a.rows >= 3 ? 9 : 0;
+      const preferredB = b.columns >= 3 && b.rows >= 3 ? 9 : 0;
+      return preferredB - preferredA || Math.min(9, b.columns * b.rows) - Math.min(9, a.columns * a.rows) || b.columns * b.rows - a.columns * a.rows;
+    })[0];
+    if (!orientation) return fail(`${carton.code}: carton footprint ${carton.l} × ${carton.w} cm exceeds the 120 × 100 cm pallet footprint in either orientation.`);
+    const perLayer = Math.min(9, orientation.columns * orientation.rows);
+    const layers = Math.ceil(units.length / perLayer);
+    const stackHeightCm = layers * carton.h;
+    if (options.maxHeightCm && stackHeightCm > options.maxHeightCm) return fail(`Pallet stacking height would exceed the verified ${options.maxHeightCm} cm limit.`);
+    const placements = units.map((unit, index) => {
+      const layer = Math.floor(index / perLayer);
+      const position = index % perLayer;
+      const column = position % Math.min(3, orientation.columns);
+      const row = Math.floor(position / Math.min(3, orientation.columns));
+      return { itemCode: unit.code, x: column * orientation.l, y: row * orientation.w, z: layer * carton.h, length: orientation.l, width: orientation.w, height: carton.h, layer };
+    });
+    return { ok: true, placements, cartonCount: cartons, stackHeightCm, footprintCm: { length, width } };
+  }
+  units.sort((a, b) => Math.max(b.l, b.w) - Math.max(a.l, a.w) || b.h - a.h);
+  const placements: CartonPlacement[] = [];
+  const mixedHeights = units.some((carton) => carton.h !== units[0]?.h);
+  let z = 0, layer = 0, x = 0, y = 0, rowDepth = 0, layerHeight = 0;
+  const nextLayer = () => { z += layerHeight; layer += 1; x = 0; y = 0; rowDepth = 0; layerHeight = 0; };
+  for (const carton of units) {
+    let l = carton.l, w = carton.w;
+    if (l > length || w > width) { [l, w] = [w, l]; }
+    if (l > length || w > width) return fail(`${carton.code}: carton footprint ${carton.l} × ${carton.w} cm exceeds the 120 × 100 cm pallet footprint in either orientation.`);
+    if (x + l > length) { y += rowDepth; x = 0; rowDepth = 0; }
+    if (y + w > width) {
+      if (mixedHeights) return fail(`${carton.code}: cartons with different heights do not fit together on one layer; separate them onto another pallet to avoid unsupported cartons.`);
+      nextLayer();
+    }
+    if (options.maxHeightCm && z + carton.h > options.maxHeightCm) return fail(`Pallet stacking height would exceed the verified ${options.maxHeightCm} cm limit.`);
+    placements.push({ itemCode: carton.code, x, y, z, length: l, width: w, height: carton.h, layer });
+    x += l; rowDepth = Math.max(rowDepth, w); layerHeight = Math.max(layerHeight, carton.h);
+  }
+  const stackHeightCm = placements.length ? z + layerHeight : 0;
+  return { ok: true, placements, cartonCount: cartons, stackHeightCm, footprintCm: { length, width } };
+}

@@ -31,6 +31,7 @@ export type WrrLine = {
   itemDsgcNumber?: string | null;
   /** Legacy WRR-line lot; new receiving flow supplies lot groups separately. */
   lotNumber?: string | null;
+  ipNumber?: string | null;
   manufactureDate?: string | null;
   expiryDate?: string | null;
   isPerishable?: boolean;

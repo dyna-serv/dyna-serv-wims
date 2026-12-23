@@ -3,15 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PackConversionSummary } from "../PackConversionSummary";
 
 describe("PackConversionSummary", () => {
-  it("renders the full pack-to-base-unit calculation before commitment", () => {
+  it("shows the concise base-unit quantity per box", () => {
     const html = renderToStaticMarkup(<PackConversionSummary packCount={3} spq={12} />);
-    expect(html).toContain("role=\"status\"");
-    expect(html).toContain("aria-live=\"polite\"");
-    expect(html).toContain("3 packs × 12 base units = 36 base units.");
+    expect(html).toContain("12 base units per box.");
+    expect(html).not.toContain(" × ");
   });
 
-  it("explains the conversion when no pack count has been entered", () => {
+  it("shows the box size when no quantity has been entered", () => {
     const html = renderToStaticMarkup(<PackConversionSummary packCount={null} spq={12} />);
-    expect(html).toContain("Enter a whole pack count. One pack contains 12 base units.");
+    expect(html).toContain("Each box contains 12 base units.");
   });
 });

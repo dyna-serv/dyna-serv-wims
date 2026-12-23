@@ -72,6 +72,7 @@ export type WrrItemRow = {
   id: string;
   wrrId: string;
   lotNumber: string;
+  ipNumber?: string | null;
   cartonCount: number;
   expectedCartonCount: number | null;
   expectedQty: number;
@@ -133,6 +134,7 @@ type RawJoinRow = {
   itemRowId: string | null;
   itemWrrId: string | null;
   itemLotNumber: string | null;
+  itemIpNumber?: string | null;
   itemExpectedQty: number | null;
   itemExpectedCartonCount: number | null;
   itemScannedQty: number | null;
@@ -325,6 +327,7 @@ export async function getWrrDocument(
           where rlg.wrr_item_id = ${wrrItems.id}
         )
       )`,
+      itemIpNumber: wrrItems.ipNumber,
       itemExpectedQty: wrrItems.expectedQty,
       itemExpectedCartonCount: wrrItems.expectedCartonCount,
       itemScannedQty: wrrItems.scannedQty,
@@ -367,6 +370,7 @@ export async function getWrrDocument(
       id: row.itemRowId!,
       wrrId: row.itemWrrId!,
       lotNumber: row.itemLotNumber ?? "",
+      ipNumber: row.itemIpNumber ?? null,
       expectedQty: Number(row.itemExpectedQty ?? 0),
       cartonCount: row.itemExpectedCartonCount == null
         ? (exactCartonCount(Number(row.itemExpectedQty ?? 0), row.itemSpq == null ? undefined : Number(row.itemSpq)) ?? 0)
@@ -467,6 +471,7 @@ export async function getWrrPutawayAllocations(
 }
 
 export type IncomingLedgerRow = {
+  lotId: string;
   transactionId: string;
   transactionNumber: string;
   movementType: string;
@@ -474,6 +479,7 @@ export type IncomingLedgerRow = {
   itemCode: string;
   itemName: string;
   lotNumber: string;
+  ipNumber: string | null;
   qty: number;
   uom: string | null;
   flowType: string;
@@ -557,7 +563,9 @@ export async function listIncomingLedger(
       createdAt: inventoryTransactions.createdAt,
       itemCode: itemsTable.code,
       itemName: itemsTable.name,
+      lotId: lots.id,
       lotNumber: lots.lotNumber,
+      ipNumber: lots.ipNumber,
       qty: inventoryTransactions.qty,
       uom: sourceWrrItem.uom,
       flowType: inventoryTransactions.flowType,

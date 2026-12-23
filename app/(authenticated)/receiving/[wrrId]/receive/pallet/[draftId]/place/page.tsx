@@ -26,6 +26,7 @@ import { StorageAllocationEditor } from "./StorageAllocationEditor";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 import { assessReceivingLocation } from "@/lib/receiving/location-recommendations";
 import { countUngroupedCartons } from "@/lib/receiving/pallet-progress";
+import { packReceivingCartons } from "@/lib/receiving/pallet-capacity";
 
 const messages: Record<string, string> = {
   forbidden: "You do not have access to confirm this pallet. Return to the Receiving queue or ask a supervisor for access.",
@@ -37,13 +38,14 @@ const messages: Record<string, string> = {
   already_scanned: "Already scanned.",
   different_wrr: "This pallet belongs to a different WRR. No placement was recorded.",
   pallet_not_found: "Pallet not found.",
+  incomplete_pallet: "This pallet is not staged for confirmation. Check its current Receiving status before scanning again.",
   pallet_scan_required: "Scan this pallet's QR label before confirming placement. Nothing was posted.",
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
   pallet_count_exceeded: "That Storage position has reached its configured pallet limit. Choose another location or ask a supervisor to review its capacity.",
   location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
   schema_outdated: "Pallet placement needs a database update before it can be saved. Nothing was posted. Ask a supervisor to apply the receiving update, then retry.",
-  capacity_exceeded: "This Storage position does not have enough CBM capacity for this pallet. Choose another active Storage position.",
+  capacity_exceeded: "The carton dimensions, pallet height, weight, or Storage capacity exceed a verified limit. Review the item dimensions and pallet measurements, or choose another eligible Storage position.",
   save_failed: "The location assignment could not be saved. Refresh the page and review the pallet's locations before trying again.",
   allocation_mismatch: "Assign every item and lot quantity exactly once across the selected Storage locations.",
   placement_mismatch: "The saved location or carton count changed. Review the placement details and submit again.",
@@ -78,7 +80,7 @@ async function getUngroupedCartonCount(wrrId: string): Promise<number> {
   );
 }
 
-export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; reference?:string; scannedPalletId?:string; split?:string; edit?:string; batchTotal?:string }> }) {
+export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; reference?:string; scannedPalletId?:string; split?:string; edit?:string; batchTotal?:string; confirmedDraftId?:string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
   const resolver = await createPageResolver();
@@ -87,7 +89,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   if (!wrr) notFound();
   const ungroupedCartons = await getUngroupedCartonCount(wrrId);
   if (ungroupedCartons > 0) redirect(`/receiving/${wrrId}/receive/pallet/new?needs_pallets=1`);
-  const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status })
+  const draft = (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, status: receivingPalletDrafts.status, estimatedWeightKg: receivingPalletDrafts.estimatedWeightKg, measuredWeightKg: receivingPalletDrafts.measuredWeightKg, measuredLengthCm: receivingPalletDrafts.measuredLengthCm, measuredWidthCm: receivingPalletDrafts.measuredWidthCm })
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id,draftId),eq(receivingPalletDrafts.wrrId,wrrId))).limit(1))[0];
   if (!draft || draft.status !== "staged") notFound();
   const stagedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, createdAt: receivingPalletDrafts.createdAt })
@@ -99,7 +101,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed")))
     .orderBy(receivingPalletDrafts.createdAt);
   const draftsNeedingLocations = await getPalletDraftsNeedingLocations(wrrId);
-  const contents = await db.select({ id: receivingPalletDraftContents.id, wrrItemId: receivingPalletDraftContents.wrrItemId, itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: sql<string>`COALESCE(${receivingPalletDraftContents.unitCbmSnapshot}, ${wrrItems.unitCbm}, ${items.volumeCbm})`, uom: wrrItems.uom })
+  const contents = await db.select({ id: receivingPalletDraftContents.id, wrrItemId: receivingPalletDraftContents.wrrItemId, itemName: items.name, itemCode: items.code, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, spq: receivingPalletDraftContents.spqSnapshot, unitCbm: sql<string>`COALESCE(${receivingPalletDraftContents.unitCbmSnapshot}, ${wrrItems.unitCbm}, ${items.volumeCbm})`, uom: wrrItems.uom, lengthCm: items.lengthCm, widthCm: items.widthCm, heightCm: items.heightCm, boxesPerPallet: items.boxesPerPallet, weightKg: sql<string | null>`COALESCE(${receivingPalletDraftContents.unitWeightKgSnapshot},${items.weightKg})` })
     .from(receivingPalletDraftContents).innerJoin(items,eq(items.id,receivingPalletDraftContents.itemId)).innerJoin(wrrItems,eq(wrrItems.id,receivingPalletDraftContents.wrrItemId)).where(eq(receivingPalletDraftContents.draftId,draftId));
   if (!contents.length) notFound();
   const savedAllocations = await db.select({ draftContentId: receivingPalletDraftAllocations.draftContentId, locationId: receivingPalletDraftAllocations.locationId, locationLabel: locations.label, cartonCount: receivingPalletDraftAllocations.cartonCount })
@@ -113,6 +115,16 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       cartonCount: allocation.cartonCount,
     };
   });
+  const confirmedDraftId = /^[0-9a-f-]{36}$/i.test(query.confirmedDraftId ?? "") ? query.confirmedDraftId! : "";
+  const justConfirmed = confirmedDraftId ? (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
+    .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, confirmedDraftId), eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed"))).limit(1))[0] : undefined;
+  const justConfirmedRows = justConfirmed ? await db.select({ itemCode: items.code, itemName: items.name, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftAllocations.cartonCount, locationLabel: locations.label })
+    .from(receivingPalletDraftAllocations)
+    .innerJoin(receivingPalletDraftContents, eq(receivingPalletDraftContents.id, receivingPalletDraftAllocations.draftContentId))
+    .innerJoin(items, eq(items.id, receivingPalletDraftContents.itemId))
+    .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
+    .where(eq(receivingPalletDraftAllocations.draftId, justConfirmed.id)) : [];
+  const palletCapacity = packReceivingCartons(contents.map((content) => ({ itemCode: content.itemCode, cartonCount: content.cartonCount, lengthCm: content.lengthCm == null ? null : Number(content.lengthCm), widthCm: content.widthCm == null ? null : Number(content.widthCm), heightCm: content.heightCm == null ? null : Number(content.heightCm), boxesPerPallet: content.boxesPerPallet })));
   const palletVerified = normalisePalletId(query.scannedPalletId ?? "") === normalisePalletId(draft.palletId);
   const editingAllocations = query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId);
   const destinationSelected = !editingAllocations && savedAllocations.length > 0;
@@ -130,6 +142,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       isActive: locations.isActive,
       isMerged: sql<boolean>`EXISTS (SELECT 1 FROM public.warehouse_location_merge_members m WHERE m.component_location_id=${locations.id} AND m.ended_at IS NULL)`,
       maxCbmCapacity: locations.maxCbmCapacity,
+      maxWeightKg: locations.maxWeightKg,
+      maxStackHeightCm: locations.maxStackHeightCm,
+      lengthCm: locations.lengthCm,
+      widthCm: locations.widthCm,
       maxPalletCount: locations.maxPalletCount,
       activePalletCount: sql<number>`(
         SELECT COUNT(DISTINCT occupied.pallet_uuid)::int FROM (
@@ -191,7 +207,18 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         maxPalletCount: candidate.maxPalletCount, activePalletCount: Number(candidate.activePalletCount),
         stagedPalletCount: Number(candidate.stagedSinglePalletCount), requiredCbm, requiredCbmVerified,
       });
-      return { ...candidate, maximum, occupied, ...assessment, unavailable: assessment.disabled };
+      const palletLength = draft.measuredLengthCm == null ? 120 : Number(draft.measuredLengthCm);
+      const palletWidth = draft.measuredWidthCm == null ? 100 : Number(draft.measuredWidthCm);
+      const physicalLimitReason = !palletCapacity.ok
+        ? palletCapacity.error ?? "Carton dimensions cannot be verified."
+        : candidate.lengthCm != null && candidate.widthCm != null && !((palletLength <= Number(candidate.lengthCm) && palletWidth <= Number(candidate.widthCm)) || (palletWidth <= Number(candidate.lengthCm) && palletLength <= Number(candidate.widthCm)))
+          ? "The pallet footprint exceeds this Storage position's configured dimensions."
+          : candidate.maxStackHeightCm != null && palletCapacity.stackHeightCm > Number(candidate.maxStackHeightCm)
+            ? "The pallet exceeds this Storage position's configured stacking height."
+            : candidate.maxWeightKg != null && (draft.measuredWeightKg ?? draft.estimatedWeightKg) != null && Number(draft.measuredWeightKg ?? draft.estimatedWeightKg) > Number(candidate.maxWeightKg)
+              ? "The pallet exceeds this Storage position's configured weight limit."
+              : "";
+      return { ...candidate, maximum, occupied, ...assessment, reason: physicalLimitReason || assessment.reason, unavailable: assessment.disabled || Boolean(physicalLimitReason) };
     }).filter((candidate) => candidate.label)
       .sort((a, b) => a.recommendationRank - b.recommendationRank || b.remainingCbm - a.remainingCbm ||
         a.label!.localeCompare(b.label!, undefined, { numeric: true, sensitivity: "base" }));
@@ -253,7 +280,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
           redirect(`/receiving/${wrrId}/receive/pallet/${scannedDraft.id}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
         }
         const reason = scannedDraft?.wrrId === wrrId && scannedDraft.status === "committed" ? "already_scanned"
-          : scannedDraft ? "different_wrr" : "pallet_not_found";
+          : scannedDraft?.wrrId === wrrId ? "incomplete_pallet"
+            : scannedDraft ? "different_wrr" : "pallet_not_found";
         redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${reason}&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       }
     }
@@ -295,9 +323,9 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       if (nextDraft) {
         const requestedTotal = Number(formData.get("batchTotal"));
         const total = Number.isInteger(requestedTotal) && requestedTotal > 0 ? requestedTotal : stagedDrafts.length;
-        redirect(`/receiving/${wrrId}/receive/pallet/${nextDraft.id}/place?batchTotal=${total}`);
+        redirect(`/receiving/${wrrId}/receive/pallet/${nextDraft.id}/place?batchTotal=${total}&confirmedDraftId=${encodeURIComponent(draftId)}`);
       }
-      redirect(`/receiving/${wrrId}/receive/pallet/new?result=pallet_placed&pallet=${encodeURIComponent(result.palletId)}&location=${encodeURIComponent(result.locationLabel)}&cartons=${result.cartons}`);
+      redirect(`/receiving/${wrrId}/receive/pallet/new?result=pallet_placed&pallet=${encodeURIComponent(result.palletId)}&location=${encodeURIComponent(result.locationLabel)}&cartons=${result.cartons}&confirmedDraftId=${encodeURIComponent(draftId)}`);
     }
     const expiryReviewKey = result.code === "expiry_acknowledgement_required" ? result.reviewKey : "";
     redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}&batchTotal=${encodeURIComponent(batchTotalParam)}${expiryReviewKey ? `&reviewKey=${encodeURIComponent(expiryReviewKey)}` : ""}${result.reference ? `&reference=${encodeURIComponent(result.reference)}` : ""}`);
@@ -324,6 +352,15 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   return <ReceivingPageLayout wrrNumber={wrr.wrrNumber}>
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
     <ReceivingStepBackLink href={previousStepHref} />
+    {justConfirmed && <section role="status" aria-live="polite" className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950">
+      <h2 className="font-heading text-body-lg font-bold">Pallet placed · {justConfirmed.palletId}</h2>
+      <ul className="mt-2 divide-y divide-emerald-200">
+        {justConfirmedRows.map((row, index) => <li key={`${row.itemCode}-${row.lotNumber}-${row.locationLabel}-${index}`} className="grid gap-1 py-2 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          <span className="min-w-0"><span className="block break-words font-body text-body-md font-semibold">{row.itemCode} · {row.itemName}</span><span className="block font-body text-body-md">Lot {row.lotNumber} · {row.locationLabel}</span></span>
+          <span className="font-mono text-body-md font-bold">{row.cartonCount} {row.cartonCount === 1 ? "carton" : "cartons"}</span>
+        </li>)}
+      </ul>
+    </section>}
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
@@ -336,6 +373,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <span className={`shrink-0 text-sm font-semibold ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
       </li>)}</ul>
     </section>}
+    {editingAllocations && query.scannedPalletId && <p role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">This pallet is staged for this WRR but has no complete saved location allocation yet. Finish assigning its locations before scanning it again to confirm.</p>}
     {query.error && <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900"><p role="alert" className="text-base">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.reference && /^[A-Za-z0-9_.:-]{1,100}$/.test(query.reference) && <p className="mt-1 text-xs font-medium">Support code: {query.reference}</p>}</div>}
     {!editingAllocations && ["invalid_status", "not_found"].includes(query.error ?? "") && <Link href="/receiving" className="mt-3 flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 text-sm font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Return to Receiving queue</Link>}
     {!editingAllocations && ["pallet_count_exceeded", "capacity_exceeded", "location_occupied", "location_unavailable"].includes(query.error ?? "") && <Link href={locationHref} className="mt-3 flex min-h-12 items-center justify-center rounded-lg border border-primary px-4 text-sm font-bold text-primary hover:bg-blue-50">Change storage location</Link>}
@@ -348,7 +386,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {!editingAllocations && <>
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} placementLines={placementLines} />
+        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} placementLines={placementLines} autoConfirm={palletVerified && !query.error} />
       </>}
 
       {!editingAllocations && !palletVerified && <>
@@ -357,17 +395,20 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         <input type="hidden" name="flowAction" value="verify_qr" />
       </>}
 
-      {palletVerified && !editingAllocations && <div className="space-y-3">
-        {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <label className="flex min-h-14 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
-          <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
-          <textarea id="expiry-reason" name="expiryReason" maxLength={1000} required className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-sm" />
-        </section>}
+      {palletVerified && !editingAllocations && <>
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
+        <input type="hidden" name="scannedPalletId" value={query.scannedPalletId ?? draft.palletId} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        <ReceivingSubmitButton pendingLabel="Placing pallet…" name="flowAction" value="place" className="min-h-14 w-full rounded-lg bg-primary px-4 py-2 text-body-md font-bold text-white hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : query.error ? "Retry placement" : "Save placement"}</ReceivingSubmitButton>
-      </div>}
+        {query.error && <div className="space-y-3">
+          {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+            <label className="flex min-h-14 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
+            <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
+            <textarea id="expiry-reason" name="expiryReason" maxLength={1000} required className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-sm" />
+          </section>}
+          <ReceivingSubmitButton pendingLabel="Placing pallet…" name="flowAction" value="place" className="min-h-14 w-full rounded-lg bg-primary px-4 py-2 text-body-md font-bold text-white hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : "Retry placement"}</ReceivingSubmitButton>
+        </div>}
+      </>}
     </form>
   </ReceivingPageLayout>;
 }

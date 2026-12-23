@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import type { CartonPlacement } from "@/lib/receiving/pallet-capacity";
 
 export type PalletVisualizationRow = {
   itemCode: string;
@@ -10,12 +11,15 @@ export type PalletVisualizationRow = {
   quantity: number;
   spq?: number;
   unitCbm?: number | string;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
 };
 
-const itemColors = ["#2F6BFF", "#E47A3B", "#22A06B", "#9B59B6", "#D94F70", "#C49A24"];
+const itemColors = ["#7289BD", "#C58B6A", "#6F9E82", "#927DA8", "#BD7E88", "#B49A59"];
 const cartonColor = "#D8B487";
 
-export function PalletVisualization({ rows, label = "Pallet contents", compact = false }: { rows: PalletVisualizationRow[]; label?: string; compact?: boolean }) {
+export function PalletVisualization({ rows, label = "Pallet contents", compact = false, placements = [] }: { rows: PalletVisualizationRow[]; label?: string; compact?: boolean; placements?: CartonPlacement[] }) {
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const gradientId = `pallet-wood-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const totalCartons = rows.reduce((sum, row) => sum + row.cartonCount, 0);
@@ -62,7 +66,18 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
       allocations.sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact)));
       for (let index = 0; index < allocations.length && remaining > 0; index += 1, remaining -= 1) counts[allocations[index].index] += 1;
     }
-    const result: Array<{ itemCode: string; color: string; index: number; column: number; row: number; layer: number }> = [];
+    if (placements.length === totalCartons && totalCartons <= maxBlocks) {
+      return placements.map((placement, index) => ({
+        itemCode: placement.itemCode,
+        color: colors.get(placement.itemCode) ?? cartonColor,
+        index,
+        column: Math.round(placement.x),
+        row: Math.round(placement.y),
+        layer: placement.layer,
+        placement,
+      })).sort((a, b) => a.layer - b.layer || b.row - a.row || a.column - b.column);
+    }
+    const result: Array<{ itemCode: string; color: string; index: number; column: number; row: number; layer: number; placement?: CartonPlacement }> = [];
     rows.forEach((row, rowIndex) => {
       for (let index = 0; index < counts[rowIndex]; index += 1) {
         const palletIndex = result.length;
@@ -70,7 +85,7 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
       }
     });
     return result;
-  }, [compact, colors, rows, totalCartons]);
+  }, [compact, colors, placements, rows, totalCartons]);
 
   return (
     <section aria-label={label} className="rounded-2xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1">
@@ -103,11 +118,12 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
         <polygon points="382,229 410,213 410,223 382,239" fill="#765333" />
         <g>
           {blocks.slice().sort((a, b) => b.row - a.row || a.column - b.column).map((block) => {
-            const x = 78 + block.column * 60 + block.row * 20;
-            const y = 190 - block.row * 16 - block.layer * 42;
-            const width = 50;
-            const height = 40;
-            const depth = 18;
+            const placement = block.placement;
+            const x = placement ? 42 + placement.x * 1.9 + placement.y * 0.72 : 78 + block.column * 60 + block.row * 20;
+            const y = placement ? 190 - placement.y * 0.43 - placement.z * 1.15 : 190 - block.row * 16 - block.layer * 42;
+            const width = placement ? Math.max(12, placement.length * 1.9) : 50;
+            const height = placement ? Math.max(12, placement.height * 1.15) : 40;
+            const depth = placement ? Math.max(8, placement.width * 0.72) : 18;
             const dimmed = selectedItem !== null && selectedItem !== block.itemCode;
             return <g key={`${block.itemCode}-${block.index}`} opacity={dimmed ? 0.18 : 1} className="transition-opacity motion-reduce:transition-none">
               <polygon points={`${x + width},${y - height} ${x + width + depth},${y - height - 12} ${x + width + depth},${y - 12} ${x + width},${y}`} fill={block.color} opacity="0.68" stroke="#8D6844" strokeWidth="1.2" />
@@ -129,7 +145,7 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
           return <button key={`${row.itemCode}-${row.lotNumber}`} type="button" aria-pressed={selected} onClick={() => setSelectedItem(selected ? null : row.itemCode)} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 py-2 text-left font-label text-label font-bold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${selected ? "border-primary bg-primary/10 text-brand-navy" : "border-outline-variant/50 bg-surface-white text-on-surface"}`}><span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: color }} /><span>{row.itemCode}</span><span className="font-mono text-label-xs text-text-grey">{row.cartonCount} ctn</span></button>;
         })}
       </div>
-      <p className="mt-3 font-body text-body-sm text-text-grey">Select an item to highlight its cartons. The drawing represents composition, not recorded stacking.</p>
+      <p className="mt-3 font-body text-body-sm text-text-grey">Select an item to highlight its cartons. The layout uses Data Management carton dimensions when available.</p>
     </section>
   );
 }

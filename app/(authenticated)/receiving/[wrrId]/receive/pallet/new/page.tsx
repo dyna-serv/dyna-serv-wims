@@ -12,12 +12,13 @@ import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
+import { locations } from "@/lib/db/schema/locations";
 import { summarizeReceivingCartons, type ReceivingCartonLineProgress } from "@/lib/receiving/pallet-progress";
 import Link from "next/link";
 
-export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string; released?: string; created?: string; result?: string; pallet?: string; location?: string; cartons?: string; reason?: string; editDraftId?: string; needs_pallets?: string }> }) {
+export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string; released?: string; created?: string; result?: string; pallet?: string; location?: string; cartons?: string; reason?: string; editDraftId?: string; needs_pallets?: string; confirmedDraftId?: string }> }) {
   const { wrrId } = await params;
-  const { error, requestId, released, created, result, pallet, location, cartons, reason, editDraftId, needs_pallets: needsPallets } = await searchParams;
+  const { error, requestId, released, created, result, pallet, location, cartons, reason, editDraftId, needs_pallets: needsPallets, confirmedDraftId } = await searchParams;
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "receiving.scan")).kind !== "authorized") notFound();
   const wrr = await getWrrDocument(db, wrrId);
@@ -70,7 +71,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   let eligibleLineCount = 0;
   for (const line of wrr.items) {
     if (!line.itemId || !line.spq || !Number.isInteger(line.spq) || line.spq < 1) { invalidLineCount += 1; continue; }
-    const catalog = await db.select({ code: items.code, name: items.name }).from(items).where(eq(items.id, line.itemId)).limit(1);
+    const catalog = await db.select({ code: items.code, name: items.name, lengthCm: items.lengthCm, widthCm: items.widthCm, heightCm: items.heightCm, boxesPerPallet: items.boxesPerPallet, weightKg: items.weightKg }).from(items).where(eq(items.id, line.itemId)).limit(1);
     if (!catalog[0]) { invalidLineCount += 1; continue; }
     const expectedCartons = line.expectedCartonCount ?? (line.expectedQty / line.spq);
     if (!Number.isSafeInteger(expectedCartons) || expectedCartons < 1) { invalidLineCount += 1; continue; }
@@ -85,12 +86,20 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     cartonProgressLines.push({ expected: expectedCartons, committed: committedByDraft, staged: stagedByDraft, committedAtLine: lineCommitted });
     const allocatedCartons = committedByDraft + stagedByDraft - (editCartonsByLine.get(line.id) ?? 0);
     const remainingCartons = Math.max(0, expectedCartons - allocatedCartons);
-    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom });
+    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom, lengthCm: catalog[0].lengthCm == null ? null : Number(catalog[0].lengthCm), widthCm: catalog[0].widthCm == null ? null : Number(catalog[0].widthCm), heightCm: catalog[0].heightCm == null ? null : Number(catalog[0].heightCm), boxesPerPallet: catalog[0].boxesPerPallet, weightKg: catalog[0].weightKg == null ? null : Number(catalog[0].weightKg) });
   }
   const remainingCartons = lines.reduce((sum, line) => sum + line.remainingCartons, 0);
   const cartonProgress = summarizeReceivingCartons(cartonProgressLines, stagedDraftRows.length, invalidLineCount);
   const stagedCartonsTotal = stagedContentSummary.reduce((sum, row) => sum + Number(row.cartons ?? 0), 0);
   const receivingComplete = eligibleLineCount > 0 && cartonProgress.complete;
+  const confirmedDraft = /^[0-9a-f-]{36}$/i.test(confirmedDraftId ?? "") ? (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
+    .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, confirmedDraftId!), eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed"))).limit(1))[0] : undefined;
+  const confirmedRows = confirmedDraft ? await db.select({ itemCode: items.code, itemName: items.name, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftAllocations.cartonCount, locationLabel: locations.label })
+    .from(receivingPalletDraftAllocations)
+    .innerJoin(receivingPalletDraftContents, eq(receivingPalletDraftContents.id, receivingPalletDraftAllocations.draftContentId))
+    .innerJoin(items, eq(items.id, receivingPalletDraftContents.itemId))
+    .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
+    .where(eq(receivingPalletDraftAllocations.draftId, confirmedDraft.id)) : [];
   const nextStagedNeedsLocation = stagedDraftRows.some((draft) => !draftsWithLocations.has(draft.id));
   const canResumeNextStep = remainingCartons === 0 && stagedDraftRows.length > 0;
   if (receivingComplete && !editDraft) return (
@@ -112,6 +121,15 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
             Last placed: {pallet || "Pallet recorded"}{location ? ` · ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}
           </p>
         )}
+        {confirmedDraft && <div className="mt-3 rounded-lg border border-emerald-200 bg-white/80 p-3">
+          <p className="font-label text-sm font-bold text-emerald-900">Confirmed pallet · {confirmedDraft.palletId}</p>
+          <ul className="mt-2 divide-y divide-emerald-200 font-body text-sm text-emerald-950">
+            {confirmedRows.map((row, index) => <li key={`${row.itemCode}-${row.lotNumber}-${row.locationLabel}-${index}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
+              <span className="min-w-0"><strong>{row.itemCode} · {row.itemName}</strong><span className="block">Lot {row.lotNumber} · {row.locationLabel}</span></span>
+              <span className="font-mono font-semibold">{row.cartonCount} cartons</span>
+            </li>)}
+          </ul>
+        </div>}
         <Link href="/receiving" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-label text-sm font-bold text-white">
           Continue to Receiving Queue
         </Link>
@@ -174,7 +192,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
       {needsPallets === "1" && <p role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Finish grouping all remaining cartons into pallets before assigning storage locations.</p>}
       {result === "pallet_placed" && <p role="status" className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-base text-emerald-900">Pallet {pallet || "contents"} was placed{location ? ` at ${location}` : ""}{cartons ? ` · ${cartons} cartons` : ""}. Continue building the next pallet from the remaining WRR quantity.</p>}
       {result === "split_error" && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">The pallet split could not be completed{reason ? ` (${reason})` : ""}. Review the saved pallet contents and retry.</p>}
-      {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : error === "forbidden" ? "You do not have access to save pallet contents. Return to the Receiving queue or ask a supervisor for access." : error === "invalid_input" ? "Some pallet details need correction. Review the item, lot, and carton fields, then save again." : error === "not_found" || error === "invalid_status" ? "This WRR or pallet changed and is no longer ready to save. Refresh the Receiving queue and reopen the current pallet." : error === "idempotency_conflict" ? "This save request was already used for a different pallet result. Refresh the WRR and review saved pallets before trying again." : error === "release_failed" ? "The staged pallet could not be discarded. It is still saved and not posted. Try again or return to the Receiving queue." : "The pallet contents could not be saved. Refresh the Receiving queue and review saved pallet status before retrying. No inventory was posted."}</p>}
+      {error && <p role="alert" className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-base text-rose-900">{error === "over_quantity" ? "That count exceeds the WRR quantity still available. Review the remaining cartons on the WRR, then correct the count." : error === "capacity_exceeded" ? "The carton dimensions or pallet measurements exceed a verified limit. Review the item dimensions, pallet footprint, and stacking height before saving." : error === "network_restricted" ? "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry." : error === "item_not_enrolled" ? "An item is inactive or not enrolled to this Organization. Enroll or select it in Master Data, then refresh the WRR." : error === "lot_mismatch" ? "This lot differs from the lot on the CIPL pre-alert. Review the WRR before saving." : error === "forbidden" ? "You do not have access to save pallet contents. Return to the Receiving queue or ask a supervisor for access." : error === "invalid_input" ? "Some pallet details need correction. Review the item, lot, and carton fields, then save again." : error === "not_found" || error === "invalid_status" ? "This WRR or pallet changed and is no longer ready to save. Refresh the Receiving queue and reopen the current pallet." : error === "idempotency_conflict" ? "This save request was already used for a different pallet result. Refresh the WRR and review saved pallets before trying again." : error === "release_failed" ? "The staged pallet could not be discarded. It is still saved and not posted. Try again or return to the Receiving queue." : "The pallet contents could not be saved. Refresh the Receiving queue and review saved pallet status before retrying. No inventory was posted."}</p>}
       {stagedDraftRows.length > 0 && <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="resume-receiving-heading">
         <h2 id="resume-receiving-heading" className="text-lg font-bold text-slate-950">Continue saved pallets</h2>
         <p className="mt-1 text-sm text-slate-700">Staged cartons are not posted inventory. Resume any pallet to continue its saved steps.</p>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ReceivingSubmitButton } from "@/components/receiving/ReceivingSubmitButton";
 import { PalletVisualization, type PalletVisualizationRow } from "@/components/receiving/PalletVisualization";
+import { packReceivingCartons } from "@/lib/receiving/pallet-capacity";
 
 type Line = {
   id: string;
@@ -16,6 +17,11 @@ type Line = {
   allocatedCartons: number;
   remainingCartons: number;
   unitCbm?: number;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  boxesPerPallet?: number | null;
+  weightKg?: number | null;
 };
 
 type SelectedRow = { wrrItemId: string; itemId: string; lotNumber: string; cartonCount: number };
@@ -74,8 +80,9 @@ export function PalletContentsForm({ lines, save, discard, requestId, totalPalle
   const progressPercent = expectedCartons > 0 ? Math.min(100, ((previouslyAllocated + selectedCartons) / expectedCartons) * 100) : 0;
   const visualizationRows: PalletVisualizationRow[] = selected.flatMap((entry) => {
     const line = lineFor(entry.wrrItemId);
-    return line ? [{ itemCode: line.itemCode, itemName: line.itemName, lotNumber: entry.lotNumber, cartonCount: Math.max(0, entry.cartonCount), quantity: Math.max(0, entry.cartonCount) * line.spq, spq: line.spq, unitCbm: line.unitCbm }] : [];
+    return line ? [{ itemCode: line.itemCode, itemName: line.itemName, lotNumber: entry.lotNumber, cartonCount: Math.max(0, entry.cartonCount), quantity: Math.max(0, entry.cartonCount) * line.spq, spq: line.spq, unitCbm: line.unitCbm, lengthCm: line.lengthCm ?? null, widthCm: line.widthCm ?? null, heightCm: line.heightCm ?? null }] : [];
   });
+  const capacity = packReceivingCartons(selected.flatMap((entry) => { const line = lineFor(entry.wrrItemId); return line ? [{ itemCode: line.itemCode, cartonCount: entry.cartonCount, lengthCm: line.lengthCm ?? null, widthCm: line.widthCm ?? null, heightCm: line.heightCm ?? null, boxesPerPallet: line.boxesPerPallet }] : []; }));
 
   return (
     <form action={save} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:p-6" onSubmit={(event) => {
@@ -88,6 +95,7 @@ export function PalletContentsForm({ lines, save, discard, requestId, totalPalle
         return duplicate || !row.lotNumber.trim() || !Number.isSafeInteger(row.cartonCount) || row.cartonCount < 1 || row.cartonCount > maximumFor(index);
       });
       if (invalid) { event.preventDefault(); setError("Review each pallet row: enter a unique lot number and a whole carton quantity within the remaining WRR allocation."); return; }
+      if (!capacity.ok) { event.preventDefault(); setError(capacity.error ?? "Carton dimensions or pallet capacity need review before saving."); return; }
       const key = event.currentTarget.elements.namedItem("clientRequestId") as HTMLInputElement | null;
       if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key.value)) key.value = crypto.randomUUID();
     }}>
@@ -116,7 +124,7 @@ export function PalletContentsForm({ lines, save, discard, requestId, totalPalle
           </section>
 
         </div>
-        <aside className="min-w-0 lg:sticky lg:top-5"><PalletVisualization rows={visualizationRows} label="Live pallet preview" /></aside>
+        <aside className="min-w-0 lg:sticky lg:top-5"><PalletVisualization rows={visualizationRows} placements={capacity.placements} label="Live pallet preview" /><p role="status" className={`mt-2 rounded-lg px-3 py-2 font-body text-body-sm ${capacity.ok ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-950"}`}>{capacity.ok ? `Fits ${capacity.cartonCount} cartons on a 120 × 100 cm pallet · planned stack ${capacity.stackHeightCm.toFixed(1)} cm.` : capacity.error}</p></aside>
       </div>
 
       <details className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">

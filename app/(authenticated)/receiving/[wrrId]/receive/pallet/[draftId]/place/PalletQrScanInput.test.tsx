@@ -52,6 +52,12 @@ describe("PalletQrScanInput", () => {
     expect(screen.getByText(/pallet.*verified/i)).toBeInTheDocument();
   });
 
+  it("automatically submits a verified pallet when reached from an out-of-order scan", async () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
+    render(<form><PalletQrScanInput palletId="DSGC-PLT-20261215-000001" initialValue="dsgc-plt-20261215-000001" autoConfirm /></form>);
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+  });
+
   it("keeps the Pallet ID emphasized without overpowering the item details", () => {
     render(<PalletQrScanInput palletId="DSGC-PLT-20261215-000001" placementLines={[
       { itemName: "Carrier Tape", lotNumber: "LOT-1", locationLabel: "A1-01", cartonCount: 4 },

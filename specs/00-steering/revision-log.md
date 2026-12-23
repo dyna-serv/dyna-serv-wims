@@ -4532,6 +4532,22 @@ tests pass locally (6 passed); 6 PostgreSQL-backed tests were skipped because
 no live database is configured. Authorization/isolation and database migration
 execution remain to be verified against disposable real Postgres.
 
+## 2026-12-23 — Lot-level Import Permit Number
+
+Implemented the approved Spec 07 amendment `amendment-lot-level-ip-number-2026-12-23`.
+New WRRs no longer collect an IP Number in Header Information; each expected
+line stores an optional IP Number below Lot Number. Added nullable
+`wrr_items.ip_number` in migration `20261223110000_wrr_item_ip_number.sql`,
+preserved it in draft/line edits, and copy it to the canonical `lots.ip_number`
+when the line is received. Incoming Ledger now shows that value and allows an
+authorized user to add or update it later. The update checks the exact lot and
+expected current value, modifies no inventory quantity, and writes a lot audit
+record in the same database transaction. Reviewed Apple HIG Modality and
+Feedback references (Forms was not available to the web reader), plus the
+repository Layout and Accessibility design guidance. TypeScript and focused
+schema/validation tests pass; the existing ledger and line-item UI suites have
+unrelated selector failures, and real-Postgres verification remains open.
+
 ## Pending cross-track request: Spec 24 organization import scope (2026-12-23)
 
 - Owner: Data Migration implementation.
@@ -4549,3 +4565,22 @@ execution remain to be verified against disposable real Postgres.
   and integration coverage. The local test run passed 6 tests; 6 real-Postgres
   tests were skipped because this environment has no live database. Continue
   to track disposable database verification in the amendment task checklist.
+
+## 2026-12-23 — Receiving pallet fit and order-free QR confirmation
+
+Completed the targeted Receiving enhancement on the existing four-step flow.
+The live pallet preview and server validation now use enrolled carton length,
+width, and height; the default footprint is 1,200 × 1,000 mm, equal cartons
+prefer a 3 × 3 layer when it fits, and optional configured carton count, measured
+height, storage footprint, storage stack-height, and verified weight limits are
+checked before commit. Missing carton dimensions and mixed-height cartons that
+would require unsupported stacking stop with a reason. WRR carton limits and
+existing reservation and inventory commit transactions remain authoritative.
+Step 4 accepts any staged Pallet QR from the current WRR, automatically confirms
+the matching staged pallet, then opens the next scanner. Invalid, already
+confirmed, and different-WRR labels remain distinct; incomplete location
+allocations are called out before confirmation. Reviewed Apple HIG Accessibility,
+Layout, Typography, Inputs, Controls, Feedback, and Navigation topics; applied
+readable status messages, responsive card layout, touch-friendly controls, and
+keyboard/scanner submission behavior. TypeScript and focused Receiving tests
+pass; no schema migration or new dependency was required for this enhancement.

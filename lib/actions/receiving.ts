@@ -182,6 +182,7 @@ export type SetWrrLineDispositionResult = { ok: true } | { ok: false; errors: st
 export type UpdateWrrLineInput = {
   id: string;
   lotNumber?: string | null;
+  ipNumber?: string | null;
   expectedCartonCount?: number | null;
   expectedQty: number;
   unitCbm: number;
@@ -460,7 +461,7 @@ export async function createWrr(
           commercialInvoiceNo: data.commercialInvoiceNo ?? null,
           ciplFileUrl: data.ciplFileUrl ?? null,
           pezaNumber: data.pezaNumber ?? null,
-          ipNumber: data.ipNumber ?? null,
+          ipNumber: null,
           mawbMblNumber: data.mawbMblNumber ?? null,
         })
         // The form generates a stable client-side WRR id so an uploaded CIPL
@@ -503,6 +504,7 @@ export async function createWrr(
           itemCode: line.sourceItemCode?.trim() || line.itemCode?.trim() || null,
           customerItemCode: line.customerItemCode ?? null,
           lotNumber: line.lotNumber ?? null,
+          ipNumber: line.ipNumber?.trim() || null,
           expectedCartonCount: line.expectedCartonCount ?? null,
           manufactureDate: line.manufactureDate ?? null,
           expiryDate: line.expiryDate ?? null,
@@ -620,7 +622,7 @@ export async function cancelWrr(
 export async function updateWrrHeader(
   resolver: RequestAuthorizationResolver,
   wrrId: string,
-  input: { vendorPartyId: string; flowType: "vmi" | "trading" | "supplies"; commercialInvoiceNo?: string | null; ipNumber?: string | null; mawbMblNumber?: string | null },
+  input: { vendorPartyId: string; flowType: "vmi" | "trading" | "supplies"; commercialInvoiceNo?: string | null; mawbMblNumber?: string | null },
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<UpdateWrrResult> {
   const perm = await requirePermission(resolver, "receiving.confirm");
@@ -682,7 +684,6 @@ export async function updateWrrHeader(
       vendorPartyId: input.vendorPartyId,
       flowType: input.flowType,
       commercialInvoiceNo: input.commercialInvoiceNo ?? null,
-      ipNumber: input.ipNumber ?? null,
       mawbMblNumber: input.mawbMblNumber ?? null,
       updatedAt: new Date(),
     }).where(and(eq(wrrDocuments.id, wrrId), eq(wrrDocuments.status, "staged_pending_arrival"))).returning({ id: wrrDocuments.id });
@@ -748,6 +749,7 @@ export async function updateWrrLines(
       const changed = await database.update(wrrItems).set({
         expectedQty: line.expectedQty, unitCbm: String(line.unitCbm),
         lotNumber: line.lotNumber?.trim() || null,
+        ipNumber: line.ipNumber?.trim() || null,
         expectedCartonCount: line.expectedCartonCount ?? null,
         uom: existing?.enrolledUom ? canonicalItemUom(existing.enrolledUom) : line.uom.trim(),
         itemCode: line.itemCode?.trim() || null, customerItemCode: line.customerItemCode?.trim() || null,
@@ -1418,7 +1420,7 @@ export async function commitWrrLine(
             ownerPartyId: doc.flowType === "vmi" ? doc.vendorPartyId : null,
             pezaNumber: doc.pezaNumber,
             commercialInvoiceNo: doc.commercialInvoiceNo,
-            ipNumber: doc.ipNumber,
+            ipNumber: line.ipNumber,
             manufactureDate: line.manufactureDate,
             expiryDate: line.expiryDate,
             status: group.destination === "inspection" ? "quarantined" : "available",

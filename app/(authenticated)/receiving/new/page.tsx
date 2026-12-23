@@ -54,6 +54,8 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
         (formData.get(`line_${i}_sourceItemCode`) as string | null) || null,
       lotNumber:
         (formData.get(`line_${i}_lotNumber`) as string | null) || null,
+      ipNumber:
+        (formData.get(`line_${i}_ipNumber`) as string | null) || null,
       expectedCartonCount: (() => {
         const value = (formData.get(`line_${i}_expectedCartonCount`) as string | null)?.trim();
         return value ? Number(value) : null;
@@ -85,8 +87,7 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
     // PEZA Number is no longer collected on this form (2026-08-19 user
     // request) — wrr_documents.peza_number stays nullable and unset here.
     pezaNumber: null,
-    ipNumber:
-      (formData.get("ipNumber") as string | null) || null,
+    ipNumber: null,
     mawbMblNumber:
       (formData.get("mawbMblNumber") as string | null) || null,
     lines,

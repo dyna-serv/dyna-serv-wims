@@ -54,6 +54,21 @@ describe("validateCreateWrr — valid minimal input succeeds (design.md §5.1, r
   });
 });
 
+describe("validateCreateWrr — optional line IP number", () => {
+  it("trims a valid IP number and accepts an unset value", async () => {
+    const { validateCreateWrr } = await import("@/lib/receiving/wrr-schema");
+    const result = validateCreateWrr({ ...VALID_CREATE_WRR, lines: [{ ...VALID_LINE, ipNumber: " IP-123 " }] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.lines[0].ipNumber).toBe("IP-123");
+    expect(validateCreateWrr(VALID_CREATE_WRR).ok).toBe(true);
+  });
+
+  it("rejects an IP number longer than 100 characters", async () => {
+    const { validateCreateWrr } = await import("@/lib/receiving/wrr-schema");
+    expect(validateCreateWrr({ ...VALID_CREATE_WRR, lines: [{ ...VALID_LINE, ipNumber: "x".repeat(101) }] }).ok).toBe(false);
+  });
+});
+
 describe("validateCreateWrr — vendorPartyId is required (requirements.md R1.2)", () => {
   it("AC-R1.2: returns { ok: false } when vendorPartyId is missing", async () => {
     const { validateCreateWrr } = await import("@/lib/receiving/wrr-schema");

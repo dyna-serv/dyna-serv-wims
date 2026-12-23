@@ -53,6 +53,7 @@ export const wrrItems = pgTable("wrr_items", {
   // Expected CIPL lot, when supplied. It is an expectation only; actual pallet
   // composition still records item-scoped lots at receiving.
   lotNumber: varchar("lot_number", { length: 100 }),
+  ipNumber: varchar("ip_number", { length: 100 }),
   // Original pre-alert carton/package quantity, separate from base units.
   expectedCartonCount: integer("expected_carton_count"),
   manufactureDate: date("manufacture_date"), // Supplier-declared date, copied to lots on receipt

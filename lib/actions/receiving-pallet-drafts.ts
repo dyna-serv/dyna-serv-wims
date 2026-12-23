@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { classifyReceivingPlacementDatabaseError, postgresErrorDetails } from "./receiving-pallet-error";
 import { normalisePalletId } from "@/lib/receiving/loop-rules";
 import { closeFullyReceivedWrr } from "@/lib/receiving/wrr-completion";
+import { packReceivingCartons, receivingPalletFootprintFits } from "@/lib/receiving/pallet-capacity";
 
 const deps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 const simulationMode = process.env.RECEIVING_SIMULATION_MODE === "true"
@@ -41,7 +42,7 @@ export type PalletMeasurementInput = { lengthCm: number | null; widthCm: number 
 
 export type SaveReceivingPalletDraftResult =
   | { ok: true; replayed: boolean; draftId: string; palletId: string; contents: Array<PalletDraftContentInput & { quantity: number; spq: number }> }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "item_not_enrolled" | "lot_mismatch" | "over_quantity" | "idempotency_conflict" | "save_failed" };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "capacity_exceeded" | "not_found" | "invalid_status" | "item_not_enrolled" | "lot_mismatch" | "over_quantity" | "idempotency_conflict" | "save_failed" };
 
 type ReceivingPalletCommitFailureCode =
   | "forbidden"
@@ -289,7 +290,7 @@ export async function commitReceivingPalletDraft(
 
       const savedAllocations = await runRows(tx, `SELECT a.id, a.draft_content_id, a.wrr_item_id, a.item_id,
           a.item_code, a.lot_number, a.location_id, a.carton_count, a.quantity, a.spq_snapshot, a.unit_cbm,
-          l.label, l.location_type, l.is_active, l.max_cbm_capacity
+          l.label, l.location_type, l.is_active, l.max_cbm_capacity,l.max_weight_kg,l.max_stack_height_cm,l.length_cm,l.width_cm
         FROM public.receiving_pallet_draft_allocations a
         JOIN public.locations l ON l.id=a.location_id
         WHERE a.draft_id=$1 ORDER BY a.draft_content_id,a.location_id FOR UPDATE OF a,l`, [input.draftId]);
@@ -314,13 +315,29 @@ export async function commitReceivingPalletDraft(
           COALESCE(c.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm,
           COALESCE(c.unit_weight_kg_snapshot, i.weight_kg) AS weight_kg,
           i.name, i.code, i.spq, i.is_active, i.default_supplier_party_id, i.is_perishable, i.expiry_policy,
-          i.expiry_policy_version, i.scan_mode
+          i.expiry_policy_version, i.scan_mode,i.length_cm,i.width_cm,i.height_cm,i.boxes_per_pallet
         FROM public.receiving_pallet_draft_contents c
         JOIN public.wrr_items wi ON wi.id=c.wrr_item_id
         JOIN public.items i ON i.id=c.item_id
         WHERE c.draft_id=$1 ORDER BY c.wrr_item_id,c.lot_number FOR UPDATE OF wi`, [input.draftId]);
       if (!contents.length) return { ok: false as const, code: "invalid_status" as const };
       if (contents.some((c) => c.committed_at != null || c.is_active !== true || c.default_supplier_party_id !== draft.vendor_party_id || Number(c.spq) !== Number(c.spq_snapshot) || (c.expected_lot && c.expected_lot !== c.lot_number))) return { ok: false as const, code: "item_not_enrolled" as const };
+
+      const capacity = packReceivingCartons(contents.map((content) => ({
+        itemCode: String(content.code), cartonCount: Number(content.carton_count),
+        lengthCm: content.length_cm == null ? null : Number(content.length_cm),
+        widthCm: content.width_cm == null ? null : Number(content.width_cm),
+        heightCm: content.height_cm == null ? null : Number(content.height_cm),
+        boxesPerPallet: content.boxes_per_pallet == null ? null : Number(content.boxes_per_pallet),
+      })));
+      if (!capacity.ok) return { ok: false as const, code: "capacity_exceeded" as const };
+      const measurements = (await runRows(tx, `SELECT measured_length_cm,measured_width_cm,measured_height_cm,measured_weight_kg,
+          COALESCE(measured_weight_kg,estimated_weight_kg) AS weight_kg FROM public.receiving_pallet_drafts WHERE id=$1 FOR UPDATE`, [input.draftId]))[0] ?? {};
+      if (measurements.measured_height_cm != null && capacity.stackHeightCm > Number(measurements.measured_height_cm)) return { ok: false as const, code: "capacity_exceeded" as const };
+      if (measurements.measured_length_cm != null && measurements.measured_width_cm != null) {
+        const measuredL = Number(measurements.measured_length_cm), measuredW = Number(measurements.measured_width_cm);
+        if (!receivingPalletFootprintFits(measuredL, measuredW)) return { ok: false as const, code: "capacity_exceeded" as const };
+      }
 
       let totalCartons = 0;
       const draftCartonsByLine=new Map<string,number>();
@@ -346,6 +363,28 @@ export async function commitReceivingPalletDraft(
       }
       for (const target of allocationLocations) {
         const requested = savedAllocations.filter((a) => String(a.location_id) === String(target.location_id)).reduce((sum, a) => sum + Number(a.carton_count) * Number(a.unit_cbm), 0);
+        if (target.length_cm != null && target.width_cm != null) {
+          const palletLength = measurements.measured_length_cm == null ? 120 : Number(measurements.measured_length_cm);
+          const palletWidth = measurements.measured_width_cm == null ? 100 : Number(measurements.measured_width_cm);
+          const locationLength = Number(target.length_cm), locationWidth = Number(target.width_cm);
+          const fits = (palletLength <= locationLength && palletWidth <= locationWidth) || (palletWidth <= locationLength && palletLength <= locationWidth);
+          if (!fits) return { ok: false as const, code: "capacity_exceeded" as const };
+        }
+        if (target.max_stack_height_cm != null && capacity.stackHeightCm > Number(target.max_stack_height_cm)) return { ok: false as const, code: "capacity_exceeded" as const };
+        if (target.max_weight_kg != null) {
+          const targetAllocations = savedAllocations.filter((a) => String(a.location_id) === String(target.location_id));
+          const allocatedContents = targetAllocations.map((allocation) => ({
+            allocation,
+            content: contents.find((candidate) => String(candidate.id) === String(allocation.draft_content_id)),
+          }));
+          const verifiedWeight = allocatedContents.every(({ content }) => content?.weight_kg != null);
+          if (measurements.measured_weight_kg != null && Number(measurements.measured_weight_kg) > Number(target.max_weight_kg)) {
+            return { ok: false as const, code: "capacity_exceeded" as const };
+          } else if (verifiedWeight) {
+            const allocatedWeight = allocatedContents.reduce((sum, { allocation, content }) => sum + Number(allocation.carton_count) * Number(content?.weight_kg), 0);
+            if (allocatedWeight > Number(target.max_weight_kg)) return { ok: false as const, code: "capacity_exceeded" as const };
+          }
+        }
         if (Number(target.max_cbm_capacity) > 0) {
           const occupied = (await runRows(tx, `SELECT
             COALESCE((SELECT sum(pc.carton_count*COALESCE(wi.unit_cbm,0)) FROM public.pallets p LEFT JOIN public.pallet_contents pc ON pc.pallet_id=p.id LEFT JOIN public.wrr_items wi ON wi.id=pc.wrr_item_id WHERE p.location_id=$1 AND p.status='active' AND NOT EXISTS (SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id)),0)
@@ -521,7 +560,7 @@ export async function saveReceivingPalletDraft(
   const measurement = input.measurement ?? { lengthCm: null, widthCm: null, heightCm: null, weightKg: null };
   const dimensionValues = [measurement.lengthCm, measurement.widthCm, measurement.heightCm];
   if (dimensionValues.some((value) => value !== null && (!Number.isFinite(value) || value <= 0 || value >= 1000000))
-    || (dimensionValues.some((value) => value !== null) && dimensionValues.some((value) => value === null))
+    || ((measurement.lengthCm === null) !== (measurement.widthCm === null))
     || (measurement.weightKg !== null && (!Number.isFinite(measurement.weightKg) || measurement.weightKg <= 0 || measurement.weightKg >= 1000000))) {
     return { ok: false, code: "invalid_input" };
   }
@@ -606,11 +645,13 @@ export async function saveReceivingPalletDraft(
       }
 
       const verified: Array<PalletDraftContentInput & { quantity: number; spq: number; unitCbm: number; unitWeightKg: number | null }> = [];
+      const capacityRows: Array<{ itemCode: string; cartonCount: number; lengthCm: number | null; widthCm: number | null; heightCm: number | null; boxesPerPallet: number | null }> = [];
       for (const content of clean) {
         const line = rows(await tx.execute({
         sql: `SELECT wi.id, wi.item_id, wi.lot_number, wi.expected_qty, wi.expected_carton_count,
                        wi.scanned_qty, wi.committed_at, i.spq, i.is_active, i.default_supplier_party_id,
-                       COALESCE(wi.unit_cbm,i.volume_cbm) AS unit_cbm, i.weight_kg
+                       COALESCE(wi.unit_cbm,i.volume_cbm) AS unit_cbm, i.weight_kg,
+                       i.length_cm,i.width_cm,i.height_cm,i.boxes_per_pallet,i.code
                 FROM public.wrr_items wi JOIN public.items i ON i.id = wi.item_id
                 WHERE wi.id = $1 AND wi.wrr_id = $2 FOR UPDATE OF wi`,
           params: [content.wrrItemId, input.wrrId],
@@ -625,6 +666,7 @@ export async function saveReceivingPalletDraft(
         const spq = Number(line.spq);
         const expectedCartons = line.expected_carton_count == null ? Number(line.expected_qty) / spq : Number(line.expected_carton_count);
         if (!Number.isSafeInteger(expectedCartons)) return { ok: false as const, code: "invalid_input" as const };
+        capacityRows.push({ itemCode: String(line.code), cartonCount: content.cartonCount, lengthCm: line.length_cm == null ? null : Number(line.length_cm), widthCm: line.width_cm == null ? null : Number(line.width_cm), heightCm: line.height_cm == null ? null : Number(line.height_cm), boxesPerPallet: line.boxes_per_pallet == null ? null : Number(line.boxes_per_pallet) });
 
         const totals = rows(await tx.execute({
           sql: `SELECT
@@ -641,6 +683,11 @@ export async function saveReceivingPalletDraft(
         if (committed + staged + duplicateDraftRows + content.cartonCount > expectedCartons) return { ok: false as const, code: "over_quantity" as const };
         verified.push({ ...content, quantity: content.cartonCount * spq, spq, unitCbm: Number(line.unit_cbm), unitWeightKg: line.weight_kg == null ? null : Number(line.weight_kg) });
       }
+
+      const capacity = packReceivingCartons(capacityRows);
+      if (!capacity.ok) return { ok: false as const, code: "capacity_exceeded" as const };
+      if (measurement.heightCm !== null && capacity.stackHeightCm > measurement.heightCm) return { ok: false as const, code: "capacity_exceeded" as const };
+      if (measurement.lengthCm !== null && !receivingPalletFootprintFits(measurement.lengthCm, measurement.widthCm!)) return { ok: false as const, code: "capacity_exceeded" as const };
 
       const estimatedCbm = verified.reduce((sum, row) => sum + row.cartonCount * row.unitCbm, 0);
       const estimatedWeightKg = verified.some((row) => row.unitWeightKg === null)
@@ -680,7 +727,7 @@ export async function updateReceivingPalletDraft(
   resolver: RequestAuthorizationResolver,
   input: { draftId: string; contents: PalletDraftContentInput[]; measurement?: PalletMeasurementInput },
   rlsDeps: RlsTransactionDeps = deps,
-): Promise<{ ok: true; palletId: string } | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "over_quantity" | "item_not_enrolled" | "lot_mismatch" | "save_failed" }> {
+): Promise<{ ok: true; palletId: string } | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "capacity_exceeded" | "not_found" | "invalid_status" | "over_quantity" | "item_not_enrolled" | "lot_mismatch" | "save_failed" }> {
   const permission = await requirePermission(resolver, "receiving.confirm");
   if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
@@ -689,6 +736,10 @@ export async function updateReceivingPalletDraft(
     || input.contents.some((row) => !uuid.test(row.wrrItemId) || !uuid.test(row.itemId) || !row.lotNumber?.trim() || row.lotNumber.trim().length > 100 || !Number.isSafeInteger(row.cartonCount) || row.cartonCount < 1)
     || new Set(input.contents.map((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}`)).size !== input.contents.length) return { ok: false, code: "invalid_input" };
   const measurement = input.measurement ?? { lengthCm: null, widthCm: null, heightCm: null, weightKg: null };
+  const measuredValues = [measurement.lengthCm, measurement.widthCm, measurement.heightCm];
+  if (measuredValues.some((value) => value !== null && (!Number.isFinite(value) || value <= 0 || value >= 1000000))
+    || ((measurement.lengthCm === null) !== (measurement.widthCm === null))
+    || (measurement.weightKg !== null && (!Number.isFinite(measurement.weightKg) || measurement.weightKg <= 0 || measurement.weightKg >= 1000000))) return { ok: false, code: "invalid_input" };
   try {
     const result = await withRlsTransaction(rlsDeps, async (raw) => {
       const tx = raw as Tx;
@@ -697,14 +748,19 @@ export async function updateReceivingPalletDraft(
       if (draft.status !== "staged" || draft.wrr_status !== "receiving_in_progress") return { ok: false as const, code: "invalid_status" as const };
       const oldRows = await runRows(tx, `SELECT id,wrr_item_id,item_id,lot_number,carton_count FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 FOR UPDATE`, [input.draftId]);
       const oldByKey = new Map(oldRows.map((row) => [`${row.wrr_item_id}|${row.item_id}|${row.lot_number}`, row]));
+      const capacityRows: Array<{ itemCode: string; cartonCount: number; lengthCm: number | null; widthCm: number | null; heightCm: number | null; boxesPerPallet: number | null }> = [];
       for (const row of input.contents) {
-        const line = (await runRows(tx, `SELECT wi.item_id,wi.lot_number,wi.expected_qty,wi.expected_carton_count,wi.committed_at,i.spq,i.is_active,i.default_supplier_party_id,w.vendor_party_id FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents w ON w.id=wi.wrr_id WHERE wi.id=$1 AND wi.wrr_id=$2 FOR UPDATE OF wi`, [row.wrrItemId,draft.wrr_id]))[0];
+        const line = (await runRows(tx, `SELECT wi.item_id,wi.lot_number,wi.expected_qty,wi.expected_carton_count,wi.committed_at,i.spq,i.is_active,i.default_supplier_party_id,w.vendor_party_id,i.length_cm,i.width_cm,i.height_cm,i.boxes_per_pallet,i.code FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents w ON w.id=wi.wrr_id WHERE wi.id=$1 AND wi.wrr_id=$2 FOR UPDATE OF wi`, [row.wrrItemId,draft.wrr_id]))[0];
         if (!line || line.item_id !== row.itemId || line.committed_at || !line.is_active || line.default_supplier_party_id !== line.vendor_party_id || !Number.isInteger(Number(line.spq)) || Number(line.spq)<1) return { ok:false as const,code:"item_not_enrolled" as const };
         if (line.lot_number && String(line.lot_number).trim() !== row.lotNumber.trim()) return {ok:false as const,code:"lot_mismatch" as const};
         const expected = line.expected_carton_count == null ? Number(line.expected_qty)/Number(line.spq) : Number(line.expected_carton_count);
         const sums = (await runRows(tx, `SELECT COALESCE((SELECT sum(pc.carton_count) FROM public.pallet_contents pc WHERE pc.wrr_item_id=$1),0)::int committed,COALESCE((SELECT sum(dc.carton_count) FROM public.receiving_pallet_draft_contents dc JOIN public.receiving_pallet_drafts d ON d.id=dc.draft_id WHERE dc.wrr_item_id=$1 AND d.status='staged' AND d.id<>$2),0)::int other_staged`, [row.wrrItemId,input.draftId]))[0];
         if (!Number.isSafeInteger(expected) || Number(sums.committed)+Number(sums.other_staged)+row.cartonCount>expected) return {ok:false as const,code:"over_quantity" as const};
+        capacityRows.push({ itemCode: String(line.code), cartonCount: row.cartonCount, lengthCm: line.length_cm == null ? null : Number(line.length_cm), widthCm: line.width_cm == null ? null : Number(line.width_cm), heightCm: line.height_cm == null ? null : Number(line.height_cm), boxesPerPallet: line.boxes_per_pallet == null ? null : Number(line.boxes_per_pallet) });
       }
+      const capacity = packReceivingCartons(capacityRows);
+      if (!capacity.ok || (measurement.heightCm !== null && capacity.stackHeightCm > measurement.heightCm)
+        || (measurement.lengthCm !== null && !receivingPalletFootprintFits(measurement.lengthCm, measurement.widthCm!))) return {ok:false as const,code:"capacity_exceeded" as const};
       for (const old of oldRows) {
         const key = `${old.wrr_item_id}|${old.item_id}|${old.lot_number}`;
         const next = input.contents.find((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}` === key);

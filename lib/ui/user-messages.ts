@@ -129,8 +129,11 @@ export function withdrawalValidationMessages(errors: readonly string[]): string 
     if (error === "price_invalid") return "The configured Trading price is invalid. Ask an administrator to correct the rate card and try again.";
     if (error === "no_available_stock") return "No available stock matches this item and Inventory Model. Receive or locate stock first, then refresh the Pick List.";
     if (error === "insufficient_stock") return "Available stock changed or is too low for this request. Refresh inventory and adjust the requested quantity before retrying.";
+    if (error === "unable_to_reserve_stock") return "The stock reservation could not be confirmed. Refresh inventory and check the Pick Lists queue before trying again.";
+    if (error === "invalid_pick_quantity" || error === "quantity_must_match_spq") return "The requested quantity does not match a valid whole-box quantity for this Item. Review the box quantity and try again.";
     if (error === "pallet_traceability_incomplete") return "The available stock is missing pallet source records. Complete its pallet inventory record before creating the Pick List.";
     if (error === "pallet_traceability_conflict") return "Pallet availability changed before the Pick List was saved. Refresh inventory and retry.";
+    if (error === "pallet_spq_mismatch") return "The pallet records do not match this Item’s current box size. Ask an administrator to review the pallet inventory before creating the Pick List.";
     if (error === "provisional_item_code") return "This item needs its enrolled supplier or DSGC item code before a Pick List can be created.";
     if (error === "forbidden") return "You do not have permission to create this Pick List. Ask an administrator for access.";
     if (error.includes("partyId") || error.includes("customerPartyId")) return "Select a valid customer Organization.";

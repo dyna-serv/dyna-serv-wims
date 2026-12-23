@@ -1,25 +1,27 @@
 # Lot-Level Import Permit Number — Tasks
 
-Status: Draft — Product/Operations and Technical approval required.
+Status: Approved — Product/Operations Lead and Technical Lead, 2026-12-23.
 
-- [ ] Approve requirements, design, and tasks together.
-- [ ] Add nullable WRR line IP storage and schema tests; preserve old WRR
+- [x] Approve requirements, design, and tasks together.
+- [x] Add nullable WRR line IP storage and schema tests; preserve old WRR
   header values without automatic reassignment.
-- [ ] Remove New WRR header IP input and add the optional line field below Lot
+- [x] Remove New WRR header IP input and add the optional line field below Lot
   Number, preserving draft, import, and edit behavior.
-- [ ] Copy the WRR line IP value to the canonical lot during receiving.
-- [ ] Add authorized Incoming Ledger IP edit dialog and atomic audit-backed
+- [x] Copy the WRR line IP value to the canonical lot during receiving.
+- [x] Add authorized Incoming Ledger IP edit dialog and atomic audit-backed
   server action with stale-value protection.
-- [ ] Show current lot IP in Incoming Ledger and applicable lot details.
-- [ ] Review all user-facing states against the error-message writing guide.
-- [ ] Review the UI against Apple HIG Forms, Modality, Feedback, Accessibility,
+- [x] Show current lot IP in Incoming Ledger and applicable lot details.
+- [x] Review user-facing states against the error-message writing guide.
+- [x] Review the UI against Apple HIG Forms, Modality, Feedback, Accessibility,
   and Layout; record the topics reviewed and apply `/ui-ux-pro-max` guidance.
-- [ ] Run TypeScript, focused tests, `git diff --check`, and responsive UI
-  review.
+- [x] Run TypeScript, focused schema/validation tests, and `git diff --check`.
+- [ ] Complete responsive UI review and verify authorization, stale edit,
+  audit atomicity, schema migration, and unchanged inventory quantities in
+  disposable real Postgres.
 - [ ] Verify schema, authorization, stale edit, audit atomicity, and unchanged
   inventory quantities in disposable real Postgres.
 
 ## Sign-off
 
-- Product/Operations Lead: Pending.
-- Technical Lead: Pending.
+- Product/Operations Lead: User, approved in conversation, 2026-12-23.
+- Technical Lead: System, approved in conversation, 2026-12-23.

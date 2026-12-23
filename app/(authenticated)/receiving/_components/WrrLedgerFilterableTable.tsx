@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -10,6 +10,25 @@ import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { FilterPopover } from "@/components/ui/FilterPopover";
 import type { IncomingLedgerFilters, IncomingLedgerRow } from "@/lib/db/queries/receiving";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { updateReceivedLotIpNumber } from "@/lib/actions/receiving-ip-number";
+
+function LotIpEditor({ row }: { row: IncomingLedgerRow }) {
+  const [open, setOpen] = useState(false);
+  const [currentValue, setCurrentValue] = useState(row.ipNumber ?? "");
+  const [message, setMessage] = useState("");
+  const [pending, startTransition] = useTransition();
+  useEffect(() => setCurrentValue(row.ipNumber ?? ""), [row.ipNumber]);
+  return <>
+    <div className="flex items-center gap-2"><span className="font-mono">{currentValue || "Not assigned"}</span><button type="button" onClick={() => { setMessage(""); setOpen(true); }} className="inline-flex min-h-10 items-center rounded-lg border border-outline-variant px-3 font-label text-label-xs font-bold text-brand-navy">{currentValue ? "Edit" : "Add IP"}</button></div>
+    {open && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setOpen(false); }}><form role="dialog" aria-modal="true" aria-labelledby={`ip-title-${row.lotId}`} onSubmit={(event) => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get("ipNumber") ?? ""); startTransition(async () => { const result = await updateReceivedLotIpNumber({ lotId: row.lotId, expectedCurrent: currentValue || null, value }); if (!result.ok) setMessage(result.error); else { setCurrentValue(result.value ?? ""); setOpen(false); } }); }} className="w-full max-w-lg space-y-4 rounded-2xl border border-outline-variant bg-surface-white p-5 shadow-elevation-3 sm:p-6">
+      <header><h2 id={`ip-title-${row.lotId}`} className="font-heading text-title-md font-bold text-on-surface">Update IP Number</h2><p className="mt-1 font-body text-body-sm text-text-grey">Add the permit when it becomes available. This changes the lot reference only.</p></header>
+      <dl className="grid grid-cols-2 gap-2 rounded-xl bg-background p-3 font-body text-body-sm"><div><dt className="text-text-grey">Item</dt><dd className="font-semibold text-on-surface">{row.itemCode} · {row.itemName}</dd></div><div><dt className="text-text-grey">Lot</dt><dd className="font-mono font-semibold text-on-surface">{row.lotNumber}</dd></div><div className="col-span-2"><dt className="text-text-grey">WRR</dt><dd className="font-mono font-semibold text-on-surface">{row.wrrNumber ?? "—"}</dd></div></dl>
+      <label htmlFor={`ip-input-${row.lotId}`} className="block font-label text-label font-semibold text-text-grey">IP Number<input id={`ip-input-${row.lotId}`} name="ipNumber" maxLength={100} defaultValue={currentValue} className="mt-1 h-11 w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" /></label>
+      {message && <p role="alert" className="rounded-lg border border-status-held/40 bg-status-held/10 p-3 font-body text-body-sm text-status-held">{message}</p>}
+      <div className="flex justify-end gap-2"><button type="button" disabled={pending} onClick={() => setOpen(false)} className="min-h-11 rounded-lg border border-outline-variant px-4 font-label text-label font-semibold">Cancel</button><button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-primary px-4 font-label text-label font-bold text-white disabled:opacity-50">{pending ? "Saving…" : "Save IP Number"}</button></div>
+    </form></div>}
+  </>;
+}
 
 type FilterState = Pick<IncomingLedgerFilters, "q" | "from" | "to" | "flow">;
 
@@ -60,6 +79,7 @@ export function WrrLedgerFilterableTable({
   const { formatDateMedium, formatTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<IncomingLedgerRow, unknown>[]>(() => [
     { accessorKey: "itemCode", header: "Item", cell: ({ row }) => <div className="min-w-36"><div className="font-semibold text-on-surface">{row.original.itemCode} · {row.original.itemName}</div><div className="font-mono text-xs text-text-grey">Lot {row.original.lotNumber}</div></div> },
+    { accessorKey: "ipNumber", header: "IP Number", cell: ({ row }) => <LotIpEditor row={row.original} /> },
     { accessorKey: "createdAt", header: "Date / time", enableColumnFilter: false, cell: ({ getValue }) => { const date = new Date(getValue() as Date); return <div className="whitespace-nowrap"><div className="font-medium">{formatDateMedium(date)}</div><div className="text-xs text-text-grey">{formatTime(date)}</div></div>; } },
     { accessorKey: "movementType", header: "Movement", cell: ({ getValue }) => String(getValue()) === "putaway" ? "Putaway" : "Receiving" },
     { accessorKey: "qty", header: "Quantity", cell: ({ row }) => <span className="font-mono">{row.original.qty} {row.original.uom ?? ""}</span> },

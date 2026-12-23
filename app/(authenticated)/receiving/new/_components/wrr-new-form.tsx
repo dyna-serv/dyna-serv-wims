@@ -78,6 +78,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
         customerItemCode: value("customerItemCode"),
         description: value("itemDescription"),
         lotNumber: value("lotNumber"),
+        ipNumber: value("ipNumber"),
         mfgDate: value("manufactureDate"),
         expiryDate: value("expiryDate"),
         expectedQty: value("expectedQty"),
@@ -133,7 +134,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
   const [ciplFileUrl, setCiplFileUrl] = useState<string | null>(initialDraft?.payload.ciplFileUrl || null);
   useEffect(() => {
     if (!initialDraft) return;
-    for (const id of ["commercialInvoiceNo", "ipNumber", "mawbMblNumber"]) {
+    for (const id of ["commercialInvoiceNo", "mawbMblNumber"]) {
       const input = document.getElementById(id) as HTMLInputElement | null;
       const key = id === "commercialInvoiceNo" ? id : id;
       if (input) input.value = initialDraft.payload[key] ?? "";
@@ -198,10 +199,6 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
             if (header.ciplReference) {
               const input = document.getElementById("commercialInvoiceNo") as HTMLInputElement | null;
               if (input) input.value = header.ciplReference;
-            }
-            if (header.ipNumber) {
-              const input = document.getElementById("ipNumber") as HTMLInputElement | null;
-              if (input) input.value = header.ipNumber;
             }
             if (header.mawbMbl) {
               const input = document.getElementById("mawbMblNumber") as HTMLInputElement | null;
@@ -384,24 +381,6 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
                 defaultValue={initialDraft?.payload.commercialInvoiceNo ?? ""}
               type="text"
               placeholder="CIPL / commercial invoice reference"
-              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-            />
-          </div>
-
-          {/* IP Number — optional */}
-          <div>
-            <label
-              htmlFor="ipNumber"
-              className="block font-label text-label text-text-grey"
-            >
-              IP Number
-            </label>
-            <input
-              id="ipNumber"
-              name="ipNumber"
-              defaultValue={initialDraft?.payload.ipNumber ?? ""}
-              type="text"
-              placeholder="Import permit number"
               className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
             />
           </div>

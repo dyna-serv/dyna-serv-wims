@@ -27,6 +27,7 @@ const CIPL_OBJECT_PATH_PATTERN =
 export type CreateWrrLine = {
   /** Pre-alert lot expectation. It does not imply pallet membership. */
   lotNumber?: string | null;
+  ipNumber?: string | null;
   /** Original CIPL carton/package quantity, when supplied. */
   expectedCartonCount?: number | null;
   expectedQty: number;
@@ -191,6 +192,10 @@ function validateLine(
       (typeof line["lotNumber"] !== "string" || line["lotNumber"].trim() === "")) {
     errors.push(`Line[${index}]: lotNumber must be a non-empty string when provided`);
   }
+  if (line["ipNumber"] !== undefined && line["ipNumber"] !== null &&
+      (typeof line["ipNumber"] !== "string" || line["ipNumber"].trim().length > 100)) {
+    errors.push(`Line[${index}]: ipNumber must be text up to 100 characters when provided`);
+  }
 
   // expectedQty is aggregate base-unit quantity; any carton count is derived from SPQ.
   const expectedQty = line["expectedQty"];
@@ -272,6 +277,7 @@ function validateLine(
     errors: [],
     line: {
       lotNumber: typeof line["lotNumber"] === "string" ? line["lotNumber"].trim() : null,
+      ipNumber: typeof line["ipNumber"] === "string" ? line["ipNumber"].trim() : null,
       expectedCartonCount: typeof expectedCartonCount === "number" ? expectedCartonCount : null,
       expectedQty: expectedQty as number,
       unitCbm: unitCbm as number,
