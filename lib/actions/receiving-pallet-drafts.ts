@@ -36,6 +36,7 @@ export type PalletDraftContentInput = {
   wrrItemId: string;
   itemId: string;
   lotNumber: string;
+  ipNumber?: string | null;
   cartonCount: number;
 };
 export type PalletMeasurementInput = { lengthCm: number | null; widthCm: number | null; heightCm: number | null; weightKg: number | null };
@@ -177,7 +178,7 @@ export async function splitReceivingPalletDraft(
       if(parent.wrr_status!=="receiving_in_progress") return {ok:false as const,code:"invalid_status" as const};
       if(parent.status!=="staged") return {ok:false as const,code:"invalid_status" as const};
       if(prior.length) throw new Error("split_partial_children");
-      const source=await runRows(tx,"SELECT wrr_item_id,item_id,lot_number,carton_count,spq_snapshot FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 ORDER BY wrr_item_id,lot_number",[input.draftId]);
+      const source=await runRows(tx,"SELECT wrr_item_id,item_id,lot_number,ip_number,carton_count,spq_snapshot FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 ORDER BY wrr_item_id,lot_number",[input.draftId]);
       if(!source.length) return {ok:false as const,code:"invalid_status" as const};
       if(input.firstCartons.length!==source.length) return {ok:false as const,code:"split_mismatch" as const};
       const leftByKey=new Map(input.firstCartons.map(row=>[`${row.wrrItemId}|${row.lotNumber}`,row.cartonCount]));
@@ -198,7 +199,7 @@ export async function splitReceivingPalletDraft(
       for(const row of source){
         const left=Number(leftByKey.get(`${row.wrr_item_id}|${row.lot_number}`));
         const counts=[left,Number(row.carton_count)-left];
-        for(let i=0;i<2;i++) if(counts[i]>0) await runRows(tx,"INSERT INTO public.receiving_pallet_draft_contents (draft_id,wrr_item_id,item_id,lot_number,carton_count,quantity,spq_snapshot) VALUES ($1,$2,$3,$4,$5,$6,$7)",[childIds[i],row.wrr_item_id,row.item_id,row.lot_number,counts[i],counts[i]*Number(row.spq_snapshot),row.spq_snapshot]);
+        for(let i=0;i<2;i++) if(counts[i]>0) await runRows(tx,"INSERT INTO public.receiving_pallet_draft_contents (draft_id,wrr_item_id,item_id,lot_number,ip_number,carton_count,quantity,spq_snapshot) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",[childIds[i],row.wrr_item_id,row.item_id,row.lot_number,row.ip_number,counts[i],counts[i]*Number(row.spq_snapshot),row.spq_snapshot]);
       }
       await runRows(tx,"INSERT INTO public.receiving_pallet_draft_splits (parent_draft_id,first_child_draft_id,second_child_draft_id,request_id,split_by) VALUES ($1,$2,$3,$4,$5)",[input.draftId,childIds[0],childIds[1],input.requestId,session.userId]);
       await runRows(tx,"UPDATE public.receiving_pallet_drafts SET status='cancelled',updated_at=now() WHERE id=$1",[input.draftId]);
@@ -309,7 +310,7 @@ export async function commitReceivingPalletDraft(
       if (savedAllocations.some((a) => a.is_active !== true || a.location_type !== "storage")) return { ok: false as const, code: "location_unavailable" as const };
       const allocationLocations = [...new Map(savedAllocations.map((a) => [String(a.location_id), a])).values()];
       const inspection = false;
-      const contents = await runRows(tx, `SELECT c.id, c.wrr_item_id, c.item_id, c.lot_number, c.carton_count, c.quantity,
+      const contents = await runRows(tx, `SELECT c.id, c.wrr_item_id, c.item_id, c.lot_number, c.ip_number, c.carton_count, c.quantity,
           c.spq_snapshot, wi.expected_qty, wi.expected_carton_count, wi.scanned_qty, wi.lot_number AS expected_lot,
           wi.manufacture_date, wi.expiry_date, wi.committed_at,
           COALESCE(c.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm,
@@ -411,7 +412,7 @@ export async function commitReceivingPalletDraft(
           if (group?.lot_id) lotId = String(group.lot_id);
           if (!lotId) {
             lotId = String((await runRows(tx, `INSERT INTO public.lots (lot_number,wrr_item_id,item_id,flow_type,owner_party_id,status,spq_snapshot,peza_number,commercial_invoice_no,ip_number,manufacture_date,expiry_date)
-              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`, [c.lot_number,c.wrr_item_id,c.item_id,draft.flow_type,draft.flow_type === "vmi" ? draft.vendor_party_id : null,inspection ? "quarantined" : "available",c.spq_snapshot,draft.peza_number,draft.commercial_invoice_no,draft.ip_number,c.manufacture_date,c.expiry_date]))[0]?.id);
+              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`, [c.lot_number,c.wrr_item_id,c.item_id,draft.flow_type,draft.flow_type === "vmi" ? draft.vendor_party_id : null,inspection ? "quarantined" : "available",c.spq_snapshot,draft.peza_number,draft.commercial_invoice_no,c.ip_number,c.manufacture_date,c.expiry_date]))[0]?.id);
           }
           if (!group) {
             group = (await runRows(tx, `INSERT INTO public.receiving_lot_groups (wrr_item_id,lot_number,carton_count,quantity,destination,created_by,scan_mode,lot_id)
@@ -565,13 +566,14 @@ export async function saveReceivingPalletDraft(
     return { ok: false, code: "invalid_input" };
   }
   const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (!uuidPattern.test(input?.wrrId??"") || !uuidPattern.test(input?.clientRequestId??"") || !Array.isArray(input.contents) || input.contents.length === 0 || input.contents.length > 40 || input.contents.some((row)=>!row||typeof row.wrrItemId!=="string"||!uuidPattern.test(row.wrrItemId)||typeof row.itemId!=="string"||!uuidPattern.test(row.itemId)||typeof row.lotNumber!=="string"||row.lotNumber.trim().length<1||row.lotNumber.trim().length>100||!Number.isSafeInteger(row.cartonCount)||row.cartonCount<=0)) {
+  if (!uuidPattern.test(input?.wrrId??"") || !uuidPattern.test(input?.clientRequestId??"") || !Array.isArray(input.contents) || input.contents.length === 0 || input.contents.length > 40 || input.contents.some((row)=>!row||typeof row.wrrItemId!=="string"||!uuidPattern.test(row.wrrItemId)||typeof row.itemId!=="string"||!uuidPattern.test(row.itemId)||typeof row.lotNumber!=="string"||row.lotNumber.trim().length<1||row.lotNumber.trim().length>100||(row.ipNumber!=null&&(typeof row.ipNumber!=="string"||row.ipNumber.trim().length>100))||!Number.isSafeInteger(row.cartonCount)||row.cartonCount<=0)) {
     return { ok: false, code: "invalid_input" };
   }
   const clean = input.contents.map((row) => ({
     wrrItemId: row.wrrItemId,
     itemId: row.itemId,
     lotNumber: row.lotNumber.trim(),
+    ipNumber: typeof row.ipNumber === "string" ? row.ipNumber.trim() || null : null,
     cartonCount: row.cartonCount,
   })).sort((a, b) => a.wrrItemId.localeCompare(b.wrrItemId) || a.lotNumber.localeCompare(b.lotNumber));
   if (clean.some((row) => !row.wrrItemId || !row.itemId || !row.lotNumber || !Number.isSafeInteger(row.cartonCount) || row.cartonCount <= 0)) {
@@ -594,18 +596,18 @@ export async function saveReceivingPalletDraft(
       }))[0];
       if (prior) {
         const priorRows = rows(await tx.execute({
-          sql: "SELECT wrr_item_id, item_id, lot_number, carton_count, quantity, spq_snapshot FROM public.receiving_pallet_draft_contents WHERE draft_id = $1 ORDER BY wrr_item_id, lot_number",
+          sql: "SELECT wrr_item_id, item_id, lot_number, ip_number, carton_count, quantity, spq_snapshot FROM public.receiving_pallet_draft_contents WHERE draft_id = $1 ORDER BY wrr_item_id, lot_number",
           params: [prior.id],
         }));
-        const actual = priorRows.map((row) => `${row.wrr_item_id}|${row.item_id}|${row.lot_number}|${row.carton_count}`).sort();
-        const wanted = clean.map((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber}|${row.cartonCount}`).sort();
+        const actual = priorRows.map((row) => `${row.wrr_item_id}|${row.item_id}|${row.lot_number}|${row.ip_number ?? ""}|${row.carton_count}`).sort();
+        const wanted = clean.map((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber}|${row.ipNumber ?? ""}|${row.cartonCount}`).sort();
         if (!["staged","committed"].includes(String(prior.status)) || JSON.stringify(actual) !== JSON.stringify(wanted)
           || Number(prior.measured_length_cm ?? 0) !== Number(measurement.lengthCm ?? 0)
           || Number(prior.measured_width_cm ?? 0) !== Number(measurement.widthCm ?? 0)
           || Number(prior.measured_height_cm ?? 0) !== Number(measurement.heightCm ?? 0)
           || Number(prior.measured_weight_kg ?? 0) !== Number(measurement.weightKg ?? 0)) return { ok: false as const, code: "idempotency_conflict" as const };
         return { ok: true as const, replayed: true, draftId: String(prior.id), palletId: String(prior.pallet_id), contents: priorRows.map((row) => ({
-          wrrItemId: String(row.wrr_item_id), itemId: String(row.item_id), lotNumber: String(row.lot_number), cartonCount: Number(row.carton_count), quantity: Number(row.quantity), spq: Number(row.spq_snapshot),
+          wrrItemId: String(row.wrr_item_id), itemId: String(row.item_id), lotNumber: String(row.lot_number), ipNumber: row.ip_number == null ? null : String(row.ip_number), cartonCount: Number(row.carton_count), quantity: Number(row.quantity), spq: Number(row.spq_snapshot),
         })) };
       }
 
@@ -629,18 +631,18 @@ export async function saveReceivingPalletDraft(
       }))[0];
       if (racedPrior) {
         const racedContents = rows(await tx.execute({
-          sql: "SELECT wrr_item_id, item_id, lot_number, carton_count, quantity, spq_snapshot FROM public.receiving_pallet_draft_contents WHERE draft_id = $1 ORDER BY wrr_item_id, lot_number",
+          sql: "SELECT wrr_item_id, item_id, lot_number, ip_number, carton_count, quantity, spq_snapshot FROM public.receiving_pallet_draft_contents WHERE draft_id = $1 ORDER BY wrr_item_id, lot_number",
           params: [racedPrior.id],
         }));
-        const actual = racedContents.map((row) => `${row.wrr_item_id}|${row.item_id}|${row.lot_number}|${row.carton_count}`).sort();
-        const wanted = clean.map((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber}|${row.cartonCount}`).sort();
+        const actual = racedContents.map((row) => `${row.wrr_item_id}|${row.item_id}|${row.lot_number}|${row.ip_number ?? ""}|${row.carton_count}`).sort();
+        const wanted = clean.map((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber}|${row.ipNumber ?? ""}|${row.cartonCount}`).sort();
         if (!["staged","committed"].includes(String(racedPrior.status)) || JSON.stringify(actual) !== JSON.stringify(wanted)
           || Number(racedPrior.measured_length_cm ?? 0) !== Number(measurement.lengthCm ?? 0)
           || Number(racedPrior.measured_width_cm ?? 0) !== Number(measurement.widthCm ?? 0)
           || Number(racedPrior.measured_height_cm ?? 0) !== Number(measurement.heightCm ?? 0)
           || Number(racedPrior.measured_weight_kg ?? 0) !== Number(measurement.weightKg ?? 0)) return { ok: false as const, code: "idempotency_conflict" as const };
         return { ok: true as const, replayed: true, draftId: String(racedPrior.id), palletId: String(racedPrior.pallet_id), contents: racedContents.map((row) => ({
-          wrrItemId: String(row.wrr_item_id), itemId: String(row.item_id), lotNumber: String(row.lot_number), cartonCount: Number(row.carton_count), quantity: Number(row.quantity), spq: Number(row.spq_snapshot),
+          wrrItemId: String(row.wrr_item_id), itemId: String(row.item_id), lotNumber: String(row.lot_number), ipNumber: row.ip_number == null ? null : String(row.ip_number), cartonCount: Number(row.carton_count), quantity: Number(row.quantity), spq: Number(row.spq_snapshot),
         })) };
       }
 
@@ -706,9 +708,9 @@ export async function saveReceivingPalletDraft(
       for (const content of verified) {
         await tx.execute({
           sql: `INSERT INTO public.receiving_pallet_draft_contents
-                (draft_id, wrr_item_id, item_id, lot_number, carton_count, quantity, spq_snapshot,unit_cbm_snapshot,unit_weight_kg_snapshot)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-          params: [draft.id, content.wrrItemId, content.itemId, content.lotNumber, content.cartonCount, content.quantity, content.spq, content.unitCbm, content.unitWeightKg],
+                (draft_id, wrr_item_id, item_id, lot_number, ip_number, carton_count, quantity, spq_snapshot,unit_cbm_snapshot,unit_weight_kg_snapshot)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          params: [draft.id, content.wrrItemId, content.itemId, content.lotNumber, content.ipNumber, content.cartonCount, content.quantity, content.spq, content.unitCbm, content.unitWeightKg],
         });
       }
       return { ok: true as const, replayed: false, draftId: String(draft.id), palletId: issued, contents: verified };
@@ -733,7 +735,7 @@ export async function updateReceivingPalletDraft(
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuid.test(input?.draftId ?? "") || !Array.isArray(input.contents) || !input.contents.length || input.contents.length > 40
-    || input.contents.some((row) => !uuid.test(row.wrrItemId) || !uuid.test(row.itemId) || !row.lotNumber?.trim() || row.lotNumber.trim().length > 100 || !Number.isSafeInteger(row.cartonCount) || row.cartonCount < 1)
+    || input.contents.some((row) => !uuid.test(row.wrrItemId) || !uuid.test(row.itemId) || !row.lotNumber?.trim() || row.lotNumber.trim().length > 100 || (row.ipNumber != null && (typeof row.ipNumber !== "string" || row.ipNumber.trim().length > 100)) || !Number.isSafeInteger(row.cartonCount) || row.cartonCount < 1)
     || new Set(input.contents.map((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}`)).size !== input.contents.length) return { ok: false, code: "invalid_input" };
   const measurement = input.measurement ?? { lengthCm: null, widthCm: null, heightCm: null, weightKg: null };
   const measuredValues = [measurement.lengthCm, measurement.widthCm, measurement.heightCm];
@@ -746,7 +748,7 @@ export async function updateReceivingPalletDraft(
       const draft = (await runRows(tx, `SELECT d.id,d.wrr_id,d.pallet_id,d.status,w.status AS wrr_status FROM public.receiving_pallet_drafts d JOIN public.wrr_documents w ON w.id=d.wrr_id WHERE d.id=$1 FOR UPDATE OF d,w`, [input.draftId]))[0];
       if (!draft) return { ok: false as const, code: "not_found" as const };
       if (draft.status !== "staged" || draft.wrr_status !== "receiving_in_progress") return { ok: false as const, code: "invalid_status" as const };
-      const oldRows = await runRows(tx, `SELECT id,wrr_item_id,item_id,lot_number,carton_count FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 FOR UPDATE`, [input.draftId]);
+      const oldRows = await runRows(tx, `SELECT id,wrr_item_id,item_id,lot_number,ip_number,carton_count FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 FOR UPDATE`, [input.draftId]);
       const oldByKey = new Map(oldRows.map((row) => [`${row.wrr_item_id}|${row.item_id}|${row.lot_number}`, row]));
       const capacityRows: Array<{ itemCode: string; cartonCount: number; lengthCm: number | null; widthCm: number | null; heightCm: number | null; boxesPerPallet: number | null }> = [];
       for (const row of input.contents) {
@@ -764,17 +766,17 @@ export async function updateReceivingPalletDraft(
       for (const old of oldRows) {
         const key = `${old.wrr_item_id}|${old.item_id}|${old.lot_number}`;
         const next = input.contents.find((row) => `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}` === key);
-        if (!next || Number(old.carton_count) !== next.cartonCount) {
+        if (!next || Number(old.carton_count) !== next.cartonCount || String(old.ip_number ?? "") !== String(next.ipNumber?.trim() ?? "")) {
           await runRows(tx, `DELETE FROM public.receiving_pallet_draft_allocations WHERE draft_id=$1 AND draft_content_id=$2`, [input.draftId,old.id]);
           if (!next) await runRows(tx, `DELETE FROM public.receiving_pallet_draft_contents WHERE id=$1`, [old.id]);
-          else await runRows(tx, `UPDATE public.receiving_pallet_draft_contents SET carton_count=$2,quantity=$2*spq_snapshot WHERE id=$1`, [old.id,next.cartonCount]);
+          else await runRows(tx, `UPDATE public.receiving_pallet_draft_contents SET carton_count=$2,quantity=$2*spq_snapshot,ip_number=$3 WHERE id=$1`, [old.id,next.cartonCount,next.ipNumber?.trim() || null]);
         }
       }
       for (const row of input.contents) {
         const key = `${row.wrrItemId}|${row.itemId}|${row.lotNumber.trim()}`;
         if (oldByKey.has(key)) continue;
         const spqRow = (await runRows(tx, `SELECT i.spq,COALESCE(wi.unit_cbm,i.volume_cbm) unit_cbm,i.weight_kg FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id WHERE wi.id=$1`, [row.wrrItemId]))[0];
-        await runRows(tx, `INSERT INTO public.receiving_pallet_draft_contents (draft_id,wrr_item_id,item_id,lot_number,carton_count,quantity,spq_snapshot,unit_cbm_snapshot,unit_weight_kg_snapshot) VALUES ($1,$2,$3,$4,$5,$5*$6,$6,$7,$8)`, [input.draftId,row.wrrItemId,row.itemId,row.lotNumber.trim(),row.cartonCount,Number(spqRow.spq),spqRow.unit_cbm,spqRow.weight_kg]);
+        await runRows(tx, `INSERT INTO public.receiving_pallet_draft_contents (draft_id,wrr_item_id,item_id,lot_number,ip_number,carton_count,quantity,spq_snapshot,unit_cbm_snapshot,unit_weight_kg_snapshot) VALUES ($1,$2,$3,$4,$5,$6,$6*$7,$7,$8,$9)`, [input.draftId,row.wrrItemId,row.itemId,row.lotNumber.trim(),row.ipNumber?.trim() || null,row.cartonCount,Number(spqRow.spq),spqRow.unit_cbm,spqRow.weight_kg]);
       }
       const totals = (await runRows(tx, `SELECT COALESCE(sum(dc.carton_count*COALESCE(dc.unit_cbm_snapshot,wi.unit_cbm,i.volume_cbm)),0) cbm,CASE WHEN bool_or(COALESCE(dc.unit_weight_kg_snapshot,i.weight_kg) IS NULL) THEN NULL ELSE sum(dc.carton_count*COALESCE(dc.unit_weight_kg_snapshot,i.weight_kg)) END weight FROM public.receiving_pallet_draft_contents dc JOIN public.wrr_items wi ON wi.id=dc.wrr_item_id JOIN public.items i ON i.id=dc.item_id WHERE dc.draft_id=$1`, [input.draftId]))[0];
       await runRows(tx, `UPDATE public.receiving_pallet_drafts SET estimated_cbm=$2,estimated_weight_kg=$3,measured_length_cm=$4,measured_width_cm=$5,measured_height_cm=$6,measured_weight_kg=$7,updated_at=now() WHERE id=$1`, [input.draftId,totals.cbm,totals.weight,measurement.lengthCm,measurement.widthCm,measurement.heightCm,measurement.weightKg]);

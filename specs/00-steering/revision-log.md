@@ -4584,3 +4584,14 @@ Layout, Typography, Inputs, Controls, Feedback, and Navigation topics; applied
 readable status messages, responsive card layout, touch-friendly controls, and
 keyboard/scanner submission behavior. TypeScript and focused Receiving tests
 pass; no schema migration or new dependency was required for this enhancement.
+
+## 2026-12-23 — Stage 1 pallet IP Number capture
+
+Product Owner correction: the optional IP Number input belongs directly under
+Lot Number on each Stage 1 pallet content row, not on New WRR lines. The field
+prefills from the WRR line when available, then saves on
+`receiving_pallet_draft_contents` through draft create/edit/retry/split. Lot
+creation uses the saved Stage 1 value. Added nullable `ip_number` to the draft
+content table in migration `20261223145852`; the configured Supabase database
+column and migration are verified. Focused pallet form and draft action tests
+pass, along with TypeScript and `git diff --check`.

@@ -13,12 +13,13 @@ added later from Incoming Ledger after the permit is issued.
 1. Remove IP Number from New WRR Header Information. Keep MAWB / MBL as an
    optional shipment-level field and preserve its existing save behavior.
 2. Show an optional editable IP Number input directly below Lot Number on
-   each New WRR line. Preserve the entered value through draft save/restore,
-   WRR edits, CIPL import review, and receiving when present. The field does
-   not block WRR creation or receiving when blank.
-3. When a lot is created during receiving, copy the line-level IP Number to
-   the canonical lot. A missing IP Number remains valid and does not block
-   WRR creation or receiving.
+   each Stage 1 pallet content row. Preserve the entered value through pallet
+   draft save, edit, retry, and split. The field does not block receiving when
+   blank. If the WRR line already has an IP Number, use it as the initial
+   Stage 1 value so the receiver can confirm or correct it.
+3. When a lot is created during receiving, copy the saved Stage 1 IP Number
+   to the canonical lot. A blank value remains valid and does not block
+   receiving.
 4. Add an Incoming Ledger action to enter or update the IP Number for a
    received lot after import-permit issuance. The edit identifies the exact
    canonical lot and displays its item, lot number, WRR, and receiving context
@@ -37,10 +38,11 @@ added later from Incoming Ledger after the permit is issued.
 ## Acceptance criteria
 
 - New WRR shows MAWB / MBL in Header Information and no header IP Number.
-- New WRR has no IP Number header input and has an optional per-line IP Number
-  input directly below Lot Number.
-- Entered/restored per-line IP values survive draft save/restore and WRR edit.
-- Receiving creates the lot with that line's IP Number.
+- New WRR has no IP Number input. Stage 1 pallet contents has an optional IP
+  Number input directly below Lot Number on every physical item/lot row.
+- Stage 1 IP values survive save, resume/edit, idempotent retry, and pallet
+  split without replacing the WRR source value.
+- Receiving creates the lot with the saved Stage 1 IP Number.
 - Incoming Ledger can add/update a missing or later-issued IP Number for an
   exact received lot, and a reload shows the saved value.
 - The ledger edit changes no inventory quantities or receiving transactions.

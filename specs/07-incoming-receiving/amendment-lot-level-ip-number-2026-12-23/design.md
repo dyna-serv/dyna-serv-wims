@@ -13,16 +13,17 @@ expected lot can carry a permit number before receiving. Keep the legacy WRR
 header column readable for existing records, but stop presenting or writing it
 for new WRRs. Do not migrate old header values onto every line automatically.
 
-## New WRR and receiving
+## Stage 1 receiving and lot creation
 
-Remove the header IP control and leave MAWB / MBL unchanged. Show an optional
-IP Number input immediately below Lot Number on each New WRR line. Keep the
-existing hidden `line_N_ipNumber` form value synchronized with the visible
-controlled input so create and draft-save actions receive the current value.
-Draft restore and CIPL import already populate the same line state. Keep the
-existing WRR edit and Incoming Ledger update paths available. Receiving copies
-the line value to its canonical lot; a blank value stays null. Editing an IP
-value does not create a stock transaction.
+New WRR does not show an IP control. On every Stage 1 pallet content row, show
+an optional IP Number input immediately below Lot Number. Initialize it from
+the WRR line's existing `ip_number` when present, allowing the receiver to
+confirm or correct it without changing the source WRR value. Store the
+normalized value on `receiving_pallet_draft_contents.ip_number` so saving,
+resuming/editing, idempotent retry, and splitting a draft preserve it. Lot
+creation reads the saved pallet content value into canonical `lots.ip_number`;
+a blank value stays null. Editing an IP value does not create a stock
+transaction. Keep the existing Incoming Ledger update path available.
 
 ## Incoming Ledger edit
 
@@ -38,9 +39,10 @@ the ledger/detail paths after a confirmed write.
 
 Retain the current Receiving design system and four-step workflow. Use the
 existing card, label, input, and dialog patterns with mobile-sized controls.
-For a future UI implementation, review Apple HIG Forms, Modality, Feedback,
-Accessibility, and Layout topics alongside the repository UI/UX design plan,
-error-message guide, and `/ui-ux-pro-max` skill; record the guidance reviewed.
+Use the repository's mobile-first form, label, input, and feedback patterns.
+For future UI redesigns, review relevant Apple HIG guidance alongside the
+repository UI/UX design plan, error-message guide, and `/ui-ux-pro-max` skill;
+record the guidance reviewed.
 
 ## Verification
 

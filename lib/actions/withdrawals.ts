@@ -766,7 +766,7 @@ export async function commitWithdrawal(
       }).from(palletContents).innerJoin(pallets, eq(pallets.id, palletContents.palletId))
         .where(and(eq(palletContents.itemId, line.itemId), eq(palletContents.lotId, line.lotId),
           eq(pallets.locationId, line.locationId), eq(pallets.status, "active")))
-        .orderBy(asc(pallets.createdAt), asc(pallets.palletId)).for("update")) as AnyRecord[];
+        .orderBy(asc(pallets.createdAt), asc(pallets.palletId)).for("update", { of: palletContents })) as AnyRecord[];
       let cartonsLeft = cartonsRequired;
       for (const source of sources) {
         if (cartonsLeft <= 0) break;

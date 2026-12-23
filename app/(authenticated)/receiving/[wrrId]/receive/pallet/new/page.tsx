@@ -29,7 +29,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   if (wrr.status !== "receiving_in_progress" && !(wrr.status === "confirmed" && result === "pallet_placed")) redirect(`/receiving/${wrrId}`);
   const editDraft = editDraftId ? (await db.select({ id: receivingPalletDrafts.id, status: receivingPalletDrafts.status }).from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, editDraftId), eq(receivingPalletDrafts.wrrId, wrrId))).limit(1))[0] : undefined;
   if (editDraftId && (!editDraft || editDraft.status !== "staged")) notFound();
-  const editRows = editDraft ? await db.select({ wrrItemId: receivingPalletDraftContents.wrrItemId, itemId: receivingPalletDraftContents.itemId, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount }).from(receivingPalletDraftContents).where(eq(receivingPalletDraftContents.draftId, editDraft.id)) : [];
+  const editRows = editDraft ? await db.select({ wrrItemId: receivingPalletDraftContents.wrrItemId, itemId: receivingPalletDraftContents.itemId, lotNumber: receivingPalletDraftContents.lotNumber, ipNumber: receivingPalletDraftContents.ipNumber, cartonCount: receivingPalletDraftContents.cartonCount }).from(receivingPalletDraftContents).where(eq(receivingPalletDraftContents.draftId, editDraft.id)) : [];
   const editCartonsByLine = new Map<string, number>();
   for (const row of editRows) if (row.wrrItemId) editCartonsByLine.set(row.wrrItemId, (editCartonsByLine.get(row.wrrItemId) ?? 0) + row.cartonCount);
   const draftAllocationRows = await db.select({
@@ -86,7 +86,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     cartonProgressLines.push({ expected: expectedCartons, committed: committedByDraft, staged: stagedByDraft, committedAtLine: lineCommitted });
     const allocatedCartons = committedByDraft + stagedByDraft - (editCartonsByLine.get(line.id) ?? 0);
     const remainingCartons = Math.max(0, expectedCartons - allocatedCartons);
-    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom, lengthCm: catalog[0].lengthCm == null ? null : Number(catalog[0].lengthCm), widthCm: catalog[0].widthCm == null ? null : Number(catalog[0].widthCm), heightCm: catalog[0].heightCm == null ? null : Number(catalog[0].heightCm), boxesPerPallet: catalog[0].boxesPerPallet, weightKg: catalog[0].weightKg == null ? null : Number(catalog[0].weightKg) });
+    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", ipNumber: line.ipNumber ?? null, spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom, lengthCm: catalog[0].lengthCm == null ? null : Number(catalog[0].lengthCm), widthCm: catalog[0].widthCm == null ? null : Number(catalog[0].widthCm), heightCm: catalog[0].heightCm == null ? null : Number(catalog[0].heightCm), boxesPerPallet: catalog[0].boxesPerPallet, weightKg: catalog[0].weightKg == null ? null : Number(catalog[0].weightKg) });
   }
   const remainingCartons = lines.reduce((sum, line) => sum + line.remainingCartons, 0);
   const cartonProgress = summarizeReceivingCartons(cartonProgressLines, stagedDraftRows.length, invalidLineCount);
@@ -204,7 +204,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
         })}</ul>
       </section>}
       {invalidLineCount > 0 && <p role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{invalidLineCount} WRR {invalidLineCount === 1 ? "line needs" : "lines need"} valid item and carton-packaging details before pallet grouping can continue. Review the WRR with a supervisor.</p>}
-      {(remainingCartons > 0 || editDraft) && <div className="mt-5"><PalletContentsForm lines={lines} save={save} discard={discard} requestId={requestId} totalPalletsCreated={createdPalletRows.length} initialContents={editRows.flatMap((row) => row.wrrItemId ? [{ wrrItemId: row.wrrItemId, itemId: row.itemId, lotNumber: row.lotNumber, cartonCount: row.cartonCount }] : [])} editDraftId={editDraft?.id ?? undefined} /></div>}
+      {(remainingCartons > 0 || editDraft) && <div className="mt-5"><PalletContentsForm lines={lines} save={save} discard={discard} requestId={requestId} totalPalletsCreated={createdPalletRows.length} initialContents={editRows.flatMap((row) => row.wrrItemId ? [{ wrrItemId: row.wrrItemId, itemId: row.itemId, lotNumber: row.lotNumber, ipNumber: row.ipNumber ?? "", cartonCount: row.cartonCount }] : [])} editDraftId={editDraft?.id ?? undefined} /></div>}
       {remainingCartons === 0 && stagedDraftRows.length === 0 && !receivingComplete && invalidLineCount === 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4" role="status"><h2 className="font-semibold">Receiving needs review</h2><p className="mt-1 text-sm">The WRR quantities do not reconcile with saved pallet records. Nothing was marked complete. Refresh the WRR or ask a supervisor to reconcile the saved receiving records.</p></section>}
     </ReceivingPageLayout>
   );

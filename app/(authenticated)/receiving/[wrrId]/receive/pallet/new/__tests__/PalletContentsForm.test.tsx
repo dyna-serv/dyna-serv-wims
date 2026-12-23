@@ -37,4 +37,15 @@ describe("PalletContentsForm allocation limits",()=>{
     expect(screen.getByDisplayValue(/draft-1/)).toBeInTheDocument();
     expect(screen.getByText(/2 cartons · 0.20 CBM · 24 units/)).toBeInTheDocument();
   });
+
+  it("shows the Stage 1 IP Number below Lot Number and serializes edits into the save payload",()=>{
+    const { container } = render(<PalletContentsForm lines={[{id:"line-1",itemId:"item-1",itemCode:"MAT-A",itemName:"Material A",lot:"LOT-A",ipNumber:"IP-OLD",spq:12,uom:"piece",expectedCartons:9,allocatedCartons:0,remainingCartons:9,unitCbm:0.1}]} save={vi.fn(async()=>{})} initialContents={[{wrrItemId:"line-1",itemId:"item-1",lotNumber:"LOT-A",ipNumber:"IP-OLD",cartonCount:2}]} editDraftId="draft-1"/>);
+    const lot = screen.getByLabelText(/Lot number/i);
+    const ip = screen.getByLabelText(/IP Number/i);
+    expect(lot.compareDocumentPosition(ip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ip).toHaveValue("IP-OLD");
+    fireEvent.change(ip, { target: { value: " IP-NEW " } });
+    const contents = container.querySelector<HTMLInputElement>('input[name="contents"]');
+    expect(JSON.parse(contents?.value ?? "[]")).toMatchObject([{ ipNumber: " IP-NEW " }]);
+  });
 });

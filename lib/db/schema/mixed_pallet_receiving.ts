@@ -100,6 +100,7 @@ export const receivingPalletDraftContents = pgTable(
       .references(() => items.id)
       .notNull(),
     lotNumber: varchar("lot_number", { length: 100 }).notNull(),
+    ipNumber: varchar("ip_number", { length: 100 }),
     cartonCount: integer("carton_count").notNull(),
     quantity: integer("quantity").notNull(),
     spqSnapshot: integer("spq_snapshot").notNull(),
