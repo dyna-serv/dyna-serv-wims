@@ -203,6 +203,12 @@ only this approval type; existing FIFO policies and capabilities remain
 unchanged. The floor UI shows Pallet ID, item/lot, location, source allocation,
 expected/recounted quantities, and condition in a stacked mobile layout.
 Unknown approval types and stale snapshots fail closed.
+
+## Approved adapter amendment — Pick List review types (2026-12-24)
+
+Register `pick_list_initial_review` and `pick_list_dispatch_review`. Both are reviewed with `pick_list.approve`; request creation uses the authorized pick-list workflow command. Decision rows remain append-only and preserve actor, time, outcome, and remarks. The owning Spec 08 action locks the request and Pick List, verifies the type and immutable snapshot, applies the first-approval projection or lets the final dispatch transaction consume the current second approval. Unknown types and stale snapshots fail closed.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
 - one primary decision action is emphasized at a time, with rejection/secondary actions clearly separated;
 - pending/stale/approved/rejected/expired states use text/icon/status semantics, not color alone;
 - loading, empty, stale, forbidden, and error states are recoverable;

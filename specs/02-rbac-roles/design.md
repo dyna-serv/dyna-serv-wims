@@ -1014,3 +1014,9 @@ Draft mutation is online-only and is not available through offline sync.
 ## Approved amendment — pick recovery review capability (2026-12-21)
 
 Add `pick_recovery.approve` to the operational capability catalog and grant it globally to Supervisor and Administrator. The capability is used only to review exact outbound source discrepancy requests; the action cannot directly mutate stock. The source workflow remains owned by Spec 08, and the durable decision uses the Spec 09 approval queue adapter. Preserve least privilege and require reviewers to differ from both discrepancy opener and recount actor.
+
+## Approved amendment — pick-list approval capability (2026-12-24)
+
+Add `pick_list.approve` as a separate workflow decision capability at global scope, granted only to Supervisor. Keep it distinct from `pick_list.execute` and `dispatch.execute`; it cannot record picks or post inventory. Approval actions use authenticated capability resolution, RLS, request locks, target snapshot validation, and self-approval prevention.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.

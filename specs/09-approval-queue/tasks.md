@@ -14,6 +14,16 @@ Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24
 Product Owner approval: explicit request to complete the approved Spec 08
 workflow in conversation, 2026-12-21. System standing second sign-off applies.
 
+## Approved amendment — Pick List approval checkpoints (2026-12-24)
+
+- [ ] Register initial-pick and dispatch-review types with immutable Pick List snapshots and append-only decisions.
+- [ ] Grant `pick_list.approve` only to Supervisor; enforce capability, RLS, target freshness, expiry, and self-approval checks server-side.
+- [ ] Record initial approval before enabling picking; record dispatch approval only after all picks and discrepancies pass shared readiness.
+- [ ] Keep rejected requests and decision remarks in history; require corrected snapshots for resubmission.
+- [ ] Verify both approval transitions, duplicate decisions, stale requests, RLS, and final dispatch exactly-once behavior.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
+
 ## Implementation gate
 
 No approval tables, queue routes, reviewer actions, notifications, Realtime subscription, or workflow adapter may be implemented until:

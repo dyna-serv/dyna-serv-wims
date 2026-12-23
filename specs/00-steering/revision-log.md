@@ -4638,3 +4638,13 @@ The screen explains the automatic match and no longer shows the current draft's
 Pallet ID as the expected input before scanning. Reviewed Apple HIG Design
 Principles, Accessibility, and Layout guidance; kept scanner and keyboard input
 available with explicit live status feedback.
+
+## 2026-12-24 — Pick List approval checkpoints
+
+Added explicit supervisor approval before source-pallet picking and a second
+supervisor approval after all confirmed picks, before dispatch. Both checkpoints
+reuse the approval queue's durable request and append-only decision records;
+server actions validate current role grants, self-approval, request expiry, and
+immutable workflow snapshots. Initial approval opens picking, and final dispatch
+still owns the one-time inventory transaction. The existing Spec 08 and Spec 09
+amendments capture the compact UI and recovery behavior.

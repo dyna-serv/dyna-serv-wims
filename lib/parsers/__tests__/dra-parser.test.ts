@@ -46,6 +46,19 @@ describe("dra-parser", () => {
     expect(result.rows[0].requestedQty).toBe(15);
   });
 
+  it("maps a UBoT Part Number column to Customer Item Code", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("DRA Sheet");
+    worksheet.addRow(["UBoT Part Number", "Requested Qty", "UOM"]);
+    worksheet.addRow(["UBOT-PN-001", 20, "BOX"]);
+
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    const result = await parseDraDocument(Buffer.from(buffer), "ubot-release.xlsx");
+
+    expect(result.rows[0]).toMatchObject({ customerItemCode: "UBOT-PN-001", requestedQty: 20 });
+    expect(result.rows[0].itemCode).toBeUndefined();
+  });
+
   it("keeps the requesting Organization separate from the delivery recipient", async () => {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("DRA Sheet");

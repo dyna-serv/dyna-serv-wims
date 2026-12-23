@@ -20,6 +20,7 @@ import { palletAllocationMovements } from "@/lib/db/schema/pallet_allocations";
 import { outboundPalletStagingContents } from "@/lib/db/schema/outbound-staged-content";
 import { isOutboundSourceCartonCountConserved, remainingPickableCartons } from "@/lib/withdrawal/pallet-pick-conservation";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
+import { currentApprovedPickListReview } from "@/lib/approval/pick-list-review-state";
 
 const defaultDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -197,6 +198,9 @@ export async function recordCanonicalPalletPick(
       const row = rows[0];
       if (!row) return fail("allocation_not_found", "This source pallet is not assigned to the pick list.", "Refresh the pick list or ask a supervisor to review the source allocation.");
       const a = row.allocation;
+      if (!(await currentApprovedPickListReview(db, input.pickListId, "pick_list_initial_review"))) {
+        return fail("initial_approval_required", "Supervisor approval is required before picking this list.", "Open the Pick List approval checkpoint and wait for an authorized supervisor.");
+      }
       if (a.status === "short" && Number(a.cartonsReleased ?? 0) <= 0) {
         return fail("physical_recovery_required", "A short source allocation must be reconciled before picking resumes.", "Ask a supervisor to finish the recount and source disposition first.");
       }

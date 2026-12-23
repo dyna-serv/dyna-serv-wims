@@ -398,3 +398,28 @@ Approval: Product Owner User, explicit answers in conversation, 2026-12-21; seco
 - [x] Keep manual and imported matched lines consistent with the catalog item's saved customer part number.
 
 Approval: Product Owner User, explicit request in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
+
+## Approved amendment — supervisor review before pick and dispatch (2026-12-24)
+
+- [ ] Add `pick_list.approve` to Spec 02 and grant only Supervisor.
+- [ ] Register initial-pick and dispatch-review request types in Spec 09, reusing approval request/decision records and immutable snapshots.
+- [ ] Create the first review request with the committed Pick List; gate picking on current approval and preserve rejected history.
+- [ ] Add idempotent dispatch-review submission after readiness; block review for unverified picks or unresolved discrepancies.
+- [ ] Require the fresh second approval snapshot inside final dispatch; preserve exactly-once inventory behavior.
+- [ ] Show both checkpoints, authorized Approve/Reject controls, and reviewer/time/decision/remarks in compact workflow UI.
+- [ ] Verify stale snapshots, reapproval after changes, rejection recovery, capability denial, self-approval, duplicates, and scan-to-dispatch.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
+
+## Approved floor workflow amendment — scan source, confirm pick, confirm dispatch (2026-12-24)
+
+- [ ] Add server-side assigned source Pallet ID scan matching for any-order picking; reject unrelated, stale, and already-confirmed scans.
+- [ ] Confirm the full remaining reserved carton quantity without normal manual quantity entry; keep short, partial, damage, and approved recovery in Report Issue.
+- [ ] Derive pick progress and completion from server allocation state using the shared readiness helper.
+- [ ] Remove outbound grouping, outbound QR verification, and duplicate physical quantity attestation from the normal Dispatch UI.
+- [ ] Show confirmed allocation summary and one final Confirm Dispatch action; revalidate the same readiness server-side inside the exactly-once Stage 2 command.
+- [ ] Preserve existing unresolved-discrepancy blockers, expiry and reservation safeguards, source pallet balances/movement history, audit evidence, and existing records.
+- [ ] Apply compact Receiving-style step cards and responsive desktop/mobile layout; keep pause controls secondary.
+- [ ] Verify the canonical workflow from QR scan through final dispatch, including replay, unrelated/duplicate scan, partial pick, damage/shortage, and blocked-dispatch cases.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.

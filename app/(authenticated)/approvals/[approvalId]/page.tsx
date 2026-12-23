@@ -159,15 +159,17 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   // Approval detail supports FIFO reviewers and physical-fit supervisors.
   // notFound rather than forbidden: existence of a specific approval ID should
   // not be disclosed to non-reviewers (design.md §7, requirements.md R7.5).
-  const [fifoPermission, fitPermission, recoveryPermission] = await Promise.all([
+  const [fifoPermission, fitPermission, recoveryPermission, pickListPermission] = await Promise.all([
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "receiving_physical_fit.approve"),
     requirePermission(resolver, "pick_recovery.approve"),
+    requirePermission(resolver, "pick_list.approve"),
   ]);
   const requesterPermission = await requirePermission(resolver, "fifo_override.request");
+  const pickListRequesterPermission = await requirePermission(resolver, "pick_list.execute");
 
-  const hasReviewerAccess = fifoPermission.kind === "authorized" || fitPermission.kind === "authorized" || recoveryPermission.kind === "authorized";
-  const canLoadRequesterRecord = requesterPermission.kind === "authorized" && !hasReviewerAccess;
+  const hasReviewerAccess = fifoPermission.kind === "authorized" || fitPermission.kind === "authorized" || recoveryPermission.kind === "authorized" || pickListPermission.kind === "authorized";
+  const canLoadRequesterRecord = (requesterPermission.kind === "authorized" || pickListRequesterPermission.kind === "authorized") && !hasReviewerAccess;
   if (!hasReviewerAccess && !canLoadRequesterRecord) notFound();
 
   // Load request with decisions.
@@ -186,14 +188,17 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
   const isPhysicalFit = request.approvalType === "receiving_physical_fit";
   const isOutboundDiscrepancy = request.approvalType === "outbound_source_discrepancy";
-  const canReview = isPhysicalFit
+  const isPickListReview = request.approvalType === "pick_list_initial_review" || request.approvalType === "pick_list_dispatch_review";
+  const canReview = isPickListReview ? pickListPermission.kind === "authorized" : isPhysicalFit
     ? fitPermission.kind === "authorized"
     : isOutboundDiscrepancy ? recoveryPermission.kind === "authorized" : fifoPermission.kind === "authorized";
   const isRequesterView = !isPhysicalFit
-    && requesterPermission.kind === "authorized"
-    && requesterPermission.context.userId === request.requesterUserId;
+    && ((isPickListReview && pickListRequesterPermission.kind === "authorized" && pickListRequesterPermission.context.userId === request.requesterUserId)
+      || (!isPickListReview && requesterPermission.kind === "authorized" && requesterPermission.context.userId === request.requesterUserId));
   if (!canReview && !isRequesterView) notFound();
-  const reviewerUserId = isPhysicalFit && fitPermission.kind === "authorized"
+  const reviewerUserId = isPickListReview && pickListPermission.kind === "authorized"
+    ? pickListPermission.context.userId
+    : isPhysicalFit && fitPermission.kind === "authorized"
     ? fitPermission.context.userId
     : isOutboundDiscrepancy && recoveryPermission.kind === "authorized"
       ? recoveryPermission.context.userId
@@ -241,7 +246,11 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   }
 
   // Cast targetSnapshot — FifoOverrideSnapshot per design.md §3.
-  const snapshot = isOutboundDiscrepancy ? null : request.targetSnapshot as FifoOverrideSnapshot | null;
+  const snapshot = isOutboundDiscrepancy || isPickListReview ? null : request.targetSnapshot as FifoOverrideSnapshot | null;
+  const pickListSnapshot = isPickListReview ? request.targetSnapshot as {
+    pickListId?: string; lines?: Array<{ itemCode?: string; customerItemCode?: string | null; itemDescription?: string | null; lotNumber?: string; locationLabel?: string; qty?: number; cartons?: number }>;
+    allocations?: Array<{ sourcePalletId?: string; cartonsReserved?: number; quantityReserved?: number; cartonsPicked?: number; quantityPicked?: number; status?: string }>;
+  } : null;
   const discrepancySnapshot = isOutboundDiscrepancy ? request.targetSnapshot as {
     discrepancy_id?: string; discrepancy_version?: number; manifest_line_id?: string; manifest_source_id?: string;
     allocation_id?: string; source_pallet_id?: string; source_pallet_label?: string; pallet_content_id?: string; source_location_id?: string;
@@ -454,6 +463,10 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
                 ? "FIFO Override"
                 : request.approvalType === "outbound_source_discrepancy"
                   ? "Outbound Source Discrepancy"
+                  : request.approvalType === "pick_list_initial_review"
+                    ? "Pick List · Initial Approval"
+                    : request.approvalType === "pick_list_dispatch_review"
+                      ? "Pick List · Dispatch Approval"
                 : request.approvalType}
             </dd>
           </div>
@@ -535,6 +548,16 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <div><dt className="font-label text-label text-text-grey">Expected</dt><dd className="mt-1 font-mono text-mono-md text-on-surface">{discrepancySnapshot.expected_cartons ?? "?"} cartons / {discrepancySnapshot.expected_quantity ?? "?"} units</dd></div>
             <div><dt className="font-label text-label text-text-grey">Recounted</dt><dd className="mt-1 font-mono text-mono-md text-on-surface">{discrepancySnapshot.recounted_cartons ?? "?"} cartons / {discrepancySnapshot.recounted_quantity ?? "?"} units</dd></div>
           </dl>
+        </section>
+      )}
+
+      {pickListSnapshot && (
+        <section aria-labelledby="pick-list-review-snapshot" className="mt-6 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1">
+          <h2 id="pick-list-review-snapshot" className="font-heading text-title-md font-bold">Pick List review snapshot</h2>
+          <p className="mt-1 font-body text-body-sm text-text-grey">{request.approvalType === "pick_list_initial_review" ? "Review committed demand, lots, and assigned source pallets before picking begins." : "Review confirmed source-pallet picks and discrepancies before dispatch."}</p>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">{(pickListSnapshot.lines ?? []).map((line, index) => <li key={`${line.itemCode}:${line.lotNumber}:${index}`} className="rounded-lg border border-outline-variant/40 bg-surface-light-grey/30 p-3 font-body text-body-sm"><strong>{line.customerItemCode || line.itemCode}</strong>{line.itemDescription && <span className="block">{line.itemDescription}</span>}<span className="block">Lot {line.lotNumber} · {line.cartons} cartons · {Number(line.qty ?? 0).toLocaleString()} units</span><span className="block text-text-grey">{line.locationLabel}</span></li>)}</ul>
+          <h3 className="mt-3 font-label text-label-sm font-bold">Source pallet allocations</h3>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">{(pickListSnapshot.allocations ?? []).map((row, index) => <li key={`${row.sourcePalletId}:${index}`} className="rounded-lg border border-outline-variant/40 p-3 font-body text-body-sm"><strong className="font-mono">{row.sourcePalletId}</strong><span className="block">{request.approvalType === "pick_list_initial_review" ? `${row.cartonsReserved} cartons reserved · ${Number(row.quantityReserved ?? 0).toLocaleString()} units` : `${row.cartonsPicked} of ${row.cartonsReserved} cartons confirmed · ${Number(row.quantityPicked ?? 0).toLocaleString()} units · ${row.status}`}</span></li>)}</ul>
         </section>
       )}
 
@@ -746,11 +769,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <h2 className="font-heading font-semibold text-data-display text-on-surface">
               Approve Request
             </h2>
-            <p className="mt-1 font-body text-body-sm text-text-grey">
-              Verify the snapshot and FIFO context above before approving.
-              Approval authorizes a one-time FIFO override for exactly this
-              item, lot, location, and quantity.
-            </p>
+            <p className="mt-1 font-body text-body-sm text-text-grey">{isPickListReview ? "Verify the current Pick List snapshot and its workflow checkpoint before deciding." : "Verify the snapshot and FIFO context above before approving. Approval authorizes a one-time FIFO override for exactly this item, lot, location, and quantity."}</p>
             <form action={handleApprove} className="mt-4">
               {/* Approve — primary CTA: brand-red h-11 px-6 per task spec */}
               <button

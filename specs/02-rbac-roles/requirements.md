@@ -329,3 +329,9 @@ The linked approved amendment governs this feature's expiry behavior. Its specif
 ## Approved amendment — pick recovery review capability (2026-12-21)
 
 Add the `pick_recovery.approve` operational capability for independent review of exact outbound source discrepancy reconciliations defined in approved Spec 08. Grant it globally to Supervisor and Administrator. It does not grant dispatch or stock mutation. The approval reviewer must remain distinct from the request opener and physical recount actor. Product Owner explicitly requested completion of this approved workflow in conversation; System standing second sign-off applies.
+
+## Approved amendment — pick-list approval capability (2026-12-24)
+
+Add `pick_list.approve` at global scope for Supervisor only. It authorizes review decisions for Spec 08's initial-pick and dispatch-review approval types. It grants no picking, dispatch, or inventory mutation permission. Warehouse staff may submit review requests under their existing pick-list workflow capability but cannot decide them. Every decision is checked against current grants in the server action and RLS; self-approval is denied.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.

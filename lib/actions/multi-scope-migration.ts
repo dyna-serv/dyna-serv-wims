@@ -1405,7 +1405,7 @@ export async function commitMigration(
                     name.toLocaleLowerCase() ||
                     (String(values.supplier_item_code ?? "").trim() && String(itemMatches[0].supplierItemCode ?? "").trim().toLocaleLowerCase() !== String(values.supplier_item_code).trim().toLocaleLowerCase()) ||
                     (String(values.customer_item_code ?? "").trim() && String(itemMatches[0].customerItemCode ?? "").trim().toLocaleLowerCase() !== String(values.customer_item_code).trim().toLocaleLowerCase()) ||
-                    (String(values.dsgc_item_number ?? (scope.flowType === "trading" ? code : "")).trim() && String(itemMatches[0].dsgcItemNumber ?? "").trim().toLocaleLowerCase() !== String(values.dsgc_item_number ?? (scope.flowType === "trading" ? code : "")).trim().toLocaleLowerCase()) ||
+                    (String(values.dsgc_item_number ?? "").trim() && String(itemMatches[0].dsgcItemNumber ?? "").trim().toLocaleLowerCase() !== String(values.dsgc_item_number).trim().toLocaleLowerCase()) ||
                     itemMatches[0].uom.trim().toLocaleLowerCase() !==
                       uom.toLocaleLowerCase() ||
                     Number(itemMatches[0].volumeCbm) !== volumeCbm ||
@@ -1452,7 +1452,7 @@ export async function commitMigration(
                   name,
                   supplierItemCode: String(values.supplier_item_code ?? "").trim() || null,
                   customerItemCode: String(values.customer_item_code ?? "").trim() || null,
-                  dsgcItemNumber: String(values.dsgc_item_number ?? (scope.flowType === "trading" ? code : "")).trim() || null,
+                  dsgcItemNumber: String(values.dsgc_item_number ?? "").trim() || null,
                   barcode: code,
                   uom,
                   itemType: "standard",

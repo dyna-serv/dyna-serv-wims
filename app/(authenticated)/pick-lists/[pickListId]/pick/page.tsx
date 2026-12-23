@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { ArrowLeft, FileText, ShieldCheck, Truck } from "@/components/ui/icons";
+import { ArrowLeft, FileText, ShieldCheck } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/Page";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
-import { approvePickList, deletePickList } from "../../_actions";
+import { deletePickList } from "../../_actions";
 import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle";
+import { latestPickListReview } from "@/lib/approval/pick-list-review-state";
+import { requestPickListInitialReview } from "@/lib/actions/pick-list-approvals";
 
 type PageProps = {
   params: Promise<{ pickListId: string }>;
@@ -31,18 +33,20 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
 
   const pickList = await getPickList(db, pickListId);
   if (!pickList) notFound();
-  if (pickList.status === "picked") redirect(`/pick-lists/${pickListId}/dispatch`);
+  if (pickList.status === "picked") redirect(`/pick-lists/${pickListId}/pick/pallets`);
   if (pickList.status === "dispatched") redirect("/outgoing");
   if (pickList.status !== "allocated") notFound();
 
-  const [items, partyRows] = await Promise.all([
+  const [items, partyRows, initialReview] = await Promise.all([
     getPickListItems(db, pickListId),
     db
       .select({ name: parties.name })
       .from(parties)
       .where(eq(parties.id, pickList.endCustomerPartyId))
       .limit(1),
+    latestPickListReview(db, pickListId, "pick_list_initial_review"),
   ]);
+  const canReviewPickList = (await requirePermission(resolver, "pick_list.approve")).kind === "authorized";
   const partyName = partyRows[0]?.name ?? "Unknown recipient";
   const totalBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
   const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
@@ -59,6 +63,13 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
     const result = await resumePickList(await createPageResolver(), pickListId);
     if (!result.ok) redirect(`/pick-lists/${pickListId}/pick?result=${encodeURIComponent(result.code)}`);
     redirect(`/pick-lists/${pickListId}/pick?result=resumed`);
+  }
+
+  async function handleRequestInitialReview() {
+    "use server";
+    const result = await requestPickListInitialReview(await createPageResolver(), pickListId);
+    if (!result.ok) redirect(`/pick-lists/${pickListId}/pick?error=${encodeURIComponent(result.code)}`);
+    redirect(`/pick-lists/${pickListId}/pick?result=${encodeURIComponent(result.state)}`);
   }
 
   return (
@@ -161,15 +172,13 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           </form>
         </div>}
       </section>
-      {items.length > 0 && !pickList.pausedAt && <div className="sticky bottom-0 z-10 mt-4 border-t border-border bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <form action={approvePickList}>
-            <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" className="flex min-h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-label text-body-md font-bold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]">
-              <Truck className="h-5 w-5" aria-hidden="true" />
-              Approve &amp; Start Pick Checklist
-            </button>
-          </form>
-        </div>}
+      {items.length > 0 && <section aria-label="First approval checkpoint" className="mt-4 rounded-xl border border-outline-variant/40 bg-surface-white p-3">
+        <h2 className="font-heading text-title-md font-bold">1. Supervisor approval before picking</h2>
+        <p className="mt-1 font-body text-body-sm text-text-grey">{initialReview?.status === "approved" ? "Approved. Warehouse picking is now available." : initialReview?.status === "rejected" ? "Returned for correction. Existing records and review history are retained; create a corrected replacement Pick List." : initialReview?.status === "pending" && initialReview.expiryAt > new Date() ? "Waiting for a supervisor to review this committed demand and its source allocations." : initialReview?.status === "pending" ? "This review request expired. Submit a fresh request for supervisor review." : "A current supervisor review request is not available. Submit one to begin the approval checkpoint."}</p>
+        {initialReview?.status === "pending" && canReviewPickList && <Link href={`/approvals/${initialReview.id}`} className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Review request</Link>}
+        {initialReview?.status === "rejected" && <Link href="/inventory?tab=pick-lists" className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 font-label text-label-sm font-semibold text-brand-navy">Create corrected Pick List</Link>}
+        {(!initialReview || (initialReview.status === "pending" && initialReview.expiryAt <= new Date())) && <form action={handleRequestInitialReview} className="mt-2"><button type="submit" className="min-h-11 rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Request supervisor approval</button></form>}
+      </section>}
     </PageContainer>
   );
 }

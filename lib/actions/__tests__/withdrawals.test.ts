@@ -88,6 +88,12 @@
 // ---------------------------------------------------------------------------
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// These tests cover reservation and dispatch inventory effects. Approval
+// snapshot behavior has its own adapter contract; provide an approved review
+// at this boundary so the inventory tests continue exercising Stage 2.
+vi.mock("@/lib/approval/pick-list-review-state", () => ({
+  currentApprovedPickListReview: vi.fn(async () => ({ id: "approved-pick-list-review" })),
+}));
 
 // Expiry fixtures here are 2026 dates. Pin the wall clock before them so the
 // expiry gate (block_release) reads them as in-date, as the fixtures intend.
@@ -123,6 +129,7 @@ import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { locations } from "@/lib/db/schema/locations";
 import { pallets } from "@/lib/db/schema/pallets";
+import { palletPickAllocations, outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
 
 // ---------------------------------------------------------------------------
 // Resolver mock helpers
@@ -317,6 +324,11 @@ function makeWithdrawalDb(
           }], forCalls);
         }
         if (tableName === "pallet_pick_allocations") {
+          const itemId = "pick-list-item-uuid-1";
+          const isPicked = pickListRows.some((row) => row.status === "picked");
+          return makeSelectChain(isPicked ? [{ pickListItemId: itemId, itemCode: "ITEM-01", palletId: "PAL-0001", quantityReserved: 10, quantityPicked: 10, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" }] : [], forCalls);
+        }
+        if (tableName === "outbound_pallet_discrepancies") {
           return makeSelectChain([], forCalls);
         }
         if (tableName === "locations") {
@@ -1468,11 +1480,11 @@ describe("dispatchPickList — row lock on initial pick_lists lookup (R3.3, desi
 // ---------------------------------------------------------------------------
 
 describe("dispatchPickList — success (R7.5, design.md §7)", () => {
-  it("rejects dispatch when the committed lines have not all been scanned", async () => {
+  it("dispatches verified picks without requiring a second pick-list-item scan", async () => {
     const picked = pickListRow({ status: "picked" });
     const db = makeWithdrawalDb([picked], [
       [picked],
-      [{ id: "pick-list-item-uuid-1", numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false }],
+      [{ id: "pick-list-item-uuid-1", qty: 10, numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false }],
       [{ id: "commitment-uuid-1", status: "active", expiresAt: null }],
     ]);
 
@@ -1483,9 +1495,9 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
       mockRlsDeps(db).deps,
     );
 
-    expect(result).toEqual({ ok: false, errors: ["scan_evidence_incomplete"] });
-    expect(db.update).not.toHaveBeenCalled();
-    expect(db.insert).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true });
+    expect(db.update).toHaveBeenCalled();
+    expect(db.insert).toHaveBeenCalled();
   });
 
   // dispatchPickList's happy-path select sequence, per its current merged
@@ -2086,6 +2098,11 @@ function makeFullDispatchDb(
   queues.set(lotLocationBalances, [[balanceA], [balanceB]]);
   queues.set(inventoryCommitmentLines, [[commitLineA], [commitLineB]]);
   queues.set(locations, [[{ isActive: true, locationType: "storage" }]]);
+  queues.set(outboundPalletDiscrepancies, [[]]);
+  queues.set(palletPickAllocations, [[
+    { pickListItemId: "pli-uuid-1", itemCode: "ITEM-A", palletId: "PAL-0001", quantityReserved: 10, quantityPicked: 10, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" },
+    { pickListItemId: "pli-uuid-2", itemCode: "ITEM-B", palletId: "PAL-0002", quantityReserved: 4, quantityPicked: 4, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" },
+  ]]);
 
   const forCalls: Array<{ table: TableRef; strength: string }> = [];
   const select = makeQueuedSelect(queues, forCalls);

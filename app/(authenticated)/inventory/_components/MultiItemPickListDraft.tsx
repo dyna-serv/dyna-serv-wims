@@ -13,7 +13,7 @@ import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronRi
 import { FileImportDialog } from "@/components/ui/FileImportDialog";
 import { parseDraDocumentAction } from "../_actions";
 import type { DraParseResult, ParsedDraRow } from "@/lib/parsers/dra-parser";
-import { isAutomaticIdentity, matchItemAgainstCatalog } from "@/lib/parsers/item-matcher";
+import { isAutomaticIdentity, matchItemAgainstCatalog, normalizeCode } from "@/lib/parsers/item-matcher";
 import { ItemForm } from "../../master-data/items/_components/item-form";
 import { boxesToPieces, piecesToBoxes } from "@/lib/inventory/quantities";
 import { buildAllocationPlan, orderLotLocationRows, type AllocationPlan } from "@/lib/withdrawal/allocation";
@@ -137,8 +137,8 @@ function itemCodeFor(item: Pick<CatalogItem, "itemCode" | "supplierItemCode" | "
 }
 
 function hasRequiredItemCode(item: Pick<CatalogItem, "itemCode" | "supplierItemCode" | "dsgcItemNumber">, flowType: string): boolean {
-  const requiredCode = flowType === "vmi" ? (item.supplierItemCode?.trim() || item.itemCode) : item.dsgcItemNumber;
-  return Boolean(requiredCode?.trim());
+  void flowType;
+  return Boolean(item.itemCode.trim());
 }
 
 function optionalCustomerItemCode(lineValue: string | null | undefined, sourceValue: string | null | undefined): string | undefined {
@@ -1049,11 +1049,18 @@ export function MultiItemPickListDraft({
 
   function mapDraRow(row: ParsedDraRow, sourceIndex: number, availableStock: StockSource[]) {
     const itemCatalog = [...new Map(availableStock.map((source) => [source.itemId, source])).values()];
-    const match = matchItemAgainstCatalog(
-      { itemCode: row.itemCode, customerItemCode: row.customerItemCode, description: row.itemDescription },
+    const customerCode = row.customerItemCode?.trim();
+    const customerCodeMatches = customerCode
+      ? itemCatalog.filter((candidate) => normalizeCode(candidate.customerItemCode ?? "") === normalizeCode(customerCode))
+      : [];
+    const customerCodeIsAmbiguous = customerCodeMatches.length > 1;
+    const match = customerCode ? null : matchItemAgainstCatalog(
+      { itemCode: row.itemCode, description: row.itemDescription },
       itemCatalog.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName })),
     );
-    const item = isAutomaticIdentity(match) ? itemCatalog.find((candidate) => candidate.itemId === match.bestMatch?.item.id) : undefined;
+    const item = customerCode
+      ? (customerCodeMatches.length === 1 ? customerCodeMatches[0] : undefined)
+      : match && isAutomaticIdentity(match) ? itemCatalog.find((candidate) => candidate.itemId === match.bestMatch?.item.id) : undefined;
     const quantityUnit: "boxes" | "units" = row.packageCount !== undefined || /^(?:box(?:es)?|ctns?|cartons?|pkgs?|packages?)$/i.test(row.uom?.trim() ?? "") ? "boxes" : "units";
     const rawQuantity = row.packageCount ?? row.requestedQty ?? 0;
     const boxes = item
@@ -1068,6 +1075,7 @@ export function MultiItemPickListDraft({
       code: row.itemCode?.trim() || row.customerItemCode?.trim() || "",
       description: row.itemDescription?.trim() || "",
       customerItemCode: item?.customerItemCode ?? "",
+      customerCodeIsAmbiguous,
     };
   }
 
@@ -1123,7 +1131,9 @@ export function MultiItemPickListDraft({
         if (request.item && allocatedBoxes < boxes) warnings.push(`${sources[0]?.itemCode ?? request.item.itemCode}: requested ${boxes}, allocated ${allocatedBoxes}, short ${boxes - allocatedBoxes} boxes. Review the allocation before generating the pick list.`);
         if (!request.item) {
           unmapped += 1;
-          warnings.push(`DRA row ${request.sourceRow} needs an item match${request.code ? ` (${request.code})` : ""}. Select an enrolled item in the draft.`);
+          warnings.push(request.customerCodeIsAmbiguous
+            ? `DRA row ${request.sourceRow} has an ambiguous Customer Item Code${request.code ? ` (${request.code})` : ""}. Select the enrolled item explicitly.`
+            : `DRA row ${request.sourceRow} needs an item match${request.code ? ` (${request.code})` : ""}. Select an enrolled item in the draft.`);
         }
         if (request.item && request.quantityUnit === "units" && request.rawQuantity > 0 && !boxes) warnings.push(`DRA row ${request.sourceRow}: ${request.rawQuantity} units do not match ${request.item.spq} units per box. Enter the intended box quantity before generating.`);
         if (!request.rawQuantity || request.rawQuantity < 0 || !Number.isSafeInteger(request.rawQuantity)) warnings.push(`DRA row ${request.sourceRow} has an invalid or missing quantity. Correct it in the draft before generating.`);
@@ -1363,7 +1373,7 @@ export function MultiItemPickListDraft({
               </button>
             </div>
                     <div className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
-                      <span>Internal Item Code</span>
+                      <span>Customer Part Number</span>
                       <PickListItemSearch
                         catalog={catalog}
                         flowType={flowType}
@@ -1393,7 +1403,7 @@ export function MultiItemPickListDraft({
                       />
                     </div>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
-                      Customer Part Number
+                      Internal Item Code
                       <input aria-label="Customer part number from Data Management" title="Inherited from the selected Data Management item" value={item?.customerItemCode ?? ""} readOnly placeholder="Inherited from Data Management" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-mono text-base text-slate-700" />
                     </label>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">

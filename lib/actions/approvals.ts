@@ -28,6 +28,9 @@ import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
 import { pallets } from "@/lib/db/schema/pallets";
+import { pickLists } from "@/lib/db/schema/pick_lists";
+import { getPickListReviewSnapshot, reviewSnapshotMatches } from "@/lib/approval/pick-list-review";
+import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
 
 const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
@@ -84,7 +87,7 @@ async function checkApproveCapability(
 async function recordDecision(
   db: DbLike,
   requestId: string,
-  reviewerCapabilities: { fifoUserId?: string; pickRecoveryUserId?: string },
+  reviewerCapabilities: { fifoUserId?: string; pickRecoveryUserId?: string; pickListUserId?: string },
   reason: string,
   event: ApprovalEvent,
   outcome: "approved" | "rejected",
@@ -103,7 +106,7 @@ async function recordDecision(
       targetSnapshot: approvalRequests.targetSnapshot,
     })
     .from(approvalRequests)
-    .where(eq(approvalRequests.id, requestId));
+    .where(eq(approvalRequests.id, requestId)).limit(1).for("update");
 
   const request = (rows as unknown[])[0] as
     | {
@@ -124,9 +127,27 @@ async function recordDecision(
   }
 
   const isOutboundDiscrepancy = request.approvalType === "outbound_source_discrepancy";
-  const reviewerUserId = isOutboundDiscrepancy ? reviewerCapabilities.pickRecoveryUserId : reviewerCapabilities.fifoUserId;
-  if (!reviewerUserId || (isOutboundDiscrepancy && request.targetResourceType !== "outbound_pallet_discrepancies")) {
+  const isPickListReview = request.approvalType === "pick_list_initial_review" || request.approvalType === "pick_list_dispatch_review";
+  const reviewerUserId = isOutboundDiscrepancy ? reviewerCapabilities.pickRecoveryUserId : isPickListReview ? reviewerCapabilities.pickListUserId : reviewerCapabilities.fifoUserId;
+  if (!reviewerUserId || (isOutboundDiscrepancy && request.targetResourceType !== "outbound_pallet_discrepancies") || (isPickListReview && request.targetResourceType !== "pick_lists")) {
     return { ok: false, error: "You do not have permission to review this request type." };
+  }
+  let pickListReviewListStatus: string | undefined;
+  if (isPickListReview) {
+    const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, request.targetResourceId ?? "")).limit(1).for("update");
+    const expectedStatus = request.approvalType === "pick_list_initial_review" ? ["allocated", "picked"] : ["picked"];
+    const currentSnapshot = await getPickListReviewSnapshot(db, request.targetResourceId ?? "", request.approvalType as "pick_list_initial_review" | "pick_list_dispatch_review");
+    if (!list || !expectedStatus.includes(list.status) || list.pausedAt || !currentSnapshot || !reviewSnapshotMatches(currentSnapshot, request.targetSnapshot)) {
+      return { ok: false, error: "This Pick List changed after review was requested. Refresh the workflow and submit a current review request." };
+    }
+    pickListReviewListStatus = list.status;
+    if (request.approvalType === "pick_list_dispatch_review") {
+      const snapshot = currentSnapshot as { lines: Array<{ id: string; itemCode: string; qty: number }>; allocations: Array<{ pickListItemId: string; sourcePalletId: string; status: string; cartonsReserved: number; cartonsPicked: number; cartonsReleased: number; quantityReserved: number; quantityPicked: number }>; discrepancies: Array<{ status: string }> };
+      const readiness = evaluatePalletPickReadiness(snapshot.allocations.map((row) => ({ pickListItemId: row.pickListItemId, itemCode: "", itemName: "", palletId: row.sourcePalletId, status: row.status, reservedCartons: row.cartonsReserved, pickedCartons: row.cartonsPicked, releasedCartons: row.cartonsReleased, reservedUnits: row.quantityReserved, pickedUnits: row.quantityPicked })), snapshot.lines.map((line) => ({ id: line.id, itemCode: line.itemCode, qty: line.qty })));
+      if (!readiness.ready || snapshot.discrepancies.some((row) => row.status !== "resolved")) {
+        return { ok: false, error: "Unverified picks or unresolved discrepancies prevent dispatch approval." };
+      }
+    }
   }
   if (isOutboundDiscrepancy) {
     const snapshot = request.targetSnapshot ?? {};
@@ -158,6 +179,15 @@ async function recordDecision(
   const transition = transitionRequest(request.status as any, event);
   if (!transition.ok) {
     return { ok: false, error: transition.error };
+  }
+
+  // Apply the first approval projection only after all decision guards pass.
+  // The request and Pick List are locked above, so a failed projection returns
+  // before any append-only decision or request state is written.
+  if (isPickListReview && request.approvalType === "pick_list_initial_review" && outcome === "approved") {
+    const [updated] = await db.update(pickLists).set({ ...(pickListReviewListStatus === "allocated" ? { status: "picked" as const } : {}), approvedAt: new Date(), approvedByUserId: reviewerUserId, updatedAt: new Date() })
+      .where(and(eq(pickLists.id, request.targetResourceId ?? ""), eq(pickLists.status, pickListReviewListStatus as "allocated" | "picked"))).returning({ id: pickLists.id });
+    if (!updated) return { ok: false, error: "This Pick List changed while approval was being recorded. Refresh and review it again." };
   }
 
   // INSERT decision row (append-only — no UPDATE path for ordinary sessions)
@@ -199,15 +229,17 @@ export async function approveRequest(
   reason: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<ApprovalActionResult> {
-  const [fifoPermission, recoveryPermission] = await Promise.all([
+  const [fifoPermission, recoveryPermission, pickListPermission] = await Promise.all([
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "pick_recovery.approve"),
+    requirePermission(resolver, "pick_list.approve"),
   ]);
   const reviewerCapabilities = {
     fifoUserId: fifoPermission.kind === "authorized" ? fifoPermission.context.userId : undefined,
     pickRecoveryUserId: recoveryPermission.kind === "authorized" ? recoveryPermission.context.userId : undefined,
+    pickListUserId: pickListPermission.kind === "authorized" ? pickListPermission.context.userId : undefined,
   };
-  if (!reviewerCapabilities.fifoUserId && !reviewerCapabilities.pickRecoveryUserId) return { ok: false, error: "Forbidden" };
+  if (!reviewerCapabilities.fifoUserId && !reviewerCapabilities.pickRecoveryUserId && !reviewerCapabilities.pickListUserId) return { ok: false, error: "Forbidden" };
 
   const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
@@ -223,6 +255,11 @@ export async function approveRequest(
 
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, error: "Forbidden" };
+  }
+  if (rlsResult.value.ok) {
+    revalidatePath("/approvals");
+    revalidatePath("/pick-lists");
+    revalidatePath("/outgoing");
   }
   return rlsResult.value;
 }
@@ -243,15 +280,17 @@ export async function rejectRequest(
   reason: string,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<ApprovalActionResult> {
-  const [fifoPermission, recoveryPermission] = await Promise.all([
+  const [fifoPermission, recoveryPermission, pickListPermission] = await Promise.all([
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "pick_recovery.approve"),
+    requirePermission(resolver, "pick_list.approve"),
   ]);
   const reviewerCapabilities = {
     fifoUserId: fifoPermission.kind === "authorized" ? fifoPermission.context.userId : undefined,
     pickRecoveryUserId: recoveryPermission.kind === "authorized" ? recoveryPermission.context.userId : undefined,
+    pickListUserId: pickListPermission.kind === "authorized" ? pickListPermission.context.userId : undefined,
   };
-  if (!reviewerCapabilities.fifoUserId && !reviewerCapabilities.pickRecoveryUserId) return { ok: false, error: "Forbidden" };
+  if (!reviewerCapabilities.fifoUserId && !reviewerCapabilities.pickRecoveryUserId && !reviewerCapabilities.pickListUserId) return { ok: false, error: "Forbidden" };
 
   const rlsResult = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
@@ -267,6 +306,11 @@ export async function rejectRequest(
 
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, error: "Forbidden" };
+  }
+  if (rlsResult.value.ok) {
+    revalidatePath("/approvals");
+    revalidatePath("/pick-lists");
+    revalidatePath("/outgoing");
   }
   return rlsResult.value;
 }

@@ -400,3 +400,11 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 - [ ] Add focused RLS and capability tests for discrepancy review, self-review prevention, and role isolation.
 
 Product Owner explicitly requested completion of the approved Spec 08 workflow in conversation; System standing second sign-off applies. Runtime verification remains separate.
+
+## Approved amendment — pick-list approval capability (2026-12-24)
+
+- [ ] Add `pick_list.approve` and grant it globally only to Supervisor.
+- [ ] Extend approval request/decision RLS for the two Spec 08 pick-list review types while keeping request creation and decision authority separate.
+- [ ] Verify warehouse, supervisor, administrator, unauthorized, and self-approval cases in app and Postgres.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.

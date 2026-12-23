@@ -95,12 +95,13 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   const actionSuccess = successCode ? APPROVAL_SUCCESS_MESSAGES[successCode] ?? null : null;
 
   const resolver = await createPageResolver();
-  const [reviewPermission, recoveryReviewPermission, requestPermission] = await Promise.all([
+  const [reviewPermission, recoveryReviewPermission, pickListReviewPermission, requestPermission] = await Promise.all([
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "pick_recovery.approve"),
+    requirePermission(resolver, "pick_list.approve"),
     requirePermission(resolver, "fifo_override.request"),
   ]);
-  const canReview = reviewPermission.kind === "authorized" || recoveryReviewPermission.kind === "authorized";
+  const canReview = reviewPermission.kind === "authorized" || recoveryReviewPermission.kind === "authorized" || pickListReviewPermission.kind === "authorized";
   const canRequest = requestPermission.kind === "authorized";
   if (!canReview && !canRequest) {
     return (
@@ -129,7 +130,8 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   if (!canReview) return null;
   const currentUserId = reviewPermission.kind === "authorized"
     ? reviewPermission.context.userId
-    : recoveryReviewPermission.kind === "authorized" ? recoveryReviewPermission.context.userId : "";
+    : recoveryReviewPermission.kind === "authorized" ? recoveryReviewPermission.context.userId
+    : pickListReviewPermission.kind === "authorized" ? pickListReviewPermission.context.userId : "";
   const showDeleted = tabParam === "deleted";
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
   const offset = (currentPage - 1) * PAGE_SIZE;

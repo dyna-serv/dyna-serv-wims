@@ -59,6 +59,15 @@ The Outgoing page (`/outgoing`) features 2 primary sub-tabs:
 - Quantities distinguish boxes/cartons from base units and use enrolled SPQ for conversion. Conflicts with the document's box count, quantity, or SPQ require correction acknowledgement. Repeated demand is allocated cumulatively using FIFO/FEFO; shortages retain the requested quantity and block generation until resolved.
 - Applying an import requires confirmation before replacing an existing draft. Parsing and review never reserve stock or decrement inventory; the existing Stage 1 commitment remains authoritative.
 
+#### Approved amendment — scanned source-pallet picking and direct dispatch (2026-12-24)
+
+- Picking SHALL accept a scan of any source Pallet ID assigned to the approved Pick List, in any order. The server SHALL match the scanned Pallet ID against its current allocations and display the frozen item, lot, location, and remaining reserved cartons for that source.
+- Normal pick confirmation SHALL record the full remaining reserved carton quantity only after an explicit Confirm Pick action. The user SHALL NOT re-enter a quantity for a normal pick. A compact Report Issue path SHALL retain the existing short, damage, partial-pick, recount, and approved recovery safeguards.
+- Unknown, unrelated, inactive, stale, or already-confirmed source Pallet ID scans SHALL be rejected with a clear recovery action. Picking progress and completion SHALL be derived from server-confirmed allocation records.
+- Dispatch SHALL NOT require outbound pallet grouping, newly generated outbound Pallet IDs, outbound pallet QR verification, or a second physical quantity attestation in the normal flow. It SHALL display a summary derived from server-confirmed pick allocations and offer one final Confirm Dispatch action.
+- The final dispatch command SHALL revalidate the shared allocation readiness result, active reservation/commitment, source and lot eligibility, expiry acknowledgement, and unresolved exceptions under the existing transaction and idempotency safeguards. It SHALL execute the outgoing inventory transaction once, only at final confirmation.
+- Existing outbound manifest and discrepancy records SHALL remain intact. Any existing unresolved discrepancy remains a dispatch blocker; no migration or UI simplification may delete or bypass it.
+
 #### Approved UI clarification — Data Management item identity (2026-12-24)
 
 - The Pick List draft SHALL show the Internal Item Code selector before Customer Part Number.
@@ -238,3 +247,13 @@ Decision recorded 2026-12-10 (Product Owner, in conversation).
 
 - **D-PK1 Proof for partial picks.** Pallet ID + source location + item/lot quantity attestation is the proof. Any customer requirement for more detail is recorded as an authorized quantity/count attestation; it does not create carton labels or scans.
 - **D-PK2 Short counts.** When a stop is short, the stop is marked short and the system shows the quantity still missing. Alternate pallets are proposed in FIFO/FEFO order. A picker cannot use an alternate pallet until a supervisor approves it. The request goes through the approval queue (`09`). The line stays open until the request is approved or rejected. It is never committed or dispatched with a shortfall.
+
+## Approved amendment — two supervisor approval checkpoints (2026-12-24)
+
+1. A committed Pick List SHALL enter a first supervisor-review checkpoint before source-pallet picking. The server SHALL require `pick_list.approve` to approve or reject it. The approval request/decision and reviewer, timestamp, outcome, and remarks SHALL use durable Spec 09 approval records. Warehouse staff SHALL NOT pick until a current first approval exists.
+2. After all assigned source allocations are physically confirmed, an authorized warehouse user SHALL submit the exact verified-pick snapshot for second supervisor review. Submission and approval SHALL fail while an allocation is incomplete or a discrepancy remains unresolved.
+3. Dispatch SHALL require a current approved second review whose immutable snapshot matches current pick-list lines, confirmed allocations, and resolved discrepancy state. Final dispatch SHALL preserve Stage 2 locks, reservation/stock checks, idempotency, and exactly-once inventory deduction.
+4. Rejection SHALL preserve the Pick List and approval history and return the workflow for correction. A changed demand, allocation, picked quantity, condition, or discrepancy after approval invalidates the affected approval. Existing approval records remain durable; no duplicate decision fields are added.
+5. Both checkpoints SHALL be visible in the workflow. Approve/Reject controls SHALL be limited to authorized reviewers and enforced server-side.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.

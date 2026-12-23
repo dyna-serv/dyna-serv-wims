@@ -87,5 +87,11 @@ consume the decision atomically with any supported quantity reconciliation.
 Stale or mismatched requests fail closed. Self-review and duplicate consumption
 are prohibited.
 
+## Approved amendment — Pick List review types (2026-12-24)
+
+The approval queue SHALL support `pick_list_initial_review` and `pick_list_dispatch_review`, authorized with `pick_list.approve`. Each request retains an immutable target snapshot and append-only decision history. Rejections remain visible and do not delete the target workflow or previous requests. The owning Spec 08 command validates snapshot freshness before creating a downstream state transition or dispatch.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
+
 Product Owner approval: explicit request to complete the approved Spec 08
 workflow in conversation, 2026-12-21. System standing second sign-off applies.

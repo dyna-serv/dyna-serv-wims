@@ -86,6 +86,16 @@ Pick Lists tab
 
 Each row displays the selectable Internal Item Code first, then the read-only Customer Part Number inherited from that item's Data Management record, followed by item description, lot number, selected location, boxes, UOM/SPQ, and source availability. DRA customer references can assist matching but do not replace the selected catalog value. The UI may show the FIFO/FEFO recommendation, but every selection is revalidated by the server. The draft can contain many item codes, but only one Organization and Inventory Model; a mixed-organization or mixed-model request is rejected before any reservation is made. For this identity-field clarification, reviewed Apple HIG Text Fields and Labels guidance: label fields clearly, keep inherited information uneditable, and retain legible, consistently spaced form controls; applied as web UI guidance.
 
+## Approved floor workflow amendment — scan source, confirm pick, confirm dispatch (2026-12-24)
+
+Picking uses the committed allocation board as its authority. A scanner may read any assigned source Pallet ID in any order. The server resolves the scan to the pick list's current source allocations and returns the item, lot, location, and remaining reserved carton quantity. A successful scan only selects/reviews the source; it does not mutate inventory. The user then explicitly confirms the normal pick, which records the exact remaining reserved cartons. There is no editable quantity input in the normal path. Report Issue exposes the existing partial/short/damage/recovery flow.
+
+Picking completion and Dispatch both use `evaluatePalletPickReadiness` over current server-loaded allocation records and committed demand. The pick route only enables continuation from that result; the final dispatch transaction repeats the same validation while holding the existing pick-list/allocation locks. Released cartons are never counted as picked and unresolved source discrepancies remain blocking.
+
+Dispatch is a concise review step. It presents the confirmed pick allocation summary and one final Confirm Dispatch action. The normal path does not group cartons, issue outbound pallet IDs, scan outbound labels, or ask for a second physical count. The existing Stage 2 transaction remains the sole outgoing inventory commit: its idempotency and balance concurrency checks run after readiness validation, and one successful transaction writes each committed line's outgoing record exactly once. Existing outbound manifest/discrepancy rows are retained; unresolved discrepancy records still block confirmation.
+
+For this floor workflow change, reviewed Apple HIG guidance for scanning/input, labels, feedback, and layout alongside the Receiving floor pattern. Applied as accessible web patterns: scanner-ready input with manual fallback, clearly associated labels, immediate status feedback, compact cards, and responsive stacked layouts. This does not claim Apple-platform conformance.
+
 The existing direct single-item Stock View control is replaced by a navigation affordance to this draft. It must not create a one-line list through a separate implementation path.
 
 The `/outgoing` page header exposes only actions that have an immediate operational result. A generic Filter button is omitted unless a corresponding filter panel is implemented in the active view; contextual controls belong beside the queue or ledger they affect.
@@ -411,3 +421,15 @@ An intact physical pallet moved as a whole to an Inspection position retains the
 The online RLS transaction locks the pick list, source allocation, source pallet/content/location, affected reservation rows, destination Inspection location, and linked case. It records the complete count reconciliation, stock/reservation deltas, Inspection case and physical pallet/location movement, and append-only audit events with one idempotency key. Any failed provenance, conservation, capacity, authorization, or concurrency check rolls the whole transaction back.
 
 Approval: Product Owner User, explicit answers in conversation, 2026-12-21; second approver System standing approval convention.
+
+## Approved amendment — two review gates reuse Spec 09 records (2026-12-24)
+
+Register `pick_list_initial_review` and `pick_list_dispatch_review` in the Spec 09 approval policy. Both use `approval_requests` and append-only `approval_decisions`; add only `pick_list.approve`, globally granted to Supervisor. Requests target `pick_lists.id` and carry immutable snapshots. The initial snapshot contains committed demand and source allocations. The dispatch snapshot contains demand, confirmed cartons/base quantity/status/source pallet, and discrepancy IDs/status/version. Existing `pick_lists.approved_at` and `approved_by_user_id` remain the first-checkpoint projection, not the audit record.
+
+Initial approval requests are created transactionally with Stage 1 commitment. Reviewer decisions lock request and Pick List, validate request type/status/expiry/capability/self-approval/snapshot freshness, append a decision, and transition the request. Picking requires an approved current initial request. Rejection leaves data and history intact; correction uses a replacement draft.
+
+After shared server readiness passes, the floor action may submit a dispatch-review request. Identical pending snapshots are idempotent. Changed snapshots leave prior requests in history but cannot authorize dispatch. The final dispatch transaction locks and revalidates the approved snapshot in the same transaction as outgoing inventory posting. Terminal Pick List state prevents reuse and duplicate deduction.
+
+UI guidance reviewed: Apple HIG Design principles, Writing, and Toolbars/navigation; `/ui-ux-pro-max`; approved floor design plan. Apply as accessible web patterns with clear workflow state and feedback, retaining the WIMS brand and Receiving layout.
+
+Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.

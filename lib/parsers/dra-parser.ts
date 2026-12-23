@@ -63,6 +63,9 @@ export async function parseDraDocument(buffer: Buffer, fileName: string, options
 /** Match headers, never arbitrary data positions. Pack size precedes carton count. */
 function columnFor(label: string): DraColumn | undefined {
   const value = label.toLowerCase().replace(/\s+/g, " ").trim();
+  // UBoT's release form calls its buyer-facing identifier "UBoT Part Number".
+  // It belongs to the customer-item-code field, not the WIMS primary code.
+  if (/\bubot\b.*(?:\bpart\b|p\s*\/\s*n|\bpn\b|\bnumber\b)/.test(value)) return "customerItemCode";
   if (/customer\s*(?:item|part|pn|p\/n)|cust\s*(?:item|part|pn|p\/n)|client item|buyer item|drawing no/.test(value)) return "customerItemCode";
   if (/spq|pcs\s*(?:\/|per)\s*(?:ctn|carton|box)|qty\/box|units\/ctn|(?:standard|std)\s*(?:pkg|package)/.test(value)) return "spq";
   if (/item description|product description|material description/.test(value) || /^(?:description|desc)$/.test(value)) return "itemDescription";
