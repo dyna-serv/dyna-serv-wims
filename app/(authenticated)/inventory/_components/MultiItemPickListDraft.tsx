@@ -1414,14 +1414,12 @@ export function MultiItemPickListDraft({
                         {requestedBoxes !== null && item && <p className="text-sm font-semibold text-slate-700">{allocatedBoxes} of {requestedBoxes} boxes allocated</p>}
                       </div>
                       {requestedBoxes !== null && item && <>
-                        <div aria-label="Allocation summary" className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-4">
+                        <div aria-label="Allocation summary" className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-5">
                           <p><span className="block text-sm font-semibold text-slate-600">Requested</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{requestedBoxes} boxes</strong></p>
                           <p><span className="block text-sm font-semibold text-slate-600">Available</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{totalAvailableBoxes} boxes</strong></p>
                           <p><span className="block text-sm font-semibold text-slate-600">Allocated</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{allocatedBoxes} boxes</strong></p>
-                          {recommendedAllocations[0] && <div className="grid grid-cols-2 gap-2">
-                            <p><span className="block text-sm font-semibold text-slate-600">Location</span><strong className="mt-0.5 block text-base text-slate-900">{recommendedAllocations[0].source.locationLabel}</strong></p>
-                            <p><span className="block text-sm font-semibold text-slate-600">Aging</span><strong className="mt-0.5 block text-base text-slate-900">{recommendedAge ?? "—"}</strong></p>
-                          </div>}
+                          {recommendedAllocations[0] && <p><span className="block text-sm font-semibold text-slate-600">Location</span><strong className="mt-0.5 block text-base text-slate-900">{recommendedAllocations[0].source.locationLabel}</strong></p>}
+                          {recommendedAllocations[0] && <p><span className="block text-sm font-semibold text-slate-600">Aging</span><strong className="mt-0.5 block text-base text-slate-900">{recommendedAge ?? "—"}</strong></p>}
                         </div>
                         <button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={openAllocationLineIds.has(line.id)} aria-controls={`allocation-editor-mobile-${line.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 font-label text-sm font-bold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
                           {openAllocationLineIds.has(line.id) ? "Hide location options" : `Change from ${allocationStrategy}`}
