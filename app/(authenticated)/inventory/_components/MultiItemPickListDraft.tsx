@@ -21,6 +21,7 @@ type StockSource = {
   itemId: string;
   itemCode: string;
   itemName: string;
+  description?: string | null;
   categoryName?: string | null;
   supplierItemCode?: string | null;
   dsgcItemNumber?: string | null;
@@ -116,6 +117,7 @@ type CatalogItem = {
   flowType?: string;
   itemCode: string;
   itemName: string;
+  description?: string | null;
   categoryName?: string | null;
   supplierItemCode?: string | null;
   dsgcItemNumber?: string | null;
@@ -679,6 +681,7 @@ export function MultiItemPickListDraft({
       flowType: sources[0].flowType,
       itemCode: sources[0].itemCode,
       itemName: sources[0].itemName,
+      description: sources[0].description,
       categoryName: sources[0].categoryName,
       supplierItemCode: sources[0].supplierItemCode,
       dsgcItemNumber: sources[0].dsgcItemNumber,
@@ -1177,13 +1180,17 @@ export function MultiItemPickListDraft({
               if (!saved.itemId) return saved;
               const value = (field: string) => String(data.get(field) ?? "");
               const spq = Number(value("spq")) || 1;
+              const selectedCategory = enrollment.options.categories.find((entry) => entry.id === value("categoryId"));
               const item: CatalogItem = {
                 itemId: saved.itemId,
                 organizationId,
                 flowType,
                 itemCode: value("code"),
                 itemName: value("name"),
-                categoryName: enrollment.options.categories.find((entry) => entry.id === value("categoryId"))?.name,
+                description: value("description"),
+                categoryName: selectedCategory?.parentId
+                  ? enrollment.options.categories.find((entry) => entry.id === selectedCategory.parentId)?.name
+                  : selectedCategory?.name,
                 supplierItemCode: value("supplierItemCode"),
                 dsgcItemNumber: value("dsgcItemNumber"),
                 customerItemCode: value("customerItemCode"),
@@ -1336,6 +1343,13 @@ export function MultiItemPickListDraft({
           {organizations.find((party) => party.id === organizationId)?.name} · {flowType.toUpperCase()} · Recipient: {flowType === "vmi" ? endCustomers.find((party) => party.id === endCustomerPartyId)?.name : flowType === "trading" ? customers.find((party) => party.id === customerPartyId)?.name : organizations.find((party) => party.id === organizationId)?.name}
         </p> : <>
         {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
+        <label className="grid w-full max-w-xs gap-1 font-label text-xs font-bold text-slate-700">
+          Filter item choices by category
+          <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={!canEditLines} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
+            <option value="">All categories</option>
+            {categories.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </label>
         {lineDetails.map(({ line, item, requestedUnits, requestedBoxes, fifoAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, hasWholeCartonQuantity, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride }) => (
           <fieldset key={line.id} ref={(node) => { if (node) lineRefs.current.set(line.id, node); else lineRefs.current.delete(line.id); }} className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <legend className="sr-only">Item {lines.findIndex((entry) => entry.id === line.id) + 1}</legend>
@@ -1345,13 +1359,6 @@ export function MultiItemPickListDraft({
                 <Trash2 size={16} aria-hidden="true" />
               </button>
             </div>
-            <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
-              Filter by category
-              <select value={category} onChange={(event) => setCategory(event.target.value)} disabled={!canEditLines} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
-                <option value="">All categories</option>
-                {categories.map((name) => <option key={name}>{name}</option>)}
-              </select>
-            </label>
             <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                       Customer Part Number
                       <input maxLength={100} aria-label="Customer part number" title="Customer part number snapshot" value={line.customerItemCode} onChange={(event) => updateLine(line.id, { customerItemCode: event.target.value })} placeholder={item?.customerItemCode || "Enter customer part number"} disabled={!canEditLines} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" />
@@ -1386,6 +1393,14 @@ export function MultiItemPickListDraft({
                         disabled={!canEditLines}
                       />
                     </div>
+                    <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                      Category
+                      <input aria-label="Material category" readOnly value={item?.categoryName ?? ""} placeholder={line.itemId ? "Category not set in Data Management" : "Auto-filled from material"} className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700 placeholder:text-slate-400" />
+                    </label>
+                    <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
+                      Description
+                      <input aria-label="Material description" readOnly value={item?.description?.trim() || item?.itemName || line.unmappedDescription || ""} placeholder="Auto-filled from material" className="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-body text-sm font-normal text-slate-700 placeholder:text-slate-400" />
+                    </label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="grid min-w-0 gap-1 font-label text-xs font-bold text-slate-700">
                         Qty (Boxes)
@@ -1398,7 +1413,6 @@ export function MultiItemPickListDraft({
                         </div>
                       </label>
                     </div>
-                    {item && <p className="text-sm text-text-grey">{item.itemName} · {item.categoryName ?? "Uncategorized"}</p>}
                     {!item && line.importedSourceRow !== undefined && <p role="status" className="text-sm font-semibold text-red-700">Unmapped imported row {line.importedSourceRow}{line.unmappedItemCode ? ` · ${line.unmappedItemCode}` : ""}{line.unmappedDescription ? ` · ${line.unmappedDescription}` : ""}. Requested {line.unmappedQuantity} {line.unmappedQuantityUnit}. Select an enrolled material to continue.</p>}
                     {item && <PackConversionSummary packCount={requestedBoxes} spq={item.spq} />}
                     <div className="grid min-w-0 gap-2 font-label text-xs font-bold text-slate-700 sm:col-span-2 lg:col-span-4">

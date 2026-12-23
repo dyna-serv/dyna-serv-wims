@@ -380,7 +380,7 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_importedLocked`} value={isImported ? "true" : "false"} />
 
             {/* Let fields wrap according to the space inside the form card. */}
-            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-4">
               {/* Col 1: Item Code (Combobox) */}
               <div className="flex min-w-0 flex-col">
                 <label htmlFor={`line-${index}-itemCode`} className="block min-h-6 font-label text-label text-text-grey">
@@ -422,7 +422,22 @@ export function WrrLineItems({
                 />
               </div>
 
-              {/* Col 3: Customer Item Code */}
+              {/* Col 3: Category follows the selected Data Management material. */}
+              <div className="flex min-w-0 flex-col">
+                <label htmlFor={`line-${index}-category`} className="block min-h-6 font-label text-label text-text-grey">
+                  Category
+                </label>
+                <input
+                  id={`line-${index}-category`}
+                  aria-label={`Category for line ${index + 1}`}
+                  value={selectedItem?.categoryName ?? ""}
+                  readOnly
+                  placeholder="Auto-filled from item selection"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-light-grey px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral"
+                />
+              </div>
+
+              {/* Col 4: Customer Item Code */}
               <div className="flex min-w-0 flex-col">
                 <label htmlFor={`line-${index}-customerItemCode`} className="block min-h-6 font-label text-label text-text-grey">
                   Customer Item Code

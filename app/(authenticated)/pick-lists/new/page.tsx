@@ -39,6 +39,7 @@ export default async function NewPickListPage() {
           itemId: row.itemId,
           itemCode: row.itemCode,
           itemName: row.itemName,
+          description: row.description ?? null,
           categoryName: row.categoryName ?? null,
           subcategoryName: row.subcategoryName ?? null,
           palletSources: row.palletSources,

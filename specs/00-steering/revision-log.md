@@ -16,8 +16,11 @@ keeps its own editable field group when more lines are added, includes a
 delete control, and replaces the duplicate summary table with its inline
 allocation details. Header and line fields use aligned compact sizing;
 allocation details show receipt dates and aging beside location quantities.
-Existing category references appear in material search, the catalog, and
-inventory search.
+Pick List line fields are ordered Customer Part Number, Internal Item Code,
+Category, and Description. Category and description are inherited from the
+selected Data Management material. WRR now shows the same material category
+beside its auto-filled description. Existing category references appear in
+material search, the catalog, and inventory search.
 
 The FIFO review displays receipt dates, aging, and eligible pallet/carton
 availability. Stage 1 keeps its existing balance reservation transaction and

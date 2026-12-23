@@ -31,6 +31,7 @@ export type StockViewRow = {
   itemId: string;
   itemCode: string;
   itemName: string;
+  description?: string | null;
   supplierItemCode?: string | null;
   customerItemCode?: string | null;
   dsgcItemNumber?: string | null;
@@ -102,6 +103,7 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
       itemId: items.id,
       itemCode: items.code,
       itemName: items.name,
+      description: items.description,
       supplierItemCode: items.supplierItemCode,
       customerItemCode: items.customerItemCode,
       dsgcItemNumber: items.dsgcItemNumber,

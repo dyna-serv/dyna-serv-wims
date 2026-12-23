@@ -87,6 +87,7 @@ export type WrrItemOption = {
   code: string;
   name: string;
   description: string | null;
+  categoryName?: string | null;
   supplierItemCode: string | null;
   customerItemCode: string | null;
   dsgcItemNumber: string | null;
@@ -110,6 +111,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
         code: items.code,
         name: items.name,
         description: items.description,
+        categoryName: sql<string | null>`COALESCE(${parentCategory.name}, ${itemCategories.name})`,
         supplierItemCode: items.supplierItemCode,
         customerItemCode: items.customerItemCode,
         dsgcItemNumber: items.dsgcItemNumber,
@@ -119,6 +121,8 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
         isPerishable: items.isPerishable,
       })
       .from(items)
+      .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
+      .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
       .where(eq(items.isActive, true))
       .orderBy(items.code)) as WrrItemOption[];
 
@@ -140,6 +144,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
           code: items.code,
           name: items.name,
           description: items.description,
+          categoryName: sql<string | null>`COALESCE(${parentCategory.name}, ${itemCategories.name})`,
           customerItemCode: items.customerItemCode,
           uom: items.uom,
           volumeCbm: items.volumeCbm,
@@ -147,6 +152,8 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
           isPerishable: items.isPerishable,
         })
         .from(items)
+        .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
+        .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
         .where(eq(items.isActive, true))
         .orderBy(items.code)) as Array<Omit<WrrItemOption, "supplierItemCode" | "dsgcItemNumber">>;
 
