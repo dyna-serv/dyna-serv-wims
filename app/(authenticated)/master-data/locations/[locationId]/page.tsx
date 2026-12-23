@@ -22,6 +22,7 @@ import { DetailCard, DetailPageHeader, DetailSectionHeading } from "@/components
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
 import { formatDate, formatDateTime } from "@/lib/user-settings/format";
 import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
+import { createCycleCountAction } from "@/app/(authenticated)/inventory/actions";
 
 const LEDGER_PAGE_SIZE = 20;
 
@@ -51,11 +52,12 @@ export default async function LocationDetailPage({
     notFound();
   }
 
-  const [location, canManage, inventory, handlingUnits] = await Promise.all([
+  const [location, canManage, canCreateCount, inventory, handlingUnits] = await Promise.all([
     getLocation(db, locationId),
     requirePermission(resolver, "locations.manage").then(
       (r) => r.kind === "authorized",
     ),
+    requirePermission(resolver, "cycle_count.create").then((r) => r.kind === "authorized"),
     inventoryPerm.kind === "authorized"
       ? getLocationInventory(db, locationId)
       : Promise.resolve({ rows: [], itemCount: 0, totalUnits: 0, totalBoxes: 0, occupiedCbm: 0 }),
@@ -97,6 +99,7 @@ export default async function LocationDetailPage({
         subtitle={<span className="capitalize">{location.locationType.replace(/_/g, " ")} — Zone {location.zone}</span>}
         actions={<>
           {canManage && <Link href={`/master-data/locations/${locationId}/edit`} className={MASTER_DATA_PRIMARY_ACTION}>Edit</Link>}
+          {canCreateCount && <form action={createCycleCountAction}><input type="hidden" name="locationId" value={locationId} /><button type="submit" title="Starts the existing stock-count and reconciliation flow. No quantities change until that workflow is approved and posted." className={MASTER_DATA_SECONDARY_ACTION}>Clear location stock</button></form>}
           <Link href={location.label ? `/enrollment?tab=locations&view=map&label=${encodeURIComponent(location.label)}` : "/enrollment?tab=locations"} className={MASTER_DATA_SECONDARY_ACTION}>
             <MapPinned size={16} aria-hidden="true" />
             View on map

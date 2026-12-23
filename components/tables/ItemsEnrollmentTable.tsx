@@ -9,6 +9,7 @@ import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
+import { DeleteMasterRecord } from "./DeleteMasterRecord";
 
 export function ItemsEnrollmentTable({
   data,
@@ -126,11 +127,12 @@ export function ItemsEnrollmentTable({
             >
               View
             </Link>
+            {canManage && <DeleteMasterRecord target="material" id={item.id} name={item.name} />}
           </div>
         );
       },
     },
-  ], [formatDate]);
+  ], [formatDate, canManage]);
 
   return (
     <DataTable

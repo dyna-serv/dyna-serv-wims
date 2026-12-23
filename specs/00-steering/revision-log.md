@@ -4383,3 +4383,17 @@ Supabase-owned schema ACL. Applied
 claim directly. Live inspection confirmed the function remains owned by
 `notification_outbox_definer`, remains `SECURITY DEFINER`, and no longer calls
 `auth.uid()`. Pick/dispatch behavior and actor attribution are unchanged.
+
+## 2026-12-23 — Guarded hard deletion and Location stock reconciliation
+
+Approved and implemented the Spec 06 amendment for hard-delete controls on
+Organizations, Materials, and Locations, plus a Location stock-count entry
+point. Deletion requires the existing manage capability, a reason, and
+server-side reference checks inside an RLS transaction; any FK or existing
+audit reference blocks removal, and no dependent record is cascaded. Eligible
+deletions write a critical audit event in the same transaction. The Location
+control invokes the existing cycle-count action and does not alter stock
+balances directly. Apple HIG topics reviewed: Entering Data, Alerts, Action
+Sheets, and Feedback; local `/ui-ux-pro-max` guidance was reviewed. Focused unit
+tests and TypeScript passed. Real-PostgreSQL concurrency/rollback tests and
+hands-on responsive/accessibility review remain open.

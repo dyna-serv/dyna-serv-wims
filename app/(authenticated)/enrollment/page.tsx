@@ -263,10 +263,11 @@ async function LocationsTab({
   selectedLabel?: string;
   selectedLocationId?: string;
 }) {
-  const [canManage, locReadResult] = await Promise.all([
+  const [canManage, canCreateCount, locReadResult] = await Promise.all([
     requirePermission(resolver, "locations.manage").then(
       (r) => r.kind === "authorized",
     ),
+    requirePermission(resolver, "cycle_count.create").then((r) => r.kind === "authorized"),
     requirePermission(resolver, "locations.read"),
   ]);
 
@@ -320,7 +321,7 @@ async function LocationsTab({
     <div className="mt-4">
       <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} canManage={canManage} />
       <div className="mt-4">
-      <LocationsEnrollmentTable data={rows} canManage={canManage} search={search} />
+        <LocationsEnrollmentTable data={rows} canManage={canManage} canCreateCount={canCreateCount} search={search} />
       </div>
     </div>
   );

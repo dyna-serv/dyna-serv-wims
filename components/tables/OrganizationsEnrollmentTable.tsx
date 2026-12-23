@@ -23,6 +23,7 @@ const ROLE_FILTER_OPTIONS = Object.entries(ROLE_BADGE_STYLES).map(([value, style
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
+import { DeleteMasterRecord } from "./DeleteMasterRecord";
 
 export function OrganizationsEnrollmentTable({
   data,
@@ -181,11 +182,12 @@ export function OrganizationsEnrollmentTable({
             >
               View
             </Link>
+            {canManage && <DeleteMasterRecord target="organization" id={party.id} name={party.name} />}
           </div>
         );
       },
     },
-  ], [formatDate]);
+  ], [formatDate, canManage]);
 
   return (
     <DataTable

@@ -8,6 +8,8 @@ import { DataTable } from "./DataTable";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
+import { DeleteMasterRecord } from "./DeleteMasterRecord";
+import { createCycleCountAction } from "@/app/(authenticated)/inventory/actions";
 
 function displayLocationField(value: unknown): string | null {
   if (typeof value !== "string") return value == null ? null : String(value);
@@ -18,10 +20,12 @@ function displayLocationField(value: unknown): string | null {
 export function LocationsEnrollmentTable({
   data,
   canManage = false,
+  canCreateCount = false,
   search = "",
 }: {
   data: LocationMapRow[];
   canManage?: boolean;
+  canCreateCount?: boolean;
   search?: string;
 }) {
   const tableSearch = useEnrollmentTableSearch(search);
@@ -178,11 +182,16 @@ export function LocationsEnrollmentTable({
             >
               View
             </Link>
+            {canCreateCount && <form action={createCycleCountAction}>
+              <input type="hidden" name="locationId" value={loc.id} />
+              <button type="submit" title="Starts the existing stock-count and reconciliation flow. No quantities change until that workflow is approved and posted." className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-3 text-sm font-semibold text-on-surface hover:bg-surface-variant focus-visible:outline-2 focus-visible:outline-brand-navy">Clear location stock</button>
+            </form>}
+            {canManage && <DeleteMasterRecord target="location" id={loc.id} name={loc.label || "Unmapped location"} />}
           </div>
         );
       },
     },
-  ], []);
+  ], [canManage, canCreateCount]);
 
   return (
     <DataTable
@@ -236,6 +245,8 @@ export function LocationsEnrollmentTable({
               <div className="absolute right-0 top-full z-20 mt-1 flex min-w-48 flex-col gap-1 rounded-xl border border-border bg-surface p-2 shadow-elevation-2">
                 {location.isMapped && location.label && <Link href={`/enrollment?tab=locations&view=map&id=${encodeURIComponent(location.id)}`} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-primary">Locate on map</Link>}
                 <Link href={`/master-data/locations/${location.id}`} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-primary">View location details</Link>
+                {canCreateCount && <form action={createCycleCountAction} className="px-2"><input type="hidden" name="locationId" value={location.id} /><button type="submit" title="Starts the existing stock-count and reconciliation flow. No quantities change until that workflow is approved and posted." className="inline-flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-semibold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-primary">Clear location stock</button></form>}
+                {canManage && <div className="px-2 py-1"><DeleteMasterRecord target="location" id={location.id} name={label} /></div>}
               </div>
             </details>
           </article>
