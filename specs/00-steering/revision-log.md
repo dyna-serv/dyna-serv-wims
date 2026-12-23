@@ -4595,3 +4595,25 @@ creation uses the saved Stage 1 value. Added nullable `ip_number` to the draft
 content table in migration `20261223145852`; the configured Supabase database
 column and migration are verified. Focused pallet form and draft action tests
 pass, along with TypeScript and `git diff --check`.
+
+## 2026-12-23 — Pick List quantity input capped at stock
+
+Product Owner requested that manually entered Pick List box quantities cannot
+exceed available stock and that the native number spinner be replaced with
+minus/plus controls. The input now caps at available boxes after subtracting
+same-item demand on other lines. DRA-imported shortages remain visible for
+review under the existing source-demand contract. Focused quantity-control
+tests and TypeScript pass; the existing broad component test file still has
+unrelated React Aria selection failures.
+
+## 2026-12-23 — Pick List reservation expiry-trigger identity fix
+
+Production Postgres logs showed Pick List generation failing in
+`guard_expiry_commitment_line_acknowledgement()` with `permission denied for
+schema auth`. The security-definer expiry writer role can execute `auth.uid()`
+but hosted Supabase does not retain its direct `auth` schema USAGE grant. Added
+the restricted postgres-owned `expiry_policy_actor_id()` helper and routed all
+expiry-writer actor checks through it. Applied migrations
+`20261223152921`–`20261223153309`; verified the affected trigger and every
+expiry-writer function no longer call `auth.uid()` directly, and the writer
+role can execute the helper.

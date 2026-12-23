@@ -4,6 +4,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { evaluateExpiry, type ExpiryPolicy, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
 import { PackConversionSummary } from "@/components/inventory/PackConversionSummary";
+import { BoxQuantityControl, capBoxesInput } from "./BoxQuantityControl";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
@@ -768,11 +769,20 @@ export function MultiItemPickListDraft({
     };
   });
 
+  const maxBoxesForLine = (lineId: string) => {
+    const detail = lineDetails.find(({ line }) => line.id === lineId);
+    if (!detail?.item) return 0;
+    const otherLineDemand = lineDetails
+      .filter(({ line }) => line.id !== lineId && line.itemId === detail.item?.itemId)
+      .reduce((sum, other) => sum + (other.requestedBoxes ?? 0), 0);
+    return Math.max(0, detail.totalAvailableBoxes - otherLineDemand);
+  };
+
   const handleBoxesChange = (lineId: string, val: string) => {
     const detail = lineDetails.find(({ line }) => line.id === lineId);
-    const parsed = Number(val);
-    const nextValue = val;
-    const nextRequestedBoxes = parsed;
+    const maximum = maxBoxesForLine(lineId);
+    const nextValue = capBoxesInput(val, maximum);
+    const nextRequestedBoxes = nextValue === "" ? Number.NaN : Number(nextValue);
     let manualAllocationsPatch: DraftLine["manualAllocations"] | undefined;
     if (detail?.line.manualSplit && detail.item && Number.isInteger(nextRequestedBoxes) && nextRequestedBoxes > 0) {
       const previousRequestedBoxes = Number(detail.line.boxes);
@@ -1397,7 +1407,8 @@ export function MultiItemPickListDraft({
                     <div className="grid grid-cols-2 gap-2">
                       <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                         Qty (Boxes)
-                        <input value={line.boxes} onChange={(event) => handleBoxesChange(line.id, event.target.value)} type="number" min="1" step="1" disabled={!canEditLines || !item} className="h-11 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-right font-mono text-base text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/10 disabled:bg-slate-50" placeholder="0" />
+                        <BoxQuantityControl itemNumber={lines.findIndex((entry) => entry.id === line.id) + 1} value={line.boxes} maximum={maxBoxesForLine(line.id)} onChange={(value) => handleBoxesChange(line.id, value)} disabled={!canEditLines || !item} />
+                        <span id={`box-limit-${line.id}`} className="font-body text-xs font-normal text-slate-600">{maxBoxesForLine(line.id)} boxes available</span>
                       </label>
                       <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                         Qty (Units)
