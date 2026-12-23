@@ -21,19 +21,20 @@ describe("PalletQrScanInput", () => {
     fireEvent.change(input, { target: { value: "PAL-20261215-000001" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(screen.getByRole("status")).toHaveTextContent(/checking verification/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/checking the scanned pallet id/i);
     expect(submit).toHaveBeenCalledOnce();
     expect(input).toHaveAttribute("name", "scannedPalletId");
   });
 
-  it("rejects a different QR in the visible scan feedback", () => {
+  it("does not label another scanned Pallet ID as a mismatch before server lookup", () => {
     render(<PalletQrScanInput palletId="PAL-20261215-000001" />);
     const input = screen.getByRole("textbox", { name: "Pallet" });
 
     fireEvent.change(input, { target: { value: "PAL-OTHER" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(screen.getByRole("status")).toHaveTextContent(/does not match/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/checking the scanned pallet id/i);
+    expect(screen.queryByText("PAL-20261215-000001")).not.toBeInTheDocument();
   });
 
   it("accepts the same Pallet ID from the camera scanner", () => {
@@ -42,7 +43,7 @@ describe("PalletQrScanInput", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Simulate camera scan" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent(/checking verification/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/checking the scanned pallet id/i);
     expect(screen.getByRole("textbox", { name: "Pallet" })).toHaveValue("PAL-20261215-000001");
     return waitFor(() => expect(submit).toHaveBeenCalledOnce());
   });

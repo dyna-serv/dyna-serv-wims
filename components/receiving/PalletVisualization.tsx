@@ -119,8 +119,8 @@ export function PalletVisualization({ rows, label = "Pallet contents", compact =
         <g>
           {blocks.slice().sort((a, b) => b.row - a.row || a.column - b.column).map((block) => {
             const placement = block.placement;
-            const x = placement ? 42 + placement.x * 1.9 + placement.y * 0.72 : 78 + block.column * 60 + block.row * 20;
-            const y = placement ? 190 - placement.y * 0.43 - placement.z * 1.15 : 190 - block.row * 16 - block.layer * 42;
+            const x = placement ? 56 + placement.x * 1.62 + placement.y * 0.9 : 78 + block.column * 60 + block.row * 20;
+            const y = placement ? 188 - placement.y * 0.54 - placement.z * 1.15 : 188 - block.row * 12 - block.layer * 42;
             const width = placement ? Math.max(12, placement.length * 1.9) : 50;
             const height = placement ? Math.max(12, placement.height * 1.15) : 40;
             const depth = placement ? Math.max(8, placement.width * 0.72) : 18;

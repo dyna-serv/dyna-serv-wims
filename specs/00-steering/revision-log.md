@@ -4617,3 +4617,24 @@ expiry-writer actor checks through it. Applied migrations
 `20261223152921`–`20261223153309`; verified the affected trigger and every
 expiry-writer function no longer call `auth.uid()` directly, and the writer
 role can execute the helper.
+
+## 2026-12-23 — Dispatch route missing discrepancy schema
+
+Production Postgres logs showed the dispatch page's `getOutboundPalletBoard`
+query failing because `public.outbound_pallet_discrepancies` did not exist,
+although the route and source-specific recovery actions already referenced it.
+Added the missing discrepancy and append-only event tables, indexes, and
+dispatch RBAC policies in migration `20261223160000`. Applied the migration to
+the configured Supabase project and verified both relations and authenticated
+table privileges exist; the dispatch manifest query now parses and runs.
+
+## 2026-12-23 — Receiving Step 4 scans any Pallet ID
+
+Product Owner requested QR-driven pallet identification instead of a prompt to
+scan one specifically displayed pallet. Step 4 now accepts a scan without
+client-side comparison to the currently open draft; the server matches the QR
+to its staged pallet in the same WRR and opens that pallet for confirmation.
+The screen explains the automatic match and no longer shows the current draft's
+Pallet ID as the expected input before scanning. Reviewed Apple HIG Design
+Principles, Accessibility, and Layout guidance; kept scanner and keyboard input
+available with explicit live status feedback.

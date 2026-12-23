@@ -6,7 +6,7 @@ import { normalisePalletId } from "@/lib/receiving/loop-rules";
 
 type PlacementLine = { itemName: string; lotNumber: string; locationLabel: string; cartonCount: number };
 
-export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 1, batchTotal = 1, placementLines = [], autoConfirm = false }: { palletId: string; initialValue?: string; batchOrdinal?: number; batchTotal?: number; placementLines?: PlacementLine[]; autoConfirm?: boolean }) {
+export function PalletQrScanInput({ palletId, initialValue = "", placementLines = [], autoConfirm = false }: { palletId: string; initialValue?: string; placementLines?: PlacementLine[]; autoConfirm?: boolean }) {
   const verified = normalisePalletId(initialValue) === normalisePalletId(palletId);
   const [value, setValue] = useState(initialValue);
   const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue) && !verified);
@@ -32,23 +32,23 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
       <header className="space-y-1">
         {verified ? (
           <h2 id="pallet-qr-heading" className="font-heading text-body-lg font-bold text-status-success-strong">
-            Pallet{batchTotal > 1 ? ` ${batchOrdinal} of ${batchTotal}` : ""} verified
+            Pallet verified
           </h2>
         ) : (
           <>
-            <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block font-heading text-body-lg font-bold text-on-surface">Scan any pallet QR to confirm.</label>
-            <p id="pallet-qr-help" className="font-body text-body-md text-text-grey">Pallets can be scanned in any order.</p>
+            <label id="pallet-qr-heading" htmlFor="scanned-pallet-id" className="block font-heading text-body-lg font-bold text-on-surface">Scan a Pallet ID</label>
+            <p id="pallet-qr-help" className="font-body text-body-md text-text-grey">Scan any pallet in this WRR. The system will identify it and open the matching pallet automatically.</p>
           </>
         )}
         {verified && <p role="status" aria-live="polite" className="font-body text-body-md font-semibold text-status-success-strong">Confirming the saved contents and locations…</p>}
       </header>
 
-      <div className="rounded-lg border border-outline-variant/60 bg-background p-3 sm:p-4">
+      {verified && <div className="rounded-lg border border-outline-variant/60 bg-background p-3 sm:p-4">
         <p className="font-label text-body-md font-semibold text-text-grey">Pallet ID</p>
         <p className="mt-1 break-all font-mono text-body-lg font-bold leading-snug text-on-surface">{palletId}</p>
-      </div>
+      </div>}
 
-      {placementLines.length > 0 && (
+      {verified && placementLines.length > 0 && (
         <details open={verified} className="rounded-lg border border-outline-variant/50 p-3 sm:p-4">
           <summary className="min-h-11 cursor-pointer font-heading text-body-md font-bold text-on-surface">
             Contents and destination ({placementLines.length})
@@ -94,12 +94,10 @@ export function PalletQrScanInput({ palletId, initialValue = "", batchOrdinal = 
           placeholder="Scan pallet QR"
           className="min-h-14 w-full rounded-lg border-2 border-outline-variant bg-surface-white px-3 font-mono text-body-md text-on-surface placeholder:text-text-grey focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         />
-        <p id="pallet-qr-status" role="status" aria-live="polite" className={`font-body text-body-md font-semibold ${scanAttempted ? "text-error" : "text-text-grey"}`}>
+        <p id="pallet-qr-status" role="status" aria-live="polite" className="font-body text-body-md font-semibold text-text-grey">
           {scanAttempted
-              ? normalisePalletId(value) === normalisePalletId(palletId)
-              ? "Pallet QR matches. Checking verification…"
-              : "This QR does not match the pallet shown above. Scan the correct pallet label."
-            : "Waiting for this pallet's QR scan."}
+              ? "Checking the scanned Pallet ID…"
+              : "Ready to identify the next pallet."}
         </p>
         <ReceivingCameraScanner onScanSubmitted={acceptScan} />
       </>}

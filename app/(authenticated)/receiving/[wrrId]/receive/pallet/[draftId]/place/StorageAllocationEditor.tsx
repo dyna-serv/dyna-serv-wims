@@ -45,7 +45,7 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
   const totalCartons = contents.reduce((sum, content) => sum + content.cartonCount, 0);
   const totalCbm = contents.reduce((sum, content) => sum + content.cartonCount * (Number(content.unitCbm) || 0), 0);
   const orderedBatchPallets = useMemo(
-    () => [...batchPallets].sort((a, b) => Number(b.id === currentDraftId) - Number(a.id === currentDraftId)),
+    () => [...batchPallets].sort((a, b) => Number(a.id === currentDraftId) - Number(b.id === currentDraftId)),
     [batchPallets, currentDraftId],
   );
 

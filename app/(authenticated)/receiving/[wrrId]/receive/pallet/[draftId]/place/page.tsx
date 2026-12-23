@@ -331,8 +331,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${result.code}&requestId=${encodeURIComponent(input.idempotencyKey)}&scannedPalletId=${encodeURIComponent(input.scannedPalletId)}&batchTotal=${encodeURIComponent(batchTotalParam)}${expiryReviewKey ? `&reviewKey=${encodeURIComponent(expiryReviewKey)}` : ""}${result.reference ? `&reference=${encodeURIComponent(result.reference)}` : ""}`);
   }
 
-  const batchSuffix = batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
-  const stepLabel = currentStep === "location" ? `Location assignment · Step 2 of 4${batchSuffix}` : `Confirmation · Step 4 of 4${batchSuffix}`;
+  const batchSuffix = currentStep === "location" && batchTotal > 1 ? ` · pallet ${batchOrdinal} of ${batchTotal}` : "";
+  const stepLabel = currentStep === "location" ? `Location assignment · Step 2 of 4${batchSuffix}` : `Confirmation · Step 4 of 4${batchTotal > 1 ? " · scan any pallet" : ""}`;
   const groupingHref = `/receiving/${wrrId}/receive/pallet/new?editDraftId=${encodeURIComponent(draftId)}`;
   const locationHref = `/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}&edit=1${palletVerified ? `&scannedPalletId=${encodeURIComponent(draft.palletId)}` : ""}`;
   const labelHref = `/receiving/${wrrId}/receive/pallet/${draftId}/label?requestId=${encodeURIComponent(requestId)}&batchTotal=${batchTotal}`;
@@ -386,7 +386,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {!editingAllocations && <>
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} batchOrdinal={batchOrdinal} batchTotal={batchTotal} placementLines={placementLines} autoConfirm={palletVerified && !query.error} />
+        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} placementLines={placementLines} autoConfirm={palletVerified && !query.error} />
       </>}
 
       {!editingAllocations && !palletVerified && <>
