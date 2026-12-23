@@ -902,7 +902,14 @@ export async function commitWithdrawal(
     } catch (notificationError) {
       console.error("[notifications] pick audience fan-out failed", notificationError);
     }
-    await emitLowStockAlerts();
+    // The reservation is already committed at this point. Low-stock
+    // notifications are a secondary side effect and must not turn a confirmed
+    // Pick List into a reported failure (which would invite a duplicate retry).
+    try {
+      await emitLowStockAlerts();
+    } catch (notificationError) {
+      console.error("[notifications] low-stock alert fan-out failed after pick-list generation", notificationError);
+    }
   }
   return rlsResult.value;
 }

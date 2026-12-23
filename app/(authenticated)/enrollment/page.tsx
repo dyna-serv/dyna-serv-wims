@@ -39,13 +39,12 @@ import {
 
 const PAGE_SIZE = 25;
 
-type TabKey = "parties" | "items" | "locations" | "migration";
+type TabKey = "parties" | "items" | "locations";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "parties", label: "Organizations" },
   { key: "items", label: "Material" },
   { key: "locations", label: "Locations" },
-  { key: "migration", label: "Data Migration" },
 ];
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -78,12 +77,6 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
 
   const resolver = await createPageResolver();
   if (tabParam === "migration") redirect("/migration");
-  const [migrationParty, migrationItem, migrationLocation] = await Promise.all([
-    requirePermission(resolver, "parties.manage"),
-    requirePermission(resolver, "items.manage"),
-    requirePermission(resolver, "locations.manage"),
-  ]);
-  const canOpenMigration = migrationParty.kind === "authorized" && migrationParty.context.activeRoleKeys.includes("administrator") && migrationItem.kind === "authorized" && migrationLocation.kind === "authorized";
 
   // Gate: parties.read required — show forbidden message (not 404) so the
   // route existence isn't hidden from users who simply lack the capability.
@@ -129,7 +122,6 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         className={tabListClassName}
       >
         {TABS.map((tab) => {
-          if (tab.key === "migration" && !canOpenMigration) return null;
           const isActive = tab.key === activeTab;
           const params = new URLSearchParams();
           if (tab.key !== "parties") params.set("tab", tab.key);

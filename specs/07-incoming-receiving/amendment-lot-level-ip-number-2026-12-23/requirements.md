@@ -12,9 +12,10 @@ added later from Incoming Ledger after the permit is issued.
 
 1. Remove IP Number from New WRR Header Information. Keep MAWB / MBL as an
    optional shipment-level field and preserve its existing save behavior.
-2. Add an optional IP Number input directly below Lot Number for each WRR line.
-   Save it with that WRR line and retain it through draft restore, edits, CIPL
-   import review, and receiving.
+2. Do not show an editable IP Number input in the New WRR form. Preserve
+   existing/restored or imported per-line IP values through draft handling and
+   receiving when present. Use the Incoming Ledger to enter an IP Number after
+   receipt.
 3. When a lot is created during receiving, copy the line-level IP Number to
    the canonical lot. A missing IP Number remains valid and does not block
    WRR creation or receiving.
@@ -36,8 +37,8 @@ added later from Incoming Ledger after the permit is issued.
 ## Acceptance criteria
 
 - New WRR shows MAWB / MBL in Header Information and no header IP Number.
-- Every WRR line has a separate optional IP Number input below Lot Number.
-- Draft save/restore and WRR edit preserve the line value.
+- New WRR has no editable IP Number input on the header or line form.
+- Existing/restored per-line IP values remain preserved through receiving.
 - Receiving creates the lot with that line's IP Number.
 - Incoming Ledger can add/update a missing or later-issued IP Number for an
   exact received lot, and a reload shows the saved value.

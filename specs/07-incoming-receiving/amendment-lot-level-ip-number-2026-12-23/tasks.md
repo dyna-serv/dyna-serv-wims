@@ -5,8 +5,10 @@ Status: Approved — Product/Operations Lead and Technical Lead, 2026-12-23.
 - [x] Approve requirements, design, and tasks together.
 - [x] Add nullable WRR line IP storage and schema tests; preserve old WRR
   header values without automatic reassignment.
-- [x] Remove New WRR header IP input and add the optional line field below Lot
-  Number, preserving draft, import, and edit behavior.
+- [x] Remove New WRR header IP input. **Product Owner revision, 2026-12-23:**
+  remove the editable per-line IP field from New WRR while preserving existing
+  per-line storage and draft values for receiving, plus existing WRR edit and
+  Incoming Ledger update behavior.
 - [x] Copy the WRR line IP value to the canonical lot during receiving.
 - [x] Add authorized Incoming Ledger IP edit dialog and atomic audit-backed
   server action with stale-value protection.
