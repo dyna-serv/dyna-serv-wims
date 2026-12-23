@@ -95,6 +95,8 @@ export type PickListItemRow = {
 export async function getPalletPickBoard(db: DbLike, pickListId: string) {
   const rows: Array<Record<string, unknown>> = await db.select({
     allocationId: palletPickAllocations.id,
+    pickListItemId: palletPickAllocations.pickListItemId,
+    demandQty: pickListItems.qty,
     customerItemCode: pickListItems.customerItemCode,
     internalItemCode: palletPickAllocations.itemCodeSnapshot,
     itemId: palletPickAllocations.itemId,
@@ -136,7 +138,7 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
       nextRankByItem.set(itemId, nextRank);
     }
     return ({
-    allocationId: String(row.allocationId), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"),
+    allocationId: String(row.allocationId), pickListItemId: String(row.pickListItemId), demandQty: Number(row.demandQty), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"),
     internalItemCode: String(row.internalItemCode ?? ""), itemName: String(row.itemName ?? ""), fifoRank: rankByItemLot.get(rankKey)!, lotId, lotNumber: String(row.lotNumber),
     locationId: String(row.locationId), locationLabel: String(row.locationLabel), palletId: String(row.palletId),
     allocatedCartons: Number(row.cartons), allocatedUnits: Number(row.allocatedQty),

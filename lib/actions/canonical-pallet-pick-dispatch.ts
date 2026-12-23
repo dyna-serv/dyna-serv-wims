@@ -19,6 +19,7 @@ import { locations } from "@/lib/db/schema/locations";
 import { palletAllocationMovements } from "@/lib/db/schema/pallet_allocations";
 import { outboundPalletStagingContents } from "@/lib/db/schema/outbound-staged-content";
 import { isOutboundSourceCartonCountConserved, remainingPickableCartons } from "@/lib/withdrawal/pallet-pick-conservation";
+import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
 
 const defaultDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -280,10 +281,10 @@ export async function stageCanonicalOutboundPallets(resolver: RequestAuthorizati
         .where(eq(outboundPalletManifests.pickListId, pickListId));
       const existing = manifests.filter((manifest: { status: string }) => manifest.status !== "void");
       const allocations = await db.select({ allocation: palletPickAllocations, lineId: pickListItems.id, lineQty: pickListItems.qty }).from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId)).where(and(eq(pickListItems.pickListId, pickListId), sql`${palletPickAllocations.status} <> 'voided'`)).for("update");
-      if (!allocations.length || allocations.some((row: { allocation: typeof palletPickAllocations.$inferSelect }) => row.allocation.status !== "picked" || row.allocation.quantityPicked !== row.allocation.quantityReserved)) return fail("pick_incomplete", "A short, damaged, or unpicked source allocation remains.", "Resolve every exception before creating an outbound manifest.");
-      const lineTotals = new Map<string, number>();
-      for (const row of allocations as Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string; lineQty: number }>) lineTotals.set(row.lineId, (lineTotals.get(row.lineId) ?? 0) + row.allocation.quantityPicked);
-      if (allocations.some((row: { lineId: string; lineQty: number }) => lineTotals.get(row.lineId) !== row.lineQty)) return fail("demand_mismatch", "Picked quantities do not reconcile to committed demand.", "Ask a supervisor to review the remaining demand before packing.");
+      const readiness = evaluatePalletPickReadiness((allocations as Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string }>)
+        .map(({ allocation }) => ({ pickListItemId: allocation.pickListItemId, itemCode: allocation.itemCodeSnapshot, itemName: allocation.itemCodeSnapshot, palletId: allocation.sourcePalletIdSnapshot, status: allocation.status, reservedCartons: allocation.cartonsReserved, pickedCartons: allocation.cartonsPicked, releasedCartons: allocation.cartonsReleased, reservedUnits: allocation.quantityReserved, pickedUnits: allocation.quantityPicked })),
+      [...new Map((allocations as Array<{ allocation: typeof palletPickAllocations.$inferSelect; lineId: string; lineQty: number }>).map((row) => [row.lineId, { id: row.lineId, itemCode: row.allocation.itemCodeSnapshot, qty: row.lineQty }])).values()]);
+      if (!readiness.ready) return fail("pick_incomplete", "One or more source allocations still have reserved cartons, an unresolved exception, or a demand mismatch.", "Return to Pallet picking and record or resolve each remaining source allocation.");
       const covered = new Map<string, { cartons: number; quantity: number }>();
       if (existing.length) {
         const activeSources = await db.select({ allocationId: outboundPalletManifestSources.palletPickAllocationId, cartons: outboundPalletManifestSources.cartons, quantity: outboundPalletManifestSources.quantity })

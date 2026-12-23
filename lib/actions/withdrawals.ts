@@ -958,23 +958,10 @@ export async function completeExactPick(
       if (headerRows[0].pausedAt) return { ok: false as const, errors: ["pick_list_paused"] };
 
       const lineRows = (await db
-        .select({ id: pickListItems.id, qty: pickListItems.qty })
+        .select({ id: pickListItems.id })
         .from(pickListItems)
-        .where(eq(pickListItems.pickListId, pickListId))) as Array<{ id: string; qty: number }>;
+        .where(eq(pickListItems.pickListId, pickListId))) as Array<{ id: string }>;
       if (lineRows.length === 0) return { ok: false as const, errors: ["no_pick_lines"] };
-
-      const allocations = (await db.select({ pickListItemId: palletPickAllocations.pickListItemId, status: palletPickAllocations.status, reserved: palletPickAllocations.quantityReserved, picked: palletPickAllocations.quantityPicked })
-        .from(palletPickAllocations)
-        .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
-        .where(eq(pickListItems.pickListId, pickListId))) as Array<{ pickListItemId: string; status: string; reserved: number; picked: number }>;
-      if (!allocations.length || allocations.some((allocation) => allocation.status !== "picked" || Number(allocation.picked) !== Number(allocation.reserved))) {
-        return { ok: false as const, errors: ["pallet_pick_incomplete"] };
-      }
-      const pickedByLine = new Map<string, number>();
-      for (const allocation of allocations) pickedByLine.set(allocation.pickListItemId, (pickedByLine.get(allocation.pickListItemId) ?? 0) + Number(allocation.picked));
-      if (lineRows.some((line) => Number(pickedByLine.get(line.id) ?? 0) !== Number(line.qty))) {
-        return { ok: false as const, errors: ["pallet_demand_mismatch"] };
-      }
 
       const updated = (await db
         .update(pickLists)

@@ -8,6 +8,7 @@ import { getPickList, getPalletPickBoard } from "@/lib/db/queries/withdrawals";
 import { recordCanonicalPalletPick } from "@/lib/actions/canonical-pallet-pick-dispatch";
 import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle";
 import { PalletPickPanel, type PalletPickObservation } from "../_components/PalletPickPanel";
+import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
 
 export default async function PalletPickPage({ params, searchParams }: { params: Promise<{ pickListId: string }>; searchParams: Promise<{ result?: string }> }) {
   const { pickListId } = await params;
@@ -24,7 +25,8 @@ export default async function PalletPickPage({ params, searchParams }: { params:
   const remainingAtSource = (entry: (typeof board)[number]) => Math.max(0, entry.allocatedCartons - entry.pickedCartons - entry.releasedCartons);
   const open = board.filter((entry) => (entry.status === "reserved" || entry.status === "partially_picked" || entry.status === "short") && remainingAtSource(entry) > 0);
   const unresolved = board.some((entry) => entry.status === "short" && remainingAtSource(entry) > 0);
-  const allPicked = board.length > 0 && !unresolved && open.length === 0 && board.every((entry) => entry.status === "picked" && entry.pickedCartons === entry.allocatedCartons && entry.pickedUnits === entry.allocatedUnits);
+  const readiness = evaluatePalletPickReadiness(board.map((entry) => ({ pickListItemId: entry.pickListItemId, itemCode: entry.customerItemCode, itemName: entry.itemName, palletId: entry.palletId, status: entry.status, reservedCartons: entry.allocatedCartons, pickedCartons: entry.pickedCartons, releasedCartons: entry.releasedCartons, reservedUnits: entry.allocatedUnits, pickedUnits: entry.pickedUnits })), [...new Map(board.map((entry) => [entry.pickListItemId, { id: entry.pickListItemId, itemCode: entry.customerItemCode, qty: entry.demandQty }])).values()]);
+  const allPicked = readiness.ready;
 
   async function confirmPick(observation: PalletPickObservation) {
     "use server";
