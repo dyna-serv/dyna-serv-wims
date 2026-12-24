@@ -444,24 +444,27 @@ UI guidance reviewed: Apple HIG Design principles, Writing, and Toolbars/navigat
 
 Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
 
-## Dispatch floor presentation — four-stage amendment (2026-12-24)
+## Dispatch floor presentation — three-stage amendment (2026-12-24)
 
 The `/pick-lists/[id]/dispatch` route uses the Receiving floor workspace width,
-breadcrumb treatment, connected four-step indicator, solid card surfaces,
+breadcrumb treatment, connected three-step indicator, solid card surfaces,
 scan input/camera pattern, quantity summary, and completion layout. Its stages
-are Picked Materials, QR Scanning, Verification, and Complete Dispatch. Stage
-content stays compact and mobile-first, with one full-width primary action per
-stage and a responsive desktop width.
+are Scan, Verify, and Complete. Scan combines the picked-material summary with
+source Pallet ID scanning. Stage content stays compact and mobile-first, with
+one full-width primary action per stage and a responsive desktop width.
+The picking surface keeps the summary metrics in a single row on wider screens,
+reduces excess card and section padding, and preserves readable text and
+warehouse-friendly touch target sizes.
 
-The QR step verifies the scanned source Pallet ID against current picked
-source allocations for this Pick List and displays only its exact allocated
-item/lot/carton quantities alongside the source's current remaining quantity.
-Mixed source pallets remain separate item/lot lines. Repeated or unrelated
-IDs get inline recovery feedback. Step 3 displays server-confirmed pick values
-as expected and verified quantities; it does not pretend the source scan is a
-second carton count. Scan state remains in the page while navigating between
-stages. The server action rechecks the submitted source ID set against current
-picked allocations before invoking the existing atomic dispatch command.
+The Scan step verifies each source Pallet ID against current picked source
+allocations for this Pick List and displays its exact allocated item/lot/carton
+quantities. Mixed source pallets remain separate item/lot lines. Repeated or
+unrelated IDs get inline recovery feedback. Verify displays server-confirmed
+pick values as reserved and verified quantities; it does not pretend the
+source scan is a second carton count. Scan state remains in the page while
+navigating between stages. The server action rechecks the submitted source ID
+set against current picked allocations before invoking the existing atomic
+dispatch command.
 
 After the command confirms dispatch, the success state shows Pick List and
 dispatch references, pallet/carton/unit totals, date, responsible personnel,
@@ -474,3 +477,25 @@ Guidance reviewed: current Apple HIG Layout, Accessibility, and Inputs; local
 components. Use accessible labels, status text in addition to color, readable
 focus, keyboard and touch operation, and narrow-to-wide responsive layout as
 web patterns. Apple-specific controls are not copied.
+
+## Picking source scan — compact integrated panel (2026-12-25)
+
+The Picking route presents one scan card. Its header contains only “Scan source
+pallet” and a compact verified count. Manual/handheld input and the Scan
+action share the first control row; the outlined camera action sits below.
+Until an ID matches, no allocation preview is rendered. A matching scan
+reveals one compact verification section inside the same card. It shows the
+Pallet ID once and item code, description, lot, source location, actual picked
+cartons and units, remaining cartons, and the existing explicit pick or issue
+controls. Multiple allocations on one pallet appear as compact divided rows.
+The details use one column on narrow screens and two columns at the `md`
+breakpoint. The old queue of pallet allocation cards below the scan panel is
+removed. Scan remains identification only; current server validation and
+confirmation own all physical quantity changes.
+
+Reviewed current Apple HIG Layout, Accessibility, and Text Fields guidance for
+progressive disclosure, readable responsive groupings, accessible input
+purpose, and multiple input methods. Applied `/ui-ux-pro-max` guidance for
+responsive layout, keyboard operation, nearby feedback, and 44px minimum
+targets, alongside the WIMS floor design plan. These are web patterns; no
+Apple-platform conformance is claimed.

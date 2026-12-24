@@ -4802,20 +4802,35 @@ responsive, contrast, and visual-element guidance. Applied these as accessible
 responsive web patterns under the approved Spec 07 workflow. No Apple-platform
 conformance is claimed.
 
-## 2026-12-24 — Receiving-aligned four-stage Dispatch
+## 2026-12-24 — Receiving-aligned three-stage Dispatch
 
-The active Pick List dispatch route now uses a four-stage floor flow: picked
-materials, source Pallet ID scanning, quantity verification, and dispatch
-completion. Scans are checked against this Pick List's current picked source
-allocations and repeated or unrelated IDs are rejected. Pallet cards show
-original contents alongside the exact item/lot quantities picked for dispatch.
-Stage 2 still uses the existing atomic server command, preserving supervisor
-approval, expiry acknowledgement, current allocation checks, reservation
-release, and idempotent ledger posting. The completion screen reads its
-reference, timestamp, and operator from the confirmed outgoing transaction.
-No database objects or records were changed.
+The active Pick List dispatch route uses a three-stage floor flow: Scan,
+Verify, and Complete. Scan combines the picked-material summary with source
+Pallet ID scanning. Scans are checked against this Pick List's current picked
+source allocations and repeated or unrelated IDs are rejected. Pallet cards
+show original contents alongside the exact item/lot quantities picked for
+dispatch. Complete still uses the existing atomic server command, preserving
+supervisor approval, expiry acknowledgement, current allocation checks,
+reservation release, and idempotent ledger posting. The completion screen
+reads its reference, timestamp, and operator from the confirmed outgoing
+transaction. The picking surface uses denser summary and scan cards while
+preserving readable labels and warehouse touch targets. No database objects or
+records were changed.
 
 Reviewed Apple HIG Layout, Accessibility, and Inputs; local `/ui-ux-pro-max`;
 the WIMS floor design plan; and Receiving's layout, scanner, and completion
 patterns. Applied them as responsive, accessible web patterns without claiming
 Apple-platform conformance.
+
+## 2026-12-25 — Integrated compact Picking pallet scan
+
+Picking now uses one compact scan card with Pallet ID entry first, an adjacent
+Scan action, and a secondary camera action below. Allocation previews are
+hidden before a successful scan and removed from below the panel. Matched
+Pallet ID, item/lot/location, actual picked quantities, remaining cartons, and
+existing confirmation/issue controls appear inside the same card. Server-side
+pick validation and physical quantity handling are unchanged.
+
+Reviewed Apple HIG Layout, Accessibility, and Text Fields; local
+`/ui-ux-pro-max`; and the approved WIMS floor design plan. Applied these as
+responsive web patterns, not Apple-platform conformance.

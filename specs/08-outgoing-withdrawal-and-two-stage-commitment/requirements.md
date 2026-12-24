@@ -269,31 +269,31 @@ Decision recorded 2026-12-10 (Product Owner, in conversation).
 
 Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
 
-## Approved amendment — four-stage Receiving-aligned dispatch review (2026-12-24)
+## Approved amendment — three-stage Receiving-aligned dispatch review (2026-12-24)
 
-This amendment supersedes the 2026-12-24 dispatch UI clarification where it
-conflicts with these steps. The dispatch floor surface presents four stages:
+This amendment supersedes the four-stage dispatch UI clarification where it
+conflicts with these steps. The dispatch floor surface presents three stages:
 
-1. **Picked Materials** summarizes the selected Pick List and its confirmed
-   source allocations, with item/lot, carton, unit, and location totals. It
-   enters without a generic blocked warning; actual exceptions remain inline.
-2. **QR Scanning** accepts camera, handheld, or manual source Pallet ID input.
-   Each scan must match a source pallet with picked cartons in this Pick List;
-   unknown, unrelated, and repeated scans are rejected. A scan identifies the
-   source pallet but never implies that every carton on it is dispatched. The
-   detailed card shows WIMS and customer item codes, description/category,
-   item-scoped lot, source location, source remaining cartons, this Pick
-   List's picked cartons, frozen SPQ, picked units, and scan status. Mixed
-   source pallets show each allocated item/lot separately.
-3. **Verification** summarizes scanned source identities and compares the
-   server-confirmed picked cartons and units against the values being sent.
-   Scan evidence does not replace or alter the existing picked-quantity,
-   source-conservation, readiness, or supervisor-approval checks. Workers can
-   return to scan or materials without losing in-page scan progress.
-4. **Complete Dispatch** uses the existing explicit, online Stage 2 command.
-   The success surface appears only after that command confirms the inventory
-   transaction and reservation release. It links to the Outgoing Ledger and
-   Picking Queue and expands per-source item/lot quantities.
+1. **Scan** combines the Pick List summary and confirmed source allocations
+   with camera, handheld, or manual source Pallet ID input. Each scan must
+   match a source pallet with picked cartons in this Pick List; unknown,
+   unrelated, and repeated scans are rejected. A scan identifies the source
+   pallet but never implies that every carton on it is dispatched. The compact
+   allocation cards show item/lot, carton, unit, source location, and scan
+   status. Original pallet contents and this Pick List's exact allocations are
+   shown after verification. Mixed source pallets show each allocated
+   item/lot separately.
+2. **Verify** summarizes scanned source identities and server-confirmed picked
+   cartons and units. Scan evidence does not replace or alter the existing
+   picked-quantity, source-conservation, readiness, or supervisor-approval
+   checks. Workers can return to Scan without losing in-page scan progress.
+3. **Complete** uses the existing explicit, online Stage 2 command. The success
+   surface appears only after that command confirms the inventory transaction
+   and reservation release. It links to the Outgoing Ledger and Picking Queue
+   and expands per-source item/lot quantities.
+4. The picking surface SHALL use compact vertical spacing and a single-row
+   desktop summary where the viewport allows, while retaining readable labels
+   and touch targets suitable for warehouse use.
 
 The scan surface is a second source-identity check for the operator. It adds
 no carton-level scan, outbound pallet identity, quantity write, inventory
@@ -307,3 +307,28 @@ UI review: Apple HIG Layout, Accessibility, and Inputs; local
 step indicator, camera scan, confirmation card, and completion patterns.
 Apply relevant guidance as responsive accessible web behavior, preserving
 WIMS workflow and brand contracts; no Apple-platform conformance is claimed.
+
+## Approved amendment — compact integrated source-pallet scan panel (2026-12-25)
+
+1. The Picking scan surface SHALL present one compact card with the heading
+   **Scan source pallet**, a concise verified-allocation count, a Pallet ID
+   entry field and adjacent Scan action, then a secondary outlined camera
+   action below the manual input. The field SHALL accept handheld scanner
+   keyboard input and manual entry.
+2. Before a successful scan, the card SHALL show no pallet allocation previews
+   or pallet information rows. After a successful match, the same card SHALL
+   reveal the scanned Pallet ID once and compact matching allocation details:
+   Item Code, Description, Lot, Source Location, Picked Cartons, Units, and
+   Remaining Cartons. Use one column on narrow screens and two columns at
+   suitable wider widths. Multiple allocations for one pallet remain compact
+   separated rows.
+3. A QR scan SHALL only identify and reveal the matching allocation. It SHALL
+   NOT confirm a pick, dispatch inventory, alter quantities, or change the
+   existing validation, partial-pick, discrepancy, approval, or ledger logic.
+   Confirmation and issue controls remain explicit and server-authoritative.
+4. Allocation previews SHALL NOT be rendered as a separate list beneath the
+   scanning card. Scan feedback and matched verification details stay within
+   the card; the ID and picked quantity SHALL NOT be repeated in another card.
+
+Approval: Product Owner User, explicit implementation request, 2026-12-25;
+second approver System standing approval convention, 2026-12-25.

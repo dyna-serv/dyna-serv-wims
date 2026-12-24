@@ -441,10 +441,13 @@ Approval: Product Owner User, explicit request in conversation, 2026-12-24; seco
 - Applied the repository `ui-ux-pro-max` skill guidance for accessible names and keyboard access, responsive layouts without horizontal overflow, and touch targets of at least 44px.
 - The native Apple camera/navigation patterns are not applicable to this web surface; the existing WIMS camera scanner and design tokens remain authoritative.
 
-## Approved task amendment — four-stage Receiving-aligned dispatch UI (2026-12-24)
+## Approved task amendment — three-stage Receiving-aligned dispatch UI (2026-12-24)
 
-- [x] Reuse Receiving layout patterns for a four-stage Picked Materials → QR
-      Scanning → Verification → Complete Dispatch flow.
+- [x] Reuse Receiving layout patterns for a three-stage Scan → Verify →
+      Complete flow, with the picked-material summary included in Scan.
+- [x] Tighten the picking screen's header, summary, and scan card spacing;
+      keep summary metrics in one row on wider screens and preserve usable
+      touch targets.
 - [x] Scan and match each picked source Pallet ID to this Pick List; reject
       unrelated and duplicate scans while showing the exact picked item/lot
       allocations and current source remainder.
@@ -456,6 +459,23 @@ Approval: Product Owner User, explicit request in conversation, 2026-12-24; seco
 - [x] Product/Operations Lead approval — User, explicit implementation request,
       2026-12-24.
 - [x] Technical approval — System standing approval convention, 2026-12-24.
+
+Implementation and browser verification evidence remain distinct from this
+specification approval.
+
+## Approved task amendment — integrated Picking QR scan panel (2026-12-25)
+
+- [x] Put manual and handheld Pallet ID input first, with Scan beside it and
+      the outlined camera action beneath.
+- [x] Keep the scan heading and verified count concise; remove pallet previews
+      before scan and remove the allocation queue below the scan card.
+- [x] Reveal matched pallet details and existing explicit quantity/issue
+      controls inside the same card, using compact responsive detail rows.
+- [x] Preserve scan matching, partial-pick and issue validation, server-side
+      pick confirmation, supervisor review, dispatch, and ledger behavior.
+- [x] Product Owner approval — User, explicit implementation request,
+      2026-12-25.
+- [x] Technical approval — System standing approval convention, 2026-12-25.
 
 Implementation and browser verification evidence remain distinct from this
 specification approval.

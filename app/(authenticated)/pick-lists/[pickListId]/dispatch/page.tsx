@@ -163,8 +163,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
       : "Supervisor approval of the confirmed pick summary is required before dispatch.";
 
   return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-[960px] bg-slate-50 px-4 pb-8 pt-4 text-slate-950 sm:px-5">
-    <PageBreadcrumb backHref={`/pick-lists/${pickListId}/pick/pallets`} backLabel="Picking" currentLabel={pickList.pickListNumber} monoCurrent className="mb-4" />
-    <header className="mb-3"><h1 className="font-heading text-title-lg font-bold text-brand-navy">Dispatch</h1><p className="font-mono text-body-sm text-text-grey">{pickList.pickListNumber}</p></header>
+    <PageBreadcrumb backHref={`/pick-lists/${pickListId}/pick/pallets`} backLabel="Pick list review" className="mb-4" />
     {actionResult === "error" && <p role="alert" className="mb-3 rounded-xl border border-status-held/40 bg-status-held/5 p-3 font-body text-body-sm">{actionMessage[actionReason ?? ""] ?? "Dispatch was not confirmed. Refresh to review the current Pick List status."}</p>}
     {actionResult === "resumed" && <p role="status" className="mb-3 rounded-xl border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Pick List resumed. Source allocations were rechecked.</p>}
     {actionResult === "released" && <p role="status" className="mb-3 rounded-xl border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Reservations released. Review the original demand and create a replacement Pick List.</p>}
