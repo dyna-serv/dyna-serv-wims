@@ -1520,6 +1520,15 @@ export function MultiItemPickListDraft({
         <button type="button" disabled={!canEditLines} onClick={addLine} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 font-label text-sm font-bold text-brand-navy disabled:opacity-50">
           <PackagePlus size={16} aria-hidden="true" /> Add item line
         </button>
+        {generationError && (
+          <div role="alert" className="mt-3 flex w-full items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-900">
+            <AlertCircle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-label text-sm font-bold">Pick List not created</p>
+              <p className="mt-1 font-body text-sm leading-5">{generationError}</p>
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap items-end justify-end gap-3">
           {overrideDetails.length > 0 ? (
             <div className="flex flex-wrap items-end justify-end gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -1554,7 +1563,6 @@ export function MultiItemPickListDraft({
               {!request && generationBlocker && <p className="max-w-sm text-right font-body text-xs text-amber-700">{generationBlocker}</p>}
               {request && <form action={generateDirect} className="flex flex-wrap items-end gap-3">
                 <ExpiryAcknowledgementFields lines={expiryReviewLines} />
-                {generationError && <p role="alert" className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900">{generationError}</p>}
                 <input type="hidden" name="request" value={request} />
                 <PendingActionButton pendingLabel="Generating…" className="min-h-11 rounded-xl bg-brand-navy px-5 font-label font-bold text-surface-white disabled:opacity-50">Generate Pick List</PendingActionButton>
               </form>}

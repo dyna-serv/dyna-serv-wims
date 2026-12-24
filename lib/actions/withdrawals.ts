@@ -77,6 +77,7 @@ import {
   validateVmiEndCustomer,
 } from "@/lib/organizations/relationship-contract";
 import { defaultWithdrawalPackPolicy } from "@/lib/withdrawal/spq-policy";
+import { postgresErrorDetails } from "@/lib/actions/receiving-pallet-error";
 
 const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
@@ -879,6 +880,8 @@ export async function commitWithdrawal(
   } catch (error) {
     console.error("Pick-list reservation failed", error);
     const message = error instanceof Error ? error.message : "";
+    const databaseError = postgresErrorDetails(error);
+    const schemaOutdated = ["42703", "42P01", "42883"].includes(databaseError.code ?? "");
     const approvalError = [
       "approval_unavailable",
       "approval_mismatch",
@@ -895,7 +898,9 @@ export async function commitWithdrawal(
     return {
       ok: false,
       errors: [
-        message === "provisional_item_code"
+        schemaOutdated
+          ? "pick_list_schema_outdated"
+        : message === "provisional_item_code"
           ? "provisional_item_code"
           : message === "no_available_stock"
             ? "no_available_stock"

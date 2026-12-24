@@ -52,6 +52,7 @@ export async function generatePickList(
       fx_rate_required: "A current exchange rate is required before this Trading withdrawal can be created.",
       price_invalid: "The configured Trading price is invalid. Contact an administrator before retrying.",
       unable_to_reserve_stock: "Stock changed or is no longer available. Refresh the inventory and try again.",
+      pick_list_schema_outdated: "The Pick List could not be created because the database needs the latest Pick List update. No stock was reserved. Ask an administrator to apply the update, then try again.",
       pallet_traceability_incomplete: "The available pallet manifests do not cover this pick-list quantity.",
       pallet_traceability_conflict: "Pallet availability changed before the pick list was committed.",
       carton_traceability_incomplete: "The available pallet manifests do not cover this pick-list quantity.",

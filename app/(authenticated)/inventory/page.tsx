@@ -105,6 +105,10 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       primary: "The selected stock is no longer available for this Organization and location.",
       next: "Refresh inventory, select the current FIFO location, and try again.",
     },
+    pick_list_schema_outdated: {
+      primary: "The Pick List could not be created because the database needs the latest Pick List update. No stock was reserved.",
+      next: "Ask an administrator to apply the update, then try again.",
+    },
     carton_traceability_incomplete: {
       primary: "The available Pallet IDs do not cover this allocation.",
       next: "Ask a supervisor to reconcile pallet quantities for the selected lot and location, then refresh and retry.",

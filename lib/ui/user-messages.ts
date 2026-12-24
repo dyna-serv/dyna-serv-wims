@@ -129,6 +129,7 @@ export function withdrawalValidationMessages(errors: readonly string[]): string 
     if (error === "price_invalid") return "The configured Trading price is invalid. Ask an administrator to correct the rate card and try again.";
     if (error === "no_available_stock") return "No available stock matches this item and Inventory Model. Receive or locate stock first, then refresh the Pick List.";
     if (error === "insufficient_stock") return "Available stock changed or is too low for this request. Refresh inventory and adjust the requested quantity before retrying.";
+    if (error === "pick_list_schema_outdated") return "The Pick List could not be created because the database needs the latest Pick List update. No stock was reserved. Ask an administrator to apply the update, then try again.";
     if (error === "unable_to_reserve_stock") return "The stock reservation could not be confirmed. Refresh inventory and check the Pick Lists queue before trying again.";
     if (error === "invalid_pick_quantity" || error === "quantity_must_match_spq") return "The requested quantity does not match a valid whole-box quantity for this Item. Review the box quantity and try again.";
     if (error === "pallet_traceability_incomplete") return "The available stock is missing pallet source records. Complete its pallet inventory record before creating the Pick List.";

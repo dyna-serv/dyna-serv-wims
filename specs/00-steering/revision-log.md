@@ -1,5 +1,32 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-24 — Pick List reservation error and inline feedback
+
+The work Preview reservation log shows the `pick_list_items` insert failing.
+The connected database lacks `loose_unit_quantity`, `pack_policy_snapshot`,
+`superseded_at`, and `superseded_by_revision_id`, which are required by the
+existing `20261223151125_pick_list_item_pack_revision_columns.sql` migration.
+The server now classifies missing database objects as a Pick List update issue
+instead of telling the operator that stock changed. The form places a compact,
+accessible error beside the generation action and keeps the draft intact.
+The migration must be applied to a confirmed nonproduction Preview database;
+no database was changed by this code update.
+
+Reviewed Apple HIG Alerts, Layout, and Accessibility guidance and the local
+`/ui-ux-pro-max` feedback rules. Applied concise, actionable text, an icon
+and heading alongside error color, and a full-width responsive alert using
+web semantics. Apple-specific alert controls were not used.
+
+## 2026-12-24 — Two-digit receiving and inventory location positions
+
+The shared location display formatter now pads rack positions to two digits.
+Position 1, level 1 displays as `A01-1`; position 1, level 4 displays as
+`A01-4`. Legacy stored labels such as `A1-02` still resolve by their original
+level and position and display as `A02-1`. The Receiving location selector and
+Inventory queries use this formatter. Stored labels, location IDs, and stock
+allocations did not change. This updates the unpadded display choice recorded
+in the preceding location-numbering entry.
+
 ## 2026-12-24 — Receiving pallet commit label contract
 
 The pallet placement transaction now records the stored location label in
