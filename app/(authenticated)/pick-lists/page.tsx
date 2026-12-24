@@ -97,7 +97,7 @@ function parsePickListFilters(raw?: string): ColumnFiltersState {
     return parsed.flatMap((entry): ColumnFiltersState => {
       if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string") return [];
       if (entry.id === "recipient" && typeof entry.value === "string") return [{ id: entry.id, value: entry.value }];
-      if (["status", "flowType"].includes(entry.id) && Array.isArray(entry.value) && entry.value.every((value) => typeof value === "string")) return [{ id: entry.id, value: entry.value }];
+      if (["status", "flowType"].includes(entry.id) && Array.isArray(entry.value) && entry.value.every((value: unknown) => typeof value === "string")) return [{ id: entry.id, value: entry.value }];
       return [];
     });
   } catch {
