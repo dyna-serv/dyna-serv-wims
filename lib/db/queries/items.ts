@@ -372,7 +372,8 @@ export async function getActiveSupplierParties(
 ): Promise<SupplierPartyOption[]> {
   return listActivePartyOptions(
     db,
-    sql`${partyFlowRelationships.relationship}::text IN ('trading_supplier', 'vmi_customer')`,
+    sql`(${partyRoles.role}::text IN ('supplier', 'vendor') OR ${partyFlowRelationships.relationship}::text = 'vmi_customer')`,
+    new Set(["supplier"]),
   );
 }
 

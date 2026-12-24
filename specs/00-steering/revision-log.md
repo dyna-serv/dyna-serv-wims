@@ -4658,9 +4658,9 @@ was deleted as part of this fix.
 
 ## 2026-12-24 — Item origin organization selector relationship lookup
 
-The item-enrollment selector now left-joins legacy party roles and uses the
-active `trading_supplier` or `vmi_customer` relationship as the eligibility
-source, matching the approved Spec 06 contract. This prevents organizations
-with a valid active relationship but no separate legacy role row from
-disappearing from the selector. The inherited inventory model remains derived
-from that single active relationship.
+The item-enrollment selector now left-joins party roles so a valid active VMI
+Customer relationship does not require a separate legacy role row. It also
+preserves the existing active Supplier/Vendor role fallback for Trading
+organizations without a relationship row. The inherited inventory model is
+derived from the active relationship when present, or from the legacy
+Supplier/Vendor role for those Trading organizations.
