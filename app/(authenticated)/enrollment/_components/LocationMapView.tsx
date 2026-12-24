@@ -17,7 +17,6 @@ import {
 } from "@/lib/location-map/layout";
 import { getLocationCapacitySummary, getMapCellDisplayStatus, type LocationMapStatus } from "@/lib/location-map/status";
 import { toggleMapSelection } from "@/lib/location-map/selection";
-import { WarehouseRackEditor } from "./WarehouseRackEditor";
 
 const STATUS_META: Record<LocationMapStatus, { label: string; color: string; className: string }> = {
   available: { label: "Available", color: "#10B981", className: "bg-emerald-50 text-emerald-800 border-emerald-200" },
@@ -128,7 +127,6 @@ export function LocationMapView({
       .filter((row): row is LocationMapRow => Boolean(row)),
     [rowById, selectedIds],
   );
-  const selectedCells = useMemo(() => layout.cells.filter((cell) => cell.locationId && selectedIds.includes(cell.locationId)), [layout.cells, selectedIds]);
   const selectedRow = selectedRows.length === 1 ? selectedRows[0] : undefined;
   const selectedCapacity = selectedRow
     ? getLocationCapacitySummary(selectedRow.maxCbmCapacity, selectedRow.occupiedCbm)
@@ -591,8 +589,6 @@ export function LocationMapView({
           )}
         </aside>
       </div>
-
-      {canManage && <WarehouseRackEditor layout={layout} rows={rows} selectedCells={selectedCells} selectedLocation={selectedRow} />}
 
       {unmappedRows.length > 0 && unmappedStockCount > 0 && (
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4" aria-label="Unmapped locations">
