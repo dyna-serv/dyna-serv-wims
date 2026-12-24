@@ -204,7 +204,7 @@ function pgError(error: unknown): { code?: string; constraint?: string; message:
 
 type LineCtx = {
   doc: { id: string; wrrNumber: string; status: string; flowType: "vmi" | "trading" | "supplies"; vendorPartyId: string; pezaNumber: string | null; commercialInvoiceNo: string | null; ipNumber: string | null };
-  line: { id: string; itemId: string | null; expectedQty: number; committedAt: Date | null; unitCbm: number; manufactureDate: string | null; expiryDate: string | null };
+  line: { id: string; itemId: string | null; expectedQty: number; committedAt: Date | null; unitCbm: number; ipNumber: string | null; manufactureDate: string | null; expiryDate: string | null };
   item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; isActive: boolean; organizationPartyId: string | null };
 };
 
@@ -224,6 +224,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
       expectedQty: wrrItems.expectedQty,
       committedAt: wrrItems.committedAt,
       unitCbm: wrrItems.unitCbm,
+      lineIpNumber: wrrItems.ipNumber,
       manufactureDate: wrrItems.manufactureDate,
       expiryDate: wrrItems.expiryDate,
       spq: itemCatalog.spq,
@@ -243,7 +244,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
   if (!r) return null;
   return {
     doc: { id: r.docId, wrrNumber: r.wrrNumber, status: r.status, flowType: r.flowType, vendorPartyId: r.vendorPartyId, pezaNumber: r.pezaNumber ?? null, commercialInvoiceNo: r.commercialInvoiceNo ?? null, ipNumber: r.ipNumber ?? null },
-    line: { id: r.lineId, itemId: r.itemId ?? null, expectedQty: Number(r.expectedQty), committedAt: r.committedAt ?? null, unitCbm: Number(r.unitCbm), manufactureDate: r.manufactureDate ?? null, expiryDate: r.expiryDate ?? null },
+    line: { id: r.lineId, itemId: r.itemId ?? null, expectedQty: Number(r.expectedQty), committedAt: r.committedAt ?? null, unitCbm: Number(r.unitCbm), ipNumber: r.lineIpNumber ?? null, manufactureDate: r.manufactureDate ?? null, expiryDate: r.expiryDate ?? null },
     item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, isActive: Boolean(r.isActive), organizationPartyId: r.organizationPartyId ?? null },
   };
 }
@@ -1010,7 +1011,7 @@ export async function confirmReceivingLinePlacement(
         lotNumber: g.lotNumber, wrrItemId: ctx.line.id, itemId: ctx.line.itemId!, flowType: ctx.doc.flowType,
         spqSnapshot: spq,
         ownerPartyId: ctx.doc.flowType === "vmi" ? ctx.doc.vendorPartyId : null,
-        pezaNumber: ctx.doc.pezaNumber, commercialInvoiceNo: ctx.doc.commercialInvoiceNo, ipNumber: ctx.doc.ipNumber,
+        pezaNumber: ctx.doc.pezaNumber, commercialInvoiceNo: ctx.doc.commercialInvoiceNo, ipNumber: ctx.line.ipNumber ?? ctx.doc.ipNumber,
         manufactureDate: ctx.line.manufactureDate, expiryDate: ctx.line.expiryDate, status,
       }).returning({ id: lots.id });
       lotIdByGroup.set(g.id, lot.id);
