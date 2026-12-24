@@ -5,9 +5,6 @@ import "@fontsource/inter/700.css";
 import "@fontsource/jetbrains-mono/600.css";
 import "./globals.css";
 
-// Co-locate server functions with the Supabase database in Tokyo.
-export const preferredRegion = "hnd1";
-
 export const metadata: Metadata = {
   title: "Dyna-Serv WIMS",
   description: "Dyna-Serv Warehouse Inventory Management System",
