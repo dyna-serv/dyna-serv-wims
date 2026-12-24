@@ -581,7 +581,6 @@ export async function createWrr(
         console.error("Unable to record CIPL import in the audit log", { wrrId: createdWrrId, error });
       });
     }
-    await emitLowStockAlerts();
   }
   return rlsResult.value;
 }
