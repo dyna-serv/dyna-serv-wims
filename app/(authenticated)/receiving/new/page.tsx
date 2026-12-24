@@ -26,7 +26,7 @@ import { and, eq, isNull, or } from "drizzle-orm";
 // Parses FormData from the create-WRR form into the structured input shape
 // required by validateCreateWrr, then delegates to the createWrr server action.
 // Lines are encoded as `line_N_fieldName` fields with a `lineCount` summary.
-async function handleCreateWrr(formData: FormData): Promise<void> {
+async function handleCreateWrr(_previousState: { errors: string[] }, formData: FormData): Promise<{ errors: string[] }> {
   "use server";
   const actionResolver = await createPageResolver();
 
@@ -95,16 +95,16 @@ async function handleCreateWrr(formData: FormData): Promise<void> {
 
   const draftId = String(formData.get("id") ?? "");
   const refreshedDraft = await refreshWrrCreationDraft(draftId, formData);
-  if (!refreshedDraft) redirect(`/receiving/new?resumeDraftId=${encodeURIComponent(draftId)}&errors=${encodeURIComponent("The saved WRR draft could not be updated. Reload it and try again.")}`);
+  if (!refreshedDraft) return { errors: ["The draft could not be saved. Your entered values are still here; retry the save or contact an administrator if it continues."] };
 
   const result = await createWrr(actionResolver, input);
   if (result.ok) {
     redirect(`/receiving/${result.wrrId}`);
   }
 
-  // Redirect with encoded errors. The page re-reads them via searchParams.
-  const encodedErrors = encodeURIComponent(result.errors.join("|"));
-  redirect(`/receiving/new?resumeDraftId=${encodeURIComponent(draftId)}&errors=${encodedErrors}`);
+  // Return errors in-place so controlled shipment-line state and the CIPL
+  // review remain available for correction without a redirect.
+  return { errors: result.errors };
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────

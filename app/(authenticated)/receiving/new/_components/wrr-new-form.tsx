@@ -14,7 +14,7 @@
 //   specs/04-services-and-infrastructure/design.md §10 (Supabase Storage
 //     design — `cipl-documents` bucket, object path convention)
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -56,13 +56,14 @@ function CreateWrrSubmitButton({ offline, disabled }: { offline: boolean; disabl
 }
 
 interface WrrNewFormProps {
-  action: (formData: FormData) => void;
+  action: (previousState: { errors: string[] }, formData: FormData) => Promise<{ errors: string[] }>;
   vendorParties: SupplierPartyOption[];
   itemOptions: WrrItemOption[];
   canEnrollItems?: boolean;
 }
 
 export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems = false, initialDraft }: WrrNewFormProps & { initialDraft?: { id: string; payload: Record<string, string>; targetLineKey: string | null; resolvedItemId: string | null } }) {
+  const [submission, formAction] = useActionState(action, { errors: [] });
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const catalogItems = itemOptions;
@@ -184,7 +185,7 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
   const inheritedModel = selectedVendor?.defaultInventoryModel ?? "";
 
   return (
-    <form ref={formRef} action={action} className="mt-6 space-y-6">
+    <form ref={formRef} action={formAction} className="mt-6 space-y-6">
       {/* Client-generated WRR id */}
       <input type="hidden" name="id" value={wrrId} />
       <input type="hidden" name="ciplFileUrl" value={ciplFileUrl ?? ""} />
@@ -451,6 +452,10 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
           />
         </div>
       </div>
+      {submission.errors.length > 0 && <div role="alert" aria-live="assertive" className="rounded-xl border border-status-held/40 bg-status-held/5 px-4 py-3 text-status-held">
+        <p className="font-label text-label-sm font-bold">Review before staging</p>
+        <ul className="mt-1 list-inside list-disc space-y-1 font-body text-body-sm">{submission.errors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}</ul>
+      </div>}
       {draftError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{draftError}</p>}
       {savingDraft && <p role="status" className="text-sm text-text-grey">Saving WRR progress before opening item enrollment…</p>}
 
