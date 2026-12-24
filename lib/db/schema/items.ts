@@ -78,7 +78,6 @@ export const itemOrganizationLinks = pgTable("item_organization_links", {
   itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }).notNull(),
   partyId: uuid("party_id").references(() => parties.id, { onDelete: "restrict" }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   primaryKey({ columns: [table.itemId, table.partyId], name: "item_organization_links_pkey" }),
   unique("item_organization_links_item_unique").on(table.itemId),
