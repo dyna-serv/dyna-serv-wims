@@ -400,11 +400,13 @@ async function parseCiplExcel(buffer: Buffer, fileName: string, options: CiplImp
         const topVal = String(row[c] ?? "").trim().toLowerCase();
         const subVal = String(nextRow[c] ?? "").trim().toLowerCase();
         // A header may be split across two rows ("UBoT" above "P/N"), so the
-        // combined label is tried as a fallback. The top cell is tried first
-        // because a combined label defeats every exact-match synonym: a
-        // single-row header followed straight by data used to join "Item" to
-        // the first data value and leave the column unmapped.
-        const field = columnFor(topVal) ?? columnFor(`${topVal} ${subVal}`.trim());
+        // combined label is tried first when the lower cell has content. This
+        // matters for split headers such as "UBoT" above "P/N": the top cell
+        // alone looks like a generic item-code label, while the complete label
+        // identifies the customer item-code column. A normal one-row header
+        // still falls back to its top-cell label when the next row is data.
+        const combinedLabel = `${topVal} ${subVal}`.trim();
+        const field = (subVal ? columnFor(combinedLabel) : undefined) ?? columnFor(topVal) ?? columnFor(subVal);
         if (field && candidateColMap[field] === undefined) candidateColMap[field] = c;
       }
 
