@@ -46,13 +46,15 @@ export default async function OutgoingPage({
   const resolver = await createPageResolver();
 
   // Gate: pick_list.read is required for the outgoing ledger.
-  const permResult = await requirePermission(resolver, "pick_list.read");
+  const [permResult, executePermission] = await Promise.all([
+    requirePermission(resolver, "pick_list.read"),
+    requirePermission(resolver, "pick_list.execute"),
+  ]);
   if (permResult.kind !== "authorized") {
     notFound();
   }
 
-  const canExecute =
-    (await requirePermission(resolver, "pick_list.execute")).kind === "authorized";
+  const canExecute = executePermission.kind === "authorized";
   const { tab, receiptStatus, receiptUpload } = await searchParams;
   const activeTab: TabKey = tab === "ledger" ? "ledger" : "dispatch";
 
@@ -127,11 +129,10 @@ async function OutgoingLedgerTab({
   const rows: OutgoingLedgerRow[] = "rows" in ledgerResult ? ledgerResult.rows : [];
   const storage = await getStorageClient();
   const signedUrls = new Map<string, string>();
-  for (const row of rows) {
-    if (row.deliveryReceiptPath && !signedUrls.has(row.deliveryReceiptPath)) {
-      const result = await storage.from("delivery-receipts").createSignedUrl(row.deliveryReceiptPath, 60 * 60);
-      if (result.data?.signedUrl) signedUrls.set(row.deliveryReceiptPath, result.data.signedUrl);
-    }
+  const paths = [...new Set(rows.flatMap((row) => row.deliveryReceiptPath ? [row.deliveryReceiptPath] : []))];
+  if (paths.length) {
+    const { data } = await storage.from("delivery-receipts").createSignedUrls(paths, 60 * 60);
+    for (const entry of data ?? []) if (entry.path && entry.signedUrl) signedUrls.set(entry.path, entry.signedUrl);
   }
   const rowsWithReceiptUrls = rows.map((row) => ({
     ...row,

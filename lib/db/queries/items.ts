@@ -216,8 +216,8 @@ export async function listItems(
       )
     : undefined;
 
-  const rawRows = await db
-    .select({
+  const [rawRows, countRows] = await Promise.all([
+    db.select({
       id: items.id,
       code: items.code,
       name: items.name,
@@ -233,14 +233,14 @@ export async function listItems(
     .where(whereClause)
     .orderBy(desc(items.createdAt))
     .limit(limit)
-    .offset(offset);
-
-  const [countRow] = await db
-    .select({ count: sql<string>`count(*)` })
-    .from(items)
-    .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
-    .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
-    .where(whereClause);
+    .offset(offset),
+    db.select({ count: sql<string>`count(*)` })
+      .from(items)
+      .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
+      .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
+      .where(whereClause),
+  ]);
+  const [countRow] = countRows;
 
   return {
     rows: (rawRows as ItemListRow[]).map((row) => ({

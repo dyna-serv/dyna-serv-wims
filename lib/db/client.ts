@@ -1,7 +1,6 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
 import * as schema from "./schema";
-import { normalizeDatabaseConnectionString } from "./connection-string";
+import { getRuntimeSql } from "./runtime-sql";
 
 // Connection string only, never hardcoded — see .env.example.
 // Supabase Postgres connection (session/transaction pooler URL in production,
@@ -34,36 +33,7 @@ function getDb(): Db {
     // DATABASE_URL_RUNTIME is the canonical serverless connection setting
     // (specs/04-services-and-infrastructure). Keep legacy/integration names
     // as fallbacks so existing local and Vercel environments remain valid.
-    const configuredConnectionString = [
-      process.env.DATABASE_URL_RUNTIME,
-      process.env.DATABASE_URL,
-      process.env.POSTGRES_URL,
-    ].find((value) => Boolean(value?.trim()))?.trim() ?? "";
-    if (!configuredConnectionString) {
-      throw new Error(
-        "DATABASE_URL environment variable is missing. Please configure it in your Vercel Project Settings > Environment Variables."
-      );
-    }
-    // Local development often uses the same Supabase session-pooler URL as
-    // deployed runtimes. Route that URL through transaction mode as well;
-    // otherwise a warm Next dev process can consume the project's small
-    // session-client quota during page-by-page QA and fail with
-    // EMAXCONNSESSION. Direct Supabase connections remain unchanged.
-    const isServerless = process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
-    const useTransactionPooler =
-      isServerless || configuredConnectionString.includes(".pooler.supabase.com:5432");
-    const connectionString = normalizeDatabaseConnectionString(
-      configuredConnectionString,
-      useTransactionPooler,
-    );
-    const client = postgres(connectionString, {
-      prepare: false,
-      connect_timeout: 4,
-      idle_timeout: 20,
-      max: isServerless ? 5 : 10,
-      ssl: connectionString.includes("supabase") ? "require" : undefined,
-    });
-    realDb = drizzle(client, { schema });
+    realDb = drizzle(getRuntimeSql(), { schema });
   }
   return realDb;
 }

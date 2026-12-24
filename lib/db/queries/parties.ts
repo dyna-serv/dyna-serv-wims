@@ -179,8 +179,8 @@ export async function listParties(
       )
     : undefined;
 
-  const rawRows = await db
-    .select({
+  const [rawRows, countRows] = await Promise.all([
+    db.select({
       id: parties.id,
       code: parties.code,
       name: parties.name,
@@ -193,12 +193,12 @@ export async function listParties(
     .where(whereClause)
     .orderBy(desc(parties.createdAt))
     .limit(limit)
-    .offset(offset);
-
-  const [countRow] = await db
-    .select({ count: sql<string>`count(*)` })
-    .from(parties)
-    .where(whereClause);
+    .offset(offset),
+    db.select({ count: sql<string>`count(*)` })
+      .from(parties)
+      .where(whereClause),
+  ]);
+  const [countRow] = countRows;
 
   const partyIds = (rawRows as Array<{ id: string }>).map((r) => r.id);
   const rolesByParty = new Map<string, string[]>();

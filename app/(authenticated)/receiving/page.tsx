@@ -98,7 +98,10 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
   // Gate: receiving.view — matches lib/shell/registry.ts's "receiving" route
   // entry (the read/review capability; receiving.confirm is a separate,
   // stricter capability reserved for the mutating create/commit actions).
-  const permResult = await requirePermission(resolver, "receiving.view");
+  const [permResult, confirmPermission] = await Promise.all([
+    requirePermission(resolver, "receiving.view"),
+    requirePermission(resolver, "receiving.confirm"),
+  ]);
   if (permResult.kind !== "authorized") {
     return (
       <div className="mx-auto max-w-container px-4 py-12 text-center">
@@ -117,7 +120,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
   // Additional check: can this user create WRRs? Used in WRRs tab. Matches
   // /receiving/new's own gate and the createWrr action's real requirement —
   // "receiving.create" is not a capability that exists in the RBAC seed.
-  const canCreate = (await requirePermission(resolver, "receiving.confirm")).kind === "authorized";
+  const canCreate = confirmPermission.kind === "authorized";
 
   return (
     <PageContainer className="pb-10">

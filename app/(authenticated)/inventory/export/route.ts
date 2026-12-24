@@ -9,7 +9,7 @@ import { toStockViewSpreadsheetXml } from "../_lib/stockViewExport";
 // needs its own, same reasoning (co-locate with the Tokyo/ap-northeast-1
 // Supabase database). See specs/00-steering/revision-log.md's
 // "Vercel/Supabase region mismatch" entry (2026-08-17).
-export const preferredRegion = "sin1";
+export const preferredRegion = "hnd1";
 
 export async function GET() {
   const resolver = await createPageResolver();

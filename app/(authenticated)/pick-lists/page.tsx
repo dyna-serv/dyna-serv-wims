@@ -14,15 +14,18 @@ import { PickListsFilterableTable } from "./_components/PickListsFilterableTable
 
 export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "pick_list.read");
+  const [permission, generatePermission, executePermission] = await Promise.all([
+    requirePermission(resolver, "pick_list.read"),
+    requirePermission(resolver, "pick_list.generate"),
+    requirePermission(resolver, "pick_list.execute"),
+  ]);
 
   if (permission.kind !== "authorized") {
     notFound();
   }
 
-  const canGenerate = (await requirePermission(resolver, "pick_list.generate")).kind === "authorized";
-  const canExecute =
-    (await requirePermission(resolver, "pick_list.execute")).kind === "authorized";
+  const canGenerate = generatePermission.kind === "authorized";
+  const canExecute = executePermission.kind === "authorized";
   const { tab } = await searchParams;
   const isDeleted = tab === "deleted";
   const { rows, total } = await listPickLists(db, {

@@ -134,22 +134,24 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   const resolver = await createPageResolver();
 
   // Gate: pick_list.read required for all tabs on this hub.
-  const permResult = await requirePermission(resolver, "pick_list.read");
-  const countPermission = await requirePermission(resolver, "cycle_count.view");
-  if (activeTab === "stock-count" && countPermission.kind !== "authorized") {
+  const [permResult, countPermission, inventoryPermission, generatePermission] = await Promise.all([
+    requirePermission(resolver, "pick_list.read"),
+    activeTab === "stock-count" ? requirePermission(resolver, "cycle_count.view") : Promise.resolve(null),
+    requirePermission(resolver, "inventory.read"),
+    activeTab === "pick-lists" ? requirePermission(resolver, "pick_list.generate") : Promise.resolve(null),
+  ]);
+  if (activeTab === "stock-count" && countPermission?.kind !== "authorized") {
     notFound();
   }
-  const palletPermission = activeTab === "pallets" ? await requirePermission(resolver, "inventory.read") : null;
-  if (activeTab === "pallets" && palletPermission?.kind !== "authorized") notFound();
-  const canViewPallets = activeTab === "pallets" || (await requirePermission(resolver, "inventory.read")).kind === "authorized";
+  if (activeTab === "pallets" && inventoryPermission.kind !== "authorized") notFound();
+  const canViewPallets = inventoryPermission.kind === "authorized";
   if (activeTab !== "stock-count" && activeTab !== "pallets" && permResult.kind !== "authorized") {
     notFound();
   }
   const canManageMigration = permResult.kind === "authorized" &&
     permResult.context.activeRoleKeys.includes("administrator");
 
-  const canGenerate = activeTab === "pick-lists"
-    && (await requirePermission(resolver, "pick_list.generate")).kind === "authorized";
+  const canGenerate = generatePermission?.kind === "authorized";
 
   return (
     <PageContainer className={floorParity.floorPage}>

@@ -21,7 +21,7 @@
 //     ...
 //   });
 
-import postgres, { type Sql } from "postgres";
+import type { Sql } from "postgres";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { RlsConnection, RlsPool } from "./rls-transaction";
 import * as schema from "./schema";
@@ -31,27 +31,12 @@ import * as schema from "./schema";
 // This pool is used exclusively by protected writes, so accepting only the
 // latter made every party/item creation fail in the deployed environment
 // even though server-rendered reads could connect successfully.
-import { normalizeDatabaseConnectionString } from "./connection-string";
+import { getRuntimeSql as getSharedRuntimeSql } from "./runtime-sql";
 
 let runtimeSql: Sql | undefined;
 
 function getRuntimeSql(): Sql {
-  if (!runtimeSql) {
-    const configured = [process.env.DATABASE_URL_RUNTIME, process.env.DATABASE_URL, process.env.POSTGRES_URL]
-      .find((value) => Boolean(value?.trim()))?.trim();
-    if (!configured) throw new Error("Database connection is not configured.");
-    const useTransactionPooler = process.env.VERCEL === "1" || process.env.NODE_ENV === "production" ||
-      configured.includes(".pooler.supabase.com:5432");
-    const connectionString = normalizeDatabaseConnectionString(configured, useTransactionPooler);
-    runtimeSql = postgres(connectionString, {
-      prepare: false,
-      connect_timeout: 10,
-      idle_timeout: 20,
-      max: 10,
-      ssl: connectionString.includes("supabase") ? "require" : undefined,
-    });
-  }
-  return runtimeSql;
+  return runtimeSql ??= getSharedRuntimeSql();
 }
 
 function buildConnection(): RlsConnection {
