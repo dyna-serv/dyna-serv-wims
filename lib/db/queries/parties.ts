@@ -6,6 +6,7 @@
 
 import { and, eq, ilike, or, desc, sql, inArray, isNull, gte, lte, exists } from "drizzle-orm";
 import { parties, partyRoles, partyRbeClassifications, partyFlowRelationships } from "@/lib/db/schema";
+import { partyRoleEnum } from "@/lib/db/schema/enums";
 import { textFilterPattern } from "@/lib/table-filter-values";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -185,9 +186,12 @@ export async function listParties(
       const column = filter.id === "code" ? parties.code : filter.id === "name" ? parties.name : parties.email;
       if (pattern) conditions.push(ilike(column, pattern));
     } else if (filter.id === "roles" && values.length) {
+      const roleValues = [...new Set(values.map((value) => value === "vendor" ? "supplier" : value))]
+        .filter((value): value is typeof partyRoleEnum.enumValues[number] => partyRoleEnum.enumValues.includes(value as typeof partyRoleEnum.enumValues[number]));
+      if (!roleValues.length) continue;
       conditions.push(exists(db.select({ partyId: partyRoles.partyId }).from(partyRoles).where(and(
         eq(partyRoles.partyId, parties.id),
-        inArray(partyRoles.role, values),
+        inArray(partyRoles.role, roleValues),
       ))));
     } else if (filter.id === "isActive" && typeof filter.value === "boolean") {
       conditions.push(eq(parties.isActive, filter.value));
