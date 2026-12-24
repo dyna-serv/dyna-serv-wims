@@ -59,7 +59,16 @@ export async function reparseCiplImportWithMappings(wrrId: string, file: File, o
     return { ok: false, error: "The column mapping is invalid. Review the worksheet and selected columns." };
   }
   const indexes = Object.values(options.columnMap ?? {});
-  if (indexes.length !== new Set(indexes).size) return { ok: false, error: "The column mapping is invalid. Select a different source column for each field." };
+  if (indexes.length !== new Set(indexes).size) {
+    const fieldsByIndex = new Map<number, string[]>();
+    for (const [field, index] of Object.entries(options.columnMap ?? {})) {
+      fieldsByIndex.set(index, [...(fieldsByIndex.get(index) ?? []), field]);
+    }
+    const duplicates = [...fieldsByIndex.values()].filter((mappedFields) => mappedFields.length > 1);
+    const onlyExpectedUbotDuplicate = duplicates.length === 1 && duplicates[0].length === 2 &&
+      duplicates[0].includes("itemCode") && duplicates[0].includes("customerItemCode");
+    if (!onlyExpectedUbotDuplicate) return { ok: false, error: "The column mapping is invalid. Select a different source column for each field." };
+  }
   try {
     const { parseCiplDocument } = await import("@/lib/parsers/cipl-parser");
     return { ok: true, parseResult: await parseCiplDocument(Buffer.from(await file.arrayBuffer()), file.name, options) };
@@ -99,8 +108,21 @@ export async function suggestImportColumnMappings(input: { kind: "cipl" | "dra";
   if (input.deterministicMap !== undefined) {
     if (!input.deterministicMap || typeof input.deterministicMap !== "object" || Array.isArray(input.deterministicMap)) return { ok: false, error: "The detected column mappings are invalid. Continue with manual column review." };
     for (const [field, index] of Object.entries(input.deterministicMap)) {
-      if (!allowedKeys.has(field) || !Number.isInteger(index) || !seen.has(index as number) || Object.values(deterministicMap).includes(index as number)) return { ok: false, error: "The detected column mappings are invalid. Continue with manual column review." };
+      if (!allowedKeys.has(field) || !Number.isInteger(index) || !seen.has(index as number)) return { ok: false, error: "The detected column mappings are invalid. Continue with manual column review." };
       deterministicMap[field] = index as number;
+    }
+    const fieldsByIndex = new Map<number, string[]>();
+    for (const [field, index] of Object.entries(deterministicMap)) {
+      fieldsByIndex.set(index, [...(fieldsByIndex.get(index) ?? []), field]);
+    }
+    const duplicates = [...fieldsByIndex.values()].filter((mappedFields) => mappedFields.length > 1);
+    const onlyExpectedUbotDuplicate = duplicates.length === 1 &&
+      input.kind === "cipl" &&
+      duplicates[0].length === 2 &&
+      duplicates[0].includes("itemCode") &&
+      duplicates[0].includes("customerItemCode");
+    if (duplicates.length > 0 && !onlyExpectedUbotDuplicate) {
+      return { ok: false, error: "The detected column mappings are invalid. Continue with manual column review." };
     }
   }
   try {

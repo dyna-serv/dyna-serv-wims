@@ -79,11 +79,12 @@ describe("cipl-parser", () => {
       expect(result.rows.length).toBeGreaterThan(0);
       expect(result.header.ciplReference).toBeTruthy();
       expect(result.rows.some((row) => Number(row.expectedQty) > 0)).toBe(true);
-      // Its index column is headed "Item" and its supplier code "UBoT P/N";
-      // the extracted code must be the part number, not the line number.
+      // Its index column is headed "Item" and its source code "UBoT P/N";
+      // the extracted code must be the part number, not the line number, and
+      // that UBoT code is the customer item code recorded on the WRR.
       expect(result.rows[0]).toMatchObject({
         itemCode: "AP01000102",
-        customerItemCode: "82012CP100",
+        customerItemCode: "AP01000102",
         expectedQty: 13500,
         uom: "M",
       });
@@ -111,7 +112,7 @@ describe("cipl-parser", () => {
     expect(result.rows).toHaveLength(20);
     expect(result.rows[0]).toMatchObject({
       itemCode: "PART-001",
-      customerItemCode: "CUST-1",
+      customerItemCode: "PART-001",
       description: "Material 1",
       expectedQty: 100,
       uom: "PC",
@@ -259,8 +260,8 @@ describe("cipl-parser", () => {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Sheet1");
 
-    // The production CIPL labels its line-number column "Item" and its real
-    // supplier code "UBoT P/N" in the column beside it.
+    // The production CIPL labels its line-number column "Item" and its UBoT
+    // part number is the customer item code recorded on the WRR.
     worksheet.addRow(["Item", "UBoT P/N", "Descriptions", "Cust P/N", "Quantity", "UOM"]);
     worksheet.addRow([1, "AP01000102", "CARRIER TAPE CF04040", "82012CP100", 13500, "M"]);
 
@@ -269,7 +270,7 @@ describe("cipl-parser", () => {
 
     expect(result.rows[0]).toMatchObject({
       itemCode: "AP01000102",
-      customerItemCode: "82012CP100",
+      customerItemCode: "AP01000102",
       expectedQty: 13500,
       uom: "M",
     });

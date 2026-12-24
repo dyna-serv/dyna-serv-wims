@@ -222,10 +222,10 @@ export function CiPlImportModal({ wrrId, vendorPartyId, itemOptions, onCatalogRe
     // Map extracted rows to form lines using multi-tier fuzzy matching engine
     const mapped: EditedRow[] = parseResponse.parseResult.rows.map((row) => {
       const customerMatch = matchByCustomerItemCode(row.customerItemCode, organizationItems);
-      const matchRes = customerMatch.status === "not_provided" ? matchItemAgainstCatalog(
+      const matchRes = matchItemAgainstCatalog(
         { itemCode: row.itemCode, description: row.description },
         organizationItems,
-      ) : null;
+      );
 
       const best = matchRes?.bestMatch;
       const matchedItem = customerMatch.status === "matched" ? customerMatch.item : best?.item;

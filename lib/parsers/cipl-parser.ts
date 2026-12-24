@@ -226,6 +226,15 @@ function columnFor(label: string): CiplColumn | undefined {
   return undefined;
 }
 
+/** UBoT P/N is the customer-facing code on these CIPL workbooks. */
+function isUbotPartNumberHeader(top: unknown, sub?: unknown): boolean {
+  const label = `${String(top ?? "")} ${String(sub ?? "")}`
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  return /\bubot\b/.test(label) && /(?:p\s*\/\s*n|part\s*(?:no\.?|number|#))/.test(label);
+}
+
 function isMetadataLabel(value: string): boolean {
   const label = value.trim().replace(/\s+/g, " ");
   return /^(?:INVOICE|CIPL|REF(?:ERENCE)?)(?:\s*(?:#|NO\.?|NUM(?:BER)?|REF(?:ERENCE)?))?\s*[:.-]?$/i.test(label) ||
@@ -400,6 +409,14 @@ async function parseCiplExcel(buffer: Buffer, fileName: string, options: CiplImp
         // the first data value and leave the column unmapped.
         const field = columnFor(topVal) ?? columnFor(`${topVal} ${subVal}`.trim());
         if (field && candidateColMap[field] === undefined) candidateColMap[field] = c;
+        // Keep UBoT P/N available as the source item code for catalog matching,
+        // and copy that same source value into the WRR's customer item code.
+        // The separate Cust P/N field in these workbooks is not the requested
+        // customer code, so this deterministic mapping takes precedence.
+        if (isUbotPartNumberHeader(topVal, subVal)) {
+          if (candidateColMap.itemCode === undefined) candidateColMap.itemCode = c;
+          candidateColMap.customerItemCode = c;
+        }
       }
 
       // Check if candidate header has both item indicator and quantity indicator.
@@ -455,8 +472,14 @@ async function parseCiplExcel(buffer: Buffer, fileName: string, options: CiplImp
       const top = rawRows[headerRowIndex] ?? [];
       const bottom = rawRows[headerRowIndex + 1] ?? [];
       for (let c = 0; c < Math.max(top.length, bottom.length); c++) {
-        const field = columnFor(String(top[c] ?? "")) ?? columnFor(`${String(top[c] ?? "")} ${String(bottom[c] ?? "")}`.trim());
+        const topLabel = String(top[c] ?? "");
+        const subLabel = String(bottom[c] ?? "");
+        const field = columnFor(topLabel) ?? columnFor(`${topLabel} ${subLabel}`.trim());
         if (field && colMap[field] === undefined) colMap[field] = c;
+        if (isUbotPartNumberHeader(topLabel, subLabel)) {
+          if (colMap.itemCode === undefined) colMap.itemCode = c;
+          colMap.customerItemCode = c;
+        }
       }
     }
     result.spreadsheet = {
