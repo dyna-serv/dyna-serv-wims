@@ -154,7 +154,16 @@ export async function listCountLocations(db: DbLike) {
   })
     .from(locations)
     .where(eq(locations.isActive, true))
-    .orderBy(asc(locations.zone), asc(locations.label));
+    .orderBy(asc(locations.zone), asc(locations.label)) as Array<{
+      id: string;
+      label: string | null;
+      zone: string;
+      rack: string | null;
+      level: string | null;
+      position: string | null;
+      stockLineCount: number;
+      activeSessionCount: number;
+    }>;
   return rows.map((row) => ({ ...row, label: displayLocationLabel(row.label) }));
 }
 
