@@ -1,5 +1,50 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-24 — Receiving pallet commit label contract
+
+The pallet placement transaction now records the stored location label in
+`receiving_pallet_commits.result`, matching the database commit guard's exact
+comparison with `locations.label`. The action formats that label for display
+only after the transaction succeeds. This resolves the placement rollback
+when a legacy stored label such as `A1-02` was displayed as `A2-1`. Inventory
+quantities, location IDs, and the commit guard remain unchanged.
+
+## 2026-12-24 — Receiving location display numbering
+
+The Step 2 location search now derives its displayed RackPosition-Level label
+from each location's rack, position, and level fields. Position 1 at level 4
+appears as `A1-4`; the older stored label `A1-02` maps to position 2 at level 1
+and appears as `A2-1`. Legacy stored labels remain searchable. The shared
+display helper now removes position padding for recognized generated labels.
+Location IDs, stored labels, capacity calculations, and assignments did not
+change.
+
+## 2026-12-24 — First pending pallet opens first in location assignment
+
+After the last Step 1 pallet is saved, the handoff now opens the earliest
+staged pallet that still needs locations. The Step 2 batch list puts the
+current pallet first. Saved allocations and the existing Next pallet flow
+remain unchanged.
+
+## 2026-12-24 — Receiving Step 1 isometric pallet preview
+
+Step 1 now renders carton positions from the physical packing result in a
+responsive isometric SVG on a wooden pallet. The renderer does not invent
+cartons or substitute a decorative 3 × 3 arrangement when dimensions are
+missing or a limit fails. The packing calculation now uses the actual column
+count when a 3 × 3 layer is unavailable, preventing overhang in narrow grids.
+The preview shows cartons, units, CBM, and verified layers, with distinct
+empty, incomplete, fit, and capacity states. WRR quantity warnings appear
+immediately beside the preview. Location capacity remains checked in its
+existing assignment step.
+
+Reviewed current Apple HIG Layout and Accessibility guidance and local
+`/ui-ux-pro-max` responsive, contrast, and feedback guidance. Applied a
+centered scalable illustration, text alongside status colors, and a labeled
+item-highlight control as web patterns. No Apple-platform conformance is
+claimed. Static diff checks passed; TypeScript and browser verification were
+unavailable in this workspace.
+
 ## 2026-12-24 — Master Material Catalog filters
 
 The Master Material Catalog now stages column filter edits until Apply, with

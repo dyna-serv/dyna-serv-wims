@@ -15,6 +15,7 @@ import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/sc
 import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import { locations } from "@/lib/db/schema/locations";
 import { summarizeReceivingCartons, type ReceivingCartonLineProgress } from "@/lib/receiving/pallet-progress";
+import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 import Link from "next/link";
 
 export default async function NewReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string }>; searchParams: Promise<{ error?: string; requestId?: string; released?: string; created?: string; result?: string; pallet?: string; location?: string; cartons?: string; reason?: string; editDraftId?: string; needs_pallets?: string; confirmedDraftId?: string }> }) {
@@ -161,7 +162,8 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     if (result.ok) {
       if (String(formData.get("nextAction") ?? "") === "build_another") redirect(`/receiving/${wrrId}/receive/pallet/new?created=1`);
       if (editingId) redirect(`/receiving/${wrrId}/receive/pallet/${editingId}/place?edit=1`);
-      redirect(`/receiving/${wrrId}/receive/pallet/${"draftId" in result ? result.draftId : editingId}/place?edit=1`);
+      const firstPendingDraftId = (await getPalletDraftsNeedingLocations(wrrId))[0];
+      redirect(`/receiving/${wrrId}/receive/pallet/${firstPendingDraftId ?? ("draftId" in result ? result.draftId : editingId)}/place?edit=1`);
     }
     redirect(`/receiving/${wrrId}/receive/pallet/new?error=${result.code}&requestId=${encodeURIComponent(clientRequestId)}${editingId ? `&editDraftId=${encodeURIComponent(editingId)}` : ""}`);
   }

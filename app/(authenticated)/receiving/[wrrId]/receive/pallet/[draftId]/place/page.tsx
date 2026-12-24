@@ -5,7 +5,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { displayLocationLabel } from "@/lib/location-map/label";
+import { displayLocationCoordinates, displayLocationLabel } from "@/lib/location-map/label";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import { items } from "@/lib/db/schema/items";
@@ -140,6 +140,9 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     const storageRows = await db.select({
       id: locations.id,
       label: locations.label,
+      rack: locations.rack,
+      position: locations.position,
+      level: locations.level,
       isActive: locations.isActive,
       isMerged: sql<boolean>`EXISTS (SELECT 1 FROM public.warehouse_location_merge_members m WHERE m.component_location_id=${locations.id} AND m.ended_at IS NULL)`,
       maxCbmCapacity: locations.maxCbmCapacity,
@@ -226,8 +229,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     locationOptions = [
       ...storageCandidates.map((candidate) => ({
         id: candidate.id,
-        label: candidate.label!,
-        searchTerms: candidate.label!.split(/[\s_-]+/).filter(Boolean),
+        label: displayLocationCoordinates(candidate.rack, candidate.position, candidate.level) ?? displayLocationLabel(candidate.label) ?? candidate.label!,
+        searchTerms: [candidate.label!, ...candidate.label!.split(/[\s_-]+/).filter(Boolean)],
         detail: candidate.reason,
         recommendationRank: candidate.recommendationRank,
         disabled: candidate.unavailable,

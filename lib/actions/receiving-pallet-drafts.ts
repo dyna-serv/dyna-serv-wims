@@ -497,7 +497,9 @@ export async function commitReceivingPalletDraft(
         await runRows(tx, "UPDATE public.inventory_units SET current_handling_unit_ref=$1 WHERE pallet_ref=$1 AND location_id=$2", [pallet.id,primaryLocationId]);
       }
       await runRows(tx, "INSERT INTO public.pallet_events (pallet_id,event_type,event_data,actor_user_id) VALUES ($1,'received',$2::text::jsonb,$3)", [pallet.id,JSON.stringify({ palletId:draft.pallet_id, palletQrVerified:true, scannedPalletId, locationIds:allocationLocations.map((a) => a.location_id), cartons:totalCartons }),session.userId]);
-      const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? (displayLocationLabel(String(allocationLocations[0].label)) ?? String(allocationLocations[0].label)) : "Multiple storage locations", cartons:totalCartons, units, inspection };
+      // The database commit guard compares this receipt value with the stored
+      // location label. Format it only after the transaction has committed.
+      const response = { palletId:String(draft.pallet_id), locationLabel:allocationLocations.length === 1 ? String(allocationLocations[0].label) : "Multiple storage locations", cartons:totalCartons, units, inspection };
       if (expiryLines.length && input.expiryAcknowledgement) {
         const lineIds=[...new Set(expiryLines.map(line=>line.wrrItemId))];
         for(const wrrItemId of lineIds){
@@ -515,7 +517,9 @@ export async function commitReceivingPalletDraft(
     if (result.value.ok && !result.value.replayed && quarantine) {
       // Inspection notifications are best effort after the committed transaction.
     }
-    return result.value;
+    return result.value.ok
+      ? { ...result.value, locationLabel: displayLocationLabel(result.value.locationLabel) ?? result.value.locationLabel }
+      : result.value;
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown";
     if (message === "receiving_expiry_blocked") return { ok:false, code:"expiry_blocked" };
