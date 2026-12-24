@@ -29,15 +29,11 @@ function fail(code: string, message: string, nextAction: string): PickListLifecy
 async function lifecycle(
   resolver: RequestAuthorizationResolver,
   pickListId: string,
-  operation: "pause" | "resume",
-  reason = "",
   deps: RlsTransactionDeps = defaultDeps,
 ): Promise<PickListLifecycleResult> {
   const permission = await requirePermission(resolver, "pick_list.execute");
-  if (permission.kind !== "authorized") return fail("forbidden", "You cannot change this pick list state.", "Ask a supervisor for access.");
-  if (!(await verifyFloorNetworkAccess()).allowed) return fail("network_restricted", "Pick list state changes need the warehouse network.", "Reconnect to approved warehouse Wi-Fi and retry.");
-  if (operation === "pause" && !reason.trim()) return fail("reason_required", "A pause reason is required.", "Enter why this work is paused, then try again.");
-  if (reason.trim().length > 1000) return fail("reason_too_long", "The pause reason is too long.", "Limit the reason to 1,000 characters and try again.");
+  if (permission.kind !== "authorized") return fail("forbidden", "You cannot resume this pick list.", "Ask a supervisor for access.");
+  if (!(await verifyFloorNetworkAccess()).allowed) return fail("network_restricted", "Pick list resume needs the warehouse network.", "Reconnect to approved warehouse Wi-Fi and retry.");
 
   try {
     const txResult = await withRlsTransaction(deps, async (tx) => {
@@ -46,9 +42,8 @@ async function lifecycle(
         .from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update");
       const list = rows[0];
       if (!list) return fail("not_found", "This pick list could not be found.", "Return to the pick list queue and reopen the current list.");
-      if (operation === "pause" && list.pausedAt) return { ok: true as const, paused: true };
-      if (operation === "resume" && !list.pausedAt) return { ok: true as const, paused: false };
-      if (list.status !== "allocated" && list.status !== "picked") return fail("invalid_transition", "This pick list can no longer be paused or resumed.", "Review its current status in the outgoing queue.");
+      if (!list.pausedAt) return { ok: true as const, paused: false };
+      if (list.status !== "allocated" && list.status !== "picked") return fail("invalid_transition", "This pick list can no longer be resumed.", "Review its current status in the outgoing queue.");
 
       let phase = list.status === "allocated" ? "review" : "picking_or_dispatch";
       let progress: Record<string, unknown> = { pickListStatus: list.status };
@@ -67,7 +62,7 @@ async function lifecycle(
         };
       }
 
-      if (operation === "resume" && list.status === "picked") {
+      if (list.status === "picked") {
         const active = await db.select({ allocationId: palletPickAllocations.id, sourceStatus: pallets.status, palletLocationId: pallets.locationId, allocatedLocationId: palletPickAllocations.sourceLocationId, locationActive: locations.isActive, remainingCartons: palletContents.remainingCartonCount, allocationCartons: palletPickAllocations.cartonsReserved, pickedCartons: palletPickAllocations.cartonsPicked, expiryDate: lots.expiryDate, expiryPolicy: items.expiryPolicy, lotStatus: lots.status, isPerishable: items.isPerishable })
           .from(palletPickAllocations)
           .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
@@ -89,24 +84,18 @@ async function lifecycle(
       }
 
       const now = new Date();
-      await db.update(pickLists).set(operation === "pause"
-        ? { pausedAt: now, pausedByUserId: permission.context.userId, pauseReason: reason.trim(), pausedPhase: phase, pauseProgress: progress, updatedAt: now }
-        : { pausedAt: null, pausedByUserId: null, pauseReason: null, pausedPhase: null, pauseProgress: null, updatedAt: now })
+      await db.update(pickLists).set({ pausedAt: null, pausedByUserId: null, pauseReason: null, pausedPhase: null, pauseProgress: null, updatedAt: now })
         .where(eq(pickLists.id, pickListId));
-      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: operation === "pause" ? "paused" : "resumed", reason: operation === "pause" ? reason.trim() : null, phase, progress, actorUserId: permission.context.userId });
-      return { ok: true as const, paused: operation === "pause" };
+      await db.insert(pickListLifecycleEvents).values({ pickListId, eventType: "resumed", reason: null, phase, progress, actorUserId: permission.context.userId });
+      return { ok: true as const, paused: false };
     });
     return txResult.kind === "unauthenticated" ? fail("forbidden", "Your session has expired.", "Sign in and reopen the pick list.") : txResult.value;
   } catch (error) {
-    console.error(`Pick list ${operation} failed`, error);
-    return fail(`${operation}_failed`, `The pick list was not ${operation === "pause" ? "paused" : "resumed"}.`, "Refresh the pick list and retry the same action.");
+    console.error("Pick list resume failed", error);
+    return fail("resume_failed", "The pick list was not resumed.", "Refresh the pick list and retry the same action.");
   }
 }
 
-export async function pausePickList(resolver: RequestAuthorizationResolver, pickListId: string, reason: string) {
-  return lifecycle(resolver, pickListId, "pause", reason);
-}
-
 export async function resumePickList(resolver: RequestAuthorizationResolver, pickListId: string) {
-  return lifecycle(resolver, pickListId, "resume");
+  return lifecycle(resolver, pickListId);
 }

@@ -9,7 +9,7 @@ import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { deletePickList } from "../../_actions";
-import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle";
+import { resumePickList } from "@/lib/actions/pick-list-lifecycle";
 import { latestPickListReview } from "@/lib/approval/pick-list-review-state";
 import { requestPickListInitialReview } from "@/lib/actions/pick-list-approvals";
 
@@ -51,13 +51,6 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
   const totalBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
   const totalUnits = items.reduce((sum, item) => sum + item.qty, 0);
 
-  async function handlePause(formData: FormData) {
-    "use server";
-    const result = await pausePickList(await createPageResolver(), pickListId, String(formData.get("reason") ?? ""));
-    if (!result.ok) redirect(`/pick-lists/${pickListId}/pick?result=${encodeURIComponent(result.code)}`);
-    redirect(`/pick-lists/${pickListId}/pick?result=paused`);
-  }
-
   async function handleResume() {
     "use server";
     const result = await resumePickList(await createPageResolver(), pickListId);
@@ -95,10 +88,9 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
         </div>
       </header>
 
-      {result && result !== "updated" && <p role={result === "paused" || result === "resumed" ? "status" : "alert"} className="mt-4 rounded-xl border border-outline-variant/50 bg-surface-light-grey/50 p-3 font-body text-body-md">{result === "paused" ? "Pick list paused. Reservations remain held. Resume to continue; cancellation requires a supervisor recount and reconciliation." : result === "resumed" ? "Pick list resumed. Review the committed lines before continuing." : result === "cancellation_reconciliation_required" ? "This pick list cannot be cancelled yet. Its reservations remain active until the required physical recount and supervisor reconciliation are completed." : `The pick list could not continue (${result}). Review the current status or ask a supervisor.`}</p>}
+      {result && result !== "updated" && result !== "paused" && <p role={result === "resumed" ? "status" : "alert"} className="mt-4 rounded-xl border border-outline-variant/50 bg-surface-light-grey/50 p-3 font-body text-body-md">{result === "resumed" ? "Pick list resumed. Review the committed lines before continuing." : result === "cancellation_reconciliation_required" ? "This pick list cannot be cancelled yet. Its reservations remain active until the required physical recount and supervisor reconciliation are completed." : `The pick list could not continue (${result}). Review the current status or ask a supervisor.`}</p>}
 
-      {pickList.pausedAt ? <section role="status" className="mt-5 rounded-2xl border border-status-pending/40 bg-status-pending/10 p-5"><h2 className="font-heading text-headline-sm font-bold">Pick list paused</h2><p className="mt-2 font-body text-body-md">Reservations remain held while work is paused. Cancellation requires a supervisor recount and reconciliation.</p><p className="mt-2 font-body text-body-md"><strong>Reason:</strong> {pickList.pauseReason || "No reason recorded"}</p><form action={handleResume} className="mt-4"><button className="min-h-14 w-full rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Resume pick list</button></form></section>
-        : <form action={handlePause} className="mt-5 rounded-xl border border-outline-variant/50 bg-surface-white p-4"><label className="block font-label text-label-sm font-semibold">Pause reason<textarea name="reason" required maxLength={1000} className="mt-2 min-h-20 w-full rounded-xl border border-outline-variant bg-surface-white p-3 font-body text-body-md focus-visible:outline-2 focus-visible:outline-brand-navy" /></label><button className="mt-3 min-h-12 w-full rounded-xl border border-outline-variant px-4 font-label text-body-md font-semibold focus-visible:outline-2 focus-visible:outline-brand-navy">Pause pick list</button></form>}
+      {pickList.pausedAt && <section role="status" className="mt-5 rounded-2xl border border-status-pending/40 bg-status-pending/10 p-5"><h2 className="font-heading text-headline-sm font-bold">Pick list paused</h2><p className="mt-2 font-body text-body-md">Reservations remain held until this list is resumed or resolved.</p><p className="mt-2 font-body text-body-md"><strong>Reason:</strong> {pickList.pauseReason || "No reason recorded"}</p><form action={handleResume} className="mt-4"><button className="min-h-14 w-full rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Resume pick list</button></form></section>}
 
       {result === "edit_blocked" && (
         <div role="status" className="mt-5 rounded-xl border border-border bg-surface px-4 py-3 font-body text-body-md text-on-surface">

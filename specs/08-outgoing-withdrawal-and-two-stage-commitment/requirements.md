@@ -188,6 +188,17 @@ The 2026-11-04 physical identity assignment and line-scan approach is superseded
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
 
+## Approved amendment — remove new pick-list pause controls (2026-12-24)
+
+New pick-list pause actions and reason entry are removed from review, picking,
+and dispatch surfaces. Existing paused records remain intact and retain their
+resume and revalidation path, so removal does not strand reservations or
+rewrite lifecycle history. Existing pause guards remain active for those
+records until they are resumed or resolved.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24;
+second approver System standing approval convention, 2026-12-24.
+
 ## Approved amendment — pallet-only floor workflow and recoveries (2026-12-20)
 
 This amendment supersedes earlier requirements for source location/Pallet ID scans during picking and resolves the previously open recovery and pause policies.

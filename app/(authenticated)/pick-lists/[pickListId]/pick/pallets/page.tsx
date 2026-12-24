@@ -6,7 +6,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { getPickList, getPalletPickBoard } from "@/lib/db/queries/withdrawals";
 import { recordCanonicalPalletPick } from "@/lib/actions/canonical-pallet-pick-dispatch";
-import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle";
+import { resumePickList } from "@/lib/actions/pick-list-lifecycle";
 import { PalletPickPanel, type PalletPickObservation } from "../_components/PalletPickPanel";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
 import { normalisePalletId } from "@/lib/receiving/loop-rules";
@@ -71,13 +71,6 @@ export default async function PalletPickPage({ params, searchParams }: { params:
     return recordCanonicalPalletPick(await createPageResolver(), { pickListId, ...observation });
   }
 
-  async function handlePause(formData: FormData) {
-    "use server";
-    const result = await pausePickList(await createPageResolver(), pickListId, String(formData.get("reason") ?? ""));
-    if (!result.ok) redirect(`/pick-lists/${pickListId}/pick/pallets?result=${encodeURIComponent(result.code)}`);
-    redirect(`/pick-lists/${pickListId}/pick/pallets?result=paused`);
-  }
-
   async function handleResume() {
     "use server";
     const result = await resumePickList(await createPageResolver(), pickListId);
@@ -87,7 +80,7 @@ export default async function PalletPickPage({ params, searchParams }: { params:
 
   if (list.pausedAt) return <main data-surface="floor" className="mx-auto flex min-h-screen w-full max-w-4xl flex-col bg-surface-white px-4 py-5 pb-28 text-on-surface sm:px-6">
     <Link href={`/pick-lists/${pickListId}/pick`} className="inline-flex min-h-12 w-fit items-center gap-2 rounded-lg px-2 font-label text-body-md font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy"><ArrowLeft size={18} aria-hidden="true" />Pick list review</Link>
-    {lifecycleResult && <p role={lifecycleResult === "paused" || lifecycleResult === "resumed" ? "status" : "alert"} className="mt-4 rounded-xl border border-outline-variant/50 bg-surface-light-grey/50 p-3 font-body text-body-md">{lifecycleResult === "paused" ? "Pick list paused. Reservations remain held. Resume the list to continue; cancellation requires a supervisor recount and reconciliation." : lifecycleResult === "resumed" ? "Pick list resumed. Source allocations were rechecked before work continued." : `The pick list could not continue (${lifecycleResult}). Review the current status or ask a supervisor.`}</p>}
+    {lifecycleResult && lifecycleResult !== "paused" && <p role={lifecycleResult === "resumed" ? "status" : "alert"} className="mt-4 rounded-xl border border-outline-variant/50 bg-surface-light-grey/50 p-3 font-body text-body-md">{lifecycleResult === "resumed" ? "Pick list resumed. Source allocations were rechecked before work continued." : `The pick list could not continue (${lifecycleResult}). Review the current status or ask a supervisor.`}</p>}
     <section role="status" className="mt-5 rounded-2xl border border-status-pending/40 bg-status-pending/10 p-5"><h1 className="font-heading text-headline-lg font-bold">Pick list paused</h1><p className="mt-2 font-body text-body-md">Reservations remain held while work is paused.</p><p className="mt-2 font-body text-body-md"><strong>Reason:</strong> {list.pauseReason || "No reason recorded"}</p><p className="mt-1 font-body text-body-sm text-text-grey">Paused {list.pausedAt.toLocaleString()} · {list.pausedPhase || "pick work"}</p><form action={handleResume} className="mt-5"><button className="min-h-14 w-full rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Resume pick list</button></form></section>
   </main>;
 
@@ -105,7 +98,6 @@ export default async function PalletPickPage({ params, searchParams }: { params:
     {lifecycleResult && <p role={lifecycleResult === "paused" || lifecycleResult === "resumed" ? "status" : "alert"} className="mt-4 rounded-xl border border-outline-variant/50 bg-surface-light-grey/50 p-3 font-body text-body-md">{lifecycleResult === "paused" ? "Pick list paused. Reservations remain held. Resume the list to continue; cancellation requires a supervisor recount and reconciliation." : lifecycleResult === "resumed" ? "Pick list resumed. Source allocations were rechecked before work continued." : `The pick list could not continue (${lifecycleResult}). Review the current status or ask a supervisor.`}</p>}
     <header className="mt-3 border-b border-outline-variant/40 pb-3"><h1 className="font-heading text-headline-sm font-bold">Picking</h1><p className="mt-1 font-mono text-body-sm">{list.pickListNumber}</p></header>
     {unresolved && <section role="alert" className="mt-5 rounded-xl border border-status-held/40 bg-status-held/10 p-4"><h2 className="font-label text-body-md font-bold">Picking exception needs resolution</h2><p className="mt-1 font-body text-body-md">The observed quantity or condition did not match a source allocation. Dispatch remains blocked. A supervisor must approve another eligible pallet or record an authorized disposition.</p></section>}
-    <details className="mt-3 rounded-xl border border-outline-variant/50 bg-surface-white px-3 py-2"><summary className="min-h-9 cursor-pointer font-label text-label-sm font-semibold">Pause Pick List</summary><form action={handlePause} className="mt-2"><label className="block font-label text-label-sm font-semibold">Reason<textarea name="reason" required maxLength={1000} className="mt-1 min-h-16 w-full rounded-lg border border-outline-variant bg-surface-white p-2 font-body text-body-sm focus-visible:outline-2 focus-visible:outline-brand-navy" /></label><button className="mt-2 min-h-10 rounded-lg border border-outline-variant px-3 font-label text-label-sm font-semibold">Pause pick list</button></form></details>
     <section className="mt-3"><PalletPickPanel allocations={board} onConfirmPick={confirmPick} onReportIssue={reportIssue} /></section>
     {allPicked && <section className="sticky bottom-0 mt-3 rounded-xl border border-status-available/40 bg-surface-white p-3 shadow-elevation-1"><p className="font-label text-label-md font-bold">2. Supervisor approval before dispatch</p>{approvedDispatchReview ? <><p className="mt-1 font-body text-body-sm text-text-grey">Confirmed picks are approved for dispatch.</p><Link href={`/pick-lists/${pickListId}/dispatch`} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-body-sm font-bold text-surface-white"><Package size={17} aria-hidden="true" />Review dispatch</Link></> : dispatchReview?.status === "pending" ? <><p className="mt-1 font-body text-body-sm text-text-grey">Waiting for supervisor review of all confirmed picks.</p>{canReview.kind === "authorized" && <Link href={`/approvals/${dispatchReview.id}`} className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Review dispatch request</Link>}</> : dispatchReview?.status === "rejected" ? <p className="mt-1 font-body text-body-sm text-text-grey">The supervisor returned this review. Read the decision remarks and resolve the requested correction before submitting again.</p> : <><p className="mt-1 font-body text-body-sm text-text-grey">All reserved cartons are confirmed. Submit this exact pick summary for supervisor review.</p><form action={requestDispatchReview} className="mt-2"><button type="submit" className="min-h-11 w-full rounded-lg bg-brand-navy px-4 font-label text-body-sm font-bold text-surface-white">Request dispatch approval</button></form></>}</section>}
   </main>;

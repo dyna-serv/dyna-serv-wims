@@ -216,6 +216,17 @@ Testing: Full applicable matrix below.
 - [x] Product Owner sign-off: User, explicit approval in conversation, 2026-12-17.
 - [x] Second approver sign-off: System standing approval convention, 2026-12-17.
 
+## Approved task amendment — remove new pick-list pause controls (2026-12-24)
+
+- [x] Remove pause-reason forms and pause actions from review, picking, and
+  dispatch surfaces.
+- [x] Remove the pause server action while retaining guards and revalidated
+  resume support for records already paused.
+- [x] Preserve existing pause fields and event history; do not rewrite records.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24;
+second approver System standing approval convention, 2026-12-24.
+
 ### Manual QA
 
 - [ ] Verify printed pick list and acknowledgement receipt content/price/reference semantics through `10`.

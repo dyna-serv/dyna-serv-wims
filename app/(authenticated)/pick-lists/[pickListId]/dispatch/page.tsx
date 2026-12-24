@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { getPickList, getPickListItems, getPalletPickBoard } from "@/lib/db/queries/withdrawals";
 import { dispatchPickList, releaseExpiryBlockedPickList } from "@/lib/actions/withdrawals";
-import { pausePickList, resumePickList } from "@/lib/actions/pick-list-lifecycle";
+import { resumePickList } from "@/lib/actions/pick-list-lifecycle";
 import { evaluateExpiry, expiryReviewKey, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
@@ -25,13 +25,6 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   if (!pickList) notFound();
   if (pickList.status === "allocated") redirect(`/pick-lists/${pickListId}/pick`);
   if (pickList.status !== "picked" && pickList.status !== "dispatched" && pickList.status !== "cancelled") redirect(`/pick-lists/${pickListId}/pick/pallets`);
-
-  async function handlePause(formData: FormData) {
-    "use server";
-    const paused = await pausePickList(await createPageResolver(), pickListId, String(formData.get("reason") ?? ""));
-    if (!paused.ok) redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=${encodeURIComponent(paused.code)}`);
-    redirect(`/pick-lists/${pickListId}/dispatch?result=paused`);
-  }
 
   async function handleResume() {
     "use server";
@@ -108,14 +101,12 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     <nav aria-label="Pick List workflow" className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-lg border border-status-available/40 bg-status-available/5 p-2 font-label text-label-sm font-semibold"><CheckCircle2 size={16} className="mr-1 inline" aria-hidden="true" />1. Picking</div><div aria-current="step" className="rounded-lg border border-brand-navy/40 bg-surface-white p-2 font-label text-label-sm font-semibold">2. Dispatch</div></nav>
 
     {actionResult === "error" && <p role="alert" className="mt-3 rounded-lg border border-status-held/40 bg-status-held/5 p-3 font-body text-body-sm">{actionMessage[actionReason ?? ""] ?? "Dispatch was not confirmed. Refresh to review the current Pick List status."}</p>}
-    {actionResult === "paused" && <p role="status" className="mt-3 rounded-lg border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Pick List paused. Reservations remain held.</p>}
     {actionResult === "resumed" && <p role="status" className="mt-3 rounded-lg border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Pick List resumed. Source allocations were rechecked.</p>}
     {actionResult === "released" && <p role="status" className="mt-3 rounded-lg border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Reservations released. Review the original demand and create a replacement Pick List.</p>}
 
     {isDispatched ? <section role="status" className="mt-3 rounded-xl border border-status-available/40 bg-surface-white p-4"><h2 className="font-heading text-title-md font-bold">Dispatch confirmed</h2><p className="mt-1 font-body text-body-sm text-text-grey">The outgoing inventory transaction was committed.</p><Link href="/outgoing" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Return to Outgoing</Link></section>
       : isCancelled ? <section role="status" className="mt-3 rounded-xl border border-outline-variant bg-surface-white p-4"><h2 className="font-heading text-title-md font-bold">Pick List is no longer active</h2><Link href="/outgoing" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 font-label text-label-sm font-semibold">Return to Outgoing</Link></section>
       : <>
-        <details className="mt-3 rounded-lg border border-outline-variant/50 bg-surface-white px-3 py-2"><summary className="min-h-9 cursor-pointer font-label text-label-sm font-semibold">Pause Pick List</summary><form action={handlePause} className="mt-2"><label className="block font-label text-label-sm font-semibold">Reason<textarea name="reason" required maxLength={1000} className="mt-1 min-h-16 w-full rounded-lg border border-outline-variant p-2 font-body text-body-sm" /></label><button className="mt-2 min-h-10 rounded-lg border border-outline-variant px-3 font-label text-label-sm font-semibold">Pause</button></form></details>
 
         {!readiness.ready && <section role="alert" className="mt-3 rounded-xl border border-status-held/40 bg-surface-white p-3"><h2 className="font-label text-label-md font-bold">Dispatch is blocked</h2><p className="mt-1 font-body text-body-sm text-text-grey">Confirm or resolve these source allocations before dispatch.</p><ul className="mt-2 grid gap-2 md:grid-cols-2">{blockers.map((row, index) => <li key={`${row.palletId}:${row.itemCode}:${index}`} className="rounded-lg bg-status-held/5 p-2 font-body text-body-sm"><strong>{row.palletId || "Unassigned source pallet"}</strong> · {row.itemCode}<span className="block">{row.remainingCartons} cartons remain unconfirmed</span></li>)}{mismatchDetails.map((line) => <li key={`demand:${line.id}`} className="rounded-lg bg-status-held/5 p-2 font-body text-body-sm"><strong>{line.itemCode}</strong><span className="block">{line.picked.toLocaleString()} of {line.qty.toLocaleString()} units confirmed</span></li>)}</ul><Link href={`/pick-lists/${pickListId}/pick/pallets`} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-brand-navy px-3 font-label text-label-sm font-semibold text-brand-navy">Return to Picking</Link></section>}
 

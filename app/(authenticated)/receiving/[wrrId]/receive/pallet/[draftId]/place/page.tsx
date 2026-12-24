@@ -135,8 +135,8 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   let locationOptions: LocationOption[] = [];
   let locationOptionsUnavailable = false;
   try {
-    // Match the commit action's per-carton CBM calculation and one-pallet per
-    // Storage position rule so suggestions are filtered using the same source.
+    // Show locations with room for at least one carton. The editor applies
+    // the selected carton count to remaining CBM before allowing save.
     const storageRows = await db.select({
       id: locations.id,
       label: locations.label,
@@ -201,7 +201,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       .leftJoin(items, eq(items.id, sql`COALESCE(${palletContents.itemId}, ${pallets.itemId})`))
       .where(eq(locations.locationType, "storage"))
       .groupBy(locations.id, locations.label, locations.maxCbmCapacity);
-    const requiredCbm = contents.reduce((sum, content) => sum + Number(content.unitCbm || 0) * content.cartonCount, 0);
+    const requiredCbm = Math.min(...contents.map((content) => Number(content.unitCbm || 0)));
     const requiredCbmVerified = contents.every((content) => Number(content.unitCbm) > 0);
     const storageCandidates = storageRows.map((candidate) => {
       const maximum = Number(candidate.maxCbmCapacity || 0);

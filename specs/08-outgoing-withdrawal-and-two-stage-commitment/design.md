@@ -371,6 +371,16 @@ The implementation task must settle the reservation policy for long-paused work 
 - Product Owner: User, explicit approval in conversation, 2026-12-17.
 - Second approver: System standing approval convention, 2026-12-17.
 
+## Approved design amendment — remove new pick-list pause controls (2026-12-24)
+
+Do not expose a pause action or pause-reason form in review, picking, or
+dispatch. Preserve pause columns, event history, mutation guards, and the
+revalidated resume path for records already paused before this removal. No
+existing lifecycle data is backfilled or deleted.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24;
+second approver System standing approval convention, 2026-12-24.
+
 ## Decisions — partial-pick proof and short-count approval (2026-12-10)
 
 Decision recorded 2026-12-10 (Product Owner, in conversation).

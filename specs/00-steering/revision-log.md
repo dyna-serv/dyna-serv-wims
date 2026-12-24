@@ -4769,3 +4769,12 @@ columns stay immutable and recognized legacy values are converted only for
 display. Source-of-truth changes are recorded in Specs 01 and 06; receiving,
 inventory, picking, transfer, cycle-count, pallet, dashboard, report, and
 document views must display the same canonical order.
+
+## 2026-12-24 — Remove new pick-list pause controls
+
+Removed the pause-reason form and pause action from the review, picking, and
+dispatch screens. Existing paused records, reservation state, lifecycle
+history, guards, and revalidated resume flow remain intact; no database rows
+were changed. Specs 08 requirements, design, and tasks record the superseding
+decision. Product Owner approval: User, explicit request in conversation;
+second approver: System standing approval convention.
