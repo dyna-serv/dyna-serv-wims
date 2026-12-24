@@ -7,7 +7,7 @@ import { CiplItemPicker } from "../CiplItemPicker";
 const item: WrrItemOption = {
   id: "item-1", code: "DS-123", name: "Carrier tape", description: null,
   supplierItemCode: "SUP-123", customerItemCode: "CUST-456",
-  dsgcItemNumber: null, defaultSupplierPartyId: "org-1",
+  dsgcItemNumber: null, organizationPartyId: "org-1",
   uom: "piece", volumeCbm: "0.01", spq: 100, isPerishable: false,
 };
 

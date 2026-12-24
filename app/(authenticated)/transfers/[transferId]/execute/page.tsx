@@ -24,6 +24,7 @@ import { db } from "@/lib/db/client";
 import { getTransferRequest } from "@/lib/db/queries/transfers";
 import { completeTransfer } from "@/lib/actions/transfers";
 import { locations } from "@/lib/db/schema/locations";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import { and, asc, eq } from "drizzle-orm";
 import type { TransferLineRow } from "@/lib/db/queries/transfers";
 import {
@@ -119,10 +120,14 @@ export default async function ExecuteTransferPage({
   if (!transfer) {
     notFound();
   }
-  const storageLocations = await db.select({ id: locations.id, label: locations.label })
+  const rawStorageLocations = await db.select({ id: locations.id, label: locations.label })
     .from(locations)
     .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
     .orderBy(asc(locations.label));
+  const storageLocations = rawStorageLocations.map((location) => ({
+    ...location,
+    label: displayLocationLabel(location.label),
+  }));
   const sourceLocation = storageLocations.find((location) => location.id === transfer.fromLocationId);
   const destinationLocation = storageLocations.find((location) => location.id === transfer.toLocationId);
   const locationOptions = storageLocations.flatMap((location) =>

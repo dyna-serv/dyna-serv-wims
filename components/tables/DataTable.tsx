@@ -116,6 +116,23 @@ export interface DataTableProps<TData> {
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
   sourceTotalCount?: number;
+  /** Server-owned pagination state for queries that return one database page. */
+  serverPagination?: {
+    pageIndex: number;
+    pageSize: number;
+    totalCount: number;
+    onChange: (next: PaginationState) => void;
+  };
+  /** Server-owned sorting for queries that sort before applying their limit. */
+  serverSorting?: {
+    value: SortingState;
+    onChange: (next: SortingState) => void;
+  };
+  /** Server-owned filters for queries that filter before applying their limit. */
+  serverFiltering?: {
+    value: ColumnFiltersState;
+    onChange: (next: ColumnFiltersState) => void;
+  };
   /** Hide the loaded-row summary when the parent renders shared server pagination. */
   showRowSummary?: boolean;
   pageSizeOptions?: number[];
@@ -165,6 +182,9 @@ export function DataTable<TData>({
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
+  serverPagination,
+  serverSorting,
+  serverFiltering,
   showRowSummary = true,
   pageSizeOptions = [5, 10, 20, 50],
   renderRowSubComponent,
@@ -232,19 +252,48 @@ export function DataTable<TData>({
     data,
     columns: enrichedColumns,
     state: {
-      sorting,
-      columnFilters,
+      sorting: serverSorting?.value ?? sorting,
+      columnFilters: serverFiltering?.value ?? columnFilters,
       globalFilter: onSearchValueChange ? undefined : globalFilter,
       grouping,
       expanded,
-      pagination: enablePagination ? pagination : undefined,
+      pagination: enablePagination
+        ? serverPagination
+          ? { pageIndex: serverPagination.pageIndex, pageSize: serverPagination.pageSize }
+          : pagination
+        : undefined,
     },
-    onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
+    onSortingChange: (updater) => {
+      if (serverSorting) {
+        const previous = serverSorting.value;
+        serverSorting.onChange(typeof updater === "function" ? updater(previous) : updater);
+      } else {
+        setSorting(updater);
+      }
+    },
+    onColumnFiltersChange: (updater) => {
+      if (serverFiltering) {
+        const previous = serverFiltering.value;
+        serverFiltering.onChange(typeof updater === "function" ? updater(previous) : updater);
+      } else {
+        setColumnFilters(updater);
+      }
+    },
     onGlobalFilterChange: onSearchValueChange ? undefined : setGlobalFilter,
     onGroupingChange: setGrouping,
     onExpandedChange: setExpanded,
-    onPaginationChange: enablePagination ? setPagination : undefined,
+    onPaginationChange: enablePagination
+      ? serverPagination
+        ? (updater) => {
+            const previous = { pageIndex: serverPagination.pageIndex, pageSize: serverPagination.pageSize };
+            const next = typeof updater === "function" ? updater(previous) : updater;
+            serverPagination.onChange({
+              ...next,
+              pageIndex: next.pageSize !== previous.pageSize ? 0 : next.pageIndex,
+            });
+          }
+        : setPagination
+      : undefined,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -252,6 +301,12 @@ export function DataTable<TData>({
     getExpandedRowModel: getExpandedRowModel(),
     getPaginationRowModel: enablePagination ? getPaginationRowModel() : undefined,
     filterFns: customFilterFns,
+    manualPagination: Boolean(serverPagination),
+    manualSorting: Boolean(serverSorting),
+    manualFiltering: Boolean(serverFiltering),
+    pageCount: serverPagination
+      ? Math.ceil(serverPagination.totalCount / serverPagination.pageSize)
+      : undefined,
   });
 
   const isGrouped = grouping.length > 0;
@@ -423,10 +478,16 @@ export function DataTable<TData>({
         {showRowSummary && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs font-medium text-text-secondary">
           <div className="flex items-center gap-2">
             <span>
-              Showing <strong className="font-bold text-on-surface">{table.getRowModel().rows.length}</strong> of{" "}
-              <strong className="font-bold text-on-surface">{table.getFilteredRowModel().rows.length}</strong> loaded records
-              {sourceTotalCount !== undefined && sourceTotalCount !== data.length && (
-                <span> · {sourceTotalCount} total</span>
+              {serverPagination ? (
+                <>Showing <strong className="font-bold text-on-surface">{serverPagination.totalCount === 0 ? 0 : serverPagination.pageIndex * serverPagination.pageSize + 1}</strong> to{" "}
+                  <strong className="font-bold text-on-surface">{Math.min((serverPagination.pageIndex + 1) * serverPagination.pageSize, serverPagination.totalCount)}</strong> of{" "}
+                  <strong className="font-bold text-on-surface">{serverPagination.totalCount}</strong> entries</>
+              ) : (
+                <>Showing <strong className="font-bold text-on-surface">{table.getRowModel().rows.length}</strong> of{" "}
+                  <strong className="font-bold text-on-surface">{table.getFilteredRowModel().rows.length}</strong> loaded records
+                  {sourceTotalCount !== undefined && sourceTotalCount !== data.length && (
+                    <span> · {sourceTotalCount} total</span>
+                  )}</>
               )}
             </span>
             {hasActiveFilters && (
@@ -752,12 +813,12 @@ export function DataTable<TData>({
       </div>
 
       {/* ── Table Pagination ─────────────────────────────────────────────── */}
-      {enablePagination && table.getFilteredRowModel().rows.length > 0 && (
+      {enablePagination && (serverPagination ? serverPagination.totalCount > 0 : table.getFilteredRowModel().rows.length > 0) && (
         <TablePagination
           pageIndex={table.getState().pagination.pageIndex}
           pageSize={table.getState().pagination.pageSize}
-          totalCount={table.getFilteredRowModel().rows.length}
-          pageCount={table.getPageCount()}
+          totalCount={serverPagination?.totalCount ?? table.getFilteredRowModel().rows.length}
+          pageCount={serverPagination ? Math.ceil(serverPagination.totalCount / serverPagination.pageSize) : table.getPageCount()}
           canPreviousPage={table.getCanPreviousPage()}
           canNextPage={table.getCanNextPage()}
           onPageChange={(p) => table.setPageIndex(p)}

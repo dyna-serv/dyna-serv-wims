@@ -11,8 +11,9 @@ import { listPickLists } from "@/lib/db/queries/withdrawals";
 import { requirePermission } from "@/lib/rbac/guard";
 import { CreatePickListLink } from "./_components/CreatePickListLink";
 import { PickListsFilterableTable } from "./_components/PickListsFilterableTable";
+import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
 
-export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string; search?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string }> }) {
   const resolver = await createPageResolver();
   const [permission, generatePermission, executePermission] = await Promise.all([
     requirePermission(resolver, "pick_list.read"),
@@ -26,11 +27,21 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
 
   const canGenerate = generatePermission.kind === "authorized";
   const canExecute = executePermission.kind === "authorized";
-  const { tab } = await searchParams;
+  const { tab, search, page: pageParam, pageSize: pageSizeParam, sort, direction, filters: filtersParam } = await searchParams;
   const isDeleted = tab === "deleted";
+  const parsedPage = Number(pageParam ?? 1);
+  const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 100_000) : 1;
+  const parsedPageSize = Number(pageSizeParam ?? 25);
+  const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 25;
+  const validSorts = new Set(["pickListNumber", "status", "flowType", "recipient", "createdAt"]);
+  const sorting: SortingState = [{ id: sort && validSorts.has(sort) ? sort : "createdAt", desc: direction === "desc" }];
+  const filters = parsePickListFilters(filtersParam);
   const { rows, total } = await listPickLists(db, {
-    limit: 50,
-    offset: 0,
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    search,
+    filters,
+    sorting: sorting[0],
     ...(isDeleted ? { deleted: true } : { status: "allocated" }),
   });
 
@@ -67,8 +78,29 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
           total={total}
           canExecute={canExecute}
           isDeleted={isDeleted}
+          search={search ?? ""}
+          pageIndex={page - 1}
+          pageSize={pageSize}
+          sorting={sorting}
+          filters={filters}
         />
       </div>
     </div>
   );
+}
+
+function parsePickListFilters(raw?: string): ColumnFiltersState {
+  if (!raw || raw.length > 4_000) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((entry): ColumnFiltersState => {
+      if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string") return [];
+      if (entry.id === "recipient" && typeof entry.value === "string") return [{ id: entry.id, value: entry.value }];
+      if (["status", "flowType"].includes(entry.id) && Array.isArray(entry.value) && entry.value.every((value) => typeof value === "string")) return [{ id: entry.id, value: entry.value }];
+      return [];
+    });
+  } catch {
+    return [];
+  }
 }

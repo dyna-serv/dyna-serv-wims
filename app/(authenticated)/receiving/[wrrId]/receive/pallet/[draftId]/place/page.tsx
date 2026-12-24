@@ -5,6 +5,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
 import { items } from "@/lib/db/schema/items";
@@ -111,7 +112,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     return {
       itemName: content?.itemName ?? "Item",
       lotNumber: content?.lotNumber ?? "Unknown lot",
-      locationLabel: allocation.locationLabel ?? "Storage location",
+      locationLabel: displayLocationLabel(allocation.locationLabel) ?? "Storage location",
       cartonCount: allocation.cartonCount,
     };
   });
@@ -203,7 +204,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       const maximum = Number(candidate.maxCbmCapacity || 0);
       const occupied = Number(candidate.occupiedCbm || 0);
       const assessment = assessReceivingLocation({
-        locationLabel: candidate.label ?? "Storage position", isActive: candidate.isActive, isMerged: candidate.isMerged, maximumCbm: maximum, occupiedCbm: occupied,
+        locationLabel: displayLocationLabel(candidate.label) ?? "Storage position", isActive: candidate.isActive, isMerged: candidate.isMerged, maximumCbm: maximum, occupiedCbm: occupied,
         maxPalletCount: candidate.maxPalletCount, activePalletCount: Number(candidate.activePalletCount),
         stagedPalletCount: Number(candidate.stagedSinglePalletCount), requiredCbm, requiredCbmVerified,
       });
@@ -304,7 +305,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       verifiedAllocations: currentAllocations.map((allocation) => ({
         draftContentId: allocation.draftContentId,
         locationId: allocation.locationId,
-        locationLabel: allocation.locationLabel ?? "",
+        locationLabel: displayLocationLabel(allocation.locationLabel) ?? "",
         cartonCount: allocation.cartonCount,
       })),
       expiryAcknowledgement: formData.get("expiryAcknowledged") === "on" ? {
@@ -356,7 +357,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       <h2 className="font-heading text-body-lg font-bold">Pallet placed · {justConfirmed.palletId}</h2>
       <ul className="mt-2 divide-y divide-emerald-200">
         {justConfirmedRows.map((row, index) => <li key={`${row.itemCode}-${row.lotNumber}-${row.locationLabel}-${index}`} className="grid gap-1 py-2 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-          <span className="min-w-0"><span className="block break-words font-body text-body-md font-semibold">{row.itemCode} · {row.itemName}</span><span className="block font-body text-body-md">Lot {row.lotNumber} · {row.locationLabel}</span></span>
+          <span className="min-w-0"><span className="block break-words font-body text-body-md font-semibold">{row.itemCode} · {row.itemName}</span><span className="block font-body text-body-md">Lot {row.lotNumber} · {displayLocationLabel(row.locationLabel) ?? "Storage location"}</span></span>
           <span className="font-mono text-body-md font-bold">{row.cartonCount} {row.cartonCount === 1 ? "carton" : "cartons"}</span>
         </li>)}
       </ul>

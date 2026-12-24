@@ -6,7 +6,7 @@ import { WrrLineItems } from "../wrr-line-items";
 
 const assignedItem = {
   id: "item-1",
-  defaultSupplierPartyId: "vendor-1",
+  organizationPartyId: "vendor-1",
   code: "ITEM-1",
   name: "Test material",
   description: "Test material description",
@@ -102,7 +102,7 @@ describe("WrrLineItems mobile item selection", () => {
       <WrrLineItems
         flowType="vmi"
         vendorPartyId="vendor-1"
-        itemOptions={[{ ...assignedItem, defaultSupplierPartyId: null }]}
+        itemOptions={[{ ...assignedItem, organizationPartyId: null }]}
       />,
     );
 

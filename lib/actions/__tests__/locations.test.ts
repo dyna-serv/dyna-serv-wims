@@ -6,14 +6,14 @@
 //   specs/06-party-and-item-enrollment/design.md §4 (Command boundary),
 //     §6a (Location model and workflows)
 //   specs/06-party-and-item-enrollment/tasks.md Testing Matrix §Unit tests:
-//     "Location label generation (Rack+Level-Position); location_type enum
+//     "Location label generation (RackPosition-Level); location_type enum
 //     validation; max_cbm_capacity positivity."
 //     Task 4a: "Enforce server-side label uniqueness re-validation on both
 //     create and edit."
 //
 // Acceptance criteria covered (requirements.md §5):
 //   "An authorized administrator can create, search, edit, and deactivate a
-//    locations record with an auto-generated, unique Rack+Level-Position label
+//    locations record with an auto-generated, unique RackPosition-Level label
 //    and a validated max_cbm_capacity; a supervisor can view but not
 //    create/edit; warehouse staff can view but not create/edit; destructive
 //    deletion is blocked when lot_location_balances/inventory_transactions
@@ -216,7 +216,7 @@ describe("createLocation — validation (R3.1-R3.5, design.md §6a Create)", () 
   it("returns { ok: false, fieldErrors: { zone: '...' } } when zone is missing", async () => {
     const db = {
       select: vi.fn().mockReturnValue(makeSelectChain([])), // no label collision
-      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A1-01")),
+      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A01-1")),
     };
 
     const result = await createLocation(
@@ -234,7 +234,7 @@ describe("createLocation — validation (R3.1-R3.5, design.md §6a Create)", () 
   it("returns { ok: false, fieldErrors: { locationType: '...' } } when locationType is not in the approved enum (R3.4)", async () => {
     const db = {
       select: vi.fn().mockReturnValue(makeSelectChain([])),
-      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A1-01")),
+      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A01-1")),
     };
 
     const result = await createLocation(
@@ -252,7 +252,7 @@ describe("createLocation — validation (R3.1-R3.5, design.md §6a Create)", () 
   it("returns { ok: false, fieldErrors: { maxCbmCapacity: '...' } } when maxCbmCapacity is zero (R3.5: must be positive)", async () => {
     const db = {
       select: vi.fn().mockReturnValue(makeSelectChain([])),
-      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A1-01")),
+      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A01-1")),
     };
 
     const result = await createLocation(
@@ -270,7 +270,7 @@ describe("createLocation — validation (R3.1-R3.5, design.md §6a Create)", () 
   it("returns { ok: false, fieldErrors: { maxCbmCapacity: '...' } } when maxCbmCapacity is negative", async () => {
     const db = {
       select: vi.fn().mockReturnValue(makeSelectChain([])),
-      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A1-01")),
+      insert: vi.fn().mockReturnValue(makeInsertChain("loc-1", "A01-1")),
     };
 
     const result = await createLocation(
@@ -288,22 +288,22 @@ describe("createLocation — validation (R3.1-R3.5, design.md §6a Create)", () 
 
 describe("createLocation — label uniqueness collision (R3.3, design.md §6a Create step 4)", () => {
   it("returns { ok: false, fieldErrors: { label: '...' } } when the server-computed label already exists in the DB (R3.3)", async () => {
-    // DB indicates label 'A1-01' is already taken
+    // DB indicates label 'A01-1' is already taken
     const existingLocationWithSameLabel = {
       id: "loc-existing",
-      label: "A1-01",
+      label: "A01-1",
     };
     const db = {
       // select returns the collision row
       select: vi
         .fn()
         .mockReturnValue(makeSelectChain([existingLocationWithSameLabel])),
-      insert: vi.fn().mockReturnValue(makeInsertChain("loc-new", "A1-01")),
+      insert: vi.fn().mockReturnValue(makeInsertChain("loc-new", "A01-1")),
     };
 
     const result = await createLocation(
       authorizedResolver(),
-      validLocationInput, // rack=A, level=1, position=01 → label A1-01
+      validLocationInput, // rack=A, level=1, position=01 → label A01-1
       mockRlsDeps(db).deps,
     );
 
@@ -341,7 +341,7 @@ describe("createLocation — success (R3.1-R3.3, design.md §6a Create)", () => 
     const db = {
       // select returns no collision (label is unique)
       select: vi.fn().mockReturnValue(makeSelectChain([])),
-      insert: vi.fn().mockReturnValue(makeInsertChain("loc-new-uuid", "A1-01")),
+      insert: vi.fn().mockReturnValue(makeInsertChain("loc-new-uuid", "A01-1")),
     };
 
     const result = await createLocation(
@@ -359,7 +359,7 @@ describe("createLocation — success (R3.1-R3.3, design.md §6a Create)", () => 
   });
 
   it("returns the server-computed label in data.label — never a client-supplied value (R3.2, design.md §6a Create step 3)", async () => {
-    const serverComputedLabel = "B2-03"; // matches rack=B, level=2, position=03
+    const serverComputedLabel = "B03-2"; // matches rack=B, level=2, position=03
     const db = {
       select: vi.fn().mockReturnValue(makeSelectChain([])),
       insert: vi
@@ -422,7 +422,7 @@ describe("updateLocation — stale-edit conflict (design.md §6a Edit/deactivate
     // The DB has a location created after the client's token
     const dbRow = {
       id: "loc-1",
-      label: "A1-01",
+      label: "A01-1",
       zone: "storage",
       created_at: new Date("2024-06-01T12:00:00.000Z"),
     };
@@ -451,7 +451,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
     // First select: the location being edited
     const currentRow = {
       id: "loc-1",
-      label: "A1-01",
+      label: "A01-1",
       zone: "storage",
       rack: "A",
       level: "1",
@@ -460,8 +460,8 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
       maxCbmCapacity: "10.0000",
       isActive: true,
     };
-    // Second select (label uniqueness check): another location already uses B2-03
-    const collidingRow = { id: "loc-other", label: "B2-03" };
+    // Second select (label uniqueness check): another location already uses B03-2
+    const collidingRow = { id: "loc-other", label: "B03-2" };
 
     const db = {
       select: vi
@@ -474,7 +474,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
     const result = await updateLocation(
       authorizedResolver(),
       "loc-1",
-      { ...validLocationInput, rack: "B", level: "2", position: "03" }, // new label B2-03
+      { ...validLocationInput, rack: "B", level: "2", position: "03" }, // new label B03-2
       locationEditVersion(currentRow),
       mockRlsDeps(db).deps,
     );
@@ -488,7 +488,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
   it("returns { ok: true } when the updated rack/level/position resolves to a unique label", async () => {
     const currentRow = {
       id: "loc-1",
-      label: "A1-01",
+      label: "A01-1",
       zone: "storage",
       rack: "A",
       level: "1",
@@ -503,7 +503,7 @@ describe("updateLocation — label uniqueness re-check on rack/level/position ch
       select: vi
         .fn()
         .mockReturnValueOnce(makeSelectChain([currentRow]))
-        .mockReturnValueOnce(makeSelectChain([])), // label B2-05 is free
+        .mockReturnValueOnce(makeSelectChain([])), // label B05-2 is free
       update: vi.fn().mockReturnValue(makeUpdateChain()),
     };
 

@@ -145,12 +145,12 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
         RETURNING id`;
       return l.id as string;
     };
-    S1 = await mkLoc("A1-01", "A", "storage", 100);
-    S2 = await mkLoc("A1-02", "storage", "storage", 100);
-    S3 = await mkLoc("A1-03", "storage", "storage", 100);
-    S4 = await mkLoc("A1-04", "storage", "storage", 100);
-    SMALL = await mkLoc("A1-05", "storage", "storage", 0.5);
-    INACTIVE = await mkLoc("A1-06", "storage", "storage", 100, false);
+    S1 = await mkLoc("A01-1", "A", "storage", 100);
+    S2 = await mkLoc("A02-1", "storage", "storage", 100);
+    S3 = await mkLoc("A03-1", "storage", "storage", 100);
+    S4 = await mkLoc("A04-1", "storage", "storage", 100);
+    SMALL = await mkLoc("A05-1", "storage", "storage", 0.5);
+    INACTIVE = await mkLoc("A06-1", "storage", "storage", 100, false);
     I1 = await mkLoc(null, "hold", "inspection", null);
     I2 = await mkLoc(null, "hold", "inspection", null);
   });
@@ -701,7 +701,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       net.allowed = false;
       const results = [
         await state(L), await reconcile(L), await split(L, p.scanId, [1], 3),
-        await resolvePos(L, { label: "A1-01" }), await place(L, p.palletId, { label: "A1-01" }),
+        await resolvePos(L, { label: "A01-1" }), await place(L, p.palletId, { label: "A01-1" }),
         await mod.discardReceivingPalletScan(R.staff, { wrrId: L.wrrId, wrrItemId: L.lineId, scanId: p.scanId }, await depsFor(R.staff)),
         await confirm(L, "k-net"),
       ];
@@ -1015,7 +1015,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
     it("resolves an empty storage position by label, case-insensitively", async () => {
       const L = await newLine();
       const res = mustOk(await resolvePos(L, { label: "a1-01" }));
-      expect(res.position).toMatchObject({ locationId: S1, label: "A1-01", zone: "A", locationType: "storage", maxCbmCapacity: 100, occupiedByPalletId: null });
+      expect(res.position).toMatchObject({ locationId: S1, label: "A01-1", zone: "A", locationType: "storage", maxCbmCapacity: 100, occupiedByPalletId: null });
     });
 
     it("resolves an unlabelled inspection position by location id", async () => {
@@ -1032,14 +1032,14 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
     it("(R-PP-2) names the active pallet already in an occupied storage position", async () => {
       const L = await newLine();
       await activePalletAt(S1, "DSGC-PLT-20260101-900002");
-      expect(mustOk(await resolvePos(L, { label: "A1-01" })).position.occupiedByPalletId).toBe("DSGC-PLT-20260101-900002");
+      expect(mustOk(await resolvePos(L, { label: "A01-1" })).position.occupiedByPalletId).toBe("DSGC-PLT-20260101-900002");
     });
 
     it("(R-PP-2) names a pallet staged (claimed) at the position on any line", async () => {
       const A = await newLine();
       const B = await newLine();
       const p = await countAndPlace(A, 3, S2);
-      expect(mustOk(await resolvePos(B, { label: "A1-02" })).position.occupiedByPalletId).toBe(p.palletId);
+      expect(mustOk(await resolvePos(B, { label: "A02-1" })).position.occupiedByPalletId).toBe(p.palletId);
     });
 
     it("a released/consumed pallet does not occupy a position", async () => {
@@ -1049,7 +1049,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
         await tx.unsafe(`SET LOCAL session_replication_role = replica`);
         await tx`UPDATE pallets SET status = 'released' WHERE pallet_id = ${id}`;
       });
-      expect(mustOk(await resolvePos(L, { label: "A1-03" })).position.occupiedByPalletId).toBeNull();
+      expect(mustOk(await resolvePos(L, { label: "A03-1" })).position.occupiedByPalletId).toBeNull();
     });
 
     it("(R-PP-1 scope) inspection positions are staging areas that may hold several pallets, so they are never occupied", async () => {
@@ -1069,14 +1069,14 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
 
     it("an inactive position is position_inactive", async () => {
       const L = await newLine();
-      expectFail(await resolvePos(L, { label: "A1-06" }), "position_inactive");
+      expectFail(await resolvePos(L, { label: "A06-1" }), "position_inactive");
     });
 
     it("requires receiving.scan and an open line", async () => {
       const L = await newLine();
-      expectFail(await resolvePos(L, { label: "A1-01" }, R.confirmOnly), "forbidden");
+      expectFail(await resolvePos(L, { label: "A01-1" }, R.confirmOnly), "forbidden");
       const C = await newLine({ status: "confirmed" });
-      expectFail(await resolvePos(C, { label: "A1-01" }), "invalid_status");
+      expectFail(await resolvePos(C, { label: "A01-1" }), "invalid_status");
     });
   });
 
@@ -1088,10 +1088,10 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       const L = await newLine();
       const a = await count(L, 4);
       await count(L, 3);
-      const res = mustOk(await place(L, a.palletId, { label: "A1-01" }));
-      expect(res.placement).toMatchObject({ palletId: a.palletId, locationId: S1, locationLabel: "A1-01" });
+      const res = mustOk(await place(L, a.palletId, { label: "A01-1" }));
+      expect(res.placement).toMatchObject({ palletId: a.palletId, locationId: S1, locationLabel: "A01-1" });
       expect(res.unplacedPallets).toBe(1);
-      expect(res.message).toContain("A1-01");
+      expect(res.message).toContain("A01-1");
       const row = (await sql`SELECT location_id, placed_by, placed_at FROM receiving_pallet_scans WHERE pallet_id = ${a.palletId}`)[0];
       expect(row.location_id).toBe(S1);
       expect(row.placed_by).toBe(STAFF);
@@ -1112,7 +1112,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       mustOk(await place(L, a.palletId, { locationId: S2 }));
       expect((await sql`SELECT location_id FROM receiving_pallet_scans WHERE pallet_id = ${a.palletId}`)[0].location_id).toBe(S2);
       const B = await newLine();
-      expect(mustOk(await resolvePos(B, { label: "A1-01" })).position.occupiedByPalletId).toBeNull();
+      expect(mustOk(await resolvePos(B, { label: "A01-1" })).position.occupiedByPalletId).toBeNull();
     });
 
     it("re-placing a pallet at its own current position is not 'occupied'", async () => {
@@ -1148,7 +1148,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       expectFail(await place(L, a.palletId, { label: "NOPE-1" }), "position_not_found");
       expectFail(await place(L, a.palletId, { locationId: "00000000-0000-4000-8000-000000000000" }), "position_not_found");
       expectFail(await place(L, a.palletId, {}), "position_not_found");
-      expectFail(await place(L, a.palletId, { label: "A1-06" }), "position_inactive");
+      expectFail(await place(L, a.palletId, { label: "A06-1" }), "position_inactive");
       expectFail(await place(L, a.palletId, { locationId: INACTIVE }), "position_inactive");
       expect((await sql`SELECT location_id FROM receiving_pallet_scans WHERE pallet_id = ${a.palletId}`)[0].location_id).toBeNull();
     });
@@ -1167,7 +1167,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       const L = await newLine();
       await activePalletAt(S1);
       const a = await count(L, 2);
-      expectFail(await place(L, a.palletId, { label: "A1-01" }), "position_occupied");
+      expectFail(await place(L, a.palletId, { label: "A01-1" }), "position_occupied");
       expect((await sql`SELECT location_id FROM receiving_pallet_scans WHERE pallet_id = ${a.palletId}`)[0].location_id).toBeNull();
     });
 
@@ -1226,7 +1226,7 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
     it("(R-PP-7) a pallet whose CBM (cartons x per-carton CBM) is above the position's max is over_capacity; one exactly at the max fits", async () => {
       const L = await newLine();
       const big = await count(L, 6); // 6 x 0.1 = 0.6 CBM > 0.5
-      expectFail(await place(L, big.palletId, { label: "A1-05" }), "over_capacity");
+      expectFail(await place(L, big.palletId, { label: "A05-1" }), "over_capacity");
       expectFail(await place(L, big.palletId, { locationId: SMALL }), "over_capacity");
       expect((await sql`SELECT location_id FROM receiving_pallet_scans WHERE pallet_id = ${big.palletId}`)[0].location_id).toBeNull();
       const exact = await count(L, 4);
@@ -1240,8 +1240,8 @@ describe.skipIf(!hasLiveDb)("receiving line loop (real Postgres)", () => {
       const L = await newLine();
       const a = await count(L, 4);
       const b = await count(L, 4);
-      mustOk(await place(L, a.palletId, { label: "A1-05" })); // 0.4 <= 0.5
-      mustOk(await place(L, b.palletId, { label: "A1-01" }));
+      mustOk(await place(L, a.palletId, { label: "A05-1" })); // 0.4 <= 0.5
+      mustOk(await place(L, b.palletId, { label: "A01-1" }));
     });
 
     it("(R-PP-7) a position without a capacity limit accepts any size", async () => {

@@ -25,7 +25,7 @@ vi.mock("@/lib/actions/import-column-mappings", () => ({
 
 const item = {
   id: "item-1",
-  defaultSupplierPartyId: "vendor-1",
+  organizationPartyId: "vendor-1",
   code: "ITEM-101",
   name: "Carrier tape",
   description: "Carrier tape",

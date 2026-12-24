@@ -30,11 +30,12 @@ import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/securit
 import { emitQuarantineAlert } from "@/lib/notifications/quarantine";
 import { emitLowStockAlerts } from "@/lib/notifications/low-stock";
 import { wrrDocuments, wrrItems, wrrItemPutawayAllocations } from "@/lib/db/schema/wrr";
-import { items as itemCatalog } from "@/lib/db/schema/items";
+import { items as itemCatalog, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { locations } from "@/lib/db/schema/locations";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import { inspectionCases } from "@/lib/db/schema/transfers";
 import { receivingDiscrepancies } from "@/lib/db/schema/receiving_discrepancies";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
@@ -204,7 +205,7 @@ function pgError(error: unknown): { code?: string; constraint?: string; message:
 type LineCtx = {
   doc: { id: string; wrrNumber: string; status: string; flowType: "vmi" | "trading" | "supplies"; vendorPartyId: string; pezaNumber: string | null; commercialInvoiceNo: string | null; ipNumber: string | null };
   line: { id: string; itemId: string | null; expectedQty: number; committedAt: Date | null; unitCbm: number; manufactureDate: string | null; expiryDate: string | null };
-  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; isActive: boolean; defaultSupplierPartyId: string | null };
+  item: { spq: number | null; isPerishable: boolean; expiryPolicy: unknown; expiryPolicyVersion: unknown; isActive: boolean; organizationPartyId: string | null };
 };
 
 async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<LineCtx | null> {
@@ -230,11 +231,12 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
       expiryPolicy: itemCatalog.expiryPolicy,
       expiryPolicyVersion: itemCatalog.expiryPolicyVersion,
       isActive: itemCatalog.isActive,
-      defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
+      organizationPartyId: itemOrganizationLinks.partyId,
     })
     .from(wrrItems)
     .innerJoin(wrrDocuments, eq(wrrDocuments.id, wrrItems.wrrId))
     .leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
+    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
     .where(and(eq(wrrItems.id, wrrItemId), eq(wrrItems.wrrId, wrrId)))
     .limit(1);
   const r = rows[0];
@@ -242,7 +244,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
   return {
     doc: { id: r.docId, wrrNumber: r.wrrNumber, status: r.status, flowType: r.flowType, vendorPartyId: r.vendorPartyId, pezaNumber: r.pezaNumber ?? null, commercialInvoiceNo: r.commercialInvoiceNo ?? null, ipNumber: r.ipNumber ?? null },
     line: { id: r.lineId, itemId: r.itemId ?? null, expectedQty: Number(r.expectedQty), committedAt: r.committedAt ?? null, unitCbm: Number(r.unitCbm), manufactureDate: r.manufactureDate ?? null, expiryDate: r.expiryDate ?? null },
-    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, isActive: Boolean(r.isActive), defaultSupplierPartyId: r.defaultSupplierPartyId ?? null },
+    item: { spq: r.spq == null ? null : Number(r.spq), isPerishable: Boolean(r.isPerishable), expiryPolicy: r.expiryPolicy, expiryPolicyVersion: r.expiryPolicyVersion, isActive: Boolean(r.isActive), organizationPartyId: r.organizationPartyId ?? null },
   };
 }
 
@@ -294,7 +296,7 @@ async function runLineAction<T extends { ok: boolean }>(
         if (ctx.doc.status !== "receiving_in_progress") return fail("invalid_status");
       }
       if (!ctx.line.itemId) return fail("item_not_enrolled");
-      if (!ctx.item.isActive || ctx.item.defaultSupplierPartyId !== ctx.doc.vendorPartyId) return fail("item_not_enrolled");
+      if (!ctx.item.isActive || ctx.item.organizationPartyId !== ctx.doc.vendorPartyId) return fail("item_not_enrolled");
       const spq = ctx.item.spq;
       const expectedCartons = spq && Number.isInteger(spq) && spq > 0 ? exactCartonCount(ctx.line.expectedQty, spq) : null;
       if (!spq || expectedCartons === null) return fail("spq_invalid");
@@ -343,7 +345,7 @@ async function labelsFor(db: DbLike, ids: string[]): Promise<Map<string, string 
   const out = new Map<string, string | null>();
   for (const id of new Set(ids)) {
     const rows: Row[] = await db.select({ id: locations.id, label: locations.label }).from(locations).where(eq(locations.id, id)).limit(1);
-    if (rows[0]) out.set(id, rows[0].label ?? null);
+    if (rows[0]) out.set(id, displayLocationLabel(rows[0].label) ?? null);
   }
   return out;
 }
@@ -837,8 +839,8 @@ export async function placeReceivingPallet(
     const stillUnplaced = scans.filter((s) => s.id !== scan.id && !s.locationId && groups.find((g) => g.id === s.lotGroupId)?.destination !== "missing").length;
     return {
       ok: true as const,
-      message: LOOP_SUCCESS.palletPlaced(scan.palletId, loc.label ?? "the position"),
-      placement: { scanId: scan.id, palletId: scan.palletId, locationId: loc.id, locationLabel: loc.label ?? null },
+      message: LOOP_SUCCESS.palletPlaced(scan.palletId, displayLocationLabel(loc.label) ?? "the position"),
+      placement: { scanId: scan.id, palletId: scan.palletId, locationId: loc.id, locationLabel: displayLocationLabel(loc.label) },
       unplacedPallets: stillUnplaced,
     };
   });

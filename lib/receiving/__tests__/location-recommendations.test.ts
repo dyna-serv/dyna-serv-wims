@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assessReceivingLocation, type ReceivingFitInput } from "../location-recommendations";
 
 const base: ReceivingFitInput = {
-  locationLabel: "A1-04", maximumCbm: 165, occupiedCbm: 1,
+  locationLabel: "A04-1", maximumCbm: 165, occupiedCbm: 1,
   isActive: true, isMerged: false,
   maxPalletCount: 2, activePalletCount: 0, stagedPalletCount: 0,
   requiredCbm: 1.2, requiredCbmVerified: true,

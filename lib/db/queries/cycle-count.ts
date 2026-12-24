@@ -6,6 +6,7 @@ import { locations } from "@/lib/db/schema/locations";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { lots } from "@/lib/db/schema/lots";
 import { pallets } from "@/lib/db/schema/pallets";
+import { displayLocationLabel } from "@/lib/location-map/label";
 
 export type DbLike = { select: (...args: any[]) => any; execute: (...args: any[]) => any };
 
@@ -67,7 +68,7 @@ export async function listCycleCountSessions(db: DbLike): Promise<CycleCountSess
   const grouped = new Map<string, CycleCountSessionRow>();
   for (const row of rows as Array<any>) {
     const existing = grouped.get(row.id) ?? {
-      id: row.id, countNumber: row.countNumber, locationId: row.locationId, locationLabel: row.locationLabel,
+      id: row.id, countNumber: row.countNumber, locationId: row.locationId, locationLabel: displayLocationLabel(row.locationLabel),
       status: row.status, snapshotAt: row.snapshotAt, createdAt: row.createdAt, createdByUserId: row.createdByUserId,
       lineCount: 0, countedLineCount: 0, totalVariance: 0, varianceLineCount: 0,
     };
@@ -134,11 +135,14 @@ export async function getCycleCountSession(db: DbLike, sessionId: string) {
     systemCartons: floorEntry ? null : line.systemCartons,
     variance: floorEntry ? null : line.variance,
   }));
-  return { session, lines: countLines };
+  return {
+    session: { ...session, locationLabel: displayLocationLabel(session.locationLabel) },
+    lines: countLines.map((line) => ({ ...line, locationLabel: displayLocationLabel(line.locationLabel) })),
+  };
 }
 
 export async function listCountLocations(db: DbLike) {
-  return db.select({
+  const rows = await db.select({
     id: locations.id,
     label: locations.label,
     zone: locations.zone,
@@ -151,6 +155,7 @@ export async function listCountLocations(db: DbLike) {
     .from(locations)
     .where(eq(locations.isActive, true))
     .orderBy(asc(locations.zone), asc(locations.label));
+  return rows.map((row) => ({ ...row, label: displayLocationLabel(row.label) }));
 }
 
 export async function listCountableBalances(db: DbLike, locationId: string) {

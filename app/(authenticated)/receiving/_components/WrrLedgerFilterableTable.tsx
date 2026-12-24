@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, PaginationState, SortingState } from "@tanstack/react-table";
 import { FileSpreadsheet } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
@@ -36,10 +36,16 @@ export function WrrLedgerFilterableTable({
   rows,
   total,
   filters,
+  pageIndex = 0,
+  pageSize = 100,
+  sorting = [{ id: "createdAt", desc: true }],
 }: {
   rows: IncomingLedgerRow[];
   total: number;
   filters: FilterState;
+  pageIndex?: number;
+  pageSize?: number;
+  sorting?: SortingState;
 }) {
   const router = useRouter();
   const [filterState, setFilterState] = useState<FilterState>(filters);
@@ -56,11 +62,28 @@ export function WrrLedgerFilterableTable({
   }, []);
 
   const updateQuery = useCallback((next: FilterState) => {
-    const params = new URLSearchParams({ tab: "ledger" });
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", "ledger");
+    params.delete("page");
+    params.delete("q");
+    params.delete("from");
+    params.delete("to");
+    params.delete("flow");
     if (next.q?.trim()) params.set("q", next.q.trim());
     if (next.from) params.set("from", next.from);
     if (next.to) params.set("to", next.to);
     if (next.flow) params.set("flow", next.flow);
+    router.replace(`/receiving?${params.toString()}`, { scroll: false });
+  }, [router]);
+  const updateTableQuery = useCallback((updates: Record<string, string>) => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", "ledger");
+    const current = filterStateRef.current;
+    if (current.q?.trim()) params.set("q", current.q.trim());
+    if (current.from) params.set("from", current.from);
+    if (current.to) params.set("to", current.to);
+    if (current.flow) params.set("flow", current.flow);
+    for (const [key, value] of Object.entries(updates)) params.set(key, value);
     router.replace(`/receiving?${params.toString()}`, { scroll: false });
   }, [router]);
 
@@ -122,7 +145,7 @@ export function WrrLedgerFilterableTable({
       data={rows}
       stickyColumnIds={["itemCode"]}
       title="Incoming Transaction Ledger"
-      subtitle={`Read-only committed receiving and putaway movements. Showing ${rows.length} of ${total} matching transactions.`}
+      subtitle="Read-only committed receiving and putaway movements."
       icon={<FileSpreadsheet size={18} />}
       searchLabel="Search item, WRR, CIPL, lot, or organization"
       searchPlaceholder="Search item, lot, refs, or organization…"
@@ -130,6 +153,10 @@ export function WrrLedgerFilterableTable({
       searchValue={filterState.q ?? ""}
       onSearchValueChange={(q) => updateFilter({ q }, true)}
       sourceTotalCount={total}
+      pageSizeOptions={[10, 25, 50, 100]}
+      serverPagination={{ pageIndex, pageSize, totalCount: total, onChange: (next: PaginationState) => updateTableQuery({ page: String(next.pageIndex + 1), pageSize: String(next.pageSize) }) }}
+      serverSorting={{ value: sorting, onChange: (next: SortingState) => updateTableQuery({ sort: next[0]?.id ?? "createdAt", direction: next[0]?.desc ? "desc" : "asc", page: "1" }) }}
+      showRowSummary={false}
       headerContent={
         <div className="hidden lg:block">
           <FilterPopover activeCount={additionalFilterCount} onClear={clearAdditionalFilters}>

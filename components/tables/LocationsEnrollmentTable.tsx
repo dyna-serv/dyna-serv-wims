@@ -10,6 +10,7 @@ import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 import { DeleteMasterRecord } from "./DeleteMasterRecord";
 import { createCycleCountAction } from "@/app/(authenticated)/inventory/actions";
+import { displayLocationLabel } from "@/lib/location-map/label";
 
 function displayLocationField(value: unknown): string | null {
   if (typeof value !== "string") return value == null ? null : String(value);
@@ -38,7 +39,7 @@ export function LocationsEnrollmentTable({
         filterVariant: "text",
         filterLabel: "Location Label",
       },
-      cell: (info) => <span className="font-mono font-bold text-brand-navy">{displayLocationField(info.getValue()) ?? "Unmapped location"}</span>,
+      cell: (info) => <span className="font-mono font-bold text-brand-navy">{displayLocationLabel(displayLocationField(info.getValue())) ?? "Unmapped location"}</span>,
     },
 
     // 2. Rack — this is the same grouping and identity used by the map.
@@ -209,7 +210,7 @@ export function LocationsEnrollmentTable({
       enableGrouping={true}
       renderMobileCard={({ row }) => {
         const location = row.original;
-        const label = displayLocationField(location.label) ?? "Unmapped location";
+        const label = displayLocationLabel(displayLocationField(location.label)) ?? "Unmapped location";
         const rack = displayLocationField(location.mapRack) ?? displayLocationField(location.rack);
         const zone = displayLocationField(location.zone);
         const level = displayLocationField(location.mapLevel) ?? displayLocationField(location.level);

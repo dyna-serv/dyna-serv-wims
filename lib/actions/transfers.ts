@@ -24,6 +24,7 @@
 //   specs/00-steering/tech.md — RBAC always from session, never client params.
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { validateCreateTransfer } from "@/lib/transfer/transfer-validator";
@@ -333,7 +334,8 @@ export async function completeTransfer(
         source.locationType !== "storage" || destination.locationType !== "storage") {
       return { ok: false as const, reason: "location_unavailable" };
     }
-    if (source.label !== sourceScan || destination.label !== destinationScan) {
+    if ((displayLocationLabel(String(source.label ?? "")) ?? source.label) !== (displayLocationLabel(sourceScan) ?? sourceScan.trim())
+      || (displayLocationLabel(String(destination.label ?? "")) ?? destination.label) !== (displayLocationLabel(destinationScan) ?? destinationScan.trim())) {
       return { ok: false as const, reason: "location_scan_mismatch" };
     }
 

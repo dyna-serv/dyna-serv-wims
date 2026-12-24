@@ -6,7 +6,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { and, eq } from "drizzle-orm";
-import { items } from "@/lib/db/schema/items";
+import { items, itemOrganizationLinks } from "@/lib/db/schema/items";
 import type { db } from "@/lib/db/client";
 
 export async function refreshCiplItemOptions(organizationId: string) {
@@ -22,7 +22,7 @@ export async function refreshCiplItemOptions(organizationId: string) {
       const catalog = tx.db as typeof db;
       const options = await catalog.select({
         id: items.id,
-        defaultSupplierPartyId: items.defaultSupplierPartyId,
+        organizationPartyId: itemOrganizationLinks.partyId,
         code: items.code,
         name: items.name,
         description: items.description,
@@ -34,7 +34,8 @@ export async function refreshCiplItemOptions(organizationId: string) {
         spq: items.spq,
         isPerishable: items.isPerishable,
       }).from(items)
-        .where(and(eq(items.isActive, true), eq(items.defaultSupplierPartyId, organizationId)))
+        .innerJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+        .where(and(eq(items.isActive, true), eq(itemOrganizationLinks.partyId, organizationId)))
         .orderBy(items.code);
       return options.map((item) => ({ ...item, uom: item.uom.toLowerCase() === "pallet" ? "piece" : item.uom }));
     });

@@ -12,7 +12,7 @@
 //   specs/01-core-data-model/design.md "Reconciled schema changes (2026-12-10)" item 2
 //
 // Strategy: apply every migration BEFORE the target, seed legacy
-// Rack+Level-Position locations, apply the target, assert on real rows.
+// RackPosition-Level locations, apply the target, assert on real rows.
 // The target is located by name (/^0078_/), so a missing file fails RED with an
 // explicit message.
 //
@@ -48,7 +48,7 @@ describe.skipIf(!hasLiveDb)("0078_location_free_label_and_pick_sequence (real Po
     );
 
     // ---- LEGACY rows ----
-    // The pre-0078 chain already seeds the real Rack+Level-Position grid
+    // The pre-0078 chain already seeds the real RackPosition-Level grid
     // (migrations 0057/0062). Snapshot it; the target must preserve it.
     legacy = (
       await sql`SELECT id, rack, level, position, label, max_cbm_capacity::float8 AS cbm
@@ -56,7 +56,7 @@ describe.skipIf(!hasLiveDb)("0078_location_free_label_and_pick_sequence (real Po
     ).map((r) => ({ ...r })) as unknown as LegacyRow[];
     expect(legacy.length).toBeGreaterThan(100);
     legacyById = Object.fromEntries(legacy.map((r) => [r.id, r]));
-    legacyLabelId = legacy.find((r) => r.label === "A1-02")!.id;
+    legacyLabelId = legacy.find((r) => r.label === "A02-1")!.id;
     const [rcv] = await sql`
       INSERT INTO locations (zone, max_cbm_capacity) VALUES ('rcv', NULL) RETURNING id`;
     legacyIds.rcv = rcv.id as string;
@@ -171,7 +171,7 @@ describe.skipIf(!hasLiveDb)("0078_location_free_label_and_pick_sequence (real Po
     ).rejects.toThrow(/duplicate key|unique/i);
   });
 
-  it("R-LG-10: a legacy label also collides case-insensitively with a new one (a1-02 vs A1-02)", async () => {
+  it("R-LG-10: a legacy label also collides case-insensitively with a new one (a1-02 vs A02-1)", async () => {
     await expect(
       sql`INSERT INTO locations (zone, label, max_cbm_capacity) VALUES ('storage', 'a1-02', 1)`,
     ).rejects.toThrow(/duplicate key|unique/i);
@@ -234,7 +234,7 @@ describe.skipIf(!hasLiveDb)("0078_location_free_label_and_pick_sequence (real Po
     ).rejects.toThrow(/check|violates/i);
   });
 
-  it("R-LG-11 / §3.2 step 1: the Rack+Level-Position label-format clause is gone from every locations check constraint", async () => {
+  it("R-LG-11 / §3.2 step 1: the RackPosition-Level label-format clause is gone from every locations check constraint", async () => {
     const defs = await sql`
       SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
       JOIN pg_class t ON t.oid = c.conrelid

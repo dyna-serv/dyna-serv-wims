@@ -6,6 +6,7 @@ import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { wrrDocuments, wrrItems } from "@/lib/db/schema/wrr";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { displayLocationLabel } from "@/lib/location-map/label";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DbLike = { select: (...args: any[]) => any };
@@ -65,7 +66,7 @@ export async function listPalletInventory(db: DbLike, search = ""): Promise<Pall
     entry.push({ itemId: row.itemId, itemCode: row.itemCode || row.internalCode, itemName: row.itemName, lotId: row.lotId, lotNumber: row.lotNumber, quantity: row.quantity, cartonCount: row.cartonCount, wrrNumber: row.wrrNumber });
     contentsByPallet.set(row.palletUuid, entry);
   }
-  return palletRows.map((row: Omit<PalletInventoryRow, "contents">) => ({ ...row, contents: contentsByPallet.get(row.id) ?? [] }));
+  return palletRows.map((row: Omit<PalletInventoryRow, "contents">) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel), contents: contentsByPallet.get(row.id) ?? [] }));
 }
 
 export async function getPalletInventoryDetail(db: DbLike, palletId: string): Promise<{
@@ -85,5 +86,5 @@ export async function getPalletInventoryDetail(db: DbLike, palletId: string): Pr
   if (!row) return null;
   const contents = contentRows.map((c: { itemId: string; itemCode: string | null; internalCode: string; itemName: string; lotId: string; lotNumber: string; quantity: number; cartonCount: number; wrrNumber: string | null }) => ({ itemId: c.itemId, itemCode: c.itemCode || c.internalCode, itemName: c.itemName, lotId: c.lotId, lotNumber: c.lotNumber, quantity: c.quantity, cartonCount: c.cartonCount, wrrNumber: c.wrrNumber }));
   const parent = row.parentId ? await db.select({ palletId: pallets.palletId }).from(pallets).where(eq(pallets.id, row.parentId)).limit(1) : [];
-  return { ...row, parentPalletId: parent[0]?.palletId ?? null, contents, events };
+  return { ...row, locationLabel: displayLocationLabel(row.locationLabel), parentPalletId: parent[0]?.palletId ?? null, contents, events };
 }

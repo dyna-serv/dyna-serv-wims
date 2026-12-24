@@ -50,7 +50,7 @@ The initial layout configuration is versioned application data containing:
 - normalized SVG bounds and labels; and
 - explicit non-rack/reference regions where needed.
 
-The configuration maps a canonical WIMS label such as `A1-01` to one SVG
+The configuration maps a canonical WIMS label such as `A01-1` to one SVG
 cell. The workbook's position-level identifiers are normalized to WIMS's
 level-position convention before they are used as map keys. Unmapped canonical
 locations appear in an exceptions summary and remain available in Table View.

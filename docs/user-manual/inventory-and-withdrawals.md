@@ -88,12 +88,12 @@ Default allocation follows FIFO/FEFO. If the first source cannot cover the reque
 
 ## 5. Worked FIFO case
 
-**Fictional case:** `VMI-100`, SPQ 50, has two eligible FIFO sources: `A1-01` has two boxes; the next location `A1-02` has eight. The recipient requests five boxes.
+**Fictional case:** `VMI-100`, SPQ 50, has two eligible FIFO sources: `A01-1` has two boxes; the next location `A02-1` has eight. The recipient requests five boxes.
 
 1. Select the VMI owner and its End Customer/Recipient.
 2. Select `VMI-100` and enter **5 boxes**.
 3. Verify **250 pieces** in the derived quantity.
-4. Review **2 boxes from A1-01 + 3 from A1-02 = 5 boxes**.
+4. Review **2 boxes from A01-1 + 3 from A02-1 = 5 boxes**.
 5. Confirm the full **5 / 5 boxes** is allocated, then generate online.
 
 If the item had 500 pieces on hand and no other commitment, it remains 500 on hand and becomes 250 committed/250 available. After this exact release is successfully dispatched, it becomes 250 on hand and the executed 250-piece commitment is released. Other live transactions can change actual totals.

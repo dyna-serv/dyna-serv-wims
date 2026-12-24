@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { parseItemInput, checkBarcodeUpdate } from "@/lib/enrollment/item-schema";
-import { items } from "@/lib/db/schema/items";
+import { items, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { parties, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
@@ -205,6 +205,10 @@ export async function createItem(
       })
       .returning({ id: items.id });
 
+    if (data.defaultSupplierPartyId) {
+      await db.insert(itemOrganizationLinks).values({ itemId: inserted.id, partyId: data.defaultSupplierPartyId });
+    }
+
     return { ok: true, data: { id: inserted.id } } satisfies ActionCreateResult;
     });
   } catch (error) {
@@ -384,6 +388,14 @@ export async function updateItem(
       .returning({ id: items.id });
 
     if (!updated.length) return { ok: false, error: "Not found" } satisfies ActionResult;
+    if (parsed.data.defaultSupplierPartyId) {
+      const [currentOrganization] = await db.select({ partyId: itemOrganizationLinks.partyId })
+        .from(itemOrganizationLinks).where(eq(itemOrganizationLinks.itemId, id)).limit(1);
+      if (currentOrganization?.partyId !== parsed.data.defaultSupplierPartyId) {
+        await db.delete(itemOrganizationLinks).where(eq(itemOrganizationLinks.itemId, id));
+        await db.insert(itemOrganizationLinks).values({ itemId: id, partyId: parsed.data.defaultSupplierPartyId });
+      }
+    }
     return { ok: true } satisfies ActionResult;
     });
   } catch (error) {

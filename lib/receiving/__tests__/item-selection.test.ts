@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 import { filterReceivingItemOptions } from "@/lib/receiving/item-selection";
 
-const item = (id: string, defaultSupplierPartyId: string | null): WrrItemOption => ({
+const item = (id: string, organizationPartyId: string | null): WrrItemOption => ({
   id,
-  defaultSupplierPartyId,
+  organizationPartyId,
   code: id,
   name: `Item ${id}`,
   description: null,

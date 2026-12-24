@@ -1,3 +1,6 @@
+import { canonicalLocationLabel } from "./label";
+export { canonicalLocationLabel } from "./label";
+
 export const WAREHOUSE_MAP_LAYOUT_VERSION = "v8-pdf-footprint-floor-up-positions";
 export const WAREHOUSE_MAP_SOURCE = "DSGC PALLET POSITION.pdf / confirmed RACK A-I footprint";
 
@@ -115,10 +118,6 @@ export function totalPalletPositionCount(
   return layouts.reduce((total, layout) => total + rackPalletPositionCount(layout), 0);
 }
 
-export function canonicalLocationLabel(rack: string, level: number, position: number): string {
-  return `${rack}${level}-${String(position).padStart(2, "0")}`;
-}
-
 export function buildWarehouseMapCells(
   layouts: readonly RackLayout[] = WAREHOUSE_RACK_LAYOUT,
 ): WarehouseMapCell[] {
@@ -141,7 +140,7 @@ export function buildWarehouseMapCells(
           : layout.reversePositions
             ? layout.positions - columnIndex
             : columnIndex + 1;
-        const label = canonicalLocationLabel(layout.rack, level, position);
+        const label = canonicalLocationLabel(layout.rack, position, level);
 
         return {
           key: label,
@@ -166,4 +165,3 @@ export function rackLabelsForMap(
 ): string[] {
   return layouts.map((layout) => layout.rack);
 }
-

@@ -10,7 +10,7 @@
 // Acceptance criteria covered (requirements.md §5):
 //   AC-10 (added 2026-08-07): "An authorized administrator can create, search,
 //     edit, and deactivate a `locations` record with an auto-generated, unique
-//     `Rack+Level-Position` label and a validated `max_cbm_capacity`."
+//     `RackPosition-Level` label and a validated `max_cbm_capacity`."
 //
 // Expected module contract for lib/enrollment/location-schema.ts (for backend-builder):
 //
@@ -39,8 +39,8 @@
 //     level: string,
 //     position: string
 //   ): string
-//   // Produces the canonical "Rack+Level-Position" label per design.md §6a.
-//   // Example: rack="A", level="1", position="01" → "A1-01"
+//   // Produces the canonical "RackPosition-Level" label per design.md §6a.
+//   // Example: rack="A", level="1", position="01" → "A01-1"
 //   // The label is: rack + level + "-" + position
 
 import { describe, expect, it } from "vitest";
@@ -50,31 +50,31 @@ import {
 } from "@/lib/enrollment/location-schema";
 
 // ---------------------------------------------------------------------------
-// R3.2 — generateLocationLabel: Rack+Level-Position format
+// R3.2 — generateLocationLabel: RackPosition-Level format
 // ---------------------------------------------------------------------------
 
 describe("generateLocationLabel — label format (R3.2, design.md §6a Create step 3)", () => {
-  it("produces 'A1-01' from rack='A', level='1', position='01'", () => {
-    expect(generateLocationLabel("A", "1", "01")).toBe("A1-01");
+  it("produces 'A01-1' from rack='A', level='1', position='01'", () => {
+    expect(generateLocationLabel("A", "1", "01")).toBe("A01-1");
   });
 
-  it("produces 'B2-12' from rack='B', level='2', position='12'", () => {
-    expect(generateLocationLabel("B", "2", "12")).toBe("B2-12");
+  it("produces 'B12-2' from rack='B', level='2', position='12'", () => {
+    expect(generateLocationLabel("B", "2", "12")).toBe("B12-2");
   });
 
-  it("produces 'C3-99' from rack='C', level='3', position='99'", () => {
-    expect(generateLocationLabel("C", "3", "99")).toBe("C3-99");
+  it("produces 'C99-3' from rack='C', level='3', position='99'", () => {
+    expect(generateLocationLabel("C", "3", "99")).toBe("C99-3");
   });
 
   it("preserves position zero-padding from the submitted position string", () => {
     // If position is supplied as '01', the label must include '01', not '1'
-    expect(generateLocationLabel("A", "1", "01")).toBe("A1-01");
-    expect(generateLocationLabel("A", "1", "1")).toBe("A1-1");
+    expect(generateLocationLabel("A", "1", "01")).toBe("A01-1");
+    expect(generateLocationLabel("A", "1", "1")).toBe("A01-1");
   });
 
   it("concatenates multi-character rack identifiers correctly", () => {
-    // rack='AA', level='10', position='05' → 'AA10-05'
-    expect(generateLocationLabel("AA", "10", "05")).toBe("AA10-05");
+    // rack='AA', position='05', level='10' → 'AA05-10'
+    expect(generateLocationLabel("AA", "10", "05")).toBe("AA05-10");
   });
 
   it("uses a hyphen separator between level and position (not slash or underscore)", () => {

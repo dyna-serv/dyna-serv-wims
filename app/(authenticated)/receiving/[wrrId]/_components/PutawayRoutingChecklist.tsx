@@ -22,7 +22,7 @@ type FilterStatus = "all" | "pending" | "shelved";
 
 /**
  * Extracts an aisle or zone name from a location label or allocation row.
- * E.g. "A-01-02" -> "Aisle A", "B1-02" -> "Aisle B", "QA-BAY-1" -> "QA / Inspection Area"
+ * E.g. "A-01-02" -> "Aisle A", "B02-1" -> "Aisle B", "QA-BAY-1" -> "QA / Inspection Area"
  */
 function getAisleGroup(alloc: WrrPutawayAllocationRow): string {
   const isInspection =

@@ -159,9 +159,9 @@ describe("LOOP_SUCCESS (confirmed-outcome copy)", () => {
     expect(LOOP_SUCCESS.palletSplit(3)).toMatch(/3 child pallets/);
   });
   it("names pallet and position when placed", () => {
-    const m = LOOP_SUCCESS.palletPlaced("DSGC-PLT-20261210-000003", "A1-01");
+    const m = LOOP_SUCCESS.palletPlaced("DSGC-PLT-20261210-000003", "A01-1");
     expect(m).toContain("DSGC-PLT-20261210-000003");
-    expect(m).toContain("A1-01");
+    expect(m).toContain("A01-1");
   });
   it("states the carton count and pluralises when the line is confirmed", () => {
     expect(LOOP_SUCCESS.lineConfirmed(1)).toMatch(/1 carton\b(?!s)/);

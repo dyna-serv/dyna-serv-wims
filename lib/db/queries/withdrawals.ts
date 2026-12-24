@@ -19,7 +19,7 @@
 // v1 resolution (tasks.md 2026-08-08): transfer rows are excluded from the
 // Outgoing Ledger — only movement_type = 'pick' rows are included.
 
-import { eq, asc, desc, sql, and, gte, lte, ne } from "drizzle-orm";
+import { eq, asc, desc, sql, and, gte, lte, ne, ilike, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
@@ -29,6 +29,7 @@ import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import { wrrItems } from "@/lib/db/schema/wrr";
 import { expiryAcknowledgements } from "@/lib/db/schema/expiry_acknowledgements";
 import { pallets } from "@/lib/db/schema/pallets";
@@ -139,7 +140,7 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     return ({
     allocationId: String(row.allocationId), pickListItemId: String(row.pickListItemId), demandQty: Number(row.demandQty), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"),
     internalItemCode: String(row.internalItemCode ?? ""), itemName: String(row.itemName ?? ""), fifoRank: rankByItemLot.get(rankKey)!, lotId, lotNumber: String(row.lotNumber),
-    locationId: String(row.locationId), locationLabel: String(row.locationLabel), palletId: String(row.palletId),
+    locationId: String(row.locationId), locationLabel: displayLocationLabel(String(row.locationLabel)) ?? String(row.locationLabel), palletId: String(row.palletId),
     allocatedCartons: Number(row.cartons), allocatedUnits: Number(row.allocatedQty),
     pickedCartons: Number(row.pickedCartons ?? 0),
     pickedUnits: Number(row.pickedQty ?? 0),
@@ -207,7 +208,7 @@ export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {
       }
       const currentEntry = itemLotRows.get(itemLotKey)!;
       if (row.manifestSourceId && !currentEntry.row.sources.some((source) => source.manifestSourceId === String(row.manifestSourceId))) {
-        currentEntry.row.sources.push({ manifestLineId: String(row.rowId), manifestSourceId: String(row.manifestSourceId), allocationId: String(row.allocationId), sourcePalletId: String(row.sourcePalletUuid), palletContentId: String(row.palletContentId), sourceLocationId: String(row.sourceLocationId), sourcePalletLabel: String(row.sourcePalletId ?? ""), sourceLocationLabel: String(row.sourceLocation ?? ""), cartons: Number(row.sourceCartons), discrepancyId: row.discrepancyId ? String(row.discrepancyId) : undefined, discrepancyStatus: row.discrepancyStatus ? String(row.discrepancyStatus) : undefined, discrepancyCondition: row.discrepancyCondition ? String(row.discrepancyCondition) : undefined, expectedCartons: row.discrepancyExpectedCartons === null || row.discrepancyExpectedCartons === undefined ? undefined : Number(row.discrepancyExpectedCartons), observedCartons: row.discrepancyObservedCartons === null || row.discrepancyObservedCartons === undefined ? null : Number(row.discrepancyObservedCartons), goodCartons: row.discrepancyGoodCartons === null || row.discrepancyGoodCartons === undefined ? null : Number(row.discrepancyGoodCartons), pickedCartons: row.discrepancyPickedCartons === null || row.discrepancyPickedCartons === undefined ? null : Number(row.discrepancyPickedCartons), damagedCartons: row.discrepancyDamagedCartons === null || row.discrepancyDamagedCartons === undefined ? null : Number(row.discrepancyDamagedCartons), missingCartons: row.discrepancyMissingCartons === null || row.discrepancyMissingCartons === undefined ? null : Number(row.discrepancyMissingCartons), physicalDispositionAppliedAt: row.physicalDispositionAppliedAt ? new Date(String(row.physicalDispositionAppliedAt)) : null, approvalRequestId: row.approvalRequestId ? String(row.approvalRequestId) : null, discrepancyVersion: Number(row.discrepancyVersion ?? 0) });
+        currentEntry.row.sources.push({ manifestLineId: String(row.rowId), manifestSourceId: String(row.manifestSourceId), allocationId: String(row.allocationId), sourcePalletId: String(row.sourcePalletUuid), palletContentId: String(row.palletContentId), sourceLocationId: String(row.sourceLocationId), sourcePalletLabel: String(row.sourcePalletId ?? ""), sourceLocationLabel: displayLocationLabel(String(row.sourceLocation ?? "")) ?? String(row.sourceLocation ?? ""), cartons: Number(row.sourceCartons), discrepancyId: row.discrepancyId ? String(row.discrepancyId) : undefined, discrepancyStatus: row.discrepancyStatus ? String(row.discrepancyStatus) : undefined, discrepancyCondition: row.discrepancyCondition ? String(row.discrepancyCondition) : undefined, expectedCartons: row.discrepancyExpectedCartons === null || row.discrepancyExpectedCartons === undefined ? undefined : Number(row.discrepancyExpectedCartons), observedCartons: row.discrepancyObservedCartons === null || row.discrepancyObservedCartons === undefined ? null : Number(row.discrepancyObservedCartons), goodCartons: row.discrepancyGoodCartons === null || row.discrepancyGoodCartons === undefined ? null : Number(row.discrepancyGoodCartons), pickedCartons: row.discrepancyPickedCartons === null || row.discrepancyPickedCartons === undefined ? null : Number(row.discrepancyPickedCartons), damagedCartons: row.discrepancyDamagedCartons === null || row.discrepancyDamagedCartons === undefined ? null : Number(row.discrepancyDamagedCartons), missingCartons: row.discrepancyMissingCartons === null || row.discrepancyMissingCartons === undefined ? null : Number(row.discrepancyMissingCartons), physicalDispositionAppliedAt: row.physicalDispositionAppliedAt ? new Date(String(row.physicalDispositionAppliedAt)) : null, approvalRequestId: row.approvalRequestId ? String(row.approvalRequestId) : null, discrepancyVersion: Number(row.discrepancyVersion ?? 0) });
       }
     }
     groups.set(id, group);
@@ -272,7 +273,15 @@ export type OutgoingLedgerRow = {
 
 export async function listPickLists(
   db: DbLike,
-  opts: { limit: number; offset: number; status?: string; deleted?: boolean },
+  opts: {
+    limit: number;
+    offset: number;
+    status?: string;
+    deleted?: boolean;
+    search?: string;
+    filters?: Array<{ id: string; value: unknown }>;
+    sorting?: { id: string; desc: boolean };
+  },
 ): Promise<{ rows: PickListRow[]; total: number }> {
   const endCustomerParties = alias(parties, "pick_list_end_customer_parties");
   const dataBase = db
@@ -299,7 +308,9 @@ export async function listPickLists(
 
   const countBase = db
     .select({ count: sql<string>`count(*)` })
-    .from(pickLists);
+    .from(pickLists)
+    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId));
 
   const statusFilter = opts.status
     ? eq(pickLists.status, opts.status as "allocated" | "picked" | "dispatched")
@@ -307,10 +318,39 @@ export async function listPickLists(
   const deletedFilter = opts.deleted
     ? sql`${pickLists.deletedAt} IS NOT NULL`
     : sql`${pickLists.deletedAt} IS NULL`;
-  const whereExpr = statusFilter ? and(statusFilter, deletedFilter) : deletedFilter;
+  const conditions = [deletedFilter, statusFilter];
+  const search = opts.search?.trim();
+  if (search) conditions.push(or(
+    ilike(pickLists.pickListNumber, `%${search}%`),
+    ilike(parties.name, `%${search}%`),
+    ilike(endCustomerParties.name, `%${search}%`),
+  ));
+  for (const filter of opts.filters ?? []) {
+    const values = Array.isArray(filter.value) ? filter.value.filter((value): value is string => typeof value === "string") : [];
+    if (filter.id === "status" && values.length) conditions.push(inArray(pickLists.status, values as Array<"allocated" | "picked" | "dispatched">));
+    else if (filter.id === "flowType" && values.length) conditions.push(inArray(pickLists.flowType, values as Array<"vmi" | "trading" | "supplies">));
+    else if (filter.id === "recipient" && typeof filter.value === "string" && filter.value.trim()) {
+      const query = `%${filter.value.trim()}%`;
+      conditions.push(or(ilike(parties.name, query), ilike(endCustomerParties.name, query)));
+    }
+  }
+  const whereExpr = and(...conditions);
+  const sortColumns = {
+    pickListNumber: pickLists.pickListNumber,
+    status: pickLists.status,
+    flowType: pickLists.flowType,
+    recipient: endCustomerParties.name,
+    createdAt: pickLists.createdAt,
+  } as const;
+  const sortColumn = opts.sorting && opts.sorting.id in sortColumns
+    ? sortColumns[opts.sorting.id as keyof typeof sortColumns]
+    : pickLists.createdAt;
+  const order = opts.sorting
+    ? opts.sorting.desc ? desc(sortColumn) : asc(sortColumn)
+    : asc(sortColumn);
 
   const [rows, countResult] = await Promise.all([
-    dataBase.where(whereExpr).orderBy(asc(pickLists.createdAt)).limit(opts.limit).offset(opts.offset),
+    dataBase.where(whereExpr).orderBy(order, asc(pickLists.id)).limit(opts.limit).offset(opts.offset),
     countBase.where(whereExpr),
   ]);
 
@@ -494,7 +534,7 @@ export async function getPickListItems(
     .where(eq(pickListItems.pickListId, pickListId))
     .orderBy(asc(pickListItems.createdAt))) as PickListItemRow[];
 
-  return rows;
+  return rows.map((row) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel) ?? row.locationLabel }));
 }
 
 export async function getExpiryAcknowledgementLines(
@@ -631,7 +671,7 @@ export async function listOutgoingLedger(
     .from(inventoryTransactions)
     .where(pickFilter)) as Array<{ count: string }>;
 
-  return { rows, total: Number(countResult[0]?.count ?? 0) };
+  return { rows: rows.map((row) => ({ ...row, fromLocationLabel: displayLocationLabel(row.fromLocationLabel) ?? row.fromLocationLabel })), total: Number(countResult[0]?.count ?? 0) };
 }
 
 export type OutgoingLedgerSummary = {

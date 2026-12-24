@@ -17,6 +17,7 @@ import { locations, lotLocationBalances, lots, items, parties } from "@/lib/db/s
 import { WAREHOUSE_MAP_CELLS } from "@/lib/location-map/layout";
 import { getLocationMapStatus, getLocationUtilizationPct } from "@/lib/location-map/status";
 import { piecesToBoxes } from "@/lib/inventory/quantities";
+import { displayLocationLabel } from "@/lib/location-map/label";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbLike = { select: (...args: any[]) => any };
@@ -134,7 +135,7 @@ export async function listLocations(
     .where(whereClause);
 
   return {
-    rows: rawRows as LocationListRow[],
+    rows: (rawRows as LocationListRow[]).map((row) => ({ ...row, label: displayLocationLabel(row.label) })),
     total: Number(countRow?.count ?? 0),
   };
 }
@@ -225,7 +226,9 @@ export async function listLocationMapRows(db: DbLike, mappedLocationIds?: Readon
   }>).map((row) => {
     const maxCbmCapacity = Number(row.maxCbmCapacity ?? 0);
     const occupiedCbm = Number(row.occupiedCbm ?? 0);
-    const isMapped = mappedLocationIds ? mappedLocationIds.has(row.id) : row.label !== null && mappedLabels!.has(row.label);
+    const isMapped = mappedLocationIds
+      ? mappedLocationIds.has(row.id)
+      : row.label !== null && mappedLabels!.has(displayLocationLabel(row.label) ?? row.label);
 
     return {
       id: row.id,
@@ -233,7 +236,7 @@ export async function listLocationMapRows(db: DbLike, mappedLocationIds?: Readon
       rack: row.rack,
       level: row.level,
       position: row.position,
-      label: row.label,
+      label: displayLocationLabel(row.label),
       locationType: row.locationType,
       maxCbmCapacity: row.maxCbmCapacity === null ? null : String(row.maxCbmCapacity),
       isActive: row.isActive,
@@ -287,7 +290,8 @@ export async function getLocation(
     .where(eq(locations.id, id))
     .limit(1);
 
-  return (rows[0] as LocationDetail | undefined) ?? null;
+  const location = rows[0] as LocationDetail | undefined;
+  return location ? { ...location, label: displayLocationLabel(location.label) } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -504,7 +508,7 @@ export async function suggestPutawayLocations(
     const occupiedCbm = Number(row.occupiedCbm ?? 0);
     return {
       id: row.id,
-      label: row.label,
+      label: displayLocationLabel(row.label) ?? row.label,
       locationType: row.locationType,
       maxCbmCapacity,
       occupiedCbm,

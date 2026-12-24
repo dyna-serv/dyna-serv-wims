@@ -1,6 +1,6 @@
 // RED-step schema tests for lib/db/schema/locations.ts
 // Traceability: specs/01-core-data-model/requirements.md Acceptance Criteria 10
-// (Rack+Level-Position label, max_cbm_capacity) and design.md §1.2 (`locations`).
+// (RackPosition-Level label, max_cbm_capacity) and design.md §1.2 (`locations`).
 import { describe, expect, it } from "vitest";
 import { column, hasColumn, tableName } from "./helpers";
 
@@ -18,7 +18,7 @@ describe("locations.ts — locations table (Req 10)", () => {
     }
   });
 
-  it("has nullable unique label (Rack+Level-Position for storage only)", async () => {
+  it("has nullable unique label (RackPosition-Level for storage only)", async () => {
     const { locations } = await import("../locations");
     const label = column(locations, "label");
     expect(label.notNull).toBe(false);

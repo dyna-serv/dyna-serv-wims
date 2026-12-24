@@ -4,6 +4,7 @@
 // backing the Operations Dashboard (/dashboard).
 
 import { and, gte, inArray, lt, or, sql, eq, ilike } from "drizzle-orm";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import { db } from "@/lib/db/client";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
@@ -442,9 +443,10 @@ export async function getDashboardHeatmapData(
       .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
       .limit(6);
 
-    const locRows = queriedLocRows.filter(
-      (row): row is typeof row & { label: string } => Boolean(row.label),
-    );
+    const locRows = queriedLocRows.flatMap((row) => {
+      const label = displayLocationLabel(row.label);
+      return label ? [{ ...row, label }] : [];
+    });
 
     if (locRows.length === 0) {
       return [];
@@ -489,7 +491,7 @@ export async function getDashboardHeatmapData(
       const label = matchedId ? locMap.get(matchedId) || "" : "";
       return {
         ...t,
-        locationLabel: label,
+        locationLabel: displayLocationLabel(label) ?? label,
       };
     });
 
@@ -682,8 +684,8 @@ export async function lookupBarcodeOrQr(code: string): Promise<{
         found: true,
         type: "location",
         id: locMatch.id,
-        title: `Bin Location ${locMatch.label}`,
-        code: locMatch.label,
+        title: `Location ${displayLocationLabel(locMatch.label) ?? locMatch.label}`,
+        code: displayLocationLabel(locMatch.label) ?? locMatch.label,
         details: `Zone ${locMatch.zone} · Rack ${locMatch.rack}`,
       };
     }
@@ -746,7 +748,7 @@ export async function searchBarcodeSuggestions(query: string): Promise<Array<{
 
   return [
     ...itemRows.map((row) => ({ id: `item:${row.id}`, type: "item" as const, label: row.code, description: `${row.name} · Item` })),
-    ...locationRows.flatMap((row) => row.label ? [{ id: `location:${row.id}`, type: "location" as const, label: row.label, description: `${row.zone} · Location` }] : []),
+    ...locationRows.flatMap((row) => row.label ? [{ id: `location:${row.id}`, type: "location" as const, label: displayLocationLabel(row.label) ?? row.label, description: `${row.zone} · Location` }] : []),
     ...lotRows.map((row) => ({ id: `lot:${row.id}`, type: "lot" as const, label: row.lotNumber, description: `${row.itemCode} · ${row.itemName} · Lot` })),
   ].slice(0, 8);
 }

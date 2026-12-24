@@ -9,7 +9,7 @@ export const locations = pgTable("locations", {
   rack: varchar("rack", { length: 50 }),
   level: varchar("level", { length: 50 }),
   position: varchar("position", { length: 50 }),
-  label: varchar("label", { length: 100 }).unique(), // Storage only: free text, 1-100 chars, unique case-insensitively (0078)
+  label: varchar("label", { length: 100 }).unique(), // Storage only: server-generated RackPosition-Level; RCV/Hold are NULL.
   locationType: locationTypeEnum("location_type").default("storage").notNull(),
   maxCbmCapacity: decimal("max_cbm_capacity", { precision: 10, scale: 4 }),
   maxPalletCount: integer("max_pallet_count").default(1).notNull(),

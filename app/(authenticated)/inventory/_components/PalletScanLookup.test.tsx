@@ -13,8 +13,8 @@ const pallet: PalletMonitorRow = {
   id: "pallet-uuid-1", palletId: "DSGC-PLT-TEST-0001", handlingUnitType: "pallet", status: "active",
   organizationName: "Example Organization", wrrNumber: "WRR-0001", receivedAt: new Date("2026-12-01T00:00:00Z"),
   originalCartons: 12, onHandCartons: 10, availableCartons: 7, reservedCartons: 3, dispatchedCartons: 2,
-  currentLocations: [{ id: "location-1", label: "A1-07", cartons: 10 }],
-  locationAllocations: [{ itemId: "item-1", itemCode: "ITEM-100", lotId: "lot-1", lotNumber: "LOT-10", locationId: "location-1", label: "A1-07", cartons: 10 }],
+  currentLocations: [{ id: "location-1", label: "A07-1", cartons: 10 }],
+  locationAllocations: [{ itemId: "item-1", itemCode: "ITEM-100", lotId: "lot-1", lotNumber: "LOT-10", locationId: "location-1", label: "A07-1", cartons: 10 }],
   contents: [{ itemId: "item-1", itemCode: "ITEM-100", itemName: "Test item", lotId: "lot-1", lotNumber: "LOT-10", expiryDate: null, cartons: 10 }],
 };
 
@@ -37,7 +37,7 @@ describe("PalletScanLookup", () => {
     expect(lookup).toHaveBeenCalledWith(pallet.palletId);
     expect(await screen.findByRole("dialog", { name: pallet.palletId })).toBeInTheDocument();
     expect(screen.getByText("ITEM-100")).toBeInTheDocument();
-    expect(screen.getByText("A1-07")).toBeInTheDocument();
+    expect(screen.getByText("A07-1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open full inventory history" })).toHaveAttribute("href", `/inventory/pallets/${pallet.palletId}`);
 
     fireEvent.click(screen.getByRole("button", { name: "Close pallet details" }));

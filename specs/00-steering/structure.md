@@ -22,7 +22,7 @@ Status: Approved
 |---|---|---|
 | `party` | Any vendor, customer, or end-customer — one table, role assigned per-transaction. User-facing UI label is **Organization**. | supplier, vendor (as a table name) |
 | `item` | A product/SKU record | SKU (as a table/entity name) |
-| `location` | A physical storage slot (`rack-level-position` label e.g., `A1-01`) | bin, warehouse location |
+| `location` | A physical storage slot (`rack-position-level` label e.g., `A01-4`) | bin, warehouse location |
 | `lot` | A physical instance of an item, partitioned by `flow_type` | batch (unless quoting a vendor's own lot number) |
 | `flow_type` | `'vmi'`, `'trading'`, or `'supplies'` — the partition key on `lots`. User-facing UI label is **Inventory Model**. | — |
 | `pick_list` | Operational document, generated at pick confirmation | — |

@@ -40,7 +40,7 @@ export function MonthlyHeatmap({ initialGrid, preview = false, selectedMonth }: 
     || (nextMonth.year === currentMonth.year && nextMonth.month <= currentMonth.month);
   const [metricView, setMetricView] = useState<HeatmapMetricView>("pickActivity");
   const [selectedAuditRecord, setSelectedAuditRecord] = useState<BinAuditRecord | null>(null);
-  const [mobileSelectedBin, setMobileSelectedBin] = useState("A1-01");
+  const [mobileSelectedBin, setMobileSelectedBin] = useState("A01-1");
 
   const gridData = useMemo(() => {
     const source = initialGrid ?? [];

@@ -20,7 +20,7 @@ export const withdrawalPackPolicyEnum = pgEnum("withdrawal_pack_policy", ["requi
 export const locationTypeEnum = pgEnum("location_type", [
   "receiving_bay", // Unloading dock (separate from storage racks)
   "inspection",    // Pre-receiving inspection for TDC/mismatch/damage (not yet incremented in inventory)
-  "storage",      // High rack storage slots (A1-01)
+  "storage",      // High rack storage slots (A01-1)
   "picking",      // Fast-moving pick face / floor picking staging
   "dispatch",     // Outbound staging area prior to final barcode scan
 ]);

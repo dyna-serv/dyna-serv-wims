@@ -104,7 +104,7 @@ describe("reports modal smoke render", () => {
         deliverySla={[{ period: "Oct 2026", conformanceRate: 98 }]}
         archiveItems={[{ id: "1", reportName: "RPT-1.pdf", category: "Operations", dateRangeCovered: "2026-10-01", generatedBy: { name: "System", role: "Admin" }, generatedAt: "2026-10-01 10:00", fileSizeFormatted: "1 KB", format: "PDF", status: "Ready" }]}
         heatmap={[[{
-          binRow: "A1-01",
+          binRow: "A01-1",
           day: 1,
           isWeekend: false,
           pickActivityCount: 3,

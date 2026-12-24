@@ -3,6 +3,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { db } from "@/lib/db/client";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import { items } from "@/lib/db/schema/items";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { releaseReceivingPalletDraft, saveReceivingPalletDraft, updateReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
@@ -125,7 +126,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
           <p className="font-label text-sm font-bold text-emerald-900">Confirmed pallet · {confirmedDraft.palletId}</p>
           <ul className="mt-2 divide-y divide-emerald-200 font-body text-sm text-emerald-950">
             {confirmedRows.map((row, index) => <li key={`${row.itemCode}-${row.lotNumber}-${row.locationLabel}-${index}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
-              <span className="min-w-0"><strong>{row.itemCode} · {row.itemName}</strong><span className="block">Lot {row.lotNumber} · {row.locationLabel}</span></span>
+              <span className="min-w-0"><strong>{row.itemCode} · {row.itemName}</strong><span className="block">Lot {row.lotNumber} · {displayLocationLabel(row.locationLabel) ?? "Storage location"}</span></span>
               <span className="font-mono font-semibold">{row.cartonCount} cartons</span>
             </li>)}
           </ul>

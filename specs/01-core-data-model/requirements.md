@@ -19,12 +19,12 @@ The Core Data Model defines the foundational database entities, relationships, c
 - **WHEN** staff enroll a product or item, **THE SYSTEM SHALL** provide a single unified enrollment form that dynamically reveals conditional fields based on the selected inventory flow (`vmi`, `trading`, `supplies`), storing item identifiers (`code` / Dyna-Serv Item Code, `supplier_item_code`, `customer_item_code`, `dsgc_item_number`), metadata (`name`, `description`, `barcode`, `item_type`, `category_id` / subcategory), default supplier (`default_supplier_party_id`), pricing & valuation (`currency`, `buying_price`, `selling_price`), packaging metrics (`uom`, `spq` pcs/roll per box, `spq_meter` length per roll, outer box dimensions `length_cm`, `width_cm`, `height_cm`, gross `volume_cm3`, calculated `volume_cbm`, `boxes_per_pallet`, `weight_kg`), `min_reorder_level`, and `is_perishable` flag, **SO THAT** barcode scanning, supplier/customer cross-referencing, roll/meter conversions, pallet loading, storage capacity limits, weight constraints, reorder alerts, and VMI/Trading billing use standardized enrollment metrics in one schema table.
 
 ### Physical Location Management
-- **WHEN** warehouse managers configure storage slots, **THE SYSTEM SHALL** enforce a location label structure formatted as `Rack+Level-Position` (e.g., `A1-01` for Rack `A`, Level `1`, Position `01`) with `max_cbm_capacity` and assign a `location_type` (`'receiving_bay'`, `'inspection'`, `'storage'`, `'picking'`, `'dispatch'`), **SO THAT** physical capacity and putaway algorithms operate on clear location boundaries without `warehouse_id` references, while holding pre-received inspection stock in `'inspection'` prior to inventory balance increment.
+- **WHEN** warehouse managers configure storage slots, **THE SYSTEM SHALL** enforce a location label structure formatted as `RackPosition-Level` (e.g., `A01-4` for Rack `A`, Position `01`, Level `4`) with `max_cbm_capacity` and assign a `location_type` (`'receiving_bay'`, `'inspection'`, `'storage'`, `'picking'`, `'dispatch'`), **SO THAT** physical capacity and putaway algorithms operate on clear location boundaries without `warehouse_id` references, while holding pre-received inspection stock in `'inspection'` prior to inventory balance increment.
 
 #### Zone-only tracking areas amendment — 2026-10-23 (Pending Reapproval)
 
 - `locations.zone` SHALL be one of `storage`, `rcv`, or `hold`.
-- `storage` rows SHALL require rack `A`–`I`, level `1`–`4`, position `1`–`30` for rack A or `1`–`15` for racks B–I, positive `max_cbm_capacity`, and a server-generated `Rack+Level-Position` label.
+- `storage` rows SHALL require rack `A`–`I`, level `1`–`4`, position `1`–`30` for rack A or `1`–`15` for racks B–I, positive `max_cbm_capacity`, and a server-generated `RackPosition-Level` label (two-digit position, e.g. `A01-4`).
 - `rcv` and `hold` rows are tracking-only records. They SHALL store `NULL` for rack, level, position, label, and `max_cbm_capacity`; no physical rack label or capacity is generated for them.
 - The existing `location_type` field remains a separate workflow classification and is not used to invent rack data for tracking-only rows.
 
@@ -93,7 +93,7 @@ The `01` canonical `lot_history_export` read-model contract refreshes daily, ret
    - `wrr_documents` MUST support storing a physical file attachment URL (`cipl_file_url`) alongside encoded expected line items.
 
 10. **Location Labeling & Capacity**:
-   - `storage` locations MUST enforce positive `max_cbm_capacity`, rack `A`–`I`, level `1`–`4`, and position `1`–`30` for rack A or `1`–`15` for racks B–I, with formatted label naming as `Rack+Level-Position` (e.g. `A1-01`). `rcv` and `hold` tracking rows MUST allow the rack-specific fields, label, and capacity to remain NULL.
+   - `storage` locations MUST enforce positive `max_cbm_capacity`, rack `A`–`I`, level `1`–`4`, and position `1`–`30` for rack A or `1`–`15` for racks B–I, with formatted label naming as `RackPosition-Level` (e.g. `A01-4`). `rcv` and `hold` tracking rows MUST allow the rack-specific fields, label, and capacity to remain NULL.
 
 11. **FIFO/FEFO Eligibility Gate**:
     - Lot picking algorithms MUST evaluate `lots.status = 'available'` as the sole eligibility flag.
@@ -235,7 +235,7 @@ Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steerin
 
 - **Pallets:** new `pallets` table (`amendment-pallet-label-format.md`).
 - **One active pallet per position:** unique constraint on the pallet-to-position link (`amendment-one-pallet-per-position.md` R-PP-1).
-- **Locations:** `label` is free text, 1–100 characters, unique case-insensitively. Rack, level, and position are optional filter tags. `pick_sequence` is stored. Capacity is `max_cbm_capacity` only; length, width, and height are optional reference data (lot-group amendment §3, decisions 2026-12-10).
+- **Locations (amended 2026-12-24):** Storage `label` is server-generated from rack, position, and level in `RackPosition-Level` order, with two-digit position and case-insensitive uniqueness. RCV/Hold labels remain NULL. Rack, level, and position are required for Storage. `pick_sequence` is stored. Capacity is `max_cbm_capacity` only; length, width, and height are optional reference data. This supersedes the free-text label decision in the 2026-12-10 lot-group amendment.
 - **Lot groups:** `receiving_lot_groups` table. Lot number on lot groups, not expected WRR lines. `lots.lot_number` copied from the lot group.
 
 ## Superseded schema decision — item scan mode and customer proof requirement (2026-12-10)

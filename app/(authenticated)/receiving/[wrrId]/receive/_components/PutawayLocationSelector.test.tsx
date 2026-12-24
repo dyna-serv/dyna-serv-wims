@@ -10,7 +10,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
   it("keeps lot-group cartons within the declared total and rebalances when adding a lot", () => {
     render(
       <PutawayLocationSelector
-        candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
+        candidates={[{ id: "loc-1", label: "B05-2", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
         quantity={7}
         scannedQuantity={1}
         unitCbm={1}
@@ -34,7 +34,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
   it("captures multiple lot groups before location assignment", () => {
     const { container } = render(
       <PutawayLocationSelector
-        candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
+        candidates={[{ id: "loc-1", label: "B05-2", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
         quantity={3}
         scannedQuantity={1}
         unitCbm={1}
@@ -55,7 +55,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     ]);
 
     fireEvent.focus(screen.getByLabelText("Put all 3 declared boxes in"));
-    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B05-2 \(Storage\)/ }));
     expect(JSON.parse(lotGroups?.value ?? "null")).toEqual([
       { lotNumber: "LOT-A", cartonCount: 2, quantity: 20, destination: "storage" },
       { lotNumber: "LOT-B", cartonCount: 1, quantity: 10, destination: "storage" },
@@ -65,7 +65,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
   it("does not classify untouched boxes as Missing", () => {
     const { container } = render(
       <PutawayLocationSelector
-        candidates={[{ id: "loc-1", label: "B2-05", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
+        candidates={[{ id: "loc-1", label: "B05-2", locationType: "storage", maxCbmCapacity: 100, occupiedCbm: 0, remainingCbm: 100 }]}
         quantity={2}
         scannedQuantity={1}
         unitCbm={1}
@@ -91,7 +91,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
         candidates={[
           {
             id: "loc-1",
-            label: "B2-05",
+            label: "B05-2",
             locationType: "storage",
             maxCbmCapacity: 100,
             occupiedCbm: 0,
@@ -126,8 +126,8 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     expect(JSON.parse(allocations?.value ?? "null")).toEqual([]);
 
     fireEvent.focus(screen.getByLabelText("Put all 3 declared boxes in"));
-    expect(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }).className).toContain("min-h-14");
-    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
+    expect(screen.getByRole("button", { name: /B05-2 \(Storage\)/ }).className).toContain("min-h-14");
+    fireEvent.click(screen.getByRole("button", { name: /B05-2 \(Storage\)/ }));
 
     expect(screen.getByText(/3\/3 Boxes Assigned/)).toBeInTheDocument();
     expect(screen.getByText("This receiving: 3 boxes assigned to this location.")).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
         candidates={[
           {
             id: "loc-1",
-            label: "B2-05",
+            label: "B05-2",
             locationType: "storage",
             maxCbmCapacity: 1000,
             occupiedCbm: 0,
@@ -152,7 +152,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
           },
           {
             id: "loc-2",
-            label: "B2-06",
+            label: "B06-2",
             locationType: "storage",
             maxCbmCapacity: 1000,
             occupiedCbm: 0,
@@ -166,7 +166,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     );
 
     fireEvent.focus(screen.getByLabelText("Put all 800 declared boxes in"));
-    fireEvent.click(screen.getByRole("button", { name: /B2-06 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B06-2 \(Storage\)/ }));
 
     const unitLocationIds = container.querySelector<HTMLInputElement>(
       'input[name="unitLocationIds"]',
@@ -182,7 +182,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
         candidates={[
           {
             id: "loc-1",
-            label: "B2-05",
+            label: "B05-2",
             locationType: "storage",
             maxCbmCapacity: 1000,
             occupiedCbm: 0,
@@ -190,7 +190,7 @@ describe("PutawayLocationSelector whole-line receiving", () => {
           },
           {
             id: "loc-2",
-            label: "B2-06",
+            label: "B06-2",
             locationType: "storage",
             maxCbmCapacity: 1000,
             occupiedCbm: 0,
@@ -209,9 +209,9 @@ describe("PutawayLocationSelector whole-line receiving", () => {
     fireEvent.change(screen.getByLabelText("Lot number 2"), { target: { value: "LOT-B" } });
 
     fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-0")!);
-    fireEvent.click(screen.getByRole("button", { name: /B2-05 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B05-2 \(Storage\)/ }));
     fireEvent.focus(container.querySelector<HTMLInputElement>("#lot-group-location-1")!);
-    fireEvent.click(screen.getByRole("button", { name: /B2-06 \(Storage\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /B06-2 \(Storage\)/ }));
 
     const allocations = container.querySelector<HTMLInputElement>('input[name="allocations"]');
     expect(JSON.parse(allocations?.value ?? "null")).toEqual([

@@ -6,7 +6,7 @@
 
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { items, itemCategories } from "@/lib/db/schema/items";
+import { items, itemCategories, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { parties } from "@/lib/db/schema/parties";
 import { locations } from "@/lib/db/schema/locations";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
@@ -17,8 +17,10 @@ import { pickLists } from "@/lib/db/schema/pick_lists";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { allocate, type AllocationResult } from "@/lib/withdrawal/allocation";
 import { piecesToBoxes, piecesToPalletEquivalent } from "@/lib/inventory/quantities";
+import { displayLocationLabel } from "@/lib/location-map/label";
 
 const defaultSupplierParties = alias(parties, "default_supplier_parties");
+const itemOrganizationParties = alias(parties, "item_organization_parties");
 const parentCategories = alias(itemCategories, "parent_categories");
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -75,7 +77,7 @@ export type StockAllocationPreview =
  * domain gate so a stale or broader caller cannot allocate held stock.
  */
 export async function listStockView(db: DbLike, options: { includePalletSources?: boolean } = {}): Promise<StockViewRow[]> {
-  return (await db
+  const rows = (await db
     .select({
       ...(options.includePalletSources ? {
         // Preview the same physical cartons and ordering used by Stage 1.
@@ -111,12 +113,10 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
       subcategoryName: sql<string | null>`CASE WHEN ${itemCategories.parentId} IS NOT NULL THEN ${itemCategories.name} ELSE NULL END`,
       inventoryModel: sql<string>`UPPER(${lots.flowType}::text)`,
       customerName: parties.name,
-      // VMI stock is owned by the organization on the lot. Trading/Supplies
-      // legacy rows may not have an owner party, so retain the item's default
-      // organization as the fallback. Pick List UI and server validation use
-      // this same resolved organization identity.
-      organizationName: sql<string | null>`COALESCE(${parties.name}, ${defaultSupplierParties.name})`,
-      organizationId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
+      // Lot ownership remains authoritative; canonical item enrollment covers
+      // legacy lots that were received before lot owners were recorded.
+      organizationName: sql<string | null>`COALESCE(${parties.name}, ${itemOrganizationParties.name}, ${defaultSupplierParties.name})`,
+      organizationId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
       defaultSupplierPartyId: items.defaultSupplierPartyId,
       uom: items.uom,
       spq: items.spq,
@@ -146,10 +146,12 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
     .innerJoin(lots, eq(lotLocationBalances.lotId, lots.id))
     .leftJoin(wrrItems, eq(lots.wrrItemId, wrrItems.id))
     .innerJoin(items, eq(lots.itemId, items.id))
+    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
     .innerJoin(locations, eq(lotLocationBalances.locationId, locations.id))
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .leftJoin(parentCategories, eq(itemCategories.parentId, parentCategories.id))
     .leftJoin(parties, eq(lots.ownerPartyId, parties.id))
+    .leftJoin(itemOrganizationParties, eq(itemOrganizationLinks.partyId, itemOrganizationParties.id))
     .leftJoin(defaultSupplierParties, eq(items.defaultSupplierPartyId, defaultSupplierParties.id))
     .where(and(
       gt(lotLocationBalances.qtyRemaining, 0),
@@ -162,6 +164,7 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
       asc(lots.createdAt),
       asc(lotLocationBalances.id),
     )) as StockViewRow[];
+  return rows.map((row) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel) ?? row.locationLabel }));
 }
 
 export type InventoryPositionSummary = {
@@ -247,7 +250,7 @@ export async function listPartyVmiInventory(
   partyId: string,
   opts: { location?: string; category?: string } = {},
 ): Promise<PartyVmiInventoryRow[]> {
-  return (await db
+  const rows = (await db
     .select({
       id: lotLocationBalances.id,
       itemCode: items.code,
@@ -274,6 +277,7 @@ export async function listPartyVmiInventory(
       ),
     )
     .orderBy(asc(items.code), asc(lots.lotNumber))) as PartyVmiInventoryRow[];
+  return rows.map((row) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel) ?? row.locationLabel }));
 }
 
 /**
@@ -340,7 +344,7 @@ export async function getItemMovementHistory(
   const fromLocations = alias(locations, "from_locations");
   const toLocations = alias(locations, "to_locations");
 
-  return (await db
+  const rows = (await db
     .select({
       id: inventoryTransactions.id,
       transactionNumber: inventoryTransactions.transactionNumber,
@@ -367,4 +371,9 @@ export async function getItemMovementHistory(
     .leftJoin(userProfiles, eq(inventoryTransactions.performedByUserId, userProfiles.id))
     .where(eq(inventoryTransactions.itemId, itemId))
     .orderBy(desc(inventoryTransactions.createdAt))) as ItemMovementRow[];
+  return rows.map((row) => ({
+    ...row,
+    fromLocationLabel: displayLocationLabel(row.fromLocationLabel),
+    toLocationLabel: displayLocationLabel(row.toLocationLabel),
+  }));
 }

@@ -102,7 +102,7 @@ Verify the presence-attestation checkbox against the real goods. The UI may init
 
 1. Verify source Organization and the 10-box declaration.
 2. Identify the line with a permitted matching label.
-3. Choose a valid primary location, such as the offered `A1-01`.
+3. Choose a valid primary location, such as the offered `A01-1`.
 4. Expand per-box allocation: eight good boxes go to permitted storage, the damaged present box goes to an inspection bay, and the tenth declared box is **Missing**.
 5. Review nine present boxes = 450 pieces; one of them = 50 pieces is held. The absent box = 50 pieces is a shortage.
 6. Attest to the actual nine present boxes and submit online.

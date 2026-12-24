@@ -60,7 +60,7 @@ A repeated submission of the same confirmed QR is idempotent and does not add an
 
 ## 5. Worked case: five boxes from two locations
 
-**Fictional case:** `VMI-100`, SPQ 50, is committed as two boxes from `A1-01` and three from `A1-02` for one permitted recipient.
+**Fictional case:** `VMI-100`, SPQ 50, is committed as two boxes from `A01-1` and three from `A02-1` for one permitted recipient.
 
 1. An authorized reviewer checks the two lines, their locations, and their assigned carton IDs, then approves the list.
 2. Pull the two assigned boxes from the first location and the three from the second.

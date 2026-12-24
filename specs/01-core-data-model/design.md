@@ -28,7 +28,7 @@ export const withdrawalPackPolicyEnum = pgEnum("withdrawal_pack_policy", ["requi
 export const locationTypeEnum = pgEnum("location_type", [
   "receiving_bay", // Unloading dock (separate from storage racks)
   "inspection",    // Pre-receiving inspection for TDC/mismatch/damage (not yet incremented in inventory)
-  "storage",      // High rack storage slots (A1-01)
+  "storage",      // High rack storage slots (A01-4)
   "picking",      // Fast-moving pick face / floor picking staging
   "dispatch",     // Outbound staging area prior to final barcode scan
 ]);
@@ -317,7 +317,7 @@ export const locations = pgTable("locations", {
   rack: varchar("rack", { length: 50 }),
   level: varchar("level", { length: 50 }),
   position: varchar("position", { length: 50 }),
-  label: varchar("label", { length: 100 }).unique(), // Storage only: Rack+Level-Position (e.g. 'A1-01')
+  label: varchar("label", { length: 100 }).unique(), // Storage only: RackPosition-Level (e.g. 'A01-4')
   locationType: locationTypeEnum("location_type").default("storage").notNull(),
   maxCbmCapacity: decimal("max_cbm_capacity", { precision: 10, scale: 4 }),
   isActive: boolean("is_active").default(true).notNull(),
@@ -628,7 +628,7 @@ erDiagram
 
 4. **Master Inventory UI & Item Drill-Down**:
    - **Summary Table**: The Master Inventory summary table MUST prioritize and display the **Item Code** as the first and most prominent column, along with item balances and the **Oldest Received Date** across active stock.
-   - **Drill-Down View**: Clicking an item expands/drills down to show the **Stacked Location & Active Lots Breakdown**, displaying active `lots` (`status = 'available'`) with Received Date, Lot #, Vendor Lot #, Partition (`vmi`/`trading`/`supplies`), Stacked Location Tag (e.g. `A1-01`), Expiration Date, Pcs, Boxes, and CBM occupied, ordered by strict FEFO/FIFO sequence.
+   - **Drill-Down View**: Clicking an item expands/drills down to show the **Stacked Location & Active Lots Breakdown**, displaying active `lots` (`status = 'available'`) with Received Date, Lot #, Vendor Lot #, Partition (`vmi`/`trading`/`supplies`), Stacked Location Tag (e.g. `A01-4`), Expiration Date, Pcs, Boxes, and CBM occupied, ordered by strict FEFO/FIFO sequence.
    - **History Modal**: The full stock movement history is NOT shown inline to prevent clutter. Instead, an action button ("View History") opens a modal that fetches `inventory_transactions`. The modal displays the exact date, time, performing user, total quantity received, and total quantity dispatched/withdrawn.
 
    - **Canonical Master Inventory read models**: The Master Inventory and reporting surfaces consume two read-model contracts owned by `01`: `master_inventory_tracking` for current lot/location balances and `lot_history_export` for connected history. These are derived read models, not duplicate ledgers.
@@ -702,7 +702,7 @@ erDiagram
     - **Putaway Recommendation Engine**: Upon receiving and scanning items at `receiving_bay`, the system queries available storage slots (`max_cbm_capacity - occupied_cbm`), filtering locations that fit the item's box CBM (`volume_cbm`).
     - **Multi-Location Dispersed Storage**: Cartons from a single receipt line can be divided and assigned across multiple storage locations if space is dispersed.
     - **Location Dropdown UI**:
-      - Location dropdown displays: `[ Location Label (e.g. A1-01) | Remaining Box Capacity | CBM Utilization % (e.g. 65% - 1.20 CBM Available) ]`.
+      - Location dropdown displays: `[ Location Label (e.g. A01-4) | Remaining Box Capacity | CBM Utilization % (e.g. 65% - 1.20 CBM Available) ]`.
     - **Selected Location Inventory Preview Panel**:
       - When a location is selected, a slide-over/preview card displays:
         - **Currently Stored Items**: Detailed list of stored items capturing Item Code, Name, Lot #, Owner Party, **Flow Type** (`vmi`/`trading`/`supplies`), **Item Type**, **Category**, and **Subcategory** (e.g., `Packaging Material > Plastic Tray`).
@@ -714,7 +714,7 @@ erDiagram
 
 12. **Location Enrollment & Physical Types**:
     - Enrolls physical warehouse storage slots into `locations` capturing `zone`, `rack`, `level`, and `position`.
-    - System auto-generates formatted labels as `Rack+Level-Position` (e.g. `A1-01` for Rack `A`, Level `1`, Position `01`).
+    - System auto-generates formatted labels as `RackPosition-Level` (e.g. `A01-4` for Rack `A`, Position `01`, Level `4`).
     - Enforces explicit `location_type` dropdown options:
       - **`receiving_bay`**: Inbound unloading dock (separate from rack slots).
       - **`inspection`**: Pre-receiving verification area for TDC (Technical Defect Claim), paper-versus-barcode cross-referencing, and damage/mismatch triage (stock here is **NOT YET scanned or incremented** into system inventory).
@@ -914,7 +914,7 @@ Spec 23 and migration 0131. Historic migrations are not rewritten.
 Reconciled 2026-12-10 from approved amendments. Approval recorded in `00-steering/revision-log.md` (2026-12-10 approval entries). Open questions inside each amendment remain open.
 
 1. `receiving_lot_groups` (`0077_receiving_lot_groups.sql`, already on `v1`; verify content matches the lot-group amendment §3.1 before reuse).
-2. `locations`: label free text, case-insensitive unique index, `pick_sequence`, optional dimensions. Migration `0078` (next free number).
+2. `locations` (amended 2026-12-24): Storage label generated as `RackPosition-Level` with a two-digit position, case-insensitive unique index, `pick_sequence`, optional dimensions; RCV/Hold labels remain NULL. This supersedes the 2026-12-10 free-text label amendment.
 3. `pallets`: Pallet ID, item, lot (`lot_id`), optional `wrr_item_id`, lot number, carton count, status (`active`, `released`, `consumed`), parent pallet, `external_reference`, and the pallet-to-position link `location_id`. Migration `0079` (numbers swapped with the one-pallet migration on 2026-12-10: the constraint needs the table, so the table comes first).
 4. One active pallet per storage position: unique partial index on `pallets.location_id` for active pallets in storage locations only (receiving and hold zones may hold many pallets). Migration `0080`.
 5. `inventory_units`: optional internal quantity rows with no operator-facing identity. Physical source and outbound identity use `pallets.pallet_id`.

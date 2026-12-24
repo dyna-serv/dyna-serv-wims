@@ -1,5 +1,5 @@
 // `item_categories` & `items` — specs/01-core-data-model/design.md §1.2
-import { pgTable, uuid, varchar, text, integer, decimal, boolean, timestamp, check, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, integer, decimal, boolean, timestamp, check, primaryKey, unique } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { flowTypeEnum, vmiMovementCategoryEnum, withdrawalPackPolicyEnum } from "./enums";
 import { parties } from "./parties";
@@ -71,3 +71,15 @@ export const itemWithdrawalPackPolicies = pgTable("item_withdrawal_pack_policies
 }, (table) => ({
   itemModelPk: primaryKey({ columns: [table.itemId, table.flowType], name: "item_withdrawal_pack_policies_pkey" }),
 }));
+
+// Canonical item-to-organization mapping. The default supplier field remains
+// a legacy supplier reference and must not determine item ownership.
+export const itemOrganizationLinks = pgTable("item_organization_links", {
+  itemId: uuid("item_id").references(() => items.id, { onDelete: "cascade" }).notNull(),
+  partyId: uuid("party_id").references(() => parties.id, { onDelete: "restrict" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.itemId, table.partyId], name: "item_organization_links_pkey" }),
+  unique("item_organization_links_item_unique").on(table.itemId),
+]);

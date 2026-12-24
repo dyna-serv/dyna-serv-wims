@@ -260,14 +260,14 @@ This is the spec's third master-data type, following the identical create/edit/d
 
 1. User opens the location create route through an authorized capability (`locations.manage` — Administrator only per the `02` catalog).
 2. The form presents a required zone select with `Storage`, `RCV`, and `Hold`. Storage enables required rack/level/position/max-CBM controls. RCV and Hold disable and visually grey those controls, clear them, and submit NULL values.
-3. Storage validation is exact: rack `A`–`I`, level `1`–`4`, position `1`–`30` for A or `1`–`15` for B–I, and positive max CBM. The server generates the unique `Rack+Level-Position` label.
+3. Storage validation is exact: rack `A`–`I`, level `1`–`4`, position `1`–`30` for A or `1`–`15` for B–I, and positive max CBM. The server generates the unique `RackPosition-Level` label, where position is zero-padded to two digits (rack `A`, position `01`, level `4` → `A01-4`). Rack, position, and level are composed in that order. Location labels are not free text; master-data forms, maps, inventory views, receiving, transfers, picking, reports, and exports use the same canonical label. Existing historical snapshot text is retained as audit evidence; when it matches the prior `RackLevel-Position` pattern, UI display converts it to the new order without changing the stored historical record.
 4. RCV/Hold validation requires all rack-specific values and label to be NULL; these zones are tracking-only and do not create capacity-bearing physical slots.
 5. The server revalidates zone membership, `location_type` enum membership, conditional fields, label uniqueness where applicable, and actor capability in one transaction.
 6. The `locations` row is committed, with an audit event if required by the approved audit design.
 
 ### Edit/deactivate
 
-Edits use the same stale-edit protection pattern as parties/items (§5/§6). Changing `rack`, `level`, or `position` on an existing location recomputes and re-validates `label` uniqueness server-side before commit, following the same rule as create.
+Edits use the same stale-edit protection pattern as parties/items (§5/§6). Changing `rack`, `level`, or `position` on an existing location recomputes and re-validates `label` uniqueness server-side before commit, following the same rule as create. The data migration rewrites existing master labels from their stored rack/position/level fields in a single transaction; it must stop without changing data if a storage row lacks coordinates or generated labels conflict. Non-storage rows retain NULL labels.
 
 Deactivation sets `is_active = false` on the `locations` row. It is a lifecycle update, not a database row delete. Before committing, the server evaluates impact on existing `lot_location_balances` rows occupying the location and any in-progress putaway/transfer/pick operations referencing it; this feature does not recompute or reassign those balances — it only gates new use via `is_active`, matching the same boundary already stated for item deactivation in §6. The specific blocking/non-blocking conditions for *new* placement into a deactivated location belong to the owning workflow designs (`07`, `08`, `11`), which read `locations.is_active` as their gate.
 

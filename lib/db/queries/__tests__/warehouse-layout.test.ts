@@ -59,11 +59,11 @@ describe("saved warehouse layout", () => {
 
   it("renders adjacent component cells as one operational target without dropping physical cells", () => {
     const cells = [
-      { id: "a", key: "a", rack: "A", level: "1", position: "03", label: "A1-2-P03", x: 10, y: 20, width: 50, height: 40, locationId: "merged", isDisabled: false },
-      { id: "b", key: "b", rack: "A", level: "2", position: "03", label: "A1-2-P03", x: 60, y: 20, width: 50, height: 40, locationId: "merged", isDisabled: false },
-      { id: "c", key: "c", rack: "A", level: "3", position: "03", label: "A3-03", x: 110, y: 20, width: 50, height: 40, locationId: "other", isDisabled: false },
+      { id: "a", key: "a", rack: "A", level: "1", position: "03", label: "A02-1-P03", x: 10, y: 20, width: 50, height: 40, locationId: "merged", isDisabled: false },
+      { id: "b", key: "b", rack: "A", level: "2", position: "03", label: "A02-1-P03", x: 60, y: 20, width: 50, height: 40, locationId: "merged", isDisabled: false },
+      { id: "c", key: "c", rack: "A", level: "3", position: "03", label: "A03-3", x: 110, y: 20, width: 50, height: 40, locationId: "other", isDisabled: false },
     ];
-    const layout = { version: 2, editingReady: true, editingIssues: [], racks: [], cells, merges: [{ locationId: "merged", label: "A1-2-P03", componentCount: 2 }], capacitySettings: [], levelDefaults: [] };
+    const layout = { version: 2, editingReady: true, editingIssues: [], racks: [], cells, merges: [{ locationId: "merged", label: "A02-1-P03", componentCount: 2 }], capacitySettings: [], levelDefaults: [] };
     const rendered = operationalMapCells(layout);
     expect(layout.cells).toHaveLength(3);
     expect(rendered).toHaveLength(2);

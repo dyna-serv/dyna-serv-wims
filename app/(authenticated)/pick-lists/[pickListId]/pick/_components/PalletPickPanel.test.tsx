@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 const allocation: PalletPickAllocation = {
   allocationId: "allocation-1", customerItemCode: "CUST-01", internalItemCode: "ITEM-01", itemName: "Bearing",
   fifoRank: 1, lotId: "lot-1", lotNumber: "LOT-A", locationId: "loc-1",
-  locationLabel: "A1-01", palletId: "PLT-0001", allocatedCartons: 8,
+  locationLabel: "A01-1", palletId: "PLT-0001", allocatedCartons: 8,
   allocatedUnits: 80, pickedCartons: 0, sourceRemainingCartons: 12, status: "reserved",
 };
 
@@ -24,7 +24,7 @@ describe("PalletPickPanel source-pallet scan and confirm", () => {
     render(<PalletPickPanel allocations={[allocation]} onConfirmPick={onConfirmPick} onReportIssue={vi.fn()} />);
     scan("plt-0001");
     expect(screen.getByText("LOT-A")).toBeTruthy();
-    expect(screen.getByText("A1-01")).toBeTruthy();
+    expect(screen.getByText("A01-1")).toBeTruthy();
     expect(screen.getByText("8 cartons · 80 units")).toBeTruthy();
     expect(screen.queryByLabelText(/actual good cartons/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Confirm Pick" }));

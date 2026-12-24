@@ -425,7 +425,7 @@ function allocationRow(overrides: Partial<AnyRecord> = {}): AnyRecord {
     expiryPolicyVersion: 1,
     lotFlowType: "trading",
     locationId: "loc-uuid-1",
-    locationLabel: "A1-01",
+    locationLabel: "A01-1",
     expiryDate: null,
     receivedAt: new Date("2026-08-01T00:00:00Z"),
     ...overrides,
@@ -683,7 +683,7 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
 describe("requestFifoOverride — exact alternate pallet approval", () => {
   it("creates a pending request for an out-of-sequence pallet", async () => {
     const oldest = allocationRow({ lotId: "lot-oldest", lotNumber: "LOT-OLD", receivedAt: new Date("2026-01-01T00:00:00Z"), allocationVersion: 4 });
-    const newer = allocationRow({ balanceId: "balance-uuid-2", lotId: "lot-newer", lotNumber: "LOT-NEW", locationId: "loc-uuid-2", locationLabel: "B1-02", receivedAt: new Date("2026-02-01T00:00:00Z"), allocationVersion: 7 });
+    const newer = allocationRow({ balanceId: "balance-uuid-2", lotId: "lot-newer", lotNumber: "LOT-NEW", locationId: "loc-uuid-2", locationLabel: "B02-1", receivedAt: new Date("2026-02-01T00:00:00Z"), allocationVersion: 7 });
     const db = makeWithdrawalDb([], [[oldest, newer]]);
     const input = validCommitInput();
     input.lines[0].lotId = "lot-newer";
@@ -713,7 +713,7 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
       lotId: "lot-newer",
       lotNumber: "LOT-NEW",
       locationId: "loc-uuid-2",
-      locationLabel: "B1-02",
+      locationLabel: "B02-1",
       receivedAt: new Date("2026-08-02T00:00:00Z"),
       allocationVersion: 7,
     });
@@ -885,7 +885,7 @@ function fidelityLotRow(
     expiryPolicyVersion: 1,
     lotFlowType: "trading",
     locationId: "loc-uuid-1",
-    locationLabel: "A1-01",
+    locationLabel: "A01-1",
     // No receivedAt/expiryDate keys here: the mock supplies them only through
     // projection. __realReceivedAt/__realExpiryDate are the values a real
     // Postgres row carries for lots.created_at/lots.expiry_date; makeSelectFidelityDb
@@ -1341,7 +1341,7 @@ describe("selectPickUnit — WRR-style shared QR dispatch counting", () => {
     const result = await selectPickUnit(
       pickerResolver(),
       "pick-list-1",
-      "A1-01",
+      "A01-1",
       mockRlsDeps(db).deps,
     );
 

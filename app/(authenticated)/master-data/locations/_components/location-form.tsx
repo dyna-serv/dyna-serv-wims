@@ -4,7 +4,7 @@
 // The label is always server-computed (never trusted from the client),
 // but we show a preview to confirm before submit.
 //
-// Format: Rack + Level + "-" + Position (e.g. "A1-01")
+// Format: Rack + Position + "-" + Level (e.g. "A01-4")
 //
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §6a
@@ -15,6 +15,7 @@ import Link from "next/link";
 import { EnrollmentFormFeedback } from "@/components/ui/EnrollmentFormFeedback";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { locationEditVersion } from "@/lib/enrollment/location-version";
+import { canonicalLocationLabel } from "@/lib/location-map/label";
 import type { LocationFormState } from "../_actions";
 import type { LocationDetail } from "@/lib/db/queries/locations";
 import { MASTER_DATA_FORM_ACTION_ROW, MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
@@ -50,7 +51,7 @@ interface LocationFormProps {
 
 function previewLabel(rack: string, level: string, position: string): string {
   if (!rack || !level || !position) return "";
-  return `${rack.trim()}${level.trim()}-${position.trim()}`;
+  return canonicalLocationLabel(rack, position, level);
 }
 
 function positionOptions(rack: string): string[] {
@@ -346,7 +347,7 @@ export function LocationForm({
         {isStorage && (
           <p className="mt-2 font-body text-body-sm text-text-grey">
             Format: Rack + Level + &quot;-&quot; + Position (e.g. rack A, level 1,
-            position 01 → <span className="font-mono">A1-01</span>). The server
+            position 01 → <span className="font-mono">A01-1</span>). The server
             always re-computes and re-validates this value at write time.
           </p>
         )}

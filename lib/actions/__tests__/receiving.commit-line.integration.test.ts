@@ -298,14 +298,14 @@ describe.skipIf(!hasLiveDb)(
 
       const [storageLoc] = await sql`
         INSERT INTO locations (zone, rack, level, position, label, location_type, max_cbm_capacity, is_active)
-        VALUES ('A', 'A', '1', '01', 'A1-01', 'storage', 100, true)
+        VALUES ('A', 'A', '1', '01', 'A01-1', 'storage', 100, true)
         RETURNING id
       `;
       storageLocationId = storageLoc.id as string;
 
       const [otherStorageLoc] = await sql`
         INSERT INTO locations (zone, rack, level, position, label, location_type, max_cbm_capacity, is_active)
-        VALUES ('storage', 'A', '1', '02', 'A1-02', 'storage', 100, true)
+        VALUES ('storage', 'A', '1', '02', 'A02-1', 'storage', 100, true)
         RETURNING id
       `;
       otherStorageLocationId = otherStorageLoc.id as string;
@@ -319,7 +319,7 @@ describe.skipIf(!hasLiveDb)(
 
       const [inactiveLoc] = await sql`
         INSERT INTO locations (zone, rack, level, position, label, location_type, max_cbm_capacity, is_active)
-        VALUES ('storage', 'A', '1', '03', 'A1-03', 'storage', 100, false)
+        VALUES ('storage', 'A', '1', '03', 'A03-1', 'storage', 100, false)
         RETURNING id
       `;
       inactiveLocationId = inactiveLoc.id as string;

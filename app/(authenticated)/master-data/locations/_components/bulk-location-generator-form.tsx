@@ -3,7 +3,7 @@
 // Bulk location generator form — naming-convention config (Zone + comma
 // -separated Rack list + numeric Level/Position ranges), reusing the same
 // server-computed label format as the single-location form
-// (generateLocationLabel: rack + level + "-" + position).
+// (generateLocationLabel: rack + position + "-" + level).
 //
 // Traceability:
 //   specs/00-steering/per page specs.md §8 — "bulk location generator...
@@ -286,25 +286,6 @@ export function BulkLocationGeneratorForm({
           {fieldError("positionEnd")}
         </div>
 
-        <div>
-          <label htmlFor="positionPadding" className="block font-label text-label text-on-surface">
-            Position Zero-Padding
-          </label>
-          <input
-            id="positionPadding"
-            name="positionPadding"
-            type="number"
-            min="1"
-            step="1"
-            placeholder="auto"
-            className={inputClass("positionPadding")}
-          />
-          {fieldError("positionPadding")}
-          <p className="mt-1 font-body text-body-sm text-text-grey">
-            e.g. 2 → position 1 becomes &quot;01&quot;. Defaults from Position
-            End&apos;s digit count if left blank.
-          </p>
-        </div>
 
         <div>
           <label htmlFor="maxCbmCapacity" className="block font-label text-label text-on-surface">

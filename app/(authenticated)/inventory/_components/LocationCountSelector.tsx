@@ -43,7 +43,7 @@ export function LocationCountSelector({
     const normalized = query.trim().toLowerCase();
     return locations.filter((location) => {
       // Location labels are normally the canonical search value (for example,
-      // A1-01), but keep the component fields in the index too. This also
+      // A01-1), but keep the component fields in the index too. This also
       // makes the search resilient to imported/legacy rows whose label is
       // missing while rack/level/position are present.
       const searchableLocation = [

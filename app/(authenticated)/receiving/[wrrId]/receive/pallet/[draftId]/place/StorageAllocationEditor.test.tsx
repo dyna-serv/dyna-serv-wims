@@ -9,7 +9,7 @@ const contentId = "55555555-5555-4555-8555-555555555555";
 
 const baseProps = {
   contents: [{ id: contentId, itemName: "Carrier Tape, SO8 1000M", lotNumber: "99999", cartonCount: 2, quantity: 2000, uom: "pieces", unitCbm: 0.13 }],
-  options: [{ id: locationId, label: "A1-07", detail: "Storage · 165.00 CBM available", capacity: { occupied: 0, maximum: 165, remaining: 165 } }],
+  options: [{ id: locationId, label: "A07-1", detail: "Storage · 165.00 CBM available", capacity: { occupied: 0, maximum: 165, remaining: 165 } }],
   currentDraftId: "22222222-2222-4222-8222-222222222222",
 };
 
@@ -25,9 +25,9 @@ describe("StorageAllocationEditor", () => {
     render(<form><StorageAllocationEditor {...baseProps} /></form>);
     const input = screen.getByRole("combobox", { name: /Storage location/i });
     fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "A1-07" } });
-    fireEvent.click(screen.getByRole("option", { name: /A1-07/ }));
-    expect(input).toHaveValue("A1-07");
+    fireEvent.change(input, { target: { value: "A07-1" } });
+    fireEvent.click(screen.getByRole("option", { name: /A07-1/ }));
+    expect(input).toHaveValue("A07-1");
     expect(screen.getByRole("button", { name: "Proceed to Step 3" })).toBeEnabled();
     expect(document.querySelector<HTMLInputElement>('input[name="allocations"]')).toHaveValue(JSON.stringify([{ draftContentId: contentId, locationId, cartonCount: 2 }]));
   });

@@ -64,7 +64,7 @@ function rawLocationRow(overrides: {
 }) {
   return {
     id: "loc-1",
-    label: "A1-01",
+    label: "A01-1",
     locationType: "storage",
     maxCbmCapacity: "10.0000",
     occupiedCbm: "0.0000",
@@ -148,9 +148,9 @@ describe("suggestPutawayLocations (01 design.md §5 item 10, 07 design.md §6.2/
 
   it("can return all eligible locations for operator search", async () => {
     const db = makeDb([
-      rawLocationRow({ id: "loc-a", label: "A1-01" }),
-      rawLocationRow({ id: "loc-b", label: "A2-01" }),
-      rawLocationRow({ id: "loc-c", label: "A3-01" }),
+      rawLocationRow({ id: "loc-a", label: "A01-1" }),
+      rawLocationRow({ id: "loc-b", label: "A01-2" }),
+      rawLocationRow({ id: "loc-c", label: "A01-3" }),
     ]);
 
     const result = await suggestPutawayLocations(

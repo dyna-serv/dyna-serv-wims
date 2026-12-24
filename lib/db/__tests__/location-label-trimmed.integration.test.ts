@@ -63,7 +63,7 @@ describe.skipIf(!hasLiveDb)("0088_location_label_trimmed (real Postgres)", () =>
       ["trailing space", "NEW1 "],
       ["trailing NBSP", `NEW1${NBSP}`],
       ["leading tab", "\tNEW1"],
-      ["untrimmed duplicate of an existing label", " A1-01 "],
+      ["untrimmed duplicate of an existing label", " A01-1 "],
     ])("R-LG-10: rejects a %s label", async (_name, label) => {
       const r = await attempt(sql, null, insertLabel(label));
       expect(r.ok).toBe(false);
@@ -99,7 +99,7 @@ describe.skipIf(!hasLiveDb)("0088_location_label_trimmed (real Postgres)", () =>
     });
 
     it("R-LG-10: an existing label cannot be edited to an untrimmed value", async () => {
-      const r = await attempt(sql, null, `UPDATE locations SET label = ' A1-02' WHERE label = 'A1-02'`);
+      const r = await attempt(sql, null, `UPDATE locations SET label = ' A02-1' WHERE label = 'A02-1'`);
       expect(r.ok).toBe(false);
       expect(r.error).toMatch(/locations_label_trimmed/);
     });

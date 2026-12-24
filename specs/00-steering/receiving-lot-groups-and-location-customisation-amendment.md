@@ -11,7 +11,7 @@ Affects: `01-core-data-model`, `06-party-and-item-enrollment`, `07-incoming-rece
 | D1 | Lot entry granularity | A lot number is entered **per lot group**. A lot group is a set of cartons on one WRR line that share one lot number and one carton destination (Storage, Inspection, or Missing). One WRR line may have several lot groups. |
 | D2 | Lot number on the WRR | Removed from WRR creation and editing. The lot number is captured at receiving, not on the expected line. |
 | D3 | Supplier lot number | Kept on the Organization Portal thin form (`22`) as **informational only**. It never drives stock, lots, or allocation. |
-| D4 | Location naming | Location **name (label)** is user-editable free text, unique per warehouse. The fixed `Rack+Level-Position` format and rack/level/position limits are retired. |
+| D4 | Location naming | Superseded by the approved 2026-12-24 Spec 01/06 amendment: Storage labels are generated as `RackPosition-Level` (two-digit position, e.g. `A01-4`); RCV/Hold labels remain NULL. |
 | D5 | Location measurements | Location **capacity measurements** are editable after creation (`max_cbm_capacity`, positive). Optional length, width, and height in cm are proposed below and need confirmation (see §9). |
 
 ## 2. Requirements
@@ -42,8 +42,8 @@ Format follows the existing EARS convention used in the feature specs. IDs are `
 
 ### 2.3 Customisable locations (`01`, `06`)
 
-- **R-LG-10** WHEN a storage location is created or edited, THE SYSTEM SHALL accept a `label` as free text after trimming, 1–100 characters, unique within the warehouse, case-insensitive.
-- **R-LG-11** THE SYSTEM SHALL NOT derive the label from rack, level, or position. Rack, level, and position MAY be stored as optional tags for filtering but SHALL NOT be validated against fixed ranges.
+- **R-LG-10** (superseded 2026-12-24) Storage labels follow the approved `RackPosition-Level` format in Spec 01/06. The earlier free-text label requirement is retired.
+- **R-LG-11** (superseded 2026-12-24) Storage rack, level, and position follow the approved Spec 01/06 validation and are required to generate the canonical label. The earlier optional-tag requirement is retired.
 - **R-LG-12** WHEN a storage location's `max_cbm_capacity` is edited, THE SYSTEM SHALL require a positive value and SHALL reject a value below the current occupied CBM, with an explicit message.
 - **R-LG-13** THE bulk location generator (`per page specs.md` §8) SHALL produce labels from a user-defined naming template, previewed before commit, with duplicates and invalid rows reported per row.
 - **R-LG-14** THE SYSTEM SHALL keep `zone` values `storage`, `rcv`, and `hold` unchanged. RCV and Hold rows SHALL still store no label and no capacity.
@@ -93,12 +93,12 @@ Format follows the existing EARS convention used in the feature specs. IDs are `
 - **WRR form (`07`):** remove the lot field from the line editor. Show "Lot assigned at receiving" as read-only text.
 - **Receiving page (`07`):** for each line, a lot-group editor (same pattern as the pick-list lot card): add group, set lot number, carton count, destination. Show received total against expected quantity with an explicit shortage or overage line.
 - **Scan flow (`25`):** scanning a carton selects its line; the operator assigns it to an existing lot group or starts a new one. Scan feedback follows the What/Why/Next pattern.
-- **Locations (`06`):** label and capacity fields are free text and editable; rack/level/position become optional filter tags. Generator shows a preview table before commit.
+- **Locations (`06`, superseded 2026-12-24):** capacity remains editable; Storage labels use the canonical server-generated `RackPosition-Level` contract. The earlier free-text label and optional-coordinate decision is retired by the Spec 01/06 naming amendment.
 - **Portal (`22`):** supplier lot stays on the thin form, labelled "Supplier lot (reference only)".
 
 ## 6. Downstream impacts to check before build
 
-- **FIFO/FEFO allocation (`08`, `lib/withdrawal/allocation.ts`):** ordering by label changes once labels are free text. R-LG-15 fixes this, but existing tests that assume label order must be updated.
+- **FIFO/FEFO allocation (`08`, `lib/withdrawal/allocation.ts`):** ordering remains based on `pick_sequence`, then canonical label, then location ID. The label's displayed/stored order does not become a business allocation rule.
 - **Pick-list lot grouping (revision log 2026-11-03):** the lot card groups repeated lot numbers in one rank. It already supports several lots with the same number, so it should keep working. Confirm with a test.
 - **Scanner and carton labels (`18`, `23`):** carton QR identity must not depend on the lot number. Confirm before build.
 - **Inspection (`11`):** one inspection case per lot group (Product Owner, 2026-12-10, in conversation). This supersedes the per-WRR-line entry recorded earlier that day. Reapproved 2026-12-10 by the Product Owner and second approver (relayed in chat).

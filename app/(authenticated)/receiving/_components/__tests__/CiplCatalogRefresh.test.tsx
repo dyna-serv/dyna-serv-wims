@@ -19,7 +19,7 @@ describe("CIPL catalog refresh", () => {
   });
 
   it("passes refreshed organization items to the parent form", async () => {
-    const items = [{ id: "new-item", defaultSupplierPartyId: "org-1" }];
+    const items = [{ id: "new-item", organizationPartyId: "org-1" }];
     mocks.refresh.mockResolvedValue({ ok: true, items });
     const onCatalogRefresh = vi.fn();
     const { container } = render(<CiPlImportModal wrrId="wrr" vendorPartyId="org-1" itemOptions={[]} onCatalogRefresh={onCatalogRefresh} onClose={vi.fn()} onApply={vi.fn()} />);

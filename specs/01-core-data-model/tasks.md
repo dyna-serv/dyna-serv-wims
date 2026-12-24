@@ -8,6 +8,23 @@ the original task status and sign-offs remain unchanged.
 
 ## Implementation Tasks
 
+## Approved amendment — canonical location label order (2026-12-24)
+
+Status: Approved. Product Owner approval: User, explicit instruction to
+replace the stored location label format everywhere, 2026-12-24. Second
+specification approval: System standing approval convention after reconciling
+Spec 01/06 and downstream label consumers, 2026-12-24.
+
+- [ ] Define Storage labels as `RackPosition-Level` with a two-digit position
+  (rack A, position 01, level 4 → `A01-4`); keep RCV/Hold labels NULL.
+- [ ] Add a guarded migration that rebuilds `locations.label` from stored
+  rack/position/level values, preserving location IDs and all related records.
+  Abort atomically if required coordinates are absent or generated labels
+  conflict.
+- [ ] Keep historical document and transaction snapshots immutable; convert
+  only recognized legacy label strings at display time.
+- [ ] Verify all location-facing surfaces use the canonical format.
+
 ### Approved item-pack policy amendment — model-aware shared capability
 
 - [ ] Add `item_withdrawal_pack_policies` keyed by item and Inventory Model, with model-aware defaults: Supplies=`loose_allowed`; VMI and Trading=`required`.
@@ -38,7 +55,7 @@ Approval: Product Owner User, explicit request to design and implement the SPQ w
   - [x] Define PostgreSQL enums in `lib/db/schema/enums.ts` (`partyRoleEnum` with vendor/supplier/customer/end_customer/internal_warehouse, `flowTypeEnum`, `locationTypeEnum`, `lotStatusEnum`, `wrrStatusEnum`, `movementTypeEnum`, `pickListStatusEnum`, `conformanceStatusEnum`, `nonConformanceReasonEnum`, `commitmentStatusEnum`)
   - [x] Define `parties` and `party_roles` tables in `lib/db/schema/parties.ts` (Req 2.1, Design 1.2)
   - [x] Define `item_categories` and `items` tables in `lib/db/schema/items.ts` with `dsgc_item_number`, `customer_item_code`, `spq`, box dimensions (`length_cm`, `width_cm`, `height_cm`), and `volume_cbm` (Req 2.2, Design 1.2)
-  - [x] Define `locations` table in `lib/db/schema/locations.ts` with `Rack+Level-Position` label (e.g. `A1-01`) and `max_cbm_capacity` (Req 2.3, Design 1.2)
+  - [x] Define `locations` table in `lib/db/schema/locations.ts` with the amended `RackPosition-Level` label (e.g. `A01-4`) and `max_cbm_capacity` (Req 2.3, Design 1.2)
   - [x] Define `lots` table in `lib/db/schema/lots.ts` with operational WRR-sourced `lot_number`/`wrr_item_id` plus approved migration provenance via `migration_batch_id`, `flow_type`, `peza_number`, `commercial_invoice_no`, `ip_number`, `unit_cost`, `manufacture_date`, `expiry_date`, and `status` (Req 2.5/6, Design 1.2)
   - [x] Define `lot_location_balances` with unique lot/location placement rows, `qty_received`, `qty_remaining`, `qty_committed`, versioning, and non-negative/committed-within-remaining constraints (Req 13, Design 1.2)
   - [x] Define the `lot_inventory_totals` aggregate read model and document `qty_available = qty_remaining - qty_committed` as derived-only (Req 13, Design 1.2) — hand-written `CREATE VIEW` in `supabase/migrations/0002_lot_inventory_totals_and_indexes.sql`, real-Postgres verified

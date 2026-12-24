@@ -79,7 +79,7 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
         return [{ id: "22222222-2222-2222-2222-222222222222", status: "staged", wrr_id: "44444444-4444-4444-4444-444444444444", pallet_id: palletId }];
       }
       if (text.includes("FROM public.receiving_pallet_draft_contents dc")) return [{ id: "55555555-5555-5555-5555-555555555555", wrr_item_id: "77777777-7777-4777-8777-777777777777", item_id: "88888888-8888-4888-8888-888888888888", lot_number: "99999", carton_count: 1, quantity: 1, spq_snapshot: 1, code: "MAT-A", unit_cbm: 0.13 }];
-      if (text.includes("SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE id=$1")) return [{ id: "66666666-6666-4666-8666-666666666666", label: "A1-07", is_active: true, location_type: "storage", max_cbm_capacity: 165 }];
+      if (text.includes("SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE id=$1")) return [{ id: "66666666-6666-4666-8666-666666666666", label: "A07-1", is_active: true, location_type: "storage", max_cbm_capacity: 165 }];
       if (text.includes("SELECT max_cbm_capacity FROM public.locations")) return [{ max_cbm_capacity: 165 }];
       if (text.includes("AS cbm")) return [{ cbm: 0 }];
       return [];
@@ -90,7 +90,7 @@ describe("commitReceivingPalletDraft pallet QR verification", () => {
       allocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationId: "66666666-6666-4666-8666-666666666666", cartonCount: 1 }],
     }, deps);
 
-    expect(result).toMatchObject({ ok: true, allocations: [{ locationLabel: "A1-07", cartonCount: 1 }] });
+    expect(result).toMatchObject({ ok: true, allocations: [{ locationLabel: "A07-1", cartonCount: 1 }] });
     expect(statements.some((sql) => sql.includes("approval_requests") || sql.includes("receiving_fit_snapshot"))).toBe(false);
   });
 });
@@ -134,13 +134,13 @@ describe("saveReceivingPalletDraftAllocations location IDs", () => {
       if (text.includes("FROM public.receiving_pallet_drafts WHERE id=$1 FOR UPDATE")) return [{ id: draftId, status: "staged", wrr_id: "44444444-4444-4444-4444-444444444444", pallet_id: palletId }];
       if (text.includes("receiving_fit_snapshot")) return [];
       if (text.includes("FROM public.receiving_pallet_draft_contents dc")) return [{ id: contentId, wrr_item_id: "77777777-7777-4777-8777-777777777777", item_id: "88888888-8888-4888-8888-888888888888", lot_number: "99999", carton_count: 2, quantity: 2000, spq_snapshot: 1000, code: "MAT-A", unit_cbm: 0.13 }];
-      if (text.includes("SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE id=$1")) return [{ id: locationId, label: "A1-07", is_active: true, location_type: "storage", max_cbm_capacity: 165 }];
+      if (text.includes("SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE id=$1")) return [{ id: locationId, label: "A07-1", is_active: true, location_type: "storage", max_cbm_capacity: 165 }];
       if (text.includes("SELECT max_cbm_capacity FROM public.locations")) return [{ max_cbm_capacity: 165 }];
       if (text.includes("AS cbm")) return [{ cbm: 0 }];
       return [];
     });
     const result = await saveReceivingPalletDraftAllocations(resolver, { draftId, allocations: [{ draftContentId: contentId, locationId, cartonCount: 2 }] }, deps);
-    expect(result).toMatchObject({ ok: true, allocations: [{ locationLabel: "A1-07", cartonCount: 2 }] });
+    expect(result).toMatchObject({ ok: true, allocations: [{ locationLabel: "A07-1", cartonCount: 2 }] });
     expect(statements.some((entry) => entry.sql.includes("WHERE id=$1") && entry.params.includes(locationId))).toBe(true);
     expect(statements.some((entry) => entry.sql.startsWith("INSERT INTO public.receiving_pallet_draft_allocations") && entry.params.includes(locationId))).toBe(true);
   });
@@ -150,7 +150,7 @@ describe("saveReceivingPalletDraftAllocations location IDs", () => {
     const { deps } = mockRlsDeps({});
     const result = await saveReceivingPalletDraftAllocations(resolver, {
       draftId: "22222222-2222-2222-2222-222222222222",
-      allocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationId: "A1-07", cartonCount: 2 }],
+      allocations: [{ draftContentId: "55555555-5555-5555-5555-555555555555", locationId: "A07-1", cartonCount: 2 }],
     }, deps);
     expect(result).toEqual({ ok: false, code: "invalid_input" });
     expect(deps.pool.connect).not.toHaveBeenCalled();

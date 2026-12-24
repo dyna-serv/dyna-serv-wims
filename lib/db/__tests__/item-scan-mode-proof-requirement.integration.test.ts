@@ -80,7 +80,7 @@ describe.skipIf(!hasLiveDb)("0086_item_scan_mode_and_party_proof_requirement (re
       lot_id: lot,
       lot_number: "LOT-S",
       location_id: loc,
-      location_label: "C2-01",
+      location_label: "C01-2",
       qty: 10,
       spq: 10,
       number_of_boxes: 1,
@@ -118,8 +118,8 @@ describe.skipIf(!hasLiveDb)("0086_item_scan_mode_and_party_proof_requirement (re
     fx = await seedReceivingFixture(sql, STAFF);
     [{ id: lot }] = await sql`INSERT INTO lots (lot_number, wrr_item_id, item_id, flow_type, owner_party_id, status)
       VALUES ('LOT-S', ${fx.wrrItemId}, ${fx.itemId}, 'vmi', ${fx.partyId}, 'available') RETURNING id`;
-    const [l] = await sql`SELECT id FROM locations WHERE label = 'C2-01'`;
-    if (!l) throw new Error("No location labelled C2-01");
+    const [l] = await sql`SELECT id FROM locations WHERE label = 'C01-2'`;
+    if (!l) throw new Error("No location labelled C01-2");
     loc = l.id as string;
 
     // Legacy rows that exist before the migration.
@@ -127,7 +127,7 @@ describe.skipIf(!hasLiveDb)("0086_item_scan_mode_and_party_proof_requirement (re
       VALUES ('PL-0086', ${fx.partyId}, ${fx.partyId}, 'vmi') RETURNING id`;
     pickListId = pl.id as string;
     [{ id: legacyPickLine }] = await sql`INSERT INTO pick_list_items (pick_list_id, item_id, item_code, lot_id, lot_number, location_id, location_label, qty, spq, number_of_boxes)
-      VALUES (${pickListId}, ${fx.itemId}, 'I-SCAN', ${lot}, 'LOT-S', ${loc}, 'C2-01', 10, 10, 1) RETURNING id`;
+      VALUES (${pickListId}, ${fx.itemId}, 'I-SCAN', ${lot}, 'LOT-S', ${loc}, 'C01-2', 10, 10, 1) RETURNING id`;
     [{ id: legacyGroup }] = await sql`INSERT INTO receiving_lot_groups (wrr_item_id, lot_number, carton_count, quantity, destination)
       VALUES (${fx.wrrItemId}, 'LOT-LEGACY', 1, 10, 'storage') RETURNING id`;
     const [unresolvedLine] = await sql`INSERT INTO wrr_items (wrr_id, item_id, expected_qty, scanned_qty, unit_cbm, uom)

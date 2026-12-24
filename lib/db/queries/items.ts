@@ -3,10 +3,10 @@
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §6 (Item model), §7
 
-import { eq, ilike, or, and, isNull, isNotNull, desc, sql } from "drizzle-orm";
+import { eq, ilike, or, and, isNull, isNotNull, asc, desc, gte, inArray, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
-import { items, itemCategories, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
+import { items, itemCategories, itemOrganizationLinks, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbLike = { select: (...args: any[]) => any };
@@ -83,7 +83,7 @@ export type SupplierPartyOption = {
 /** A catalog projection safe for the WRR pre-receiving form. */
 export type WrrItemOption = {
   id: string;
-  defaultSupplierPartyId: string | null;
+  organizationPartyId: string | null;
   code: string;
   name: string;
   description: string | null;
@@ -107,7 +107,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
     const rows = (await db
       .select({
         id: items.id,
-        defaultSupplierPartyId: items.defaultSupplierPartyId,
+        organizationPartyId: itemOrganizationLinks.partyId,
         code: items.code,
         name: items.name,
         description: items.description,
@@ -121,6 +121,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
         isPerishable: items.isPerishable,
       })
       .from(items)
+      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
       .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
       .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
       .where(eq(items.isActive, true))
@@ -140,7 +141,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
       const rows = (await db
         .select({
           id: items.id,
-          defaultSupplierPartyId: items.defaultSupplierPartyId,
+          organizationPartyId: itemOrganizationLinks.partyId,
           code: items.code,
           name: items.name,
           description: items.description,
@@ -152,6 +153,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
           isPerishable: items.isPerishable,
         })
         .from(items)
+        .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
         .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
         .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
         .where(eq(items.isActive, true))
@@ -185,6 +187,8 @@ export type ListItemsOpts = {
   search?: string | null;
   limit?: number;
   offset?: number;
+  filters?: Array<{ id: string; value: unknown }>;
+  sorting?: { id: string; desc: boolean };
 };
 
 // ---------------------------------------------------------------------------
@@ -203,8 +207,9 @@ export async function listItems(
   const offset = opts.offset ?? 0;
   const search = opts.search?.trim() ?? null;
 
-  const whereClause = search
-    ? or(
+  const conditions: SQL[] = [];
+  if (search) {
+    conditions.push(or(
         ilike(items.code, `%${search}%`),
         ilike(itemCategories.name, `%${search}%`),
         ilike(parentCategory.name, `%${search}%`),
@@ -213,8 +218,44 @@ export async function listItems(
         ilike(items.barcode, `%${search}%`),
         ilike(items.supplierItemCode, `%${search}%`),
         ilike(items.customerItemCode, `%${search}%`),
-      )
-    : undefined;
+      )!);
+  }
+
+  for (const filter of opts.filters ?? []) {
+    const values = Array.isArray(filter.value) ? filter.value.map(String) : [];
+    if (filter.id === "categoryName" && values.length) {
+      const categoryNames = values.filter((value) => value !== "__uncategorized__");
+      const categoryFilter = categoryNames.length ? inArray(itemCategories.name, categoryNames) : undefined;
+      conditions.push(values.includes("__uncategorized__")
+        ? categoryFilter ? or(categoryFilter, isNull(items.categoryId))! : isNull(items.categoryId)
+        : categoryFilter!);
+    } else if (filter.id === "code" && typeof filter.value === "string" && filter.value.trim()) {
+      conditions.push(ilike(items.code, `%${filter.value.trim()}%`));
+    } else if (filter.id === "name" && typeof filter.value === "string" && filter.value.trim()) {
+      conditions.push(ilike(items.name, `%${filter.value.trim()}%`));
+    } else if (filter.id === "uom" && values.length) {
+      conditions.push(inArray(items.uom, values.flatMap((value) => value === "piece" ? ["piece", "pallet"] : [value])));
+    } else if (filter.id === "isActive" && typeof filter.value === "boolean") {
+      conditions.push(eq(items.isActive, filter.value));
+    } else if (filter.id === "createdAt" && Array.isArray(filter.value)) {
+      const [from, to] = filter.value;
+      if (typeof from === "string" && from) conditions.push(gte(items.createdAt, new Date(`${from}T00:00:00.000Z`)));
+      if (typeof to === "string" && to) conditions.push(lte(items.createdAt, new Date(`${to}T23:59:59.999Z`)));
+    }
+  }
+  const whereClause = conditions.length ? and(...conditions) : undefined;
+  const sortColumns = {
+    code: items.code,
+    categoryName: itemCategories.name,
+    name: items.name,
+    uom: items.uom,
+    isActive: items.isActive,
+    createdAt: items.createdAt,
+  } as const;
+  const sortColumn = opts.sorting && opts.sorting.id in sortColumns
+    ? sortColumns[opts.sorting.id as keyof typeof sortColumns]
+    : items.createdAt;
+  const order = opts.sorting?.desc === false ? asc(sortColumn) : desc(sortColumn);
 
   const [rawRows, countRows] = await Promise.all([
     db.select({
@@ -231,7 +272,7 @@ export async function listItems(
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
     .where(whereClause)
-    .orderBy(desc(items.createdAt))
+    .orderBy(order, asc(items.id))
     .limit(limit)
     .offset(offset),
     db.select({ count: sql<string>`count(*)` })
@@ -549,6 +590,12 @@ export async function getItemCategories(
     .orderBy(itemCategories.name);
 
   return rows as CategoryOption[];
+}
+
+/** Distinct unit labels for the full-catalog table filter. */
+export async function getItemUoms(db: DbLike): Promise<string[]> {
+  const rows = await db.selectDistinct({ uom: items.uom }).from(items).orderBy(items.uom);
+  return [...new Set((rows as Array<{ uom: string }>).map(({ uom }) => uom.toLowerCase() === "pallet" ? "piece" : uom))];
 }
 
 // ---------------------------------------------------------------------------

@@ -20,12 +20,13 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
 import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
-import { listItems } from "@/lib/db/queries/items";
+import { getItemCategories, getItemUoms, listItems } from "@/lib/db/queries/items";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
@@ -54,6 +55,10 @@ interface PageProps {
     tab?: string;
     search?: string;
     page?: string;
+    pageSize?: string;
+    sort?: string;
+    direction?: string;
+    filters?: string;
     view?: string;
     label?: string;
     id?: string;
@@ -65,6 +70,10 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
     tab: tabParam,
     search,
     page: pageParam,
+    pageSize: pageSizeParam,
+    sort: sortParam,
+    direction: directionParam,
+    filters: filtersParam,
     view: viewParam,
     label: selectedLabel,
     id: selectedLocationId,
@@ -95,7 +104,9 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
 
   const parsedPage = Number(pageParam ?? 1);
   const currentPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
-  const offset = (currentPage - 1) * PAGE_SIZE;
+  const parsedPageSize = Number(pageSizeParam ?? PAGE_SIZE);
+  const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : PAGE_SIZE;
+  const offset = (currentPage - 1) * pageSize;
   return (
     <div className="mx-auto max-w-container space-y-5">
       {/* Page header */}
@@ -145,14 +156,18 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
           resolver={resolver}
           search={search}
           currentPage={currentPage}
+          pageSize={pageSize}
           offset={offset}
         />
       ) : activeTab === "items" ? (
         <ItemsTab
           resolver={resolver}
           search={search}
-          currentPage={currentPage}
-          offset={offset}
+          pageParam={pageParam}
+          pageSizeParam={pageSizeParam}
+          sortParam={sortParam}
+          directionParam={directionParam}
+          filtersParam={filtersParam}
         />
       ) : (
         <LocationsTab
@@ -172,25 +187,33 @@ async function PartiesTab({
   resolver,
   search,
   currentPage,
+  pageSize,
   offset,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
   currentPage: number;
+  pageSize: number;
   offset: number;
 }) {
   const [canManage, { rows, total }] = await Promise.all([
     requirePermission(resolver, "parties.manage").then(
       (r) => r.kind === "authorized",
     ),
-    listParties(db, { search, limit: PAGE_SIZE, offset }),
+    listParties(db, { search, limit: pageSize, offset }),
   ]);
 
   return (
     <div className="mt-4">
       {canManage && <div className="mb-4"><ClearAllMasterData target="organization" /></div>}
-      <OrganizationsEnrollmentTable data={rows} canManage={canManage} search={search} />
-      <EnrollmentPages tab="parties" page={currentPage} total={total} search={search} />
+      <OrganizationsEnrollmentTable
+        data={rows}
+        canManage={canManage}
+        search={search}
+        pageIndex={currentPage - 1}
+        pageSize={pageSize}
+        total={total}
+      />
     </div>
   );
 }
@@ -199,13 +222,19 @@ async function PartiesTab({
 async function ItemsTab({
   resolver,
   search,
-  currentPage,
-  offset,
+  pageParam,
+  pageSizeParam,
+  sortParam,
+  directionParam,
+  filtersParam,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
-  currentPage: number;
-  offset: number;
+  pageParam?: string;
+  pageSizeParam?: string;
+  sortParam?: string;
+  directionParam?: string;
+  filtersParam?: string;
 }) {
   const [canManage, itemsReadResult] = await Promise.all([
     requirePermission(resolver, "items.manage").then(
@@ -224,34 +253,58 @@ async function ItemsTab({
     );
   }
 
-  const { rows, total } = await listItems(db, { search, limit: PAGE_SIZE, offset });
+  const requestedPage = Number(pageParam ?? 1);
+  const currentPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 100_000) : 1;
+  const requestedPageSize = Number(pageSizeParam ?? PAGE_SIZE);
+  const pageSize = [10, 25, 50, 100].includes(requestedPageSize) ? requestedPageSize : PAGE_SIZE;
+  const validSortColumns = new Set(["code", "categoryName", "name", "uom", "isActive", "createdAt"]);
+  const sortId = sortParam && validSortColumns.has(sortParam) ? sortParam : "createdAt";
+  const sorting: SortingState = [{ id: sortId, desc: directionParam !== "asc" }];
+  const filters = parseItemFilters(filtersParam);
+  const offset = (currentPage - 1) * pageSize;
+  const [{ rows, total }, categories, uoms] = await Promise.all([
+    listItems(db, { search, limit: pageSize, offset, filters, sorting: sorting[0] }),
+    getItemCategories(db),
+    getItemUoms(db),
+  ]);
 
   return (
     <div className="mt-4">
       {canManage && <div className="mb-4"><ClearAllMasterData target="material" /></div>}
-      <ItemsEnrollmentTable data={rows} canManage={canManage} search={search} />
-      <EnrollmentPages tab="items" page={currentPage} total={total} search={search} />
+      <ItemsEnrollmentTable
+        data={rows}
+        canManage={canManage}
+        search={search}
+        pageIndex={currentPage - 1}
+        pageSize={pageSize}
+        total={total}
+        sorting={sorting}
+        filters={filters}
+        categories={categories}
+        uoms={uoms}
+      />
     </div>
   );
 }
 
-function EnrollmentPages({ tab, page, total, search }: {
-  tab: "parties" | "items"; page: number; total: number; search?: string;
-}) {
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const href = (next: number) => {
-    const params = new URLSearchParams({ tab, page: String(next) });
-    if (search) params.set("search", search);
-    return `/enrollment?${params}`;
-  };
-  if (pages === 1 && page === 1) return null;
-  return (
-    <nav aria-label="Directory pages" className="mt-4 flex flex-wrap items-center gap-3">
-      {page > 1 && <Link href={href(page - 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 text-primary">Previous</Link>}
-      <span className="text-body-sm text-text-grey">Page {page} of {pages} · {total} records</span>
-      {page < pages && <Link href={href(page + 1)} className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 text-primary">Next</Link>}
-    </nav>
-  );
+function parseItemFilters(raw?: string): ColumnFiltersState {
+  if (!raw || raw.length > 8_000) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const validIds = new Set(["code", "categoryName", "name", "uom", "isActive", "createdAt"]);
+    return parsed.flatMap((entry): ColumnFiltersState => {
+      if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string" || !validIds.has(entry.id)) return [];
+      const value = entry.value;
+      if (entry.id === "isActive" && typeof value !== "boolean") return [];
+      if (["categoryName", "uom"].includes(entry.id) && (!Array.isArray(value) || value.some((item) => typeof item !== "string"))) return [];
+      if (["code", "name"].includes(entry.id) && typeof value !== "string") return [];
+      if (entry.id === "createdAt" && (!Array.isArray(value) || value.length !== 2 || value.some((item) => typeof item !== "string"))) return [];
+      return [{ id: entry.id, value }];
+    });
+  } catch {
+    return [];
+  }
 }
 
 // ─── Locations tab ────────────────────────────────────────────────────────────

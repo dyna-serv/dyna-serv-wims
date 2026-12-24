@@ -2,11 +2,13 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
-import type { ColumnDef } from "@tanstack/react-table";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { ColumnDef, ColumnFiltersState, PaginationState, SortingState } from "@tanstack/react-table";
 import { FileText } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
 
 const FLOW_LABELS: Record<string, string> = {
   vmi: "VMI",
@@ -24,10 +26,34 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function WrrDocumentsTable({
   data,
+  total,
+  pageIndex = 0,
+  pageSize = 20,
+  search = "",
+  sorting = [{ id: "createdAt", desc: true }],
+  filters = [],
 }: {
   data: WrrDocumentRow[];
   canCreate?: boolean;
+  total: number;
+  pageIndex?: number;
+  pageSize?: number;
+  search?: string;
+  sorting?: SortingState;
+  filters?: ColumnFiltersState;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tableSearch = useEnrollmentTableSearch(search);
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === "") params.delete(key);
+      else params.set(key, value);
+    }
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
   const { formatDate } = useFormatSettings();
   const columns = useMemo<ColumnDef<WrrDocumentRow, unknown>[]>(() => [
     // 1. WRR NUMBER
@@ -164,9 +190,16 @@ export function WrrDocumentsTable({
       title="Search WRRs"
       searchLabel="Search WRRs by number, organization, model, or status"
       searchPlaceholder="Search WRR or organization…"
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
       showHeader
       headerToolbarPlacement="below-title"
       initialSorting={[{ id: "createdAt", desc: true }]}
+      pageSizeOptions={[10, 25, 50, 100]}
+      serverPagination={{ pageIndex, pageSize, totalCount: total, onChange: (next: PaginationState) => updateQuery({ page: String(next.pageIndex + 1), pageSize: String(next.pageSize) }) }}
+      serverSorting={{ value: sorting, onChange: (next: SortingState) => updateQuery({ sort: next[0]?.id ?? "createdAt", direction: next[0]?.desc ? "desc" : "asc", page: "1" }) }}
+      serverFiltering={{ value: filters, onChange: (next: ColumnFiltersState) => updateQuery({ filters: next.length ? JSON.stringify(next) : null, page: "1" }) }}
+      showRowSummary={false}
       emptyMessage="No WRR documents found."
     />
   );

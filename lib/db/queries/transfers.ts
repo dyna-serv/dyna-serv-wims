@@ -12,6 +12,7 @@
 //   specs/11-transfer-and-inspection/design.md §4 — transfer state model.
 
 import { eq, asc, sql } from "drizzle-orm";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import {
   transferRequests,
   transferLines,
@@ -403,6 +404,7 @@ export async function getInspectionCase(
   const row = rows[0];
   return {
     ...row,
+    locationLabel: displayLocationLabel(row.locationLabel),
     qtyToInspect: row.qtyToInspect == null ? 0 : Number(row.qtyToInspect),
   };
 }
@@ -496,7 +498,7 @@ export async function listInspectionAndTransferQueue(
         lotId: c.lotId,
         itemId: c.itemId,
         partyName: c.partyName,
-        locationLabel: c.locationLabel,
+        locationLabel: displayLocationLabel(c.locationLabel),
         contextType: c.contextType,
         flowType: c.flowType,
       });

@@ -101,7 +101,7 @@ Testing: Unit validation/calculation tests; real-Postgres constraints/RLS integr
 Testing: Unit validation/calculation tests; real-Postgres constraints/RLS integration; Playwright create/edit/deactivate flows.
 
 - [ ] Define typed location input/read models mapped to the approved `locations` schema (design.md §2 canonical fields block).
-- [ ] Build the location form with a `Storage`/`RCV`/`Hold` zone select; disable and grey rack, level, position, and max CBM for RCV/Hold; server computes the storage `Rack+Level-Position` label (design.md §6a).
+- [ ] Build the location form with a `Storage`/`RCV`/`Hold` zone select; disable and grey rack, level, position, and max CBM for RCV/Hold; server computes the storage `RackPosition-Level` label (design.md §6a).
 - [ ] Validate storage rack A–I, level 1–4, position A 1–30/B–I 1–15, positive max CBM, and RCV/Hold NULL-field semantics on client and server.
 - [ ] Enforce server-side `label` uniqueness re-validation on both create and edit (design.md §6a Create step 4, Edit/deactivate).
 - [ ] Build paginated/searchable location Table View with `locations.read`-scoped filtering; include Storage, RCV, and Hold rows, leaving rack-specific cells blank for RCV/Hold (design.md §7).
@@ -154,7 +154,7 @@ Testing: All applicable layers below.
 - [ ] Packaging, dimensions, volume, UOM, SPQ, weight, reorder, and perishability validation/calculation.
 - [ ] Active/inactive and optimistic-concurrency state helpers.
 - [ ] Navigation/capability metadata and online-only mutation policy.
-- [ ] **(Added 2026-08-07)** Location `label` generation (`Rack+Level-Position`) from `rack`/`level`/`position`; `location_type` enum validation; `max_cbm_capacity` positivity.
+- [ ] **(Added 2026-08-07; label order amended 2026-12-24)** Location `label` generation (`RackPosition-Level`) from `rack`/`position`/`level`; `location_type` enum validation; `max_cbm_capacity` positivity.
 - [ ] **(Added 2026-08-07)** Contact Party server action: capability check, null/empty `email` rejection, correct template/resource-reference construction, no client-supplied recipient accepted.
 - [ ] **(Added 2026-08-07)** Movement Ledger/Transaction Ledger query helpers: correct filtering by `location_id`/`party_id`, correct direction/source labeling, correct Reference-field resolution (`commercial_invoice_no` vs `ar_reference_no`), pagination boundary handling.
 
@@ -308,7 +308,7 @@ The [Material expiry policy amendment](../00-steering/material-expiry-policy-ame
 
 > **Unblocked 2026-12-10:** both sign-offs recorded below. Each item still needs its own RED → GREEN → VERIFY evidence before it is checked off. Source: `specs/00-steering/receiving-lot-groups-and-location-customisation-amendment.md` §7.
 
-- [ ] Phase 5 (R-LG-10 to R-LG-12): free-text location label, case-insensitive uniqueness, capacity validation; migration `0078_location_free_label_and_pick_sequence.sql`.
+- [ ] Phase 5 (R-LG-10 to R-LG-12): canonical `RackPosition-Level` location label, case-insensitive uniqueness, capacity validation; existing `0078` free-text label behavior is superseded by the 2026-12-24 label migration.
 - [ ] Phase 9: location edit form and WRR form without lot field (Playwright).
 
 Sign-offs: see the shared amendment block in `07-incoming-receiving/tasks.md` (2026-12-10).
@@ -346,3 +346,24 @@ passing and 28 files/104 tests failing in untouched areas including Receiving,
 Inventory, Outgoing, Sync, Profile, and Settings; those failures remain open.
 
 No schema, Server Action, role, data, or mutation changes are in scope.
+
+## Approved amendment — canonical location label order (2026-12-24)
+
+Status: Approved. Product Owner approval: User, explicit instruction to
+replace the stored label format with `RackPosition-Level` everywhere,
+2026-12-24. Second specification approval: System standing approval convention
+after reconciling the approved location model and the 07/08 label consumers,
+2026-12-24.
+
+- [ ] Replace the old `Rack+Level-Position` generator with `RackPosition-Level`
+  (two-digit position), e.g. rack A / position 01 / level 4 → `A01-4`.
+- [ ] Add a guarded migration that rewrites `locations.label` from each
+  storage row's rack, position, and level; abort atomically on missing
+  coordinates or generated-label conflicts. Preserve location IDs and all
+  inventory, layout, transaction, and document records.
+- [ ] Format labels consistently in Data Management, map/editor, location
+  create/edit/detail, receiving, picking, transfers, inventory, reports,
+  exports, and generated documents. Historical snapshots remain immutable;
+  convert only recognized legacy labels at display time.
+- [ ] Update validation, previews, search, and tests for the canonical order;
+  verify no user-facing old-format examples remain.

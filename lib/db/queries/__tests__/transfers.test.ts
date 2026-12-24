@@ -620,7 +620,7 @@ function rawInspectionCaseRow(overrides: Partial<{
     openedAt: NOW,
     resolvedBy: null,
     resolvedAt: null,
-    locationLabel: "A1-01",
+    locationLabel: "A01-1",
     ...overrides,
   };
 }

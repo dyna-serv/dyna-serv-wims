@@ -37,7 +37,7 @@ import { allocate, checkProvisionalItemCodes } from "@/lib/withdrawal/allocation
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { lots } from "@/lib/db/schema/lots";
-import { items } from "@/lib/db/schema/items";
+import { items, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { locations } from "@/lib/db/schema/locations";
 import {
   inventoryCommitments,
@@ -102,15 +102,15 @@ type AnyRecord = Record<string, any>;
 /**
  * Resolves the organization that owns/scopes an outbound stock row.
  *
- * VMI rows carry the organization on lots.owner_party_id. Older
- * Trading/Supplies rows use items.default_supplier_party_id instead.
+ * Lot ownership is authoritative. Canonical item enrollment resolves older
+ * stock whose lot does not carry an owner; the supplier field is last fallback.
  */
 function stockOrganizationId(row: AnyRecord): string | null {
   return row.organizationPartyId ?? row.defaultSupplierPartyId ?? null;
 }
 
 function stockOrganizationCondition(partyId: string) {
-  return sql`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId}) = ${partyId}`;
+  return sql`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId}) = ${partyId}`;
 }
 
 function hashSnapshot(data: unknown): string {
@@ -216,7 +216,7 @@ export async function requestFifoOverride(
           itemId: items.id,
           itemCode: items.code,
           customerItemCode: items.customerItemCode,
-          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
+          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
           expiryPolicy: items.expiryPolicy,
@@ -234,6 +234,7 @@ export async function requestFifoOverride(
         .from(lotLocationBalances)
         .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
         .innerJoin(items, eq(items.id, lots.itemId))
+        .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
         .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
         .where(and(
           eq(lots.itemId, itemId),
@@ -509,7 +510,7 @@ export async function commitWithdrawal(
           customerItemCode: items.customerItemCode,
           dsgcItemNumber: items.dsgcItemNumber,
           supplierItemCode: items.supplierItemCode,
-          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
+          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
           expiryPolicy: items.expiryPolicy,
@@ -527,6 +528,7 @@ export async function commitWithdrawal(
         .from(lotLocationBalances)
         .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
         .innerJoin(items, eq(items.id, lots.itemId))
+        .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
         .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
         .where(and(
           eq(lots.itemId, itemId),

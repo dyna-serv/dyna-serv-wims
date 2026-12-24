@@ -164,7 +164,6 @@ export async function bulkGenerateLocationsAction(
       levelEnd: formData.get("levelEnd"),
       positionStart: formData.get("positionStart"),
       positionEnd: formData.get("positionEnd"),
-      positionPadding: nullableString(formData.get("positionPadding")) ?? undefined,
     };
 
     const result = await bulkGenerateLocations(resolver, input);

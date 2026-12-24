@@ -7,6 +7,7 @@
 //   lib/db/schema/enums.ts — locationTypeEnum
 
 import { WAREHOUSE_RACK_LIMITS } from "@/lib/location-map/layout";
+import { canonicalLocationLabel } from "@/lib/location-map/label";
 
 export type LocationInput = {
   zone: string;
@@ -43,9 +44,8 @@ export function maxPositionForRack(rack: string): number {
 }
 
 /**
- * Produces the canonical Rack+Level-Position label.
- * Format: rack + level + "-" + position
- * Example: rack="A", level="1", position="01" → "A1-01"
+ * Produces the canonical RackPosition-Level label.
+ * Example: rack="A", position="01", level="4" → "A01-4"
  * design.md §6a Create step 3.
  */
 export function generateLocationLabel(
@@ -53,7 +53,7 @@ export function generateLocationLabel(
   level: string,
   position: string,
 ): string {
-  return `${rack}${level}-${position}`;
+  return canonicalLocationLabel(rack, position, level);
 }
 
 /**
@@ -386,9 +386,7 @@ export function expandBulkLocationCandidates(
   const levelEnd = parseInt(data.levelEnd, 10);
   const positionStart = parseInt(data.positionStart, 10);
   const positionEnd = parseInt(data.positionEnd, 10);
-  const padding = data.positionPadding
-    ? parseInt(data.positionPadding, 10)
-    : Math.max(2, String(positionEnd).length);
+  const padding = 2;
 
   const levelCount = levelEnd - levelStart + 1;
   const positionCount = positionEnd - positionStart + 1;

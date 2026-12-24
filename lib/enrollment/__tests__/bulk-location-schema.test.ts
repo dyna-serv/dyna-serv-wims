@@ -19,7 +19,7 @@
 // Level range + numeric Position range (zero-padded) — generates the
 // cartesian product of rack x level x position, each label computed via the
 // EXISTING generateLocationLabel (rack + level + "-" + position), so a
-// single-location "A1-01" and a bulk-generated "A1-01" are byte-identical.
+// single-location "A01-1" and a bulk-generated "A01-1" are byte-identical.
 //
 // Capacity limit: BULK_LOCATION_MAX_CANDIDATES caps the batch size — this is
 // distinct from max_cbm_capacity (the per-location storage capacity field,
@@ -221,11 +221,11 @@ describe("expandBulkLocationCandidates — cartesian generation over racks x lev
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.candidates).toHaveLength(1);
-      expect(result.candidates[0].label).toBe("A1-01");
+      expect(result.candidates[0].label).toBe("A01-1");
     }
   });
 
-  it("zero-pads position per positionPadding", () => {
+  it("uses the canonical two-digit position format", () => {
     const parsed = parseBulkLocationGeneratorInput({
       ...BASE_VALID,
       racks: "A",
@@ -242,7 +242,7 @@ describe("expandBulkLocationCandidates — cartesian generation over racks x lev
     expect(result.success).toBe(true);
     if (result.success) {
       const labels = result.candidates.map((c) => c.label).sort();
-      expect(labels).toEqual(["A1-001", "A1-002"]);
+      expect(labels).toEqual(["A01-1", "A02-1"]);
     }
   });
 

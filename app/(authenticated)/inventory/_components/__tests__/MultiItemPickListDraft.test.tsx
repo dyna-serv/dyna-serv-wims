@@ -35,7 +35,7 @@ const stock = [{
   lotId: "lot-1",
   lotNumber: "LOT-1",
   locationId: "location-1",
-  locationLabel: "A4-01",
+  locationLabel: "A01-4",
   availableQty: 10,
   receivedAt: new Date("2026-01-01T00:00:00Z"),
   expiryDate: null,
@@ -178,8 +178,8 @@ describe("MultiItemPickListDraft organization selection", () => {
 
   it("defaults the requested boxes to the first FIFO location", () => {
     const stockWithSplitFifo = [
-      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "C1-10" },
-      { ...stock[0], availableQty: 20, balanceId: "balance-2", locationId: "location-2", locationLabel: "C1-11" },
+      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "C10-1" },
+      { ...stock[0], availableQty: 20, balanceId: "balance-2", locationId: "location-2", locationLabel: "C11-1" },
     ];
 
     render(
@@ -204,15 +204,15 @@ describe("MultiItemPickListDraft organization selection", () => {
     fireEvent.click(editAllocationButton);
     expect(editAllocationButton).toHaveAttribute("aria-expanded", "true");
 
-    expect(screen.getAllByLabelText("Boxes from C1-10").every((input) => (input as HTMLInputElement).value === "5")).toBe(true);
-    expect(screen.queryByLabelText("Boxes from C1-11")).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText("Boxes from C10-1").every((input) => (input as HTMLInputElement).value === "5")).toBe(true);
+    expect(screen.queryByLabelText("Boxes from C11-1")).not.toBeInTheDocument();
     expect(screen.getAllByLabelText("Allocation summary").some((element) => element.textContent?.includes("Allocated: 5"))).toBe(true);
   });
 
   it("tops up existing FIFO locations when demand increases", () => {
     const splitStock = [
-      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "C1-10" },
-      { ...stock[0], availableQty: 20, balanceId: "balance-2", locationId: "location-2", locationLabel: "C1-11" },
+      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "C10-1" },
+      { ...stock[0], availableQty: 20, balanceId: "balance-2", locationId: "location-2", locationLabel: "C11-1" },
     ];
     render(<MultiItemPickListDraft stock={splitStock} customers={[{ id: "party-customer", code: "CUST-1", name: "Test customer", relationship: "vmi_customer" }]} endCustomers={[{ id: "party-end-customer", code: "END-1", name: "Test end customer" }]} createAction={vi.fn()} overrideAction={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "party-vmi-owner" } });
@@ -223,17 +223,17 @@ describe("MultiItemPickListDraft organization selection", () => {
     const qty = screen.getByLabelText("Qty (Boxes)");
     fireEvent.change(qty, { target: { value: "3" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Edit allocation" })[0]);
-    fireEvent.change(screen.getAllByLabelText("Boxes from C1-10")[0], { target: { value: "3" } });
+    fireEvent.change(screen.getAllByLabelText("Boxes from C10-1")[0], { target: { value: "3" } });
     fireEvent.change(qty, { target: { value: "30" } });
-    expect(screen.getAllByLabelText("Boxes from C1-10").every((input) => (input as HTMLInputElement).value === "10")).toBe(true);
-    expect(screen.getAllByLabelText("Boxes from C1-11").every((input) => (input as HTMLInputElement).value === "20")).toBe(true);
+    expect(screen.getAllByLabelText("Boxes from C10-1").every((input) => (input as HTMLInputElement).value === "10")).toBe(true);
+    expect(screen.getAllByLabelText("Boxes from C11-1").every((input) => (input as HTMLInputElement).value === "20")).toBe(true);
   });
 
   it("allocates FEFO lot-first across locations and only uses the later lot for the remainder", () => {
     const perishableStock = [
       { ...stock[0], isPerishable: true, expiryDate: "2026-05-01", receivedAt: new Date("2026-10-20T09:30:00Z"), availableQty: 2, balanceId: "early-1", lotId: "lot-early", lotNumber: "LOT-EARLY", locationId: "loc-z", locationLabel: "Z1-01" },
-      { ...stock[0], isPerishable: true, expiryDate: "2026-05-01", receivedAt: new Date("2026-10-20T09:30:00Z"), availableQty: 3, balanceId: "early-2", lotId: "lot-early", lotNumber: "LOT-EARLY", locationId: "loc-a", locationLabel: "A1-01" },
-      { ...stock[0], isPerishable: true, expiryDate: "2026-06-01", receivedAt: new Date("2026-10-20T09:30:00Z"), availableQty: 10, balanceId: "late-1", lotId: "lot-late", lotNumber: "LOT-LATE", locationId: "loc-b", locationLabel: "B1-01" },
+      { ...stock[0], isPerishable: true, expiryDate: "2026-05-01", receivedAt: new Date("2026-10-20T09:30:00Z"), availableQty: 3, balanceId: "early-2", lotId: "lot-early", lotNumber: "LOT-EARLY", locationId: "loc-a", locationLabel: "A01-1" },
+      { ...stock[0], isPerishable: true, expiryDate: "2026-06-01", receivedAt: new Date("2026-10-20T09:30:00Z"), availableQty: 10, balanceId: "late-1", lotId: "lot-late", lotNumber: "LOT-LATE", locationId: "loc-b", locationLabel: "B01-1" },
     ];
 
     render(
@@ -254,16 +254,16 @@ describe("MultiItemPickListDraft organization selection", () => {
     fireEvent.change(screen.getAllByLabelText("Qty (Boxes)")[0], { target: { value: "12" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Edit allocation" })[0]);
 
-    expect(screen.getAllByLabelText("Boxes from A1-01")[0]).toHaveValue(3);
+    expect(screen.getAllByLabelText("Boxes from A01-1")[0]).toHaveValue(3);
     expect(screen.getAllByLabelText("Boxes from Z1-01")[0]).toHaveValue(2);
-    expect(screen.getAllByLabelText("Boxes from B1-01")[0]).toHaveValue(7);
+    expect(screen.getAllByLabelText("Boxes from B01-1")[0]).toHaveValue(7);
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeEnabled();
   });
 
   it("automatically fills the next FIFO location when the requested quantity exceeds the first location", () => {
     const stockWithSplitFifo = [
-      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "C1-10" },
-      { ...stock[0], availableQty: 20, balanceId: "balance-2", locationId: "location-2", locationLabel: "C1-11" },
+      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "C10-1" },
+      { ...stock[0], availableQty: 20, balanceId: "balance-2", locationId: "location-2", locationLabel: "C11-1" },
     ];
 
     render(
@@ -284,8 +284,8 @@ describe("MultiItemPickListDraft organization selection", () => {
     fireEvent.change(screen.getAllByLabelText("Qty (Boxes)")[0], { target: { value: "15" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Edit allocation" })[0]);
 
-    expect(screen.getAllByLabelText("Boxes from C1-10")[0]).toHaveValue(10);
-    expect(screen.getAllByLabelText("Boxes from C1-11")[0]).toHaveValue(5);
+    expect(screen.getAllByLabelText("Boxes from C10-1")[0]).toHaveValue(10);
+    expect(screen.getAllByLabelText("Boxes from C11-1")[0]).toHaveValue(5);
     expect(screen.queryByText(/Supervisor approval required/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeEnabled();
   });
@@ -312,7 +312,7 @@ describe("MultiItemPickListDraft organization selection", () => {
 
     fireEvent.change(screen.getByLabelText("Qty (Boxes)"), { target: { value: "20" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Edit allocation" })[0]);
-    fireEvent.change(screen.getAllByLabelText("Boxes from A4-01")[0], { target: { value: "20" } });
+    fireEvent.change(screen.getAllByLabelText("Boxes from A01-4")[0], { target: { value: "20" } });
 
     expect(within(screen.getByRole("table", { name: "Pick list lines" })).getByText("2000")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeEnabled();
@@ -339,8 +339,8 @@ describe("MultiItemPickListDraft organization selection", () => {
 
   it("preserves requested quantity when a fixed location is too small and recovers through FIFO split", () => {
     const stockWithSources = [
-      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "A4-01" },
-      { ...stock[0], availableQty: 5, balanceId: "balance-2", locationId: "location-2", locationLabel: "B2-05" },
+      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "A01-4" },
+      { ...stock[0], availableQty: 5, balanceId: "balance-2", locationId: "location-2", locationLabel: "B05-2" },
     ];
 
     const { container } = render(
@@ -371,8 +371,8 @@ describe("MultiItemPickListDraft organization selection", () => {
       select.textContent?.includes("Select a fixed location"),
     );
     expect(locationSelectors.length).toBeGreaterThan(0);
-    expect(locationSelectors[0].textContent).toContain("A4-01");
-    expect(locationSelectors[0].textContent).toContain("B2-05");
+    expect(locationSelectors[0].textContent).toContain("A01-4");
+    expect(locationSelectors[0].textContent).toContain("B05-2");
 
     fireEvent.change(locationSelectors[0], { target: { value: "balance-2" } });
     expect(quantityInputs[0]).toHaveValue(12);
@@ -380,8 +380,8 @@ describe("MultiItemPickListDraft organization selection", () => {
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeDisabled();
     fireEvent.click(screen.getAllByRole("button", { name: "Split quantities manually" })[0]);
     expect(quantityInputs[0]).toHaveValue(12);
-    expect(screen.getAllByLabelText("Boxes from A4-01")[0]).toHaveValue(10);
-    expect(screen.getAllByLabelText("Boxes from B2-05")[0]).toHaveValue(2);
+    expect(screen.getAllByLabelText("Boxes from A01-4")[0]).toHaveValue(10);
+    expect(screen.getAllByLabelText("Boxes from B05-2")[0]).toHaveValue(2);
     expect(screen.queryByText(/Insufficient/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeEnabled();
 
@@ -397,8 +397,8 @@ describe("MultiItemPickListDraft organization selection", () => {
 
   it("groups split lot records by lot number and edits exact location allocations inside the plan", () => {
     const stockWithSources = [
-      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "A4-01" },
-      { ...stock[0], availableQty: 5, lotId: "lot-1-split", balanceId: "balance-2", locationId: "location-2", locationLabel: "B2-05" },
+      { ...stock[0], availableQty: 10, balanceId: "balance-1", locationId: "location-1", locationLabel: "A01-4" },
+      { ...stock[0], availableQty: 5, lotId: "lot-1-split", balanceId: "balance-2", locationId: "location-2", locationLabel: "B05-2" },
     ];
 
     render(
@@ -422,12 +422,12 @@ describe("MultiItemPickListDraft organization selection", () => {
 
     const plan = screen.getAllByLabelText("FIFO lot and location plan")[0];
     const lot = within(plan).getByRole("group", { name: "Lot LOT-1" });
-    expect(within(lot).getByText("A4-01")).toBeInTheDocument();
-    expect(within(lot).getByText("B2-05")).toBeInTheDocument();
+    expect(within(lot).getByText("A01-4")).toBeInTheDocument();
+    expect(within(lot).getByText("B05-2")).toBeInTheDocument();
     expect(screen.queryByLabelText("Add location within FIFO lot")).not.toBeInTheDocument();
-    fireEvent.change(within(lot).getByLabelText("Boxes from A4-01"), { target: { value: "1" } });
-    fireEvent.click(within(lot).getByRole("checkbox", { name: "Select location B2-05 from lot LOT-1" }));
-    expect(within(lot).getByLabelText("Boxes from B2-05")).toHaveValue(1);
+    fireEvent.change(within(lot).getByLabelText("Boxes from A01-4"), { target: { value: "1" } });
+    fireEvent.click(within(lot).getByRole("checkbox", { name: "Select location B05-2 from lot LOT-1" }));
+    expect(within(lot).getByLabelText("Boxes from B05-2")).toHaveValue(1);
     expect(within(lot).getByText("2 allocated · 15 available")).toBeInTheDocument();
     expect(screen.getByLabelText("Qty (Boxes)")).toHaveValue(2);
 
@@ -436,8 +436,8 @@ describe("MultiItemPickListDraft organization selection", () => {
       ["lot-1", "location-1", 1],
       ["lot-1-split", "location-2", 1],
     ]);
-    fireEvent.click(within(lot).getByRole("checkbox", { name: "Select location B2-05 from lot LOT-1" }));
-    expect(within(lot).queryByLabelText("Boxes from B2-05")).not.toBeInTheDocument();
+    fireEvent.click(within(lot).getByRole("checkbox", { name: "Select location B05-2 from lot LOT-1" }));
+    expect(within(lot).queryByLabelText("Boxes from B05-2")).not.toBeInTheDocument();
     expect(within(lot).getByText("1 allocated · 15 available")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeDisabled();
     expect(screen.getByLabelText("Qty (Boxes)")).toHaveValue(2);
@@ -498,10 +498,10 @@ describe("MultiItemPickListDraft organization selection", () => {
       },
     });
     const importedStock = [
-      { ...stock[0], balanceId: "a1", lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a1", locationLabel: "A1-01", availableQty: 2, receivedAt: new Date("2026-10-20T08:00:00Z") },
-      { ...stock[0], balanceId: "a2", lotId: "lot-a-split", lotNumber: "LOT-A", locationId: "loc-a2", locationLabel: "A1-02", availableQty: 2, receivedAt: new Date("2026-10-20T08:00:00Z") },
-      { ...stock[0], balanceId: "b1", lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b1", locationLabel: "B1-01", availableQty: 3, receivedAt: new Date("2026-10-20T15:00:00Z") },
-      { ...stock[0], balanceId: "c1", lotId: "lot-c", lotNumber: "LOT-C", locationId: "loc-c1", locationLabel: "C1-01", availableQty: 4, receivedAt: new Date("2026-10-21T08:00:00Z") },
+      { ...stock[0], balanceId: "a1", lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a1", locationLabel: "A01-1", availableQty: 2, receivedAt: new Date("2026-10-20T08:00:00Z") },
+      { ...stock[0], balanceId: "a2", lotId: "lot-a-split", lotNumber: "LOT-A", locationId: "loc-a2", locationLabel: "A02-1", availableQty: 2, receivedAt: new Date("2026-10-20T08:00:00Z") },
+      { ...stock[0], balanceId: "b1", lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b1", locationLabel: "B01-1", availableQty: 3, receivedAt: new Date("2026-10-20T15:00:00Z") },
+      { ...stock[0], balanceId: "c1", lotId: "lot-c", lotNumber: "LOT-C", locationId: "loc-c1", locationLabel: "C01-1", availableQty: 4, receivedAt: new Date("2026-10-21T08:00:00Z") },
     ];
     render(
       <MultiItemPickListDraft
@@ -529,11 +529,11 @@ describe("MultiItemPickListDraft organization selection", () => {
     expect(plan.textContent).toContain("FIFO #2");
     expect(plan.textContent).toContain("Lot LOT-C");
     const lot = within(plan).getByRole("group", { name: "Lot LOT-A" });
-    expect(within(lot).getByText("A1-01")).toBeInTheDocument();
-    expect(within(lot).getByText("A1-02")).toBeInTheDocument();
-    fireEvent.click(within(lot).getByRole("checkbox", { name: "Select location A1-02 from lot LOT-A" }));
+    expect(within(lot).getByText("A01-1")).toBeInTheDocument();
+    expect(within(lot).getByText("A02-1")).toBeInTheDocument();
+    fireEvent.click(within(lot).getByRole("checkbox", { name: "Select location A02-1 from lot LOT-A" }));
     expect(within(lot).getByText("2 allocated · 4 available")).toBeInTheDocument();
-    fireEvent.change(within(plan).getByLabelText("Boxes from B1-01"), { target: { value: "3" } });
+    fireEvent.change(within(plan).getByLabelText("Boxes from B01-1"), { target: { value: "3" } });
     expect(screen.getByLabelText("Qty (Boxes)")).toHaveValue(5);
     expect(screen.getAllByLabelText("Allocation summary")[0]).toHaveTextContent(/Allocated:\s*5/);
   });
@@ -659,7 +659,7 @@ describe("MultiItemPickListDraft organization selection", () => {
     } });
     const splitStock = [
       stock[0],
-      { ...stock[0], balanceId: "balance-2", locationId: "location-2", locationLabel: "A4-02", availableQty: 10 },
+      { ...stock[0], balanceId: "balance-2", locationId: "location-2", locationLabel: "A02-4", availableQty: 10 },
     ];
     const { container } = render(<MultiItemPickListDraft
       stock={splitStock}

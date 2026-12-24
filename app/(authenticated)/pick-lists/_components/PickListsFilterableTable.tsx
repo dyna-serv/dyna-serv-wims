@@ -2,11 +2,13 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { ColumnDef, ColumnFiltersState, PaginationState, Row, SortingState } from "@tanstack/react-table";
 import { ArrowRight, FileText } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
+import { useEnrollmentTableSearch } from "@/components/tables/useEnrollmentTableSearch";
 
 const STATUS_CLASSES: Record<string, string> = {
   allocated: "bg-status-pending/15 text-status-pending",
@@ -113,7 +115,21 @@ interface Props {
   isDeleted: boolean;
 }
 
-export function PickListsFilterableTable({ rows, total, canExecute, isDeleted }: Props) {
+export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, search = "", pageIndex = 0, pageSize = 25, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
+  search?: string; pageIndex?: number; pageSize?: number; sorting?: SortingState; filters?: ColumnFiltersState;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tableSearch = useEnrollmentTableSearch(search);
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === "") params.delete(key);
+      else params.set(key, value);
+    }
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
   const { formatDate, formatDateTime } = useFormatSettings();
 
   const columns = useMemo<ColumnDef<PickListRow, unknown>[]>(() => [
@@ -180,6 +196,13 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted }:
       columns={columns}
       data={rows}
       sourceTotalCount={total}
+      searchValue={tableSearch.searchValue}
+      onSearchValueChange={tableSearch.onSearchValueChange}
+      pageSizeOptions={[10, 25, 50, 100]}
+      serverPagination={{ pageIndex, pageSize, totalCount: total, onChange: (next: PaginationState) => updateQuery({ page: String(next.pageIndex + 1), pageSize: String(next.pageSize) }) }}
+      serverSorting={{ value: sorting, onChange: (next: SortingState) => updateQuery({ sort: next[0]?.id ?? "createdAt", direction: next[0]?.desc ? "desc" : "asc", page: "1" }) }}
+      serverFiltering={{ value: filters, onChange: (next: ColumnFiltersState) => updateQuery({ filters: next.length ? JSON.stringify(next) : null, page: "1" }) }}
+      showRowSummary={false}
       title={isDeleted ? "Deleted Pick Lists" : "Open Pick Lists"}
       subtitle="Review pick list status, recipient, inventory model, and created date."
       searchLabel="Search pick lists"

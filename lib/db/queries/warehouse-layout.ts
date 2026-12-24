@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import { buildWarehouseMapCells, WAREHOUSE_RACK_LAYOUT, type RackLayout, type WarehouseMapCell } from "@/lib/location-map/layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
 
@@ -177,7 +178,7 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
   const levelDefaultRows = await db.execute(sql`SELECT rack_id,level_number,length_cm,width_cm,height_cm,max_cbm FROM public.warehouse_rack_level_defaults`) as Array<{rack_id:string;level_number:number;length_cm:string|null;width_cm:string|null;height_cm:string|null;max_cbm:string|null}>;
   const areaRows = await db.execute(sql`SELECT id,code,name,area_type,map_x,map_y,map_width,map_height,location_id FROM public.warehouse_areas WHERE is_active=true ORDER BY code`) as Array<{id:string;code:string;name:string;area_type:string;map_x:string;map_y:string;map_width:string;map_height:string;location_id:string|null}>;
   return { version: Number(settings[0]?.version ?? 1), editingReady: editingIssues.length === 0, editingIssues, racks, cells,
-    merges: mergeRows.map((row) => ({ locationId: row.merged_location_id, label: row.label, componentCount: row.component_count })),
+    merges: mergeRows.map((row) => ({ locationId: row.merged_location_id, label: displayLocationLabel(row.label) ?? row.label, componentCount: row.component_count })),
     capacitySettings: capacityRows.map((row) => ({
       locationId: row.location_id,
       lengthCm: row.configured_length_cm === null ? null : Number(row.configured_length_cm),

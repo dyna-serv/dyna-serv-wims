@@ -4664,3 +4664,17 @@ preserves the existing active Supplier/Vendor role fallback for Trading
 organizations without a relationship row. The inherited inventory model is
 derived from the active relationship when present, or from the legacy
 Supplier/Vendor role for those Trading organizations.
+
+## 2026-12-24 — Canonical location label order
+
+Product Owner approved changing stored Storage location labels from the old
+`Rack+Level-Position` order to `RackPosition-Level` with a two-digit position
+(for example Rack A, Position 01, Level 4 becomes `A01-4`). This supersedes
+the 2026-12-10 free-text location-label decision. RCV/Hold labels remain NULL.
+The guarded backfill uses each existing row's rack, position, and level and
+preserves location IDs and all dependent records; it must abort before writes
+if coordinates are missing or generated labels collide. Historical snapshot
+columns stay immutable and recognized legacy values are converted only for
+display. Source-of-truth changes are recorded in Specs 01 and 06; receiving,
+inventory, picking, transfer, cycle-count, pallet, dashboard, report, and
+document views must display the same canonical order.

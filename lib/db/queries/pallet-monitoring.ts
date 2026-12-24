@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { displayLocationLabel } from "@/lib/location-map/label";
 import type { SQLWrapper } from "drizzle-orm";
 
 type DbLike = { execute: (query: string | SQLWrapper) => Promise<unknown> };
@@ -650,7 +651,7 @@ export async function listPalletBoxGroups(db: DbLike, palletId: string): Promise
     handlingUnitId: typeof row.handling_unit_id === "string" ? row.handling_unit_id : null,
     handlingUnitCode: typeof row.handling_unit_code === "string" ? row.handling_unit_code : null,
     locationId: String(row.location_id),
-    locationLabel: typeof row.location_label === "string" ? row.location_label : null,
+    locationLabel: displayLocationLabel(typeof row.location_label === "string" ? row.location_label : null),
     itemCode: String(row.item_code),
     itemName: String(row.item_name),
     lotNumber: String(row.lot_number),
@@ -702,7 +703,7 @@ export async function getDigitalCartonDetail(db: DbLike, cartonId: string): Prom
     cartonId: String(row.carton_id),
     itemCode: String(row.item_code),
     lotNumber: String(row.lot_number),
-    locationLabel: typeof row.location_label === "string" ? row.location_label : null,
+    locationLabel: displayLocationLabel(typeof row.location_label === "string" ? row.location_label : null),
     currentHandlingUnit: typeof row.current_handling_unit === "string" ? row.current_handling_unit : null,
     originalPallet: typeof row.original_pallet === "string" ? row.original_pallet : null,
     status: String(row.status),
@@ -739,7 +740,7 @@ export async function listPalletDigitalCartons(db: DbLike, palletId: string, loc
     cartonId: String(row.carton_id),
     itemCode: String(row.item_code),
     lotNumber: String(row.lot_number),
-    locationLabel: typeof row.location_label === "string" ? row.location_label : null,
+    locationLabel: displayLocationLabel(typeof row.location_label === "string" ? row.location_label : null),
     currentHandlingUnit: typeof row.current_handling_unit === "string" ? row.current_handling_unit : null,
     status: String(row.status),
   }));

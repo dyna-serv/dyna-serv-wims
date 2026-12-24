@@ -430,7 +430,7 @@ The placement control groups the work into **Primary location**, **Split Storage
 6. Attest to the physical amount and submit the line commit.
 7. Check the resulting WRR, inventory locations and remaining inspection/shortage work.
 
-**Worked example:** twelve boxes are declared at SPQ 20, but eleven arrive. Nine are good and two are damaged. Assign six good boxes to A1-01, three to A1-02, two to the inspection bay, and one declared box to **Missing / Shortage**. Received stock is eleven boxes/220 pieces; the missing box/20 pieces must not be created. Good and held boxes have different availability consequences. Held stock is not ordinary pickable stock.
+**Worked example:** twelve boxes are declared at SPQ 20, but eleven arrive. Nine are good and two are damaged. Assign six good boxes to A01-1, three to A02-1, two to the inspection bay, and one declared box to **Missing / Shortage**. Received stock is eleven boxes/220 pieces; the missing box/20 pieces must not be created. Good and held boxes have different availability consequences. Held stock is not ordinary pickable stock.
 
 **Hold example:** twelve boxes are declared and twelve physically arrive, all awaiting QA. Put all twelve in the permitted inspection/hold location and confirm their physical presence. Do not mark eleven missing merely because one identifying QR was scanned. Only an explicit verified shortage changes the received quantity.
 
@@ -534,7 +534,7 @@ If the demand is 60 pieces at SPQ 20, enter **3**, not **60**, in the box field.
 
 FIFO uses the approved earlier-received source order. FEFO prioritizes eligible earlier expiry for perishable stock. The server rechecks the authoritative plan when you submit.
 
-**Ordinary multi-location example:** the earliest source has two boxes at C1-10; the next has twenty at C1-11. A five-box request can allocate two plus three. Using the second location to finish the normal FIFO demand is not automatically an override.
+**Ordinary multi-location example:** the earliest source has two boxes at C10-1; the next has twenty at C11-1. A five-box request can allocate two plus three. Using the second location to finish the normal FIFO demand is not automatically an override.
 
 1. Enter the requested total boxes.
 2. Inspect every source row and its allocated amount.
@@ -662,7 +662,7 @@ A matching carton/item/lot QR identifies its committed line. In the current batc
 5. Move to the next incomplete location line and repeat its physical checks and identifying scan.
 6. Confirm every committed line is complete before final submission.
 
-**Split-location example:** three boxes of one lot are committed at A1-01 and two at A1-02. Physically verify the three-box group at A1-01 and scan its identifying label. Then verify the two-box group at A1-02 and identify that location line. Completion of the first group does not automatically confirm the second location.
+**Split-location example:** three boxes of one lot are committed at A01-1 and two at A02-1. Physically verify the three-box group at A01-1 and scan its identifying label. Then verify the two-box group at A02-1 and identify that location line. Completion of the first group does not automatically confirm the second location.
 
 A shared material QR can match more than one committed line. Online matching uses the owning workflow's incomplete-line rules. Read the resulting line/location, not only the success color. Where ambiguity remains, use the more specific accepted lot/carton identity or reconnect for authoritative matching. Do not intentionally identify a different line just because its count is still incomplete.
 

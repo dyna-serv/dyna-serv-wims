@@ -2,7 +2,8 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
-import type { ColumnDef } from "@tanstack/react-table";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { ColumnDef, ColumnFiltersState, PaginationState, SortingState } from "@tanstack/react-table";
 import { Package, Plus, Upload } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { ItemListRow } from "@/lib/db/queries/items";
@@ -15,13 +16,38 @@ export function ItemsEnrollmentTable({
   data,
   canManage = false,
   search = "",
+  pageIndex,
+  pageSize,
+  total,
+  sorting,
+  filters,
+  categories,
+  uoms,
 }: {
   data: ItemListRow[];
   canManage?: boolean;
   search?: string;
+  pageIndex: number;
+  pageSize: number;
+  total: number;
+  sorting: SortingState;
+  filters: ColumnFiltersState;
+  categories: Array<{ id: string; name: string }>;
+  uoms: string[];
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const tableSearch = useEnrollmentTableSearch(search);
   const { formatDate } = useFormatSettings();
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === "") params.delete(key);
+      else params.set(key, value);
+    }
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
   const columns = useMemo<ColumnDef<ItemListRow, unknown>[]>(() => [
     // 1. Item Code
     {
@@ -39,7 +65,14 @@ export function ItemsEnrollmentTable({
     {
       accessorKey: "categoryName",
       header: "Category",
-      meta: { filterVariant: "multi-select", filterLabel: "Category" },
+      meta: {
+        filterVariant: "multi-select",
+        filterLabel: "Category",
+        filterOptions: [
+          { value: "__uncategorized__", label: "Uncategorized" },
+          ...categories.map((category) => ({ value: category.name, label: category.name })),
+        ],
+      },
       cell: ({ getValue }) => String(getValue() || "Uncategorized"),
     },
 
@@ -63,6 +96,7 @@ export function ItemsEnrollmentTable({
       meta: {
         filterVariant: "multi-select",
         filterLabel: "UOM",
+        filterOptions: uoms.map((uom) => ({ value: uom, label: uom })),
       },
       cell: (info) => (
         <span className="font-mono text-xs uppercase text-slate-700 font-semibold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">{String(info.getValue() || "—")}</span>
@@ -132,7 +166,7 @@ export function ItemsEnrollmentTable({
         );
       },
     },
-  ], [formatDate, canManage]);
+  ], [formatDate, canManage, categories, uoms]);
 
   return (
     <DataTable
@@ -142,6 +176,33 @@ export function ItemsEnrollmentTable({
       searchLabel="Search materials"
       searchValue={tableSearch.searchValue}
       onSearchValueChange={tableSearch.onSearchValueChange}
+      initialPageSize={pageSize}
+      pageSizeOptions={[10, 25, 50, 100]}
+      serverPagination={{
+        pageIndex,
+        pageSize,
+        totalCount: total,
+        onChange: (next: PaginationState) => updateQuery({
+          page: String(next.pageIndex + 1),
+          pageSize: String(next.pageSize),
+        }),
+      }}
+      serverSorting={{
+        value: sorting,
+        onChange: (next: SortingState) => updateQuery({
+          sort: next[0]?.id ?? "createdAt",
+          direction: next[0]?.desc === false ? "asc" : "desc",
+          page: "1",
+        }),
+      }}
+      serverFiltering={{
+        value: filters,
+        onChange: (next: ColumnFiltersState) => updateQuery({
+          filters: next.length ? JSON.stringify(next) : null,
+          page: "1",
+        }),
+      }}
+      showRowSummary={false}
       stickyColumnIds={["code"]}
       title="Master Material Catalog"
       headerToolbarPlacement="below-title"

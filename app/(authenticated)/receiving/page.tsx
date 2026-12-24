@@ -17,6 +17,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClipboardList, Plus, Truck, Warehouse } from "@/components/ui/icons";
+import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -72,7 +73,7 @@ const TABS: Array<{ key: TabKey; label: string; mobileLabel: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; status?: string; page?: string; cancelled?: string; cancelError?: string; q?: string; from?: string; to?: string; flow?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string; search?: string; cancelled?: string; cancelError?: string; q?: string; from?: string; to?: string; flow?: string }>;
 }
 
 export default async function ReceivingListPage({ searchParams }: PageProps) {
@@ -80,6 +81,11 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
     tab: tabParam,
     status: statusFilter,
     page: pageParam,
+    pageSize: pageSizeParam,
+    sort: sortParam,
+    direction: directionParam,
+    filters: filtersParam,
+    search: searchParam,
     cancelled: cancelledParam,
     cancelError: cancelErrorParam,
     q,
@@ -167,9 +173,9 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       {activeTab === "receive" ? (
         <ReceiveTab statusFilter={statusFilter} pageParam={pageParam} canCancel={canCreate} cancelled={cancelledParam === "1"} cancelError={cancelErrorParam === "1"} />
       ) : activeTab === "wrrs" ? (
-        <WrrsTab statusFilter={statusFilter} pageParam={pageParam} canCreate={canCreate} />
+        <WrrsTab statusFilter={statusFilter} pageParam={pageParam} pageSizeParam={pageSizeParam} search={searchParam} sort={sortParam} direction={directionParam} filtersParam={filtersParam} canCreate={canCreate} />
       ) : (
-        <LedgerTab filters={{ q, from, to, flow: flow as IncomingLedgerFilters["flow"] }} page={pageParam} />
+        <LedgerTab filters={{ q, from, to, flow: flow as IncomingLedgerFilters["flow"] }} page={pageParam} pageSize={pageSizeParam} sort={sortParam} direction={directionParam} />
       )}
     </PageContainer>
   );
@@ -411,23 +417,42 @@ async function ReceiveTab({
 async function WrrsTab({
   statusFilter,
   pageParam,
+  pageSizeParam,
+  search,
+  sort,
+  direction,
+  filtersParam,
   canCreate,
 }: {
   statusFilter?: string;
   pageParam?: string;
+  pageSizeParam?: string;
+  search?: string;
+  sort?: string;
+  direction?: string;
+  filtersParam?: string;
   canCreate: boolean;
 }) {
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
-  const offset = (currentPage - 1) * QUEUE_PAGE_SIZE;
+  const parsedPageSize = Number(pageSizeParam ?? 25);
+  const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 25;
+  const validSorts = new Set(["wrrNumber", "flowType", "status", "vendorPartyName", "createdAt"]);
+  const sorting: SortingState = [{ id: sort && validSorts.has(sort) ? sort : "createdAt", desc: direction !== "asc" }];
+  const filters = parseWrrFilters(filtersParam);
+  const offset = (currentPage - 1) * pageSize;
   const status =
     statusFilter && statusFilter !== "" ? statusFilter : undefined;
 
   let rows: WrrDocumentRow[];
+  let total: number;
   try {
-    ({ rows } = await listWrrDocuments(db, {
-      limit: QUEUE_PAGE_SIZE,
+    ({ rows, total } = await listWrrDocuments(db, {
+      limit: pageSize,
       offset,
       status,
+      search,
+      filters,
+      sorting: sorting[0],
       newestFirst: true,
     }));
   } catch (error) {
@@ -437,19 +462,43 @@ async function WrrsTab({
 
   return (
     <div className="mt-6">
-      <WrrFilterableTable rows={rows} canCreate={canCreate} />
+      <WrrFilterableTable rows={rows} total={total} canCreate={canCreate} pageIndex={currentPage - 1} pageSize={pageSize} search={search ?? ""} sorting={sorting} filters={filters} />
     </div>
   );
 }
 
+function parseWrrFilters(raw?: string): ColumnFiltersState {
+  if (!raw || raw.length > 4_000) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const validIds = new Set(["flowType", "status", "vendorPartyName", "createdAt"]);
+    return parsed.flatMap((entry): ColumnFiltersState => {
+      if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string" || !validIds.has(entry.id)) return [];
+      const value = entry.value;
+      if (entry.id === "flowType" && Array.isArray(value) && value.every((item) => typeof item === "string")) return [{ id: entry.id, value }];
+      if (entry.id === "status" && typeof value === "string") return [{ id: entry.id, value }];
+      if (entry.id === "vendorPartyName" && typeof value === "string") return [{ id: entry.id, value }];
+      if (entry.id === "createdAt" && Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === "string" && (!item || /^\d{4}-\d{2}-\d{2}$/.test(item)))) return [{ id: entry.id, value }];
+      return [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 // ─── Incoming Ledger tab ──────────────────────────────────────────────────────
 
-async function LedgerTab({ filters, page }: { filters: IncomingLedgerFilters; page?: string }) {
+async function LedgerTab({ filters, page, pageSize: pageSizeParam, sort, direction }: { filters: IncomingLedgerFilters; page?: string; pageSize?: string; sort?: string; direction?: string }) {
   const requestedPage = page && /^\d+$/.test(page) ? Math.max(1, Math.min(Number(page), 100_000)) : 1;
-  const offset = (requestedPage - 1) * 100;
+  const parsedPageSize = Number(pageSizeParam ?? 100);
+  const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 100;
+  const validSorts = new Set(["transactionNumber", "movementType", "createdAt", "itemCode", "itemName", "lotNumber", "ipNumber", "qty", "locationLabel", "wrrNumber", "organizationName"]);
+  const sorting = { id: sort && validSorts.has(sort) ? sort : "createdAt", desc: direction !== "asc" };
+  const offset = (requestedPage - 1) * pageSize;
   let result: Awaited<ReturnType<typeof listIncomingLedger>>;
   try {
-    result = await listIncomingLedger(db, { ...filters, limit: 100, offset });
+    result = await listIncomingLedger(db, { ...filters, limit: pageSize, offset, sorting });
   } catch (error) {
     console.error("[receiving] ledger data failed", error);
     return <ReceivingDataError />;
@@ -461,14 +510,7 @@ async function LedgerTab({ filters, page }: { filters: IncomingLedgerFilters; pa
 
   return (
     <div className="mt-6">
-      <WrrLedgerFilterableTable rows={result.rows} total={result.total} filters={filters} />
-      {result.total > 100 && <nav aria-label="Incoming ledger pages" className="mt-4 flex items-center justify-between">
-        <span className="text-sm text-text-grey">Page {requestedPage} of {Math.max(1, Math.ceil(result.total / 100))}</span>
-        <div className="flex gap-2">
-          {requestedPage > 1 && <Link className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant/50 bg-surface-white px-4 font-medium" href={{ pathname: "/receiving", query: { tab: "ledger", q: filters.q, from: filters.from, to: filters.to, flow: filters.flow, page: String(requestedPage - 1) } }}>Previous</Link>}
-          {offset + result.rows.length < result.total && <Link className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant/50 bg-surface-white px-4 font-medium" href={{ pathname: "/receiving", query: { tab: "ledger", q: filters.q, from: filters.from, to: filters.to, flow: filters.flow, page: String(requestedPage + 1) } }}>Next</Link>}
-        </div>
-      </nav>}
+      <WrrLedgerFilterableTable rows={result.rows} total={result.total} filters={filters} pageIndex={requestedPage - 1} pageSize={pageSize} sorting={[{ id: sorting.id, desc: sorting.desc }]} />
     </div>
   );
 }

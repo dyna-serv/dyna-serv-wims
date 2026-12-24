@@ -4,7 +4,7 @@ import type { CiplParseResult } from "@/lib/parsers/cipl-parser";
 import type { WrrItemOption } from "@/lib/db/queries/items";
 
 const item: WrrItemOption = {
-  id: "item-1", defaultSupplierPartyId: "org-1", code: "MM89000201", name: "Plastic Reel",
+  id: "item-1", organizationPartyId: "org-1", code: "MM89000201", name: "Plastic Reel",
   description: "PLASTIC REEL 22\"F_2", supplierItemCode: "MM89000201", customerItemCode: null,
   dsgcItemNumber: null, uom: "piece", volumeCbm: "0.0001", spq: 250, isPerishable: false,
 };

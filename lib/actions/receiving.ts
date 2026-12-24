@@ -36,7 +36,7 @@ import type { CommitLocation, LotGroupInput } from "@/lib/receiving/commit-valid
 import { wrrDocuments, wrrItems, wrrItemPutawayAllocations, wrrCreationDrafts } from "@/lib/db/schema/wrr";
 import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
-import { items as itemCatalog } from "@/lib/db/schema/items";
+import { items as itemCatalog, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
@@ -390,16 +390,17 @@ export async function createWrr(
         const catalogRows = (await db
           .select({
             id: itemCatalog.id,
-            defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
+            organizationPartyId: itemOrganizationLinks.partyId,
             isActive: itemCatalog.isActive,
             isPerishable: itemCatalog.isPerishable,
             spq: itemCatalog.spq,
             uom: itemCatalog.uom,
           })
           .from(itemCatalog)
+          .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
           .where(or(...resolvedItemIds.map((id) => eq(itemCatalog.id, id))))) as Array<{
             id: string;
-            defaultSupplierPartyId: string | null;
+            organizationPartyId: string | null;
             isActive: boolean;
             isPerishable: boolean;
             spq: number;
@@ -407,7 +408,7 @@ export async function createWrr(
           }>;
         const catalogById = new Map(catalogRows.map((row: {
           id: string;
-          defaultSupplierPartyId: string | null;
+          organizationPartyId: string | null;
           isActive: boolean;
           isPerishable: boolean;
           spq: number;
@@ -421,7 +422,7 @@ export async function createWrr(
           if (catalogItem.isActive === false) {
             return { ok: false, errors: ["The selected item is inactive. Choose an active material in Master Data."] } satisfies CreateWrrActionResult;
           }
-          if (catalogItem.defaultSupplierPartyId !== data.vendorPartyId) {
+          if (catalogItem.organizationPartyId !== data.vendorPartyId) {
             return { ok: false, errors: ["The selected item is not assigned to this organization. Assign the material in Master Data before staging the WRR."] } satisfies CreateWrrActionResult;
           }
         }
@@ -674,10 +675,11 @@ export async function updateWrrHeader(
     const enrolledLines = await db.select({
       itemId: wrrItems.itemId,
       isActive: itemCatalog.isActive,
-      defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId,
-    }).from(wrrItems).leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId)).where(eq(wrrItems.wrrId, wrrId));
-    if (enrolledLines.some((line: { itemId: string | null; isActive: boolean | null; defaultSupplierPartyId: string | null }) =>
-      !line.itemId || line.isActive !== true || line.defaultSupplierPartyId !== input.vendorPartyId)) {
+      organizationPartyId: itemOrganizationLinks.partyId,
+    }).from(wrrItems).leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
+      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id)).where(eq(wrrItems.wrrId, wrrId));
+    if (enrolledLines.some((line: { itemId: string | null; isActive: boolean | null; organizationPartyId: string | null }) =>
+      !line.itemId || line.isActive !== true || line.organizationPartyId !== input.vendorPartyId)) {
       return { ok: false, errors: ["Every expected line must use an active item enrolled to the selected Organization before changing the WRR header."] } satisfies UpdateWrrResult;
     }
     const updated = await db.update(wrrDocuments).set({
@@ -721,22 +723,23 @@ export async function updateWrrLines(
       return { ok: false, errors: ["Expected lines can only be edited while the WRR is staged."] } satisfies UpdateWrrResult;
     }
     const existingLines = await database
-      .select({ id: wrrItems.id, itemId: wrrItems.itemId, spq: itemCatalog.spq, enrolledUom: itemCatalog.uom, defaultSupplierPartyId: itemCatalog.defaultSupplierPartyId, isActive: itemCatalog.isActive })
+      .select({ id: wrrItems.id, itemId: wrrItems.itemId, spq: itemCatalog.spq, enrolledUom: itemCatalog.uom, organizationPartyId: itemOrganizationLinks.partyId, isActive: itemCatalog.isActive })
       .from(wrrItems)
       .leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
+      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
       .where(and(
         eq(wrrItems.wrrId, wrrId),
         or(...lines.map((line) => eq(wrrItems.id, line.id))),
       ));
     const existingById = new Map(
-      (existingLines as Array<{ id: string; itemId: string | null; spq: number | null; enrolledUom: string | null; defaultSupplierPartyId: string | null; isActive: boolean | null }>).map((line) => [line.id, line] as const),
+      (existingLines as Array<{ id: string; itemId: string | null; spq: number | null; enrolledUom: string | null; organizationPartyId: string | null; isActive: boolean | null }>).map((line) => [line.id, line] as const),
     );
     if (existingById.size !== lines.length) {
       return { ok: false, errors: ["One or more expected lines no longer belong to this WRR."] } satisfies UpdateWrrResult;
     }
     for (const line of lines) {
       const existing = existingById.get(line.id);
-      if (!existing?.itemId || !existing.isActive || existing.defaultSupplierPartyId !== documents[0].vendorPartyId) {
+      if (!existing?.itemId || !existing.isActive || existing.organizationPartyId !== documents[0].vendorPartyId) {
         return { ok: false, errors: ["The expected line is no longer an active item enrolled to this Organization. Re-enroll or select the correct item in Master Data."] } satisfies UpdateWrrResult;
       }
       const spq = existing?.spq == null ? null : positiveInteger(existing.spq);
@@ -1103,14 +1106,15 @@ export async function commitWrrLine(
         return { ok: false, errors: ["The WRR line must be matched to an enrolled item before receiving."] } satisfies CommitWrrLineResult;
       }
       const [catalogItem] = await tx
-        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, isActive: itemCatalog.isActive, ownerPartyId: itemCatalog.defaultSupplierPartyId })
+        .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, isActive: itemCatalog.isActive, organizationPartyId: itemOrganizationLinks.partyId })
         .from(itemCatalog)
+        .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
         .where(eq(itemCatalog.id, line.itemId))
         .limit(1);
       if (!catalogItem || !Number.isInteger(catalogItem.spq) || catalogItem.spq <= 0) {
         return { ok: false, errors: ["The enrolled item's SPQ is missing or invalid; update Material Enrollment before receiving."] } satisfies CommitWrrLineResult;
       }
-      if (!catalogItem.isActive || catalogItem.ownerPartyId !== doc.vendorPartyId) {
+      if (!catalogItem.isActive || catalogItem.organizationPartyId !== doc.vendorPartyId) {
         return { ok: false, errors: ["The item is not active and enrolled to this Organization. Resolve it in Master Data before receiving."] } satisfies CommitWrrLineResult;
       }
       const spq = catalogItem.spq;

@@ -28,7 +28,7 @@ Use the [Unified User Manual](../USER_MANUAL.md) for the complete system tour. T
 
 ## How to use training examples
 
-The guides use a fictional VMI item `VMI-100`, SPQ **50 pieces per box**, lot `LOT-TRAIN-01`, and an inbound declaration of **10 boxes = 500 pieces**. Locations `A1-01` and `A1-02` are examples; use the active labels offered by your deployment. These names, quantities, and document references are training examples, not instructions to create live records.
+The guides use a fictional VMI item `VMI-100`, SPQ **50 pieces per box**, lot `LOT-TRAIN-01`, and an inbound declaration of **10 boxes = 500 pieces**. Locations `A01-1` and `A02-1` are examples; use the active labels offered by your deployment. These names, quantities, and document references are training examples, not instructions to create live records.
 
 Read each case from prerequisites to final verification. A green scan message alone is not enough when the next action is online Store or Dispatch confirmation.
 

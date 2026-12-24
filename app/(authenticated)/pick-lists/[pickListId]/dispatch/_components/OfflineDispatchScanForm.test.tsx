@@ -7,8 +7,8 @@ vi.mock("@/lib/offline/storage", () => ({ listPendingOfflineEntries: pending }))
 vi.mock("@/components/floor/FloorCameraScanner", () => ({ FloorCameraScanner: () => null }));
 import { OfflineDispatchScanForm } from "./OfflineDispatchScanForm";
 const lines = [
-  { id: "a", itemCode: "ITEM-A", itemBarcode: "BC-A", lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a", locationLabel: "A1-01", numberOfBoxes: 3, selectedCount: 0 },
-  { id: "b", itemCode: "ITEM-B", itemBarcode: "BC-B", lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b", locationLabel: "B1-01", numberOfBoxes: 2, selectedCount: 0 },
+  { id: "a", itemCode: "ITEM-A", itemBarcode: "BC-A", lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a", locationLabel: "A01-1", numberOfBoxes: 3, selectedCount: 0 },
+  { id: "b", itemCode: "ITEM-B", itemBarcode: "BC-B", lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b", locationLabel: "B01-1", numberOfBoxes: 2, selectedCount: 0 },
 ];
 function submit(barcode: string) { fireEvent.change(screen.getByRole("textbox"), { target: { value: barcode } }); fireEvent.submit(screen.getByRole("textbox").closest("form")!); }
 describe("offline dispatch line resolution", () => {

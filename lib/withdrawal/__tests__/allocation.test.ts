@@ -110,7 +110,7 @@ function makeRow(overrides: {
     lotId: overrides.lotId ?? "lot-uuid-1",
     lotNumber: overrides.lotNumber ?? overrides.lotId ?? "LOT-1",
     locationId: overrides.locationId ?? "loc-uuid-1",
-    locationLabel: overrides.locationLabel ?? overrides.locationId ?? "A1-01",
+    locationLabel: overrides.locationLabel ?? overrides.locationId ?? "A01-1",
     lotStatus: overrides.lotStatus ?? "available",
     qtyRemaining: overrides.qtyRemaining ?? 100,
     qtyCommitted: overrides.qtyCommitted ?? 0,
@@ -140,9 +140,9 @@ describe("lot-first allocation plans", () => {
   it("keeps same-timestamp lots separate and applies stable lot-number then location-label ordering", () => {
     const receivedAt = new Date("2026-10-20T09:30:00.000Z");
     const plan = buildAllocationPlan([
-      makeRow({ lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b", locationLabel: "B1-01", qtyRemaining: 4, receivedAt }),
+      makeRow({ lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b", locationLabel: "B01-1", qtyRemaining: 4, receivedAt }),
       makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-z", locationLabel: "Z1-01", qtyRemaining: 2, receivedAt }),
-      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a", locationLabel: "A1-01", qtyRemaining: 2, receivedAt }),
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a", locationLabel: "A01-1", qtyRemaining: 2, receivedAt }),
     ], 8, false);
 
     expect(plan.lots.map(({ lotId, lotNumber }) => [lotId, lotNumber])).toEqual([
@@ -150,7 +150,7 @@ describe("lot-first allocation plans", () => {
       ["lot-b", "LOT-B"],
     ]);
     expect(plan.lots.map(({ rank }) => rank)).toEqual([1, 1]);
-    expect(plan.lots[0].locations.map(({ locationLabel }) => locationLabel)).toEqual(["A1-01", "Z1-01"]);
+    expect(plan.lots[0].locations.map(({ locationLabel }) => locationLabel)).toEqual(["A01-1", "Z1-01"]);
     expect(plan.lines).toEqual([
       { lotId: "lot-a", locationId: "loc-a", qtyAllocated: 2 },
       { lotId: "lot-a", locationId: "loc-z", qtyAllocated: 2 },
@@ -171,10 +171,10 @@ describe("lot-first allocation plans", () => {
 
   it("keeps distinct lots and their split locations nested under one receipt-date FIFO rank", () => {
     const plan = buildAllocationPlan([
-      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a1", locationLabel: "A1-01", qtyRemaining: 4, receivedAt: new Date("2026-10-20T08:00:00Z") }),
-      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a2", locationLabel: "A1-02", qtyRemaining: 3, receivedAt: new Date("2026-10-20T08:00:00Z") }),
-      makeRow({ lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b1", locationLabel: "B1-01", qtyRemaining: 6, receivedAt: new Date("2026-10-20T15:00:00Z") }),
-      makeRow({ lotId: "lot-c", lotNumber: "LOT-C", locationId: "loc-c1", locationLabel: "C1-01", qtyRemaining: 5, receivedAt: new Date("2026-10-21T08:00:00Z") }),
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a1", locationLabel: "A01-1", qtyRemaining: 4, receivedAt: new Date("2026-10-20T08:00:00Z") }),
+      makeRow({ lotId: "lot-a", lotNumber: "LOT-A", locationId: "loc-a2", locationLabel: "A02-1", qtyRemaining: 3, receivedAt: new Date("2026-10-20T08:00:00Z") }),
+      makeRow({ lotId: "lot-b", lotNumber: "LOT-B", locationId: "loc-b1", locationLabel: "B01-1", qtyRemaining: 6, receivedAt: new Date("2026-10-20T15:00:00Z") }),
+      makeRow({ lotId: "lot-c", lotNumber: "LOT-C", locationId: "loc-c1", locationLabel: "C01-1", qtyRemaining: 5, receivedAt: new Date("2026-10-21T08:00:00Z") }),
     ], 9, false);
 
     expect(plan.lots.map(({ lotNumber, rank }) => [lotNumber, rank])).toEqual([
@@ -183,8 +183,8 @@ describe("lot-first allocation plans", () => {
       ["LOT-C", 2],
     ]);
     expect(plan.lots[0].locations.map(({ locationLabel, qtyAllocated }) => [locationLabel, qtyAllocated])).toEqual([
-      ["A1-01", 4],
-      ["A1-02", 3],
+      ["A01-1", 4],
+      ["A02-1", 3],
     ]);
     expect(plan.lots[1].qtyAllocated).toBe(2);
     expect(plan.lots[2].qtyAllocated).toBe(0);
@@ -320,7 +320,7 @@ describe("allocate — FEFO ordering for perishable items (R3.2, design.md §5)"
       lotId: "lot-earliest",
       lotNumber: "LOT-EARLY",
       locationId: "loc-a",
-      locationLabel: "A1-01",
+      locationLabel: "A01-1",
       qtyRemaining: 2,
       expiryDate: new Date("2026-03-01T00:00:00Z"),
     });
@@ -328,7 +328,7 @@ describe("allocate — FEFO ordering for perishable items (R3.2, design.md §5)"
       lotId: "lot-earliest",
       lotNumber: "LOT-EARLY",
       locationId: "loc-b",
-      locationLabel: "B1-01",
+      locationLabel: "B01-1",
       qtyRemaining: 2,
       expiryDate: new Date("2026-03-01T00:00:00Z"),
     });
@@ -336,7 +336,7 @@ describe("allocate — FEFO ordering for perishable items (R3.2, design.md §5)"
       lotId: "lot-later",
       lotNumber: "LOT-LATER",
       locationId: "loc-c",
-      locationLabel: "C1-01",
+      locationLabel: "C01-1",
       qtyRemaining: 10,
       expiryDate: new Date("2026-04-01T00:00:00Z"),
     });
@@ -647,7 +647,7 @@ describe("allocate — dispersed locations (R3.3, design.md §5)", () => {
       lotId: "lot-old",
       lotNumber: "LOT-OLD",
       locationId: "loc-a",
-      locationLabel: "A1-01",
+      locationLabel: "A01-1",
       qtyRemaining: 3,
       receivedAt: new Date("2026-01-01T00:00:00Z"),
     });
@@ -655,7 +655,7 @@ describe("allocate — dispersed locations (R3.3, design.md §5)", () => {
       lotId: "lot-old",
       lotNumber: "LOT-OLD",
       locationId: "loc-b",
-      locationLabel: "B1-01",
+      locationLabel: "B01-1",
       qtyRemaining: 2,
       receivedAt: new Date("2026-01-01T00:00:00Z"),
     });
@@ -663,7 +663,7 @@ describe("allocate — dispersed locations (R3.3, design.md §5)", () => {
       lotId: "lot-new",
       lotNumber: "LOT-NEW",
       locationId: "loc-c",
-      locationLabel: "C1-01",
+      locationLabel: "C01-1",
       qtyRemaining: 10,
       receivedAt: new Date("2026-02-01T00:00:00Z"),
     });

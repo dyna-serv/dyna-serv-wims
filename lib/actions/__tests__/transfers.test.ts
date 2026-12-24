@@ -471,7 +471,7 @@ describe("completeTransfer — source and destination verification with pallet p
     const result = await completeTransfer(
       transferExecuteResolver(),
       "transfer-uuid-existing",
-      { sourceLocation: "A1-01", destinationLocation: "B1-01", sourcePalletId: "  " },
+      { sourceLocation: "A01-1", destinationLocation: "B01-1", sourcePalletId: "  " },
       mockRlsDeps(db).deps,
     );
     expect(result).toEqual({ ok: false, reason: "source_pallet_required" });
@@ -485,7 +485,7 @@ describe("completeTransfer — source and destination verification with pallet p
     const result = await completeTransfer(
       transferExecuteResolver(),
       "transfer-uuid-existing",
-      { sourceLocation: "A1-01", destinationLocation: "B1-01", sourcePalletId: "DSGC-PLT-2026-000001" },
+      { sourceLocation: "A01-1", destinationLocation: "B01-1", sourcePalletId: "DSGC-PLT-2026-000001" },
       mockRlsDeps(db).deps,
     );
     expect(result).toEqual({ ok: true, movedLines: 1, movedQuantity: 20 });
@@ -501,10 +501,10 @@ describe("completeTransfer — source and destination verification with pallet p
     const db = makeTransferDb([], [], {
       transfer_requests: [transferRequestRow({ status: "in_progress" })],
       locations: [{
-        id: "loc-uuid-from", label: "A1-01", isActive: true,
+        id: "loc-uuid-from", label: "A01-1", isActive: true,
         locationType: "storage", maxCbmCapacity: "100",
       }, {
-        id: "loc-uuid-to", label: "B1-01", isActive: true,
+        id: "loc-uuid-to", label: "B01-1", isActive: true,
         locationType: "storage", maxCbmCapacity: "100",
       }],
       transfer_lines: [{
@@ -536,7 +536,7 @@ describe("completeTransfer — source and destination verification with pallet p
     const result = await completeTransfer(
       transferExecuteResolver(),
       "transfer-uuid-existing",
-      { sourceLocation: "A1-01", destinationLocation: "B1-01", sourcePalletId: "DSGC-PLT-2026-000001" },
+      { sourceLocation: "A01-1", destinationLocation: "B01-1", sourcePalletId: "DSGC-PLT-2026-000001" },
       mockRlsDeps(db).deps,
     );
 

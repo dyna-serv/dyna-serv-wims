@@ -594,7 +594,7 @@ export function LocationMapView({
 
       {canManage && <WarehouseRackEditor layout={layout} rows={rows} selectedCells={selectedCells} selectedLocation={selectedRow} />}
 
-      {unmappedRows.length > 0 && (
+      {unmappedRows.length > 0 && unmappedStockCount > 0 && (
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4" aria-label="Unmapped locations">
           <h3 className="font-heading text-data-display font-semibold text-amber-950">Locations outside the rack map</h3>
           <p className="mt-1 font-body text-body-sm text-amber-900">These locations are outside the saved rack layout. {unmappedStockCount} contain stock. Review them in Table View before changing their configuration.</p>

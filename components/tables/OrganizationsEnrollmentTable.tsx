@@ -2,6 +2,8 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { PaginationState } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Building2, Plus } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
@@ -29,13 +31,28 @@ export function OrganizationsEnrollmentTable({
   data,
   canManage = false,
   search = "",
+  pageIndex,
+  pageSize,
+  total,
 }: {
   data: PartyListRow[];
   canManage?: boolean;
   search?: string;
+  pageIndex?: number;
+  pageSize?: number;
+  total?: number;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const tableSearch = useEnrollmentTableSearch(search);
   const { formatDate } = useFormatSettings();
+  const updatePagination = (next: PaginationState) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", String(next.pageIndex + 1));
+    params.set("pageSize", String(next.pageSize));
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
   const columns = useMemo<ColumnDef<PartyListRow, unknown>[]>(() => [
     // 1. Organization Code
     {
@@ -197,6 +214,11 @@ export function OrganizationsEnrollmentTable({
       searchLabel="Search organizations"
       searchValue={tableSearch.searchValue}
       onSearchValueChange={tableSearch.onSearchValueChange}
+      {...(pageIndex !== undefined && pageSize !== undefined && total !== undefined ? {
+        serverPagination: { pageIndex, pageSize, totalCount: total, onChange: updatePagination },
+        pageSizeOptions: [10, 25, 50, 100],
+        showRowSummary: false,
+      } : {})}
       stickyColumnIds={["code"]}
       title="Organizations Directory"
       headerToolbarPlacement="below-title"

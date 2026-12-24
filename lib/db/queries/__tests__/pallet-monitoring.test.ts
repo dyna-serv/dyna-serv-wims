@@ -13,7 +13,7 @@ describe("listStockPalletTraceability", () => {
         reserved: 1,
         locations: [{
           id: "loc-1",
-          label: "A1-01",
+          label: "A01-1",
           cartons: 3,
         }],
       },
@@ -23,7 +23,7 @@ describe("listStockPalletTraceability", () => {
         cartons: 2,
         available: 2,
         reserved: 0,
-        locations: [{ id: "loc-2", label: "A1-02", cartons: 2 }],
+        locations: [{ id: "loc-2", label: "A02-1", cartons: 2 }],
       },
     ]);
 
@@ -35,7 +35,7 @@ describe("listStockPalletTraceability", () => {
     expect(query.sql).toContain("NOT EXISTS");
     expect(result["lot-1"]).toEqual([
       expect.objectContaining({ palletId: "DSGC-PLT-000001", cartonCount: 3, available: 2, reserved: 1 }),
-      expect.objectContaining({ palletId: "DSGC-PLT-000002", cartonCount: 2, locations: [expect.objectContaining({ label: "A1-02", cartons: 2 })] }),
+      expect.objectContaining({ palletId: "DSGC-PLT-000002", cartonCount: 2, locations: [expect.objectContaining({ label: "A02-1", cartons: 2 })] }),
     ]);
     expect(execute).toHaveBeenCalledOnce();
   });
@@ -46,7 +46,7 @@ describe("listPalletMonitoring original pallet view", () => {
     const execute = vi.fn().mockResolvedValue([{
       id: "pallet-1", pallet_id: "DSGC-PLT-000001", handling_unit_type: "pallet", status: "active",
       created_at: new Date("2026-01-01"), original_cartons: 4, on_hand: 3, available: 2, reserved: 1,
-      current_locations: [{ id: "loc-1", label: "A1-01", cartons: 3 }], contents: [], total_count: 1,
+      current_locations: [{ id: "loc-1", label: "A01-1", cartons: 3 }], contents: [], total_count: 1,
       summary_original_pallets: 1, summary_cartons_on_hand: 3, summary_split_pallets: 0, summary_reserved_pallets: 1,
     }]);
 

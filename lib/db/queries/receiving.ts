@@ -12,6 +12,7 @@
 import { eq, asc, desc, sql, and, or, gte, lte, ilike, inArray } from "drizzle-orm";
 import { wrrDocuments, wrrItems, wrrItemPutawayAllocations, wrrInspectionLogs } from "@/lib/db/schema/wrr";
 import { locations } from "@/lib/db/schema/locations";
+import { displayLocationLabel } from "@/lib/location-map/label";
 // Aliased: getWrrDocument's own `items` local (the mapped WrrItemRow[]
 // result) would otherwise shadow this schema table within the same
 // function scope.
@@ -177,7 +178,15 @@ type RawJoinRow = {
  */
 export async function listWrrDocuments(
   db: DbLike,
-  opts: { limit: number; offset: number; status?: string; newestFirst?: boolean },
+  opts: {
+    limit: number;
+    offset: number;
+    status?: string;
+    newestFirst?: boolean;
+    search?: string;
+    filters?: Array<{ id: string; value: unknown }>;
+    sorting?: { id: string; desc: boolean };
+  },
 ): Promise<{ rows: WrrDocumentRow[]; total: number }> {
   // Left-join to parties to resolve the human-readable vendor name for the
   // list-view display. getWrrDocument uses the same join for the detail view.
@@ -199,30 +208,55 @@ export async function listWrrDocuments(
     .from(wrrDocuments)
     .leftJoin(partiesTable, eq(partiesTable.id, wrrDocuments.vendorPartyId));
 
+  const conditions = [];
   if (opts.status) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const whereExpr = eq(wrrDocuments.status, opts.status as any);
-    const resultRows = await dataBase
-      .where(whereExpr)
-      .orderBy(opts.newestFirst ? desc(wrrDocuments.createdAt) : asc(wrrDocuments.createdAt), opts.newestFirst ? desc(wrrDocuments.id) : asc(wrrDocuments.id))
-      .limit(opts.limit)
-      .offset(opts.offset);
-    const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
-    return {
-      rows: rows as WrrDocumentRow[],
-      total: rows.length > 0 ? Number(rows[0].totalCount) : 0,
-    };
-  } else {
-    const resultRows = await dataBase
-      .orderBy(opts.newestFirst ? desc(wrrDocuments.createdAt) : asc(wrrDocuments.createdAt), opts.newestFirst ? desc(wrrDocuments.id) : asc(wrrDocuments.id))
-      .limit(opts.limit)
-      .offset(opts.offset);
-    const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
-    return {
-      rows: rows as WrrDocumentRow[],
-      total: rows.length > 0 ? Number(rows[0].totalCount) : 0,
-    };
+    conditions.push(eq(wrrDocuments.status, opts.status as any));
   }
+  const search = opts.search?.trim().slice(0, 100);
+  if (search) conditions.push(or(ilike(wrrDocuments.wrrNumber, `%${search}%`), ilike(partiesTable.name, `%${search}%`))!);
+  for (const filter of opts.filters ?? []) {
+    const values = Array.isArray(filter.value) ? filter.value.filter((value): value is string => typeof value === "string") : [];
+    if (filter.id === "status" && typeof filter.value === "string" && filter.value !== "all") {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      conditions.push(eq(wrrDocuments.status, filter.value as any));
+    } else if (filter.id === "status" && values.length) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      conditions.push(inArray(wrrDocuments.status, values as any));
+    } else if (filter.id === "flowType" && values.length) {
+      conditions.push(inArray(wrrDocuments.flowType, values as Array<"vmi" | "trading" | "supplies">));
+    } else if (filter.id === "vendorPartyName" && typeof filter.value === "string" && filter.value.trim()) {
+      conditions.push(ilike(partiesTable.name, `%${filter.value.trim()}%`));
+    } else if (filter.id === "createdAt" && Array.isArray(filter.value)) {
+      const [from, to] = filter.value;
+      if (typeof from === "string" && from) conditions.push(gte(wrrDocuments.createdAt, new Date(`${from}T00:00:00.000Z`)));
+      if (typeof to === "string" && to) conditions.push(lte(wrrDocuments.createdAt, new Date(`${to}T23:59:59.999Z`)));
+    }
+  }
+  const whereExpr = conditions.length ? and(...conditions) : undefined;
+  const sortColumns = {
+    wrrNumber: wrrDocuments.wrrNumber,
+    flowType: wrrDocuments.flowType,
+    status: wrrDocuments.status,
+    vendorPartyName: partiesTable.name,
+    createdAt: wrrDocuments.createdAt,
+  } as const;
+  const sortColumn = opts.sorting && opts.sorting.id in sortColumns
+    ? sortColumns[opts.sorting.id as keyof typeof sortColumns]
+    : wrrDocuments.createdAt;
+  const resultRows = await dataBase
+    .where(whereExpr)
+    .orderBy(
+      opts.sorting ? opts.sorting.desc ? desc(sortColumn) : asc(sortColumn) : opts.newestFirst ? desc(sortColumn) : asc(sortColumn),
+      opts.newestFirst ? desc(wrrDocuments.id) : asc(wrrDocuments.id),
+    )
+    .limit(opts.limit)
+    .offset(opts.offset);
+  const rows = resultRows as Array<WrrDocumentRow & { totalCount: string | number }>;
+  return {
+    rows: rows as WrrDocumentRow[],
+    total: rows.length > 0 ? Number(rows[0].totalCount) : 0,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -437,7 +471,7 @@ export async function getWrrPutawayAllocations(
   wrrId: string
 ): Promise<WrrPutawayAllocationRow[]> {
   try {
-    return (await db
+    const rows = (await db
       .select({
         id: wrrItemPutawayAllocations.id,
         wrrItemId: wrrItemPutawayAllocations.wrrItemId,
@@ -465,6 +499,7 @@ export async function getWrrPutawayAllocations(
       .leftJoin(itemsTable, eq(itemsTable.id, wrrItems.itemId))
       .where(eq(wrrItems.wrrId, wrrId))
       .orderBy(asc(locations.label))) as WrrPutawayAllocationRow[];
+    return rows.map((row) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel) ?? row.locationLabel }));
   } catch {
     return [];
   }
@@ -500,6 +535,7 @@ export type IncomingLedgerFilters = {
   q?: string;
   limit?: number;
   offset?: number;
+  sorting?: { id: string; desc: boolean };
 };
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -555,6 +591,25 @@ export async function listIncomingLedger(
     )!);
   }
   const where = and(...conditions);
+  const sortColumns = {
+    transactionNumber: inventoryTransactions.transactionNumber,
+    movementType: inventoryTransactions.movementType,
+    createdAt: inventoryTransactions.createdAt,
+    itemCode: itemsTable.code,
+    itemName: itemsTable.name,
+    lotNumber: lots.lotNumber,
+    ipNumber: lots.ipNumber,
+    qty: inventoryTransactions.qty,
+    locationLabel: locations.label,
+    wrrNumber: wrrDocuments.wrrNumber,
+    organizationName: partiesTable.name,
+  } as const;
+  const sortColumn = input.sorting && input.sorting.id in sortColumns
+    ? sortColumns[input.sorting.id as keyof typeof sortColumns]
+    : inventoryTransactions.createdAt;
+  const order = input.sorting
+    ? input.sorting.desc ? desc(sortColumn) : asc(sortColumn)
+    : desc(inventoryTransactions.createdAt);
   const raw = await db
     .select({
       transactionId: inventoryTransactions.id,
@@ -593,7 +648,7 @@ export async function listIncomingLedger(
     .leftJoin(partiesTable, eq(partiesTable.id, sql`coalesce(${wrrDocuments.vendorPartyId}, ${sourceWrr.vendorPartyId})`))
     .leftJoin(userProfiles, eq(userProfiles.id, inventoryTransactions.performedByUserId))
     .where(where)
-    .orderBy(desc(inventoryTransactions.createdAt))
+    .orderBy(order, desc(inventoryTransactions.id))
     .limit(filters.limit)
     .offset(filters.offset) as IncomingLedgerRow[];
   const countRows = await db
@@ -606,5 +661,5 @@ export async function listIncomingLedger(
     .leftJoin(sourceWrr, eq(sourceWrr.id, sourceWrrItem.wrrId))
     .leftJoin(partiesTable, eq(partiesTable.id, sql`coalesce(${wrrDocuments.vendorPartyId}, ${sourceWrr.vendorPartyId})`))
     .where(where) as Array<{ count: string | number }>;
-  return { rows: raw, total: Number(countRows[0]?.count ?? 0) };
+  return { rows: raw.map((row) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel) })), total: Number(countRows[0]?.count ?? 0) };
 }

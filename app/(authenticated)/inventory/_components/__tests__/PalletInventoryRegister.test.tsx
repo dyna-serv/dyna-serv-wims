@@ -21,7 +21,7 @@ const pallet: PalletInventoryRow = {
   cartonCount: 10,
   parentPalletId: null,
   locationId: "location-1",
-  locationLabel: "A1-01",
+  locationLabel: "A01-1",
   locationZone: "A",
   createdAt: new Date("2026-12-16T15:22:53.000Z"),
   contents: [{
@@ -43,7 +43,7 @@ describe("PalletInventoryRegister", () => {
     expect(screen.getByRole("heading", { name: "Pallet monitoring" })).toBeInTheDocument();
     expect(screen.getAllByText(pallet.palletId).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Available").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("A1-01").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("A01-1").length).toBeGreaterThan(0);
     expect(screen.getAllByText("10", { exact: true }).length).toBeGreaterThan(0);
     expect(screen.getAllByText("1 item/lot row").length).toBeGreaterThan(0);
     expect(screen.getByRole("combobox", { name: "Search pallets, contents, lots, WRRs, or locations" })).toBeInTheDocument();

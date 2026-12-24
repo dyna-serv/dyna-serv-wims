@@ -90,7 +90,7 @@ const validBulkInput = {
   levelEnd: "1",
   positionStart: "1",
   positionEnd: "2",
-}; // expands to 4 candidates: A1-01, A1-02, B1-01, B1-02
+}; // expands to 4 candidates: A01-1, A02-1, B01-1, B02-1
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function makeSelectChain(rows: unknown[]): any {
@@ -152,14 +152,14 @@ describe("bulkGenerateLocations — validation", () => {
 
 describe("bulkGenerateLocations — duplicate/error reporting", () => {
   it("inserts only non-duplicate candidates and reports skipped duplicates", async () => {
-    // A1-01 already exists; the other 3 (A1-02, B1-01, B1-02) do not.
+    // A01-1 already exists; the other 3 (A02-1, B01-1, B02-1) do not.
     const db = {
-      select: vi.fn().mockReturnValue(makeSelectChain([{ label: "A1-01" }])),
+      select: vi.fn().mockReturnValue(makeSelectChain([{ label: "A01-1" }])),
       insert: vi.fn().mockReturnValue(
         makeInsertChain([
-          { id: "loc-2", label: "A1-02" },
-          { id: "loc-3", label: "B1-01" },
-          { id: "loc-4", label: "B1-02" },
+          { id: "loc-2", label: "A02-1" },
+          { id: "loc-3", label: "B01-1" },
+          { id: "loc-4", label: "B02-1" },
         ]),
       ),
     };
@@ -174,7 +174,7 @@ describe("bulkGenerateLocations — duplicate/error reporting", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.created).toHaveLength(3);
-      expect(result.data.skippedDuplicates).toEqual(["A1-01"]);
+      expect(result.data.skippedDuplicates).toEqual(["A01-1"]);
     }
     // Never inserts the already-existing label.
     expect(db.insert).toHaveBeenCalledTimes(1);
@@ -186,10 +186,10 @@ describe("bulkGenerateLocations — duplicate/error reporting", () => {
         .fn()
         .mockReturnValue(
           makeSelectChain([
-            { label: "A1-01" },
-            { label: "A1-02" },
-            { label: "B1-01" },
-            { label: "B1-02" },
+            { label: "A01-1" },
+            { label: "A02-1" },
+            { label: "B01-1" },
+            { label: "B02-1" },
           ]),
         ),
       insert: vi.fn(),
@@ -215,10 +215,10 @@ describe("bulkGenerateLocations — duplicate/error reporting", () => {
       select: vi.fn().mockReturnValue(makeSelectChain([])),
       insert: vi.fn().mockReturnValue(
         makeInsertChain([
-          { id: "loc-1", label: "A1-01" },
-          { id: "loc-2", label: "A1-02" },
-          { id: "loc-3", label: "B1-01" },
-          { id: "loc-4", label: "B1-02" },
+          { id: "loc-1", label: "A01-1" },
+          { id: "loc-2", label: "A02-1" },
+          { id: "loc-3", label: "B01-1" },
+          { id: "loc-4", label: "B02-1" },
         ]),
       ),
     };
