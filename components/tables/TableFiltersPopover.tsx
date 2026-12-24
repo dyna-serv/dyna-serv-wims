@@ -8,7 +8,7 @@ import { ColumnFilterControl } from "./ColumnFilter";
 function hasValue(value: unknown): boolean {
   if (value === undefined || value === null || value === "") return false;
   if (Array.isArray(value)) return value.length > 0 && !(value.length === 2 && value[0] === "" && value[1] === "");
-  return typeof value !== "boolean" || value;
+  return true;
 }
 
 export function TableFiltersPopover<TData extends RowData>({

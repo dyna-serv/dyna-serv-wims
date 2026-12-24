@@ -23,6 +23,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listWrrDocuments, findWrrDocumentByNumber, listIncomingLedger, type IncomingLedgerFilters } from "@/lib/db/queries/receiving";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
+import { readTextFilterValue } from "@/lib/table-filter-values";
 import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
 import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable";
@@ -472,13 +473,13 @@ function parseWrrFilters(raw?: string): ColumnFiltersState {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const validIds = new Set(["flowType", "status", "vendorPartyName", "createdAt"]);
+    const validIds = new Set(["wrrNumber", "flowType", "status", "vendorPartyName", "createdAt"]);
     return parsed.flatMap((entry): ColumnFiltersState => {
       if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string" || !validIds.has(entry.id)) return [];
       const value = entry.value;
       if (entry.id === "flowType" && Array.isArray(value) && value.every((item) => typeof item === "string")) return [{ id: entry.id, value }];
+      if (["wrrNumber", "vendorPartyName"].includes(entry.id) && readTextFilterValue(value)) return [{ id: entry.id, value }];
       if (entry.id === "status" && typeof value === "string") return [{ id: entry.id, value }];
-      if (entry.id === "vendorPartyName" && typeof value === "string") return [{ id: entry.id, value }];
       if (entry.id === "createdAt" && Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === "string" && (!item || /^\d{4}-\d{2}-\d{2}$/.test(item)))) return [{ id: entry.id, value }];
       return [];
     });

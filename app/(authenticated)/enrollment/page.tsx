@@ -27,6 +27,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
 import { getItemCategories, getItemUoms, listItemOrganizations, listItems } from "@/lib/db/queries/items";
+import { readTextFilterValue } from "@/lib/table-filter-values";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
@@ -155,6 +156,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         <PartiesTab
           resolver={resolver}
           search={search}
+          filtersParam={filtersParam}
           currentPage={currentPage}
           pageSize={pageSize}
           offset={offset}
@@ -186,21 +188,24 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
 async function PartiesTab({
   resolver,
   search,
+  filtersParam,
   currentPage,
   pageSize,
   offset,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
+  filtersParam?: string;
   currentPage: number;
   pageSize: number;
   offset: number;
 }) {
+  const filters = parsePartyFilters(filtersParam);
   const [canManage, { rows, total }] = await Promise.all([
     requirePermission(resolver, "parties.manage").then(
       (r) => r.kind === "authorized",
     ),
-    listParties(db, { search, limit: pageSize, offset }),
+    listParties(db, { search, limit: pageSize, offset, filters }),
   ]);
 
   return (
@@ -213,9 +218,34 @@ async function PartiesTab({
         pageIndex={currentPage - 1}
         pageSize={pageSize}
         total={total}
+        filters={filters}
       />
     </div>
   );
+}
+
+function parsePartyFilters(raw?: string): ColumnFiltersState {
+  if (!raw || raw.length > 8_000) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const validIds = new Set(["code", "name", "roles", "email", "isActive", "createdAt"]);
+    return parsed.flatMap((entry): ColumnFiltersState => {
+      if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string" || !validIds.has(entry.id)) return [];
+      const value = entry.value;
+      if (["code", "name", "email"].includes(entry.id)) {
+        if (typeof value === "string") return value ? [{ id: entry.id, value }] : [];
+        if (value && typeof value === "object" && "query" in value && "mode" in value && typeof value.query === "string" && value.query && ["contains", "startsWith", "equals"].includes(String(value.mode))) return [{ id: entry.id, value }];
+        return [];
+      }
+      if (entry.id === "roles" && Array.isArray(value) && value.every((item) => typeof item === "string")) return [{ id: entry.id, value }];
+      if (entry.id === "isActive" && typeof value === "boolean") return [{ id: entry.id, value }];
+      if (entry.id === "createdAt" && Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === "string" && (!item || /^\d{4}-\d{2}-\d{2}$/.test(item)))) return [{ id: entry.id, value }];
+      return [];
+    });
+  } catch {
+    return [];
+  }
 }
 
 // ─── Items tab ────────────────────────────────────────────────────────────────
@@ -301,7 +331,7 @@ function parseItemFilters(raw?: string): ColumnFiltersState {
       if (entry.id === "isActive" && typeof value !== "boolean") return [];
       if (["categoryName", "uom", "organizationId"].includes(entry.id) && (!Array.isArray(value) || value.some((item) => typeof item !== "string"))) return [];
       if (entry.id === "organizationId" && (value as string[]).some((id) => id !== "__unassigned__" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) return [];
-      if (["code", "name"].includes(entry.id) && typeof value !== "string") return [];
+      if (["code", "name"].includes(entry.id) && !readTextFilterValue(value)) return [];
       if (entry.id === "createdAt" && (!Array.isArray(value) || value.length !== 2 || value.some((item) => typeof item !== "string"))) return [];
       return [{ id: entry.id, value }];
     });

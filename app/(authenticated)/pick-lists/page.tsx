@@ -12,6 +12,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { CreatePickListLink } from "./_components/CreatePickListLink";
 import { PickListsFilterableTable } from "./_components/PickListsFilterableTable";
 import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
+import { readTextFilterValue } from "@/lib/table-filter-values";
 
 export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string; search?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string }> }) {
   const resolver = await createPageResolver();
@@ -96,7 +97,7 @@ function parsePickListFilters(raw?: string): ColumnFiltersState {
     if (!Array.isArray(parsed)) return [];
     return parsed.flatMap((entry): ColumnFiltersState => {
       if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string") return [];
-      if (entry.id === "recipient" && typeof entry.value === "string") return [{ id: entry.id, value: entry.value }];
+      if (["pickListNumber", "recipient"].includes(entry.id) && readTextFilterValue(entry.value)) return [{ id: entry.id, value: entry.value }];
       if (["status", "flowType"].includes(entry.id) && Array.isArray(entry.value) && entry.value.every((value: unknown) => typeof value === "string")) return [{ id: entry.id, value: entry.value }];
       return [];
     });

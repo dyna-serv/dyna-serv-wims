@@ -33,18 +33,19 @@ import { ColumnFilter } from "./ColumnFilter";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
+import { readTextFilterValue } from "@/lib/table-filter-values";
 
 // ── Built-in Standard TanStack Filter Functions ───────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const customFilterFns: Record<string, FilterFn<any>> = {
   // Text search
-  textSearch: (row, columnId, filterValue: string) => {
-    if (!filterValue) return true;
+  textSearch: (row, columnId, filterValue: unknown) => {
+    const filter = readTextFilterValue(filterValue);
+    if (!filter) return true;
     const cellValue = String(row.getValue(columnId) || "").toLowerCase();
-    const query = String(filterValue).toLowerCase();
-    const mode = row._valuesCache?.[`${columnId}_mode`] || "contains";
-    if (mode === "startsWith") return cellValue.startsWith(query);
-    if (mode === "equals") return cellValue === query;
+    const query = filter.query.toLowerCase();
+    if (filter.mode === "startsWith") return cellValue.startsWith(query);
+    if (filter.mode === "equals") return cellValue === query;
     return cellValue.includes(query);
   },
 
@@ -132,6 +133,7 @@ export interface DataTableProps<TData> {
   serverFiltering?: {
     value: ColumnFiltersState;
     onChange: (next: ColumnFiltersState) => void;
+    onClearAll?: () => void;
   };
   /** Hide the loaded-row summary when the parent renders shared server pagination. */
   showRowSummary?: boolean;
@@ -362,9 +364,20 @@ export function DataTable<TData>({
   const emptyStateRole = unavailable ? "alert" : "status";
 
   const clearAllFilters = () => {
-    setColumnFilters([]);
-    if (onSearchValueChange) onSearchValueChange("");
-    else setGlobalFilter("");
+    if (serverFiltering) {
+      if (serverFiltering.onClearAll) {
+        onSearchValueChange?.("");
+        serverFiltering.onClearAll();
+      }
+      else {
+        serverFiltering.onChange([]);
+        onSearchValueChange?.("");
+      }
+    } else {
+      setColumnFilters([]);
+      if (onSearchValueChange) onSearchValueChange("");
+      else setGlobalFilter("");
+    }
     onClearCompactFilters?.();
   };
 

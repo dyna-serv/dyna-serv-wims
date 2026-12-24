@@ -218,6 +218,7 @@ export function ItemsEnrollmentTable({
           filters: next.length ? JSON.stringify(next) : null,
           page: "1",
         }),
+        onClearAll: () => updateQuery({ filters: null, search: null, page: "1" }),
       }}
       showRowSummary={false}
       stickyColumnIds={["code"]}

@@ -23,6 +23,7 @@ import { items as itemsTable } from "@/lib/db/schema/items";
 import { parties as partiesTable } from "@/lib/db/schema/parties";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
+import { textFilterPattern } from "@/lib/table-filter-values";
 import { lots } from "@/lib/db/schema/lots";
 import { alias } from "drizzle-orm/pg-core";
 import { receivingLotGroups } from "@/lib/db/schema/receiving_loop";
@@ -225,8 +226,9 @@ export async function listWrrDocuments(
       conditions.push(inArray(wrrDocuments.status, values as any));
     } else if (filter.id === "flowType" && values.length) {
       conditions.push(inArray(wrrDocuments.flowType, values as Array<"vmi" | "trading" | "supplies">));
-    } else if (filter.id === "vendorPartyName" && typeof filter.value === "string" && filter.value.trim()) {
-      conditions.push(ilike(partiesTable.name, `%${filter.value.trim()}%`));
+    } else if (filter.id === "wrrNumber" || filter.id === "vendorPartyName") {
+      const pattern = textFilterPattern(filter.value);
+      if (pattern) conditions.push(ilike(filter.id === "wrrNumber" ? wrrDocuments.wrrNumber : partiesTable.name, pattern));
     } else if (filter.id === "createdAt" && Array.isArray(filter.value)) {
       const [from, to] = filter.value;
       if (typeof from === "string" && from) conditions.push(gte(wrrDocuments.createdAt, new Date(`${from}T00:00:00.000Z`)));

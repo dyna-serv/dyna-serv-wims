@@ -23,6 +23,7 @@ import { eq, asc, desc, sql, and, gte, lte, ne, ilike, inArray, or } from "drizz
 import { alias } from "drizzle-orm/pg-core";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
+import { textFilterPattern } from "@/lib/table-filter-values";
 import { items } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
@@ -329,9 +330,11 @@ export async function listPickLists(
     const values = Array.isArray(filter.value) ? filter.value.filter((value): value is string => typeof value === "string") : [];
     if (filter.id === "status" && values.length) conditions.push(inArray(pickLists.status, values as Array<"allocated" | "picked" | "dispatched">));
     else if (filter.id === "flowType" && values.length) conditions.push(inArray(pickLists.flowType, values as Array<"vmi" | "trading" | "supplies">));
-    else if (filter.id === "recipient" && typeof filter.value === "string" && filter.value.trim()) {
-      const query = `%${filter.value.trim()}%`;
-      conditions.push(or(ilike(parties.name, query), ilike(endCustomerParties.name, query)));
+    else if (filter.id === "pickListNumber" || filter.id === "recipient") {
+      const pattern = textFilterPattern(filter.value);
+      if (pattern) conditions.push(filter.id === "pickListNumber"
+        ? ilike(pickLists.pickListNumber, pattern)
+        : or(ilike(parties.name, pattern), ilike(endCustomerParties.name, pattern))!);
     }
   }
   const whereExpr = and(...conditions);

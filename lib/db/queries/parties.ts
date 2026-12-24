@@ -4,8 +4,9 @@
 //   specs/06-party-and-item-enrollment/design.md §7 (Search, list, and detail)
 //   specs/06-party-and-item-enrollment/tasks.md §3
 
-import { and, eq, ilike, or, desc, sql, inArray, isNull } from "drizzle-orm";
+import { and, eq, ilike, or, desc, sql, inArray, isNull, gte, lte, exists } from "drizzle-orm";
 import { parties, partyRoles, partyRbeClassifications, partyFlowRelationships } from "@/lib/db/schema";
+import { textFilterPattern } from "@/lib/table-filter-values";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbLike = { select: (...args: any[]) => any };
@@ -67,6 +68,7 @@ export type ListPartiesOpts = {
   search?: string | null;
   limit?: number;
   offset?: number;
+  filters?: Array<{ id: string; value: unknown }>;
 };
 
 /**
@@ -171,13 +173,31 @@ export async function listParties(
   const offset = opts.offset ?? 0;
   const search = opts.search?.trim() ?? null;
 
-  const whereClause = search
-    ? or(
-        ilike(parties.code, `%${search}%`),
-        ilike(parties.name, `%${search}%`),
-        ilike(parties.contactPerson, `%${search}%`),
-      )
-    : undefined;
+  const conditions = search ? [or(
+    ilike(parties.code, `%${search}%`),
+    ilike(parties.name, `%${search}%`),
+    ilike(parties.contactPerson, `%${search}%`),
+  )!] : [];
+  for (const filter of opts.filters ?? []) {
+    const values = Array.isArray(filter.value) ? filter.value.filter((value): value is string => typeof value === "string") : [];
+    if (filter.id === "code" || filter.id === "name" || filter.id === "email") {
+      const pattern = textFilterPattern(filter.value);
+      const column = filter.id === "code" ? parties.code : filter.id === "name" ? parties.name : parties.email;
+      if (pattern) conditions.push(ilike(column, pattern));
+    } else if (filter.id === "roles" && values.length) {
+      conditions.push(exists(db.select({ partyId: partyRoles.partyId }).from(partyRoles).where(and(
+        eq(partyRoles.partyId, parties.id),
+        inArray(partyRoles.role, values),
+      ))));
+    } else if (filter.id === "isActive" && typeof filter.value === "boolean") {
+      conditions.push(eq(parties.isActive, filter.value));
+    } else if (filter.id === "createdAt" && Array.isArray(filter.value)) {
+      const [from, to] = filter.value;
+      if (typeof from === "string" && from) conditions.push(gte(parties.createdAt, new Date(`${from}T00:00:00.000Z`)));
+      if (typeof to === "string" && to) conditions.push(lte(parties.createdAt, new Date(`${to}T23:59:59.999Z`)));
+    }
+  }
+  const whereClause = conditions.length ? and(...conditions) : undefined;
 
   const [rawRows, countRows] = await Promise.all([
     db.select({

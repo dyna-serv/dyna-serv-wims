@@ -201,7 +201,11 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, s
       pageSizeOptions={[10, 25, 50, 100]}
       serverPagination={{ pageIndex, pageSize, totalCount: total, onChange: (next: PaginationState) => updateQuery({ page: String(next.pageIndex + 1), pageSize: String(next.pageSize) }) }}
       serverSorting={{ value: sorting, onChange: (next: SortingState) => updateQuery({ sort: next[0]?.id ?? "createdAt", direction: next[0]?.desc ? "desc" : "asc", page: "1" }) }}
-      serverFiltering={{ value: filters, onChange: (next: ColumnFiltersState) => updateQuery({ filters: next.length ? JSON.stringify(next) : null, page: "1" }) }}
+      serverFiltering={{
+        value: filters,
+        onChange: (next: ColumnFiltersState) => updateQuery({ filters: next.length ? JSON.stringify(next) : null, page: "1" }),
+        onClearAll: () => updateQuery({ filters: null, search: null, page: "1" }),
+      }}
       showRowSummary={false}
       title={isDeleted ? "Deleted Pick Lists" : "Open Pick Lists"}
       subtitle="Review pick list status, recipient, inventory model, and created date."

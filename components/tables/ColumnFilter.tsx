@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/icons";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
+import { readTextFilterValue, type TextFilterMode } from "@/lib/table-filter-values";
 
 // Extend TanStack Table types with Dyna-Serv filterVariant metadata
 declare module "@tanstack/react-table" {
@@ -102,7 +103,7 @@ export function ColumnFilter<TData extends RowData>({
       if (filterValue.length === 2 && filterValue[0] === "" && filterValue[1] === "") return false;
       return true;
     }
-    if (typeof filterValue === "boolean") return filterValue === true;
+    if (typeof filterValue === "boolean") return true;
     return true;
   }, [filterValue]);
 
@@ -227,10 +228,10 @@ function TextFilterContent<TData extends RowData>({
   column: Column<TData, unknown>;
   filterLabel: string;
 }) {
-  const value = (column.getFilterValue() as string) || "";
-  const [mode, setMode] = useState<"contains" | "startsWith" | "equals">(
-    column.columnDef.meta?.textMode || "contains"
-  );
+  const activeFilter = readTextFilterValue(column.getFilterValue());
+  const value = activeFilter?.query ?? "";
+  const [emptyMode, setEmptyMode] = useState<TextFilterMode>(column.columnDef.meta?.textMode || "contains");
+  const mode = activeFilter?.mode ?? emptyMode;
   const suggestions = useMemo<SearchSuggestion[]>(() => {
     const values = Array.from(column.getFacetedUniqueValues().keys())
       .filter((item) => typeof item === "string" || typeof item === "number")
@@ -240,7 +241,7 @@ function TextFilterContent<TData extends RowData>({
   }, [column]);
 
   const handleInputChange = (val: string) => {
-    column.setFilterValue(val || undefined);
+    column.setFilterValue(val ? { query: val, mode } : undefined);
   };
 
   return (
@@ -250,7 +251,10 @@ function TextFilterContent<TData extends RowData>({
           <button
             key={m}
             type="button"
-            onClick={() => setMode(m)}
+            onClick={() => {
+              setEmptyMode(m);
+              column.setFilterValue(value ? { query: value, mode: m } : undefined);
+            }}
             className={`flex-1 rounded-md py-1 capitalize transition-all ${
               mode === m ? "bg-surface-white font-bold text-brand-navy shadow-xs" : "hover:text-on-surface"
             }`}
@@ -651,19 +655,25 @@ function BooleanFilterContent<TData extends RowData>({
   column: Column<TData, unknown>;
   filterLabel: string;
 }) {
-  const value = (column.getFilterValue() as boolean) || false;
+  const value = column.getFilterValue();
 
   return (
-    <div className="space-y-2">
-      <label className="flex items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={value}
-          onChange={(e) => column.setFilterValue(e.target.checked ? true : undefined)}
-          className="h-4 w-4 rounded border-slate-300 text-brand-navy focus:ring-brand-navy"
-        />
-        <span>Show only {filterLabel}</span>
-      </label>
+    <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+      {([
+        { label: "Any", value: undefined },
+        { label: "Yes", value: true },
+        { label: "No", value: false },
+      ] as const).map((option) => {
+        const selected = value === option.value;
+        return <button
+          key={option.label}
+          type="button"
+          aria-pressed={selected}
+          aria-label={`${filterLabel}: ${option.label}`}
+          onClick={() => column.setFilterValue(option.value)}
+          className={`min-h-9 rounded-md px-2 ${selected ? "bg-surface-white text-brand-navy shadow-xs" : "text-text-grey hover:text-on-surface"}`}
+        >{option.label}</button>;
+      })}
     </div>
   );
 }

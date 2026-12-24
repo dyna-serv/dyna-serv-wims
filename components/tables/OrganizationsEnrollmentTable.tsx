@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { PaginationState } from "@tanstack/react-table";
+import type { ColumnFiltersState, PaginationState } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Building2, Plus } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
@@ -34,6 +34,7 @@ export function OrganizationsEnrollmentTable({
   pageIndex,
   pageSize,
   total,
+  filters = [],
 }: {
   data: PartyListRow[];
   canManage?: boolean;
@@ -41,6 +42,7 @@ export function OrganizationsEnrollmentTable({
   pageIndex?: number;
   pageSize?: number;
   total?: number;
+  filters?: ColumnFiltersState;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -216,6 +218,23 @@ export function OrganizationsEnrollmentTable({
       onSearchValueChange={tableSearch.onSearchValueChange}
       {...(pageIndex !== undefined && pageSize !== undefined && total !== undefined ? {
         serverPagination: { pageIndex, pageSize, totalCount: total, onChange: updatePagination },
+        serverFiltering: {
+          value: filters,
+          onChange: (next: ColumnFiltersState) => {
+            const params = new URLSearchParams(searchParams.toString());
+            if (next.length) params.set("filters", JSON.stringify(next));
+            else params.delete("filters");
+            params.set("page", "1");
+            router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+          },
+          onClearAll: () => {
+            const params = new URLSearchParams(searchParams.toString());
+            params.delete("filters");
+            params.delete("search");
+            params.set("page", "1");
+            router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+          },
+        },
         pageSizeOptions: [10, 25, 50, 100],
         showRowSummary: false,
       } : {})}

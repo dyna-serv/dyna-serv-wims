@@ -7,6 +7,7 @@ import { eq, ilike, or, and, isNull, isNotNull, asc, desc, gte, inArray, lte, sq
 import { alias } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { items, itemCategories, itemOrganizationLinks, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
+import { textFilterPattern } from "@/lib/table-filter-values";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbLike = { select: (...args: any[]) => any };
@@ -248,10 +249,12 @@ export async function listItems(
       conditions.push(values.includes("__uncategorized__")
         ? categoryFilter ? or(categoryFilter, isNull(items.categoryId))! : isNull(items.categoryId)
         : categoryFilter!);
-    } else if (filter.id === "code" && typeof filter.value === "string" && filter.value.trim()) {
-      conditions.push(ilike(items.code, `%${filter.value.trim()}%`));
-    } else if (filter.id === "name" && typeof filter.value === "string" && filter.value.trim()) {
-      conditions.push(ilike(items.name, `%${filter.value.trim()}%`));
+    } else if (filter.id === "code") {
+      const pattern = textFilterPattern(filter.value);
+      if (pattern) conditions.push(ilike(items.code, pattern));
+    } else if (filter.id === "name") {
+      const pattern = textFilterPattern(filter.value);
+      if (pattern) conditions.push(ilike(items.name, pattern));
     } else if (filter.id === "uom" && values.length) {
       conditions.push(inArray(items.uom, values.flatMap((value) => value === "piece" ? ["piece", "pallet"] : [value])));
     } else if (filter.id === "organizationId" && values.length) {
