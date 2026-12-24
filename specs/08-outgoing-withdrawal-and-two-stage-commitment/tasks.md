@@ -434,3 +434,9 @@ Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; 
 - [ ] Verify the canonical workflow from QR scan through final dispatch, including replay, unrelated/duplicate scan, partial pick, damage/shortage, and blocked-dispatch cases.
 
 Approval: Product Owner User, explicit request in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
+
+### UI implementation review record — Picking → Dispatch (2026-12-24)
+
+- Reviewed Apple HIG **Accessibility**, **Layout**, and **Design Principles** for alternate input methods, responsive layout, clear control feedback, and accessible status communication. The web implementation keeps manual and handheld input beside the camera path, uses named controls and status/progress semantics, and preserves the mobile-first WIMS floor layout.
+- Applied the repository `ui-ux-pro-max` skill guidance for accessible names and keyboard access, responsive layouts without horizontal overflow, and touch targets of at least 44px.
+- The native Apple camera/navigation patterns are not applicable to this web surface; the existing WIMS camera scanner and design tokens remain authoritative.

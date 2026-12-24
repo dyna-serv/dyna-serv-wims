@@ -1,9 +1,15 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, MapPin, Package, QrCode } from "@/components/ui/icons";
+import { AlertTriangle, Camera, CheckCircle2, MapPin, Package, QrCode } from "@/components/ui/icons";
 import { normalisePalletId } from "@/lib/receiving/loop-rules";
+
+const MobileQRScanner = dynamic(
+  () => import("@/components/barcode/MobileQRScanner").then((module) => module.MobileQRScanner),
+  { ssr: false, loading: () => <p role="status" className="p-3 text-center font-body text-body-sm text-text-grey">Loading camera scanner…</p> },
+);
 
 export type PalletPickAllocation = {
   allocationId: string;
@@ -45,6 +51,7 @@ export function PalletPickPanel({ allocations, onConfirmPick, onReportIssue }: P
   const router = useRouter();
   const ordered = useMemo(() => [...allocations].sort((a, b) => a.fifoRank - b.fifoRank || a.locationLabel.localeCompare(b.locationLabel) || a.palletId.localeCompare(b.palletId)), [allocations]);
   const [scanValue, setScanValue] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [scannedPalletId, setScannedPalletId] = useState("");
   const [actualCartons, setActualCartons] = useState("");
   const [reason, setReason] = useState("");
@@ -56,9 +63,8 @@ export function PalletPickPanel({ allocations, onConfirmPick, onReportIssue }: P
   const scannedRows = ordered.filter((row) => normalisePalletId(row.palletId) === normalisePalletId(scannedPalletId));
   const confirmedCount = ordered.filter((row) => (row.status === "picked" && row.pickedCartons === row.allocatedCartons) || confirmedAllocationIds.has(row.allocationId)).length;
 
-  function submitScan(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const scanned = normalisePalletId(scanValue);
+  function processScan(rawValue: string) {
+    const scanned = normalisePalletId(rawValue);
     if (!scanned) {
       setFeedback({ kind: "error", title: "Scan a source Pallet ID", detail: "Use a Pallet ID assigned to this Pick List." });
       return;
@@ -80,6 +86,16 @@ export function PalletPickPanel({ allocations, onConfirmPick, onReportIssue }: P
     setScanValue("");
     setIssueAllocationId("");
     setFeedback(null);
+  }
+
+  function submitScan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    processScan(scanValue);
+  }
+
+  function handleCameraScan(payload: string) {
+    setCameraOpen(false);
+    processScan(payload);
   }
 
   async function confirmAllocation(row: PalletPickAllocation) {
@@ -126,11 +142,14 @@ export function PalletPickPanel({ allocations, onConfirmPick, onReportIssue }: P
   }
 
   return <section aria-labelledby="pallet-pick-title" className="space-y-3">
-    <div className="rounded-xl border border-outline-variant/50 bg-surface-white p-3 shadow-elevation-1 sm:p-4">
-      <div className="mb-3 flex items-center justify-between gap-3"><h2 id="pallet-pick-title" className="font-heading text-title-md font-bold text-on-surface">Scan and verify</h2><span className="font-label text-label-sm font-semibold text-text-grey">{confirmedCount} / {ordered.length} allocations picked</span></div>
+      <div className="rounded-xl border border-outline-variant/50 bg-surface-white p-3 shadow-elevation-1 sm:p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 id="pallet-pick-title" className="font-heading text-title-md font-bold text-on-surface">Scan source pallet</h2><span className="font-label text-label-sm font-semibold text-text-grey">{confirmedCount} / {ordered.length} allocations verified</span></div>
+      <p className="mb-3 font-body text-body-sm text-text-grey">Scan a reserved Pallet ID with the camera or a handheld scanner. Review its item, lot, location, and reserved cartons before confirming the pick.</p>
+      <button type="button" aria-expanded={cameraOpen} aria-controls="source-pallet-camera" onClick={() => setCameraOpen((open) => !open)} className="mb-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-brand-navy/25 bg-brand-navy/5 px-3 font-label text-label-sm font-bold text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"><Camera size={17} aria-hidden="true" />{cameraOpen ? "Close camera" : "Open camera scanner"}</button>
+      {cameraOpen && <div id="source-pallet-camera" className="mb-3 rounded-lg border border-outline-variant/50 bg-surface-light-grey/30 p-2"><MobileQRScanner onScan={handleCameraScan} /></div>}
       <form onSubmit={submitScan} className="flex gap-2">
         <label className="sr-only" htmlFor="source-pallet-scan">Scan source Pallet ID</label>
-        <input id="source-pallet-scan" autoFocus autoComplete="off" value={scanValue} onChange={(event) => setScanValue(event.target.value)} placeholder="Scan or enter source Pallet ID" className="min-h-12 min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-body-md text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy" />
+        <input id="source-pallet-scan" autoComplete="off" value={scanValue} onChange={(event) => setScanValue(event.target.value)} placeholder="Handheld scanner or enter Pallet ID" className="min-h-12 min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-body-md text-on-surface focus-visible:outline-2 focus-visible:outline-brand-navy" />
         <button type="submit" className="min-h-12 shrink-0 rounded-lg bg-brand-navy px-4 font-label text-body-md font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Scan</button>
       </form>
     </div>

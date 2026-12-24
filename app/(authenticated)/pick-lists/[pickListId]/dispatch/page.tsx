@@ -26,6 +26,22 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   if (pickList.status === "allocated") redirect(`/pick-lists/${pickListId}/pick`);
   if (pickList.status !== "picked" && pickList.status !== "dispatched" && pickList.status !== "cancelled") redirect(`/pick-lists/${pickListId}/pick/pallets`);
 
+  const [items, board] = await Promise.all([
+    getPickListItems(db, pickListId),
+    getPalletPickBoard(db, pickListId),
+  ]);
+
+  // Dispatch is the completion step. When physical source allocations still
+  // need confirmation, take the operator straight back to the scan surface
+  // instead of presenting a dead-end blocked panel.
+  if (pickList.status === "picked") {
+    const scanReadiness = evaluatePalletPickReadiness(
+      board.map((row) => ({ pickListItemId: row.pickListItemId, itemCode: row.customerItemCode, itemName: row.itemName, palletId: row.palletId, status: row.status, reservedCartons: row.allocatedCartons, pickedCartons: row.pickedCartons, releasedCartons: row.releasedCartons, reservedUnits: row.allocatedUnits, pickedUnits: row.pickedUnits })),
+      items.map((line) => ({ id: line.id, itemCode: line.customerItemCode ?? line.itemId, qty: line.qty })),
+    );
+    if (!scanReadiness.ready) redirect(`/pick-lists/${pickListId}/pick/pallets`);
+  }
+
   async function handleResume() {
     "use server";
     const resumed = await resumePickList(await createPageResolver(), pickListId);
@@ -44,7 +60,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     if (dispatched.ok || dispatched.errors[0] === "already_dispatched") {
       revalidatePath("/outgoing");
       revalidatePath(`/pick-lists/${pickListId}/dispatch`);
-      redirect("/outgoing");
+      redirect(`/pick-lists/${pickListId}/dispatch?result=dispatched`);
     }
     redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=${encodeURIComponent(dispatched.errors[0] ?? "dispatch_failed")}`);
   }
@@ -63,8 +79,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     <section className="mt-3 rounded-xl border border-status-pending/40 bg-surface-white p-4"><h1 className="font-heading text-title-lg font-bold">Pick List paused</h1><p className="mt-1 font-body text-body-sm text-text-grey">Reservations remain held. Resume the list to continue.</p>{pickList.pauseReason && <p className="mt-2 font-body text-body-sm"><strong>Reason:</strong> {pickList.pauseReason}</p>}<form action={handleResume} className="mt-3"><button className="min-h-11 rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Resume Pick List</button></form></section>
   </main>;
 
-  const [items, board, secondReview, latestSecondReview, pickListReviewPermission] = await Promise.all([
-    getPickListItems(db, pickListId), getPalletPickBoard(db, pickListId),
+  const [secondReview, latestSecondReview, pickListReviewPermission] = await Promise.all([
     currentApprovedPickListReview(db, pickListId, "pick_list_dispatch_review"),
     latestPickListReview(db, pickListId, "pick_list_dispatch_review"),
     requirePermission(resolver, "pick_list.approve"),
@@ -86,8 +101,6 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     expiry_acknowledgement_required: "Review the expiry acknowledgement and submit again.",
     dispatch_approval_required: "Supervisor approval of this exact pick summary is required before dispatch.",
   };
-  const blockers = readiness.incomplete;
-  const mismatchDetails = readiness.mismatchedLines.map((line) => ({ ...line, picked: board.filter((row) => row.pickListItemId === line.id).reduce((sum, row) => sum + Number(row.pickedUnits), 0) }));
   const totalCartons = board.reduce((sum, row) => sum + row.pickedCartons, 0);
   const totalUnits = board.reduce((sum, row) => sum + row.pickedUnits, 0);
   const summaryRows = [...new Map(board.map((row) => {
@@ -97,18 +110,16 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
 
   return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-4xl bg-surface-light-grey/30 px-4 py-5 pb-8 text-on-surface sm:px-6">
     <Link href={`/pick-lists/${pickListId}/pick/pallets`} className="inline-flex min-h-10 items-center gap-2 font-label text-label-sm font-semibold text-brand-navy"><ArrowLeft size={17} aria-hidden="true" />Picking</Link>
-    <header className="mt-2 flex flex-wrap items-end justify-between gap-2"><div><p className="font-label text-label-xs font-semibold uppercase tracking-wide text-text-grey">Step 2 of 2 · Dispatch</p><h1 className="font-heading text-title-lg font-bold">Review and dispatch</h1><p className="font-mono text-body-sm text-text-grey">{pickList.pickListNumber}</p></div><p className="font-label text-label-sm font-semibold text-text-grey">{isDispatched ? "Dispatch completed" : readiness.ready ? "All picks verified" : "Picking needs attention"}</p></header>
-    <nav aria-label="Pick List workflow" className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-lg border border-status-available/40 bg-status-available/5 p-2 font-label text-label-sm font-semibold"><CheckCircle2 size={16} className="mr-1 inline" aria-hidden="true" />1. Picking</div><div aria-current="step" className="rounded-lg border border-brand-navy/40 bg-surface-white p-2 font-label text-label-sm font-semibold">2. Dispatch</div></nav>
+    <header className="mt-2 flex flex-wrap items-end justify-between gap-2"><div><p className="font-label text-label-xs font-semibold uppercase tracking-wide text-text-grey">Step 3 of 3 · Complete</p><h1 className="font-heading text-title-lg font-bold">Complete dispatch</h1><p className="font-mono text-body-sm text-text-grey">{pickList.pickListNumber}</p></div><p className="font-label text-label-sm font-semibold text-text-grey">{isDispatched ? "Dispatch completed" : readiness.ready ? "All picks verified" : "Returning to pallet scan"}</p></header>
+    <nav aria-label="Pick List workflow" className="mt-3 grid grid-cols-3 gap-2"><div className="rounded-lg border border-status-available/40 bg-status-available/5 p-2 font-label text-label-xs font-semibold sm:text-label-sm"><CheckCircle2 size={16} className="mr-1 inline" aria-hidden="true" />1. Scan</div><div className="rounded-lg border border-status-available/40 bg-status-available/5 p-2 font-label text-label-xs font-semibold sm:text-label-sm"><CheckCircle2 size={16} className="mr-1 inline" aria-hidden="true" />2. Verify</div><div aria-current="step" className="rounded-lg border border-brand-navy/40 bg-surface-white p-2 font-label text-label-xs font-semibold sm:text-label-sm">3. Complete</div></nav>
 
     {actionResult === "error" && <p role="alert" className="mt-3 rounded-lg border border-status-held/40 bg-status-held/5 p-3 font-body text-body-sm">{actionMessage[actionReason ?? ""] ?? "Dispatch was not confirmed. Refresh to review the current Pick List status."}</p>}
-    {actionResult === "resumed" && <p role="status" className="mt-3 rounded-lg border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Pick List resumed. Source allocations were rechecked.</p>}
+    {(actionResult === "resumed" || actionResult === "dispatched") && <p role="status" className="mt-3 rounded-lg border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">{actionResult === "dispatched" ? "Dispatch completed and the outgoing inventory transaction was recorded." : "Pick List resumed. Source allocations were rechecked."}</p>}
     {actionResult === "released" && <p role="status" className="mt-3 rounded-lg border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Reservations released. Review the original demand and create a replacement Pick List.</p>}
 
-    {isDispatched ? <section role="status" className="mt-3 rounded-xl border border-status-available/40 bg-surface-white p-4"><h2 className="font-heading text-title-md font-bold">Dispatch confirmed</h2><p className="mt-1 font-body text-body-sm text-text-grey">The outgoing inventory transaction was committed.</p><Link href="/outgoing" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Return to Outgoing</Link></section>
+    {isDispatched ? <section role="status" className="mt-3 rounded-xl border border-status-available/40 bg-surface-white p-4"><h2 className="font-heading text-title-md font-bold">Dispatch confirmed</h2><p className="mt-1 font-body text-body-sm text-text-grey">The outgoing inventory transaction was committed.</p><Link href="/outgoing" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">View Outgoing Ledger</Link></section>
       : isCancelled ? <section role="status" className="mt-3 rounded-xl border border-outline-variant bg-surface-white p-4"><h2 className="font-heading text-title-md font-bold">Pick List is no longer active</h2><Link href="/outgoing" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-outline-variant px-4 font-label text-label-sm font-semibold">Return to Outgoing</Link></section>
       : <>
-
-        {!readiness.ready && <section role="alert" className="mt-3 rounded-xl border border-status-held/40 bg-surface-white p-3"><h2 className="font-label text-label-md font-bold">Dispatch is blocked</h2><p className="mt-1 font-body text-body-sm text-text-grey">Confirm or resolve these source allocations before dispatch.</p><ul className="mt-2 grid gap-2 md:grid-cols-2">{blockers.map((row, index) => <li key={`${row.palletId}:${row.itemCode}:${index}`} className="rounded-lg bg-status-held/5 p-2 font-body text-body-sm"><strong>{row.palletId || "Unassigned source pallet"}</strong> · {row.itemCode}<span className="block">{row.remainingCartons} cartons remain unconfirmed</span></li>)}{mismatchDetails.map((line) => <li key={`demand:${line.id}`} className="rounded-lg bg-status-held/5 p-2 font-body text-body-sm"><strong>{line.itemCode}</strong><span className="block">{line.picked.toLocaleString()} of {line.qty.toLocaleString()} units confirmed</span></li>)}</ul><Link href={`/pick-lists/${pickListId}/pick/pallets`} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-brand-navy px-3 font-label text-label-sm font-semibold text-brand-navy">Return to Picking</Link></section>}
 
         {expiryBlocked && <section role="alert" className="mt-3 rounded-xl border border-status-held/40 bg-surface-white p-3"><h2 className="font-label text-label-md font-bold">Stock cannot be released</h2><p className="mt-1 font-body text-body-sm text-text-grey">A lot is blocked by its current expiry or availability policy. Dispatch remains unavailable.</p><form action={handleExpiryRelease} className="mt-3 space-y-2"><label className="flex min-h-10 items-start gap-2 font-body text-body-sm"><input type="checkbox" name="physicallyReturned" value="yes" required className="mt-1 h-4 w-4" />I have accounted for and returned physically picked cartons.</label><label className="block font-label text-label-sm font-semibold">Reason<textarea name="reason" required maxLength={1000} className="mt-1 min-h-16 w-full rounded-lg border border-outline-variant p-2 font-body text-body-sm" /></label><button className="min-h-10 rounded-lg border border-outline-variant px-3 font-label text-label-sm font-semibold">Release reservations and review replacement stock</button></form></section>}
 
