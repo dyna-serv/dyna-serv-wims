@@ -4,6 +4,17 @@ Status: Approved
 Historical incoming import tasks are amended by [amendment-historical-import.md](amendment-historical-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-12-17
 
+## Pallet preview material and layer presentation — 2026-12-24 (Approved)
+
+- [x] Use kraft carton color and subtle wrap/carton texture with a clearly
+      visible wood pallet deck.
+- [x] Confirm uniform 10-carton packing fills the 3 × 3 bottom layer before
+      placing one carton on the second layer; preserve verified placements for
+      all other packing cases.
+- [x] Product/Operations Lead approval — User, explicit direction in chat,
+      2026-12-24.
+- [x] Technical approval — System standing approval convention, 2026-12-24.
+
 ## Sign-off
 
 - Product/Operations Lead: User, 2026-12-17.

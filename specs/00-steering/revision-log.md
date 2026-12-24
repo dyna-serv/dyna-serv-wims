@@ -4788,3 +4788,34 @@ rendered for Pick List review types. The server-side snapshot, permission,
 expiry, self-review, RLS, and transaction checks are unchanged. Apple HIG
 Layout and Accessibility topics were reviewed and applied as accessible web
 patterns within the WIMS design system.
+## 2026-12-24 — Receiving pallet preview materials and layer display
+
+The live pallet preview now uses warmer kraft carton colors, subtle carton and
+wrap texture, and a more visible wood pallet deck based on the supplied
+reference. The existing physical packing order remains authoritative: fill
+the 3 × 3 bottom layer before stacking the next layer, so a 10-carton uniform
+load shows 9 cartons below and one above. No carton counts, item records,
+dimensions, or database contents change.
+
+Reviewed Apple HIG Layout and Accessibility and local `/ui-ux-pro-max`
+responsive, contrast, and visual-element guidance. Applied these as accessible
+responsive web patterns under the approved Spec 07 workflow. No Apple-platform
+conformance is claimed.
+
+## 2026-12-24 — Receiving-aligned four-stage Dispatch
+
+The active Pick List dispatch route now uses a four-stage floor flow: picked
+materials, source Pallet ID scanning, quantity verification, and dispatch
+completion. Scans are checked against this Pick List's current picked source
+allocations and repeated or unrelated IDs are rejected. Pallet cards show
+original contents alongside the exact item/lot quantities picked for dispatch.
+Stage 2 still uses the existing atomic server command, preserving supervisor
+approval, expiry acknowledgement, current allocation checks, reservation
+release, and idempotent ledger posting. The completion screen reads its
+reference, timestamp, and operator from the confirmed outgoing transaction.
+No database objects or records were changed.
+
+Reviewed Apple HIG Layout, Accessibility, and Inputs; local `/ui-ux-pro-max`;
+the WIMS floor design plan; and Receiving's layout, scanner, and completion
+patterns. Applied them as responsive, accessible web patterns without claiming
+Apple-platform conformance.

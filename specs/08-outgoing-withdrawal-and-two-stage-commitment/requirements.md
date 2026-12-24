@@ -268,3 +268,42 @@ Decision recorded 2026-12-10 (Product Owner, in conversation).
 5. Both checkpoints SHALL be visible in the workflow. Approve/Reject controls SHALL be limited to authorized reviewers and enforced server-side.
 
 Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
+
+## Approved amendment — four-stage Receiving-aligned dispatch review (2026-12-24)
+
+This amendment supersedes the 2026-12-24 dispatch UI clarification where it
+conflicts with these steps. The dispatch floor surface presents four stages:
+
+1. **Picked Materials** summarizes the selected Pick List and its confirmed
+   source allocations, with item/lot, carton, unit, and location totals. It
+   enters without a generic blocked warning; actual exceptions remain inline.
+2. **QR Scanning** accepts camera, handheld, or manual source Pallet ID input.
+   Each scan must match a source pallet with picked cartons in this Pick List;
+   unknown, unrelated, and repeated scans are rejected. A scan identifies the
+   source pallet but never implies that every carton on it is dispatched. The
+   detailed card shows WIMS and customer item codes, description/category,
+   item-scoped lot, source location, source remaining cartons, this Pick
+   List's picked cartons, frozen SPQ, picked units, and scan status. Mixed
+   source pallets show each allocated item/lot separately.
+3. **Verification** summarizes scanned source identities and compares the
+   server-confirmed picked cartons and units against the values being sent.
+   Scan evidence does not replace or alter the existing picked-quantity,
+   source-conservation, readiness, or supervisor-approval checks. Workers can
+   return to scan or materials without losing in-page scan progress.
+4. **Complete Dispatch** uses the existing explicit, online Stage 2 command.
+   The success surface appears only after that command confirms the inventory
+   transaction and reservation release. It links to the Outgoing Ledger and
+   Picking Queue and expands per-source item/lot quantities.
+
+The scan surface is a second source-identity check for the operator. It adds
+no carton-level scan, outbound pallet identity, quantity write, inventory
+write, or independent source of truth. Final dispatch continues to revalidate
+current allocations, confirmed quantities, exact reservations, supervisor
+approval, expiry acknowledgement, and idempotency in the existing server
+transaction. No schema migration or data rewrite is required.
+
+UI review: Apple HIG Layout, Accessibility, and Inputs; local
+`/ui-ux-pro-max`; the approved WIMS floor design plan; Receiving's breadcrumb,
+step indicator, camera scan, confirmation card, and completion patterns.
+Apply relevant guidance as responsive accessible web behavior, preserving
+WIMS workflow and brand contracts; no Apple-platform conformance is claimed.

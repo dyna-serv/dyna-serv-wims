@@ -443,3 +443,34 @@ After shared server readiness passes, the floor action may submit a dispatch-rev
 UI guidance reviewed: Apple HIG Design principles, Writing, and Toolbars/navigation; `/ui-ux-pro-max`; approved floor design plan. Apply as accessible web patterns with clear workflow state and feedback, retaining the WIMS brand and Receiving layout.
 
 Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
+
+## Dispatch floor presentation — four-stage amendment (2026-12-24)
+
+The `/pick-lists/[id]/dispatch` route uses the Receiving floor workspace width,
+breadcrumb treatment, connected four-step indicator, solid card surfaces,
+scan input/camera pattern, quantity summary, and completion layout. Its stages
+are Picked Materials, QR Scanning, Verification, and Complete Dispatch. Stage
+content stays compact and mobile-first, with one full-width primary action per
+stage and a responsive desktop width.
+
+The QR step verifies the scanned source Pallet ID against current picked
+source allocations for this Pick List and displays only its exact allocated
+item/lot/carton quantities alongside the source's current remaining quantity.
+Mixed source pallets remain separate item/lot lines. Repeated or unrelated
+IDs get inline recovery feedback. Step 3 displays server-confirmed pick values
+as expected and verified quantities; it does not pretend the source scan is a
+second carton count. Scan state remains in the page while navigating between
+stages. The server action rechecks the submitted source ID set against current
+picked allocations before invoking the existing atomic dispatch command.
+
+After the command confirms dispatch, the success state shows Pick List and
+dispatch references, pallet/carton/unit totals, date, responsible personnel,
+expandable source details, and links to Outgoing Ledger and the Picking Queue.
+No success copy or screen is rendered before server confirmation. This UI
+amendment adds no database objects and does not alter the inventory ledger.
+
+Guidance reviewed: current Apple HIG Layout, Accessibility, and Inputs; local
+`/ui-ux-pro-max`; WIMS floor design plan; Receiving layout and scanner
+components. Use accessible labels, status text in addition to color, readable
+focus, keyboard and touch operation, and narrow-to-wide responsive layout as
+web patterns. Apple-specific controls are not copied.

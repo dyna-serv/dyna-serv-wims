@@ -440,3 +440,22 @@ Approval: Product Owner User, explicit request in conversation, 2026-12-24; seco
 - Reviewed Apple HIG **Accessibility**, **Layout**, and **Design Principles** for alternate input methods, responsive layout, clear control feedback, and accessible status communication. The web implementation keeps manual and handheld input beside the camera path, uses named controls and status/progress semantics, and preserves the mobile-first WIMS floor layout.
 - Applied the repository `ui-ux-pro-max` skill guidance for accessible names and keyboard access, responsive layouts without horizontal overflow, and touch targets of at least 44px.
 - The native Apple camera/navigation patterns are not applicable to this web surface; the existing WIMS camera scanner and design tokens remain authoritative.
+
+## Approved task amendment — four-stage Receiving-aligned dispatch UI (2026-12-24)
+
+- [x] Reuse Receiving layout patterns for a four-stage Picked Materials → QR
+      Scanning → Verification → Complete Dispatch flow.
+- [x] Scan and match each picked source Pallet ID to this Pick List; reject
+      unrelated and duplicate scans while showing the exact picked item/lot
+      allocations and current source remainder.
+- [x] Preserve the existing server-confirmed pick quantities, independent
+      supervisor review, expiry checks, and atomic idempotent dispatch command.
+- [x] Show completion only after the existing server command confirms dispatch;
+      include compact totals, per-source details, Outgoing Ledger and queue links.
+- [x] Avoid database schema/data changes for this UI amendment.
+- [x] Product/Operations Lead approval — User, explicit implementation request,
+      2026-12-24.
+- [x] Technical approval — System standing approval convention, 2026-12-24.
+
+Implementation and browser verification evidence remain distinct from this
+specification approval.

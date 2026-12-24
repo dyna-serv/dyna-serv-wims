@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { CartonPlacement, PalletCapacityResult } from "@/lib/receiving/pallet-capacity";
 import type { PalletVisualizationRow } from "./PalletVisualization";
 
-const cardboard = ["#c89562", "#b9875d", "#d0a475", "#ad805d", "#c59a70", "#b49470"];
+const cardboard = ["#c99b6b", "#c29160", "#d0a477", "#b98759", "#c79a6b", "#b98e63"];
 const project = (x: number, y: number, z: number): [number, number] => [(x - y) * 0.9, (x + y) * 0.38 - z * 1.1];
 const polygon = (...corners: Array<[number, number, number]>) => corners.map(([x, y, z]) => project(x, y, z).join(",")).join(" ");
 
@@ -14,6 +14,7 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
   const units = rows.reduce((sum, row) => sum + row.quantity, 0);
   const cbm = rows.reduce((sum, row) => sum + row.cartonCount * Number(row.unitCbm ?? 0), 0);
   const colors = new Map([...new Set(rows.map((row) => row.itemCode))].map((code, index) => [code, cardboard[index % cardboard.length]]));
+  const cartonPatternIds = new Map([...colors.keys()].map((code, index) => [code, `cartonKraft${index}`]));
   const placements = capacity.placements.slice().sort((a, b) => a.x + a.y - b.x - b.y || a.z - b.z);
   const { length, width } = capacity.footprintCm;
   const stackHeight = Math.max(24, capacity.stackHeightCm);
@@ -34,20 +35,37 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
     </dl>
     <svg viewBox={`${minX} ${minY} ${viewWidth} ${viewHeight}`} role="img" aria-label={`${cartons} cartons on a ${length} by ${width} centimeter pallet; ${state.toLowerCase()}`} className="mx-auto mt-3 block h-auto max-h-80 w-full max-w-lg">
       <title>Isometric pallet arrangement</title>
+      <defs>
+        {[...colors].map(([code, color]) => <pattern key={code} id={cartonPatternIds.get(code)} width="18" height="16" patternUnits="userSpaceOnUse">
+          <rect width="18" height="16" fill={color} />
+          <path d="M1 4h7M11 11h6" stroke="#8f623e" strokeOpacity=".16" strokeWidth=".55" />
+          <path d="M3 8h4M12 2h3M1 14h5" stroke="#f4ddbb" strokeOpacity=".32" strokeWidth=".7" />
+        </pattern>)}
+        <pattern id="cartonWrap" width="1" height="14" patternUnits="userSpaceOnUse">
+          <path d="M0 1h1M0 3h1M0 12h1" stroke="#fff7e9" strokeOpacity=".35" strokeWidth="1" />
+        </pattern>
+        <pattern id="palletWood" width="24" height="16" patternUnits="userSpaceOnUse">
+          <rect width="24" height="16" fill="#bd8c59" />
+          <path d="M1 3h18M5 8h17M0 13h13" stroke="#865b37" strokeOpacity=".28" strokeWidth=".7" />
+          <path d="M4 5h7M15 11h6" stroke="#e6c18f" strokeOpacity=".42" strokeWidth=".7" />
+        </pattern>
+      </defs>
       <polygon points={polygon([0, 0, -8], [length, 0, -8], [length, width, -8], [0, width, -8])} fill="#815a38" />
       <polygon points={polygon([0, width, 0], [length, width, 0], [length, width, -8], [0, width, -8])} fill="#9f7348" stroke="#765232" strokeWidth="0.8" />
       <polygon points={polygon([length, 0, 0], [length, width, 0], [length, width, -8], [length, 0, -8])} fill="#805937" stroke="#765232" strokeWidth="0.8" />
-      <polygon points={polygon([0, 0, 0], [length, 0, 0], [length, width, 0], [0, width, 0])} fill="#c59b68" stroke="#86613d" strokeWidth="1.2" />
+      <polygon points={polygon([0, 0, 0], [length, 0, 0], [length, width, 0], [0, width, 0])} fill="url(#palletWood)" stroke="#86613d" strokeWidth="1.2" />
       {[0.25, 0.5, 0.75].map((fraction) => <line key={fraction} x1={project(length * fraction, 0, 0)[0]} y1={project(length * fraction, 0, 0)[1]} x2={project(length * fraction, width, 0)[0]} y2={project(length * fraction, width, 0)[1]} stroke="#9a7046" strokeWidth="1" />)}
       {[0.13, 0.5, 0.87].map((fraction) => <polygon key={fraction} points={polygon([length * fraction - 7, width * 0.15, -8], [length * fraction + 7, width * 0.15, -8], [length * fraction + 7, width * 0.15, -14], [length * fraction - 7, width * 0.15, -14])} fill="#785334" />)}
       {placements.map((box: CartonPlacement, index) => {
         const x = box.x, y = box.y, z = box.z, l = box.length, w = box.width, h = box.height;
         const dimmed = selectedItem !== null && selectedItem !== box.itemCode;
-        const fill = colors.get(box.itemCode) ?? cardboard[0];
+        const cartonPattern = `url(#${cartonPatternIds.get(box.itemCode) ?? "cartonKraft0"})`;
         return <g key={`${box.itemCode}-${index}`} opacity={dimmed ? 0.2 : 1} className="transition-opacity motion-reduce:transition-none">
-          <polygon points={polygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill={fill} stroke="#76563d" strokeWidth="0.8" />
-          <polygon points={polygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill={fill} fillOpacity="0.72" stroke="#76563d" strokeWidth="0.8" />
-          <polygon points={polygon([x, y, z + h], [x + l, y, z + h], [x + l, y + w, z + h], [x, y + w, z + h])} fill={fill} fillOpacity="0.86" stroke="#76563d" strokeWidth="0.8" />
+          <polygon points={polygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill={cartonPattern} stroke="#76563d" strokeWidth="0.8" />
+          <polygon points={polygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill={cartonPattern} fillOpacity="0.78" stroke="#76563d" strokeWidth="0.8" />
+          <polygon points={polygon([x, y, z + h], [x + l, y, z + h], [x + l, y + w, z + h], [x, y + w, z + h])} fill={cartonPattern} fillOpacity="0.9" stroke="#76563d" strokeWidth="0.8" />
+          <polygon points={polygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill="url(#cartonWrap)" pointerEvents="none" />
+          <polygon points={polygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill="url(#cartonWrap)" fillOpacity="0.8" pointerEvents="none" />
           <line x1={project(x + l / 2, y, z + h)[0]} y1={project(x + l / 2, y, z + h)[1]} x2={project(x + l / 2, y + w, z + h)[0]} y2={project(x + l / 2, y + w, z + h)[1]} stroke="#ead3ad" strokeWidth="1.7" />
         </g>;
       })}

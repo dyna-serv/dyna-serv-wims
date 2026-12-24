@@ -39,6 +39,35 @@ Invalid scans and changed capacity leave the staged draft intact and offer refre
 - Label and confirmation: 2×2 ID-only Pallet QR; print state; source/destination scan; manifest attestation; explicit commit state.
 - Master Inventory: item/lot/location stock view with pallet links and a separate searchable Pallets register/detail.
 
+## Pallet preview visual contract — 2026-12-24
+
+The live pallet preview uses a compact isometric illustration with warm kraft
+cartons, subtle carton and stretch-wrap texture, and a visible wooden pallet
+deck. It reflects the physical packing result: fill the 3 × 3 pallet footprint
+from the bottom layer upward, so 10 uniform cartons render as 9 on the bottom
+layer and 1 on the next layer. Do not stack the first cartons vertically in
+separate columns. The visual never changes carton count, dimensions, or
+capacity validation. Mixed or non-3 × 3 arrangements continue to use their
+validated placements.
+
+Review guidance: Apple HIG Layout and Accessibility (visual hierarchy,
+adaptability, and accessible status communication); local
+`/ui-ux-pro-max` responsive, contrast, and visual-element guidance. This
+responsive web preview follows the WIMS brand and does not claim Apple-platform
+conformance.
+
+## Step 4 pallet scan summary — 2026-12-24
+
+Before the Pallet ID scanner, show a compact summary of the current pallet ID,
+carton and unit totals, destination count, and each item/lot allocation with
+its destination and carton quantity. Keep this summary visible before and
+after scanning so staff can verify the physical pallet against the saved
+placement without changing the scan or commit sequence.
+
+Review guidance: Apple HIG Feedback, Layout, and Accessibility; local
+`/ui-ux-pro-max` handheld, accessible-name, and logical reading-order guidance.
+Apply these as responsive web patterns within the WIMS design system.
+
 ## Security and audit
 
 Server actions use session-derived authorization and caller-authenticated RLS. No client-supplied ID, quantity, destination, or version is authoritative. Append events include actor, timestamp, source/document reference, item/lot quantities, location, operation, and resolution reason. Audit/history records are retained under the permanent tiered-retention policy.

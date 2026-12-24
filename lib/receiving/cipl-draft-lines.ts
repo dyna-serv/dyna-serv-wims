@@ -29,12 +29,16 @@ export type CiplDraftLine = {
 export function mapCiplParseToDraftLines(result: CiplParseResult, catalog: WrrItemOption[]): CiplDraftLine[] {
   return result.rows.map((row) => {
     const customerMatch = matchByCustomerItemCode(row.customerItemCode, catalog);
-    const match = customerMatch.status === "not_provided" ? matchItemAgainstCatalog({
+    // CIPL itemCode is the primary WIMS identity (Cust P/N). An unmatched
+    // customerItemCode (UBOT P/N) must not prevent that primary code from
+    // resolving against the enrolled catalog. A true customer-code match
+    // still takes precedence because it is the explicit cross-reference.
+    const match = customerMatch.status === "matched" ? null : matchItemAgainstCatalog({
       itemCode: row.itemCode,
       description: row.description,
-    }, catalog) : null;
+    }, catalog);
     const item = customerMatch.status === "matched" ? customerMatch.item : match?.bestMatch?.item;
-    const matched = customerMatch.status === "matched" || Boolean(customerMatch.status === "not_provided" && item && match && isAutomaticIdentity(match));
+    const matched = customerMatch.status === "matched" || Boolean(item && match && isAutomaticIdentity(match));
     const quantityUnit = isCartonUom(row.uom) || (row.expectedQty === undefined && row.packageCount !== undefined) ? "boxes" : "units";
     const documentQuantity = row.expectedQty ?? row.packageCount;
     const spq = matched && item ? item.spq : row.spq;

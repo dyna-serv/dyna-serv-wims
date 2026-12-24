@@ -24,7 +24,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { textFilterPattern } from "@/lib/table-filter-values";
-import { items } from "@/lib/db/schema/items";
+import { items, itemCategories } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
@@ -103,6 +103,7 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     internalItemCode: palletPickAllocations.itemCodeSnapshot,
     itemId: palletPickAllocations.itemId,
     itemName: items.description,
+    categoryName: itemCategories.name,
     lotId: palletPickAllocations.lotId,
     lotNumber: palletPickAllocations.lotNumberSnapshot,
     locationId: palletPickAllocations.sourceLocationId,
@@ -116,11 +117,13 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     releasedCartons: palletPickAllocations.cartonsReleased,
     pickedQty: palletPickAllocations.quantityPicked,
     status: palletPickAllocations.status,
+    originalCartons: palletContents.cartonCount,
     sourceRemaining: palletContents.remainingCartonCount,
     fifoDate: lots.createdAt,
   }).from(palletPickAllocations)
     .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
     .innerJoin(items, eq(items.id, palletPickAllocations.itemId))
+    .leftJoin(itemCategories, eq(itemCategories.id, items.categoryId))
     .innerJoin(lots, eq(lots.id, palletPickAllocations.lotId))
     .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
     .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
@@ -140,15 +143,48 @@ export async function getPalletPickBoard(db: DbLike, pickListId: string) {
     }
     return ({
     allocationId: String(row.allocationId), pickListItemId: String(row.pickListItemId), demandQty: Number(row.demandQty), customerItemCode: String(row.customerItemCode ?? "Customer item code pending"),
-    internalItemCode: String(row.internalItemCode ?? ""), itemName: String(row.itemName ?? ""), fifoRank: rankByItemLot.get(rankKey)!, lotId, lotNumber: String(row.lotNumber),
+    internalItemCode: String(row.internalItemCode ?? ""), itemName: String(row.itemName ?? ""), categoryName: String(row.categoryName ?? ""), spq: Number(row.spq ?? 1), fifoRank: rankByItemLot.get(rankKey)!, lotId, lotNumber: String(row.lotNumber),
     locationId: String(row.locationId), locationLabel: displayLocationLabel(String(row.locationLabel)) ?? String(row.locationLabel), palletId: String(row.palletId),
     allocatedCartons: Number(row.cartons), allocatedUnits: Number(row.allocatedQty),
     pickedCartons: Number(row.pickedCartons ?? 0),
     pickedUnits: Number(row.pickedQty ?? 0),
     releasedCartons: Number(row.releasedCartons ?? 0),
-    sourceRemainingCartons: Number(row.sourceRemaining), status: String(row.status),
+    sourceOriginalCartons: Number(row.originalCartons), sourceRemainingCartons: Number(row.sourceRemaining), status: String(row.status),
     });
   });
+}
+
+export async function getSourcePalletContents(db: DbLike, sourcePalletIds: string[]) {
+  if (!sourcePalletIds.length) return [];
+  const rows: Array<Record<string, unknown>> = await db.select({
+    palletId: pallets.palletId,
+    itemId: items.id,
+    internalItemCode: items.code,
+    customerItemCode: items.customerItemCode,
+    itemName: items.description,
+    categoryName: itemCategories.name,
+    lotNumber: lots.lotNumber,
+    locationLabel: locations.label,
+    cartonsAtReceipt: palletContents.cartonCount,
+    originalUnits: palletContents.quantity,
+    remainingCartons: palletContents.remainingCartonCount,
+    remainingUnits: palletContents.remainingQuantity,
+    spq: palletContents.spqSnapshot,
+  }).from(palletContents)
+    .innerJoin(pallets, eq(pallets.id, palletContents.palletId))
+    .innerJoin(items, eq(items.id, palletContents.itemId))
+    .leftJoin(itemCategories, eq(itemCategories.id, items.categoryId))
+    .innerJoin(lots, eq(lots.id, palletContents.lotId))
+    .leftJoin(locations, eq(locations.id, pallets.locationId))
+    .where(inArray(pallets.palletId, sourcePalletIds))
+    .orderBy(asc(pallets.palletId), asc(items.code), asc(lots.lotNumber));
+  return rows.map((row) => ({
+    palletId: String(row.palletId), itemId: String(row.itemId), internalItemCode: String(row.internalItemCode ?? ""),
+    customerItemCode: String(row.customerItemCode ?? ""), itemName: String(row.itemName ?? ""), categoryName: String(row.categoryName ?? ""),
+    lotNumber: String(row.lotNumber ?? ""), locationLabel: row.locationLabel ? (displayLocationLabel(String(row.locationLabel)) ?? String(row.locationLabel)) : "Location unavailable",
+    cartonsAtReceipt: Number(row.cartonsAtReceipt), originalUnits: Number(row.originalUnits), remainingCartons: Number(row.remainingCartons),
+    remainingUnits: Number(row.remainingUnits), spq: Number(row.spq),
+  }));
 }
 
 export async function getOutboundPalletBoard(db: DbLike, pickListId: string) {

@@ -110,10 +110,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const placementLines = savedAllocations.map((allocation) => {
     const content = contents.find((row) => row.id === allocation.draftContentId);
     return {
+      itemCode: content?.itemCode ?? "Unknown item",
       itemName: content?.itemName ?? "Item",
       lotNumber: content?.lotNumber ?? "Unknown lot",
       locationLabel: displayLocationLabel(allocation.locationLabel) ?? "Storage location",
       cartonCount: allocation.cartonCount,
+      quantity: allocation.cartonCount * Number(content?.spq ?? 0),
     };
   });
   const confirmedDraftId = /^[0-9a-f-]{36}$/i.test(query.confirmedDraftId ?? "") ? query.confirmedDraftId! : "";
