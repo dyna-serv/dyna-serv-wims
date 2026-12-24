@@ -12,7 +12,7 @@ import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { parties, partyRoles } from "@/lib/db/schema/parties";
-import { items } from "@/lib/db/schema/items";
+import { items, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { wrrDocuments, wrrItems } from "@/lib/db/schema/wrr";
 
 const defaultRlsDeps: RlsTransactionDeps = {
@@ -212,7 +212,6 @@ export async function seedSampleData(
             .insert(items)
             .values({
               ...item,
-              defaultSupplierPartyId: organizationIds[index],
               isPerishable: false,
               isActive: true,
             })
@@ -226,7 +225,6 @@ export async function seedSampleData(
             .update(items)
             .set({
               ...item,
-              defaultSupplierPartyId: organizationIds[index],
               isPerishable: false,
               isActive: true,
               updatedAt: new Date(),
@@ -234,6 +232,8 @@ export async function seedSampleData(
             .where(eq(items.id, itemId));
         }
         if (!itemId) throw new Error("Sample item could not be created.");
+        await db.insert(itemOrganizationLinks).values({ itemId, partyId: organizationIds[index] })
+          .onConflictDoUpdate({ target: itemOrganizationLinks.itemId, set: { partyId: organizationIds[index], updatedAt: new Date() } });
         itemIds.push(itemId);
       }
 

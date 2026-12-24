@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { getActiveSupplierParties } from "@/lib/db/queries/items";
+import { getActiveItemOrganizations } from "@/lib/db/queries/items";
 import { BulkMaterialImportForm } from "../_components/bulk-material-import-form";
 
 export default async function BulkMaterialImportPage() {
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "items.manage");
   if (permission.kind !== "authorized") notFound();
-  const organizations = (await getActiveSupplierParties(db)).filter((organization) => organization.relationship === "vmi_customer" || organization.relationship === "trading_supplier");
+  const organizations = await getActiveItemOrganizations(db);
 
   return (
     <div className="mx-auto max-w-3xl">

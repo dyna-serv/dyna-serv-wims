@@ -4,6 +4,7 @@ import { computeItemVolumes } from "./item-schema";
 export type MaterialImportRow = {
   rowNumber: number;
   code: string;
+  customerItemCode: string | null;
   name: string;
   description: string | null;
   category: string | null;
@@ -95,6 +96,7 @@ export function parseMaterialImport(buffer: Buffer): {
     rows.push({
       rowNumber: index + 1,
       code,
+      customerItemCode: text(findValue(raw, "CUSTOMER ITEM CODE", "CUSTOMER PART NUMBER", "UBOT PART NUMBER", "CUSTOMER CODE")) || null,
       name: description ?? code,
       description,
       category,

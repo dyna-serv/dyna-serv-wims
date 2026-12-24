@@ -14,7 +14,7 @@ import { db as _db } from "@/lib/db/client";
 import { createItem, updateItem, deactivateItem } from "@/lib/actions/items";
 import { loadWrrCreationDraft } from "../../receiving/new/_actions";
 import { requirePermission } from "@/lib/rbac/guard";
-import { getActiveSupplierParties, getItemCategories, getNextSuggestedItemCodes, getItemOperationalRecords } from "@/lib/db/queries/items";
+import { getActiveItemOrganizations, getItemCategories, getNextSuggestedItemCodes, getItemOperationalRecords } from "@/lib/db/queries/items";
 
 // ---------------------------------------------------------------------------
 // FormState
@@ -59,8 +59,8 @@ function parseItemFormData(formData: FormData) {
     description: nullableString(formData.get("description")),
     itemType: nullableString(formData.get("itemType")) ?? "standard",
     categoryId: nullableString(formData.get("categoryId")),
-    defaultSupplierPartyId: nullableString(
-      formData.get("defaultSupplierPartyId"),
+    organizationPartyId: nullableString(
+      formData.get("organizationPartyId"),
     ),
     uom: formData.get("uom") ?? "piece",
     currency: formData.get("currency") ?? "USD",
@@ -99,7 +99,7 @@ export async function createItemAction(
 export async function loadDraEnrollmentOptions(organizationId: string) {
   const resolver = await createPageResolver();
   if ((await requirePermission(resolver, "items.manage")).kind !== "authorized") return null;
-  const [categories, parties, codes] = await Promise.all([getItemCategories(_db), getActiveSupplierParties(_db), getNextSuggestedItemCodes(_db)]);
+  const [categories, parties, codes] = await Promise.all([getItemCategories(_db), getActiveItemOrganizations(_db), getNextSuggestedItemCodes(_db)]);
   const supplierParties = parties.filter(party => party.id === organizationId);
   return supplierParties.length ? { categories, supplierParties, ...codes } : null;
 }
@@ -146,7 +146,7 @@ export async function createWrrItemAction(
   }
   const input = parseItemFormData(formData);
   const draft = await loadWrrCreationDraft(wrrDraftId);
-  if (!draft || draft.targetLineKey !== wrrLineKey || draft.vendorPartyId !== input.defaultSupplierPartyId) {
+  if (!draft || draft.targetLineKey !== wrrLineKey || draft.vendorPartyId !== input.organizationPartyId) {
     return { error: "This WRR draft or source Organization is no longer available. Return to the WRR and open item enrollment again." };
   }
   let result: Awaited<ReturnType<typeof createItem>>;

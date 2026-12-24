@@ -8,7 +8,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import {
   getItem,
   getItemCategories,
-  getActiveSupplierParties,
+  getActiveItemOrganizations,
 } from "@/lib/db/queries/items";
 import { ItemForm } from "../../_components/item-form";
 import { updateItemAction } from "../../_actions";
@@ -30,7 +30,7 @@ export default async function EditItemPage({ params }: PageProps) {
   const [item, categories, supplierParties] = await Promise.all([
     getItem(db, itemId),
     getItemCategories(db),
-    getActiveSupplierParties(db),
+    getActiveItemOrganizations(db),
   ]);
 
   if (!item) notFound();

@@ -79,7 +79,7 @@ describe("EnrollmentPage (app/(authenticated)/enrollment/page.tsx)", () => {
     expect(source).not.toContain('<form action="/enrollment"');
     expect(source).not.toContain('id="enrollment-search"');
     expect(source).toContain("OrganizationsEnrollmentTable data={rows} canManage={canManage} search={search}");
-    expect(source).toContain("ItemsEnrollmentTable data={rows} canManage={canManage} search={search}");
+    expect(source).toContain("ItemsEnrollmentTable data={rows} total={total} canManage={canManage} search={search}");
     expect(source).toContain("LocationsEnrollmentTable data={rows} canManage={canManage} search={search}");
   });
 

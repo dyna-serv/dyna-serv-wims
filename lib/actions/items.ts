@@ -7,13 +7,16 @@
 //     §6 (Item model, Barcode immutability, Item deactivation impact)
 //   specs/00-steering/tech.md — RBAC from session, never from client params
 
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, ne, or } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { parseItemInput, checkBarcodeUpdate } from "@/lib/enrollment/item-schema";
-import { items } from "@/lib/db/schema/items";
-import { parties, partyFlowRelationships } from "@/lib/db/schema/parties";
+import { items, itemOrganizationLinks } from "@/lib/db/schema/items";
+import { parties } from "@/lib/db/schema/parties";
+import { lots } from "@/lib/db/schema/lots";
+import { wrrItems } from "@/lib/db/schema/wrr";
+import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
@@ -64,47 +67,14 @@ async function validateActiveOrganization(
   db: DbLike,
   organizationId: string,
 ): Promise<Record<string, string> | null> {
-  const baseQuery = db
-    .select({ id: parties.id, isActive: parties.isActive })
-    .from(parties);
-
-  // The production Drizzle client supports joins. Small action test doubles
-  // intentionally expose only the original party lookup chain, so retain a
-  // compatibility fallback for those doubles without weakening production
-  // validation.
-  if (typeof baseQuery.innerJoin !== "function") {
-    const legacyRows = await baseQuery.where(eq(parties.id, organizationId)).limit(1);
-    if (legacyRows.length === 0) {
-      return { defaultSupplierPartyId: "The selected Organization no longer exists. Choose an active Organization." };
-    }
-    if (!legacyRows[0].isActive) {
-      return { defaultSupplierPartyId: "The selected Organization is inactive. Choose an active Organization." };
-    }
-    return null;
-  }
-
-  const rows = await baseQuery
-    .innerJoin(
-      partyFlowRelationships,
-      eq(partyFlowRelationships.partyId, parties.id),
-    )
-    .where(
-      and(
-        eq(parties.id, organizationId),
-        eq(partyFlowRelationships.isActive, true),
-        sql`${partyFlowRelationships.relationship} IN ('trading_supplier', 'vmi_customer')`,
-      ),
-    )
-    .limit(1);
+  const rows = await db.select({ id: parties.id, isActive: parties.isActive }).from(parties)
+    .where(eq(parties.id, organizationId)).limit(1);
 
   if (rows.length === 0) {
-    return {
-      defaultSupplierPartyId:
-        "Choose an active Trading Supplier or VMI Customer Organization.",
-    };
+    return { organizationPartyId: "Choose an active Organization." };
   }
   if (!rows[0].isActive) {
-    return { defaultSupplierPartyId: "The selected Organization is inactive. Choose an active Organization." };
+    return { organizationPartyId: "The selected Organization is inactive. Choose an active Organization." };
   }
   return null;
 }
@@ -144,7 +114,7 @@ export async function createItem(
     const db = tx.db as DbLike;
     const organizationErrors = await validateActiveOrganization(
       db,
-      data.defaultSupplierPartyId!,
+      data.organizationPartyId!,
     );
     if (organizationErrors) {
       return { ok: false, fieldErrors: organizationErrors } satisfies ActionCreateResult;
@@ -183,7 +153,6 @@ export async function createItem(
         description: data.description ?? undefined,
         itemType: data.itemType ?? undefined,
         categoryId: data.categoryId ?? undefined,
-        defaultSupplierPartyId: data.defaultSupplierPartyId ?? undefined,
         uom: data.uom,
         currency: data.currency,
         spq: data.spq,
@@ -204,6 +173,8 @@ export async function createItem(
         vmiMovementCategory: data.vmiMovementCategory ?? undefined,
       })
       .returning({ id: items.id });
+
+    await db.insert(itemOrganizationLinks).values({ itemId: inserted.id, partyId: data.organizationPartyId! });
 
     return { ok: true, data: { id: inserted.id } } satisfies ActionCreateResult;
     });
@@ -270,7 +241,7 @@ export async function updateItem(
 
     const organizationErrors = await validateActiveOrganization(
       db,
-      parsed.data.defaultSupplierPartyId!,
+      parsed.data.organizationPartyId!,
     );
     if (organizationErrors) {
       return { ok: false, fieldErrors: organizationErrors } satisfies ActionResult;
@@ -294,6 +265,18 @@ export async function updateItem(
     }
 
     const row = currentRow as { id: string; barcode: string; updated_at: Date; expiryPolicy?: string };
+
+    const [currentOrganization] = await db.select({ partyId: itemOrganizationLinks.partyId })
+      .from(itemOrganizationLinks).where(eq(itemOrganizationLinks.itemId, id)).limit(1);
+    const organizationChanged = currentOrganization?.partyId !== parsed.data.organizationPartyId;
+    if (organizationChanged) {
+      const [lot] = await db.select({ id: lots.id }).from(lots).where(eq(lots.itemId, id)).limit(1);
+      const [wrr] = await db.select({ id: wrrItems.id }).from(wrrItems).where(eq(wrrItems.itemId, id)).limit(1);
+      const [transaction] = await db.select({ id: inventoryTransactions.id }).from(inventoryTransactions).where(eq(inventoryTransactions.itemId, id)).limit(1);
+      if (lot || wrr || transaction) {
+        return { ok: false, fieldErrors: { organizationPartyId: "This Organization cannot be changed because the item has inventory or operational history." } } satisfies ActionResult;
+      }
+    }
 
     // Stale-edit guard
     const dbTimestamp = row.updated_at.getTime();
@@ -359,7 +342,6 @@ export async function updateItem(
         description: data.description ?? null,
         itemType: data.itemType ?? undefined,
         categoryId: data.categoryId ?? null,
-        defaultSupplierPartyId: data.defaultSupplierPartyId ?? null,
         uom: data.uom,
         currency: data.currency,
         spq: data.spq,
@@ -384,6 +366,10 @@ export async function updateItem(
       .returning({ id: items.id });
 
     if (!updated.length) return { ok: false, error: "Not found" } satisfies ActionResult;
+    if (organizationChanged) {
+      await db.delete(itemOrganizationLinks).where(eq(itemOrganizationLinks.itemId, id));
+      await db.insert(itemOrganizationLinks).values({ itemId: id, partyId: data.organizationPartyId! });
+    }
     return { ok: true } satisfies ActionResult;
     });
   } catch (error) {

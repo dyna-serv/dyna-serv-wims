@@ -116,6 +116,8 @@ export interface DataTableProps<TData> {
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
   sourceTotalCount?: number;
+  /** Singular/plural label for the range shown beside the table controls. */
+  paginationItemLabel?: string;
   /** Hide the loaded-row summary when the parent renders shared server pagination. */
   showRowSummary?: boolean;
   pageSizeOptions?: number[];
@@ -165,6 +167,7 @@ export function DataTable<TData>({
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
+  paginationItemLabel,
   showRowSummary = true,
   pageSizeOptions = [5, 10, 20, 50],
   renderRowSubComponent,
@@ -763,6 +766,7 @@ export function DataTable<TData>({
           onPageChange={(p) => table.setPageIndex(p)}
           onPageSizeChange={(s) => table.setPageSize(s)}
           pageSizeOptions={pageSizeOptions}
+          itemLabel={paginationItemLabel}
         />
       )}
     </div>

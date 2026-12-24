@@ -18,7 +18,7 @@ export type ItemInput = {
   description?: string | null;
   itemType?: string | null;
   categoryId?: string | null;
-  defaultSupplierPartyId?: string | null;
+  organizationPartyId?: string | null;
   // UOM / packaging
   uom: "piece" | "roll" | "meter";
   currency: "USD" | "PHP";
@@ -236,15 +236,14 @@ export function parseItemInput(input: unknown): ParseResult<ItemInput> {
     }
   }
 
-  // Every enrolled item carries a default Organization reference. It is the
-  // item-level default used when downstream workflows need organization
-  // context before a received lot has its own owner record.
+  // Every item must have one explicit organization association. It is stored
+  // in item_organization_links, independently from the legacy supplier field.
   if (
-    typeof raw["defaultSupplierPartyId"] !== "string" ||
-    raw["defaultSupplierPartyId"].trim() === ""
+    typeof raw["organizationPartyId"] !== "string" ||
+    raw["organizationPartyId"].trim() === ""
   ) {
     errors.push({
-      field: "defaultSupplierPartyId",
+      field: "organizationPartyId",
       message: "Organization is required.",
     });
   }
@@ -409,9 +408,9 @@ export function parseItemInput(input: unknown): ParseResult<ItemInput> {
       raw["itemType"] !== undefined ? (raw["itemType"] as string | null) : null,
     categoryId:
       raw["categoryId"] !== undefined ? (raw["categoryId"] as string | null) : null,
-    defaultSupplierPartyId:
-      raw["defaultSupplierPartyId"] !== undefined
-        ? (raw["defaultSupplierPartyId"] as string | null)
+    organizationPartyId:
+      raw["organizationPartyId"] !== undefined
+        ? (raw["organizationPartyId"] as string | null)
         : null,
     vmiMovementCategory:
       raw["vmiMovementCategory"] !== undefined

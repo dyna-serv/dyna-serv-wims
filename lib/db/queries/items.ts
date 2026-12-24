@@ -6,7 +6,7 @@
 import { eq, ilike, or, and, isNull, isNotNull, desc, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
-import { items, itemCategories, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
+import { items, itemCategories, itemOrganizationLinks, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbLike = { select: (...args: any[]) => any };
@@ -19,6 +19,8 @@ const parentCategory = alias(itemCategories, "parent_category");
 
 export type ItemListRow = {
   categoryName?: string | null;
+  organizationCode: string | null;
+  organizationName: string | null;
   id: string;
   code: string;
   name: string;
@@ -40,6 +42,7 @@ export type ItemDetail = {
   itemType: string;
   categoryId: string | null;
   defaultSupplierPartyId: string | null;
+  organizationPartyId: string | null;
   uom: string;
   currency: string;
   buyingPrice: string | null;
@@ -83,7 +86,7 @@ export type SupplierPartyOption = {
 /** A catalog projection safe for the WRR pre-receiving form. */
 export type WrrItemOption = {
   id: string;
-  defaultSupplierPartyId: string | null;
+  organizationPartyId?: string | null;
   code: string;
   name: string;
   description: string | null;
@@ -107,7 +110,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
     const rows = (await db
       .select({
         id: items.id,
-        defaultSupplierPartyId: items.defaultSupplierPartyId,
+        organizationPartyId: sql<string | null>`(SELECT iol.party_id FROM item_organization_links iol WHERE iol.item_id = ${items.id} LIMIT 1)`,
         code: items.code,
         name: items.name,
         description: items.description,
@@ -140,7 +143,7 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
       const rows = (await db
         .select({
           id: items.id,
-          defaultSupplierPartyId: items.defaultSupplierPartyId,
+          organizationPartyId: sql<string | null>`(SELECT iol.party_id FROM item_organization_links iol WHERE iol.item_id = ${items.id} LIMIT 1)`,
           code: items.code,
           name: items.name,
           description: items.description,
@@ -185,6 +188,8 @@ export type ListItemsOpts = {
   search?: string | null;
   limit?: number;
   offset?: number;
+  /** Return the complete matching set for a client-side sortable/filterable table. */
+  includeAll?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -213,15 +218,19 @@ export async function listItems(
         ilike(items.barcode, `%${search}%`),
         ilike(items.supplierItemCode, `%${search}%`),
         ilike(items.customerItemCode, `%${search}%`),
+        ilike(parties.code, `%${search}%`),
+        ilike(parties.name, `%${search}%`),
       )
     : undefined;
 
-  const rawRows = await db
+  const query = db
     .select({
       id: items.id,
       code: items.code,
       name: items.name,
       categoryName: itemCategories.name,
+      organizationCode: parties.code,
+      organizationName: parties.name,
       barcode: items.barcode,
       uom: items.uom,
       isActive: items.isActive,
@@ -230,16 +239,22 @@ export async function listItems(
     .from(items)
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
+    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+    .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
     .where(whereClause)
-    .orderBy(desc(items.createdAt))
-    .limit(limit)
-    .offset(offset);
+    .orderBy(desc(items.createdAt));
+
+  const rawRows = opts.includeAll
+    ? await query
+    : await query.limit(limit).offset(offset);
 
   const [countRow] = await db
     .select({ count: sql<string>`count(*)` })
     .from(items)
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
+    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+    .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
     .where(whereClause);
 
   return {
@@ -281,6 +296,7 @@ export async function getItem(
       itemType: items.itemType,
       categoryId: items.categoryId,
       defaultSupplierPartyId: items.defaultSupplierPartyId,
+      organizationPartyId: sql<string | null>`(SELECT iol.party_id FROM item_organization_links iol WHERE iol.item_id = ${items.id} LIMIT 1)`,
       uom: items.uom,
       currency: items.currency,
       buyingPrice: items.buyingPrice,
@@ -375,6 +391,25 @@ export async function getActiveSupplierParties(
     sql`(${partyRoles.role}::text = 'supplier' OR ${partyFlowRelationships.relationship}::text = 'vmi_customer')`,
     new Set(["supplier"]),
   );
+}
+
+/** Active registered organizations available for item ownership. */
+export async function getActiveItemOrganizations(db: DbLike): Promise<SupplierPartyOption[]> {
+  const rows = await db.select({ id: parties.id, code: parties.code, name: parties.name, relationship: partyFlowRelationships.relationship })
+    .from(parties)
+    .leftJoin(partyFlowRelationships, and(eq(partyFlowRelationships.partyId, parties.id), eq(partyFlowRelationships.isActive, true)))
+    .where(eq(parties.isActive, true)).orderBy(parties.name);
+  const options = new Map<string, SupplierPartyOption>();
+  for (const row of rows as Array<{ id: string; code: string; name: string; relationship: string | null }>) {
+    const model = row.relationship === "vmi_customer" ? "vmi" : row.relationship === "trading_supplier" ? "trading" : undefined;
+    const previous = options.get(row.id);
+    options.set(row.id, {
+      id: row.id, code: row.code, name: row.name,
+      relationships: row.relationship ? [...new Set([...(previous?.relationships ?? []), row.relationship as SupplierPartyOption["relationship"]])] : previous?.relationships,
+      defaultInventoryModel: previous?.defaultInventoryModel ?? model as SupplierPartyOption["defaultInventoryModel"],
+    });
+  }
+  return [...options.values()];
 }
 
 /**

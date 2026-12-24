@@ -151,8 +151,6 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         <ItemsTab
           resolver={resolver}
           search={search}
-          currentPage={currentPage}
-          offset={offset}
         />
       ) : (
         <LocationsTab
@@ -199,13 +197,9 @@ async function PartiesTab({
 async function ItemsTab({
   resolver,
   search,
-  currentPage,
-  offset,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
-  currentPage: number;
-  offset: number;
 }) {
   const [canManage, itemsReadResult] = await Promise.all([
     requirePermission(resolver, "items.manage").then(
@@ -224,13 +218,12 @@ async function ItemsTab({
     );
   }
 
-  const { rows, total } = await listItems(db, { search, limit: PAGE_SIZE, offset });
+  const { rows, total } = await listItems(db, { search, includeAll: true });
 
   return (
     <div className="mt-4">
       {canManage && <div className="mb-4"><ClearAllMasterData target="material" /></div>}
-      <ItemsEnrollmentTable data={rows} canManage={canManage} search={search} />
-      <EnrollmentPages tab="items" page={currentPage} total={total} search={search} />
+      <ItemsEnrollmentTable data={rows} total={total} canManage={canManage} search={search} />
     </div>
   );
 }

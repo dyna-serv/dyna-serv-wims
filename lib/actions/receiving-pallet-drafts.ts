@@ -315,14 +315,15 @@ export async function commitReceivingPalletDraft(
           wi.manufacture_date, wi.expiry_date, wi.committed_at,
           COALESCE(c.unit_cbm_snapshot, wi.unit_cbm, i.volume_cbm) AS unit_cbm,
           COALESCE(c.unit_weight_kg_snapshot, i.weight_kg) AS weight_kg,
-          i.name, i.code, i.spq, i.is_active, i.default_supplier_party_id, i.is_perishable, i.expiry_policy,
+          i.name, i.code, i.spq, i.is_active, iol.party_id AS organization_party_id, i.is_perishable, i.expiry_policy,
           i.expiry_policy_version, i.scan_mode,i.length_cm,i.width_cm,i.height_cm,i.boxes_per_pallet
         FROM public.receiving_pallet_draft_contents c
         JOIN public.wrr_items wi ON wi.id=c.wrr_item_id
         JOIN public.items i ON i.id=c.item_id
+        LEFT JOIN public.item_organization_links iol ON iol.item_id=i.id
         WHERE c.draft_id=$1 ORDER BY c.wrr_item_id,c.lot_number FOR UPDATE OF wi`, [input.draftId]);
       if (!contents.length) return { ok: false as const, code: "invalid_status" as const };
-      if (contents.some((c) => c.committed_at != null || c.is_active !== true || c.default_supplier_party_id !== draft.vendor_party_id || Number(c.spq) !== Number(c.spq_snapshot) || (c.expected_lot && c.expected_lot !== c.lot_number))) return { ok: false as const, code: "item_not_enrolled" as const };
+      if (contents.some((c) => c.committed_at != null || c.is_active !== true || c.organization_party_id !== draft.vendor_party_id || Number(c.spq) !== Number(c.spq_snapshot) || (c.expected_lot && c.expected_lot !== c.lot_number))) return { ok: false as const, code: "item_not_enrolled" as const };
 
       const capacity = packReceivingCartons(contents.map((content) => ({
         itemCode: String(content.code), cartonCount: Number(content.carton_count),
@@ -651,16 +652,17 @@ export async function saveReceivingPalletDraft(
       for (const content of clean) {
         const line = rows(await tx.execute({
         sql: `SELECT wi.id, wi.item_id, wi.lot_number, wi.expected_qty, wi.expected_carton_count,
-                       wi.scanned_qty, wi.committed_at, i.spq, i.is_active, i.default_supplier_party_id,
+                       wi.scanned_qty, wi.committed_at, i.spq, i.is_active, iol.party_id AS organization_party_id,
                        COALESCE(wi.unit_cbm,i.volume_cbm) AS unit_cbm, i.weight_kg,
                        i.length_cm,i.width_cm,i.height_cm,i.boxes_per_pallet,i.code
                 FROM public.wrr_items wi JOIN public.items i ON i.id = wi.item_id
+                LEFT JOIN public.item_organization_links iol ON iol.item_id=i.id
                 WHERE wi.id = $1 AND wi.wrr_id = $2 FOR UPDATE OF wi`,
           params: [content.wrrItemId, input.wrrId],
         }))[0];
         if (!line) return { ok: false as const, code: "not_found" as const };
         if (Number(line.scanned_qty)>0 || (await rows(await tx.execute({sql:"SELECT 1 FROM public.receiving_pallet_scans WHERE wrr_item_id=$1 LIMIT 1",params:[content.wrrItemId]}))).length) return { ok:false as const,code:"invalid_status" as const };
-        if (line.committed_at || line.item_id !== content.itemId || line.is_active !== true || line.default_supplier_party_id !== locked.vendor_party_id || !Number.isInteger(Number(line.spq)) || Number(line.spq) < 1) {
+        if (line.committed_at || line.item_id !== content.itemId || line.is_active !== true || line.organization_party_id !== locked.vendor_party_id || !Number.isInteger(Number(line.spq)) || Number(line.spq) < 1) {
           return { ok: false as const, code: "item_not_enrolled" as const };
         }
         const expectedLot = typeof line.lot_number === "string" ? line.lot_number.trim() : "";
@@ -752,8 +754,8 @@ export async function updateReceivingPalletDraft(
       const oldByKey = new Map(oldRows.map((row) => [`${row.wrr_item_id}|${row.item_id}|${row.lot_number}`, row]));
       const capacityRows: Array<{ itemCode: string; cartonCount: number; lengthCm: number | null; widthCm: number | null; heightCm: number | null; boxesPerPallet: number | null }> = [];
       for (const row of input.contents) {
-        const line = (await runRows(tx, `SELECT wi.item_id,wi.lot_number,wi.expected_qty,wi.expected_carton_count,wi.committed_at,i.spq,i.is_active,i.default_supplier_party_id,w.vendor_party_id,i.length_cm,i.width_cm,i.height_cm,i.boxes_per_pallet,i.code FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents w ON w.id=wi.wrr_id WHERE wi.id=$1 AND wi.wrr_id=$2 FOR UPDATE OF wi`, [row.wrrItemId,draft.wrr_id]))[0];
-        if (!line || line.item_id !== row.itemId || line.committed_at || !line.is_active || line.default_supplier_party_id !== line.vendor_party_id || !Number.isInteger(Number(line.spq)) || Number(line.spq)<1) return { ok:false as const,code:"item_not_enrolled" as const };
+        const line = (await runRows(tx, `SELECT wi.item_id,wi.lot_number,wi.expected_qty,wi.expected_carton_count,wi.committed_at,i.spq,i.is_active,iol.party_id AS organization_party_id,w.vendor_party_id,i.length_cm,i.width_cm,i.height_cm,i.boxes_per_pallet,i.code FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id LEFT JOIN public.item_organization_links iol ON iol.item_id=i.id JOIN public.wrr_documents w ON w.id=wi.wrr_id WHERE wi.id=$1 AND wi.wrr_id=$2 FOR UPDATE OF wi`, [row.wrrItemId,draft.wrr_id]))[0];
+        if (!line || line.item_id !== row.itemId || line.committed_at || !line.is_active || line.organization_party_id !== line.vendor_party_id || !Number.isInteger(Number(line.spq)) || Number(line.spq)<1) return { ok:false as const,code:"item_not_enrolled" as const };
         if (line.lot_number && String(line.lot_number).trim() !== row.lotNumber.trim()) return {ok:false as const,code:"lot_mismatch" as const};
         const expected = line.expected_carton_count == null ? Number(line.expected_qty)/Number(line.spq) : Number(line.expected_carton_count);
         const sums = (await runRows(tx, `SELECT COALESCE((SELECT sum(pc.carton_count) FROM public.pallet_contents pc WHERE pc.wrr_item_id=$1),0)::int committed,COALESCE((SELECT sum(dc.carton_count) FROM public.receiving_pallet_draft_contents dc JOIN public.receiving_pallet_drafts d ON d.id=dc.draft_id WHERE dc.wrr_item_id=$1 AND d.status='staged' AND d.id<>$2),0)::int other_staged`, [row.wrrItemId,input.draftId]))[0];

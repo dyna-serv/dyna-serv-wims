@@ -14,7 +14,7 @@ export function filterReceivingItemOptions(
 
   return itemOptions.filter(
     (item) => {
-      const assignedPartyId = item.defaultSupplierPartyId?.trim().toLowerCase();
+      const assignedPartyId = item.organizationPartyId?.trim().toLowerCase();
       return Boolean(assignedPartyId) && assignedPartyId === normalizedVendorPartyId;
     },
   );

@@ -25,6 +25,7 @@ export interface TablePaginationProps {
   onPageChange: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
   pageSizeOptions?: number[];
+  itemLabel?: string;
   mobilePageInfoBesidePageSize?: boolean;
   className?: string;
 }
@@ -42,6 +43,7 @@ export function TablePagination({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [5, 10, 20, 50],
+  itemLabel,
   mobilePageInfoBesidePageSize = false,
   className = "",
 }: TablePaginationProps) {
@@ -94,9 +96,14 @@ export function TablePagination({
       {/* ── Left: Range Information & Page Size Selector ──────────────── */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="whitespace-nowrap font-mono text-xs [[data-surface=floor]_&]:text-body-md">
-          Showing <strong className="text-slate-900 dark:text-zinc-100">{startItem}</strong> to{" "}
-          <strong className="text-slate-900 dark:text-zinc-100">{endItem}</strong> of{" "}
-          <strong className="text-slate-900 dark:text-zinc-100">{totalItems}</strong> entries
+          {itemLabel ? (
+            <>Showing <strong className="text-slate-900 dark:text-zinc-100">{startItem}–{endItem}</strong> of{" "}
+              <strong className="text-slate-900 dark:text-zinc-100">{totalItems}</strong> {itemLabel}</>
+          ) : (
+            <>Showing <strong className="text-slate-900 dark:text-zinc-100">{startItem}</strong> to{" "}
+              <strong className="text-slate-900 dark:text-zinc-100">{endItem}</strong> of{" "}
+              <strong className="text-slate-900 dark:text-zinc-100">{totalItems}</strong> entries</>
+          )}
         </span>
 
         {onPageSizeChange && (

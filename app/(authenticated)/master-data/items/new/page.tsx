@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db/client";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
-import { getActiveSupplierParties, getItemCategories, getNextSuggestedItemCodes } from "@/lib/db/queries/items";
+import { getActiveItemOrganizations, getItemCategories, getNextSuggestedItemCodes } from "@/lib/db/queries/items";
 import { ItemForm } from "../_components/item-form";
 import { createItemAction } from "../_actions";
 import { createWrrItemAction } from "../_actions";
@@ -51,7 +51,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
 
   const [categories, supplierParties, suggestedCodes] = await Promise.all([
     getItemCategories(db),
-    getActiveSupplierParties(db),
+    getActiveItemOrganizations(db),
     getNextSuggestedItemCodes(db),
   ]);
 

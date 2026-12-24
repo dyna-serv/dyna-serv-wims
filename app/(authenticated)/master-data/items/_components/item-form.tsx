@@ -99,10 +99,11 @@ export function ItemForm({
   const localCategories = categories;
 
   // Organization selection & auto-assigned inventory model state
-  const [selectedPartyId, setSelectedPartyId] = useState(item?.defaultSupplierPartyId ?? initialPartyId);
+  const selectedOrganizationId = item?.organizationPartyId ?? initialPartyId;
+  const [selectedPartyId, setSelectedPartyId] = useState(selectedOrganizationId);
   const [autoAssignedInfo, setAutoAssignedInfo] = useState<string | null>(() => {
-    if (item?.defaultSupplierPartyId) {
-      const p = supplierParties.find((party) => party.id === item.defaultSupplierPartyId);
+    if (selectedOrganizationId) {
+      const p = supplierParties.find((party) => party.id === selectedOrganizationId);
       if (p?.defaultInventoryModel) {
         return `Auto-assigned from ${p.code} (${p.roles?.join(", ") || "Party Role"}): ${INVENTORY_MODEL_LABELS[p.defaultInventoryModel]}`;
       }
@@ -129,7 +130,7 @@ export function ItemForm({
     ? initialCategory.id
     : "";
   const organizationInventoryModel = supplierParties.find(
-    (party) => party.id === (item?.defaultSupplierPartyId ?? initialPartyId),
+    (party) => party.id === selectedOrganizationId,
   )?.defaultInventoryModel;
   const initialInventoryModel =
     organizationInventoryModel ?? "";
@@ -317,13 +318,13 @@ export function ItemForm({
         <div className="grid gap-4 md:grid-cols-2">
           {/* Material Origin Organization */}
           <div>
-            <label htmlFor="defaultSupplierPartyId" className="block font-label text-label text-on-surface">
+            <label htmlFor="organizationPartyId" className="block font-label text-label text-on-surface">
               Material Origin Organization{" "}
               <span aria-hidden="true" className="text-brand-red">*</span>
             </label>
             <SearchableSelect
-              id="defaultSupplierPartyId"
-              name="defaultSupplierPartyId"
+              id="organizationPartyId"
+              name="organizationPartyId"
               value={selectedPartyId}
               onChange={(e) => {
                 const partyId = e.target.value;
@@ -349,11 +350,11 @@ export function ItemForm({
               <option value="">Select organization…</option>
               {supplierParties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.code} — {p.name} ({p.relationship === "trading_supplier" ? "Trading Supplier" : p.relationship === "vmi_customer" ? "VMI Customer" : "Needs relationship review"})
+                  {p.code} — {p.name}
                 </option>
               ))}
             </SearchableSelect>
-            {fieldError("defaultSupplierPartyId")}
+            {fieldError("organizationPartyId")}
           </div>
 
           {/* Inherited Inventory Model */}

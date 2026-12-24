@@ -176,7 +176,7 @@ export function ItemSearchCombobox({
                             (Cust: {item.customerItemCode})
                           </span>
                         )}
-                        {item.defaultSupplierPartyId === vendorPartyId ? (
+                        {item.organizationPartyId === vendorPartyId ? (
                           <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-wide text-emerald-800">
                             Assigned
                           </span>

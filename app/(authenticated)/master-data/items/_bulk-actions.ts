@@ -8,8 +8,8 @@ import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { db as defaultDb } from "@/lib/db/client";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
-import { parties, partyFlowRelationships } from "@/lib/db/schema/parties";
-import { itemCategories, items } from "@/lib/db/schema/items";
+import { parties } from "@/lib/db/schema/parties";
+import { itemCategories, items, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { parseMaterialImport, type MaterialImportRow } from "@/lib/enrollment/material-import";
 
 const rlsDeps = { getAuthenticatedSession, pool: rlsPool };
@@ -47,16 +47,22 @@ async function prepareImport(partyId: string, file: unknown): Promise<{ ok: true
   const checked = await withRlsTransaction(rlsDeps, async (tx) => {
     const database = tx.db as typeof defaultDb;
     const originRows = await database.select({ id: parties.id }).from(parties)
-      .innerJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
-      .where(and(eq(parties.id, partyId), eq(parties.isActive, true), eq(partyFlowRelationships.isActive, true),
-        sql`${partyFlowRelationships.relationship} IN ('vmi_customer', 'trading_supplier')`));
-    if (originRows.length !== 1) return { ok: false as const, error: "Choose an active organization with exactly one active VMI Customer or Trading Supplier relationship." };
+      .where(and(eq(parties.id, partyId), eq(parties.isActive, true))).limit(1);
+    if (originRows.length !== 1) return { ok: false as const, error: "Choose an active Organization." };
 
     const normalizedCodes = parsed.rows.map((row) => row.code.trim().toLowerCase());
     const duplicateCodes = [...new Set(normalizedCodes.filter((code, index) => normalizedCodes.indexOf(code) !== index))];
     if (duplicateCodes.length > 0) return { ok: false as const, error: `Duplicate item codes in the file: ${duplicateCodes.slice(0, 8).join(", ")}${duplicateCodes.length > 8 ? "…" : ""}.` };
+    const normalizedCustomerCodes = parsed.rows.flatMap((row) => row.customerItemCode ? [row.customerItemCode.trim().toLowerCase()] : []);
+    const duplicateCustomerCodes = [...new Set(normalizedCustomerCodes.filter((code, index) => normalizedCustomerCodes.indexOf(code) !== index))];
+    if (duplicateCustomerCodes.length > 0) return { ok: false as const, error: `Duplicate customer item codes in the file: ${duplicateCustomerCodes.slice(0, 8).join(", ")}${duplicateCustomerCodes.length > 8 ? "…" : ""}.` };
     const existing = await database.select({ code: items.code }).from(items).where(inArray(sql<string>`lower(${items.code})`, normalizedCodes));
     if (existing.length > 0) return { ok: false as const, error: `These item codes already exist: ${existing.slice(0, 8).map((row) => row.code).join(", ")}${existing.length > 8 ? "…" : ""}.` };
+    if (normalizedCustomerCodes.length) {
+      const customerMatches = await database.select({ code: items.customerItemCode }).from(items)
+        .where(inArray(sql<string>`lower(${items.customerItemCode})`, normalizedCustomerCodes));
+      if (customerMatches.length) return { ok: false as const, error: `These customer item codes already exist: ${customerMatches.slice(0, 8).map((row) => row.code).join(", ")}.` };
+    }
     const categories = await database.select({ id: itemCategories.id, name: itemCategories.name }).from(itemCategories).orderBy(itemCategories.name).limit(500);
     return { ok: true as const, categories };
   });
@@ -111,19 +117,24 @@ export async function confirmMaterialsImport(formData: FormData): Promise<BulkIm
     if ([...selectedByRow.values()].some((id) => id === null)) return { error: "A selected category is no longer available. Refresh the category list and review again." };
     const values = rows.map((row) => ({
       code: row.code.trim(), rowNumber: row.rowNumber,
-      categoryId: selectedByRow.get(row.rowNumber) ?? (row.category ? categoryByName.get(row.category.trim().toLowerCase()) : undefined),
+      categoryId: selectedByRow.get(row.rowNumber) ?? categoryByName.get((row.category?.trim() || "N/A").toLowerCase()),
       row,
     }));
 
     const result = await withRlsTransaction(rlsDeps, async (tx) => {
       const database = tx.db as typeof defaultDb;
       const originRows = await database.select({ id: parties.id }).from(parties)
-        .innerJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
-        .where(and(eq(parties.id, partyId), eq(parties.isActive, true), eq(partyFlowRelationships.isActive, true),
-          sql`${partyFlowRelationships.relationship} IN ('vmi_customer', 'trading_supplier')`));
-      if (originRows.length !== 1) return { ok: false as const, error: "Choose an active organization with exactly one active VMI Customer or Trading Supplier relationship." };
+        .where(and(eq(parties.id, partyId), eq(parties.isActive, true))).limit(1);
+      if (originRows.length !== 1) return { ok: false as const, error: "Choose an active Organization." };
       const duplicateRows = await database.select({ code: items.code }).from(items).where(inArray(sql<string>`lower(${items.code})`, values.map((entry) => entry.code.toLowerCase())));
       if (duplicateRows.length > 0) return { ok: false as const, error: `These item codes already exist: ${duplicateRows.slice(0, 8).map((row) => row.code).join(", ")}${duplicateRows.length > 8 ? "…" : ""}.` };
+      const missingCategoryNames = [...new Set(values.filter((entry) => !entry.categoryId).map((entry) => entry.row.category?.trim() || "N/A"))];
+      for (const name of missingCategoryNames) {
+        const [category] = await database.insert(itemCategories).values({ name }).returning({ id: itemCategories.id });
+        for (const entry of values) {
+          if (!entry.categoryId && (entry.row.category?.trim() || "N/A").toLowerCase() === name.toLowerCase()) entry.categoryId = category.id;
+        }
+      }
       const categoryIds = [...new Set(values.flatMap((entry) => entry.categoryId ? [entry.categoryId] : []))];
       if (categoryIds.length > 0) {
         const validCategories = await database.select({ id: itemCategories.id }).from(itemCategories).where(inArray(itemCategories.id, categoryIds));
@@ -131,15 +142,17 @@ export async function confirmMaterialsImport(formData: FormData): Promise<BulkIm
       }
       for (let offset = 0; offset < values.length; offset += 100) {
         const chunk = values.slice(offset, offset + 100);
-        await database.insert(items).values(chunk.map(({ row, code, categoryId }) => ({
+        const inserted = await database.insert(items).values(chunk.map(({ row, code, categoryId }) => ({
           code, name: row.name, description: row.description ?? undefined, barcode: code,
-          itemType: "standard", categoryId, defaultSupplierPartyId: partyId,
+          customerItemCode: row.customerItemCode ?? undefined,
+          itemType: "standard", categoryId,
           uom: "piece", currency: "USD", spq: row.spq,
           lengthCm: row.lengthCm ?? undefined, widthCm: row.widthCm ?? undefined,
           heightCm: row.heightCm ?? undefined, volumeCm3: row.volumeCm3 ?? undefined,
           volumeCbm: row.volumeCbm, boxesPerPallet: row.boxesPerPallet ?? undefined,
           minReorderLevel: 0, isPerishable: false, isActive: true,
-        })));
+        }))).returning({ id: items.id });
+        await database.insert(itemOrganizationLinks).values(inserted.map(({ id }) => ({ itemId: id, partyId })));
       }
       return { ok: true as const, imported: rows.length };
     });

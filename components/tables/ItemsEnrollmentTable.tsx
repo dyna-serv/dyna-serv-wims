@@ -13,10 +13,12 @@ import { DeleteMasterRecord } from "./DeleteMasterRecord";
 
 export function ItemsEnrollmentTable({
   data,
+  total,
   canManage = false,
   search = "",
 }: {
   data: ItemListRow[];
+  total: number;
   canManage?: boolean;
   search?: string;
 }) {
@@ -34,6 +36,13 @@ export function ItemsEnrollmentTable({
       cell: (info) => (
         <span className="font-mono font-bold text-brand-navy">{String(info.getValue())}</span>
       ),
+    },
+
+    {
+      accessorKey: "organizationCode",
+      header: "Organization",
+      meta: { filterVariant: "multi-select", filterLabel: "Organization" },
+      cell: ({ row }) => row.original.organizationCode || row.original.organizationName || "Unassigned",
     },
 
     {
@@ -142,6 +151,11 @@ export function ItemsEnrollmentTable({
       searchLabel="Search materials"
       searchValue={tableSearch.searchValue}
       onSearchValueChange={tableSearch.onSearchValueChange}
+      initialPageSize={10}
+      pageSizeOptions={[10, 25, 50, 100]}
+      sourceTotalCount={total}
+      paginationItemLabel="items"
+      showRowSummary={false}
       stickyColumnIds={["code"]}
       title="Master Material Catalog"
       headerToolbarPlacement="below-title"
@@ -156,6 +170,7 @@ export function ItemsEnrollmentTable({
             buttonLabel="Export loaded rows"
             columns={[
               { header: "Material Code", key: "code" },
+              { header: "Organization", key: "organizationCode" },
               { header: "Category", key: "categoryName" },
               { header: "Description", key: "name" },
               { header: "UOM", key: "uom" },
