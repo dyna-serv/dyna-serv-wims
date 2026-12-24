@@ -94,22 +94,24 @@ function organizationValidationMessage(error: string): string {
 }
 
 function createWrrDatabaseErrorMessage(error: unknown): string {
-  const rootError = error instanceof Error && error.cause instanceof Error
-    ? error.cause
-    : error;
-  const databaseError = rootError as {
-    message?: unknown;
-    constraint_name?: unknown;
-    table_name?: unknown;
-  };
-  const normalized = [
-    typeof databaseError.message === "string" ? databaseError.message : String(error),
-    typeof databaseError.constraint_name === "string" ? databaseError.constraint_name : "",
-    typeof databaseError.table_name === "string" ? databaseError.table_name : "",
-  ].join(" ").toLowerCase();
+  const causes = databaseErrorLogDetails(error).causes;
+  const normalized = causes
+    .flatMap((cause) => Object.values(cause))
+    .join(" ")
+    .toLowerCase();
+  const sqlState = causes.find((cause) => cause.code)?.code;
 
   if (normalized.includes("row-level security") || normalized.includes("permission denied")) {
     return "The WRR could not be created because your receiving permission or database access is not active. Sign in again or ask an administrator to verify receiving.confirm.";
+  }
+  if (sqlState === "42P01" || sqlState === "42703") {
+    return "The WRR could not be created because the database is missing a required receiving update. Ask an administrator to apply the latest database migrations, then try again.";
+  }
+  if (sqlState === "23514") {
+    return "The WRR line does not match the selected item's current receiving requirements. Check its organization, carton quantity, and SPQ in Master Data, then try again.";
+  }
+  if (sqlState === "22003" || sqlState === "22P02") {
+    return "One WRR line contains a quantity or measurement the database cannot store. Review the carton quantity, total units, and unit CBM, then try again.";
   }
   if (normalized.includes("wrr_documents_vendor_party_id") || normalized.includes("wrr_documents") && normalized.includes("foreign key")) {
     return "The selected organization is no longer available. Refresh the page and choose an active receiving organization.";
@@ -121,7 +123,7 @@ function createWrrDatabaseErrorMessage(error: unknown): string {
     return "This WRR draft was already submitted. Refresh the page and create it again from a new form.";
   }
 
-  return "The WRR could not be created because the selected organization or line data changed. Refresh the page, reselect the organization and items, then try again.";
+  return "The WRR could not be created because the database rejected the organization or line details. Refresh the page and check the organization, item assignments, and line quantities before trying again.";
 }
 
 function databaseErrorLogDetails(error: unknown): { causes: Array<Record<string, string>> } {

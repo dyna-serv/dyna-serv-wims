@@ -738,6 +738,13 @@ export function MultiItemPickListDraft({
       ?? selectedPlanResult?.allocations
       ?? (requestedBoxes !== null ? fifoPlan : []);
     const allocatedBoxes = fifoAllocations.reduce((sum, allocation) => sum + allocation.boxes, 0);
+    const palletTraceabilityShortageBoxes = fifoAllocations.reduce((sum, { source, boxes }) => {
+      const traceableCartons = source.palletSources?.reduce(
+        (cartons, pallet) => cartons + Math.max(0, Number(pallet.availableCartons) || 0),
+        0,
+      ) ?? 0;
+      return sum + Math.max(0, boxes - traceableCartons);
+    }, 0);
     const stockShortageBoxes = requestedBoxes === null ? 0 : Math.max(0, requestedBoxes - totalAvailableBoxes);
     const allocationShortageBoxes = requestedBoxes === null ? 0 : Math.max(0, requestedBoxes - allocatedBoxes);
     const hasWholeCartonQuantity = requestedBoxes !== null;
@@ -755,6 +762,7 @@ export function MultiItemPickListDraft({
       recommendedAllocations: fifoPlan,
       allocationPlan: standardPlanResult?.plan ?? null,
       allocatedBoxes,
+      palletTraceabilityShortageBoxes,
       stockShortageBoxes,
       allocationShortageBoxes,
       totalAvailableBoxes,
@@ -882,7 +890,7 @@ export function MultiItemPickListDraft({
     const recipientPartyId = flowType === "supplies"
       ? organizationId
       : flowType === "trading" ? customerPartyId : endCustomerPartyId;
-    const prepared = details.flatMap(({ line, item, itemHasRequiredCode, requestedBoxes, fifoAllocations, hasWholeCartonQuantity, hasEnoughStock }) =>
+    const prepared = details.flatMap(({ line, item, itemHasRequiredCode, requestedBoxes, fifoAllocations, hasWholeCartonQuantity, hasEnoughStock, palletTraceabilityShortageBoxes }) =>
       fifoAllocations.map(({ source, boxes }) => {
         const customerItemCode = optionalCustomerItemCode(line.customerItemCode, source.customerItemCode);
         return {
@@ -892,14 +900,14 @@ export function MultiItemPickListDraft({
           qty: boxesToPieces(boxes, item?.spq ?? 1),
           ...(customerItemCode ? { customerItemCode } : {}),
           itemCodeIsProvisional: false,
-          valid: Boolean(item && itemHasRequiredCode && requestedBoxes !== null && hasWholeCartonQuantity && hasEnoughStock),
+          valid: Boolean(item && itemHasRequiredCode && requestedBoxes !== null && hasWholeCartonQuantity && hasEnoughStock && palletTraceabilityShortageBoxes === 0),
         };
       }),
     );
     if (
       prepared.length === 0 ||
-      details.some(({ item, itemHasRequiredCode, requestedBoxes, hasWholeCartonQuantity, hasEnoughStock }) =>
-        !item || !itemHasRequiredCode || requestedBoxes === null || !hasWholeCartonQuantity || !hasEnoughStock,
+      details.some(({ item, itemHasRequiredCode, requestedBoxes, hasWholeCartonQuantity, hasEnoughStock, palletTraceabilityShortageBoxes }) =>
+        !item || !itemHasRequiredCode || requestedBoxes === null || !hasWholeCartonQuantity || !hasEnoughStock || palletTraceabilityShortageBoxes > 0,
       ) ||
       prepared.some((line) => !line.valid)
     ) return "";
@@ -952,6 +960,8 @@ export function MultiItemPickListDraft({
               ? "Enter a positive whole-box quantity for every line."
               : lineDetails.some(({ stockShortageBoxes }) => stockShortageBoxes > 0)
                 ? "One or more lines exceed available stock. Add/receive stock or intentionally adjust the requested quantity; generation stays blocked while any shortage remains."
+              : lineDetails.some(({ palletTraceabilityShortageBoxes }) => palletTraceabilityShortageBoxes > 0)
+                ? "Available stock is missing pallet source records. Complete its pallet inventory record before creating the Pick List."
               : lineDetails.some(({ line, allocationShortageBoxes }) => line.manualSplit && allocationShortageBoxes > 0)
                 ? "Some requested boxes still need a location. Add a FIFO/FEFO location or complete the split allocation."
               : lineDetails.some(({ allocationShortageBoxes }) => allocationShortageBoxes > 0)
