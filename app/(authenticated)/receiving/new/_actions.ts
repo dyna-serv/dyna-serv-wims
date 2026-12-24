@@ -95,14 +95,42 @@ export async function refreshWrrCreationDraft(draftId: string, formData: FormDat
   const resolver = await createPageResolver();
   const permission = await requirePermission(resolver, "receiving.confirm");
   if (permission.kind !== "authorized" || !/^[0-9a-f-]{36}$/i.test(draftId) || formData.get("id") !== draftId) return false;
-  const current = await loadWrrCreationDraft(draftId);
-  if (!current) return true;
   const payload: WrrCreationDraftPayload = {};
   for (const [key, value] of formData.entries()) if (typeof value === "string") payload[key] = value;
-  if (payload.vendorPartyId !== current.vendorPartyId || payload.flowType !== current.flowType || JSON.stringify(payload).length > 1_000_000) return false;
-  await db.update(wrrCreationDrafts).set({ formPayload: payload, updatedAt: new Date() }).where(and(
-    eq(wrrCreationDrafts.id, draftId),
-    eq(wrrCreationDrafts.createdByUserId, permission.context.userId),
-  ));
-  return true;
+  if (JSON.stringify(payload).length > 1_000_000) return false;
+
+  const vendorPartyId = payload.vendorPartyId ?? "";
+  const flowType = payload.flowType;
+  if (!vendorPartyId || !["vmi", "trading", "supplies"].includes(flowType)) return true;
+  const organizations = await getActiveWrrOrganizations(db);
+  const organization = organizations.find((entry) => entry.id === vendorPartyId);
+  if (!organization || organization.defaultInventoryModel !== flowType) return true;
+
+  try {
+    const current = await loadWrrCreationDraft(draftId);
+    if (!current) {
+      const inserted = await db.insert(wrrCreationDrafts).values({
+        id: draftId,
+        createdByUserId: permission.context.userId,
+        vendorPartyId,
+        flowType: flowType as "vmi" | "trading" | "supplies",
+        formPayload: payload,
+        targetLineKey: null,
+      }).onConflictDoNothing().returning({ id: wrrCreationDrafts.id });
+      if (inserted.length === 1) return true;
+      // If another request created the row concurrently, continue through the
+      // owner check below instead of overwriting another user's draft.
+    }
+
+    const ownedDraft = current ?? await loadWrrCreationDraft(draftId);
+    if (!ownedDraft || payload.vendorPartyId !== ownedDraft.vendorPartyId || payload.flowType !== ownedDraft.flowType) return false;
+    await db.update(wrrCreationDrafts).set({ formPayload: payload, updatedAt: new Date() }).where(and(
+      eq(wrrCreationDrafts.id, draftId),
+      eq(wrrCreationDrafts.createdByUserId, permission.context.userId),
+    ));
+    return true;
+  } catch (error) {
+    console.error("WRR creation draft refresh failed", error);
+    return false;
+  }
 }

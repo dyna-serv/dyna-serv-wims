@@ -437,13 +437,21 @@ export async function createWrr(
           return { ok: false, errors: ["Expiry date is required for every perishable item."] } satisfies CreateWrrActionResult;
         }
         const spqById = new Map<string, number>(catalogRows.map((row: { id: string; spq: number }) => [row.id, positiveInteger(row.spq)] as [string, number]));
-        const quantityMismatch = persistedLines.find((line) => {
+        const quantityMismatchIndex = persistedLines.findIndex((line) => {
           const spq = line.itemId ? spqById.get(line.itemId) : undefined;
           const derived = spq === undefined ? null : exactCartonCount(line.expectedQty, spq);
           return spq !== undefined && (derived === null || (line.expectedCartonCount != null && derived !== line.expectedCartonCount));
         });
-        if (quantityMismatch) {
-          return { ok: false, errors: ["The CIPL carton quantity and total units do not match the selected item's SPQ. Review the expected quantities before staging the WRR."] } satisfies CreateWrrActionResult;
+        if (quantityMismatchIndex >= 0) {
+          const line = persistedLines[quantityMismatchIndex];
+          const spq = line.itemId ? spqById.get(line.itemId) : undefined;
+          const derived = spq === undefined ? null : exactCartonCount(line.expectedQty, spq);
+          const itemCode = line.sourceItemCode?.trim() || line.itemCode?.trim() || "item not identified";
+          const lineLabel = `Line ${quantityMismatchIndex + 1} (${itemCode})`;
+          const message = derived === null
+            ? `${lineLabel}: ${line.expectedQty} total units cannot be split into whole cartons at the enrolled SPQ of ${spq}. Correct the expected quantity or resolve the item's SPQ in Master Data.`
+            : `${lineLabel}: ${line.expectedQty} total units at SPQ ${spq} equals ${derived} cartons, but the CIPL carton count is ${line.expectedCartonCount}. Correct the carton count or total units before staging the WRR.`;
+          return { ok: false, errors: [message] } satisfies CreateWrrActionResult;
         }
       }
 
