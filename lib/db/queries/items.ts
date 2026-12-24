@@ -364,16 +364,15 @@ export async function getItemOperationalRecords(
  * value that is no longer present in the live enum makes PostgreSQL reject
  * the entire query (which previously made the WRR selector look empty).
  *
- * design.md §6 Default supplier: "queries active authorized parties whose
- * party_roles include supplier or vendor".
+ * The item-enrollment contract uses the active receiving relationship as the
+ * source of truth for both eligibility and inherited inventory model.
  */
 export async function getActiveSupplierParties(
   db: DbLike,
 ): Promise<SupplierPartyOption[]> {
   return listActivePartyOptions(
     db,
-    sql`(${partyRoles.role}::text = 'supplier' OR ${partyFlowRelationships.relationship}::text = 'vmi_customer')`,
-    new Set(["supplier"]),
+    sql`${partyFlowRelationships.relationship}::text IN ('trading_supplier', 'vmi_customer')`,
   );
 }
 
@@ -397,7 +396,7 @@ async function listActivePartyOptions(
   roleFilter: SQL<unknown>,
   allowedRoles?: ReadonlySet<string>,
 ): Promise<SupplierPartyOption[]> {
-  let rows: Array<{ id: string; code: string; name: string; role: string; relationship: string | null }>;
+  let rows: Array<{ id: string; code: string; name: string; role: string | null; relationship: string | null }>;
   let hasRelationshipJoin = false;
   try {
     const baseQuery = db
@@ -408,12 +407,14 @@ async function listActivePartyOptions(
         role: partyRoles.role,
         relationship: partyFlowRelationships.relationship,
       })
-      .from(parties)
-      .innerJoin(partyRoles, eq(partyRoles.partyId, parties.id));
-    hasRelationshipJoin = typeof baseQuery.leftJoin === "function";
+      .from(parties);
+    const roleQuery = typeof baseQuery.leftJoin === "function"
+      ? baseQuery.leftJoin(partyRoles, eq(partyRoles.partyId, parties.id))
+      : baseQuery.innerJoin(partyRoles, eq(partyRoles.partyId, parties.id));
+    hasRelationshipJoin = typeof roleQuery.leftJoin === "function";
     const relationshipQuery = hasRelationshipJoin
-      ? baseQuery.leftJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
-      : baseQuery;
+      ? roleQuery.leftJoin(partyFlowRelationships, eq(partyFlowRelationships.partyId, parties.id))
+      : roleQuery;
     rows = (await relationshipQuery.where(
         and(
           eq(parties.isActive, true),
@@ -432,7 +433,7 @@ async function listActivePartyOptions(
         id: string;
         code: string;
         name: string;
-        role: string;
+        role: string | null;
         relationship: string | null;
       }>;
   } catch (error) {
@@ -457,19 +458,19 @@ async function listActivePartyOptions(
         : role === "internal_supplies"
           ? "internal_supplies"
           : undefined;
-    if (allowedRoles && !allowedRoles.has(role) && relationship !== "vmi_customer") continue;
+    if (allowedRoles && (!role || !allowedRoles.has(role)) && relationship !== "vmi_customer") continue;
     const existing = map.get(row.id);
     if (!existing) {
       map.set(row.id, {
         id: row.id,
         code: row.code,
         name: row.name,
-        roles: [role],
+        roles: role ? [role] : [],
         relationship,
         relationships: relationship ? [relationship] : [],
       });
     } else {
-      if (!existing.roles?.includes(role)) existing.roles = [...(existing.roles ?? []), role];
+      if (role && !existing.roles?.includes(role)) existing.roles = [...(existing.roles ?? []), role];
       if (relationship && !existing.relationships?.includes(relationship)) {
         existing.relationships = [...(existing.relationships ?? []), relationship];
       }

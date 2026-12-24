@@ -4655,3 +4655,12 @@ The hard-delete action now supplies the required UUID correlation ID when it
 writes the permanent audit record. Without it, the audit insert failed before
 the database delete and the UI showed its generic deletion error. No record
 was deleted as part of this fix.
+
+## 2026-12-24 — Item origin organization selector relationship lookup
+
+The item-enrollment selector now left-joins legacy party roles and uses the
+active `trading_supplier` or `vmi_customer` relationship as the eligibility
+source, matching the approved Spec 06 contract. This prevents organizations
+with a valid active relationship but no separate legacy role row from
+disappearing from the selector. The inherited inventory model remains derived
+from that single active relationship.
