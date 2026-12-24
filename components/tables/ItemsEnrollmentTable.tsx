@@ -23,6 +23,7 @@ export function ItemsEnrollmentTable({
   filters,
   categories,
   uoms,
+  organizations,
 }: {
   data: ItemListRow[];
   canManage?: boolean;
@@ -34,6 +35,7 @@ export function ItemsEnrollmentTable({
   filters: ColumnFiltersState;
   categories: Array<{ id: string; name: string }>;
   uoms: string[];
+  organizations: Array<{ id: string; name: string }>;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -143,7 +145,22 @@ export function ItemsEnrollmentTable({
       ),
     },
 
-    // 7. Actions
+    // Organization assignment
+    {
+      accessorKey: "organizationId",
+      header: "Organization",
+      meta: {
+        filterVariant: "multi-select",
+        filterLabel: "Organization",
+        filterOptions: [
+          { value: "__unassigned__", label: "Unassigned" },
+          ...organizations.map((organization) => ({ value: organization.id, label: organization.name })),
+        ],
+      },
+      cell: ({ row }) => String(row.original.organizationName || "Unassigned"),
+    },
+
+    // 8. Actions
     {
       id: "actions",
       header: "Actions",
@@ -166,7 +183,7 @@ export function ItemsEnrollmentTable({
         );
       },
     },
-  ], [formatDate, canManage, categories, uoms]);
+  ], [formatDate, canManage, categories, uoms, organizations]);
 
   return (
     <DataTable
@@ -219,6 +236,7 @@ export function ItemsEnrollmentTable({
               { header: "Material Code", key: "code" },
               { header: "Category", key: "categoryName" },
               { header: "Description", key: "name" },
+              { header: "Organization", key: "organizationName" },
               { header: "UOM", key: "uom" },
               { header: "Status", format: (r) => (r.isActive ? "Active" : "Inactive") },
               { header: "Enrolled Date", format: (r) => new Date(r.createdAt).toISOString().split("T")[0] },

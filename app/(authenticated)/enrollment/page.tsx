@@ -26,7 +26,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
-import { getItemCategories, getItemUoms, listItems } from "@/lib/db/queries/items";
+import { getItemCategories, getItemUoms, listItemOrganizations, listItems } from "@/lib/db/queries/items";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
@@ -257,15 +257,16 @@ async function ItemsTab({
   const currentPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 100_000) : 1;
   const requestedPageSize = Number(pageSizeParam ?? PAGE_SIZE);
   const pageSize = [10, 25, 50, 100].includes(requestedPageSize) ? requestedPageSize : PAGE_SIZE;
-  const validSortColumns = new Set(["code", "categoryName", "name", "uom", "isActive", "createdAt"]);
+  const validSortColumns = new Set(["code", "categoryName", "name", "uom", "organizationId", "isActive", "createdAt"]);
   const sortId = sortParam && validSortColumns.has(sortParam) ? sortParam : "createdAt";
   const sorting: SortingState = [{ id: sortId, desc: directionParam !== "asc" }];
   const filters = parseItemFilters(filtersParam);
   const offset = (currentPage - 1) * pageSize;
-  const [{ rows, total }, categories, uoms] = await Promise.all([
+  const [{ rows, total }, categories, uoms, organizations] = await Promise.all([
     listItems(db, { search, limit: pageSize, offset, filters, sorting: sorting[0] }),
     getItemCategories(db),
     getItemUoms(db),
+    listItemOrganizations(db),
   ]);
 
   return (
@@ -282,6 +283,7 @@ async function ItemsTab({
         filters={filters}
         categories={categories}
         uoms={uoms}
+        organizations={organizations}
       />
     </div>
   );
@@ -292,12 +294,13 @@ function parseItemFilters(raw?: string): ColumnFiltersState {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const validIds = new Set(["code", "categoryName", "name", "uom", "isActive", "createdAt"]);
+    const validIds = new Set(["code", "categoryName", "name", "uom", "organizationId", "isActive", "createdAt"]);
     return parsed.flatMap((entry): ColumnFiltersState => {
       if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string" || !validIds.has(entry.id)) return [];
       const value = entry.value;
       if (entry.id === "isActive" && typeof value !== "boolean") return [];
-      if (["categoryName", "uom"].includes(entry.id) && (!Array.isArray(value) || value.some((item) => typeof item !== "string"))) return [];
+      if (["categoryName", "uom", "organizationId"].includes(entry.id) && (!Array.isArray(value) || value.some((item) => typeof item !== "string"))) return [];
+      if (entry.id === "organizationId" && (value as string[]).some((id) => id !== "__unassigned__" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) return [];
       if (["code", "name"].includes(entry.id) && typeof value !== "string") return [];
       if (entry.id === "createdAt" && (!Array.isArray(value) || value.length !== 2 || value.some((item) => typeof item !== "string"))) return [];
       return [{ id: entry.id, value }];

@@ -19,6 +19,8 @@ const parentCategory = alias(itemCategories, "parent_category");
 
 export type ItemListRow = {
   categoryName?: string | null;
+  organizationId: string | null;
+  organizationName: string | null;
   id: string;
   code: string;
   name: string;
@@ -69,6 +71,23 @@ export type CategoryOption = {
   flowType: string | null;
   parentId: string | null;
 };
+
+export type ItemOrganizationOption = { id: string; name: string };
+
+/** Organizations currently linked to at least one catalog item. */
+export async function listItemOrganizations(db: DbLike): Promise<ItemOrganizationOption[]> {
+  const rows = await db
+    .select({ id: parties.id, name: parties.name })
+    .from(itemOrganizationLinks)
+    .innerJoin(parties, eq(itemOrganizationLinks.partyId, parties.id))
+    .orderBy(parties.name);
+
+  const byId = new Map<string, ItemOrganizationOption>();
+  for (const row of rows as ItemOrganizationOption[]) {
+    byId.set(row.id, row);
+  }
+  return [...byId.values()];
+}
 
 export type SupplierPartyOption = {
   id: string;
@@ -235,6 +254,14 @@ export async function listItems(
       conditions.push(ilike(items.name, `%${filter.value.trim()}%`));
     } else if (filter.id === "uom" && values.length) {
       conditions.push(inArray(items.uom, values.flatMap((value) => value === "piece" ? ["piece", "pallet"] : [value])));
+    } else if (filter.id === "organizationId" && values.length) {
+      const organizationIds = values.filter((value) => value !== "__unassigned__");
+      const organizationFilter = organizationIds.length
+        ? inArray(itemOrganizationLinks.partyId, organizationIds)
+        : undefined;
+      conditions.push(values.includes("__unassigned__")
+        ? organizationFilter ? or(organizationFilter, isNull(itemOrganizationLinks.partyId))! : isNull(itemOrganizationLinks.partyId)
+        : organizationFilter!);
     } else if (filter.id === "isActive" && typeof filter.value === "boolean") {
       conditions.push(eq(items.isActive, filter.value));
     } else if (filter.id === "createdAt" && Array.isArray(filter.value)) {
@@ -249,6 +276,7 @@ export async function listItems(
     categoryName: itemCategories.name,
     name: items.name,
     uom: items.uom,
+    organizationId: parties.name,
     isActive: items.isActive,
     createdAt: items.createdAt,
   } as const;
@@ -262,6 +290,8 @@ export async function listItems(
       id: items.id,
       code: items.code,
       name: items.name,
+      organizationId: itemOrganizationLinks.partyId,
+      organizationName: parties.name,
       categoryName: itemCategories.name,
       barcode: items.barcode,
       uom: items.uom,
@@ -269,6 +299,8 @@ export async function listItems(
       createdAt: items.createdAt,
     })
     .from(items)
+    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+    .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
     .where(whereClause)
@@ -277,6 +309,8 @@ export async function listItems(
     .offset(offset),
     db.select({ count: sql<string>`count(*)` })
       .from(items)
+      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+      .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
       .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
       .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
       .where(whereClause),
