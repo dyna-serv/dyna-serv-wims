@@ -113,6 +113,19 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   const expiryBlocked = expiryBlockedLines.length > 0;
   const isDispatched = pickList.status === "dispatched";
   const isCancelled = pickList.status === "cancelled";
+  const [dispatchRecord] = isDispatched
+    ? await db
+        .select({
+          operator: userProfiles.displayName,
+          reference: inventoryTransactions.arReferenceNo,
+          createdAt: inventoryTransactions.createdAt,
+        })
+        .from(inventoryTransactions)
+        .leftJoin(userProfiles, eq(userProfiles.id, inventoryTransactions.performedByUserId))
+        .where(and(eq(inventoryTransactions.pickListId, pickListId), eq(inventoryTransactions.movementType, "pick")))
+        .orderBy(desc(inventoryTransactions.createdAt))
+        .limit(1)
+    : [null];
   const actionMessage: Record<string, string> = {
     pallet_pick_incomplete: "Some reserved source cartons are not confirmed. Return to Picking and scan the listed source pallet.",
     pallet_demand_mismatch: "Confirmed picks do not equal the committed item demand. Return to Picking and review the affected allocations.",
