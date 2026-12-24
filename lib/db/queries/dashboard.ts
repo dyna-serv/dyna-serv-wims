@@ -37,11 +37,25 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
     const includeFinancial = options.includeFinancial ?? true;
     const includeReceiving = options.includeReceiving ?? true;
     const includePickLists = options.includePickLists ?? true;
-    const inventoryPosition = await getInventoryPositionSummary(db);
     const comparisonEnd = new Date();
     const currentStart = new Date(comparisonEnd.valueOf() - 7 * 86_400_000);
     const previousStart = new Date(comparisonEnd.valueOf() - 14 * 86_400_000);
-    const movementRows = await db.select({
+    const [
+      inventoryPosition,
+      movementRows,
+      valuationRows,
+      [wrrPendingRow],
+      [pickActiveRow],
+      [qcPendingRow],
+      lowStockRows,
+      [heldLotsRow],
+      [qcInspectionStats],
+      [vmiAvgRateRow],
+      [tradingMarginAgg],
+      [pendingBillingAgg],
+    ] = await Promise.all([
+      getInventoryPositionSummary(db),
+      db.select({
       flowType: inventoryTransactions.flowType,
       currentInbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.createdAt} >= ${currentStart} and ${inventoryTransactions.movementType} = 'receiving' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
       previousInbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.createdAt} < ${currentStart} and ${inventoryTransactions.movementType} = 'receiving' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
@@ -52,7 +66,45 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
       lt(inventoryTransactions.createdAt, comparisonEnd),
       eq(inventoryTransactions.originType, "operational"),
       inArray(inventoryTransactions.movementType, ["receiving", "pick"]),
-    )).groupBy(inventoryTransactions.flowType);
+      )).groupBy(inventoryTransactions.flowType),
+      includeFinancial ? db
+        .select({
+          flowType: lots.flowType,
+          totalValue: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}) * coalesce(${lots.unitCost}, ${items.buyingPrice}, 0) else 0 end), 0)`,
+        })
+        .from(lots)
+        .leftJoin(lotLocationBalances, eq(lots.id, lotLocationBalances.lotId))
+        .leftJoin(items, eq(lots.itemId, items.id))
+        .groupBy(lots.flowType) : Promise.resolve([]),
+      includeReceiving ? db.select({ count: sql<number>`count(*)::int` }).from(wrrDocuments)
+        .where(inArray(wrrDocuments.status, ["staged_pending_arrival", "receiving_in_progress"])) : Promise.resolve([]),
+      includePickLists ? db.select({ count: sql<number>`count(*)::int` }).from(pickLists)
+        .where(inArray(pickLists.status, ["allocated", "picked"])) : Promise.resolve([]),
+      db.select({ count: sql<number>`count(*)::int` }).from(lots)
+        .where(inArray(lots.status, ["staged", "quarantined"])),
+      db.select({ itemId: items.id }).from(items)
+        .leftJoin(lots, eq(items.id, lots.itemId))
+        .leftJoin(lotLocationBalances, eq(lots.id, lotLocationBalances.lotId))
+        .where(sql`${items.minReorderLevel} > 0`)
+        .groupBy(items.id, items.minReorderLevel)
+        .having(sql`coalesce(sum(case when ${lots.status} = 'available' then ${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted} else 0 end), 0) <= ${items.minReorderLevel}`),
+      db.select({ count: sql<number>`count(*)::int` }).from(lots)
+        .where(inArray(lots.status, ["quarantined"])),
+      db.select({
+        total: sql<number>`count(*)::int`,
+        passed: sql<number>`count(case when ${wrrInspectionLogs.conformanceStatus} = 'conformance' then 1 end)::int`,
+      }).from(wrrInspectionLogs),
+      includeFinancial ? db.select({
+        avgRate: sql<string>`coalesce(avg(${vmiContractTerms.storageRatePerCbmDay}), 0)`,
+        clientCount: sql<number>`count(distinct ${vmiContractTerms.partyId})::int`,
+      }).from(vmiContractTerms).where(eq(vmiContractTerms.isActive, true)) : Promise.resolve([]),
+      includeFinancial ? db.select({ avgTarget: sql<string>`coalesce(avg(${tradingPolicies.marginValue}), 0)` })
+        .from(tradingPolicies) : Promise.resolve([]),
+      includeFinancial ? db.select({
+        totalAmount: sql<string>`coalesce(sum(${vmiBillingPeriods.billingStatementTotalUsd}), 0)`,
+        openCount: sql<number>`count(case when ${vmiBillingPeriods.status} = 'draft' then 1 end)::int`,
+      }).from(vmiBillingPeriods) : Promise.resolve([]),
+    ]);
     const periodComparison = (current: number, previous: number) => ({
       current,
       previous,
@@ -90,16 +142,6 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
       return [flow, { inbound, outbound, total: periodComparison(inbound.current + outbound.current, inbound.previous + outbound.previous) }];
     })) as DashboardKpiData["movementComparison"];
     // A. Valuation (Lots available quantity * items unit/buying price grouped by flow type)
-    const valuationRows = includeFinancial ? await db
-      .select({
-        flowType: lots.flowType,
-        totalValue: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 then (${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted}) * coalesce(${lots.unitCost}, ${items.buyingPrice}, 0) else 0 end), 0)`,
-      })
-      .from(lots)
-      .leftJoin(lotLocationBalances, eq(lots.id, lotLocationBalances.lotId))
-      .leftJoin(items, eq(lots.itemId, items.id))
-      .groupBy(lots.flowType) : [];
-
     let vmiValuation = 0;
     let tradingValuation = 0;
     for (const row of valuationRows) {
@@ -110,80 +152,12 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
     const totalValuation = vmiValuation + tradingValuation;
 
     // B. Floor Queues
-    const [wrrPendingRow] = includeReceiving ? await db
-      .select({
-        count: sql<number>`count(*)::int`,
-      })
-      .from(wrrDocuments)
-      .where(inArray(wrrDocuments.status, ["staged_pending_arrival", "receiving_in_progress"])) : [];
-
-    const [pickActiveRow] = includePickLists ? await db
-      .select({
-        count: sql<number>`count(*)::int`,
-      })
-      .from(pickLists)
-      .where(inArray(pickLists.status, ["allocated", "picked"])) : [];
-
-    const [qcPendingRow] = await db
-      .select({
-        count: sql<number>`count(*)::int`,
-      })
-      .from(lots)
-      .where(inArray(lots.status, ["staged", "quarantined"]));
-
-    // C. Stock Health
-    const lowStockRows = await db
-      .select({
-        itemId: items.id,
-      })
-      .from(items)
-      .leftJoin(lots, eq(items.id, lots.itemId))
-      .leftJoin(lotLocationBalances, eq(lots.id, lotLocationBalances.lotId))
-      .where(sql`${items.minReorderLevel} > 0`)
-      .groupBy(items.id, items.minReorderLevel)
-      .having(sql`coalesce(sum(case when ${lots.status} = 'available' then ${lotLocationBalances.qtyRemaining} - ${lotLocationBalances.qtyCommitted} else 0 end), 0) <= ${items.minReorderLevel}`);
-
-    const [heldLotsRow] = await db
-      .select({
-        count: sql<number>`count(*)::int`,
-      })
-      .from(lots)
-      .where(inArray(lots.status, ["quarantined"]));
-
-    const [qcInspectionStats] = await db
-      .select({
-        total: sql<number>`count(*)::int`,
-        passed: sql<number>`count(case when ${wrrInspectionLogs.conformanceStatus} = 'conformance' then 1 end)::int`,
-      })
-      .from(wrrInspectionLogs);
-
     const passRate =
       qcInspectionStats && qcInspectionStats.total > 0
         ? Number(((qcInspectionStats.passed / qcInspectionStats.total) * 100).toFixed(1))
         : 0;
 
     // D. Financial Summary
-    const [vmiAvgRateRow] = includeFinancial ? await db
-      .select({
-        avgRate: sql<string>`coalesce(avg(${vmiContractTerms.storageRatePerCbmDay}), 0)`,
-        clientCount: sql<number>`count(distinct ${vmiContractTerms.partyId})::int`,
-      })
-      .from(vmiContractTerms)
-      .where(eq(vmiContractTerms.isActive, true)) : [];
-
-    const [tradingMarginAgg] = includeFinancial ? await db
-      .select({
-        avgTarget: sql<string>`coalesce(avg(${tradingPolicies.marginValue}), 0)`,
-      })
-      .from(tradingPolicies) : [];
-
-    const [pendingBillingAgg] = includeFinancial ? await db
-      .select({
-        totalAmount: sql<string>`coalesce(sum(${vmiBillingPeriods.billingStatementTotalUsd}), 0)`,
-        openCount: sql<number>`count(case when ${vmiBillingPeriods.status} = 'draft' then 1 end)::int`,
-      })
-      .from(vmiBillingPeriods) : [];
-
     return {
       movementComparison,
       valuation: {

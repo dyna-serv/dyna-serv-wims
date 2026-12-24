@@ -162,12 +162,14 @@ export default async function Home() {
     .from(userProfiles)
     .where(eq(userProfiles.id, context.userId))
     .limit(1);
-  const profileResult = await withDashboardDataFallback(profileRowsPromise, []);
+  const [profileResult, formatPreferences] = await Promise.all([
+    withDashboardDataFallback(profileRowsPromise, []),
+    getFormatPreferences(),
+  ]);
   const profileRows = profileResult.data;
   const displayName = profileRows[0]?.displayName ?? "";
   const firstName = displayName.split(" ")[0] || "there";
 
-  const formatPreferences = await getFormatPreferences();
   const now = new Date();
   const greeting = getGreetingPeriod(now.getHours());
   const dateString = getTodayString(formatPreferences);

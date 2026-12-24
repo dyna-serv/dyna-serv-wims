@@ -36,8 +36,10 @@ export default async function AuthenticatedLayout({
   const resolver = await createPageResolver();
   // One narrow, request-cached query for everything the shell needs, instead
   // of two full settings-row reads per navigation (audit findings X7, G9).
-  const shellSettings = await getShellSettings();
-  const initialResolution = await resolver.getContext();
+  const [shellSettings, initialResolution] = await Promise.all([
+    getShellSettings(),
+    resolver.getContext(),
+  ]);
 
   return (
     <UserPreferencesProvider>
