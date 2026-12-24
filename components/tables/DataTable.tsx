@@ -149,6 +149,9 @@ export interface DataTableProps<TData> {
   compactFilterContent?: ReactNode;
   compactFilterActiveCount?: number;
   onClearCompactFilters?: () => void;
+  /** Use a bottom-docked, Apply/Cancel filter drawer on compact screens. */
+  mobileFilterDrawer?: boolean;
+  deferMobileFilterApply?: boolean;
   /** Places list controls on a full-width row below the title when toolbars are dense. */
   headerToolbarPlacement?: "inline" | "below-title";
   /** Equivalent summary content for the stacked layout, if the table needs it. */
@@ -197,6 +200,8 @@ export function DataTable<TData>({
   compactFilterContent,
   compactFilterActiveCount = 0,
   onClearCompactFilters,
+  mobileFilterDrawer = false,
+  deferMobileFilterApply = false,
   headerToolbarPlacement = "inline",
   renderMobileFooter,
   actions,
@@ -414,6 +419,8 @@ export function DataTable<TData>({
         label="Filters"
         extraActiveCount={(visibleGlobalFilter ? 1 : 0) + compactFilterActiveCount}
         onClearAll={clearAllFilters}
+        mobileDrawer={mobileFilterDrawer}
+        applyOnConfirm={deferMobileFilterApply}
       >
         {compactFilterContent}
       </TableFiltersPopover>

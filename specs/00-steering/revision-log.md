@@ -1,5 +1,24 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-24 — Master Material Catalog filters
+
+The Master Material Catalog now stages column filter edits until Apply, with
+Cancel, Escape, and outside-click dismissal. Desktop column filters use compact
+280px trigger-anchored popovers with bounded viewport positioning. Compact
+screens use a bottom-docked filter drawer. Active material filters appear as
+removable chips; Category, UOM, Status, and Organization support multi-select,
+Item Code and Description support text matching, and Created Date supports a
+date range. Filter changes reset the page while preserving the existing
+server-backed sorting and combined filtering behavior. No material records,
+schema, or import/export/enrollment/edit/delete workflows changed.
+
+Reviewed current Apple HIG Popovers, Sheets, and Modality guidance and local
+`/ui-ux-pro-max` compact-table, responsive, and accessibility guidance. Applied
+anchored wide-view popovers, a bottom-docked compact-screen drawer, explicit
+Apply/Cancel actions, and visible active-filter chips as accessible web
+patterns. No Apple-platform conformance is claimed. Static diff checks passed;
+TypeScript, browser, and deployment verification were not run.
+
 ## 2026-12-23 — Pick List creation page and FIFO review
 
 The Pick List queue now links to a dedicated New Pick List page. The creation

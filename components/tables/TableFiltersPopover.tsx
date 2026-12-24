@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Column, RowData, Table } from "@tanstack/react-table";
 import { FilterPopover } from "@/components/ui/FilterPopover";
-import { ColumnFilterControl } from "./ColumnFilter";
+import { ColumnFilterControl, ColumnFilterDraftProvider } from "./ColumnFilter";
 
 function hasValue(value: unknown): boolean {
   if (value === undefined || value === null || value === "") return false;
@@ -18,6 +18,8 @@ export function TableFiltersPopover<TData extends RowData>({
   onClearAll,
   label = "Filters",
   children,
+  applyOnConfirm = false,
+  mobileDrawer = false,
 }: {
   columns: Column<TData, unknown>[];
   table: Table<TData>;
@@ -25,16 +27,50 @@ export function TableFiltersPopover<TData extends RowData>({
   onClearAll?: () => void;
   label?: string;
   children?: ReactNode;
+  applyOnConfirm?: boolean;
+  mobileDrawer?: boolean;
 }) {
+  const [draftValues, setDraftValues] = useState<Record<string, unknown>>({});
   const activeCount = useMemo(() => columns.filter((column) => hasValue(column.getFilterValue())).length + extraActiveCount, [columns, extraActiveCount, table.getState().columnFilters]);
-  return <FilterPopover label={label} activeCount={activeCount} onClear={onClearAll ?? (() => columns.forEach((column) => column.setFilterValue(undefined)))}>
+  const startDraft = (open: boolean) => {
+    if (open) setDraftValues(Object.fromEntries(columns.map((column) => [column.id, column.getFilterValue()])));
+  };
+  const clearDraft = () => setDraftValues(Object.fromEntries(columns.map((column) => [column.id, undefined])));
+  const applyDraft = () => {
+    const columnIds = new Set(columns.map((column) => column.id));
+    const next = table.getState().columnFilters.filter((filter) => !columnIds.has(filter.id));
+    for (const column of columns) {
+      const value = draftValues[column.id];
+      if (hasValue(value)) next.push({ id: column.id, value });
+    }
+    table.setColumnFilters(next);
+  };
+  return <FilterPopover
+    label={label}
+    activeCount={activeCount}
+    onClear={applyOnConfirm ? undefined : onClearAll ?? (() => columns.forEach((column) => column.setFilterValue(undefined)))}
+    mobileDrawer={mobileDrawer}
+    showApplyActions={applyOnConfirm}
+    onApply={applyDraft}
+    onCancel={() => undefined}
+    onOpenChange={applyOnConfirm ? startDraft : undefined}
+  >
     {children}
     {columns.length > 0 && <div className={`${children ? "mt-4 border-t border-border pt-4" : ""} grid min-w-0 gap-4 sm:grid-cols-2`}>
-      {columns.map((column) => {
+      {applyOnConfirm ? <ColumnFilterDraftProvider values={draftValues} onChange={(id, value) => setDraftValues((current) => ({ ...current, [id]: value }))}>
+        {columns.map((column) => {
+          const header = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
+          const columnLabel = column.columnDef.meta?.filterLabel ?? header;
+          return <section key={column.id} aria-label={columnLabel} className="min-w-0 space-y-1.5">
+            <h3 className="font-label text-xs font-semibold text-text-secondary">{columnLabel}</h3>
+            <ColumnFilterControl column={column} table={table} />
+          </section>;
+        })}
+      </ColumnFilterDraftProvider> : columns.map((column) => {
         const header = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
-        const label = column.columnDef.meta?.filterLabel ?? header;
-        return <section key={column.id} aria-label={label} className="min-w-0 space-y-1.5">
-          <h3 className="font-label text-xs font-semibold text-text-secondary">{label}</h3>
+        const columnLabel = column.columnDef.meta?.filterLabel ?? header;
+        return <section key={column.id} aria-label={columnLabel} className="min-w-0 space-y-1.5">
+          <h3 className="font-label text-xs font-semibold text-text-secondary">{columnLabel}</h3>
           <ColumnFilterControl column={column} table={table} />
         </section>;
       })}

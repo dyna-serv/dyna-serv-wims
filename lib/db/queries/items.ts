@@ -265,8 +265,14 @@ export async function listItems(
       conditions.push(values.includes("__unassigned__")
         ? organizationFilter ? or(organizationFilter, isNull(itemOrganizationLinks.partyId))! : isNull(itemOrganizationLinks.partyId)
         : organizationFilter!);
-    } else if (filter.id === "isActive" && typeof filter.value === "boolean") {
-      conditions.push(eq(items.isActive, filter.value));
+    } else if (filter.id === "isActive") {
+      if (typeof filter.value === "boolean") {
+        conditions.push(eq(items.isActive, filter.value));
+      } else if (values.length) {
+        const includesActive = values.includes("true");
+        const includesInactive = values.includes("false");
+        if (includesActive !== includesInactive) conditions.push(eq(items.isActive, includesActive));
+      }
     } else if (filter.id === "createdAt" && Array.isArray(filter.value)) {
       const [from, to] = filter.value;
       if (typeof from === "string" && from) conditions.push(gte(items.createdAt, new Date(`${from}T00:00:00.000Z`)));

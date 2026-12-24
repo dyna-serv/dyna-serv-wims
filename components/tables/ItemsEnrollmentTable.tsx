@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ColumnDef, ColumnFiltersState, PaginationState, SortingState } from "@tanstack/react-table";
-import { Package, Plus, Upload } from "@/components/ui/icons";
+import { Package, Plus, Upload, X } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
@@ -110,8 +110,12 @@ export function ItemsEnrollmentTable({
       accessorKey: "isActive",
       header: "Status",
       meta: {
-        filterVariant: "boolean",
-        filterLabel: "Active Status",
+        filterVariant: "multi-select",
+        filterLabel: "Status",
+        filterOptions: [
+          { value: "true", label: "Active" },
+          { value: "false", label: "Inactive" },
+        ],
       },
       cell: (info) => {
         const active = Boolean(info.getValue());
@@ -185,6 +189,39 @@ export function ItemsEnrollmentTable({
     },
   ], [formatDate, canManage, categories, uoms, organizations]);
 
+  const filterChips = filters.flatMap((filter) => {
+    const labelById: Record<string, string> = {
+      code: "Item Code",
+      categoryName: "Category",
+      name: "Description",
+      uom: "UOM",
+      isActive: "Status",
+      createdAt: "Created Date",
+      organizationId: "Organization",
+    };
+    const raw = filter.value;
+    if (raw === undefined || raw === null || raw === "") return [];
+    let value = "";
+    if (filter.id === "createdAt" && Array.isArray(raw)) {
+      value = [raw[0] ? `From ${raw[0]}` : "", raw[1] ? `To ${raw[1]}` : ""].filter(Boolean).join(" · ");
+    } else if ((filter.id === "code" || filter.id === "name") && typeof raw === "object" && "query" in raw) {
+      value = String((raw as { query?: unknown }).query ?? "");
+    } else {
+      const values = (Array.isArray(raw) ? raw : [raw]).map(String);
+      value = values.map((entry) => {
+        if (filter.id === "categoryName") return entry === "__uncategorized__" ? "Uncategorized" : categories.find((option) => option.name === entry)?.name ?? entry;
+        if (filter.id === "organizationId") return entry === "__unassigned__" ? "Unassigned" : organizations.find((option) => option.id === entry)?.name ?? entry;
+        if (filter.id === "isActive") return entry === "true" ? "Active" : entry === "false" ? "Inactive" : entry;
+        return entry;
+      }).join(", ");
+    }
+    return value ? [{ id: filter.id, label: labelById[filter.id] ?? filter.id, value }] : [];
+  });
+  const activeChips = [
+    ...(search.trim() ? [{ id: "__search", label: "Search", value: search.trim() }] : []),
+    ...filterChips,
+  ];
+
   return (
     <DataTable
       columns={columns}
@@ -220,6 +257,36 @@ export function ItemsEnrollmentTable({
         }),
         onClearAll: () => updateQuery({ filters: null, search: null, page: "1" }),
       }}
+      mobileFilterDrawer
+      deferMobileFilterApply
+      headerContent={activeChips.length > 0 ? (
+        <div role="group" aria-label="Active material filters" className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-text-secondary">Filters</span>
+          {activeChips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => {
+                if (chip.id === "__search") {
+                  updateQuery({ search: null, page: "1" });
+                  return;
+                }
+                const remainingFilters = filters.filter((filter) => filter.id !== chip.id);
+                updateQuery({
+                  filters: remainingFilters.length ? JSON.stringify(remainingFilters) : null,
+                  page: "1",
+                });
+              }}
+              aria-label={`Remove ${chip.label} filter`}
+              className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border border-brand-navy/20 bg-brand-navy/5 px-2.5 text-xs font-medium text-brand-navy hover:bg-brand-navy/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+            >
+              <span className="font-semibold">{chip.label}:</span>
+              <span className="truncate">{chip.value}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      ) : undefined}
       showRowSummary={false}
       stickyColumnIds={["code"]}
       title="Master Material Catalog"
