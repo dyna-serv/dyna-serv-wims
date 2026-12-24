@@ -6,13 +6,32 @@
 //   specs/09-approval-queue/design.md §3 (Persistence model), §5 (State machine)
 //   specs/09-approval-queue/tasks.md Testing Matrix §Unit tests
 
-import { eq, and, asc, desc, sql, isNull, isNotNull } from "drizzle-orm";
+import { eq, and, asc, desc, sql, isNull, isNotNull, gt, inArray } from "drizzle-orm";
 import { aliasedTable } from "drizzle-orm/alias";
 import { approvalRequests, approvalDecisions } from "@/lib/db/schema/approvals";
 import { userProfiles } from "@/lib/db/schema/rbac";
 
 const requesterProfiles = aliasedTable(userProfiles, "approval_requester_profiles");
 const reviewerProfiles = aliasedTable(userProfiles, "approval_reviewer_profiles");
+
+/** Count current, actionable requests for the approval types this reviewer can decide. */
+export async function countActionableApprovalRequests(
+  db: DbLike,
+  approvalTypes: string[],
+  now = new Date(),
+): Promise<number> {
+  if (approvalTypes.length === 0) return 0;
+  const [row] = await db
+    .select({ count: sql<string>`count(*)` })
+    .from(approvalRequests)
+    .where(and(
+      inArray(approvalRequests.approvalType, [...new Set(approvalTypes)]),
+      eq(approvalRequests.status, "pending"),
+      isNull(approvalRequests.deletedAt),
+      gt(approvalRequests.expiryAt, now),
+    ));
+  return Number(row?.count ?? 0);
+}
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.

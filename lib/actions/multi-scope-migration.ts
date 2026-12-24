@@ -414,10 +414,10 @@ export async function stageMigration(input: StageMigrationInput): Promise<
   if (!expectedRole) return { ok: false, error: "Choose a supported import type before staging this workbook." };
   const allowedFields: Record<Exclude<MigrationImportType, "mixed">, Set<string>> = {
     organizations: new Set(["party_code", "party_name", "party_role"]),
-    items: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "spq", "uom", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]),
-    incoming: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
-    outgoing: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
-    opening_inventory: new Set(["item_code", "dsgc_item_number", "customer_item_code", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "uom"]),
+    items: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "spq", "uom", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]),
+    incoming: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
+    outgoing: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
+    opening_inventory: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "uom"]),
   };
   if (input.scopes.some((scope) => (scope.profileRole !== expectedRole && scope.profileRole !== "archive_only") || scope.importType !== input.importType || scope.columnMappings.some((mapping) => !allowedFields[input.importType as Exclude<MigrationImportType, "mixed">].has(mapping.canonicalField)))) return { ok: false, error: "This workbook contains a worksheet or field outside the selected import type. Keep unrelated worksheets for reference and review the mappings." };
   const scopeValidation = validateMigrationScopes(input.scopes, input.importType);
@@ -955,7 +955,7 @@ export async function correctMigrationSourceRow(input: {
   const userId = await authorized();
   if (!userId) return { ok: false, error: "You do not have permission to correct migration data." };
   const allowedFields = new Set([
-    "item_code", "customer_item_code", "supplier_item_code", "dsgc_item_number", "item_name", "party_code", "party_name", "party_role",
+    "item_code", "supplier_item_code", "dsgc_item_number", "item_name", "party_code", "party_name", "party_role",
     "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty",
     "spq", "uom", "zone", "rack", "level", "position", "location_type", "max_cbm_capacity",
     "commercial_invoice_no", "ar_reference_no", "reference", "price", "volume_cbm", "volume_cm3",
@@ -1383,7 +1383,6 @@ export async function commitMigration(
                   id: items.id,
                   name: items.name,
                   supplierItemCode: items.supplierItemCode,
-                  customerItemCode: items.customerItemCode,
                   dsgcItemNumber: items.dsgcItemNumber,
                   uom: items.uom,
                   volumeCbm: items.volumeCbm,
@@ -1404,7 +1403,6 @@ export async function commitMigration(
                   (itemMatches[0].name.trim().toLocaleLowerCase() !==
                     name.toLocaleLowerCase() ||
                     (String(values.supplier_item_code ?? "").trim() && String(itemMatches[0].supplierItemCode ?? "").trim().toLocaleLowerCase() !== String(values.supplier_item_code).trim().toLocaleLowerCase()) ||
-                    (String(values.customer_item_code ?? "").trim() && String(itemMatches[0].customerItemCode ?? "").trim().toLocaleLowerCase() !== String(values.customer_item_code).trim().toLocaleLowerCase()) ||
                     (String(values.dsgc_item_number ?? "").trim() && String(itemMatches[0].dsgcItemNumber ?? "").trim().toLocaleLowerCase() !== String(values.dsgc_item_number).trim().toLocaleLowerCase()) ||
                     itemMatches[0].uom.trim().toLocaleLowerCase() !==
                       uom.toLocaleLowerCase() ||
@@ -1451,7 +1449,6 @@ export async function commitMigration(
                   code,
                   name,
                   supplierItemCode: String(values.supplier_item_code ?? "").trim() || null,
-                  customerItemCode: String(values.customer_item_code ?? "").trim() || null,
                   dsgcItemNumber: String(values.dsgc_item_number ?? "").trim() || null,
                   barcode: code,
                   uom,

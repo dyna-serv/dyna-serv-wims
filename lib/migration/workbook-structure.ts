@@ -27,7 +27,6 @@ const aliases: Record<string, string[]> = {
   payment_terms: ["payment terms", "terms", "credit terms"],
   is_active: ["active", "active?", "is active"],
   notes: ["notes", "remarks", "comment"],
-  customer_item_code: ["customer part number", "customer material code", "client item code", "buyer item code", "end customer item code", "end-customer item code", "end customer part number", "end-customer part number"],
   supplier_item_code: ["supplier item code", "supplier part number", "supplier part no", "supplier material code", "vendor item code", "vendor part number"],
   dsgc_item_number: ["dsgc item number", "dsgc part number", "dsgc part no", "company item number", "company part number", "internal dsgc number"],
   item_code: ["item code", "item id", "item ref", "item no", "item number", "sku", "product code", "product no", "material no", "stock code", "article number"],
@@ -60,12 +59,10 @@ const aliases: Record<string, string[]> = {
   price: ["price", "unit price", "unit cost", "selling price", "sell price", "sales rate", "rate", "unit rate"],
 };
 
-/** Resolve common customer-code headers without conflating them with WIMS identity. */
+/** Customer item code is entered on WRRs, not imported into item enrollment. */
 export function modelAwareMappingField(header: string, model: MigrationInventoryModel): string | null {
   void model;
-  const normalized = header.toLocaleLowerCase().replaceAll("-", " ").replace(/[^a-z0-9]+/g, " ").trim();
-  if (/\bend customer\b/.test(normalized) || /\bbuyer item code\b/.test(normalized)) return "customer_item_code";
-  if (/^customer item code$/.test(normalized)) return "customer_item_code";
+  void header;
   return null;
 }
 
@@ -100,9 +97,6 @@ function looksLikeItemCode(value: string): boolean {
 
 function suggestField(header: string, values: string[], sheetName: string, role?: MigrationSheetRole, allHeaders: string[] = []): { field: string; confidence: "high" | "review"; reason: string } | null {
   const normalized = key(header);
-  if (/^(customer|client|buyer) (item|material|part|product) (code|id|number|no)$/.test(normalized)) {
-    return { field: "customer_item_code", confidence: "review", reason: "This is a customer reference. Keep it separate from the WIMS primary item code for every inventory model." };
-  }
   const sheetKey = key(sheetName);
   const headerKeys = allHeaders.map(key);
   const partyMaster = role === "master_data" && (/party|supplier|vendor|customer|client|organization|organisation|account/.test(sheetKey) || headerKeys.some((value) => ["party role", "supplier type", "vendor type", "customer type", "party type", "role"].includes(value)));

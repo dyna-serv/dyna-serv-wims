@@ -3,7 +3,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, ChevronDown, ChevronLeft, Keyboard, PanelLeftClose, PanelLeftOpen, Settings, Wifi, WifiOff } from "@/components/ui/icons";
@@ -187,22 +187,22 @@ export function ShellChrome({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const refreshApprovals = () => {
+  const refreshApprovals = useCallback(() => {
     resolveShellPendingApprovalCount()
       .then((count) => {
         setPendingApprovalCount(count);
       })
       .catch(() => {});
-  };
+  }, []);
 
-  const refreshNotifications = () => {
+  const refreshNotifications = useCallback(() => {
     resolveShellNotifications()
       .then((result) => {
         setUnreadCount(result.unreadCount);
         setNotifications(result.notifications);
       })
       .catch(() => {});
-  };
+  }, []);
 
   useEffect(() => {
     refreshApprovals();
@@ -215,7 +215,7 @@ export function ShellChrome({ children }: { children: ReactNode }) {
     }, 30000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [pathname, refreshApprovals, refreshNotifications]);
 
   useEffect(() => {
     if (!isNotificationPanelOpen) return;

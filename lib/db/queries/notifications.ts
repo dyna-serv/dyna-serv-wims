@@ -18,9 +18,10 @@
 // through withRlsTransaction (lib/db/rls-transaction.ts), as
 // lib/actions/notifications.ts's markNotificationReadAction does.
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb } from "@/lib/db/client";
 import { notifications } from "@/lib/db/schema/notifications";
+import { approvalRequests } from "@/lib/db/schema/approvals";
 
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.
@@ -44,6 +45,24 @@ export type NotificationRow = {
   expiresAt: Date | null;
 };
 
+function currentSourceCondition(executor: DbLike, now: Date) {
+  return or(
+    isNull(notifications.sourceType),
+    ne(notifications.sourceType, "approval"),
+    exists(
+      executor
+        .select({ id: approvalRequests.id })
+        .from(approvalRequests)
+        .where(and(
+          eq(approvalRequests.id, notifications.sourceId),
+          eq(approvalRequests.status, "pending"),
+          isNull(approvalRequests.deletedAt),
+          gt(approvalRequests.expiryAt, now),
+        )),
+    ),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // getUnreadNotificationCount
 // ---------------------------------------------------------------------------
@@ -66,6 +85,7 @@ export async function getUnreadNotificationCount(
       and(
         eq(notifications.recipientUserId, userId),
         isNull(notifications.readAt),
+        currentSourceCondition(executor, new Date()),
       ),
     );
 
@@ -102,7 +122,7 @@ export async function listRecentNotifications(
       expiresAt: notifications.expiresAt,
     })
     .from(notifications)
-    .where(eq(notifications.recipientUserId, userId))
+    .where(and(eq(notifications.recipientUserId, userId), currentSourceCondition(executor, new Date())))
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
 

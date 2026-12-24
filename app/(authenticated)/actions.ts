@@ -25,7 +25,7 @@
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { db } from "@/lib/db/client";
 import { requirePermission } from "@/lib/rbac/guard";
-import { listPendingApprovalRequests } from "@/lib/db/queries/approvals";
+import { countActionableApprovalRequests } from "@/lib/db/queries/approvals";
 import type { AuthorizationResolution } from "@/lib/rbac/session";
 import type { NotificationRow } from "@/lib/db/queries/notifications";
 import { redirect } from "next/navigation";
@@ -37,9 +37,19 @@ export async function resolveShellAuthorization(): Promise<AuthorizationResoluti
 
 export async function resolveShellPendingApprovalCount(): Promise<number> {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "fifo_override.approve");
-  if (permission.kind !== "authorized") return 0;
-  return (await listPendingApprovalRequests(db, { limit: 1, offset: 0 })).total;
+  const [fifo, physicalFit, recovery, pickList] = await Promise.all([
+    requirePermission(resolver, "fifo_override.approve"),
+    requirePermission(resolver, "receiving_physical_fit.approve"),
+    requirePermission(resolver, "pick_recovery.approve"),
+    requirePermission(resolver, "pick_list.approve"),
+  ]);
+  const allowedTypes = [
+    ...(fifo.kind === "authorized" ? ["fifo_override"] : []),
+    ...(physicalFit.kind === "authorized" ? ["receiving_physical_fit"] : []),
+    ...(recovery.kind === "authorized" ? ["outbound_source_discrepancy"] : []),
+    ...(pickList.kind === "authorized" ? ["pick_list_initial_review", "pick_list_dispatch_review"] : []),
+  ];
+  return countActionableApprovalRequests(db, allowedTypes);
 }
 
 // Backs the sidebar/tab-bar identity card (real display name + role label

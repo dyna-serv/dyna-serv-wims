@@ -77,6 +77,7 @@ import {
   validateVmiEndCustomer,
 } from "@/lib/organizations/relationship-contract";
 import { defaultWithdrawalPackPolicy } from "@/lib/withdrawal/spq-policy";
+import { wrrItems } from "@/lib/db/schema/wrr";
 import { postgresErrorDetails } from "@/lib/actions/receiving-pallet-error";
 
 const defaultRlsDeps: RlsTransactionDeps = {
@@ -216,7 +217,7 @@ export async function requestFifoOverride(
           qtyCommitted: lotLocationBalances.qtyCommitted,
           itemId: items.id,
           itemCode: items.code,
-          customerItemCode: items.customerItemCode,
+          customerItemCode: wrrItems.customerItemCode,
           organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
@@ -235,6 +236,7 @@ export async function requestFifoOverride(
         .from(lotLocationBalances)
         .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
         .innerJoin(items, eq(items.id, lots.itemId))
+        .leftJoin(wrrItems, eq(wrrItems.id, lots.wrrItemId))
         .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
         .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
         .where(and(
@@ -508,7 +510,7 @@ export async function commitWithdrawal(
           // only as a per-release reference. Trading uses its immutable rate
           // card snapshot below; Supplies intentionally has no price.
           sellingPrice: items.sellingPrice,
-          customerItemCode: items.customerItemCode,
+          customerItemCode: wrrItems.customerItemCode,
           dsgcItemNumber: items.dsgcItemNumber,
           supplierItemCode: items.supplierItemCode,
           organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
@@ -529,6 +531,7 @@ export async function commitWithdrawal(
         .from(lotLocationBalances)
         .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
         .innerJoin(items, eq(items.id, lots.itemId))
+        .leftJoin(wrrItems, eq(wrrItems.id, lots.wrrItemId))
         .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
         .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
         .where(and(

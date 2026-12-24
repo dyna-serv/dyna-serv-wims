@@ -548,21 +548,6 @@ export function ItemForm({
             </div>
           )}
 
-          <div>
-            <label htmlFor="customerItemCode" className="block font-label text-label text-on-surface">
-              Customer Item Code
-            </label>
-            <input
-              id="customerItemCode"
-              name="customerItemCode"
-              type="text"
-              maxLength={100}
-              {...draft.bind("customerItemCode", item?.customerItemCode ?? initialValues.customerItemCode ?? "")}
-              placeholder="e.g. CUST-PART-001"
-              className={inputClass("customerItemCode")}
-            />
-          </div>
-
           {inventoryModel !== "vmi" && inventoryModel !== "trading" && (
             <div>
               <label htmlFor="dsgcItemNumber-secondary" className="block font-label text-label text-on-surface">

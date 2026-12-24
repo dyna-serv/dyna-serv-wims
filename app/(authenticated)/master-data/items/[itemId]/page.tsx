@@ -105,14 +105,6 @@ export default async function ItemDetailPage({ params, searchParams }: PageProps
           </div>
           <div>
             <dt className="font-label text-label text-text-grey">
-              Customer Item Code
-            </dt>
-            <dd className="mt-1 font-mono text-mono-md text-on-surface">
-              {item.customerItemCode ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-label text-label text-text-grey">
               DSGC Item Number
             </dt>
             <dd className="mt-1 font-mono text-mono-md text-on-surface">

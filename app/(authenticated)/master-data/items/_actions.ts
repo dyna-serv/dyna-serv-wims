@@ -54,7 +54,7 @@ function parseItemFormData(formData: FormData) {
     name: formData.get("name"),
     barcode: formData.get("barcode"),
     supplierItemCode: nullableString(formData.get("supplierItemCode")),
-    customerItemCode: nullableString(formData.get("customerItemCode")),
+    customerItemCode: undefined,
     dsgcItemNumber: nullableString(formData.get("dsgcItemNumber")),
     description: nullableString(formData.get("description")),
     itemType: nullableString(formData.get("itemType")) ?? "standard",
