@@ -450,8 +450,7 @@ export function WrrLineItems({
                   name={`line_${index}_customerItemCode`}
                   value={line.customerItemCode}
                   onChange={(e) => updateLine(index, "customerItemCode", e.target.value)}
-                  placeholder="Customer SKU / reference"
-                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-light-grey px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
             </div>
@@ -462,7 +461,7 @@ export function WrrLineItems({
                 <label htmlFor={`line-${index}-lotNumber`} className="block min-h-6 font-label text-label text-text-grey">Lot Number</label>
                 <input id={`line-${index}-lotNumber`} value={line.lotNumber} onChange={(event) => updateLine(index, "lotNumber", event.target.value)} maxLength={100} className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy" />
                 <label htmlFor={`line-${index}-ipNumber`} className="mt-2 block min-h-6 font-label text-label text-text-grey">IP Number</label>
-                <input id={`line-${index}-ipNumber`} value={line.ipNumber} onChange={(event) => updateLine(index, "ipNumber", event.target.value)} maxLength={100} placeholder="Optional" className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy" />
+                <input id={`line-${index}-ipNumber`} value={line.ipNumber} onChange={(event) => updateLine(index, "ipNumber", event.target.value)} maxLength={100} className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy" />
               </div>
               {/* Col 1: Manufacturing Date */}
               <div className="flex min-w-0 flex-col">
@@ -509,7 +508,6 @@ export function WrrLineItems({
                   value={line.remarks}
                   onChange={(e) => updateLine(index, "remarks", e.target.value)}
                   type="text"
-                  placeholder="Optional receiving or CIPL note"
                   className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>
