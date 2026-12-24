@@ -79,11 +79,10 @@ describe("cipl-parser", () => {
       expect(result.rows.length).toBeGreaterThan(0);
       expect(result.header.ciplReference).toBeTruthy();
       expect(result.rows.some((row) => Number(row.expectedQty) > 0)).toBe(true);
-      // Its index column is headed "Item" and its source code "UBoT P/N";
-      // the extracted code must be the part number, not the line number, and
-      // that UBoT code is the customer item code recorded on the WRR.
+      // Its index column is headed "Item". UBoT P/N is the customer item code
+      // and Cust P/N is the WIMS Item Code used to identify the material.
       expect(result.rows[0]).toMatchObject({
-        itemCode: "AP01000102",
+        itemCode: "82012CP100",
         customerItemCode: "AP01000102",
         expectedQty: 13500,
         uom: "M",
@@ -111,7 +110,7 @@ describe("cipl-parser", () => {
     expect(result.ok).toBe(true);
     expect(result.rows).toHaveLength(20);
     expect(result.rows[0]).toMatchObject({
-      itemCode: "PART-001",
+      itemCode: "CUST-1",
       customerItemCode: "PART-001",
       description: "Material 1",
       expectedQty: 100,
@@ -201,8 +200,8 @@ describe("cipl-parser", () => {
   // test beside an item code and a quantity so a table is always recognized.
   it.each([
     ["Descriptions", "description"],
-    ["Cust P/N", "customerItemCode"],
-    ["UBoT P/N", "itemCode"],
+    ["Cust P/N", "itemCode"],
+    ["UBoT P/N", "customerItemCode"],
     ["Supplier Item", "itemCode"],
     ["Shipping Lot", "lotNumber"],
     ["Batch No", "lotNumber"],
@@ -260,8 +259,8 @@ describe("cipl-parser", () => {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Sheet1");
 
-    // The production CIPL labels its line-number column "Item" and its UBoT
-    // part number is the customer item code recorded on the WRR.
+    // The production CIPL labels its line-number column "Item". UBoT P/N is
+    // the WRR's customer item code; Cust P/N is its WIMS Item Code.
     worksheet.addRow(["Item", "UBoT P/N", "Descriptions", "Cust P/N", "Quantity", "UOM"]);
     worksheet.addRow([1, "AP01000102", "CARRIER TAPE CF04040", "82012CP100", 13500, "M"]);
 
@@ -269,7 +268,7 @@ describe("cipl-parser", () => {
     const result = await parseCiplDocument(Buffer.from(buffer), "indexed-cipl.xlsx");
 
     expect(result.rows[0]).toMatchObject({
-      itemCode: "AP01000102",
+      itemCode: "82012CP100",
       customerItemCode: "AP01000102",
       expectedQty: 13500,
       uom: "M",

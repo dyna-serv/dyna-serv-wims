@@ -150,6 +150,12 @@ function columnFor(label: string): CiplColumn | undefined {
   // item-code slot ahead of the real part-number column beside it.
   if (["item", "item no", "item no.", "no", "no.", "#", "sr", "sr no", "s/n", "sl", "sl no", "line", "line no", "seq"].includes(val)) return "lineNo";
 
+  // This CIPL format distinguishes the UBOT code from the customer P/N:
+  // UBOT P/N is stored as Customer Item Code, while Cust P/N is the WIMS
+  // Item Code used to identify the enrolled material.
+  if (val.includes("ubot") && /(?:p\s*\/\s*n|part\s*(?:no\.?|number|#))/.test(val)) return "customerItemCode";
+  if (["cust p/n", "cust pn", "customer p/n", "customer pn"].includes(val)) return "itemCode";
+
   if (
     val.includes("description") || val.includes("item name") || val.includes("product name") ||
     val.includes("desc") || val.includes("goods desc") || val.includes("material desc") ||
@@ -157,8 +163,8 @@ function columnFor(label: string): CiplColumn | undefined {
   ) return "description";
 
   if (
-    val.includes("customer item") || val.includes("cust item") || val.includes("cust p/n") ||
-    val.includes("cust pn") || val.includes("customer pn") || val.includes("customer p/n") || val.includes("client item") ||
+    val.includes("customer item") || val.includes("cust item") ||
+    val.includes("customer pn") || val.includes("client item") ||
     val.includes("customer part") || val.includes("buyer item") || val.includes("buyer part") ||
     val.includes("drawing no") || val.includes("oem part") || val.includes("cust part #") ||
     val.includes("cust part no")
@@ -224,15 +230,6 @@ function columnFor(label: string): CiplColumn | undefined {
   if (val.includes("remark") || val.includes("note") || val.includes("comment")) return "remarks";
 
   return undefined;
-}
-
-/** UBoT P/N is the customer-facing code on these CIPL workbooks. */
-function isUbotPartNumberHeader(top: unknown, sub?: unknown): boolean {
-  const label = `${String(top ?? "")} ${String(sub ?? "")}`
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-  return /\bubot\b/.test(label) && /(?:p\s*\/\s*n|part\s*(?:no\.?|number|#))/.test(label);
 }
 
 function isMetadataLabel(value: string): boolean {
@@ -409,14 +406,6 @@ async function parseCiplExcel(buffer: Buffer, fileName: string, options: CiplImp
         // the first data value and leave the column unmapped.
         const field = columnFor(topVal) ?? columnFor(`${topVal} ${subVal}`.trim());
         if (field && candidateColMap[field] === undefined) candidateColMap[field] = c;
-        // Keep UBoT P/N available as the source item code for catalog matching,
-        // and copy that same source value into the WRR's customer item code.
-        // The separate Cust P/N field in these workbooks is not the requested
-        // customer code, so this deterministic mapping takes precedence.
-        if (isUbotPartNumberHeader(topVal, subVal)) {
-          if (candidateColMap.itemCode === undefined) candidateColMap.itemCode = c;
-          candidateColMap.customerItemCode = c;
-        }
       }
 
       // Check if candidate header has both item indicator and quantity indicator.
@@ -476,10 +465,6 @@ async function parseCiplExcel(buffer: Buffer, fileName: string, options: CiplImp
         const subLabel = String(bottom[c] ?? "");
         const field = columnFor(topLabel) ?? columnFor(`${topLabel} ${subLabel}`.trim());
         if (field && colMap[field] === undefined) colMap[field] = c;
-        if (isUbotPartNumberHeader(topLabel, subLabel)) {
-          if (colMap.itemCode === undefined) colMap.itemCode = c;
-          colMap.customerItemCode = c;
-        }
       }
     }
     result.spreadsheet = {
