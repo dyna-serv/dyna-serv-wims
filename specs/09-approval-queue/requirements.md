@@ -93,5 +93,19 @@ The approval queue SHALL support `pick_list_initial_review` and `pick_list_dispa
 
 Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
 
+## Approved UI amendment — concise Pick List review (2026-12-24)
+
+Pick List approval detail SHALL present a concise decision view: request status,
+requester, reason, affected item/lot quantities, and source-pallet allocation
+evidence appropriate to the initial or dispatch checkpoint. Approve and Reject
+controls SHALL be easy to find; rejection still records a reason. FIFO-only
+allocation analysis and redundant request metadata SHALL not appear on Pick
+List reviews. Decision history remains accessible without dominating the
+pending review surface. Existing snapshot freshness, expiry, authorization,
+self-review, and server-side decision checks remain unchanged.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24;
+second approver System standing approval convention, 2026-12-24.
+
 Product Owner approval: explicit request to complete the approved Spec 08
 workflow in conversation, 2026-12-21. System standing second sign-off applies.

@@ -36,6 +36,25 @@ import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const QUEUE_PAGE_SIZE = 20;
+const RECEIVING_READ_TIMEOUT_MS = 8_000;
+
+/** Bound queue reads so a stalled database connection cannot hold the route open. */
+async function withReceivingReadTimeout<T>(request: Promise<T>): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error("Receiving data query timed out")),
+          RECEIVING_READ_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
 
 function ReceivingDataError() {
   return (
@@ -213,11 +232,11 @@ async function ReceiveTab({
   let rows: WrrDocumentRow[];
   let total: number;
   try {
-    ({ rows, total } = await listWrrDocuments(db, {
+    ({ rows, total } = await withReceivingReadTimeout(listWrrDocuments(db, {
       limit: QUEUE_PAGE_SIZE,
       offset,
       status,
-    }));
+    })));
   } catch (error) {
     console.error("[receiving] receive tab data failed", error);
     return <ReceivingDataError />;
@@ -447,7 +466,7 @@ async function WrrsTab({
   let rows: WrrDocumentRow[];
   let total: number;
   try {
-    ({ rows, total } = await listWrrDocuments(db, {
+    ({ rows, total } = await withReceivingReadTimeout(listWrrDocuments(db, {
       limit: pageSize,
       offset,
       status,
@@ -455,7 +474,7 @@ async function WrrsTab({
       filters,
       sorting: sorting[0],
       newestFirst: true,
-    }));
+    })));
   } catch (error) {
     console.error("[receiving] WRR tab data failed", error);
     return <ReceivingDataError />;
@@ -499,7 +518,9 @@ async function LedgerTab({ filters, page, pageSize: pageSizeParam, sort, directi
   const offset = (requestedPage - 1) * pageSize;
   let result: Awaited<ReturnType<typeof listIncomingLedger>>;
   try {
-    result = await listIncomingLedger(db, { ...filters, limit: pageSize, offset, sorting });
+    result = await withReceivingReadTimeout(
+      listIncomingLedger(db, { ...filters, limit: pageSize, offset, sorting }),
+    );
   } catch (error) {
     console.error("[receiving] ledger data failed", error);
     return <ReceivingDataError />;

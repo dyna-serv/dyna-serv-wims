@@ -200,3 +200,13 @@ Testing: Full matrix below.
 ## Superseded amendment — Receiving physical-fit approval (2026-12-19)
 
 Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. No approval-queue implementation or tests are required for Receiving physical-fit checks. This does not remove unrelated approval workflows or historical `receiving_physical_fit` records/permissions.
+
+## Approved UI task amendment — concise Pick List review (2026-12-24)
+
+- [x] Render only decision-relevant Pick List summary and source-pallet evidence.
+- [x] Keep Approve visible and Reject reason progressive-disclosed.
+- [x] Move decision history to a secondary disclosure and omit FIFO-only panels.
+- [x] Preserve expiry, snapshot, self-review, permission, RLS, and transaction checks.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24;
+second approver System standing approval convention, 2026-12-24.

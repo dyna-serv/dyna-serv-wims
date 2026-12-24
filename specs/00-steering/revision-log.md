@@ -4778,3 +4778,13 @@ history, guards, and revalidated resume flow remain intact; no database rows
 were changed. Specs 08 requirements, design, and tasks record the superseding
 decision. Product Owner approval: User, explicit request in conversation;
 second approver: System standing approval convention.
+
+## 2026-12-24 — Concise Pick List approval review
+
+Pick List approval detail now uses a focused summary with item/lot quantities
+and source-pallet evidence, prominent approval, progressive-disclosed
+rejection details, and secondary decision history. FIFO-only panels are not
+rendered for Pick List review types. The server-side snapshot, permission,
+expiry, self-review, RLS, and transaction checks are unchanged. Apple HIG
+Layout and Accessibility topics were reviewed and applied as accessible web
+patterns within the WIMS design system.

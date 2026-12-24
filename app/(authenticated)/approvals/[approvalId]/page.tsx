@@ -248,8 +248,9 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   // Cast targetSnapshot — FifoOverrideSnapshot per design.md §3.
   const snapshot = isOutboundDiscrepancy || isPickListReview ? null : request.targetSnapshot as FifoOverrideSnapshot | null;
   const pickListSnapshot = isPickListReview ? request.targetSnapshot as {
-    pickListId?: string; lines?: Array<{ itemCode?: string; customerItemCode?: string | null; itemDescription?: string | null; lotNumber?: string; locationLabel?: string; qty?: number; cartons?: number }>;
-    allocations?: Array<{ sourcePalletId?: string; cartonsReserved?: number; quantityReserved?: number; cartonsPicked?: number; quantityPicked?: number; status?: string }>;
+    pickListId?: string; lines?: Array<{ id?: string; itemCode?: string; customerItemCode?: string | null; itemDescription?: string | null; lotNumber?: string; locationLabel?: string; qty?: number; cartons?: number }>;
+    allocations?: Array<{ pickListItemId?: string; sourcePalletId?: string; sourceLocationId?: string; cartonsReserved?: number; quantityReserved?: number; cartonsPicked?: number; quantityPicked?: number; status?: string }>;
+    discrepancies?: Array<{ status?: string }>;
   } : null;
   const discrepancySnapshot = isOutboundDiscrepancy ? request.targetSnapshot as {
     discrepancy_id?: string; discrepancy_version?: number; manifest_line_id?: string; manifest_source_id?: string;
@@ -279,7 +280,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   // establish the current version (no snapshot, or the balance row no longer
   // exists), we fail toward "stale" so a reviewer is never shown a false
   // all-clear.
-  let isStale = canReview && request.status === "pending";
+  let isStale = canReview && !isPickListReview && !isOutboundDiscrepancy && request.status === "pending";
   if (canReview && snapshot && request.status === "pending") {
     const [balanceRow] = await db
       .select({ version: lotLocationBalances.version })
@@ -364,6 +365,85 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
     const result = await archiveExpiredApprovalRequest(await createPageResolver(), approvalId);
     if (result.ok) redirect("/approvals?tab=deleted");
     redirect(`/approvals/${approvalId}?error=${encodeURIComponent(result.error)}`);
+  }
+
+  if (isPickListReview) {
+    const unresolvedDiscrepancies = (pickListSnapshot?.discrepancies ?? []).filter((row) => row.status !== "resolved").length;
+    const snapshotAvailable = Boolean(pickListSnapshot && Array.isArray(pickListSnapshot.lines) && Array.isArray(pickListSnapshot.allocations) &&
+      (request.approvalType !== "pick_list_dispatch_review" || Array.isArray(pickListSnapshot.discrepancies)));
+    const canDecidePickList = showDecisionControls && snapshotAvailable &&
+      (request.approvalType !== "pick_list_dispatch_review" || unresolvedDiscrepancies === 0);
+
+    return (
+      <main className="mx-auto w-full max-w-3xl px-4 py-5 text-on-surface sm:px-6">
+        <PageBreadcrumb backHref={isRequesterView ? "/approvals?view=mine" : "/approvals"} backLabel={isRequesterView ? "My Requests" : "Approval Queue"} currentLabel={request.requestNumber} monoCurrent />
+        <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-heading text-headline-md font-bold">Pick List review</h1>
+            <p className="mt-1 font-mono text-mono-md text-text-grey">{request.requestNumber}</p>
+          </div>
+          <span className={`rounded-full px-3 py-1 font-label text-label font-bold ${STATUS_CLASSES[status] ?? ""}`}>{STATUS_LABELS[status] ?? status.toUpperCase()}</span>
+        </header>
+
+        {decisionError && <div role="alert" className="mt-4 rounded-xl border border-status-held/30 bg-status-held/10 p-3 font-body text-body-sm text-status-held"><strong>Decision not recorded.</strong> {getDecisionErrorMessage(decisionError)} Refresh and review the current Pick List before trying again.</div>}
+
+        <section className="mt-4 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1" aria-labelledby="pick-review-summary">
+          <h2 id="pick-review-summary" className="font-heading text-title-md font-bold">Review summary</h2>
+          <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2">
+            <div><dt className="font-label text-label-sm text-text-grey">Checkpoint</dt><dd className="mt-0.5 font-body text-body-md">{request.approvalType === "pick_list_initial_review" ? "Before picking" : "Before dispatch"}</dd></div>
+            <div><dt className="font-label text-label-sm text-text-grey">Requester</dt><dd className="mt-0.5 font-body text-body-md">{request.requesterDisplayName ?? "Unknown user"}</dd></div>
+            <div><dt className="font-label text-label-sm text-text-grey">Expires</dt><dd className={`mt-0.5 font-body text-body-md ${isExpired ? "text-status-held" : ""}`}>{expiryCountdown(request.expiryAt, now)}</dd></div>
+            <div><dt className="font-label text-label-sm text-text-grey">Reason</dt><dd className="mt-0.5 font-body text-body-md">{request.reason}</dd></div>
+          </dl>
+        </section>
+
+        {pickListSnapshot ? (
+          <section className="mt-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1" aria-labelledby="pick-review-lines">
+            <h2 id="pick-review-lines" className="font-heading text-title-md font-bold">Items and source pallets</h2>
+            <ul className="mt-3 divide-y divide-outline-variant/30">
+              {(pickListSnapshot.lines ?? []).map((line, index) => {
+                const allocations = (pickListSnapshot.allocations ?? []).filter((row) =>
+                  row.pickListItemId === line.id,
+                );
+                return <li key={`${line.itemCode}:${line.lotNumber}:${index}`} className="py-3 first:pt-0 last:pb-0">
+                  <p className="font-label text-label font-bold">{line.customerItemCode || line.itemCode || "Item"}{line.itemDescription ? ` · ${line.itemDescription}` : ""}</p>
+                  <p className="mt-1 font-body text-body-sm text-text-grey">Lot {line.lotNumber || "not recorded"} · {line.cartons ?? 0} cartons · {Number(line.qty ?? 0).toLocaleString()} units{line.locationLabel ? ` · ${line.locationLabel}` : ""}</p>
+                  {allocations.length > 0 && <ul className="mt-2 space-y-1 border-l-2 border-outline-variant/50 pl-3">{allocations.map((allocation, allocationIndex) => <li key={`${allocation.sourcePalletId}:${allocationIndex}`} className="font-body text-body-sm"><span className="font-mono font-semibold">{allocation.sourcePalletId || "Source pallet unavailable"}</span>{allocation.sourceLocationId ? ` · ${allocation.sourceLocationId}` : ""} · {request.approvalType === "pick_list_initial_review" ? `${allocation.cartonsReserved ?? 0} cartons reserved (${Number(allocation.quantityReserved ?? 0).toLocaleString()} units)` : `${allocation.cartonsPicked ?? 0} of ${allocation.cartonsReserved ?? 0} cartons picked (${Number(allocation.quantityPicked ?? 0).toLocaleString()} units) · ${allocation.status ?? "unknown"}`}</li>)}</ul>}
+                </li>;
+              })}
+            </ul>
+            {request.approvalType === "pick_list_dispatch_review" && unresolvedDiscrepancies > 0 && <p role="alert" className="mt-3 rounded-lg bg-status-held/10 p-3 font-body text-body-sm text-status-held">Dispatch approval is blocked while {unresolvedDiscrepancies} discrepancy {unresolvedDiscrepancies === 1 ? "remains" : "remain"} unresolved.</p>}
+          </section>
+        ) : <p role="alert" className="mt-3 rounded-xl bg-status-held/10 p-3 font-body text-body-sm text-status-held">Pick List details are unavailable. Refresh the request; approval is disabled until its current snapshot can be reviewed.</p>}
+
+        {canDecidePickList && <section className="mt-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1" aria-label="Review decision">
+          <form action={handleApprove}>
+            <button type="submit" className="min-h-12 w-full rounded-xl bg-primary px-5 font-label text-label font-bold text-surface-white hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Approve Pick List</button>
+          </form>
+          <details className="mt-3 border-t border-outline-variant/30 pt-3">
+            <summary className="min-h-10 cursor-pointer font-label text-label font-semibold text-status-held focus-visible:outline-2 focus-visible:outline-brand-navy">Reject request</summary>
+            <form action={handleReject} className="mt-3 space-y-3">
+              <label htmlFor="pick-reject-reason" className="block font-label text-label-sm font-semibold">Reason for rejection</label>
+              <SearchableSelect id="pick-reject-reason" name="reason_category" required defaultValue="" className="h-11 w-full rounded-lg border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md">
+                <option value="" disabled>Select a reason</option>
+                {REASON_CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
+              </SearchableSelect>
+              <label htmlFor="pick-reject-note" className="block font-label text-label-sm font-semibold">Additional note <span className="font-normal text-text-grey">(optional)</span></label>
+              <textarea id="pick-reject-note" name="reason_note" rows={2} className="w-full rounded-lg border border-outline-variant/40 bg-surface-white px-3 py-2 font-body text-body-md" />
+              <button type="submit" className="min-h-11 w-full rounded-lg border border-status-held/40 px-4 font-label text-label font-bold text-status-held">Confirm rejection</button>
+            </form>
+          </details>
+        </section>}
+
+        {isSelfApproval && request.status === "pending" && <p role="status" className="mt-3 rounded-lg bg-surface-light-grey p-3 font-body text-body-sm text-text-grey">You cannot approve your own request. Another authorized supervisor must review it.</p>}
+        {(isExpired || request.status !== "pending" || isDeleted) && <p role="status" className="mt-3 rounded-lg bg-surface-light-grey p-3 font-body text-body-sm text-text-grey">This request is {isDeleted ? "archived" : isExpired && request.status === "pending" ? "expired" : STATUS_LABELS[status]?.toLowerCase() ?? request.status} and no further decision is available.</p>}
+
+        <details className="mt-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4">
+          <summary className="min-h-9 cursor-pointer font-label text-label font-semibold">Decision history ({request.decisions.length})</summary>
+          {request.decisions.length === 0 ? <p className="mt-2 font-body text-body-sm text-text-grey">No decisions recorded yet.</p> : <ul className="mt-2 divide-y divide-outline-variant/30">{request.decisions.map((decision) => <li key={decision.id} className="py-2 font-body text-body-sm"><strong>{decision.outcome === "approved" ? "Approved" : "Rejected"}</strong> · {decision.reviewerDisplayName ?? "Reviewer"} · {formatDateTime(decision.decidedAt, formatPreferences)}{decision.reason && <span className="block text-text-grey">{decision.reason}</span>}</li>)}</ul>}
+        </details>
+      </main>
+    );
   }
 
   return (

@@ -247,3 +247,19 @@ Approval requests, review, approval/rejection, cancellation, and consumption are
 ## Superseded amendment — Receiving physical-fit approval (2026-12-19)
 
 Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. Receiving physical-fit checks and supervisor approvals are not part of the approval queue design. This does not remove unrelated approval workflows or historical `receiving_physical_fit` records/permissions.
+
+## Approved UI amendment — concise Pick List review (2026-12-24)
+
+Pick List review types use a compact summary card for requester, request
+reason, status/expiry, item and lot quantities, and assigned source-pallet
+evidence. Keep Approve prominent and Reject available with its required reason
+inside a progressive-disclosure section. Place prior decisions in a secondary
+disclosure. Do not compute or render FIFO override recommendations for Pick
+List reviews. Preserve the existing immutable snapshot and all authoritative
+decision checks. Apple HIG topics reviewed: Layout (visual hierarchy and
+progressive disclosure) and Accessibility (clear, keyboard-operable controls
+and feedback), applied as accessible web patterns within the approved WIMS
+design system.
+
+Approval: Product Owner User, explicit request in conversation, 2026-12-24;
+second approver System standing approval convention, 2026-12-24.
