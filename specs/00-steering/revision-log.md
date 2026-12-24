@@ -4648,3 +4648,10 @@ server actions validate current role grants, self-approval, request expiry, and
 immutable workflow snapshots. Initial approval opens picking, and final dispatch
 still owns the one-time inventory transaction. The existing Spec 08 and Spec 09
 amendments capture the compact UI and recovery behavior.
+
+## 2026-12-24 — Master-data hard-delete audit correlation
+
+The hard-delete action now supplies the required UUID correlation ID when it
+writes the permanent audit record. Without it, the audit insert failed before
+the database delete and the UI showed its generic deletion error. No record
+was deleted as part of this fix.

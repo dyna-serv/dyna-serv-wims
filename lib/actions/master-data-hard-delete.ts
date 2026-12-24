@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -87,6 +88,7 @@ export async function hardDeleteMasterRecord(
       entityId: id,
       auditModule: "system_config",
       auditSeverity: "critical",
+      correlationId: randomUUID(),
       beforeData: { id, type: target },
       diffData: { reason: reason.trim() },
     });
