@@ -594,7 +594,7 @@ export async function getItemCategories(
 
 /** Distinct unit labels for the full-catalog table filter. */
 export async function getItemUoms(db: DbLike): Promise<string[]> {
-  const rows = await db.selectDistinct({ uom: items.uom }).from(items).orderBy(items.uom);
+  const rows = await db.select({ uom: items.uom }).from(items).orderBy(items.uom);
   return [...new Set((rows as Array<{ uom: string }>).map(({ uom }) => uom.toLowerCase() === "pallet" ? "piece" : uom))];
 }
 
