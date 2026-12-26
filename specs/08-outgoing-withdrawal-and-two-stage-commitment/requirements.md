@@ -78,6 +78,17 @@ the Outgoing Ledger.
 Product Owner approval: User, explicit implementation request, 2026-12-26.
 Second approval: System standing technical approval convention, 2026-12-26.
 
+## Approved amendment — centered queue date and status (2026-12-27)
+
+Picking and Dispatch queue rows SHALL show the Pick List creation date and time
+in a centered middle column between record details and status. Status badges
+SHALL be vertically centered with the date and action. At narrow widths, the
+date remains centered and the status/action group wraps or stacks without
+horizontal overflow.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-27. Second approval: System standing technical approval convention.
+
 ## Approved amendment — compact Pick List register actions (2026-12-26)
 
 The Pick Lists register SHALL place a short creation Date first, keep Pick List

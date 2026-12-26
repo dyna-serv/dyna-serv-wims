@@ -733,3 +733,20 @@ shows a blocking reservation state, disables checkboxes, and offers Return to
 Dispatch Queue. The ready queue query requires an active, nonexpired commitment
 for `for_dispatch` rows. Dispatch page and outgoing queue focused tests pass
 (11 tests); typecheck and lint pass.
+
+## Approved amendment — centered queue date and status (2026-12-27)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-27. Second approval: System standing technical approval
+convention.
+
+- [x] Restore date/time in its own centered middle column for Picking and
+      Dispatch rows.
+- [x] Vertically center status badges and preserve balanced action spacing.
+- [x] Keep row layout responsive without horizontal overflow.
+- [x] Record the Apple HIG and local `ui-ux-pro-max` guidance reviewed.
+
+Implementation evidence: `PickQueueSection.tsx` now renders creation date/time
+as a separate centered row field, centers status badges with the action, and
+uses a four-region desktop grid with stacked narrow-screen layout. `npx tsc
+--noEmit` passes; `git diff --check` passes.

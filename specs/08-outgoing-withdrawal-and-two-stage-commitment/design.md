@@ -100,6 +100,25 @@ patterns; no Apple-platform conformance is claimed.
 Product Owner approval: User, explicit implementation request, 2026-12-26.
 Second approval: System standing technical approval convention, 2026-12-26.
 
+## Approved UI amendment — centered queue date and status (2026-12-27)
+
+At wide sizes, each shared Picking/Dispatch queue row uses four aligned
+regions: Pick List and customer/model details at the leading edge, date/time
+centered in the middle, status centered vertically, and the existing action at
+the trailing edge. At narrower sizes, retain the same reading order and let
+date and status/action use separate centered rows. The date must not be folded
+back into the customer metadata line. Use the existing compact spacing, colors,
+and minimum touch targets.
+
+Reviewed current Apple HIG Layout and Lists and Tables guidance. Applied
+deliberate alignment, content-driven responsive layout, and readable row
+scanning. Reviewed local `ui-ux-pro-max` touch-spacing and responsive-layout
+guidance; retained at least 8px between adjacent controls and the WIMS design
+system. No Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-27. Second approval: System standing technical approval convention.
+
 ## Approved amendment — compact Pick List register actions (2026-12-26)
 
 The table uses Date, Pick List #, Inventory Model, Recipient, Status, and

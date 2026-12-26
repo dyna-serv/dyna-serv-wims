@@ -34,6 +34,20 @@ Product Owner approval: User, explicit instruction in conversation,
 2026-12-26. Second approval: System standing technical approval convention,
 2026-12-26.
 
+## 2026-12-27 — Center date and status in Outgoing queues
+
+The Product Owner requested that Picking and Dispatch queue rows restore a
+separate date/time column centered between Pick List details and the status.
+Status badges align vertically with the date and action, with responsive
+wrapping at narrower widths. No workflow, status, or data behavior changes.
+
+Reviewed current Apple HIG Layout and Lists and Tables guidance and local
+`ui-ux-pro-max` touch-spacing and responsive-layout guidance. Kept alignment
+clear and the established WIMS compact responsive row pattern.
+
+Product Owner approval: explicit instruction in conversation, 2026-12-27.
+System standing technical approval convention applies.
+
 ## 2026-12-26 — Direct Pick List approval decisions
 
 Pick List review now has direct Approve and Reject actions. Decision note

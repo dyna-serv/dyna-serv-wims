@@ -148,7 +148,7 @@ export function PickQueueSection({
 
             return (
               <article key={row.id} className="rounded-xl border border-outline-variant/50 bg-surface-white px-3 py-3 shadow-elevation-1 sm:min-h-[72px] sm:px-3.5 sm:py-3">
-                <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+                <div className="grid min-w-0 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(9rem,auto)_auto_auto] lg:gap-4">
                   <div className="min-w-0">
                     <Link href={`/pick-lists/${row.id}/details`} className="block truncate font-mono text-sm font-semibold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue" title={row.pickListNumber}>
                       {row.pickListNumber}
@@ -157,19 +157,23 @@ export function PickQueueSection({
                       <span className="max-w-full truncate text-text-primary" title={row.endCustomerPartyName ?? row.endCustomerPartyId}>{row.endCustomerPartyName ?? row.endCustomerPartyId}</span>
                       <span aria-hidden="true">·</span>
                       <span>{FLOW_LABELS[row.flowType] ?? row.flowType}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatDateTime(row.createdAt)}</span>
                     </p>
                   </div>
 
-                  <div className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
-                    <span className={`inline-flex min-h-7 self-start items-center rounded-lg border px-2 font-label text-label-xs font-semibold ${statusClass}`}>
+                  <p className="min-w-0 text-center font-body text-xs leading-4 text-text-secondary lg:px-2">
+                    <span className="sr-only">Created </span>{formatDateTime(row.createdAt)}
+                  </p>
+
+                  <div className="flex min-h-8 items-center justify-center">
+                    <span className={`inline-flex min-h-7 items-center rounded-lg border px-2 font-label text-label-xs font-semibold ${statusClass}`}>
                       {statusLabel}
                     </span>
+                  </div>
+
                   {canExecute && (!isDispatch || row.status === "for_dispatch" && !expiredDispatchReservation) ? (
                     <Link
                       href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick/pallets`}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue sm:w-auto"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue lg:w-auto"
                     >
                       {isDispatch ? "Dispatch" : hasActivity ? "Resume Picking" : "Start Picking"}
                       <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
@@ -177,17 +181,16 @@ export function PickQueueSection({
                   ) : canExecute && expiredDispatchReservation ? (
                     <Link
                       href={`/pick-lists/${row.id}/dispatch`}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border border-outline-variant px-3 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue sm:w-auto"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border border-outline-variant px-3 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue lg:w-auto"
                     >
                       Review
                       <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
                     </Link>
                   ) : pendingDispatchApproval ? (
-                    null
+                    <span aria-hidden="true" className="hidden lg:block" />
                   ) : (
-                    <span className="font-label text-label-xs text-text-grey">View only</span>
+                    <span className="text-center font-label text-label-xs text-text-grey">View only</span>
                   )}
-                  </div>
                 </div>
               </article>
             );
