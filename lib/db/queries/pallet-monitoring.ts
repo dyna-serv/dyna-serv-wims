@@ -16,22 +16,48 @@ function rowsOf(result: unknown): RawRow[] {
  * some environments. Keep pallet reads available there, while including the
  * append-only adjustment ledger whenever it has been installed.
  */
-async function palletCountAdjustmentsCte(db: DbLike): Promise<ReturnType<typeof sql>> {
+async function palletReadCtes(db: DbLike): Promise<{ movementTotals: ReturnType<typeof sql>; countAdjustments: ReturnType<typeof sql> }> {
   const rows = rowsOf(await db.execute(sql`
-    SELECT to_regclass('public.pallet_count_adjustments') IS NOT NULL AS available
+    SELECT
+      to_regclass('public.inbound_pallet_disposition_movements') IS NOT NULL AS has_disposition_movements,
+      to_regclass('public.pallet_count_adjustments') IS NOT NULL AS has_count_adjustments
   `));
-  const available = rows[0]?.available === true || rows[0]?.available === "t";
-  return available
-    ? sql`count_adjustments AS (
+  const hasDispositions = rows[0]?.has_disposition_movements === true || rows[0]?.has_disposition_movements === "t";
+  const hasAdjustments = rows[0]?.has_count_adjustments === true || rows[0]?.has_count_adjustments === "t";
+  return {
+    movementTotals: hasDispositions
+      ? sql`movement_totals AS (
+          SELECT pallet_content_id, location_id,
+            sum(cartons_removed)::int AS cartons_removed,
+            sum(quantity_removed)::int AS quantity_removed
+          FROM (
+            SELECT pallet_content_id, location_id, cartons_removed, quantity_removed
+            FROM public.pallet_allocation_movements
+            UNION ALL
+            SELECT source_pallet_content_id, source_location_id, carton_count, quantity
+            FROM public.inbound_pallet_disposition_movements
+          ) all_movements
+          GROUP BY pallet_content_id, location_id
+        )`
+      : sql`movement_totals AS (
+          SELECT pallet_content_id, location_id,
+            sum(cartons_removed)::int AS cartons_removed,
+            sum(quantity_removed)::int AS quantity_removed
+          FROM public.pallet_allocation_movements
+          GROUP BY pallet_content_id, location_id
+        )`,
+    countAdjustments: hasAdjustments
+      ? sql`count_adjustments AS (
         SELECT pallet_location_allocation_id, sum(cartons_delta)::int AS cartons_delta,
           sum(quantity_delta)::int AS quantity_delta
         FROM public.pallet_count_adjustments GROUP BY pallet_location_allocation_id
       )`
-    : sql`count_adjustments AS (
+      : sql`count_adjustments AS (
         SELECT NULL::uuid AS pallet_location_allocation_id,
           0::int AS cartons_delta, 0::int AS quantity_delta
         WHERE false
-      )`;
+      )`,
+  };
 }
 
 export type PalletMonitorRow = {
@@ -83,21 +109,9 @@ export type StockPalletTrace = {
 
 /** Original receiving pallet identity nested under the item's lot in Stock View. */
 export async function listStockPalletTraceability(db: DbLike): Promise<Record<string, StockPalletTrace[]>> {
-  const adjustmentsCte = await palletCountAdjustmentsCte(db);
+  const palletCtes = await palletReadCtes(db);
   const result = rowsOf(await db.execute(sql`
-    WITH movement_totals AS (
-      SELECT pallet_content_id, location_id,
-        sum(cartons_removed)::int AS cartons_removed,
-        sum(quantity_removed)::int AS quantity_removed
-      FROM (
-        SELECT pallet_content_id, location_id, cartons_removed, quantity_removed
-        FROM public.pallet_allocation_movements
-        UNION ALL
-        SELECT source_pallet_content_id, source_location_id, carton_count, quantity
-        FROM public.inbound_pallet_disposition_movements
-      ) all_movements
-      GROUP BY pallet_content_id, location_id
-    ), ${adjustmentsCte}, reservation_totals AS (
+    WITH ${palletCtes.movementTotals}, ${palletCtes.countAdjustments}, reservation_totals AS (
       SELECT pallet_content_id, source_location_id AS location_id,
         sum(cartons_reserved)::int AS cartons_reserved
       FROM public.pallet_pick_allocations
@@ -215,21 +229,9 @@ export async function listPalletMonitoring(
   const offset = Math.max(0, opts.offset ?? 0);
   const filter = opts.filter ?? "all";
   const sort = opts.sort ?? "received-desc";
-  const adjustmentsCte = await palletCountAdjustmentsCte(db);
+  const palletCtes = await palletReadCtes(db);
   const raw = rowsOf(await db.execute(sql`
-    WITH movement_totals AS (
-      SELECT pallet_content_id, location_id,
-        sum(cartons_removed)::int AS cartons_removed,
-        sum(quantity_removed)::int AS quantity_removed
-      FROM (
-        SELECT pallet_content_id, location_id, cartons_removed, quantity_removed
-        FROM public.pallet_allocation_movements
-        UNION ALL
-        SELECT source_pallet_content_id, source_location_id, carton_count, quantity
-        FROM public.inbound_pallet_disposition_movements
-      ) all_movements
-      GROUP BY pallet_content_id, location_id
-    ), ${adjustmentsCte}, reservation_totals AS (
+    WITH ${palletCtes.movementTotals}, ${palletCtes.countAdjustments}, reservation_totals AS (
       SELECT pallet_content_id, source_location_id AS location_id,
         sum(cartons_reserved)::int AS cartons_reserved,
         sum(quantity_reserved)::int AS quantity_reserved

@@ -43,13 +43,14 @@ describe("listStockPalletTraceability", () => {
 
   it("uses recorded adjustments when the optional count table is installed", async () => {
     const execute = vi.fn()
-      .mockResolvedValueOnce([{ available: true }])
+      .mockResolvedValueOnce([{ has_disposition_movements: true, has_count_adjustments: true }])
       .mockResolvedValueOnce([]);
 
     await listStockPalletTraceability({ execute });
     const query = new PgDialect().sqlToQuery(execute.mock.calls[1]?.[0] as Parameters<PgDialect["sqlToQuery"]>[0]);
 
     expect(query.sql).toContain("FROM public.pallet_count_adjustments");
+    expect(query.sql).toContain("FROM public.inbound_pallet_disposition_movements");
   });
 });
 
