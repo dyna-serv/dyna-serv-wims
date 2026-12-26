@@ -58,7 +58,6 @@ type ReceivingPalletCommitFailureCode =
   | "invalid_status"
   | "location_unavailable"
   | "location_occupied"
-  | "pallet_count_exceeded"
   | "schema_outdated"
   | "capacity_exceeded"
   | "over_quantity"
@@ -82,7 +81,7 @@ export type ReceivingPalletAllocationInput = {
 
 export type SaveReceivingPalletAllocationsResult =
   | { ok: true; allocations: Array<{ draftContentId: string; locationLabel: string; cartonCount: number }> }
-  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "pallet_count_exceeded" | "schema_outdated" | "save_failed" };
+  | { ok: false; code: "forbidden" | "network_restricted" | "invalid_input" | "not_found" | "invalid_status" | "allocation_mismatch" | "location_unavailable" | "location_occupied" | "capacity_exceeded" | "schema_outdated" | "save_failed" };
 
 function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0,32).split("");

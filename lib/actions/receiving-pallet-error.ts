@@ -23,7 +23,7 @@ export function postgresErrorDetails(error: unknown): ErrorDetails {
   };
 }
 
-export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "location_unavailable" | "capacity_exceeded" | "pallet_count_exceeded" | "schema_outdated" | null {
+export function classifyReceivingPlacementDatabaseError(error: unknown): "location_occupied" | "location_unavailable" | "capacity_exceeded" | "schema_outdated" | null {
   const details = postgresErrorDetails(error);
   const message = `${details.message ?? ""} ${details.detail ?? ""}`.toLowerCase();
   // The receiving UI may be deployed before its database migrations. Surface
@@ -37,15 +37,13 @@ export function classifyReceivingPlacementDatabaseError(error: unknown): "locati
   // physical measurements as a hard failure. Surface the required migration
   // instead of collapsing that known deployment mismatch into commit_failed.
   if (details.constraint === "storage_position_unverified") return "schema_outdated";
-  if (details.constraint === "storage_position_pallet_count" || (details.code === "23514" && message.includes("pallet-count limit exceeded"))) return "pallet_count_exceeded";
+  if (details.constraint === "storage_position_pallet_count" || (details.code === "23514" && message.includes("pallet-count limit exceeded"))) return "schema_outdated";
   if ([
-    "storage_position_pallet_count",
     "storage_position_cbm_capacity",
     "storage_position_weight_limit",
     "storage_position_dimensions",
     "storage_position_stacking_height",
   ].includes(details.constraint ?? "") || (details.code === "23514" && [
-    "pallet-count limit exceeded",
     "cbm capacity exceeded",
     "weight limit exceeded",
     "dimensions exceed the storage position",

@@ -4976,3 +4976,20 @@ offscreen chart widgets load as they approach the viewport; keyboard focus
 also activates a deferred widget. Dashboard data and authorization contracts
 are unchanged. Production build and TypeScript checks passed; the Office
 landing tests passed.
+
+## 2026-12-26 — Receiving locations share available CBM
+
+The Product Owner clarified that Receiving locations are capacity-based, not
+one-pallet-per-location. This supersedes the 2026-12-26 slot-limit suggestion
+and the pallet-slot clause in the 2026-12-19 capacity-only correction. Receiving
+suggestions, draft allocations, commit validation, and the database reservation
+guard now ignore `max_pallet_count` and allow multiple pallets while combined
+allocated CBM remains within the Storage location limit. A 1.05 CBM pallet is
+eligible with 164.33 CBM remaining; CBM overflow remains blocked. Other
+workflows retain their existing slot rules.
+
+The Product Owner explicitly approved this revision in chat on 2026-12-26;
+technical approval follows the standing System sign-off convention. The
+Receiving migration was applied to the connected Supabase project and its
+reservation function was verified to retain the CBM guard without a slot
+check. Focused Receiving tests and typecheck passed.

@@ -31,8 +31,8 @@ Updated: 2026-12-17
 
 ### R3. Location and split
 
-1. Each final pallet has one eligible destination. Searchable suggestions show active status, location type, occupancy, and current remaining capacity.
-2. Location capacity and occupancy are rechecked at commit. Inactive, wrong-type, occupied, or over-capacity destinations block commit and provide a recovery choice.
+1. Each final pallet has one or more eligible Storage destinations. Searchable suggestions show active status, location type, and current remaining CBM.
+2. Receiving capacity is based on combined allocated CBM, not a one-pallet-per-location rule or the location's configured pallet-slot count. Multiple pallets may share a Storage location while combined CBM stays within its configured capacity. Inactive, wrong-type, or over-CBM destinations block commit and provide a recovery choice.
 3. When item/lot contents require different destinations, split into separately handled child pallets, issue new Pallet IDs, keep parent lineage, and conserve each item/lot quantity. Never record one active pallet at multiple locations.
 4. Explicitly unpalletized quantities are supported only where the inventory model allows them; do not create a virtual pallet to force reconciliation.
 

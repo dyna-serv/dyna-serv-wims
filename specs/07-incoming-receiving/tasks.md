@@ -39,6 +39,21 @@ Updated: 2026-12-17
 - [x] Product/Operations Lead approval — User, explicit direction in chat, 2026-12-19 capacity-only correction reaffirmed by 2026-12-26 report.
 - [x] Technical approval — System standing approval convention, 2026-12-26.
 
+## Receiving location sharing by CBM — 2026-12-26 (Approved)
+
+This supersedes the 2026-12-26 pallet-slot suggestion amendment and the
+pallet-slot clause in the 2026-12-19 capacity-only correction. The Product
+Owner clarified that Receiving must maximize usable volume: a location with
+164.33 CBM available can accept a 1.05 CBM pallet even when its legacy
+`max_pallet_count` is 1. The physical fit, weight, and stack-height blockers
+remain out of Receiving.
+
+- [x] Use remaining CBM, active Storage status, and transaction integrity for Receiving location suggestions, draft allocation saves, commit checks, and database reservations; do not block on pallet-slot count.
+- [x] Preserve CBM reservations for active pallets and other staged allocations, without double-counting the current draft.
+- [x] Add regression coverage for a 1.05 CBM pallet with 164.33 CBM available and for real CBM overflow.
+- [x] Product/Operations Lead approval — User, explicit direction in chat, 2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
+
 ## Sign-off
 
 - Product/Operations Lead: User, 2026-12-17.
