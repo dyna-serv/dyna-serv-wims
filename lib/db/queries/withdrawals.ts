@@ -22,6 +22,7 @@
 import { eq, asc, desc, sql, and, gte, lte, ne, ilike, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
+import { approvalRequests } from "@/lib/db/schema/approvals";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { textFilterPattern } from "@/lib/table-filter-values";
 import { items, itemCategories } from "@/lib/db/schema/items";
@@ -58,6 +59,7 @@ export type PickListRow = {
   endCustomerPartyName?: string | null;
   flowType: string;
   createdAt: Date;
+  hasApproval?: boolean;
   deliveryReceiptPath?: string | null;
   deliveryReceiptStatus?: string;
   deliveryReceiptUploadedAt?: Date | null;
@@ -333,6 +335,7 @@ export async function listPickLists(
       endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
+      hasApproval: sql<boolean>`EXISTS (SELECT 1 FROM ${approvalRequests} review WHERE review.target_resource_type = 'pick_lists' AND review.target_resource_id = ${pickLists.id})`,
       pausedAt: pickLists.pausedAt,
       pausedByUserId: pickLists.pausedByUserId,
       pauseReason: pickLists.pauseReason,
@@ -381,6 +384,7 @@ export async function listPickLists(
   }
   const whereExpr = and(...conditions);
   const sortColumns = {
+    date: pickLists.createdAt,
     pickListNumber: pickLists.pickListNumber,
     status: pickLists.status,
     flowType: pickLists.flowType,

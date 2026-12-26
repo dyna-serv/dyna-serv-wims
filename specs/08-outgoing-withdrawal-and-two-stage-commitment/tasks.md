@@ -1,5 +1,16 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved amendment — compact Pick List register actions (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
+- [x] Add short Date first; make Pick List # plain text; compact rows and icons.
+- [x] Show only PDF and preapproval Edit/Delete in the table.
+- [x] Release reservations atomically when deleting a never-submitted list.
+- [ ] Verify action visibility, row navigation, and server guards in a database
+      workflow test. TypeScript, lint, and the focused page test pass.
+
 Status: Approved
 
 ## Approved amendment — Outgoing picking queue and two-stage Pick List review (2026-12-26)

@@ -1,17 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight, Package } from "@/components/ui/icons";
 import type { PalletInventoryRow } from "@/lib/db/queries/pallet-inventory";
-import { PalletCompositionIllustration } from "@/components/inventory/PalletCompositionIllustration";
 import { DataTable } from "@/components/tables/DataTable";
+import { PalletQrModal } from "./PalletQrModal";
 
 type Props = { pallets: PalletInventoryRow[]; initialQuery?: string };
 
 function statusLabel(status: string) {
-  if (status === "active") return "Available";
+  if (status === "active") return "Active";
   if (status === "released") return "Released";
   if (status === "consumed") return "Consumed";
   return status.replace(/_/g, " ");
@@ -38,6 +37,7 @@ function compactLocation(label: string | null) {
 
 export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
   const [query, setQuery] = useState(initialQuery);
+  const [qrPalletId, setQrPalletId] = useState<string | null>(null);
   const visiblePallets = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
     if (!term) return pallets;
@@ -116,7 +116,7 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
     },
   ], []);
 
-  return (
+  return <>
     <DataTable
       columns={columns}
       data={visiblePallets}
@@ -155,36 +155,45 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
                 </span>
               </span>
             </button>
-            {expanded && <div className="border-t border-outline-variant/40">{renderDetails(pallet)}</div>}
+            {expanded && <div className="border-t border-outline-variant/40">{renderDetails(pallet, setQrPalletId)}</div>}
           </article>
         );
       }}
       renderRowSubComponent={({ row }) => {
-        return renderDetails(row.original);
+        return renderDetails(row.original, setQrPalletId);
       }}
     />
-  );
+    {qrPalletId && <PalletQrModal palletId={qrPalletId} onClose={() => setQrPalletId(null)} />}
+  </>;
 }
 
-function renderDetails(pallet: PalletInventoryRow) {
+function renderDetails(pallet: PalletInventoryRow, onViewQr: (palletId: string) => void) {
   const quantitySummary = pallet.contents.reduce((sum, content) => ({
-    total: sum.total + content.totalCartons,
     available: sum.available + content.availableCartons,
+    reserved: sum.reserved + content.reservedCartons,
     picked: sum.picked + content.pickedCartons,
     shipped: sum.shipped + content.shippedCartons,
-  }), { total: 0, available: 0, picked: 0, shipped: 0 });
+    held: sum.held + content.heldCartons,
+  }), { available: 0, reserved: 0, picked: 0, shipped: 0, held: 0 });
+  const needsReview = pallet.contents.some((content) => content.needsReview);
+  const quantities = [
+    { label: "Available", value: quantitySummary.available, color: "bg-status-available" },
+    { label: "Reserved", value: quantitySummary.reserved, color: "bg-status-pending" },
+    { label: "Picked", value: quantitySummary.picked, color: "bg-brand-royal-blue" },
+    { label: "Shipped", value: quantitySummary.shipped, color: "bg-text-grey" },
+  ];
   return (
-    <section className="grid grid-cols-1 gap-2.5 bg-background/40 p-2.5 sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:items-center" aria-label={`Details for pallet ${pallet.palletId}`}>
-      <div className="min-w-0">
-        <dl className="mb-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-outline-variant/40 bg-surface px-2.5 py-1.5 text-xs sm:grid-cols-4">
-          {([ ["Total", quantitySummary.total], ["Available", quantitySummary.available], ["Picked", quantitySummary.picked], ["Shipped", quantitySummary.shipped] ] as const).map(([label, value]) => (
-            <div key={label} className="flex items-baseline justify-between gap-1 sm:block"><dt className="text-text-secondary">{label}</dt><dd className="font-mono font-semibold tabular-nums text-on-surface">{value.toLocaleString()}</dd></div>
-          ))}
-        </dl>
+    <section className="min-w-0 bg-background/40 px-3 py-2" aria-label={`Details for pallet ${pallet.palletId}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">{quantities.map(({ label, value, color }) => <div key={label} className="inline-flex items-center gap-1.5"><span className={`size-2 rounded-full ${color}`} aria-hidden="true" /><dt className="text-text-secondary">{label}</dt><dd className="font-mono font-semibold tabular-nums text-on-surface">{value.toLocaleString()}</dd></div>)}</dl>
+        <button type="button" onClick={() => onViewQr(pallet.palletId)} className="min-h-9 rounded-md px-2 font-label text-label-xs font-semibold text-brand-navy underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-navy">View QR</button>
+      </div>
+      {quantitySummary.held > 0 && <p className="mt-1 text-xs text-text-secondary">{quantitySummary.held} carton{quantitySummary.held === 1 ? "" : "s"} held for review or pending approval</p>}
+      {needsReview && <p className="mt-1 text-xs font-semibold text-status-pending">Needs Review · pallet quantities do not reconcile with recorded allocations or movements.</p>}
         {pallet.contents.length === 0 ? (
-          <p className="px-1 py-2 text-sm text-text-secondary">No pallet contents recorded.</p>
+          <p className="py-1 text-xs text-text-secondary">No pallet contents recorded.</p>
         ) : (
-          <ul className="divide-y divide-outline-variant/40 rounded-lg border border-outline-variant/40 bg-surface px-2.5">
+          <ul className="mt-1 divide-y divide-outline-variant/40">
             {pallet.contents.map((content) => (
               <li key={`${content.itemId}-${content.lotId}`} className="grid gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div className="min-w-0">
@@ -192,29 +201,16 @@ function renderDetails(pallet: PalletInventoryRow) {
                   <p className="truncate font-mono text-[0.7rem] text-text-secondary" title={`${content.itemCode} · Lot ${content.lotNumber}`}>
                     {content.itemCode} · Lot {content.lotNumber}
                     {content.wrrNumber && <span className="font-body"> · WRR {content.wrrNumber}</span>}
+                    {pallet.locationLabel && <span className="font-body"> · {pallet.locationLabel}</span>}
                   </p>
                 </div>
                 <p className="text-xs text-on-surface sm:text-right">
-                  <span className="font-mono tabular-nums font-semibold">{content.totalCartons.toLocaleString()}</span> total · <span className="font-mono tabular-nums">{content.availableCartons.toLocaleString()}</span> available · <span className="font-mono tabular-nums">{content.pickedCartons.toLocaleString()}</span> picked · <span className="font-mono tabular-nums">{content.shippedCartons.toLocaleString()}</span> shipped
+                  <span className="font-mono tabular-nums">{content.availableCartons.toLocaleString()}</span> available · <span className="font-mono tabular-nums">{content.reservedCartons.toLocaleString()}</span> reserved · <span className="font-mono tabular-nums">{content.pickedCartons.toLocaleString()}</span> picked · <span className="font-mono tabular-nums">{content.shippedCartons.toLocaleString()}</span> shipped
                 </p>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[0.7rem] text-text-secondary">
-          <span>Locations: <strong className="font-mono text-on-surface">{pallet.locationLabel || "Not assigned"}</strong></span>
-          {pallet.parentPalletId && <span>Parent: <strong className="font-mono text-on-surface">{pallet.parentPalletId}</strong></span>}
-          <Link
-            href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`}
-            className="inline-flex min-h-8 items-center rounded-md px-1.5 font-label text-label-xs font-semibold text-brand-navy underline decoration-brand-navy/30 underline-offset-2 hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-royal-blue"
-          >
-            View more
-          </Link>
-        </p>
-      </div>
-      <div className="w-[8.5rem] justify-self-center sm:justify-self-end">
-        <PalletCompositionIllustration compact contents={pallet.contents.map((content) => ({ itemCode: content.itemCode, itemName: content.itemName, lotNumber: content.lotNumber, cartonCount: content.cartonCount }))} />
-      </div>
     </section>
   );
 }

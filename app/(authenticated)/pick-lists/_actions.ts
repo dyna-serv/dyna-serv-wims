@@ -8,6 +8,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { pickLists } from "@/lib/db/schema/pick_lists";
+import { deleteUnsubmittedPickList } from "@/lib/actions/delete-unsubmitted-pick-list";
 import { getStorageClient } from "@/lib/supabase/storage";
 import {
   completeExactPick,
@@ -146,17 +147,9 @@ export async function reportPickListShortage(formData: FormData) {
 
 export async function deletePickList(formData: FormData) {
   const resolver = await createPageResolver();
-  const permission = await requirePermission(resolver, "pick_list.execute");
-  if (permission.kind !== "authorized") redirect("/pick-lists?error=forbidden");
   const pickListId = String(formData.get("pickListId") ?? "");
-  if (pickListId) {
-    const [current] = await db.select({ pausedAt: pickLists.pausedAt, status: pickLists.status }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1);
-    if (current?.pausedAt) redirect(`/pick-lists/${pickListId}/pick?result=paused_cannot_delete`);
-    if (current?.status === "allocated" || current?.status === "for_picking" || current?.status === "pending_dispatch_approval") {
-      redirect(`/pick-lists/${pickListId}/pick?result=cancellation_reconciliation_required`);
-    }
-    await db.update(pickLists).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(pickLists.id, pickListId));
-  }
+  const result = await deleteUnsubmittedPickList(resolver, pickListId);
+  if (!result.ok) redirect(`/pick-lists?error=${encodeURIComponent(result.error)}`);
   revalidatePath("/pick-lists");
   revalidatePath("/inventory");
   redirect("/pick-lists?deleted=success");

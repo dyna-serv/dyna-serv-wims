@@ -6,12 +6,12 @@ import { Check } from "@/components/ui/icons";
 export type ReceivingStepId = "grouping" | "location" | "qr" | "confirmation";
 
 type Step = {
-  id: ReceivingStepId;
+  id: string;
   label: string;
   description: string;
 };
 
-const steps: Step[] = [
+const receivingSteps: Step[] = [
   { id: "grouping", label: "Pallet grouping", description: "Count contents" },
   { id: "location", label: "Location assignment", description: "Select storage positions" },
   { id: "qr", label: "Pallet QR", description: "Generate and print label" },
@@ -22,18 +22,22 @@ export function ReceivingStepper({
   current,
   completed = [],
   links = {},
+  steps = receivingSteps,
+  ariaLabel = "Receiving progress",
 }: {
-  current: ReceivingStepId;
-  completed?: ReceivingStepId[];
-  links?: Partial<Record<ReceivingStepId, string>>;
+  current: string;
+  completed?: string[];
+  links?: Partial<Record<string, string>>;
+  steps?: Step[];
+  ariaLabel?: string;
 }) {
   const currentIndex = steps.findIndex((step) => step.id === current);
   const currentStep = steps[currentIndex] ?? steps[0];
   const progress = currentIndex + 1;
 
   return (
-    <nav aria-label="Receiving progress" className="rounded-xl border border-outline-variant/50 bg-surface-white p-3 sm:rounded-2xl sm:p-4">
-      <ol className="grid grid-cols-4 gap-1 sm:gap-2" aria-label={`Step ${progress} of ${steps.length}: ${currentStep.label}`}>
+    <nav aria-label={ariaLabel} className="rounded-xl border border-outline-variant/50 bg-surface-white p-3 sm:rounded-2xl sm:p-4">
+      <ol className="grid gap-1 sm:gap-2" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={`Step ${progress} of ${steps.length}: ${currentStep.label}`}>
         {steps.map((step, index) => {
           // Completion is persisted workflow state, not merely having visited a
           // later route. This keeps skipped/invalid steps visibly upcoming.

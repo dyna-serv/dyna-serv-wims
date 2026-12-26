@@ -10,6 +10,7 @@ import { ItemDetailModal } from "./ItemDetailModal";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { piecesToBoxes } from "@/lib/inventory/quantities";
 
 export type AggregatedLot = {
   lotId: string;
@@ -466,6 +467,7 @@ export function StockViewFilterableRegister({ items, canManageMigration = false 
                       <div className="flex justify-between gap-2 text-text-grey"><span>Manufactured:</span><span className="font-mono text-slate-800">{lot.manufactureDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Expiry:</span><span className="font-mono text-slate-800">{lot.expiryDate || "Not dated"}</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>On hand:</span><span className="font-mono text-slate-800">{lot.onHandQty.toLocaleString()} {item.uom}</span></div>
+                      <div className="flex justify-between gap-2 text-text-grey"><span>Total boxes:</span><span className="font-mono text-slate-800">{piecesToBoxes(lot.onHandQty, item.spq).toLocaleString()} boxes</span></div>
                       <div className="flex justify-between gap-2 text-text-grey"><span>Committed:</span><span className="font-mono text-slate-800">{lot.committedQty.toLocaleString()} {item.uom}</span></div>
                       {lot.expiryBlockedQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-rose-800"><span>Past expiry — release blocked:</span><span className="font-mono">{lot.expiryBlockedQty.toLocaleString()} {item.uom}</span></div>}
                       {lot.expiryAcknowledgementRequiredQty > 0 && <div role="status" className="flex justify-between gap-2 font-semibold text-amber-900"><span>Past expiry — acknowledgement required:</span><span className="font-mono">{lot.expiryAcknowledgementRequiredQty.toLocaleString()} {item.uom}</span></div>}

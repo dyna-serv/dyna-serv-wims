@@ -1,5 +1,19 @@
 # Core Data Model — Tasks
 
+## Approved amendment — compact pallet quantity detail and QR (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit direction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
+- [x] Reconcile remaining cartons with approved reservations, pending holds,
+      confirmed picks, dispatch movements, and inventory holds.
+- [x] Replace expanded illustration with compact full-width breakdown and a
+      Needs Review state for discrepancies.
+- [x] Open the existing Pallet ID QR in a small in-place modal with Print and
+      Download, responsive dismissal, and accessible focus behavior.
+- [x] Verify the Preview 15-carton reservation against approval, balance, and
+      hold records; run focused quantity, mixed-pallet, and modal tests.
+
 ## Approved amendment — pallet carton movement summary (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit instruction in chat,

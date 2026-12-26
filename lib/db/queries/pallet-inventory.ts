@@ -1,4 +1,4 @@
-import { asc, desc, eq, ilike, or, inArray } from "drizzle-orm";
+import { asc, desc, eq, ilike, or, inArray, sql } from "drizzle-orm";
 import { pallets } from "@/lib/db/schema/pallets";
 import { palletContents, palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { items } from "@/lib/db/schema/items";
@@ -7,6 +7,9 @@ import { locations } from "@/lib/db/schema/locations";
 import { wrrDocuments, wrrItems } from "@/lib/db/schema/wrr";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { palletPickAllocations } from "@/lib/db/schema/pallet-pick-canonical";
+import { pickListItems, pickLists } from "@/lib/db/schema/pick_lists";
+import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { displayLocationLabel } from "@/lib/location-map/label";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,19 +25,24 @@ export type PalletInventoryRow = {
   locationLabel: string | null;
   locationZone: string | null;
   createdAt: Date;
-  contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; quantity: number; cartonCount: number; totalCartons: number; availableCartons: number; pickedCartons: number; shippedCartons: number; reservedCartons: number; wrrNumber: string | null }>;
+  contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; quantity: number; cartonCount: number; totalCartons: number; availableCartons: number; pickedCartons: number; shippedCartons: number; reservedCartons: number; heldCartons: number; needsReview: boolean; wrrNumber: string | null }>;
 };
 
-type PickQuantity = { palletContentId: string; status: string; cartonsReserved: number; cartonsPicked: number; cartonsReleased: number };
+type PickQuantity = { palletContentId: string; status: string; pickListStatus?: string; ledgerConfirmed?: boolean; cartonsReserved: number; cartonsPicked: number; cartonsReleased: number };
 
 export function summarizePalletPickQuantities(rows: PickQuantity[]) {
-  const byContent = new Map<string, { reserved: number; picked: number; shipped: number }>();
+  const byContent = new Map<string, { reserved: number; pendingHold: number; picked: number; shipped: number; needsReview: boolean }>();
   for (const row of rows) {
-    const entry = byContent.get(row.palletContentId) ?? { reserved: 0, picked: 0, shipped: 0 };
-    if (row.status === "dispatched") entry.shipped += row.cartonsPicked;
+    const entry = byContent.get(row.palletContentId) ?? { reserved: 0, pendingHold: 0, picked: 0, shipped: 0, needsReview: false };
+    if (row.status === "dispatched") {
+      if (row.ledgerConfirmed !== false) entry.shipped += row.cartonsPicked;
+      else entry.needsReview = true;
+    }
     else if (row.status !== "voided") {
       entry.picked += row.cartonsPicked;
-      entry.reserved += Math.max(0, row.cartonsReserved - row.cartonsPicked - row.cartonsReleased);
+      const unpicked = Math.max(0, row.cartonsReserved - row.cartonsPicked - row.cartonsReleased);
+      if (row.pickListStatus === "allocated") entry.pendingHold += unpicked;
+      else entry.reserved += unpicked;
     }
     byContent.set(row.palletContentId, entry);
   }
@@ -79,16 +87,30 @@ export async function listPalletInventory(db: DbLike, search = ""): Promise<Pall
     .orderBy(asc(items.customerItemCode), asc(lots.createdAt));
 
   const allocationRows: PickQuantity[] = await db.select({ palletContentId: palletPickAllocations.palletContentId,
-    status: palletPickAllocations.status, cartonsReserved: palletPickAllocations.cartonsReserved,
+    status: palletPickAllocations.status, pickListStatus: pickLists.status,
+    ledgerConfirmed: sql<boolean>`EXISTS (SELECT 1 FROM ${inventoryTransactions} movement WHERE movement.pick_list_id = ${pickLists.id} AND movement.item_id = ${palletPickAllocations.itemId} AND movement.lot_id = ${palletPickAllocations.lotId} AND movement.movement_type = 'pick')`,
+    cartonsReserved: palletPickAllocations.cartonsReserved,
     cartonsPicked: palletPickAllocations.cartonsPicked, cartonsReleased: palletPickAllocations.cartonsReleased })
-    .from(palletPickAllocations).where(inArray(palletPickAllocations.sourcePalletId, palletRows.map((row: { id: string }) => row.id)));
+    .from(palletPickAllocations).innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+    .innerJoin(pickLists, eq(pickLists.id, pickListItems.pickListId))
+    .where(inArray(palletPickAllocations.sourcePalletId, palletRows.map((row: { id: string }) => row.id)));
   const picks = summarizePalletPickQuantities(allocationRows);
+  const holdRows: Array<{ palletUuid: string; lotId: string; cartons: number }> = await db.select({
+    palletUuid: inventoryUnits.palletRef, lotId: inventoryUnits.lotId,
+    cartons: sql<number>`count(*)::int`,
+  }).from(inventoryUnits).where(sql`${inventoryUnits.palletRef} IN (${sql.join(palletRows.map((row: { id: string }) => sql`${row.id}`), sql`, `)}) AND ${inventoryUnits.status} = 'quarantined'`)
+    .groupBy(inventoryUnits.palletRef, inventoryUnits.lotId);
+  const held = new Map(holdRows.map((row) => [`${row.palletUuid}:${row.lotId}`, Number(row.cartons)]));
 
   const contentsByPallet = new Map<string, PalletInventoryRow["contents"]>();
   for (const row of contentRows) {
     const entry = contentsByPallet.get(row.palletUuid) ?? [];
-    const movement = picks.get(row.contentId) ?? { reserved: 0, picked: 0, shipped: 0 };
-    entry.push({ itemId: row.itemId, itemCode: row.itemCode || row.internalCode, itemName: row.itemName, lotId: row.lotId, lotNumber: row.lotNumber, quantity: row.quantity, cartonCount: row.cartonCount, totalCartons: row.totalCartons, availableCartons: Math.max(0, row.cartonCount - movement.reserved), pickedCartons: movement.picked, shippedCartons: movement.shipped, reservedCartons: movement.reserved, wrrNumber: row.wrrNumber });
+    const movement = picks.get(row.contentId) ?? { reserved: 0, pendingHold: 0, picked: 0, shipped: 0, needsReview: false };
+    const shippedCartons = movement.shipped;
+    const heldCartons = movement.pendingHold + (held.get(`${row.palletUuid}:${row.lotId}`) ?? 0);
+    const unallocated = row.cartonCount - movement.reserved - heldCartons;
+    const needsReview = movement.needsReview || unallocated < 0 || row.totalCartons < row.cartonCount + movement.picked + shippedCartons;
+    entry.push({ itemId: row.itemId, itemCode: row.itemCode || row.internalCode, itemName: row.itemName, lotId: row.lotId, lotNumber: row.lotNumber, quantity: row.quantity, cartonCount: row.cartonCount, totalCartons: row.totalCartons, availableCartons: Math.max(0, unallocated), pickedCartons: movement.picked, shippedCartons, reservedCartons: movement.reserved, heldCartons, needsReview, wrrNumber: row.wrrNumber });
     contentsByPallet.set(row.palletUuid, entry);
   }
   return palletRows.map((row: Omit<PalletInventoryRow, "contents">) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel), contents: contentsByPallet.get(row.id) ?? [] }))

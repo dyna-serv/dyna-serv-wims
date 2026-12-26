@@ -14,27 +14,28 @@ import { PickListsFilterableTable } from "./_components/PickListsFilterableTable
 import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
 import { readTextFilterValue } from "@/lib/table-filter-values";
 
-export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string; search?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string }> }) {
+export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string; search?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string; error?: string }> }) {
   const resolver = await createPageResolver();
   const [permission, generatePermission] = await Promise.all([
     requirePermission(resolver, "pick_list.read"),
     requirePermission(resolver, "pick_list.generate"),
   ]);
+  const executePermission = await requirePermission(resolver, "pick_list.execute");
 
   if (permission.kind !== "authorized") {
     notFound();
   }
 
   const canGenerate = generatePermission.kind === "authorized";
-  const { tab, search, page: pageParam, pageSize: pageSizeParam, sort, direction, filters: filtersParam } = await searchParams;
+  const { tab, search, page: pageParam, pageSize: pageSizeParam, sort, direction, filters: filtersParam, error } = await searchParams;
   const isDeleted = tab === "deleted";
   const isArchived = tab === "archived";
   const parsedPage = Number(pageParam ?? 1);
   const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 100_000) : 1;
   const parsedPageSize = Number(pageSizeParam ?? 10);
   const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 10;
-  const validSorts = new Set(["pickListNumber", "status", "flowType", "recipient", "createdAt"]);
-  const sorting: SortingState = [{ id: sort && validSorts.has(sort) ? sort : "createdAt", desc: direction === "desc" }];
+  const validSorts = new Set(["date", "pickListNumber", "status", "flowType", "recipient", "createdAt"]);
+  const sorting: SortingState = [{ id: sort && validSorts.has(sort) ? sort : "date", desc: direction ? direction === "desc" : true }];
   const filters = parsePickListFilters(filtersParam);
   const { rows, total } = await listPickLists(db, {
     limit: pageSize,
@@ -73,12 +74,15 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
         <Link href="/pick-lists?tab=deleted" aria-current={isDeleted ? "page" : undefined} className={`border-b-2 px-4 py-3 font-label text-label font-bold ${isDeleted ? "border-brand-primary text-brand-primary" : "border-transparent text-text-grey"}`}>Deleted</Link>
       </nav>
 
+      {error && <p role="alert" className="mt-3 rounded-lg border border-status-held/40 bg-status-held/5 p-3 text-body-sm text-on-surface">{error === "approval_started" ? "This Pick List has entered approval and cannot be deleted. Open its details to review the current status." : error === "reservation_changed" ? "The stock reservation changed. Refresh the Pick List before trying again." : "This Pick List is no longer available for deletion. Refresh the queue to see its current status."}</p>}
+
       <div className="mt-6">
         <PickListsFilterableTable
           rows={rows}
           total={total}
           isDeleted={isDeleted}
           isArchived={isArchived}
+          canExecute={executePermission.kind === "authorized"}
           search={search ?? ""}
           pageIndex={page - 1}
           pageSize={pageSize}

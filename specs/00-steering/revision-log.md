@@ -1,5 +1,44 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Compact Pallet Details and reserved carton explanation
+
+Expanded Pallet Details now uses the full row width, without the 3D carton
+illustration. Available, Reserved, Picked, and Shipped have compact labeled
+indicators and per-item/lot breakdowns. Pending approval reservations and
+quarantined cartons remain separately held. A Needs Review warning appears
+when recorded quantities conflict. View QR opens a centered modal with the
+unchanged Pallet ID payload, Print, and Download, without leaving the tab.
+
+Read-only Preview inspection confirmed that pallet
+`DSGC-PLT-20261224-000022` has 15 received and remaining cartons, two
+approved Pick Lists reserving 10 and 5, zero picked/shipped/quarantined, and a
+lot balance of 30 remaining/30 committed units at SPQ 2. Its correct summary
+is 0 Available, 15 Reserved, 0 Picked, 0 Shipped. No inventory update or
+migration was made. The dispatch command writes the outgoing transaction and
+marks source allocations dispatched in one transaction; it does not write a
+`dispatch` pallet allocation movement row. The read model therefore confirms
+Shipped with both records.
+
+Reviewed current Apple HIG Lists and Tables, Sheets, Buttons, and Accessibility
+for the compact disclosure and scoped QR modal. Product Owner direction:
+explicit instruction in conversation, 2026-12-26. System standing technical
+sign-off applies.
+
+## 2026-12-26 — Compact Pick List register and draft actions
+
+Pick Lists now puts a short Date first, shows Pick List # as plain text, and
+uses smaller row actions and icons. The table contains PDF, Edit, and Delete;
+the latter two appear only before any approval request. Delete uses a guarded
+transaction to release committed balances and commitment lines, void reserved
+source allocations, and soft-delete the list. Approved and submitted records
+remain read-only in the register. Rows still open details. No migration or
+Production database change was made. TypeScript, targeted lint, and the
+focused page test passed. Live database deletion/concurrency verification
+remains outstanding.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
 ## 2026-12-26 — Pallet carton movement quantities
 
 Master Inventory Pallets expanded rows and full records now display Total,

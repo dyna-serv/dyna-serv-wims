@@ -37,6 +37,8 @@ const pallet: PalletInventoryRow = {
     pickedCartons: 2,
     shippedCartons: 0,
     reservedCartons: 1,
+    heldCartons: 2,
+    needsReview: false,
     wrrNumber: "WRR-2026-001",
   }],
 };
@@ -48,7 +50,7 @@ describe("PalletInventoryRegister", () => {
     expect(screen.getByRole("heading", { name: "Pallet monitoring" })).toBeInTheDocument();
     const table = screen.getByRole("table");
     expect(within(table).getByText(pallet.palletId)).toBeInTheDocument();
-    expect(within(table).getByText("Available")).toBeInTheDocument();
+    expect(within(table).getByText("Active")).toBeInTheDocument();
     expect(within(table).getByText("A01-1")).toBeInTheDocument();
     expect(within(table).getAllByText("10", { exact: true }).length).toBeGreaterThan(0);
     expect(screen.getByRole("combobox", { name: "Search pallets, contents, lots, WRRs, or locations" })).toBeInTheDocument();
@@ -73,7 +75,7 @@ describe("PalletInventoryRegister", () => {
     expect(row).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("opens compact pallet details from the full row and links to the full QR record", () => {
+  it("opens compact quantities and an in-place QR modal from the expanded row", () => {
     render(<PalletInventoryRegister pallets={[pallet]} />);
 
     const table = screen.getByRole("table");
@@ -86,15 +88,20 @@ describe("PalletInventoryRegister", () => {
     expect(within(table).getByText(/WRR-2026-001/)).toBeInTheDocument();
     expect(within(table).getAllByText("Picked").length).toBeGreaterThan(0);
     expect(within(table).getAllByText((_, element) => element?.tagName === "P" && element.textContent?.includes("7 available") === true).length).toBeGreaterThan(0);
-    expect(within(table).getByText("Locations:", { exact: false })).toBeInTheDocument();
-    const viewMoreLinks = screen.getAllByRole("link", { name: "View more" });
-    expect(viewMoreLinks[0]).toHaveAttribute("href", `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`);
+    expect(within(table).getAllByText(/A01-1/).length).toBeGreaterThan(1);
+    expect(within(table).getAllByText("Reserved").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "View QR" })[0]);
+    expect(screen.getByRole("dialog", { name: "Pallet QR" })).toHaveTextContent(pallet.palletId);
+    expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close Pallet QR" }));
+    expect(screen.queryByRole("dialog", { name: "Pallet QR" })).not.toBeInTheDocument();
   });
 
   it("totals partial mixed-item quantities in the expanded pallet details", () => {
     const mixed = { ...pallet, contents: [pallet.contents[0], {
       ...pallet.contents[0], itemId: "item-2", lotId: "lot-2", itemCode: "MIX-2", lotNumber: "LOT-2",
-      totalCartons: 4, cartonCount: 2, availableCartons: 1, reservedCartons: 0, pickedCartons: 1, shippedCartons: 2,
+      totalCartons: 4, cartonCount: 2, availableCartons: 1, reservedCartons: 0, pickedCartons: 1, shippedCartons: 2, heldCartons: 1, needsReview: false,
     }] };
     render(<PalletInventoryRegister pallets={[mixed]} />);
     fireEvent.click(within(screen.getByRole("table")).getByText("12/16/26").closest("tr")!);
@@ -124,6 +131,6 @@ describe("PalletInventoryRegister", () => {
     render(<PalletInventoryRegister pallets={[{ ...pallet, locationLabel: "A01-4, A01-5" }]} />);
     const table = screen.getByRole("table");
     fireEvent.click(within(table).getByText("12/16/26").closest("tr")!);
-    expect(within(table).getByText("A01-4, A01-5")).toBeInTheDocument();
+    expect(within(table).getAllByText(/A01-4, A01-5/).length).toBeGreaterThan(0);
   });
 });

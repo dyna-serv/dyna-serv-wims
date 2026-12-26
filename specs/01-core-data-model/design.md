@@ -1,5 +1,28 @@
 # Core Data Model — Design
 
+## Approved amendment — compact pallet quantity detail and QR (2026-12-26)
+
+Depends on Specs 01, 02, 05, and 08. Read existing `pallet_contents`,
+`pallet_pick_allocations`, `pick_lists`, `pick_list_items`,
+`inventory_transactions`, `inventory_units`, and
+`lot_location_balances`; no schema or stock mutation. Outstanding allocation
+quantities on approved outgoing lists are Reserved; pending request
+allocations and explicit inventory holds reduce availability separately.
+Confirmed, undispatched `cartons_picked` are Picked. Shipped is the sum of
+dispatched allocation cartons only when the matching completed outgoing
+`inventory_transactions` pick movement exists. The current dispatch command
+does not insert a `dispatch` row into `pallet_allocation_movements`. Compare component counts
+with current remaining cartons and mark unexplained differences Needs Review.
+Keep the Pallets table and row expansion, replacing the illustration with a
+full-width compact item/lot breakdown. Use a centered client modal with
+Pallet ID QR, Print, Download, focus management, Escape/close controls, and
+no route change. Reviewed current Apple HIG Lists and Tables, Sheets, Buttons,
+and Accessibility on 2026-12-26; apply concise scan-friendly rows and a scoped
+modal using accessible web semantics without claiming Apple conformance.
+
+Status: Approved. Product Owner approval: User, explicit direction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
 ## Approved amendment — pallet carton movement summary (2026-12-26)
 
 Depends on Specs 01, 02, 05, and 08. Uses existing `pallets`,

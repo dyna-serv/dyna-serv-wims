@@ -1,5 +1,24 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Design
 
+## Approved amendment — compact Pick List register actions (2026-12-26)
+
+The table uses Date, Pick List #, Inventory Model, Recipient, Status, and
+Actions. Date is short and sortable; Pick List # is plain text. A row opens
+read-only details, while action controls stop row navigation. PDF is always
+available. Edit/Delete require `allocated`, no prior initial review request,
+and `pick_list.execute`. The server repeats those checks under row locks.
+Delete releases active `inventory_commitment_lines` and matching
+`lot_location_balances.qty_committed`, voids reserved
+`pallet_pick_allocations`, releases `inventory_commitments`, and sets
+`pick_lists.deleted_at` in one transaction. Existing `pick_lists` and approval
+tables remain authoritative; no migration is needed. Keep the existing WIMS
+table design and compact touch targets. Previous Apple HIG Lists and Tables,
+Disclosure Controls, Buttons, and Accessibility review applies to this
+targeted register change.
+
+Status: Approved. Product Owner approval: User, explicit instruction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
 ## Approved amendment — Outgoing picking queue and two-stage Pick List review (2026-12-26)
 
 The existing `pick_lists.status`, generic `approval_requests` and append-only

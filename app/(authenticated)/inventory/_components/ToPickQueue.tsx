@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useMemo, type ReactNode } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import {
   Boxes,
-  CheckCircle2,
   FileText,
   ArrowRight,
   Search,
@@ -41,26 +40,62 @@ const PICK_STATUS_LABELS: Record<string, string> = {
 interface ToPickQueueProps {
   rows: PickListRow[];
   view?: "open" | "archived" | "deleted";
-  createAction?: ReactNode;
 }
 
-export function ToPickQueue({ rows, view = "open", createAction }: ToPickQueueProps) {
+export function ToPickQueue({ rows, view = "open" }: ToPickQueueProps) {
   const isDeleted = view === "deleted";
   const isArchived = view === "archived";
   const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [flowFilter, setFlowFilter] = useState("");
 
   const filteredRows = useMemo(() => {
-    if (!searchQuery.trim()) return rows;
     const q = searchQuery.toLowerCase().trim();
     return rows.filter((row) => {
       const plMatch = (row.pickListNumber ?? "").toLowerCase().includes(q);
       const partyMatch = (row.endCustomerPartyName ?? row.customerPartyName ?? "").toLowerCase().includes(q) ||
         (row.customerPartyId ?? "").toLowerCase().includes(q);
       const flowMatch = (row.flowType ?? "").toLowerCase().includes(q);
-      return plMatch || partyMatch || flowMatch;
+      const searchMatch = !q || plMatch || partyMatch || flowMatch;
+      return searchMatch && (!statusFilter || row.status === statusFilter) && (!flowFilter || row.flowType === flowFilter);
     });
-  }, [rows, searchQuery]);
+  }, [rows, searchQuery, statusFilter, flowFilter]);
+
+  const toolbar = (
+    <div className="flex flex-wrap items-center gap-2 border-b border-outline-variant/30 px-3 py-2 sm:px-4">
+      <label className="relative min-w-[180px] flex-1">
+        <span className="sr-only">Search pick lists</span>
+        <Search size={14} aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-grey/70" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search pick lists…"
+          className="h-9 w-full rounded-md border border-outline-variant/50 bg-surface-white pl-8 pr-2.5 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
+        />
+      </label>
+      <label>
+        <span className="sr-only">Filter by status</span>
+        <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 max-w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 font-body text-body-sm text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20">
+          <option value="">All statuses</option>
+          {[...new Set(rows.map((row) => row.status))].sort().map((status) => <option key={status} value={status}>{PICK_STATUS_LABELS[status] ?? status.replaceAll("_", " ")}</option>)}
+        </select>
+      </label>
+      <label>
+        <span className="sr-only">Filter by inventory model</span>
+        <select aria-label="Filter by inventory model" value={flowFilter} onChange={(e) => setFlowFilter(e.target.value)} className="h-9 max-w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 font-body text-body-sm text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20">
+          <option value="">All models</option>
+          {Object.entries(FLOW_LABELS).map(([value, flow]) => <option key={value} value={value}>{flow.label}</option>)}
+        </select>
+      </label>
+      {(searchQuery || statusFilter || flowFilter) && (
+        <button type="button" onClick={() => { setSearchQuery(""); setStatusFilter(""); setFlowFilter(""); }} className="inline-flex h-9 items-center rounded-md px-2 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+          Clear filters
+        </button>
+      )}
+    </div>
+  );
 
   const deletedColumns: ColumnDef<PickListRow, unknown>[] = [
     { accessorKey: "pickListNumber", header: "Pick List #", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{String(getValue() || "Not assigned")}</span> },
@@ -83,39 +118,25 @@ export function ToPickQueue({ rows, view = "open", createAction }: ToPickQueuePr
   if (isDeleted || isArchived) {
     return (
       <section
-        aria-labelledby="archived-pick-lists-heading"
-        className="overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-white shadow-elevation-2"
+        aria-label={isDeleted ? "Deleted pick lists" : "Archived pick lists"}
+        className="overflow-hidden rounded-lg border border-outline-variant/40 bg-surface-white"
       >
-        <div className="border-b border-outline-variant/30 px-5 py-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 id="archived-pick-lists-heading" className="font-heading text-title-lg font-bold text-on-surface">
-                {isDeleted ? "Deleted Pick Lists" : "Archived Pick Lists"}
-              </h2>
-              <p className="mt-1 font-body text-body-sm text-text-grey">
-                {isDeleted ? "Deleted pick lists remain available for audit and compliance records." : "Successfully dispatched Pick Lists remain available here for review."}
-              </p>
-            </div>
-            <span className="rounded-full bg-surface-light-grey px-3 py-1 font-label text-label-xs font-bold text-text-grey">
-              {rows.length} {isDeleted ? "deleted" : "archived"}
-            </span>
-          </div>
-        </div>
+        {toolbar}
 
         {rows.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <p className="font-body text-body-md text-text-grey">{isDeleted ? "No deleted pick lists found." : "No archived pick lists found."}</p>
+          <div className="px-4 py-8 text-center">
+            <p className="font-body text-body-sm text-text-grey">{isDeleted ? "No deleted pick lists found." : "No archived pick lists found."}</p>
           </div>
         ) : (<>
           <DataTable
             columns={deletedColumns}
-            data={rows}
+            data={filteredRows}
             showHeader={false}
             enableGlobalSearch={false}
             initialPageSize={10}
             tableBreakpoint="md"
             stickyColumnIds={["pickListNumber"]}
-            emptyMessage={isDeleted ? "No deleted pick lists found." : "No archived pick lists found."}
+            emptyMessage="No pick lists match the current search and filters."
             renderMobileCard={({ row }) => {
               const item = row.original;
               return <MobileDataCard title={item.pickListNumber} subtitle={item.endCustomerPartyName || item.endCustomerPartyId} badge={<span className="rounded-full bg-surface-light-grey px-2 py-1 font-label text-xs font-bold uppercase text-text-secondary">{item.flowType}</span>} fields={[{ label: isDeleted ? "Deleted" : "Status", value: isDeleted ? (item.deletedAt ? formatDateTime(item.deletedAt) : "Not recorded") : item.status.replaceAll("_", " ") }]} actions={<Link href={isArchived ? `/pick-lists/${item.id}/dispatch` : `/pick-lists/${item.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 px-4 font-label text-sm font-bold text-on-surface">{isArchived ? "View more" : <><FileText size={15} /> View PDF</>}</Link>} />;
@@ -128,77 +149,27 @@ export function ToPickQueue({ rows, view = "open", createAction }: ToPickQueuePr
 
   return (
     <section
-      aria-labelledby="to-pick-heading"
-      className="overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-white shadow-elevation-2"
+      aria-label="Open pick list queue"
+      className="overflow-hidden rounded-lg border border-outline-variant/40 bg-surface-white"
     >
-      {/* Header Bar */}
-      <div className="border-b border-outline-variant/30 bg-linear-to-r from-surface-white via-surface-white to-[#F6F9FF] px-5 py-3 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-brand-navy">
-              <Boxes size={22} className="stroke-[2.2]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h2 id="to-pick-heading" className="font-heading text-headline-sm font-bold text-on-surface">
-                  To Pick Queue
-                </h2>
-                {rows.length > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-50 px-3 py-0.5 font-label text-label-xs font-bold uppercase tracking-wider text-amber-900 shadow-xs">
-                    <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-                    {rows.length} {rows.length === 1 ? "List" : "Lists"} Waiting
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-status-available/20 bg-status-available/10 px-3 py-0.5 font-label text-label-xs font-bold uppercase tracking-wider text-emerald-800">
-                    <CheckCircle2 size={12} />
-                    0 Pending
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 font-body text-body-sm text-text-grey">
-                Review the request, complete physical picking, and submit actual quantities for dispatch approval.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-            {!isDeleted && createAction && <div className="w-full sm:w-auto">{createAction}</div>}
-            {rows.length > 0 && (
-            <div className="w-full sm:min-w-[220px] sm:w-auto">
-              <div className="relative">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-grey/60" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter pick lists..."
-                  className="h-10 w-full rounded-xl border border-outline-variant/60 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
-                />
-              </div>
-            </div>
-            )}
-          </div>
-        </div>
-      </div>
+      {toolbar}
 
       {/* Main Content */}
       {rows.length === 0 ? (
-        <div role="status" className="flex items-center justify-center gap-3 px-5 py-4 text-center sm:px-6">
+        <div role="status" className="flex items-center justify-center gap-2 px-4 py-6 text-center">
           {!isDeleted && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF3FF] text-brand-navy">
-            <Boxes size={19} className="stroke-[1.8]" aria-hidden="true" />
+            <Boxes size={17} className="stroke-[1.8]" aria-hidden="true" />
           </div>}
-          <p className="font-heading text-body-md font-semibold text-on-surface">
+          <p className="font-body text-body-sm font-semibold text-on-surface">
             {isDeleted ? "No deleted pick lists found." : isArchived ? "No archived pick lists found." : "No pick lists yet."}
           </p>
         </div>
       ) : filteredRows.length === 0 ? (
-        <div className="px-6 py-12 text-center">
-          <p className="font-body text-body-md text-text-grey">
-            No pick lists match your filter &ldquo;{searchQuery}&rdquo;.
-          </p>
+        <div className="px-4 py-8 text-center">
+          <p className="font-body text-body-sm text-text-grey">No pick lists match the current search and filters.</p>
           <button
             type="button"
-            onClick={() => setSearchQuery("")}
+            onClick={() => { setSearchQuery(""); setStatusFilter(""); setFlowFilter(""); }}
             className="mt-3 font-label text-label-xs font-bold text-brand-navy underline"
           >
             Clear filter
@@ -224,10 +195,7 @@ export function ToPickQueue({ rows, view = "open", createAction }: ToPickQueuePr
             }}
           />
           {/* Table Footer Guidance */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 bg-surface-light-grey/30 px-5 py-2.5 sm:px-6">
-            <p className="font-body text-body-xs text-text-grey">
-              The queue keeps lists available through picking and Supervisor dispatch approval. Only approved dispatch work enters the Dispatch Queue.
-            </p>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-outline-variant/30 bg-surface-light-grey/20 px-4 py-2">
             <span className="font-mono text-mono-xs font-semibold text-text-grey">
               Showing {filteredRows.length} of {rows.length} lists
             </span>

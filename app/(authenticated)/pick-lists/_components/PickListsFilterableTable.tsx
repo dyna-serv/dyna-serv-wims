@@ -6,8 +6,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ColumnDef, ColumnFiltersState, PaginationState, Row, SortingState } from "@tanstack/react-table";
 import { DataTable } from "@/components/tables/DataTable";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
-import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { useEnrollmentTableSearch } from "@/components/tables/useEnrollmentTableSearch";
+import { FileText, Pencil, Trash2 } from "@/components/ui/icons";
+import { deletePickList } from "../_actions";
 
 const STATUS_CLASSES: Record<string, string> = {
   allocated: "bg-status-pending/15 text-status-pending",
@@ -36,40 +37,44 @@ function statusLabel(status: string) {
   return status.replace(/_/g, " ").toUpperCase();
 }
 
+function shortDate(date: Date | string) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "2-digit", day: "2-digit", year: "2-digit" }).format(new Date(date));
+}
+
+function PickListActions({ item, canExecute }: { item: PickListRow; canExecute: boolean }) {
+  const canChange = canExecute && item.status === "allocated" && !item.hasApproval && !item.deletedAt;
+  return <div className="flex flex-wrap items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+    <Link href={`/pick-lists/${item.id}/print`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-label-xs font-semibold text-brand-navy"><FileText size={14} aria-hidden="true" />PDF</Link>
+    {canChange && <Link href={`/pick-lists/${item.id}/edit`} className="inline-flex min-h-10 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-label-xs font-semibold text-brand-navy"><Pencil size={14} aria-hidden="true" />Edit</Link>}
+    {canChange && <form action={deletePickList} onSubmit={(event) => { if (!window.confirm(`Delete ${item.pickListNumber} and release its reserved stock?`)) event.preventDefault(); }}><input type="hidden" name="pickListId" value={item.id} /><button type="submit" className="inline-flex min-h-10 items-center gap-1 rounded-md border border-status-held/40 px-2 font-label text-label-xs font-semibold text-status-held"><Trash2 size={14} aria-hidden="true" />Delete</button></form>}
+  </div>;
+}
+
 function PickListCard({
   row,
-  formatDate,
+  canExecute,
 }: {
   row: Row<PickListRow>;
-  formatDate: (date: Date | string) => string;
+  canExecute: boolean;
 }) {
   const item = row.original;
   const recipient = item.endCustomerPartyName ?? item.endCustomerPartyId ?? "Not assigned";
+  const router = useRouter();
 
   return (
-    <Link href={`/pick-lists/${item.id}/details`} className="block rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 hover:border-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
-    <article className="space-y-3">
+    <article className="space-y-2 rounded-xl border border-outline-variant/30 bg-surface-white p-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-navy" role="button" tabIndex={0} aria-label={`View details for ${item.pickListNumber}`} onClick={(event) => { if (!(event.target as HTMLElement).closest("a, button, form")) router.push(`/pick-lists/${item.id}/details`); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); router.push(`/pick-lists/${item.id}/details`); } }}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="break-words font-mono text-mono-md font-bold text-on-surface">{item.pickListNumber}</h3>
-          <p className="mt-1 font-body text-body-md text-text-grey">{FLOW_LABELS[item.flowType] ?? item.flowType}</p>
+          <p className="font-mono text-label-xs text-text-grey">{shortDate(item.createdAt)}</p>
+          <h3 className="break-words font-mono text-body-sm font-bold text-on-surface">{item.pickListNumber}</h3>
         </div>
-        <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 font-label text-label ${STATUS_CLASSES[item.status] ?? "bg-status-neutral/15 text-status-neutral"}`}>
+        <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 font-label text-label-xs ${STATUS_CLASSES[item.status] ?? "bg-status-neutral/15 text-status-neutral"}`}>
           {statusLabel(item.status)}
         </span>
       </div>
-      <dl className="grid grid-cols-1 gap-3 border-y border-outline-variant/30 py-3 sm:grid-cols-2">
-        <div className="min-w-0">
-          <dt className="font-label text-label uppercase tracking-wide text-text-grey">Recipient</dt>
-          <dd className="mt-1 break-words font-body text-body-md text-on-surface">{recipient}</dd>
-        </div>
-        <div>
-          <dt className="font-label text-label uppercase tracking-wide text-text-grey">Created</dt>
-          <dd className="mt-1 font-body text-body-md text-on-surface">{formatDate(item.createdAt)}</dd>
-        </div>
-      </dl>
+      <p className="mt-1 truncate text-body-xs text-text-grey">{FLOW_LABELS[item.flowType] ?? item.flowType} · {recipient}</p>
+      <PickListActions item={item} canExecute={canExecute} />
     </article>
-    </Link>
   );
 }
 
@@ -78,9 +83,10 @@ interface Props {
   total: number;
   isDeleted: boolean;
   isArchived?: boolean;
+  canExecute?: boolean;
 }
 
-export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = false, search = "", pageIndex = 0, pageSize = 10, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
+export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = false, canExecute = false, search = "", pageIndex = 0, pageSize = 10, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
   search?: string; pageIndex?: number; pageSize?: number; sorting?: SortingState; filters?: ColumnFiltersState;
 }) {
   const pathname = usePathname();
@@ -95,14 +101,15 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
     }
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
-  const { formatDate, formatDateTime } = useFormatSettings();
-
   const columns = useMemo<ColumnDef<PickListRow, unknown>[]>(() => [
+    { accessorKey: "createdAt", id: "date", header: "Date", size: 105,
+      cell: (info) => <time className="font-mono text-body-sm tabular-nums" dateTime={new Date(info.getValue() as Date).toISOString()}>{shortDate(info.getValue() as Date)}</time> },
     {
       accessorKey: "pickListNumber",
-      header: "Pick List",
-      meta: { filterVariant: "text", filterLabel: "Pick List" },
-      cell: (info) => <span className="font-mono font-bold text-on-surface">{String(info.getValue())}</span>,
+      header: "Pick List #",
+      size: 205,
+      meta: { filterVariant: "text", filterLabel: "Pick List #" },
+      cell: (info) => <span className="font-mono text-body-sm font-semibold text-on-surface">{String(info.getValue())}</span>,
     },
     {
       accessorKey: "status",
@@ -120,7 +127,7 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
       },
       cell: (info) => {
         const status = String(info.getValue());
-        return <span className={`inline-flex items-center rounded-full px-2 py-1 font-label text-label ${STATUS_CLASSES[status] ?? "bg-status-neutral/15 text-status-neutral"}`}>{statusLabel(status)}</span>;
+        return <span className={`inline-flex items-center rounded-full px-2 py-0.5 font-label text-label-xs ${STATUS_CLASSES[status] ?? "bg-status-neutral/15 text-status-neutral"}`}>{statusLabel(status)}</span>;
       },
     },
     {
@@ -144,12 +151,8 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
       meta: { filterVariant: "text", filterLabel: "Recipient" },
       cell: (info) => <span className="break-words">{String(info.getValue())}</span>,
     },
-    {
-      accessorKey: "createdAt",
-      header: "Created",
-      cell: (info) => <time dateTime={new Date(info.getValue() as string | Date).toISOString()}>{formatDateTime(info.getValue() as string | Date)}</time>,
-    },
-  ], [formatDateTime]);
+    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <PickListActions item={row.original} canExecute={canExecute} /> },
+  ], [canExecute]);
 
   return (
     <DataTable
@@ -171,14 +174,14 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
       subtitle="Review pick list status, recipient, inventory model, and created date."
       searchLabel="Search pick lists"
       searchPlaceholder="Search by pick list, recipient, model, or status…"
-      initialSorting={[{ id: "createdAt", desc: true }]}
+      initialSorting={[{ id: "date", desc: true }]}
       initialPageSize={10}
       tableBreakpoint="md"
-      stickyColumnIds={["pickListNumber"]}
+      stickyColumnIds={["date"]}
       onRowClick={(row) => router.push(`/pick-lists/${row.original.id}/details`)}
       emptyMessage={isDeleted ? "No deleted pick lists are available." : isArchived ? "No completed or inactive pick lists are archived yet." : "No pick lists are available."}
       renderMobileCard={({ row }) => (
-        <PickListCard row={row} formatDate={formatDate} />
+        <PickListCard row={row} canExecute={canExecute} />
       )}
     />
   );

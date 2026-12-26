@@ -1,5 +1,23 @@
 # Core Data Model — Requirements
 
+## Approved amendment — compact pallet quantity detail and QR (2026-12-26)
+
+Expanded Pallet Details SHALL omit the 3D carton illustration and use the full
+row width for concise item/lot/WRR/location details. Available, Reserved,
+Picked, and Shipped SHALL show distinct labeled color indicators. Reserved
+SHALL reflect actual outstanding approved Pick List allocations; any stock
+held by pending approval or inventory holds SHALL remain unavailable and be
+identified separately. Picked SHALL use confirmed pick quantities and Shipped
+SHALL use completed dispatch movements. The read model SHALL flag Needs Review
+when recorded on-hand, reservation, hold, and movement quantities cannot be
+reconciled; it SHALL never silently infer a picking state from missing rows.
+View QR SHALL open a small dismissible modal on the Pallets tab with the
+existing pallet ID QR and Print/Download controls. Historical records and
+inventory writes remain unchanged.
+
+Status: Approved. Product Owner approval: User, explicit direction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
 ## Approved amendment — pallet carton movement summary (2026-12-26)
 
 The Pallets register SHALL retain its current table and pallet statuses. Expanded

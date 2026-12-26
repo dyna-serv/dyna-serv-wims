@@ -448,34 +448,42 @@ function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
 async function PickListsTab({ createdPickListId, view, canGenerate }: { createdPickListId?: string; view: "open" | "archived" | "deleted"; canGenerate: boolean }) {
   const isDeleted = view === "deleted";
   const isArchived = view === "archived";
-  const { rows } = await listPickLists(db, {
+  const { rows, total } = await listPickLists(db, {
     limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: ["allocated", "for_picking", "pending_dispatch_approval"] }),
   });
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-3 space-y-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-title-md font-bold text-on-surface">Pick Lists</h2>
+          <p className="mt-0.5 font-body text-body-sm text-text-grey">Manage pick list requests.</p>
+        </div>
+        {!isDeleted && canGenerate && <CreatePickListLink compact />}
+      </header>
+
       {/* Segmented View Switcher */}
-      <nav aria-label="Pick list views" className="flex flex-wrap gap-5 border-b border-outline-variant/30">
+      <nav aria-label="Pick list views" className="flex flex-wrap gap-1 border-b border-outline-variant/30">
         <Link
           href="/inventory?tab=pick-lists"
           aria-current={!isDeleted && !isArchived ? "page" : undefined}
-          className={`flex min-h-11 items-center gap-2 border-b-2 px-1 font-label text-label font-bold transition-colors ${
+          className={`flex min-h-9 items-center gap-1.5 border-b-2 px-2 font-label text-label-sm font-bold transition-colors ${
             !isDeleted && !isArchived
               ? "border-brand-navy text-on-surface"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
           }`}
         >
           <span>Open Queue</span>
-          {!isDeleted && !isArchived && rows.length > 0 && (
-            <span className="rounded-full bg-surface-white/20 px-2 py-0.5 font-mono text-mono-xs text-surface-white">
-              {rows.length}
+          {!isDeleted && !isArchived && (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand-navy/10 px-1.5 py-0.5 font-mono text-mono-xs font-semibold text-brand-navy">
+              {total}
             </span>
           )}
         </Link>
         <Link
           href="/inventory?tab=pick-lists&pickListView=archived"
           aria-current={isArchived ? "page" : undefined}
-          className={`flex min-h-11 items-center gap-2 border-b-2 px-1 font-label text-label font-bold transition-colors ${
+          className={`flex min-h-9 items-center gap-1.5 border-b-2 px-2 font-label text-label-sm font-bold transition-colors ${
             isArchived
               ? "border-brand-navy text-on-surface"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
@@ -486,7 +494,7 @@ async function PickListsTab({ createdPickListId, view, canGenerate }: { createdP
         <Link
           href="/inventory?tab=pick-lists&pickListView=deleted"
           aria-current={isDeleted ? "page" : undefined}
-          className={`flex min-h-11 items-center gap-2 border-b-2 px-1 font-label text-label font-bold transition-colors ${
+          className={`flex min-h-9 items-center gap-1.5 border-b-2 px-2 font-label text-label-sm font-bold transition-colors ${
             isDeleted
               ? "border-brand-navy text-on-surface"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
@@ -497,9 +505,9 @@ async function PickListsTab({ createdPickListId, view, canGenerate }: { createdP
       </nav>
 
       {isDeleted ? (
-        <ToPickQueue rows={rows} view="deleted" />
+        <ToPickQueue key={view} rows={rows} view="deleted" />
       ) : isArchived ? (
-        <ToPickQueue rows={rows} view="archived" />
+        <ToPickQueue key={view} rows={rows} view="archived" />
       ) : (
         <>
           {createdPickListId && rows.some((row) => row.id === createdPickListId) && (
@@ -541,7 +549,7 @@ async function PickListsTab({ createdPickListId, view, canGenerate }: { createdP
             </AutoDismissNotice>
           )}
 
-          <ToPickQueue rows={rows} createAction={canGenerate ? <CreatePickListLink /> : undefined} />
+          <ToPickQueue key={view} rows={rows} />
         </>
       )}
     </div>

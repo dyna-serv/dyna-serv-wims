@@ -1,5 +1,18 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Requirements
 
+## Approved amendment — compact Pick List register actions (2026-12-26)
+
+The Pick Lists register SHALL place a short creation Date first, keep Pick List
+numbers as plain text, and use compact rows and icons. Its only row actions
+SHALL be PDF, Edit, and Delete. Edit and Delete SHALL appear only before any
+initial approval request has been submitted. Delete SHALL atomically release
+the committed stock reservation, void source allocations, and soft-delete the
+record. Approval and physical picking remain on their owning detail and
+Outgoing surfaces. Rows may still open read-only details.
+
+Status: Approved. Product Owner approval: User, explicit instruction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
 Status: Approved
 Historical outgoing import requirements are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original requirements remain otherwise unchanged.
 Updated: 2026-12-24 (Pick List item identity field contract; approval unchanged)
