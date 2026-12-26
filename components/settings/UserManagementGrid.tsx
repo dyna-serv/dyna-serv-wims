@@ -157,6 +157,7 @@ export function UserManagementGrid({
     () => [
       {
         accessorKey: "displayName",
+        size: 220,
         header: "User & Identity",
         cell: ({ row }) => {
           const m = row.original;
@@ -184,6 +185,7 @@ export function UserManagementGrid({
       },
       {
         accessorKey: "email",
+        size: 220,
         header: "Work Email",
         cell: ({ row }) => (
           <span className="font-body text-body-sm text-text-secondary">
@@ -193,6 +195,7 @@ export function UserManagementGrid({
       },
       {
         id: "roles",
+        size: 235,
         header: "Assigned Dynamic Roles",
         cell: ({ row }) => {
           const userRoles = row.original.roleKeys;
@@ -212,6 +215,7 @@ export function UserManagementGrid({
       },
       {
         id: "session",
+        size: 245,
         header: "Active Device / Session",
         cell: ({ row }) => {
           const m = row.original;
@@ -236,19 +240,18 @@ export function UserManagementGrid({
       },
       {
         accessorKey: "status",
+        size: 140,
         header: "Account Status",
         cell: ({ row }) => <StatusBadge status={row.original.status} size="sm" />,
       },
       {
         id: "actions",
+        size: 190,
         header: "Actions",
         cell: ({ row }) => {
           const member = row.original;
-          // One primary action per row, then the state-specific ones. The old
-          // markup rendered up to five same-weight text buttons in one flat
-          // row and mixed two design systems (audit findings T3 and X1).
           return (
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <div className="flex items-center justify-end gap-2">
               {canManageAccess ? (
                 <Button
                   type="button"
@@ -259,63 +262,71 @@ export function UserManagementGrid({
                   Manage access
                 </Button>
               ) : null}
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAuditTarget(member)}>
-                Audit log
-              </Button>
-              {canManageAccess && member.status === "invited" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    data-testid={`resend-invite-${member.id}`}
-                    disabled={resendingId === member.id}
-                    onClick={() => handleResendInvite(member)}
-                  >
-                    {resendingId === member.id ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Mail className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    {resendingId === member.id ? "Sending…" : "Resend"}
+              <details className="relative">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-lg border border-border px-3 font-label text-body-sm font-semibold text-text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  More
+                </summary>
+                <div className="mt-1 flex min-w-40 flex-col rounded-xl border border-border bg-surface p-1.5 shadow-elevation-1">
+                  <Button type="button" variant="ghost" size="sm" className="justify-start" onClick={() => setAuditTarget(member)}>
+                    Audit log
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    data-testid={`cancel-invite-${member.id}`}
-                    onClick={() => setCancelTarget(member)}
-                    className="text-error hover:bg-error/10"
-                  >
-                    <UserX className="h-3 w-3" aria-hidden="true" />
-                    Cancel invite
-                  </Button>
-                </>
-              ) : null}
-              {canManageAccess && member.status === "active" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid={`suspend-${member.id}`}
-                  onClick={() => setSuspendTarget(member)}
-                  className="text-error hover:bg-error/10"
-                >
-                  Suspend
-                </Button>
-              ) : null}
-              {canManageAccess && member.status === "inactive" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid={`reactivate-${member.id}`}
-                  onClick={() => handleReactivate(member)}
-                  className="text-primary hover:bg-primary/10"
-                >
-                  Reactivate
-                </Button>
-              ) : null}
+                  {canManageAccess && member.status === "invited" ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        data-testid={`resend-invite-${member.id}`}
+                        disabled={resendingId === member.id}
+                        onClick={() => handleResendInvite(member)}
+                        className="justify-start"
+                      >
+                        {resendingId === member.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Mail className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        {resendingId === member.id ? "Sending…" : "Resend invite"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        data-testid={`cancel-invite-${member.id}`}
+                        onClick={() => setCancelTarget(member)}
+                        className="justify-start text-error hover:bg-error/10"
+                      >
+                        <UserX className="h-3 w-3" aria-hidden="true" />
+                        Cancel invite
+                      </Button>
+                    </>
+                  ) : null}
+                  {canManageAccess && member.status === "active" ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      data-testid={`suspend-${member.id}`}
+                      onClick={() => setSuspendTarget(member)}
+                      className="justify-start text-error hover:bg-error/10"
+                    >
+                      Suspend
+                    </Button>
+                  ) : null}
+                  {canManageAccess && member.status === "inactive" ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      data-testid={`reactivate-${member.id}`}
+                      onClick={() => handleReactivate(member)}
+                      className="justify-start text-primary hover:bg-primary/10"
+                    >
+                      Reactivate
+                    </Button>
+                  ) : null}
+                </div>
+              </details>
             </div>
           );
         },
@@ -325,7 +336,7 @@ export function UserManagementGrid({
   );
 
   return (
-    <div data-user-settings-surface="office" className={`${settingsScope.scope} min-w-0 max-w-full space-y-6`}>
+    <div data-user-settings-surface="office" className={`${settingsScope.scope} min-w-0 max-w-full space-y-4`}>
       {/* Page header, matching General and Security so all three tabs share
           one heading hierarchy (audit finding X2). */}
       <SettingsPageHeader
@@ -364,12 +375,12 @@ export function UserManagementGrid({
       )}
 
       {/* Top Header Card */}
-      <section className="min-w-0 max-w-full rounded-2xl border border-border bg-surface p-6 shadow-elevation-1 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+      <section className="min-w-0 max-w-full rounded-2xl border border-border bg-surface p-4 shadow-elevation-1 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <SectionHeading as="h2">Account directory</SectionHeading>
-              <span className="rounded-full bg-background px-2.5 py-0.5 font-mono text-body-sm font-bold text-text-primary">
+              <span className="rounded-full bg-background px-2 py-0.5 font-mono text-body-sm font-bold text-text-primary">
                 {members.length} operators
               </span>
             </div>
@@ -402,8 +413,8 @@ export function UserManagementGrid({
         </div>
 
         {/* Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-[260px] flex-1 max-w-md">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-[240px] flex-1 max-w-md">
             <AutosuggestSearchInput
               data-testid="team-search-input"
               aria-label="Search team members by name, employee ID, email, or role"
@@ -415,7 +426,7 @@ export function UserManagementGrid({
                 label: member.displayName,
                 description: [member.email, member.employeeId, ...member.roleKeys.map(roleLabel)].filter(Boolean).join(" · "),
               }))}
-              inputClassName="min-h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-10 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden transition-colors hover:border-action-hover-border hover:bg-background focus:border-brand-navy"
+              inputClassName="h-10 min-h-10 w-full rounded-lg border border-border bg-surface pl-10 pr-10 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden transition-colors hover:border-action-hover-border hover:bg-background focus:border-brand-navy"
             />
           </div>
 
@@ -424,7 +435,7 @@ export function UserManagementGrid({
             aria-label="Filter by account status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-11 rounded-xl border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden transition-colors hover:border-action-hover-border hover:bg-background focus:border-brand-navy"
+            className="h-10 rounded-lg border border-border bg-surface px-3 font-body text-body-sm text-heading shadow-elevation-1 outline-hidden transition-colors hover:border-action-hover-border hover:bg-background focus:border-brand-navy"
           >
             {/* Labels, not raw enum values (audit finding T2). */}
             <option value="all">All account statuses</option>

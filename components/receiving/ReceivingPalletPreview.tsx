@@ -15,31 +15,36 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
   const cbm = rows.reduce((sum, row) => sum + row.cartonCount * Number(row.unitCbm ?? 0), 0);
   const colors = new Map([...new Set(rows.map((row) => row.itemCode))].map((code, index) => [code, cardboard[index % cardboard.length]]));
   const cartonPatternIds = new Map([...colors.keys()].map((code, index) => [code, `cartonKraft${index}`]));
-  const placements = capacity.placements.slice().sort((a, b) => a.x + a.y - b.x - b.y || a.z - b.z);
+  const placements = capacity.placements.slice().sort((a, b) => a.layer - b.layer || a.y - b.y || a.x - b.x);
   const { length, width } = capacity.footprintCm;
-  const occupiedLength = placements.length ? Math.max(...placements.map((box) => box.x + box.length)) : length;
-  const occupiedWidth = placements.length ? Math.max(...placements.map((box) => box.y + box.width)) : width;
-  // Keep the measured stacking arrangement, while enlarging a sparse layer in
-  // the illustration so the cartons read against the pallet surface at a
-  // useful size. This is display-only; capacity and fit use the real cm values.
-  const displayScale = placements.length
-    ? Math.min(1.7, length / occupiedLength, width / occupiedWidth)
-    : 1;
-  const displayOffsetX = (length - occupiedLength * displayScale) / 2;
-  const displayOffsetY = (width - occupiedWidth * displayScale) / 2;
-  const projectCarton = (x: number, y: number, z: number): [number, number] => project(
-    displayOffsetX + x * displayScale,
-    displayOffsetY + y * displayScale,
-    z,
-  );
-  const cartonPolygon = (...corners: Array<[number, number, number]>) => corners.map(([x, y, z]) => projectCarton(x, y, z).join(",")).join(" ");
-  const stackHeight = Math.max(24, capacity.stackHeightCm);
+  // The drawing uses a consistent 3 × 3 display grid per layer. These scaled
+  // boxes are illustrative only; capacity validation still uses the measured
+  // carton dimensions and placements returned by packReceivingCartons.
+  const displayCartonLength = length / 3;
+  const displayCartonWidth = width / 3;
+  const displayCartonHeight = Math.min(displayCartonLength, displayCartonWidth) * 0.72;
+  const displayPlacements = placements.map((box, index) => {
+    const slot = index % 9;
+    const layer = Math.floor(index / 9);
+    return {
+      ...box,
+      x: (slot % 3) * displayCartonLength,
+      y: Math.floor(slot / 3) * displayCartonWidth,
+      z: layer * displayCartonHeight,
+      length: displayCartonLength,
+      width: displayCartonWidth,
+      height: displayCartonHeight,
+      layer,
+    };
+  });
+  const stackHeight = Math.max(24, displayPlacements.length ? Math.ceil(displayPlacements.length / 9) * displayCartonHeight : 0);
+  const cartonPolygon = (...corners: Array<[number, number, number]>) => corners.map((corner) => project(...corner).join(",")).join(" ");
   const extent = [project(0, 0, stackHeight), project(length, 0, stackHeight), project(0, width, stackHeight), project(length, width, stackHeight), project(0, 0, -14), project(length, width, -14)];
   const xs = extent.map(([x]) => x), ys = extent.map(([, y]) => y);
   const minX = Math.min(...xs) - 18, minY = Math.min(...ys) - 16;
   const viewWidth = Math.max(...xs) - Math.min(...xs) + 36;
   const viewHeight = Math.max(...ys) - Math.min(...ys) + 32;
-  const layers = capacity.ok && placements.length ? Math.max(...placements.map((box) => box.layer)) + 1 : 0;
+  const layers = capacity.ok && displayPlacements.length ? Math.ceil(displayPlacements.length / 9) : 0;
   const incomplete = !capacity.ok && /length, width, and height are required/.test(capacity.error ?? "");
   const state = cartons === 0 ? "Empty pallet" : exceedsWrrQuantity ? "Exceeds WRR quantity" : incomplete ? "Dimensions incomplete" : capacity.ok ? "Fits on pallet" : "Exceeds pallet capacity";
   const stateClasses = cartons === 0 ? "bg-slate-100 text-slate-700" : exceedsWrrQuantity ? "bg-rose-50 text-rose-900" : incomplete ? "bg-amber-50 text-amber-900" : capacity.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900";
@@ -72,7 +77,7 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
       <polygon points={polygon([0, 0, 0], [length, 0, 0], [length, width, 0], [0, width, 0])} fill="url(#palletWood)" stroke="#86613d" strokeWidth="1.2" />
       {[0.25, 0.5, 0.75].map((fraction) => <line key={fraction} x1={project(length * fraction, 0, 0)[0]} y1={project(length * fraction, 0, 0)[1]} x2={project(length * fraction, width, 0)[0]} y2={project(length * fraction, width, 0)[1]} stroke="#9a7046" strokeWidth="1" />)}
       {[0.13, 0.5, 0.87].map((fraction) => <polygon key={fraction} points={polygon([length * fraction - 7, width * 0.15, -8], [length * fraction + 7, width * 0.15, -8], [length * fraction + 7, width * 0.15, -14], [length * fraction - 7, width * 0.15, -14])} fill="#785334" />)}
-      {placements.map((box: CartonPlacement, index) => {
+      {displayPlacements.map((box: CartonPlacement, index) => {
         const x = box.x, y = box.y, z = box.z, l = box.length, w = box.width, h = box.height;
         const dimmed = selectedItem !== null && selectedItem !== box.itemCode;
         const cartonPattern = `url(#${cartonPatternIds.get(box.itemCode) ?? "cartonKraft0"})`;
@@ -82,12 +87,12 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
           <polygon points={cartonPolygon([x, y, z + h], [x + l, y, z + h], [x + l, y + w, z + h], [x, y + w, z + h])} fill={cartonPattern} fillOpacity="0.9" stroke="#76563d" strokeWidth="0.8" />
           <polygon points={cartonPolygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill="url(#cartonWrap)" pointerEvents="none" />
           <polygon points={cartonPolygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill="url(#cartonWrap)" fillOpacity="0.8" pointerEvents="none" />
-          <line x1={projectCarton(x + l / 2, y, z + h)[0]} y1={projectCarton(x + l / 2, y, z + h)[1]} x2={projectCarton(x + l / 2, y + w, z + h)[0]} y2={projectCarton(x + l / 2, y + w, z + h)[1]} stroke="#ead3ad" strokeWidth="1.7" />
+          <line x1={project(x + l / 2, y, z + h)[0]} y1={project(x + l / 2, y, z + h)[1]} x2={project(x + l / 2, y + w, z + h)[0]} y2={project(x + l / 2, y + w, z + h)[1]} stroke="#ead3ad" strokeWidth="1.7" />
         </g>;
       })}
     </svg>
     {cartons === 0 && <p className="mt-2 text-center text-sm text-slate-600">Add a WRR line to build this pallet.</p>}
     {rows.length > 1 && <div className="mt-2 flex flex-wrap gap-2" aria-label="Highlight material cartons">{[...colors].map(([code, color]) => <button key={code} type="button" aria-pressed={selectedItem === code} onClick={() => setSelectedItem(selectedItem === code ? null : code)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 px-3 text-xs font-semibold text-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy"><span className="size-3 rounded-full" style={{ backgroundColor: color }} />{code}</button>)}</div>}
-    <p className="mt-3 text-xs text-slate-600">Pallet surface: {length} × {width} cm. Stacking order follows Data Management dimensions; carton size is scaled in this illustration.</p>
+    <p className="mt-3 text-xs text-slate-600">Pallet surface: {length} × {width} cm. The illustration shows 3 × 3 boxes per full layer; capacity uses Data Management dimensions.</p>
   </section>;
 }

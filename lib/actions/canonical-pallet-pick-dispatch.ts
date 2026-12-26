@@ -246,9 +246,11 @@ export async function recordCanonicalPalletPick(
       const remainingContent = sourceRemaining - input.actualCartons;
       await db.execute(sql`SELECT set_config('app.pallet_pick_commit', 'on', true)`);
       await db.update(palletContents).set({ remainingCartonCount: remainingContent, remainingQuantity: sql`COALESCE(${palletContents.remainingQuantity}, ${palletContents.quantity}) - ${input.actualCartons * Number(a.spqSnapshot)}`, updatedAt: new Date() }).where(eq(palletContents.id, a.palletContentId));
-      const remainingRows = await db.select({ cartons: sql<number>`COALESCE(sum(${palletContents.remainingCartonCount}), 0)::integer` }).from(palletContents).where(eq(palletContents.palletId, row.pallet.id));
-      const remainingPalletCartons = Number(remainingRows[0]?.cartons ?? 0);
-      await db.update(pallets).set(remainingPalletCartons > 0 ? { cartonCount: remainingPalletCartons, updatedAt: new Date() } : { status: "consumed", updatedAt: new Date() }).where(eq(pallets.id, row.pallet.id));
+      // Keep pallets.carton_count as the original pallet total. The per-item
+      // remaining counts above are the available quantity; pallet inventory
+      // derives picked/shipped quantities from allocation and dispatch history.
+      // Updating the pallet row here re-runs storage-position capacity checks
+      // during a pick, and can reject a valid decrease at an unverified slot.
       await db.update(palletPickAllocations).set({ cartonsPicked: pickedCartons, quantityPicked: pickedQty, status: complete ? (Number(a.cartonsReleased ?? 0) > 0 ? "short" : "picked") : "reserved", pickedByUserId: permission.context.userId, pickedAt: complete && Number(a.cartonsReleased ?? 0) === 0 ? new Date() : null, updatedAt: new Date() }).where(eq(palletPickAllocations.id, a.id));
       const lineRows = await db.select({ qty: palletPickAllocations.quantityPicked }).from(palletPickAllocations).where(eq(palletPickAllocations.pickListItemId, a.pickListItemId));
       const pickedLineQty = lineRows.reduce((sum: number, item: { qty: number }) => sum + Number(item.qty), 0);
