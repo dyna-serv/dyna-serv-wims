@@ -42,6 +42,14 @@ describe("DispatchConfirmationPage", () => {
     expect(pageSource()).toContain('redirect(`/pick-lists/${pickListId}/pick/pallets`)');
   });
 
+  it("shows an expired reservation as blocked instead of approved for dispatch", () => {
+    const source = workflowSource();
+    expect(source).toContain('"Reservation expired"');
+    expect(source).toContain('"Reservation unavailable"');
+    expect(source).toContain("disabled={!dispatchApproved}");
+    expect(pageSource()).toContain("const reservationExpired = commitment?.status === \"expired\"");
+  });
+
   it("checks the exact physical allocation set in the final server command", () => {
     const source = pageSource();
     expect(source).toContain('formData.getAll("confirmedAllocationIds")');

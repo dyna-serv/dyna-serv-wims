@@ -17,6 +17,7 @@ import { currentApprovedPickListReview, latestPickListReview } from "@/lib/appro
 import { DispatchWorkflow } from "./_components/DispatchWorkflow";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { inventoryCommitments } from "@/lib/db/schema/commitments";
 
 export default async function DispatchConfirmationPage({ params, searchParams }: { params: Promise<{ pickListId: string }>; searchParams: Promise<{ result?: string; reason?: string }> }) {
   const { pickListId } = await params;
@@ -30,9 +31,14 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   if (pickList.status === "for_picking" || pickList.status === "pending_dispatch_approval") redirect(`/pick-lists/${pickListId}/pick/pallets`);
   if (pickList.status !== "for_dispatch" && pickList.status !== "dispatched" && pickList.status !== "cancelled") redirect(`/pick-lists/${pickListId}/pick/pallets`);
 
-  const [items, board] = await Promise.all([
+  const [items, board, commitment] = await Promise.all([
     getPickListItems(db, pickListId),
     getPalletPickBoard(db, pickListId),
+    db.select({ status: inventoryCommitments.status, expiresAt: inventoryCommitments.expiresAt })
+      .from(inventoryCommitments)
+      .where(eq(inventoryCommitments.pickListId, pickListId))
+      .limit(1)
+      .then((rows) => rows[0] ?? null),
   ]);
 
   // Dispatch is the completion step. When physical source allocations still
@@ -97,6 +103,9 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   const expiryReviewLines = items.filter((line) => evaluateExpiry({ ...line, expiryDate: line.expiryDate ?? null, expiryPolicy: line.expiryPolicy }).requiresAcknowledgement)
     .map((line) => ({ itemId: line.itemId, lotId: line.lotId, lotNumber: line.lotNumber, locationId: line.locationId, qty: line.qty, expiryDate: line.expiryDate ?? null, expiryPolicy: line.expiryPolicy!, expiryPolicyVersion: line.expiryPolicyVersion! })) satisfies ExpiryReviewLine[];
   const expiryBlocked = expiryBlockedLines.length > 0;
+  const reservationExpired = commitment?.status === "expired"
+    || Boolean(commitment?.expiresAt && commitment.expiresAt.getTime() <= Date.now());
+  const reservationActive = commitment?.status === "active" && !reservationExpired;
   const isDispatched = pickList.status === "dispatched";
   const isCancelled = pickList.status === "cancelled";
   const [dispatchRecord] = isDispatched
@@ -150,7 +159,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
 
   return <main data-surface="floor" className="mx-auto min-h-screen w-full max-w-[960px] bg-slate-50 px-4 pb-8 pt-4 text-slate-950 sm:px-5">
     <PageBreadcrumb backHref="/outgoing?tab=logistics" backLabel="Dispatch Queue" currentLabel={pickList.pickListNumber} className="mb-4" />
-    {actionResult === "error" && <p role="alert" className="mb-3 rounded-xl border border-status-held/40 bg-status-held/5 p-3 font-body text-body-sm">{actionMessage[actionReason ?? ""] ?? "Dispatch was not confirmed. Refresh to review the current Pick List status."}</p>}
+    {actionResult === "error" && actionReason !== "commitment_expired" && <p role="alert" className="mb-3 rounded-xl border border-status-held/40 bg-status-held/5 p-3 font-body text-body-sm">{actionMessage[actionReason ?? ""] ?? "Dispatch was not confirmed. Refresh to review the current Pick List status."}</p>}
     {actionResult === "resumed" && <p role="status" className="mb-3 rounded-xl border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Pick List resumed. Source allocations were rechecked.</p>}
     {actionResult === "released" && <p role="status" className="mb-3 rounded-xl border border-status-available/40 bg-status-available/5 p-3 font-body text-body-sm">Reservations released. Review the original demand and create a replacement Pick List.</p>}
     {isCancelled ? <section role="status" className="rounded-xl border border-outline-variant bg-white p-4"><h2 className="font-heading text-title-md font-bold">Pick List is no longer active</h2><Link href="/outgoing?tab=logistics" className="mt-3 inline-flex min-h-14 items-center rounded-xl border border-outline-variant px-5 font-label text-body-md font-semibold">Return to Picking Queue</Link></section> : <>
@@ -162,8 +171,14 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
         inventoryModel={pickList.flowType === "vmi" ? "VMI" : pickList.flowType === "trading" ? "Trading" : "Supplies"}
         allocations={sourceAllocations}
         expiryFields={<ExpiryAcknowledgementFields lines={expiryReviewLines} />}
-        dispatchApproved={Boolean(secondReview) && !expiryBlocked}
-        approvalMessage={approvalMessage}
+        dispatchApproved={Boolean(secondReview) && !expiryBlocked && reservationActive}
+        reservationActive={reservationActive}
+        reservationExpired={reservationExpired}
+        approvalMessage={reservationExpired
+          ? "This reservation has expired. Dispatch is blocked. Review the queue and create a replacement Pick List."
+          : !reservationActive
+            ? "This reservation is no longer active. Dispatch is blocked; review the queue for the next step."
+            : approvalMessage}
         operatorLabel={dispatchRecord?.operator ?? "Warehouse staff"}
         dispatchReference={dispatchRecord?.reference ?? null}
         dispatchDate={dispatchRecord?.createdAt ? new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" }).format(dispatchRecord.createdAt) : null}

@@ -652,6 +652,9 @@ convention, 2026-12-26.
 - [x] Preserve approval/readiness/expiry/discrepancy/idempotency guards,
       inventory and pallet relationship updates, dispatcher/timestamp
       attribution, Outgoing Ledger, and archive transition.
+- [x] Show expired/inactive reservations as blocked, override the approval
+      badge, disable line checks, and filter expired reservations from the
+      ready Dispatch Queue.
 - [x] Add/adjust focused page and server-action tests for incomplete checks,
       mismatched/stale checked IDs, approval revalidation, and exactly-once
       dispatch behavior; focused page/transaction tests and typecheck pass.
@@ -668,3 +671,9 @@ broader `withdrawals.test.ts` and `withdrawals.expiry.test.ts` run still reports
 15 failures in existing FIFO, scan, and transition fixtures unrelated to this
 page change; these were not treated as passing evidence. Lint passes with one
 pre-existing unused-variable warning at `withdrawals.test.ts:436`.
+
+Expiry follow-up evidence: the dispatch page reads commitment status/expiry,
+shows a blocking reservation state, disables checkboxes, and offers Return to
+Dispatch Queue. The ready queue query requires an active, nonexpired commitment
+for `for_dispatch` rows. Dispatch page and outgoing queue focused tests pass
+(11 tests); typecheck and lint pass.

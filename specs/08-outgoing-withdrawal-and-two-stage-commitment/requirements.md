@@ -543,6 +543,9 @@ Product Owner approval: User, explicit instruction in conversation,
 - Successful confirmation SHALL keep the existing transaction's dispatcher,
   timestamp, quantity, inventory, pallet movement, ledger, and archive
   behavior. No QR or stock schema/data migration is needed for this UI change.
+- An expired or inactive commitment SHALL override the approved badge, disable
+  physical checks and dispatch confirmation, and leave the ready Dispatch Queue
+  instead of appearing dispatchable.
 - The compact page SHALL retain a Back/breadcrumb link to Dispatch Queue and
   show success only after the server confirms the atomic dispatch.
 

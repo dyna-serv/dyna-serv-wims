@@ -779,6 +779,12 @@ No schema migration is needed. Layout is a compact mobile-first list with a
 short totals strip, clear readable checkboxes, and one primary Confirm Dispatch
 action.
 
+The detail view and Dispatch Queue also verify that the reservation is active
+and not past `expires_at`. Expired or otherwise inactive commitments take
+precedence over the Supervisor approval badge, disable line checkboxes and
+confirmation, and are excluded from ready-for-dispatch results. The existing
+dispatch transaction remains the final expiry authority.
+
 Guidance reviewed: current Apple HIG Lists and Tables, Feedback, Buttons, and
 Toggles; local `/ui-ux-pro-max`; WIMS floor design plan. Apply readable grouped
 rows, direct labels, visible success/error feedback, and touch-sized controls

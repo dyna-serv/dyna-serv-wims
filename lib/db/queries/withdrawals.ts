@@ -30,6 +30,7 @@ import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
 import { inventoryUnits } from "@/lib/db/schema/inventory_units";
+import { inventoryCommitments } from "@/lib/db/schema/commitments";
 import { userProfiles } from "@/lib/db/schema/rbac";
 import { displayLocationLabel } from "@/lib/location-map/label";
 import { wrrItems } from "@/lib/db/schema/wrr";
@@ -364,7 +365,15 @@ export async function listPickLists(
       : opts.status
         ? sql`${pickLists.deletedAt} IS NULL`
         : and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "allocated"));
-  const conditions = [lifecycleFilter, statusFilter];
+  const activeDispatchReservationFilter = statusValues.includes("for_dispatch")
+    ? sql`(${pickLists.status} <> 'for_dispatch' OR EXISTS (
+        SELECT 1 FROM ${inventoryCommitments}
+        WHERE ${inventoryCommitments.pickListId} = ${pickLists.id}
+          AND ${inventoryCommitments.status} = 'active'
+          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > ${new Date()})
+      ))`
+    : undefined;
+  const conditions = [lifecycleFilter, statusFilter, activeDispatchReservationFilter];
   const search = opts.search?.trim();
   if (search) conditions.push(or(
     ilike(pickLists.pickListNumber, `%${search}%`),
