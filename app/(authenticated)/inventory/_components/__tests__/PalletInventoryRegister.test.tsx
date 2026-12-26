@@ -32,6 +32,11 @@ const pallet: PalletInventoryRow = {
     lotNumber: "1234569",
     quantity: 10,
     cartonCount: 10,
+    totalCartons: 12,
+    availableCartons: 7,
+    pickedCartons: 2,
+    shippedCartons: 0,
+    reservedCartons: 1,
     wrrNumber: "WRR-2026-001",
   }],
 };
@@ -79,9 +84,23 @@ describe("PalletInventoryRegister", () => {
 
     expect(within(table).getByText("Carrier Tape, S08 1000M")).toBeInTheDocument();
     expect(within(table).getByText(/WRR-2026-001/)).toBeInTheDocument();
+    expect(within(table).getAllByText("Picked").length).toBeGreaterThan(0);
+    expect(within(table).getAllByText((_, element) => element?.tagName === "P" && element.textContent?.includes("7 available") === true).length).toBeGreaterThan(0);
     expect(within(table).getByText("Locations:", { exact: false })).toBeInTheDocument();
     const viewMoreLinks = screen.getAllByRole("link", { name: "View more" });
     expect(viewMoreLinks[0]).toHaveAttribute("href", `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`);
+  });
+
+  it("totals partial mixed-item quantities in the expanded pallet details", () => {
+    const mixed = { ...pallet, contents: [pallet.contents[0], {
+      ...pallet.contents[0], itemId: "item-2", lotId: "lot-2", itemCode: "MIX-2", lotNumber: "LOT-2",
+      totalCartons: 4, cartonCount: 2, availableCartons: 1, reservedCartons: 0, pickedCartons: 1, shippedCartons: 2,
+    }] };
+    render(<PalletInventoryRegister pallets={[mixed]} />);
+    fireEvent.click(within(screen.getByRole("table")).getByText("12/16/26").closest("tr")!);
+    expect(screen.getAllByText("MIX-2 · Lot LOT-2").length).toBeGreaterThan(0);
+    expect(screen.getAllByText((_, element) => element?.tagName === "P" && element.textContent?.includes("1 available") === true).length).toBeGreaterThan(0);
+    expect(screen.getAllByText((_, element) => element?.tagName === "P" && element.textContent?.includes("2 shipped") === true).length).toBeGreaterThan(0);
   });
 
   it("keeps item, lot, and WRR search working without a visible Contents column", () => {

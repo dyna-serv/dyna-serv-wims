@@ -8,10 +8,10 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { parties } from "@/lib/db/schema/parties";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
-import { deletePickList } from "../../_actions";
 import { resumePickList } from "@/lib/actions/pick-list-lifecycle";
 import { latestPickListReview } from "@/lib/approval/pick-list-review-state";
 import { requestPickListInitialReview } from "@/lib/actions/pick-list-approvals";
+import { getPickListReviewSnapshot, reviewSnapshotMatches } from "@/lib/approval/pick-list-review";
 
 type PageProps = {
   params: Promise<{ pickListId: string }>;
@@ -47,6 +47,8 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
       .limit(1),
     latestPickListReview(db, pickListId, "pick_list_initial_review"),
   ]);
+  const currentReviewSnapshot = await getPickListReviewSnapshot(db, pickListId, "pick_list_initial_review");
+  const rejectedNeedsCorrection = initialReview?.status === "rejected" && currentReviewSnapshot !== null && !reviewSnapshotMatches(currentReviewSnapshot, initialReview.targetSnapshot);
   const canReviewPickList = (await requirePermission(resolver, "pick_list.approve")).kind === "authorized";
   const partyName = partyRows[0]?.name ?? "Unknown recipient";
   const totalBoxes = items.reduce((sum, item) => sum + item.numberOfBoxes, 0);
@@ -158,19 +160,13 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
           </section>
         )}
 
-        {!pickList.pausedAt && <div className="mt-5 border-t border-status-pending/30 pt-4">
-          <form action={deletePickList}>
-            <input type="hidden" name="pickListId" value={pickListId} />
-            <button type="submit" className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border border-error bg-surface-white px-4 font-label text-body-md font-bold text-error focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-safe:active:scale-[0.97]">Delete Pick List</button>
-          </form>
-        </div>}
       </section>
       {items.length > 0 && <section aria-label="First approval checkpoint" className="mt-4 rounded-xl border border-outline-variant/40 bg-surface-white p-3">
         <h2 className="font-heading text-title-md font-bold">1. Supervisor approval before picking</h2>
-        <p className="mt-1 font-body text-body-sm text-text-grey">{initialReview?.status === "approved" ? "Approved. Warehouse picking is now available." : initialReview?.status === "rejected" ? "Returned for correction. Existing records and review history are retained; create a corrected replacement Pick List." : initialReview?.status === "pending" && initialReview.expiryAt > new Date() ? "Waiting for a supervisor to review this committed demand and its source allocations." : initialReview?.status === "pending" ? "This review request expired. Submit a fresh request for supervisor review." : "A current supervisor review request is not available. Submit one to begin the approval checkpoint."}</p>
+        <p className="mt-1 font-body text-body-sm text-text-grey">{initialReview?.status === "approved" ? "Approved. Warehouse picking is now available." : initialReview?.status === "rejected" ? rejectedNeedsCorrection ? "The corrected demand has a new FIFO allocation snapshot. Resubmit it for Supervisor approval; the earlier rejection remains in history." : "Returned for correction. Edit the demand or allocation before submitting it again." : initialReview?.status === "pending" && initialReview.expiryAt > new Date() ? "Waiting for a supervisor to review this committed demand and its source allocations." : initialReview?.status === "pending" ? "This review request expired. Submit a fresh request for supervisor review." : "A current supervisor review request is not available. Submit one to begin the approval checkpoint."}</p>
         {initialReview?.status === "pending" && canReviewPickList && <Link href={`/approvals/${initialReview.id}`} className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Review request</Link>}
-        {initialReview?.status === "rejected" && <Link href="/inventory?tab=pick-lists" className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 font-label text-label-sm font-semibold text-brand-navy">Create corrected Pick List</Link>}
-        {(!initialReview || (initialReview.status === "pending" && initialReview.expiryAt <= new Date())) && <form action={handleRequestInitialReview} className="mt-2"><button type="submit" className="min-h-11 rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Request supervisor approval</button></form>}
+        {initialReview?.status === "rejected" && !rejectedNeedsCorrection && <Link href={`/pick-lists/${pickListId}/edit`} className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 font-label text-label-sm font-semibold text-brand-navy">Edit returned Pick List</Link>}
+        {(!initialReview || (initialReview.status === "pending" && initialReview.expiryAt <= new Date()) || rejectedNeedsCorrection) && <form action={handleRequestInitialReview} className="mt-2"><button type="submit" className="min-h-11 rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">{rejectedNeedsCorrection ? "Resubmit for Supervisor approval" : "Request Supervisor approval"}</button></form>}
       </section>}
     </PageContainer>
   );

@@ -16,10 +16,9 @@ import { readTextFilterValue } from "@/lib/table-filter-values";
 
 export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string; search?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string }> }) {
   const resolver = await createPageResolver();
-  const [permission, generatePermission, executePermission] = await Promise.all([
+  const [permission, generatePermission] = await Promise.all([
     requirePermission(resolver, "pick_list.read"),
     requirePermission(resolver, "pick_list.generate"),
-    requirePermission(resolver, "pick_list.execute"),
   ]);
 
   if (permission.kind !== "authorized") {
@@ -27,7 +26,6 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
   }
 
   const canGenerate = generatePermission.kind === "authorized";
-  const canExecute = executePermission.kind === "authorized";
   const { tab, search, page: pageParam, pageSize: pageSizeParam, sort, direction, filters: filtersParam } = await searchParams;
   const isDeleted = tab === "deleted";
   const isArchived = tab === "archived";
@@ -44,7 +42,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
     search,
     filters,
     sorting: sorting[0],
-    ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: ["allocated", "for_picking", "pending_dispatch_approval"] }),
+    ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: "allocated" }),
   });
 
   return (
@@ -79,7 +77,6 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
         <PickListsFilterableTable
           rows={rows}
           total={total}
-          canExecute={canExecute}
           isDeleted={isDeleted}
           isArchived={isArchived}
           search={search ?? ""}

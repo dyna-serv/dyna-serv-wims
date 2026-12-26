@@ -167,9 +167,20 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
 }
 
 function renderDetails(pallet: PalletInventoryRow) {
+  const quantitySummary = pallet.contents.reduce((sum, content) => ({
+    total: sum.total + content.totalCartons,
+    available: sum.available + content.availableCartons,
+    picked: sum.picked + content.pickedCartons,
+    shipped: sum.shipped + content.shippedCartons,
+  }), { total: 0, available: 0, picked: 0, shipped: 0 });
   return (
     <section className="grid grid-cols-1 gap-2.5 bg-background/40 p-2.5 sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:items-center" aria-label={`Details for pallet ${pallet.palletId}`}>
       <div className="min-w-0">
+        <dl className="mb-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-outline-variant/40 bg-surface px-2.5 py-1.5 text-xs sm:grid-cols-4">
+          {([ ["Total", quantitySummary.total], ["Available", quantitySummary.available], ["Picked", quantitySummary.picked], ["Shipped", quantitySummary.shipped] ] as const).map(([label, value]) => (
+            <div key={label} className="flex items-baseline justify-between gap-1 sm:block"><dt className="text-text-secondary">{label}</dt><dd className="font-mono font-semibold tabular-nums text-on-surface">{value.toLocaleString()}</dd></div>
+          ))}
+        </dl>
         {pallet.contents.length === 0 ? (
           <p className="px-1 py-2 text-sm text-text-secondary">No pallet contents recorded.</p>
         ) : (
@@ -184,7 +195,7 @@ function renderDetails(pallet: PalletInventoryRow) {
                   </p>
                 </div>
                 <p className="text-xs text-on-surface sm:text-right">
-                  <span className="font-mono tabular-nums font-semibold">{content.cartonCount.toLocaleString()}</span> cartons · <span className="font-mono tabular-nums font-semibold">{content.quantity.toLocaleString()}</span> units
+                  <span className="font-mono tabular-nums font-semibold">{content.totalCartons.toLocaleString()}</span> total · <span className="font-mono tabular-nums">{content.availableCartons.toLocaleString()}</span> available · <span className="font-mono tabular-nums">{content.pickedCartons.toLocaleString()}</span> picked · <span className="font-mono tabular-nums">{content.shippedCartons.toLocaleString()}</span> shipped
                 </p>
               </li>
             ))}

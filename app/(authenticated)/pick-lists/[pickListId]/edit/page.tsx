@@ -8,6 +8,7 @@ import { db } from "@/lib/db/client";
 import { getPickList, getPickListItems } from "@/lib/db/queries/withdrawals";
 import { items } from "@/lib/db/schema/items";
 import { pickLists } from "@/lib/db/schema/pick_lists";
+import { latestPickListReview } from "@/lib/approval/pick-list-review-state";
 import { EditPickListClient } from "./_components/EditPickListClient";
 
 interface PageProps {
@@ -27,6 +28,10 @@ export default async function EditPickListPage({ params, searchParams }: PagePro
 
   const pickList = await getPickList(db, pickListId);
   if (!pickList || pickList.status !== "allocated") {
+    notFound();
+  }
+  const currentReview = await latestPickListReview(db, pickListId, "pick_list_initial_review");
+  if (currentReview?.status === "pending" && currentReview.expiryAt > new Date()) {
     notFound();
   }
   const [pickListState] = await db.select({ pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1);

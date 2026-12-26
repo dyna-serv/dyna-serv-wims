@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ColumnDef, ColumnFiltersState, PaginationState, Row, SortingState } from "@tanstack/react-table";
-import { ArrowRight, FileText } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
@@ -37,73 +36,19 @@ function statusLabel(status: string) {
   return status.replace(/_/g, " ").toUpperCase();
 }
 
-function PickListAction({
-  row,
-  canExecute,
-  deleted,
-  archived = false,
-}: {
-  row: PickListRow;
-  canExecute: boolean;
-  deleted: boolean;
-  archived?: boolean;
-}) {
-  if (deleted) return <span className="font-body text-body-sm text-text-grey">Deleted</span>;
-  if (archived || row.status === "dispatched") return <Link href={`/pick-lists/${row.id}/dispatch`} className="font-label text-label-sm font-bold text-brand-navy">View more</Link>;
-
-  return (
-    <div className="flex flex-wrap justify-end gap-2">
-      <Link
-        href={`/pick-lists/${row.id}/print`}
-        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface shadow-xs hover:bg-surface-light-grey hover:border-brand-navy focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-      >
-        <FileText size={14} aria-hidden="true" />
-        PDF
-      </Link>
-      {row.status === "allocated" && canExecute && (
-        <Link
-          href={`/pick-lists/${row.id}/pick`}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-        >
-          Request Picking Approval
-          <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      )}
-      {(row.status === "for_picking" || row.status === "pending_dispatch_approval") && (
-        <Link href={`/pick-lists/${row.id}/pick/pallets`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
-          {row.status === "for_picking" ? "Continue Picking" : "Review Pending Approval"}
-          <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      )}
-      {row.status === "for_dispatch" && (
-        <Link
-          href={`/pick-lists/${row.id}/dispatch`}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-        >
-          For Dispatch
-          <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      )}
-    </div>
-  );
-}
-
 function PickListCard({
   row,
-  canExecute,
-  deleted,
   formatDate,
 }: {
   row: Row<PickListRow>;
-  canExecute: boolean;
-  deleted: boolean;
   formatDate: (date: Date | string) => string;
 }) {
   const item = row.original;
   const recipient = item.endCustomerPartyName ?? item.endCustomerPartyId ?? "Not assigned";
 
   return (
-    <article className="space-y-3 rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">
+    <Link href={`/pick-lists/${item.id}/details`} className="block rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1 hover:border-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
+    <article className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="break-words font-mono text-mono-md font-bold text-on-surface">{item.pickListNumber}</h3>
@@ -123,20 +68,19 @@ function PickListCard({
           <dd className="mt-1 font-body text-body-md text-on-surface">{formatDate(item.createdAt)}</dd>
         </div>
       </dl>
-      <PickListAction row={item} canExecute={canExecute} deleted={deleted} />
     </article>
+    </Link>
   );
 }
 
 interface Props {
   rows: PickListRow[];
   total: number;
-  canExecute: boolean;
   isDeleted: boolean;
   isArchived?: boolean;
 }
 
-export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, isArchived = false, search = "", pageIndex = 0, pageSize = 10, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
+export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = false, search = "", pageIndex = 0, pageSize = 10, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
   search?: string; pageIndex?: number; pageSize?: number; sorting?: SortingState; filters?: ColumnFiltersState;
 }) {
   const pathname = usePathname();
@@ -167,8 +111,10 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, i
         filterVariant: "multi-select",
         filterLabel: "Status",
         filterOptions: [
-          { value: "allocated", label: "Allocated" },
-          { value: "picked", label: "Picked" },
+          { value: "allocated", label: "Pending Picking Approval" },
+          { value: "for_picking", label: "For Picking" },
+          { value: "pending_dispatch_approval", label: "Pending Dispatch Approval" },
+          { value: "for_dispatch", label: "For Dispatch" },
           { value: "dispatched", label: "Dispatched" },
         ],
       },
@@ -203,14 +149,7 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, i
       header: "Created",
       cell: (info) => <time dateTime={new Date(info.getValue() as string | Date).toISOString()}>{formatDateTime(info.getValue() as string | Date)}</time>,
     },
-    {
-      id: "actions",
-      header: "Actions",
-      enableSorting: false,
-      meta: { align: "right" },
-      cell: (info) => <PickListAction row={info.row.original} canExecute={canExecute} deleted={isDeleted} archived={isArchived} />,
-    },
-  ], [canExecute, formatDateTime, isDeleted, isArchived]);
+  ], [formatDateTime]);
 
   return (
     <DataTable
@@ -236,9 +175,10 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, i
       initialPageSize={10}
       tableBreakpoint="md"
       stickyColumnIds={["pickListNumber"]}
-      emptyMessage={isDeleted ? "No deleted pick lists are available." : isArchived ? "No dispatched pick lists are archived yet." : "No pick lists are available."}
+      onRowClick={(row) => router.push(`/pick-lists/${row.original.id}/details`)}
+      emptyMessage={isDeleted ? "No deleted pick lists are available." : isArchived ? "No completed or inactive pick lists are archived yet." : "No pick lists are available."}
       renderMobileCard={({ row }) => (
-        <PickListCard row={row} canExecute={canExecute} deleted={isDeleted} formatDate={formatDate} />
+        <PickListCard row={row} formatDate={formatDate} />
       )}
     />
   );

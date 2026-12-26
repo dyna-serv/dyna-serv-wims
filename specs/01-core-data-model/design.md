@@ -1,5 +1,25 @@
 # Core Data Model — Design
 
+## Approved amendment — pallet carton movement summary (2026-12-26)
+
+Depends on Specs 01, 02, 05, and 08. Uses existing `pallets`,
+`pallet_contents`, and `pallet_pick_allocations`; no schema or pallet status
+change. The read model groups allocations by `pallet_content_id`. Unpicked
+active reservation = `cartons_reserved - cartons_picked - cartons_released`.
+Available = nonnegative remaining pallet cartons minus that reservation.
+Picked = `cartons_picked` on active allocations; Shipped =
+`cartons_picked` on dispatched allocations. Total is original received
+`carton_count`. Keep any stock adjustments and exception quantities in the
+existing movement history rather than relabeling them as shipments. The
+default register omits only pallets with zero remaining and zero picked but
+positive shipped; an explicit search and direct detail still expose them.
+Keep the existing compact disclosure layout and numeric presentation. The
+previous Pallets register review of Apple HIG Lists and Tables, Disclosure
+Controls, and Accessibility remains applicable to this targeted addition.
+
+Status: Approved. Product Owner approval: User, explicit instruction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
 ## Approved amendment — compact Pallet register (2026-12-26)
 
 Use the existing Pallet register read model and shared semantic DataTable.

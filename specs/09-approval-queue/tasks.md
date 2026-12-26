@@ -2,6 +2,45 @@
 
 Status: Approved
 
+## Approved amendment — Supervisor Pick List checkpoints (2026-12-26)
+
+- [ ] Verify first-stage snapshot includes requested items/cartons/units,
+      availability, and exact FIFO/FEFO source allocations.
+- [ ] Verify second-stage snapshot includes confirmed cartons/units, source
+      Pallet IDs, and discrepancy state.
+- [ ] Enforce current Supervisor `pick_list.approve`, pending/unexpired request,
+      target freshness, self-review protection, and exactly one decision.
+- [ ] Keep rejection reason required and history append-only; initial rejection
+      enables safe correction/new request, dispatch rejection returns to
+      physical picking and resubmission.
+- [ ] Verify approval alone performs no inventory deduction; only the owning
+      approved transition exposes the list to the next Outgoing queue.
+- [ ] Preserve Picking Approval and Dispatch Approval categories, detail links,
+      approve/reject confirmation, other approval types, and decision history.
+- [ ] Test both stages, rejected/resubmitted paths, stale/duplicate decisions,
+      unauthorized actors, snapshot discrepancies, and inventory consistency.
+- [x] Product Owner approval — User, explicit instruction in conversation,
+      2026-12-26.
+- [x] Second approver — System standing technical approval convention,
+      2026-12-26.
+
+Status: Approved
+
+## Approved UI amendment — compact supervisor review queue (2026-12-26)
+
+- [x] Keep Review Queue and My Requests as compact top-level tabs; add
+      horizontally scrollable Picking, Dispatch, and Other categories followed
+      by Pending and History.
+- [x] Use the six-column Pick List approval table and retain specialized Other
+      Approval columns, functional controls, and 10-row pagination.
+- [x] Show Pick List item, quantity, availability, FIFO/pallet, and discrepancy
+      evidence in the review panel with approval confirmation and required
+      rejection reason.
+- [x] Record the HIG and `ui-ux-pro-max` review in the design amendment.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. System standing second sign-off applies.
+
 ## Approved amendment — resolved request archive view (2026-12-26)
 
 - [x] Show approved/rejected/expired terminal requests in Archived immediately after decision.
@@ -235,8 +274,8 @@ second approver System standing approval convention, 2026-12-24.
 
 ## Approved amendment — stage-specific Pick List approval queue (2026-12-26)
 
-- [ ] Add Picking Approval and Dispatch Approval tabs, retaining Other approvals and Archive/Deleted views.
-- [ ] Default to 10 rows and preserve searchable, filtered, paginated request details.
+- [x] Add Picking Approval and Dispatch Approval tabs, retaining Other approvals and Archive/Deleted views.
+- [x] Default to 10 rows and preserve searchable, filtered, paginated request details.
 - [ ] Verify Supervisor-only approval/rejection, required reject reason, immutable history, and stage routing after each decision.
 
 Approval: Product Owner User, explicit instruction in conversation,

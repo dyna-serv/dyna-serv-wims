@@ -2,6 +2,37 @@
 
 Status: Approved
 
+## Approved amendment — Outgoing picking queue and two-stage Pick List review (2026-12-26)
+
+- [x] Keep `allocated` as Pending Picking Approval and enforce the approved
+      transition sequence through `for_picking`, `pending_dispatch_approval`,
+      `for_dispatch`, and `dispatched` on the server.
+- [x] Show only pending picking-approval requests and read-only history on
+      Pick Lists; remove table Continue Picking and Request Picking Approval
+      controls and make rows open details.
+- [x] Lock submitted approval snapshots; allow pre-submit correction and
+      revision-safe correction/resubmission after rejection with retained
+      before/after revision and decision history.
+- [x] Add Outgoing Picking Queue, Dispatch Queue, and Outgoing Ledger tabs;
+      route `for_picking` and `for_dispatch` independently.
+- [x] Reuse existing source-pallet scanning, manual/camera QR entry, exact
+      carton picking, Dispatch QR verification, and ledger mutation logic.
+- [x] Complete Picking only after shared allocation/conservation readiness;
+      write pending dispatch review without decrementing inventory. Require
+      Supervisor `pick_list.approve` before Dispatch Queue visibility.
+- [x] Require rejection reasons; return dispatch-review rejections to floor
+      picking and initial-review rejections to corrected request submission.
+- [ ] Verify duplicate submissions/decisions/scans, transition permissions,
+      inventory conservation, FIFO preservation, and one-time dispatch.
+- [x] Verify the existing Preview migration state; add no migration unless an
+      approved status, approval, or permission contract is missing.
+- [x] Product Owner approval — User, explicit instruction in conversation,
+      2026-12-26.
+- [x] Second approver — System standing technical approval convention,
+      2026-12-26.
+
+Status: Approved
+
 ## Approved amendment — Pick List queue archive (2026-12-26)
 
 - [x] Keep undeleted `allocated` lists in Open Queue.
@@ -522,6 +553,18 @@ specification approval.
 - [ ] Transition to the existing Dispatch Queue only after current second-stage approval; require `for_dispatch` in final dispatch.
 - [ ] Archive only after successful final QR verification/dispatch; preserve exactly-once inventory and Outgoing Ledger behavior.
 - [ ] Verify approved/rejected/corrected/resubmitted paths, duplicate/replay prevention, and legacy status reconciliation.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — request register versus operational queues (2026-12-26)
+
+- [ ] Limit Pick Lists Open Queue to initial approval requests and returned corrections; keep picking and dispatch rows in Outgoing only.
+- [x] Route Pick List rows to read-only details and remove table-level physical actions.
+- [x] Lock edits while initial approval is pending; allow rejected corrections through atomic FIFO/FEFO revision and preserve history.
+- [x] Add Picking Queue to Outgoing and route only `for_picking` records to the existing pallet scanner.
+- [x] Keep `pending_dispatch_approval` in Approval Queue/detail; route `for_dispatch` to the existing Dispatch QR page.
+- [ ] Verify both approval stages, rejection/resubmission, scanner handoff, no inventory deduction during picking, exactly-once dispatch, and archive routing.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.

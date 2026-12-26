@@ -1,5 +1,64 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Design
 
+## Approved amendment — Outgoing picking queue and two-stage Pick List review (2026-12-26)
+
+The existing `pick_lists.status`, generic `approval_requests` and append-only
+`approval_decisions` remain authoritative. First-stage review type is
+`pick_list_initial_review`; dispatch-stage review is
+`pick_list_dispatch_review`. The server owns the transition graph:
+`allocated` → `for_picking` → `pending_dispatch_approval` → `for_dispatch` →
+`dispatched`. Initial rejection leaves the request available for correction;
+any resubmission must carry a fresh revision snapshot after the correction
+command revalidates stock and FIFO/FEFO and preserves the old revision. A
+dispatch-review rejection returns the record to `for_picking`; no inventory
+ledger mutation occurs at either rejection.
+
+The Pick Lists route is a request register, not an execution queue. Its Open
+Queue contains `allocated` requests only; history shows the non-deleted later
+statuses and Deleted remains separate. Rows open compact read-only details. The
+table does not render Continue Picking or Request Picking Approval actions.
+The detail/review surface may submit the initial request and may edit only an
+unsubmitted or rejected request through the existing revision-safe command.
+Pending request payloads are immutable. Delete/cancel remains unavailable once
+a request has been submitted or physical evidence exists.
+
+The Outgoing route presents three tabs: Picking Queue, Dispatch Queue, and
+Outgoing Ledger. The Picking Queue selects undeleted `for_picking` records and
+links directly to the existing `/pick-lists/[id]/pick/pallets` interface. That
+interface keeps its QR/camera/manual scan controls and exact pick confirmation.
+Complete Picking validates server-confirmed source-pallet allocations,
+conservation against line demand, and unresolved discrepancies. It freezes an
+actual pick snapshot, writes one pending dispatch-review request, and moves the
+list to `pending_dispatch_approval` in the same transaction. It does not change
+`lot_location_balances.qty_remaining` or `qty_committed`.
+
+Supervisor approval rechecks request snapshot freshness and
+`pick_list.approve`; approval moves the list to `for_dispatch`, which alone
+feeds the Dispatch Queue. Rejection records its required reason and moves the
+list back to `for_picking` for physical correction. The current
+`/pick-lists/[id]/dispatch` QR verification surface and
+`dispatchPickList` command remain the final mutation boundary. They revalidate
+approved actual picks, reserved quantities, expiry, and discrepancies and
+write the existing inventory transaction exactly once. Success sets
+`dispatched` and places the record in the Pick Lists archive. The Outgoing
+Ledger remains read-only and unchanged.
+
+The existing status migration and text-valued approval types are reused. Do
+not introduce a duplicate queue table, a new inventory deduction at picking,
+or a Dispatch UI redesign. Verify the Preview migration state before deciding
+whether any additive migration is necessary.
+
+## Approved UI amendment — outgoing queue placement
+
+The active physical work queues live only under Outgoing. Pick Lists retains
+request submission, correction, PDF, read-only detail/history, and archive
+views. Queue tabs and row status copy must identify `Pending Picking Approval`,
+`For Picking`, `Pending Dispatch Approval`, `For Dispatch`, and `Dispatched`.
+Approval Queue keeps the Picking Approval and Dispatch Approval categories;
+each decision panel shows its frozen request snapshot and approval history.
+Picking Queue and Dispatch Queue share the existing compact row hierarchy and
+status treatment. Dispatch scanning controls and page flow stay as implemented.
+
 Status: Approved
 Historical outgoing import design is amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original design remains otherwise unchanged.
 Updated: 2026-11-04 (DRA import runtime contract; approval unchanged)
@@ -568,6 +627,36 @@ for compact queue scanning, clear stage naming, status and decision feedback,
 and accessible controls. Apply the local `ui-ux-design-plan.md` patterns using
 accessible web semantics and WIMS tokens; no Apple-platform conformance is
 claimed.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Pick List request register and Outgoing queue ownership (2026-12-26)
+
+The Pick List Open Queue filters to `allocated` only. It is the register for
+initial approval requests and returned corrections. The Pick List table has no
+operational picking or dispatch actions; a row opens its detail view. The
+existing Pick List review route submits the initial immutable approval
+snapshot. Pending snapshots reject edits server-side; after rejection, edits
+use the existing atomic revision/reallocation command and retain the rejected
+request in approval history.
+
+Outgoing owns the `for_picking` and `for_dispatch` operational queues. The
+Picking Queue reuses the source pallet scanner and records actual picked
+cartons without decrementing stock. Complete Picking submits the dispatch
+review snapshot. Only Supervisor approval moves the list to `for_dispatch`,
+which enters the existing Dispatch Queue and existing QR verification page.
+`pending_dispatch_approval` is visible in Approval Queue and Pick List detail,
+not as a duplicate operational row. Archive lists dispatched and cancelled
+Pick Lists; Outgoing queue entries link to read-only detail while work is
+active. Final dispatch, inventory writes, and ledger posting remain in the
+existing exactly-once transaction.
+
+Guidance reviewed: Apple HIG Lists and Tables, Navigation and Accessibility;
+local `/ui-ux-pro-max` accessibility, touch, responsive layout and navigation
+guidance; the WIMS floor design plan. Applied as accessible web row navigation,
+predictable tabs, keyboard activation, explicit statuses, and existing WIMS
+tokens. No Apple-platform conformance is claimed.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.

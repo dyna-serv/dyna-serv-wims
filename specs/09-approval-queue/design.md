@@ -3,6 +3,57 @@
 Status: Approved
 Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24 hours)
 
+## Approved amendment — Supervisor Pick List checkpoints (2026-12-26)
+
+Retain the existing generic approval request/decision model, `pick_list.approve`
+capability, and two Pick List approval types. `pick_list_initial_review`
+freezes the committed demand and FIFO/FEFO allocation snapshot. An approved,
+fresh decision transitions `allocated` to `for_picking`. A rejected request
+retains its decision and returns to correction; a replacement allocation must
+be created through the Spec 08 revision-safe command and submitted with a new
+snapshot. A still-pending request is immutable.
+
+`pick_list_dispatch_review` freezes actual scan-confirmed picks, item/lot,
+cartons/units, source Pallet IDs, and resolved or blocking discrepancy state.
+Approval requires current `pick_list.approve`, a pending unexpired request,
+fresh snapshot match, complete allocation readiness, and no unresolved
+discrepancies. A valid approval transitions `pending_dispatch_approval` to
+`for_dispatch`. Rejection requires a reason, preserves the request and
+decision, and returns the owning Pick List to `for_picking`. Neither decision
+mutates inventory; final stock/ledger mutation remains in the existing
+idempotent Dispatch command. Self-approval and duplicate decisions remain
+blocked by current server permission and transaction guards.
+
+Pick List detail requests expose requested quantities/FIFO for the first
+checkpoint and actual picked quantities/source pallets for the second. Both
+show requester, reviewer decision history, reason, and a link back to the
+owning workflow. Keep existing category tabs, other approval types, and
+decision confirmation/reason UI.
+
+## Approved UI amendment — compact supervisor review queue (2026-12-26)
+
+Keep Review Queue and My Requests as compact top-level tabs. Reviewer queue
+navigation uses a horizontally scrollable category row for Picking Approval,
+Dispatch Approval, and Other Approvals, followed immediately by Pending and
+History tabs. Keep the request count in this navigation, with search, filters,
+and actions in the same compact request-table surface.
+
+Picking and Dispatch Approval tables show only Request ID, Pick List, Requester,
+Date, Status, and Review. Review opens a details panel with line demand, current
+uncommitted stock, FIFO source allocation, or confirmed picked cartons and
+source pallet/discrepancy evidence. Approval requires an explicit confirmation;
+rejection keeps its required reason. Other Approvals retain type-specific target
+and expiry columns. Pagination stays at 10 rows by default. Existing query,
+permission, append-only decision, and server transition contracts remain the
+source of truth. Pick List and Dispatch screens are outside this UI change.
+
+Reviewed current Apple HIG Accessibility, Layout, Lists and Tables, Sheets,
+Alerts, and Modality topics on 2026-12-26. Applied readable row summaries,
+predictable responsive navigation, visible keyboard focus, and clear
+confirmation/decision feedback as accessible web patterns. Platform-specific
+sheet and alert controls are not copied into the web UI; no Apple-platform
+conformance is claimed.
+
 ## 1. Design intent
 
 The Approval Queue is a durable decision subsystem with a shared office UI and workflow adapters. It stores requests and append-only decisions, exposes scoped review, and returns a typed decision reference to the owning workflow.

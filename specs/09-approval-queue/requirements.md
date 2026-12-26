@@ -2,6 +2,49 @@
 
 Status: Approved
 
+## Approved amendment — Supervisor Pick List checkpoints (2026-12-26)
+
+Picking Approval SHALL review the committed request snapshot, item identities,
+requested carton/unit quantities, current availability, and FIFO/FEFO source
+allocations before allowing `for_picking`. Dispatch Approval SHALL review the
+server-confirmed actual carton and unit picks, source Pallet IDs, and
+discrepancies before allowing `for_dispatch`. Approval SHALL not itself mutate
+inventory or pallet content. The owning Spec 08 transition revalidates the
+target snapshot under transaction locks before applying the transition.
+
+Only users with current `pick_list.approve` permission may approve or reject
+either type. Rejections require a reason and preserve the complete request and
+decision history. Initial-review rejection returns the request to its
+correction surface; corrected FIFO/FEFO revisions require a fresh request.
+Dispatch-review rejection returns the Pick List to physical picking for
+correction and a new actual-pick snapshot. Approval Queue keeps its existing
+Picking Approval and Dispatch Approval categories and `View Details` actions.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
+## Approved UI amendment — compact supervisor review queue (2026-12-26)
+
+1. The reviewer surface SHALL retain Review Queue and My Requests as compact
+   top-level tabs, then provide horizontally scrollable Picking Approval,
+   Dispatch Approval, and Other Approvals categories. Pending and History views
+   SHALL appear directly below the selected category.
+2. Pick List approval tables SHALL show Request ID, Pick List, Requester, Date,
+   Status, and Review. Item, allocation, pallet, and discrepancy details SHALL
+   appear in the Review Details panel. Other approval types SHALL retain their
+   relevant target, deviation, and expiry information.
+3. Review Details SHALL expose the request snapshot, approval history access,
+   and a confirmation step before approval. Rejection SHALL continue to require
+   a reason, and decisions SHALL continue to use the existing append-only
+   approval records and authorization checks.
+4. Search, filters, sorting, pagination, responsive behavior, and existing
+   workflow permissions SHALL remain available. This amendment changes no
+   Pick List or Dispatch UI and no approval business rules.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. System standing second sign-off applies.
+
 ## Approved amendment — resolved request archive view (2026-12-26)
 
 1. Undeleted requests with a terminal decision SHALL leave the Active Queue and appear in Archived immediately after approval or rejection. Approval decisions and request records remain durable and reviewable.

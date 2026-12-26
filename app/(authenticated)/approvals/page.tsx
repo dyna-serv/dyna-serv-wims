@@ -138,11 +138,14 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     : pickListReviewPermission.kind === "authorized" ? pickListReviewPermission.context.userId : "";
   const showDeleted = tabParam === "deleted";
   const showArchived = tabParam === "history" || tabParam === "archived";
+  const showingHistory = showArchived || showDeleted;
   const approvalCategory = typeFilter === "pick_list_initial_review"
     ? "picking"
     : typeFilter === "pick_list_dispatch_review"
       ? "dispatch"
-      : "other";
+      : typeFilter === "other" || pickListReviewPermission.kind !== "authorized"
+        ? "other"
+        : "picking";
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
   const offset = (currentPage - 1) * PAGE_SIZE;
 
@@ -381,7 +384,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
 
       {pickListReviewPermission.kind === "authorized" && (
         <nav aria-label="Approval categories" className="-mx-1 overflow-x-auto px-1">
-          <div className={`${tabListClassName} min-h-9 w-max min-w-full flex-nowrap gap-4 whitespace-nowrap`}>
+          <div className="flex min-h-9 w-max min-w-full flex-nowrap items-end gap-4 whitespace-nowrap border-b border-outline-variant/40">
             {([["picking", "Picking Approval"], ["dispatch", "Dispatch Approval"], ["other", "Other Approvals"]] as const).map(([category, label]) => (
               <Link key={category} href={categoryHref(category)} aria-current={approvalCategory === category ? "page" : undefined} className={tabTriggerClassName(approvalCategory === category, "min-h-9 px-2 text-label-sm")}>
                 {label}
@@ -394,26 +397,26 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       {/* Pending and History stay directly below the selected approval category. */}
       <div className="flex min-w-0 items-center justify-between gap-3 border-b border-outline-variant/30">
         <nav aria-label="Approval request status" className="-mx-1 min-w-0 overflow-x-auto px-1">
-          <div className={`${tabListClassName} min-h-9 w-max flex-nowrap gap-4 whitespace-nowrap`}>
+          <div className="flex min-h-9 w-max flex-nowrap items-end gap-4 whitespace-nowrap">
           <Link
             href={pickListReviewPermission.kind === "authorized" ? categoryHref(approvalCategory, "pending") : "/approvals?tab=pending"}
-            aria-current={!showDeleted && !showArchived ? "page" : undefined}
-            className={tabTriggerClassName(!showDeleted && !showArchived, "min-h-9 px-2 text-label-sm")}
+            aria-current={!showingHistory ? "page" : undefined}
+            className={tabTriggerClassName(!showingHistory, "min-h-9 px-2 text-label-sm")}
           >
             <span>Pending</span>
             {!showDeleted && !showArchived && total > 0 && <span className="rounded-full bg-status-pending/15 px-1.5 py-0.5 font-mono text-label-xs text-status-pending">{total}</span>}
           </Link>
           <Link
             href={pickListReviewPermission.kind === "authorized" ? categoryHref(approvalCategory, "history") : "/approvals?tab=history"}
-            aria-current={showArchived ? "page" : undefined}
-            className={tabTriggerClassName(showArchived, "min-h-9 px-2 text-label-sm")}
+            aria-current={showingHistory ? "page" : undefined}
+            className={tabTriggerClassName(showingHistory, "min-h-9 px-2 text-label-sm")}
           >
             <span>History</span>
             {showArchived && total > 0 && <span className="rounded-full bg-surface-light-grey px-1.5 py-0.5 font-mono text-label-xs text-text-grey">{total}</span>}
           </Link>
           </div>
         </nav>
-        {showArchived && <Link href={`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=deleted`} aria-current={showDeleted ? "page" : undefined} className="shrink-0 py-2 font-label text-label-xs font-semibold text-text-grey underline underline-offset-2">Deleted</Link>}
+        {showingHistory && <Link href={`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=deleted`} aria-current={showDeleted ? "page" : undefined} className={`shrink-0 py-2 font-label text-label-xs font-semibold underline underline-offset-2 ${showDeleted ? "text-brand-navy" : "text-text-grey"}`}>Deleted</Link>}
       </div>
 
       {showDeleted && (

@@ -36,7 +36,7 @@ import { PageContainer, PageHeader } from "@/components/ui/Page";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-type TabKey = "dispatch" | "ledger";
+type TabKey = "picking" | "dispatch" | "ledger";
 
 export default async function OutgoingPage({
   searchParams,
@@ -56,23 +56,31 @@ export default async function OutgoingPage({
 
   const canExecute = executePermission.kind === "authorized";
   const { tab, receiptStatus, receiptUpload } = await searchParams;
-  const activeTab: TabKey = tab === "ledger" ? "ledger" : "dispatch";
+  const activeTab: TabKey = tab === "ledger" ? "ledger" : tab === "dispatch" ? "dispatch" : "picking";
 
   return (
     <PageContainer className="pb-10">
       <PageHeader
-        title="Outgoing Dispatches"
-        description="Release completed picks for dispatch, upload signed delivery receipts (POD), and review outbound inventory."
+        title="Outgoing"
+        description="Pick approved orders, dispatch approved picks, and review outbound inventory."
       />
 
       <div className={`mt-6 ${tabListClassName}`} role="tablist" aria-label="Outgoing sections">
         <Link
-          href="/outgoing"
+          href="/outgoing?tab=picking"
+          role="tab"
+          aria-selected={activeTab === "picking"}
+          className={tabTriggerClassName(activeTab === "picking", "py-3")}
+        >
+          Picking Queue
+        </Link>
+        <Link
+          href="/outgoing?tab=dispatch"
           role="tab"
           aria-selected={activeTab === "dispatch"}
           className={tabTriggerClassName(activeTab === "dispatch", "py-3")}
         >
-          Dispatch
+          Dispatch Queue
         </Link>
         <Link
           href="/outgoing?tab=ledger"
@@ -84,7 +92,7 @@ export default async function OutgoingPage({
         </Link>
       </div>
 
-      {activeTab === "dispatch" ? (
+      {activeTab === "picking" ? <PickingTab canExecute={canExecute} /> : activeTab === "dispatch" ? (
         <DispatchTab canExecute={canExecute} />
       ) : (
         <OutgoingLedgerTab resolver={resolver} receiptStatus={receiptStatus} receiptUpload={receiptUpload} />
@@ -103,6 +111,20 @@ async function DispatchTab({ canExecute }: { canExecute: boolean }) {
   return (
     <div className="mt-6">
       <PickQueueSection mode="dispatch" rows={rows} canExecute={canExecute} />
+    </div>
+  );
+}
+
+async function PickingTab({ canExecute }: { canExecute: boolean }) {
+  const { rows } = await listPickLists(db, {
+    limit: 50,
+    offset: 0,
+    status: "for_picking",
+  });
+
+  return (
+    <div className="mt-6">
+      <PickQueueSection mode="pick" rows={rows} canExecute={canExecute} />
     </div>
   );
 }

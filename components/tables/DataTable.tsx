@@ -142,6 +142,8 @@ export interface DataTableProps<TData> {
   isRowExpanded?: (row: Row<TData>) => boolean;
   /** Make each desktop data row an accessible disclosure trigger. */
   expandOnRowClick?: boolean;
+  /** Navigate from any non-interactive portion of a desktop row. */
+  onRowClick?: (row: Row<TData>) => void;
   renderMobileCard?: (props: { row: Row<TData> }) => ReactNode;
   /** Custom summary/footer rows, kept inside the semantic desktop table. */
   renderFooter?: ReactNode;
@@ -197,6 +199,7 @@ export function DataTable<TData>({
   renderRowSubComponent,
   isRowExpanded,
   expandOnRowClick = false,
+  onRowClick,
   renderMobileCard,
   renderFooter,
   headerContent,
@@ -667,19 +670,21 @@ export function DataTable<TData>({
                   return (
                     <React.Fragment key={row.id}>
                       <tr
-                        className={`group ${expandOnRowClick ? "cursor-pointer hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-royal-blue" : "hover:bg-background"}`}
-                        tabIndex={expandOnRowClick ? 0 : undefined}
+                        className={`group ${expandOnRowClick || onRowClick ? "cursor-pointer hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-royal-blue" : "hover:bg-background"}`}
+                        tabIndex={expandOnRowClick || onRowClick ? 0 : undefined}
                         aria-expanded={expandOnRowClick ? (row.getIsExpanded() || Boolean(isRowExpanded?.(row))) : undefined}
-                        onClick={expandOnRowClick ? (event) => {
+                        onClick={expandOnRowClick || onRowClick ? (event) => {
                           const target = event.target as HTMLElement;
                           if (target.closest("button, a, input, select, textarea, [role='button']")) return;
-                          row.toggleExpanded();
+                          if (expandOnRowClick) row.toggleExpanded();
+                          onRowClick?.(row);
                         } : undefined}
-                        onKeyDown={expandOnRowClick ? (event) => {
+                        onKeyDown={expandOnRowClick || onRowClick ? (event) => {
                           if (event.key !== "Enter" && event.key !== " ") return;
                           if (event.target !== event.currentTarget) return;
                           event.preventDefault();
-                          row.toggleExpanded();
+                          if (expandOnRowClick) row.toggleExpanded();
+                          onRowClick?.(row);
                         } : undefined}
                       >
                         {row.getVisibleCells().map((cell) => {

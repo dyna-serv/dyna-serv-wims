@@ -106,7 +106,9 @@ export async function updateQueuedPickListLineItems(formData: FormData) {
     redirect(`/pick-lists/${pickListId}/edit?error=invalid_payload`);
   }
 
-  const result = await updateCommittedPickListLineItems(resolver, pickListId, updates!);
+  const clientRequestId = String(formData.get("clientRequestId") ?? "");
+  const reason = String(formData.get("revisionReason") ?? "");
+  const result = await updateCommittedPickListLineItems(resolver, pickListId, updates!, { clientRequestId, reason });
   if (!result.ok) {
     redirect(`/pick-lists/${pickListId}/edit?error=${encodeURIComponent(result.errors[0] ?? "unable_to_update_pick_list")}`);
   }

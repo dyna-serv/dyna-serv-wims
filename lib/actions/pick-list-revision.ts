@@ -1,7 +1,6 @@
 "use server";
 
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { withRlsTransaction, type RlsTransactionDeps } from "@/lib/db/rls-transaction";
@@ -23,10 +22,13 @@ import { positiveInteger } from "@/lib/inventory/quantities";
 import { evaluateExpiry } from "@/lib/inventory/expiry-policy";
 import { freezeTradingPriceInTransaction } from "@/lib/billing/trading-price-freeze";
 import { defaultWithdrawalPackPolicy } from "@/lib/withdrawal/spq-policy";
+import { latestPickListReview } from "@/lib/approval/pick-list-review-state";
 
 const defaultDeps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
+/* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = { select: (...args: any[]) => any; insert: (...args: any[]) => any; update: (...args: any[]) => any; execute: (...args: any[]) => any };
 type Row = Record<string, any>;
+/* eslint-enable @typescript-eslint/no-explicit-any */
 type RevisionInput = { clientRequestId: string; reason: string };
 type DemandLine = { itemId: string; qty: number; customerItemCode: string };
 type Result = { ok: true } | { ok: false; errors: string[] };
@@ -74,6 +76,10 @@ export async function reviseAllocatedPickList(
         return { ok: false as const, errors: ["idempotency_key_reused"] };
       }
       if (list.deletedAt || list.status !== "allocated") return { ok: false as const, errors: ["invalid_status"] };
+      const initialReview = await latestPickListReview(db, pickListId, "pick_list_initial_review");
+      if (initialReview?.status === "pending" && initialReview.expiryAt > new Date()) {
+        return { ok: false as const, errors: ["approval_pending"] };
+      }
       if (list.pausedAt) return { ok: false as const, errors: ["pick_list_paused"] };
       if (!list.commitmentId || list.commitmentStatus !== "active" || !list.expiresAt || new Date(list.expiresAt).getTime() <= Date.now()) {
         return { ok: false as const, errors: ["commitment_not_active"] };

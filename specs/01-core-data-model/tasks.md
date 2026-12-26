@@ -1,5 +1,20 @@
 # Core Data Model — Tasks
 
+## Approved amendment — pallet carton movement summary (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
+- [x] Derive per-item/lot and pallet Total, Available, Picked, and Shipped from
+      existing content and allocation records, excluding outstanding
+      reservations from Available.
+- [x] Show the breakdown in compact expanded details and full pallet detail.
+- [x] Omit fully shipped zero-stock pallets from the default active register
+      while retaining search, direct detail, QR, and movement history.
+- [x] Verify partial and mixed picking, dispatch movement, reservation
+      exclusion, and quantity display in focused unit/component tests without
+      extra inventory writes. Live database workflow verification remains open.
+
 ## Approved amendment — compact Pallet register (2026-12-26)
 
 Status: Approved

@@ -357,8 +357,10 @@ export async function listPickLists(
   const lifecycleFilter = opts.deleted
     ? sql`${pickLists.deletedAt} IS NOT NULL`
     : opts.archived
-      ? and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "dispatched"))
-      : and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, ["allocated", "for_picking", "pending_dispatch_approval"]));
+      ? and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, ["dispatched", "cancelled"]))
+      : opts.status
+        ? sql`${pickLists.deletedAt} IS NULL`
+        : and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "allocated"));
   const conditions = [lifecycleFilter, statusFilter];
   const search = opts.search?.trim();
   if (search) conditions.push(or(
@@ -511,6 +513,7 @@ export async function getPickList(
   db: DbLike,
   pickListId: string,
 ): Promise<PickListRow | null> {
+  const endCustomerParties = alias(parties, "pick_list_detail_end_customer_parties");
   const rows = (await db
     .select({
       id: pickLists.id,
@@ -518,10 +521,12 @@ export async function getPickList(
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
       endCustomerPartyId: pickLists.endCustomerPartyId,
+      endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
     })
     .from(pickLists)
+    .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
     .where(eq(pickLists.id, pickListId))
     .limit(1)) as PickListRow[];
 

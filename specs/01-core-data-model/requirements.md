@@ -1,5 +1,23 @@
 # Core Data Model — Requirements
 
+## Approved amendment — pallet carton movement summary (2026-12-26)
+
+The Pallets register SHALL retain its current table and pallet statuses. Expanded
+details SHALL show Total received, Available to allocate, Picked awaiting
+dispatch, and Shipped cartons for each physical pallet and each item/lot.
+Outstanding unpicked reservations SHALL reduce Available internally without
+being labeled Picked. Confirmed picks SHALL count as Picked until successful
+dispatch changes them to Shipped. The existing transactional pick and dispatch
+commands remain authoritative; the register SHALL derive these quantities from
+existing pallet contents and pick allocations, without a second stock write.
+Fully shipped pallets with zero remaining stock SHALL be omitted from the
+default active list but remain searchable and accessible by Pallet ID, QR, and
+movement history. Partial and mixed pallets SHALL retain separate item/lot
+quantities. Pick List approval status SHALL not redefine pallet stock status.
+
+Status: Approved. Product Owner approval: User, explicit instruction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
 ## Approved amendment — compact Pallet register (2026-12-26)
 
 The Master Inventory Pallets register SHALL show a compact sortable table with

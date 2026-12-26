@@ -4,6 +4,49 @@ Status: Approved
 Historical outgoing import requirements are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original requirements remain otherwise unchanged.
 Updated: 2026-12-24 (Pick List item identity field contract; approval unchanged)
 
+## Approved amendment — Outgoing picking queue and two-stage Pick List review (2026-12-26)
+
+The Pick List lifecycle SHALL be `allocated` (Pending Picking Approval) →
+`for_picking` → `pending_dispatch_approval` → `for_dispatch` → `dispatched`.
+`allocated` is the committed request awaiting first-stage review. Only the
+submitted request snapshot is locked; unsubmitted correction drafts remain
+editable. A rejected initial review returns the request to its correction
+surface. Corrections SHALL use the existing revision-safe FIFO/FEFO command,
+preserve before/after revision and approval history, and require a new picking
+approval request. A rejected dispatch review SHALL return the record to `for_picking`
+so floor staff can resolve and resubmit actual pick evidence.
+
+The Pick Lists page SHALL show the pending picking-approval request queue and
+read-only history only; it SHALL NOT duplicate the active Picking or Dispatch
+queues. Table rows SHALL open request details. Table-level Continue Picking and
+Request Picking Approval actions SHALL be removed. Edit/Delete SHALL only be
+available for an unsubmitted correction draft; submitted snapshots and
+approved records SHALL be read-only except for the owning physical workflow.
+
+Outgoing SHALL have three tabs: Picking Queue (`for_picking`), Dispatch Queue
+(`for_dispatch`), and Outgoing Ledger. The Picking Queue SHALL reuse the
+existing source-Pallet QR scan, manual entry, camera scan, and exact pick
+confirmation UI. Completing picking SHALL validate all reserved allocations,
+actual picked cartons, pallet identities, and unresolved discrepancies, then
+submit the immutable actual-pick snapshot to `pick_list_dispatch_review` and
+set `pending_dispatch_approval`. Picking SHALL NOT decrement lot/location
+inventory balances. Only supervisor approval SHALL set `for_dispatch` and make
+the list visible in Dispatch Queue. Dispatch SHALL reuse its existing QR
+verification UI and keep final inventory/ledger mutation idempotent. Successful
+dispatch SHALL set `dispatched` and archive the Pick List. No normal dispatch
+UI redesign is included.
+
+Only the existing `pick_list.approve` capability may decide either Pick List
+review. Rejection requires a reason. Approval decisions remain append-only.
+The implementation SHALL reuse existing statuses, approval request types,
+revision snapshots, pallet allocations, commitments, and dispatch transaction
+logic. No migration is required unless Preview inspection proves one of those
+already approved database contracts is missing.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## Approved amendment — Pick List queue archive (2026-12-26)
 
 1. The Open Queue SHALL contain undeleted Pick Lists with `status = allocated`.
@@ -383,6 +426,22 @@ one-time approval are revalidated. A successful commit SHALL appear in Open
 Queue and return the reviewer to that created list. If the authoritative
 recheck fails, preserve the recorded approval, explain that no Pick List was
 created, and require a fresh request against current stock.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — separate request register from physical queues (2026-12-26)
+
+The Pick Lists Open Queue SHALL contain only `allocated` requests awaiting
+initial Supervisor approval (including rejected requests returned for
+correction). After initial approval, picking work SHALL appear only in
+Outgoing → Picking Queue. `pending_dispatch_approval`, `for_dispatch`, and
+non-completed operational records SHALL not be duplicated in the Pick Lists
+page. Their approval history remains in Approval Queue and their operational
+work remains in Outgoing. Pick List table rows open read-only details; request
+submission and correction controls live in that detail flow. The Pick Lists
+Archive contains dispatched and cancelled records; outgoing queue cards and
+approval details link to read-only Pick List details while work is active.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.

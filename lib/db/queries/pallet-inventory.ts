@@ -6,6 +6,7 @@ import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { wrrDocuments, wrrItems } from "@/lib/db/schema/wrr";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { palletPickAllocations } from "@/lib/db/schema/pallet-pick-canonical";
 import { displayLocationLabel } from "@/lib/location-map/label";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,8 +22,24 @@ export type PalletInventoryRow = {
   locationLabel: string | null;
   locationZone: string | null;
   createdAt: Date;
-  contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; quantity: number; cartonCount: number; wrrNumber: string | null }>;
+  contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; quantity: number; cartonCount: number; totalCartons: number; availableCartons: number; pickedCartons: number; shippedCartons: number; reservedCartons: number; wrrNumber: string | null }>;
 };
+
+type PickQuantity = { palletContentId: string; status: string; cartonsReserved: number; cartonsPicked: number; cartonsReleased: number };
+
+export function summarizePalletPickQuantities(rows: PickQuantity[]) {
+  const byContent = new Map<string, { reserved: number; picked: number; shipped: number }>();
+  for (const row of rows) {
+    const entry = byContent.get(row.palletContentId) ?? { reserved: 0, picked: 0, shipped: 0 };
+    if (row.status === "dispatched") entry.shipped += row.cartonsPicked;
+    else if (row.status !== "voided") {
+      entry.picked += row.cartonsPicked;
+      entry.reserved += Math.max(0, row.cartonsReserved - row.cartonsPicked - row.cartonsReleased);
+    }
+    byContent.set(row.palletContentId, entry);
+  }
+  return byContent;
+}
 
 export async function listPalletInventory(db: DbLike, search = ""): Promise<PalletInventoryRow[]> {
   const term = search.trim();
@@ -49,10 +66,11 @@ export async function listPalletInventory(db: DbLike, search = ""): Promise<Pall
     .where(candidateIds ? inArray(pallets.id, candidateIds) : undefined)
     .orderBy(desc(pallets.createdAt)).limit(300);
 
+  if (palletRows.length === 0) return [];
   const contentRows = await db.select({
-    palletUuid: pallets.id, itemId: items.id, itemCode: items.customerItemCode,
+    contentId: palletContents.id, palletUuid: pallets.id, itemId: items.id, itemCode: items.customerItemCode,
     internalCode: items.code, itemName: items.name, lotId: lots.id, lotNumber: lots.lotNumber,
-    quantity: palletContents.remainingQuantity, cartonCount: palletContents.remainingCartonCount,
+    quantity: palletContents.remainingQuantity, cartonCount: palletContents.remainingCartonCount, totalCartons: palletContents.cartonCount,
     wrrNumber: wrrDocuments.wrrNumber,
   }).from(palletContents).innerJoin(pallets, eq(pallets.id, palletContents.palletId))
     .innerJoin(items, eq(items.id, palletContents.itemId)).innerJoin(lots, eq(lots.id, palletContents.lotId))
@@ -60,13 +78,21 @@ export async function listPalletInventory(db: DbLike, search = ""): Promise<Pall
     .where(inArray(pallets.id, palletRows.map((row: { id: string }) => row.id)))
     .orderBy(asc(items.customerItemCode), asc(lots.createdAt));
 
+  const allocationRows: PickQuantity[] = await db.select({ palletContentId: palletPickAllocations.palletContentId,
+    status: palletPickAllocations.status, cartonsReserved: palletPickAllocations.cartonsReserved,
+    cartonsPicked: palletPickAllocations.cartonsPicked, cartonsReleased: palletPickAllocations.cartonsReleased })
+    .from(palletPickAllocations).where(inArray(palletPickAllocations.sourcePalletId, palletRows.map((row: { id: string }) => row.id)));
+  const picks = summarizePalletPickQuantities(allocationRows);
+
   const contentsByPallet = new Map<string, PalletInventoryRow["contents"]>();
   for (const row of contentRows) {
     const entry = contentsByPallet.get(row.palletUuid) ?? [];
-    entry.push({ itemId: row.itemId, itemCode: row.itemCode || row.internalCode, itemName: row.itemName, lotId: row.lotId, lotNumber: row.lotNumber, quantity: row.quantity, cartonCount: row.cartonCount, wrrNumber: row.wrrNumber });
+    const movement = picks.get(row.contentId) ?? { reserved: 0, picked: 0, shipped: 0 };
+    entry.push({ itemId: row.itemId, itemCode: row.itemCode || row.internalCode, itemName: row.itemName, lotId: row.lotId, lotNumber: row.lotNumber, quantity: row.quantity, cartonCount: row.cartonCount, totalCartons: row.totalCartons, availableCartons: Math.max(0, row.cartonCount - movement.reserved), pickedCartons: movement.picked, shippedCartons: movement.shipped, reservedCartons: movement.reserved, wrrNumber: row.wrrNumber });
     contentsByPallet.set(row.palletUuid, entry);
   }
-  return palletRows.map((row: Omit<PalletInventoryRow, "contents">) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel), contents: contentsByPallet.get(row.id) ?? [] }));
+  return palletRows.map((row: Omit<PalletInventoryRow, "contents">) => ({ ...row, locationLabel: displayLocationLabel(row.locationLabel), contents: contentsByPallet.get(row.id) ?? [] }))
+    .filter((row: PalletInventoryRow) => term || row.contents.length === 0 || row.contents.some((content) => content.cartonCount > 0 || content.pickedCartons > 0 || content.shippedCartons < content.totalCartons));
 }
 
 export async function getPalletInventoryDetail(db: DbLike, palletId: string): Promise<{
@@ -77,14 +103,14 @@ export async function getPalletInventoryDetail(db: DbLike, palletId: string): Pr
 } | null> {
   const rows = await db.select({ id: pallets.id }).from(pallets).where(eq(pallets.palletId, palletId)).limit(1);
   if (!rows[0]) return null;
-  const [palletRows, contentRows, events] = await Promise.all([
+  const [palletRows, inventoryRows, events] = await Promise.all([
     db.select({ id: pallets.id, palletId: pallets.palletId, status: pallets.status, cartonCount: pallets.cartonCount, parentId: pallets.parentPalletId, locationId: pallets.locationId, locationLabel: locations.label, locationZone: pallets.locationZone, createdAt: pallets.createdAt }).from(pallets).leftJoin(locations, eq(locations.id, pallets.locationId)).where(eq(pallets.id, rows[0].id)).limit(1),
-    db.select({ palletUuid: pallets.id, itemId: items.id, itemCode: items.customerItemCode, internalCode: items.code, itemName: items.name, lotId: lots.id, lotNumber: lots.lotNumber, quantity: palletContents.remainingQuantity, cartonCount: palletContents.remainingCartonCount, wrrNumber: wrrDocuments.wrrNumber }).from(palletContents).innerJoin(pallets, eq(pallets.id, palletContents.palletId)).innerJoin(items, eq(items.id, palletContents.itemId)).innerJoin(lots, eq(lots.id, palletContents.lotId)).leftJoin(wrrItems, eq(wrrItems.id, palletContents.wrrItemId)).leftJoin(wrrDocuments, eq(wrrDocuments.id, wrrItems.wrrId)).where(eq(pallets.id, rows[0].id)).orderBy(asc(items.customerItemCode), asc(lots.createdAt)),
+    listPalletInventory(db, palletId),
     db.select({ eventType: palletEvents.eventType, eventData: palletEvents.eventData, actorUserId: palletEvents.actorUserId, actorName: userProfiles.displayName, createdAt: palletEvents.createdAt }).from(palletEvents).leftJoin(userProfiles, eq(userProfiles.id, palletEvents.actorUserId)).where(eq(palletEvents.palletId, rows[0].id)).orderBy(desc(palletEvents.createdAt)).limit(100) as Promise<Array<{ eventType: string; eventData: Record<string, unknown>; actorUserId: string; actorName: string | null; createdAt: Date }>>,
   ]);
   const row = palletRows[0];
   if (!row) return null;
-  const contents = contentRows.map((c: { itemId: string; itemCode: string | null; internalCode: string; itemName: string; lotId: string; lotNumber: string; quantity: number; cartonCount: number; wrrNumber: string | null }) => ({ itemId: c.itemId, itemCode: c.itemCode || c.internalCode, itemName: c.itemName, lotId: c.lotId, lotNumber: c.lotNumber, quantity: c.quantity, cartonCount: c.cartonCount, wrrNumber: c.wrrNumber }));
+  const contents = inventoryRows.find((entry) => entry.id === row.id)?.contents ?? [];
   const parent = row.parentId ? await db.select({ palletId: pallets.palletId }).from(pallets).where(eq(pallets.id, row.parentId)).limit(1) : [];
   return { ...row, locationLabel: displayLocationLabel(row.locationLabel), parentPalletId: parent[0]?.palletId ?? null, contents, events };
 }

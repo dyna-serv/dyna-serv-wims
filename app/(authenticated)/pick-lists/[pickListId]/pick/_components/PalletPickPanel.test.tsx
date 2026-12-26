@@ -14,7 +14,7 @@ const allocation: PalletPickAllocation = {
 };
 
 function scan(value: string) {
-  fireEvent.change(screen.getByLabelText("Scan source Pallet ID"), { target: { value } });
+  fireEvent.change(screen.getByLabelText("Source Pallet ID"), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: "Scan" }));
 }
 
@@ -25,7 +25,8 @@ describe("PalletPickPanel source-pallet scan and confirm", () => {
     scan("plt-0001");
     expect(screen.getByText("LOT-A")).toBeTruthy();
     expect(screen.getByText("A01-1")).toBeTruthy();
-    expect(screen.getByText("8 cartons · 80 units")).toBeTruthy();
+    expect(screen.getByText("Picked Cartons")).toBeTruthy();
+    expect(screen.getByText("Units")).toBeTruthy();
     expect(screen.queryByLabelText(/actual good cartons/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Confirm Pick" }));
     await waitFor(() => expect(onConfirmPick).toHaveBeenCalledWith("PLT-0001", "allocation-1", expect.any(String)));

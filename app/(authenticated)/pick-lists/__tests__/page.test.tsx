@@ -21,5 +21,8 @@ describe("PickListsIndexPage (app/(authenticated)/pick-lists/page.tsx)", () => {
     expect(pageSource).toContain("listPickLists");
     expect(tableSource).toContain('tableBreakpoint: "md"');
     expect(tableSource).toContain('stickyColumnIds: ["pickListNumber"]');
+    expect(tableSource).toContain("onRowClick");
+    expect(tableSource).not.toContain("Continue Picking");
+    expect(tableSource).not.toContain("Request Picking Approval");
   });
 });

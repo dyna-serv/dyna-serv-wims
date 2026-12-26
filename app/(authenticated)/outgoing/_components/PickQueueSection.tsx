@@ -27,10 +27,10 @@ export function PickQueueSection({
   const title = isDispatch ? "To Dispatch" : "To Pick";
   const description = isDispatch
     ? "Picking is complete. Confirm the vehicle details and release these orders."
-    : "Allocated orders waiting for pallet verification and physical picking.";
+    : "Supervisor approved these Pick Lists. Scan their source pallets and confirm the actual picked cartons.";
   const emptyMessage = isDispatch
     ? "Completed picks will appear here when they are ready for dispatch."
-    : "Newly allocated pick lists will appear here.";
+    : "Pick Lists approved for picking will appear here.";
   const sectionId = `queue-${mode}-title`;
   const Icon = isDispatch ? CheckCircle2 : PackageCheck;
 
@@ -90,9 +90,9 @@ export function PickQueueSection({
 
                 <div className="col-span-2 min-w-0 md:col-span-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-mono text-sm font-bold text-brand-navy">
+                    <Link href={`/pick-lists/${row.id}/details`} className="font-mono text-sm font-bold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-navy">
                       {row.pickListNumber}
-                    </p>
+                    </Link>
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                         isDispatch
@@ -100,7 +100,7 @@ export function PickQueueSection({
                           : "bg-amber-50 text-amber-700 border border-amber-200"
                       }`}
                     >
-                      {isDispatch ? "PICKED" : "ALLOCATED"}
+                      {isDispatch ? "PICKED" : "FOR PICKING"}
                     </span>
                   </div>
                   <p className="mt-1 truncate font-body text-xs font-semibold text-text-primary" title={row.flowType === "vmi" ? "End Customer" : "Customer / Recipient"}>
@@ -120,19 +120,11 @@ export function PickQueueSection({
 
                 {canExecute ? (
                   <div className="col-start-2 row-start-2 flex flex-wrap items-center justify-end gap-2 md:col-start-auto md:row-start-auto">
-                    {!isDispatch && (
-                      <Link
-                        href="/inventory?tab=pick-lists"
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-white px-3 font-label text-xs font-bold text-on-surface hover:border-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-                      >
-                        Create replacement draft
-                      </Link>
-                    )}
                     <Link
-                      href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick`}
+                      href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick/pallets`}
                       className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white transition-all hover:bg-brand-navy/90 active:scale-98"
                     >
-                      <span>{isDispatch ? "Dispatch" : "Review & Approve"}</span>
+                      <span>{isDispatch ? "Dispatch" : "Start picking"}</span>
                       <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   </div>

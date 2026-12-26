@@ -63,6 +63,7 @@ import type {
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
 import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
+import { reviseAllocatedPickList } from "@/lib/actions/pick-list-revision";
 import { palletPickAllocations, outboundPalletManifests, outboundPalletManifestLines, outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
 import { currentApprovedPickListReview } from "@/lib/approval/pick-list-review-state";
@@ -162,10 +163,9 @@ export type MarkPickListPickedResult =
   | { ok: false; errors: string[] };
 
 export type UpdateCommittedPickListLine = {
-  lineId: string;
+  itemId: string;
+  customerItemCode: string;
   qty: number;
-  spq: number;
-  numberOfBoxes: number;
 };
 
 export type UpdateCommittedPickListResult =
@@ -1083,7 +1083,8 @@ export async function updateCommittedPickListLineItems(
   resolver: RequestAuthorizationResolver,
   pickListId: string,
   updates: UpdateCommittedPickListLine[],
-  _rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  revision: { clientRequestId: string; reason: string },
+  rlsDeps: RlsTransactionDeps = defaultRlsDeps,
 ): Promise<UpdateCommittedPickListResult> {
   const perm = await requirePermission(resolver, "pick_list.execute");
   if (perm.kind !== "authorized") return { ok: false, errors: ["forbidden"] };
@@ -1091,7 +1092,11 @@ export async function updateCommittedPickListLineItems(
     return { ok: false, errors: ["invalid_payload"] };
   }
 
-  return { ok: false, errors: ["pick_list_replacement_required"] };
+  const result = await reviseAllocatedPickList(resolver, pickListId, updates, {
+    clientRequestId: revision.clientRequestId,
+    reason: revision.reason,
+  }, rlsDeps);
+  return result;
 }
 
 // ---------------------------------------------------------------------------

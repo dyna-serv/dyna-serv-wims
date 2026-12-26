@@ -37,11 +37,12 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     expect(mod.default.name.length).toBeGreaterThan(0);
   });
 
-  it("keeps approval and dispatch as separate phases", () => {
+  it("keeps initial Supervisor approval separate from physical picking and dispatch", () => {
     const source = pageSource();
     expect(source).toContain("Pick List Approval Gate");
-    expect(source).toContain("approvePickList");
-    expect(source).toContain("Approve &amp; Start Pick Checklist");
+    expect(source).toContain("requestPickListInitialReview");
+    expect(source).toContain("Request Supervisor approval");
+    expect(source).toContain("Supervisor approval before picking");
     expect(source).not.toContain("Scan QR for dispatch");
   });
 
@@ -59,13 +60,12 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain("min-h-14");
   });
 
-  it("presents committed lines as readable cards and keeps approval in the safe-area footer", () => {
+  it("presents committed lines as readable cards with approval actions", () => {
     const source = pageSource();
     expect(source).toContain('<article key={item.id}');
     expect(source).toContain('aria-label="Committed pick list lines"');
-    expect(source).toContain('sticky bottom-0');
-    expect(source).toContain('env(safe-area-inset-bottom)');
-    expect(source).toContain('min-h-16 w-full');
+    expect(source).toContain("handleRequestInitialReview");
+    expect(source).toContain("Edit returned Pick List");
     expect(source).not.toContain('<DataTable');
   });
 

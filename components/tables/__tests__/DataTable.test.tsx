@@ -13,7 +13,7 @@ vi.mock("next/navigation", async (importOriginal) => {
   return {
     ...actual,
     usePathname: () => "/enrollment",
-    useRouter: () => ({ replace: vi.fn() }),
+    useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   };
 });
 
@@ -136,9 +136,10 @@ describe("MasterInventoryTable & Universal DataTable", () => {
     // Search for "VALVE"
     const input = screen.getByPlaceholderText(/Search Item Code/i);
     fireEvent.change(input, { target: { value: "VALVE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(screen.getAllByText("VMI-VALVE-02")[0]).toBeInTheDocument();
-    expect(screen.queryByText("TRD-PUMP-01")).not.toBeInTheDocument();
+    expect(screen.queryAllByText("TRD-PUMP-01")).toHaveLength(0);
   });
 
   it("renders category and subcategory columns with item code priority", () => {
@@ -223,6 +224,28 @@ describe("DataTable empty states", () => {
       expect(state).toHaveAttribute("data-empty-reason", "unavailable");
       expect(state).toHaveAttribute("role", "alert");
     }
+  });
+});
+
+describe("DataTable row navigation", () => {
+  it("navigates from the row surface and keeps interactive cell controls separate", () => {
+    const onRowClick = vi.fn();
+    render(
+      <DataTable
+        columns={[
+          { accessorKey: "name", header: "Name" },
+          { id: "control", header: "Control", cell: () => <button type="button">Row action</button> },
+        ]}
+        data={[{ id: "pick-1", name: "PL-001" }]}
+        onRowClick={onRowClick}
+      />,
+    );
+    const row = screen.getAllByText("PL-001")[0].closest("tr");
+    expect(row).not.toBeNull();
+    fireEvent.click(row!);
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Row action" }));
+    expect(onRowClick).toHaveBeenCalledTimes(1);
   });
 });
 

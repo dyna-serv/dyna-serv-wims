@@ -1,5 +1,54 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Pallet carton movement quantities
+
+Master Inventory Pallets expanded rows and full records now display Total,
+Available, Picked, and Shipped cartons, including separate item/lot breakdowns
+for mixed pallets. Existing confirmed pick quantities and dispatched allocation
+records supply the movement counts. Outstanding unpicked reservations reduce
+Available internally. The existing pick and dispatch transactions remain the
+only inventory writers. Fully shipped pallets with zero stock leave the
+default active register but remain searchable with QR and movement history.
+No pallet status or database schema was added, and no historical record was
+deleted. Focused quantity and register tests passed (7 tests in 2 files);
+TypeScript and targeted lint passed. Live database workflow verification is
+still outstanding.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
+## 2026-12-26 — Two-stage Outgoing Pick List workflow
+
+Outgoing now has Picking Queue, Dispatch Queue, and Outgoing Ledger tabs. The
+Picking Queue contains only `for_picking` lists and reuses the existing source
+pallet scanner; completing all ready picks submits the second Supervisor
+review. Only `for_dispatch` lists appear in Dispatch Queue, which still opens
+the existing Dispatch QR workflow. Final inventory and Outgoing Ledger writes
+remain in the existing exactly-once dispatch command. Pick Lists Open Queue is
+limited to initial approval requests and returned corrections. Its rows open a
+read-only detail page; table-level picking and approval controls were removed.
+Dispatched and cancelled records are in Archive. Outgoing queue items and Pick
+List approval details link back to read-only Pick List details. Pending first
+approval snapshots are locked, and rejected initial reviews can be corrected
+through the existing atomic FIFO/FEFO revision command with revision history.
+
+The confirmed Preview project already contains migration
+`20261226072409_pick_list_two_stage_statuses` and the required status enum
+values, approval tables, pick allocations, and inventory transaction fields.
+No migration was needed or applied.
+
+Verification: TypeScript passed. Focused Pick List, Outgoing, Approval Queue,
+scanner, Dispatch QR, status-transition, and DataTable tests passed (59 tests
+across 10 files). The full withdrawal unit file still has 11 failures in
+legacy carton/pallet fixture expectations (`pallet_spq_mismatch` and
+`pallet_scan_required`). The integration suite stops on six unrelated missing
+historical migration filenames (dashboard workspace and Spec 24 migrations),
+so PostgreSQL end-to-end inventory/ledger verification remains outstanding.
+No Production data or schema was changed.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
 ## 2026-12-26 — Compact Pallets register interaction and layout
 
 The Master Inventory Pallets table now follows the Stock View register pattern:

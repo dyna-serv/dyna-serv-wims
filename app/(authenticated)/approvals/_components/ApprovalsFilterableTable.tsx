@@ -174,7 +174,7 @@ function expiryCountdown(expiryAt: Date, now: Date = new Date()): { label: strin
 interface ApprovalsFilterableTableProps {
   rows: ApprovalRequestRow[];
   showDeleted?: boolean;
-  approvalCategory: "picking" | "dispatch" | "other";
+  approvalCategory?: "picking" | "dispatch" | "other";
   currentUserId: string;
   stockRows?: StockViewRow[];
   metrics: {
@@ -194,7 +194,7 @@ interface ApprovalsFilterableTableProps {
 export function ApprovalsFilterableTable({
   rows,
   showDeleted = false,
-  approvalCategory,
+  approvalCategory = "other",
   currentUserId,
   stockRows = [],
   metrics,
@@ -274,7 +274,7 @@ export function ApprovalsFilterableTable({
         const q = searchQuery.toLowerCase().trim();
         const itemLot = getSnapshotItemLotRef(req.targetSnapshot);
         const snapshot = getSnapshotData(req.targetSnapshot);
-        const corpus = `${req.requestNumber} ${req.approvalType} ${req.requesterDisplayName ?? ""} ${req.requesterUserId} ${itemLot} ${snapshot.location_code ?? ""} ${req.reason ?? ""} ${effectiveStatus}`.toLowerCase();
+        const corpus = `${req.requestNumber} ${req.pickListNumber ?? ""} ${req.approvalType} ${req.requesterDisplayName ?? ""} ${req.requesterUserId} ${itemLot} ${snapshot.location_code ?? ""} ${req.reason ?? ""} ${effectiveStatus}`.toLowerCase();
         return corpus.includes(q);
       });
   }, [rows, searchQuery, selectedReason, statusFilter, currentUserId]);
@@ -325,10 +325,10 @@ export function ApprovalsFilterableTable({
     },
     ...(!isPickListApproval ? [{
       id: "itemTarget",
-      accessorFn: (request) => getSnapshotItemLotRef(request.targetSnapshot),
+      accessorFn: (request: ApprovalRequestRow) => getSnapshotItemLotRef(request.targetSnapshot),
       header: "Customer Part Number / Item Code",
       enableColumnFilter: false,
-      cell: ({ row }) => {
+      cell: ({ row }: { row: { original: ApprovalRequestRow } }) => {
         const snapshot = getSnapshotData(row.original.targetSnapshot);
         return (
           <div className="flex flex-col">
@@ -344,7 +344,7 @@ export function ApprovalsFilterableTable({
       accessorKey: "reason",
       header: "Deviation Reason",
       enableColumnFilter: false,
-      cell: ({ row }) => {
+      cell: ({ row }: { row: { original: ApprovalRequestRow } }) => {
         const reason = row.original.reason;
         const snapshot = getSnapshotData(row.original.targetSnapshot);
         return (
@@ -359,7 +359,7 @@ export function ApprovalsFilterableTable({
       accessorKey: "expiryAt",
       header: "Expiry Countdown",
       enableColumnFilter: false,
-      cell: ({ row }) => {
+      cell: ({ row }: { row: { original: ApprovalRequestRow } }) => {
         const info = expiryCountdown(row.original.expiryAt, now);
         return info.isExpired
           ? <span className="font-bold text-status-held">Expired</span>
@@ -428,8 +428,8 @@ export function ApprovalsFilterableTable({
         </div>
 
         <FilterPopover activeCount={Number(selectedReason !== "all") + Number(statusFilter !== "all")} onClear={resetAllFilters}>
-          <div className="space-y-4">
-            <label className="grid gap-2 font-label text-body-md font-semibold text-on-surface">
+          <div className="space-y-3">
+            {!isPickListApproval && <label className="grid gap-1.5 font-label text-body-sm font-semibold text-on-surface">
               Reason
               <select
                 aria-label="Reason"
@@ -440,7 +440,7 @@ export function ApprovalsFilterableTable({
                 <option value="all">All reasons</option>
                 {REASON_CATEGORIES.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
               </select>
-            </label>
+            </label>}
             <fieldset className="space-y-2 border-t border-border pt-3">
               <legend className="font-label text-body-md font-semibold text-on-surface">Status</legend>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -507,11 +507,11 @@ export function ApprovalsFilterableTable({
               </div>
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-outline-variant/40 pt-2 text-body-sm">
                 <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Requester</dt><dd className="mt-0.5 break-words text-on-surface">{request.requesterDisplayName ?? "Operator"}{request.requesterUserId === currentUserId ? " (you)" : ""}</dd></div>
-                {isPickListApproval ? <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Pick List</dt><dd className="mt-0.5 break-words font-mono text-label-sm text-on-surface">{request.pickListNumber ?? "Not recorded"}</dd></div> : <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Item / lot</dt><dd className="mt-0.5 break-words font-mono text-label-sm text-on-surface">{getSnapshotItemLotRef(request.targetSnapshot)}</dd></div>}
+                {isPickListApproval ? <><div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Pick List</dt><dd className="mt-0.5 break-words font-mono text-label-sm text-on-surface">{request.pickListNumber ?? "Not recorded"}</dd></div><div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Date</dt><dd className="mt-0.5 text-on-surface">{formatDateTime(request.createdAt)}</dd></div></> : <div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Item / lot</dt><dd className="mt-0.5 break-words font-mono text-label-sm text-on-surface">{getSnapshotItemLotRef(request.targetSnapshot)}</dd></div>}
                 {!isPickListApproval && <><div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Reason</dt><dd className="mt-0.5 break-words text-on-surface">{REASON_CATEGORY_LABELS[request.reason] ?? request.reason}</dd></div><div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Expires</dt><dd className={`mt-0.5 ${expiry.isExpired ? "font-semibold text-status-held" : expiry.isUrgent ? "font-semibold text-status-pending" : "text-on-surface"}`}>{expiry.label}</dd></div>{snapshot.location_code && <div className="col-span-2 min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Target location · quantity</dt><dd className="mt-0.5 break-words text-on-surface">{snapshot.location_code} · {snapshot.requested_qty ?? "Not recorded"}</dd></div>}</>}
               </dl>
               <div className="mt-3 flex flex-wrap gap-2 border-t border-outline-variant/40 pt-3">
-                <button type="button" onClick={() => setReviewModalRequest(request)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                <button type="button" onClick={() => { setReviewModalRequest(request); setConfirmApprove(false); }} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
                   {showDeleted ? "View request" : "Review request"}<ChevronRight size={15} aria-hidden="true" />
                 </button>
                 {!showDeleted && effectiveStatus === "expired" && <button type="button" onClick={() => setArchiveRequest(request)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-sm font-bold text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"><Archive size={14} aria-hidden="true" />Archive</button>}
@@ -626,13 +626,17 @@ export function ApprovalsFilterableTable({
                       <h3 id="pick-list-review-details" className="font-heading text-body-sm font-bold text-on-surface">
                         {approvalCategory === "picking" ? "Requested items and FIFO allocation" : "Confirmed picks and discrepancies"}
                       </h3>
-                      <span className="font-mono text-label-xs text-text-grey">{lines.length} {lines.length === 1 ? "item" : "items"}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono text-label-xs text-text-grey">{lines.length} {lines.length === 1 ? "item" : "items"}</span>
+                        {reviewModalRequest.targetResourceId && <Link href={`/pick-lists/${reviewModalRequest.targetResourceId}/details`} className="font-label text-label-xs font-bold text-brand-navy underline underline-offset-2">View Pick List details</Link>}
+                      </div>
                     </div>
                     {lines.length === 0 ? (
                       <p className="rounded-lg border border-outline-variant/40 bg-surface-light-grey/30 p-3 text-body-sm text-text-grey">The saved Pick List item details are unavailable for this request.</p>
                     ) : lines.map((line, index) => {
                       const lineAllocations = allocations.filter((allocation) => allocation.pickListItemId === line.id);
-                      const currentAvailability = stockRows.filter((stock) => stock.itemId === line.itemId && stock.lotId === line.lotId && stock.locationId === line.locationId).reduce((sum, stock) => sum + Math.max(0, stock.qtyRemaining - stock.qtyCommitted), 0);
+                      const availabilityRows = stockRows.filter((stock) => stock.itemId === line.itemId && stock.lotId === line.lotId && stock.locationId === line.locationId);
+                      const currentAvailability = availabilityRows.length ? availabilityRows.reduce((sum, stock) => sum + Math.max(0, stock.qtyRemaining - stock.qtyCommitted), 0) : null;
                       const label = line.customerItemCode || line.itemCode || `Item ${index + 1}`;
                       return (
                         <article key={line.id ?? `${label}-${index}`} className="rounded-lg border border-outline-variant/40 bg-surface-white p-3">
@@ -643,7 +647,7 @@ export function ApprovalsFilterableTable({
                             </div>
                             <div className="text-right">
                               <p className="whitespace-nowrap font-mono text-body-sm font-semibold text-on-surface">{Number(line.qty ?? 0).toLocaleString()} units · {line.cartons ?? 0} cartons</p>
-                              {approvalCategory === "picking" && <p className="font-mono text-body-xs text-text-grey">Available now: {currentAvailability.toLocaleString()} units</p>}
+                              {approvalCategory === "picking" && <p className="font-mono text-body-xs text-text-grey">Available now: {currentAvailability === null ? "Not listed" : `${currentAvailability.toLocaleString()} units`}</p>}
                             </div>
                           </div>
                           {lineAllocations.length > 0 && <ul className="mt-2 divide-y divide-outline-variant/30 border-t border-outline-variant/30">
