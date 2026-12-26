@@ -746,3 +746,43 @@ claimed.
 Product Owner approval: User, explicit instruction in conversation,
 2026-12-26. Second approval: System standing technical approval convention,
 2026-12-26.
+## Approved design amendment — single-page physical dispatch confirmation (2026-12-26)
+
+Replace the Dispatch-only Scan and Verify interface with one server-rendered
+confirmation view. Keep the Dispatch Queue breadcrumb and show pick-list header
+metadata (customer, inventory model, and `for_dispatch` approval state), then
+compact totals and grouped allocation rows. Each row is one picked
+item/lot/source-pallet allocation and shows source Pallet ID, source location,
+description, customer item code, lot, category, picked cartons, and picked
+units. The physical-match checkbox is associated with the whole row; all rows
+must be checked before the final action is enabled. The values come from the
+current persisted pick snapshot and are never editable here. An observed
+mismatch sends the operator to Picking for correction and another Supervisor
+dispatch approval.
+
+Submit only checked allocation IDs plus the existing expiry acknowledgement.
+The server compares them with the complete set of current picked allocation
+IDs, but treats that comparison only as physical-attestation completeness. The
+existing `dispatchPickList` transaction remains authoritative for permission,
+Pick List row lock and `for_dispatch`, current approved review, readiness,
+expiry, unresolved discrepancy, reservation, stock CAS, inventory transaction,
+commitment execution, status transition, and idempotency. It records the
+dispatcher through existing `performed_by_user_id` and the confirmed per-line
+quantities through the resulting immutable inventory transactions and
+`created_at`. No client snapshot or checkbox value supplies a quantity.
+
+Retain the existing completion feedback and Outgoing Ledger navigation after
+the command succeeds. Remove the Dispatch scanner import, step state, browser
+session scan draft, scan action, and scan-specific props only from the Dispatch
+surface. Picking and Receiving scanner routes and QR generation remain intact.
+No schema migration is needed. Layout is a compact mobile-first list with a
+short totals strip, clear readable checkboxes, and one primary Confirm Dispatch
+action.
+
+Guidance reviewed: current Apple HIG Lists and Tables, Feedback, Buttons, and
+Toggles; local `/ui-ux-pro-max`; WIMS floor design plan. Apply readable grouped
+rows, direct labels, visible success/error feedback, and touch-sized controls
+as web patterns without claiming Apple-platform conformance.
+
+Product Owner approval: User, explicit implementation request, 2026-12-26.
+Second approval: System standing technical approval convention, 2026-12-26.

@@ -17,7 +17,6 @@ import { currentApprovedPickListReview, latestPickListReview } from "@/lib/appro
 import { DispatchWorkflow } from "./_components/DispatchWorkflow";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { userProfiles } from "@/lib/db/schema/rbac";
-import { normalisePalletId } from "@/lib/receiving/loop-rules";
 
 export default async function DispatchConfirmationPage({ params, searchParams }: { params: Promise<{ pickListId: string }>; searchParams: Promise<{ result?: string; reason?: string }> }) {
   const { pickListId } = await params;
@@ -54,33 +53,18 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     redirect(`/pick-lists/${pickListId}/dispatch?result=resumed`);
   }
 
-  async function verifySourcePallet(palletId: string) {
-    "use server";
-    const actionResolver = await createPageResolver();
-    const actionPermission = await requirePermission(actionResolver, "dispatch.execute");
-    if (actionPermission.kind !== "authorized") return { ok: false, message: "You cannot verify source pallets for this Pick List.", nextAction: "Ask a supervisor to review dispatch access." };
-    const currentPickList = await getPickList(db, pickListId);
-    if (!currentPickList || currentPickList.status !== "for_dispatch" || currentPickList.pausedAt) return { ok: false, message: "This Pick List is not approved for dispatch verification.", nextAction: "Return to the Pick List queue and refresh its current approval status." };
-    const currentBoard = await getPalletPickBoard(db, pickListId);
-    const matched = currentBoard.some((row) => normalisePalletId(row.palletId) === normalisePalletId(palletId) && row.pickedCartons > 0);
-    if (!matched) return { ok: false, message: "This Pallet ID is not assigned to the picked allocations in this Pick List.", nextAction: "Scan one of the listed source Pallet IDs." };
-    return { ok: true, message: "Source pallet matches this Pick List." };
-  }
-
   async function handleDispatch(formData: FormData) {
     "use server";
-    const currentBoard = await getPalletPickBoard(db, pickListId);
-    const expectedSourceIds = new Set(currentBoard.filter((row) => row.pickedCartons > 0).map((row) => normalisePalletId(row.palletId)));
-    const verifiedSourceIds = new Set(formData.getAll("verifiedSourcePalletIds").map((value) => normalisePalletId(String(value))));
-    if (expectedSourceIds.size === 0 || expectedSourceIds.size !== verifiedSourceIds.size || [...expectedSourceIds].some((id) => !verifiedSourceIds.has(id))) {
-      redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=source_pallet_verification_incomplete`);
+    const submittedAllocationIds = formData.getAll("confirmedAllocationIds").map(String);
+    if (submittedAllocationIds.length === 0 || new Set(submittedAllocationIds).size !== submittedAllocationIds.length) {
+      redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=physical_check_incomplete`);
     }
     const lines = await getPickListItems(db, pickListId);
     const dispatched = await dispatchPickList(await createPageResolver(), pickListId, lines.map((line) => line.id), undefined, {
       acknowledged: formData.get("expiryAcknowledged") === "yes",
       reason: String(formData.get("expiryReason") ?? ""),
       reviewKey: String(formData.get("expiryReviewKey") ?? ""),
-    });
+    }, { allocationIds: submittedAllocationIds });
     if (dispatched.ok || dispatched.errors[0] === "already_dispatched") {
       revalidatePath("/outgoing");
       revalidatePath("/pick-lists");
@@ -132,12 +116,12 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     pallet_pick_incomplete: "Some reserved source cartons are not confirmed. Return to Picking and scan the listed source pallet.",
     pallet_demand_mismatch: "Confirmed picks do not equal the committed item demand. Return to Picking and review the affected allocations.",
     source_discrepancy_unresolved: "A source-pallet exception still needs its approved recovery before dispatch.",
-    source_pallet_verification_incomplete: "Every source pallet with picked cartons must be scanned before dispatch can be confirmed.",
     commitment_expired: "This reservation has expired. Review the queue and create a replacement Pick List.",
     network_restricted: "Connect to the approved warehouse network, then retry.",
     concurrent_modification: "The stock changed during confirmation. Refresh the page and review the latest Pick List state.",
     expiry_acknowledgement_required: "Review the expiry acknowledgement and submit again.",
     dispatch_approval_required: "Supervisor approval of this exact pick summary is required before dispatch.",
+    physical_check_incomplete: "Confirm every displayed item, lot, and source-pallet line before dispatch.",
   };
   const sourceAllocations = board.map((row) => ({
     allocationId: row.allocationId,
@@ -174,6 +158,8 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
       <DispatchWorkflow
         pickListId={pickListId}
         pickListNumber={pickList.pickListNumber}
+        customerName={pickList.customerPartyName ?? pickList.endCustomerPartyName ?? "Customer unavailable"}
+        inventoryModel={pickList.flowType === "vmi" ? "VMI" : pickList.flowType === "trading" ? "Trading" : "Supplies"}
         allocations={sourceAllocations}
         expiryFields={<ExpiryAcknowledgementFields lines={expiryReviewLines} />}
         dispatchApproved={Boolean(secondReview) && !expiryBlocked}
@@ -183,7 +169,6 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
         dispatchDate={dispatchRecord?.createdAt ? new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" }).format(dispatchRecord.createdAt) : null}
         success={isDispatched}
         dispatchAction={handleDispatch}
-        verifySourcePallet={verifySourcePallet}
       />
     </>}
   </main>;

@@ -633,3 +633,38 @@ convention, 2026-12-26.
       local `/ui-ux-pro-max` review in implementation notes.
 - [x] Run focused type/lint checks and verify the final diff; no database
       migration is required.
+## Approved amendment — single-page physical dispatch confirmation (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit implementation
+request, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Replace the Dispatch-only Scan/Verify UI with a compact single-page
+      physical confirmation view; leave Picking and Receiving scans untouched.
+- [x] Show customer, model, approval state, source pallet/location, item
+      description, customer item code, lot/category, picked cartons/units, and
+      compact totals for item/lot lines, pallets, cartons, and units.
+- [x] Require a checkbox for each picked item/lot/source-pallet allocation;
+      disable Confirm Dispatch until all displayed lines are checked.
+- [x] Submit checked allocation IDs and expiry acknowledgement only; compare
+      against the complete current snapshot server-side, without trusting
+      client quantities or changing the atomic dispatch transaction.
+- [x] Preserve approval/readiness/expiry/discrepancy/idempotency guards,
+      inventory and pallet relationship updates, dispatcher/timestamp
+      attribution, Outgoing Ledger, and archive transition.
+- [x] Add/adjust focused page and server-action tests for incomplete checks,
+      mismatched/stale checked IDs, approval revalidation, and exactly-once
+      dispatch behavior; focused page/transaction tests and typecheck pass.
+      Lint has no errors and one pre-existing unused-variable warning in the
+      broad withdrawals test file.
+- [x] Record implementation evidence separately from this spec approval.
+
+Implementation evidence: `DispatchWorkflow.tsx` is a one-page, responsive
+allocation checklist. The dispatch server action submits only allocation IDs;
+`dispatchPickList` compares the exact set with locked current picked rows before
+the existing atomic posting path. `page.test.tsx` and focused physical
+confirmation transaction tests pass (7 tests), and `tsc --noEmit` passes. The
+broader `withdrawals.test.ts` and `withdrawals.expiry.test.ts` run still reports
+15 failures in existing FIFO, scan, and transition fixtures unrelated to this
+page change; these were not treated as passing evidence. Lint passes with one
+pre-existing unused-variable warning at `withdrawals.test.ts:436`.

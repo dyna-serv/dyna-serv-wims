@@ -584,12 +584,14 @@ export async function getPickList(
       pickListNumber: pickLists.pickListNumber,
       status: pickLists.status,
       customerPartyId: pickLists.customerPartyId,
+      customerPartyName: parties.name,
       endCustomerPartyId: pickLists.endCustomerPartyId,
       endCustomerPartyName: endCustomerParties.name,
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
     })
     .from(pickLists)
+    .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
     .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId))
     .where(eq(pickLists.id, pickListId))
     .limit(1)) as PickListRow[];

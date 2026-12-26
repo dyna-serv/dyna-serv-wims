@@ -2141,8 +2141,8 @@ function makeFullDispatchDb(
   queues.set(locations, [[{ isActive: true, locationType: "storage" }]]);
   queues.set(outboundPalletDiscrepancies, [[]]);
   queues.set(palletPickAllocations, [[
-    { pickListItemId: "pli-uuid-1", itemCode: "ITEM-A", palletId: "PAL-0001", quantityReserved: 10, quantityPicked: 10, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" },
-    { pickListItemId: "pli-uuid-2", itemCode: "ITEM-B", palletId: "PAL-0002", quantityReserved: 4, quantityPicked: 4, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" },
+    { id: "allocation-1", pickListItemId: "pli-uuid-1", itemCode: "ITEM-A", palletId: "PAL-0001", quantityReserved: 10, quantityPicked: 10, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" },
+    { id: "allocation-2", pickListItemId: "pli-uuid-2", itemCode: "ITEM-B", palletId: "PAL-0002", quantityReserved: 4, quantityPicked: 4, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" },
   ]]);
 
   const forCalls: Array<{ table: TableRef; strength: string }> = [];
@@ -2164,6 +2164,36 @@ function makeFullDispatchDb(
 }
 
 describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.md §7)", () => {
+  it("requires the exact current picked allocation set for physical confirmation", async () => {
+    const db = makeFullDispatchDb();
+    const result = await dispatchPickList(
+      supervisorResolver(),
+      dispatchPickListRow.id,
+      ["pli-uuid-1", "pli-uuid-2"],
+      mockRlsDeps(db).deps,
+      undefined,
+      { allocationIds: ["allocation-1", "stale-allocation"] },
+    );
+
+    expect(result).toEqual({ ok: false, errors: ["physical_check_incomplete"] });
+    expect(db._insertCalls.some((call) => call.table === inventoryTransactions)).toBe(false);
+  });
+
+  it("accepts all checked allocation IDs and preserves the atomic dispatch transaction", async () => {
+    const db = makeFullDispatchDb();
+    const result = await dispatchPickList(
+      supervisorResolver(),
+      dispatchPickListRow.id,
+      ["pli-uuid-1", "pli-uuid-2"],
+      mockRlsDeps(db).deps,
+      undefined,
+      { allocationIds: ["allocation-1", "allocation-2"] },
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(db._insertCalls.filter((call) => call.table === inventoryTransactions)).toHaveLength(2);
+  });
+
   it("keeps source-pallet dispatch on its original handling unit when no outbound tote QR is requested", async () => {
     const db = makeFullDispatchDb();
 

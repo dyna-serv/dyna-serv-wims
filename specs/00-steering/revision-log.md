@@ -5260,3 +5260,17 @@ guards. This changes navigation only and adds no database objects.
 
 Product Owner approval: explicit instruction in conversation, 2026-12-26.
 System standing technical approval convention applies.
+## 2026-12-26 — Single-page physical dispatch confirmation
+
+The Product Owner replaced Dispatch's QR Scan → Verify sequence with a single
+physical confirmation page. Each saved picked item/lot/source-pallet allocation
+must be checked before dispatch; quantities remain read-only. The final server
+action compares checked allocation IDs with the current complete snapshot and
+then uses the existing atomic dispatch transaction to revalidate Supervisor
+approval, readiness, expiry, discrepancies, and idempotency. Picking and
+Receiving QR scans and QR generation remain unchanged. No schema migration or
+inventory-data edit is required. Reviewed Apple HIG Lists and Tables, Feedback,
+Buttons, and Toggles, and the local `ui-ux-pro-max` guidance.
+
+Product Owner approval: explicit implementation request, 2026-12-26. System
+standing technical approval convention applies.

@@ -522,3 +522,35 @@ post dispatch or imply that unpicked cartons are loaded.
 Product Owner approval: User, explicit instruction in conversation,
 2026-12-26. Second approval: System standing technical approval convention,
 2026-12-26.
+## Approved amendment — single-page physical dispatch confirmation (2026-12-26)
+
+- Dispatch SHALL remove its Scan → Verify stepper, manual Pallet ID entry,
+  camera scanning, and QR-verification prerequisite. Picking and Receiving QR
+  workflows and pallet QR identifiers/generation SHALL remain unchanged.
+- The Dispatch page SHALL show the Pick List ID, customer, inventory model,
+  approved status, source Pallet IDs and locations, item description, customer
+  item code, lot, category, approved picked cartons and units, and compact
+  item/lot, pallet, carton, and unit totals.
+- Each approved item/lot/source-pallet allocation SHALL have a physical-match
+  checkbox. Confirm Dispatch SHALL remain disabled until every displayed line
+  is checked. Dispatch quantities are read-only. A mismatch blocks dispatch
+  and directs the operator to the correction and Supervisor reapproval path.
+- The server SHALL validate submitted checked allocation IDs against the
+  complete current picked allocation snapshot, then revalidate `for_dispatch`,
+  current Supervisor approval, allocation readiness, expiry requirements, and
+  unresolved exceptions inside the existing atomic, idempotent dispatch
+  transaction. Client checks SHALL not alter quantities or authorize posting.
+- Successful confirmation SHALL keep the existing transaction's dispatcher,
+  timestamp, quantity, inventory, pallet movement, ledger, and archive
+  behavior. No QR or stock schema/data migration is needed for this UI change.
+- The compact page SHALL retain a Back/breadcrumb link to Dispatch Queue and
+  show success only after the server confirms the atomic dispatch.
+
+Guidance reviewed: current Apple HIG Lists and Tables, Feedback, Buttons, and
+Toggles (checkbox semantics); local `ui-ux-pro-max`; WIMS floor design plan.
+Use concise scan-friendly rows, visible status text, accessible checkbox labels,
+and responsive touch targets as web patterns; no Apple-platform conformance is
+claimed.
+
+Product Owner approval: User, explicit implementation request, 2026-12-26.
+Second approval: System standing technical approval convention, 2026-12-26.

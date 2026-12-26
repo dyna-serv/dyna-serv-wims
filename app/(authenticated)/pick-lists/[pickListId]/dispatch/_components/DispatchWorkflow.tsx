@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Camera, Check, MapPin, ShieldCheck, Truck } from "@/components/ui/icons";
-import { MobileQRScanner } from "@/components/barcode/MobileQRScanner";
-import { normalisePalletId } from "@/lib/receiving/loop-rules";
+import { useMemo, useState, type ReactNode } from "react";
+import { Check, ShieldCheck, Truck } from "@/components/ui/icons";
 
-type SourceAllocation = {
+export type DispatchAllocation = {
   allocationId: string;
   customerItemCode: string;
   internalItemCode: string;
@@ -26,15 +24,11 @@ type SourceAllocation = {
   status: string;
 };
 
-type VerifyResult = { ok: boolean; message: string; nextAction?: string };
-
-const normalize = normalisePalletId;
-const steps = ["Scan", "Verify"];
-const stepDetails = ["Scan each source pallet", "Confirm the matching pallets and dispatch"];
-
 export function DispatchWorkflow({
   pickListId,
   pickListNumber,
+  customerName,
+  inventoryModel,
   allocations,
   expiryFields,
   dispatchApproved,
@@ -44,11 +38,12 @@ export function DispatchWorkflow({
   dispatchDate,
   success,
   dispatchAction,
-  verifySourcePallet,
 }: {
   pickListId: string;
   pickListNumber: string;
-  allocations: SourceAllocation[];
+  customerName: string;
+  inventoryModel: string;
+  allocations: DispatchAllocation[];
   expiryFields: ReactNode;
   dispatchApproved: boolean;
   approvalMessage: string;
@@ -57,145 +52,60 @@ export function DispatchWorkflow({
   dispatchDate: string | null;
   success: boolean;
   dispatchAction: (formData: FormData) => void | Promise<void>;
-  verifySourcePallet: (palletId: string) => Promise<VerifyResult>;
 }) {
-  const sources = useMemo(() => {
-    const grouped = new Map<string, SourceAllocation[]>();
-    for (const row of allocations) {
-      if (row.pickedCartons <= 0) continue;
-      grouped.set(row.palletId, [...(grouped.get(row.palletId) ?? []), row]);
-    }
-    return [...grouped].map(([palletId, rows]) => ({ palletId, rows }));
-  }, [allocations]);
-  const [step, setStep] = useState(1);
-  const [started, setStarted] = useState(false);
-  const [scanValue, setScanValue] = useState("");
-  const [verifiedIds, setVerifiedIds] = useState<string[]>([]);
-  const [draftRestored, setDraftRestored] = useState(false);
-  const [lastVerifiedId, setLastVerifiedId] = useState<string | null>(null);
-  const [scanError, setScanError] = useState<VerifyResult | null>(null);
-  const [scanBusy, setScanBusy] = useState(false);
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraKey, setCameraKey] = useState(0);
+  const pickedAllocations = useMemo(() => allocations.filter((row) => row.pickedCartons > 0), [allocations]);
+  const sourcePallets = useMemo(() => new Set(pickedAllocations.map((row) => row.palletId)), [pickedAllocations]);
+  const cartons = pickedAllocations.reduce((sum, row) => sum + row.pickedCartons, 0);
+  const units = pickedAllocations.reduce((sum, row) => sum + row.pickedUnits, 0);
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const allChecked = pickedAllocations.length > 0 && pickedAllocations.every((row) => checked.has(row.allocationId));
 
-  const verified = new Set(verifiedIds.map(normalize));
-  const verifiedSources = sources.filter((source) => verified.has(normalize(source.palletId)));
-  const cartons = allocations.reduce((sum, row) => sum + row.pickedCartons, 0);
-  const units = allocations.reduce((sum, row) => sum + row.pickedUnits, 0);
-  const readyForVerify = sources.length > 0 && verifiedSources.length === sources.length;
-
-  useEffect(() => {
-    if (success) {
-      try { window.sessionStorage.removeItem(`dispatch-workflow:${pickListId}`); } catch { /* Storage may be unavailable in private browser contexts. */ }
-      setDraftRestored(true);
-      return;
-    }
-    try {
-      const saved = window.sessionStorage.getItem(`dispatch-workflow:${pickListId}`);
-      if (saved) {
-        const draft = JSON.parse(saved) as { step?: number; verifiedIds?: unknown };
-        const currentSources = new Set(sources.map((source) => normalize(source.palletId)));
-        const restoredIds = Array.isArray(draft.verifiedIds)
-          ? draft.verifiedIds.filter((id): id is string => typeof id === "string" && currentSources.has(normalize(id)))
-          : [];
-        setVerifiedIds(restoredIds);
-        const allCurrentSourcesVerified = sources.length > 0 && restoredIds.length === sources.length;
-        setStep((draft.step === 2 || draft.step === 3) && allCurrentSourcesVerified ? 2 : 1);
-      }
-    } catch {
-      // A stale or unavailable browser draft must not block dispatch.
-    }
-    setDraftRestored(true);
-  }, [pickListId, sources, success]);
-
-  useEffect(() => {
-    if (!draftRestored || success) return;
-    try {
-      window.sessionStorage.setItem(`dispatch-workflow:${pickListId}`, JSON.stringify({ step, verifiedIds }));
-    } catch {
-      // Server-side checks remain authoritative when this browser cannot save.
-    }
-  }, [draftRestored, pickListId, step, success, verifiedIds]);
-
-  async function scanPallet(value: string) {
-    const palletId = value.trim();
-    if (!palletId || scanBusy) return;
-    setScanBusy(true);
-    setScanError(null);
-    setLastVerifiedId(null);
-    if (verified.has(normalize(palletId))) {
-      setScanError({ ok: false, message: "This source pallet was already verified.", nextAction: "Scan another source pallet listed for this Pick List." });
-      setScanBusy(false);
-      if (cameraOpen) setCameraKey((current) => current + 1);
-      return;
-    }
-    try {
-      const result = await verifySourcePallet(palletId);
-      if (!result.ok) {
-        setScanError(result);
-        return;
-      }
-      const canonical = sources.find((source) => normalize(source.palletId) === normalize(palletId))?.palletId ?? palletId;
-      setVerifiedIds((current) => current.includes(canonical) ? current : [...current, canonical]);
-      setLastVerifiedId(canonical);
-      setScanValue("");
-    } catch {
-      setScanError({ ok: false, message: "The source pallet could not be verified.", nextAction: "Check the Pallet ID and connection, then scan it again." });
-    } finally {
-      setScanBusy(false);
-      if (cameraOpen) setCameraKey((current) => current + 1);
-    }
+  function toggleAllocation(id: string, value: boolean) {
+    setChecked((current) => {
+      const next = new Set(current);
+      if (value) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 
-  function submitScan(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void scanPallet(scanValue);
-  }
+  if (success) return <section role="status" aria-live="polite" className="rounded-xl border border-status-available/40 bg-surface-white p-4 shadow-elevation-1">
+    <div className="flex items-start gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-status-available/10 text-status-available"><Check size={20} aria-hidden="true" /></span><div><h2 className="font-heading text-title-md font-bold text-brand-navy">Dispatch confirmed</h2><p className="text-body-sm text-text-grey">The Pick List was dispatched and recorded in the Outgoing Ledger.</p></div></div>
+    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-outline-variant/40 py-3 text-body-sm sm:grid-cols-4"><div><dt className="text-body-xs text-text-grey">Pick List</dt><dd className="font-mono font-bold">{pickListNumber}</dd></div><div><dt className="text-body-xs text-text-grey">Cartons</dt><dd className="font-mono font-bold">{cartons}</dd></div><div><dt className="text-body-xs text-text-grey">Units</dt><dd className="font-mono font-bold">{units.toLocaleString()}</dd></div><div><dt className="text-body-xs text-text-grey">Dispatched by</dt><dd className="font-semibold">{operatorLabel}</dd></div></dl>
+    <p className="mt-2 text-body-xs text-text-grey">{dispatchDate ?? "Dispatch time recorded in Outgoing Ledger"}{dispatchReference ? ` · ${dispatchReference}` : ""}</p>
+    <Link href="/outgoing?tab=ledger" className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white sm:w-auto"><Truck size={16} aria-hidden="true" />View Outgoing Ledger</Link>
+  </section>;
 
-  const stepper = (activeStep: number) => <nav aria-label="Dispatch progress" className="rounded-xl border border-outline-variant/50 bg-surface-white p-3 shadow-elevation-1 sm:rounded-2xl sm:p-4"><ol className="grid grid-cols-2 gap-1 sm:gap-2" aria-label={`Step ${activeStep} of 2: ${steps[activeStep - 1]}`}>
-    {steps.map((label, index) => {
-      const number = index + 1;
-      const complete = number < activeStep || success;
-      return <li key={label} className="relative min-w-0">{index > 0 && <span aria-hidden="true" className={`absolute left-[-50%] top-3.5 h-0.5 w-full sm:top-5 ${number <= activeStep || success ? "bg-status-available" : "bg-outline-variant/50"}`} />}<span aria-current={number === activeStep && !success ? "step" : undefined} className="relative z-10 flex min-w-0 flex-col items-center p-1"><span className={`flex size-7 shrink-0 items-center justify-center rounded-full border-2 font-heading text-xs font-bold sm:size-10 sm:text-body-md ${number === activeStep && !success ? "border-primary bg-primary text-white" : complete ? "border-status-available bg-status-available text-white" : "border-outline-variant bg-surface-light-grey text-text-grey"}`}>{complete ? <Check size={17} strokeWidth={3} aria-hidden="true" /> : number}</span><span className={`mt-1 text-center font-label text-[10px] font-bold uppercase leading-tight sm:mt-2 sm:text-body-md ${number === activeStep && !success ? "text-brand-navy" : "text-on-surface"}`}>{label}</span><span className="mt-1 hidden text-center text-body-xs text-text-grey sm:block">{stepDetails[index]}</span></span></li>;
-    })}
-  </ol></nav>;
+  return <section className="rounded-xl border border-outline-variant/50 bg-surface-white p-3 shadow-elevation-1 sm:p-4">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div><p className="font-mono text-label-sm font-bold text-brand-navy">{pickListNumber}</p><h1 className="mt-0.5 font-heading text-title-md font-bold">Dispatch confirmation</h1><p className="text-body-sm text-text-grey">{customerName} · {inventoryModel}</p></div>
+      <span className={`rounded-full px-2.5 py-1 font-label text-label-xs font-bold ${dispatchApproved ? "bg-status-available/10 text-status-available" : "bg-status-pending/10 text-status-pending"}`}>{dispatchApproved ? "Approved for dispatch" : "Pending approval"}</span>
+    </div>
 
-  if (success) return <>{stepper(2)}<section role="status" aria-live="polite" className="mt-4 rounded-2xl border border-status-available/40 bg-surface-white p-4 shadow-elevation-1 sm:p-6"><div className="flex items-center gap-3"><span className="flex size-12 items-center justify-center rounded-full bg-status-available/10 text-status-available"><Check size={26} aria-hidden="true" /></span><div><h2 className="font-heading text-title-lg font-bold text-brand-navy">DISPATCH COMPLETE</h2><p className="font-body text-body-md text-text-grey">All outgoing materials verified</p></div></div><dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-outline-variant/40 bg-surface-light-grey/20 p-3 sm:grid-cols-3"><div><dt className="text-body-xs text-text-grey">Pick List Number</dt><dd className="font-mono text-body-sm font-bold">{pickListNumber}</dd></div><div><dt className="text-body-xs text-text-grey">Dispatch / DR Reference</dt><dd className="font-mono text-body-sm font-bold">{dispatchReference ?? "Receipt pending"}</dd></div><div><dt className="text-body-xs text-text-grey">Pallets Verified</dt><dd className="font-mono text-body-sm font-bold">{sources.length}</dd></div><div><dt className="text-body-xs text-text-grey">Cartons Dispatched</dt><dd className="font-mono text-body-sm font-bold">{cartons}</dd></div><div><dt className="text-body-xs text-text-grey">Units Dispatched</dt><dd className="font-mono text-body-sm font-bold">{units.toLocaleString()}</dd></div><div><dt className="text-body-xs text-text-grey">Responsible personnel</dt><dd className="text-body-sm font-bold">{operatorLabel}</dd></div></dl><p className="mt-2 text-body-xs text-text-grey">Dispatch date: {dispatchDate ?? "Recorded in Outgoing Ledger"}</p><div className="mt-4 space-y-2">{sources.map((source) => <details key={source.palletId} className="rounded-xl border border-outline-variant/50 bg-white"><summary className="cursor-pointer px-3 py-3 font-label text-body-sm font-bold">Pallet {source.palletId} · {source.rows.reduce((sum, row) => sum + row.pickedCartons, 0)} cartons</summary><ul className="divide-y divide-outline-variant/30 px-3">{source.rows.map((row) => <li key={row.allocationId} className="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"><div><p className="font-label text-body-sm font-semibold">{row.internalItemCode} · {row.itemName}</p><p className="text-body-xs text-text-grey">{row.customerItemCode} · {row.categoryName || "Category unavailable"}</p><p className="text-body-xs text-text-grey">Lot {row.lotNumber} · {row.locationLabel}</p></div><p className="font-mono text-body-sm font-bold">{row.pickedCartons} cartons · {row.pickedUnits.toLocaleString()} units</p></li>)}</ul></details>)}</div><div className="mt-5 grid gap-2 sm:grid-cols-[1fr_auto]"><Link href="/outgoing?tab=ledger" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-white"><Truck size={18} aria-hidden="true" />View Outgoing Ledger</Link><Link href="/outgoing?tab=logistics" className="inline-flex min-h-14 items-center justify-center rounded-xl border border-outline-variant px-5 font-label text-body-md font-semibold text-on-surface">Return to Picking Queue</Link></div></section></>;
+    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg bg-surface-light-grey/30 px-3 py-2 text-body-sm sm:grid-cols-4"><div><dt className="text-body-xs text-text-grey">Item / lot lines</dt><dd className="font-mono font-bold">{pickedAllocations.length}</dd></div><div><dt className="text-body-xs text-text-grey">Source pallets</dt><dd className="font-mono font-bold">{sourcePallets.size}</dd></div><div><dt className="text-body-xs text-text-grey">Cartons to ship</dt><dd className="font-mono font-bold">{cartons}</dd></div><div><dt className="text-body-xs text-text-grey">Units to ship</dt><dd className="font-mono font-bold">{units.toLocaleString()}</dd></div></dl>
 
-  if (!started) return <div className="space-y-3">{stepper(step)}<section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-4 shadow-elevation-1 sm:p-5"><p className="font-label text-body-sm font-semibold text-text-grey">{step === 1 ? "Ready to dispatch" : `Step ${step} of 2 · ${steps[step - 1]}`}</p><h2 className="mt-1 font-heading text-title-lg font-bold text-brand-navy">{step === 1 ? "Dispatch details" : "Continue dispatch"}</h2><p className="mt-1 font-body text-body-sm text-text-grey">Scan each listed source pallet, confirm it matches this Pick List, then confirm dispatch.</p><dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-outline-variant/40 bg-surface-light-grey/20 p-3 sm:grid-cols-4"><div><dt className="text-body-xs text-text-grey">Pick List</dt><dd className="font-mono text-body-sm font-bold">{pickListNumber}</dd></div><div><dt className="text-body-xs text-text-grey">Source pallets</dt><dd className="font-mono text-body-sm font-bold">{sources.length}</dd></div><div><dt className="text-body-xs text-text-grey">Picked cartons</dt><dd className="font-mono text-body-sm font-bold">{cartons}</dd></div><div><dt className="text-body-xs text-text-grey">Picked units</dt><dd className="font-mono text-body-sm font-bold">{units.toLocaleString()}</dd></div></dl><ol className="mt-4 grid gap-2 sm:grid-cols-2">{steps.map((label, index) => <li key={label} className="rounded-xl border border-outline-variant/40 p-3"><p className="font-label text-body-sm font-bold">{index + 1}. {label}</p><p className="mt-1 text-body-xs text-text-grey">{stepDetails[index]}</p></li>)}</ol><p className="mt-3 text-body-xs text-text-grey">Verified source pallet IDs are saved on this device for this browser session. Dispatch checks the current Pick List again before posting.</p><button type="button" onClick={() => setStarted(true)} className="mt-4 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-body-md font-bold text-white">{verifiedSources.length || step > 1 ? "Continue dispatch" : "Start dispatch"}<ArrowRight size={18} aria-hidden="true" /></button></section></div>;
+    <div className="mt-3 overflow-hidden rounded-lg border border-outline-variant/50">
+      <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 bg-surface-light-grey/40 px-3 py-2 font-label text-label-xs font-bold text-text-grey sm:grid"><span>Item and lot</span><span>Source pallet / location</span><span>Picked</span></div>
+      <ul className="divide-y divide-outline-variant/40">
+        {pickedAllocations.map((row) => <li key={row.allocationId} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+          <div className="min-w-0"><p className="font-label text-body-sm font-semibold">{row.itemName}</p><p className="text-body-xs text-text-grey">Customer item code: {row.customerItemCode || "—"} · Lot {row.lotNumber} · {row.categoryName || "Category unavailable"}</p></div>
+          <div className="min-w-0"><p className="break-all font-mono text-body-xs font-bold text-brand-navy">{row.palletId}</p><p className="text-body-xs text-text-grey">{row.locationLabel}</p></div>
+          <p className="font-mono text-body-sm font-bold sm:text-right">{row.pickedCartons} cartons · {row.pickedUnits.toLocaleString()} units</p>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-surface-light-grey/25 px-2.5 text-body-sm font-semibold sm:col-span-3 sm:min-h-9">
+            <input type="checkbox" name="confirmedAllocationIds" value={row.allocationId} checked={checked.has(row.allocationId)} onChange={(event) => toggleAllocation(row.allocationId, event.currentTarget.checked)} className="size-5 shrink-0 accent-brand-navy" />
+            Physical cartons match this approved line
+          </label>
+        </li>)}
+      </ul>
+    </div>
 
-  return <div className="space-y-3">{stepper(step)}
-    {step === 1 && <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-4 shadow-elevation-1 sm:p-5"><p className="font-label text-body-xs font-semibold uppercase tracking-wide text-text-grey">Step 1 of 2</p><h2 className="font-heading text-title-md font-bold">Scan picked pallets</h2><p className="mt-1 font-body text-body-sm text-text-grey">Review the picked materials, then scan every source Pallet ID. Only cartons confirmed for this Pick List are included.</p><p className="mt-3 font-mono text-body-sm font-bold text-brand-navy">{pickListNumber}</p><dl className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-surface-light-grey/30 p-3 sm:grid-cols-4"><div><dt className="text-body-xs text-text-grey">Items / lots</dt><dd className="font-mono text-body-md font-bold">{allocations.filter((row) => row.pickedCartons > 0).length}</dd></div><div><dt className="text-body-xs text-text-grey">Source pallets</dt><dd className="font-mono text-body-md font-bold">{sources.length}</dd></div><div><dt className="text-body-xs text-text-grey">Picked cartons</dt><dd className="font-mono text-body-md font-bold">{cartons}</dd></div><div><dt className="text-body-xs text-text-grey">Picked units</dt><dd className="font-mono text-body-md font-bold">{units.toLocaleString()}</dd></div></dl><div className="mt-3 space-y-2">{sources.map((source) => <article key={source.palletId} className="rounded-xl border border-outline-variant/50 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-mono text-body-md font-bold text-brand-navy">{source.palletId}</h3><span className="rounded-full bg-surface-light-grey px-3 py-1 font-label text-body-xs font-semibold">{verified.has(normalize(source.palletId)) ? "Scanned" : "Waiting for scan"}</span></div>{source.rows.map((row) => <p key={row.allocationId} className="mt-2 text-body-sm"><strong>{row.internalItemCode}</strong> · Lot {row.lotNumber} · {row.pickedCartons} of {row.allocatedCartons} cartons picked · <MapPin size={14} className="inline" aria-hidden="true" /> {row.locationLabel}</p>)}</article>)}</div><div className="mt-4 rounded-xl border border-outline-variant/50 bg-white p-3"><p className="font-label text-body-sm font-bold">Scanned {verifiedSources.length} of {sources.length} source pallets</p><form onSubmit={submitScan} className="mt-3"><label htmlFor="dispatch-source-scan" className="font-label text-body-sm font-bold">Scan or enter source Pallet ID</label><input id="dispatch-source-scan" value={scanValue} onChange={(event) => setScanValue(event.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus inputMode="text" className="mt-2 min-h-16 w-full rounded-xl border-2 border-outline-variant bg-white px-4 font-mono text-body-lg focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary" placeholder="Scan Pallet ID" /><button type="submit" disabled={scanBusy || !scanValue.trim()} className="mt-2 min-h-14 w-full rounded-xl bg-brand-navy px-4 font-label text-body-md font-bold text-white disabled:opacity-50">{scanBusy ? "Verifying pallet…" : "Verify pallet"}</button></form><button type="button" onClick={() => setCameraOpen((open) => !open)} aria-expanded={cameraOpen} className="mt-2 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant bg-white px-4 font-label text-body-md font-semibold"><Camera size={18} aria-hidden="true" />{cameraOpen ? "Close camera" : "Scan with camera"}</button>{cameraOpen && <div className="mt-2 rounded-xl border border-outline-variant bg-white p-3"><MobileQRScanner key={cameraKey} paused={scanBusy} onScan={(value) => void scanPallet(value)} /></div>}{scanError && <div role="alert" className="mt-3 rounded-xl border border-status-held/40 bg-status-held/5 p-3 text-body-sm"><p className="font-label font-bold">{scanError.message}</p>{scanError.nextAction && <p className="mt-1 text-text-grey">{scanError.nextAction}</p>}</div>}</div>{lastVerifiedId && <p role="status" className="mt-3 rounded-xl border border-status-available/40 bg-status-available/5 p-3 text-body-sm"><Check size={16} className="mr-1 inline" aria-hidden="true" />Pallet verified: <span className="font-mono font-bold">{lastVerifiedId}</span>. {verifiedSources.length} of {sources.length} source pallets scanned.</p>}<button type="button" disabled={!readyForVerify} onClick={() => setStep(2)} className="mt-4 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-body-md font-bold text-white disabled:opacity-50">Continue to Verify <ArrowRight size={18} aria-hidden="true" /></button></section>}
-
-    {step === 2 && <section className="rounded-2xl border border-outline-variant/50 bg-surface-white p-4 shadow-elevation-1 sm:p-5">
-      <p className="font-label text-body-xs font-semibold uppercase tracking-wide text-text-grey">Step 2 of 2</p>
-      <h2 className="font-heading text-title-md font-bold">Verify pallets</h2>
-      <p className="mt-1 text-body-sm text-text-grey">Check that the scanned pallet IDs and picked items match this Pick List, then confirm dispatch.</p>
-      <div className="mt-3 space-y-2">
-        {verifiedSources.map((source) => <article key={source.palletId} className="rounded-xl border border-status-available/40 bg-white p-3">
-          <h3 className="font-mono text-body-md font-bold text-brand-navy">{source.palletId} · Verified</h3>
-          {source.rows.map((row) => <p key={row.allocationId} className="mt-1 text-body-sm">
-            <strong>{row.internalItemCode}</strong> · {row.itemName} · Lot {row.lotNumber} · {row.pickedCartons} picked cartons
-          </p>)}
-        </article>)}
-      </div>
-      {dispatchApproved ? <form action={dispatchAction} className="mt-4">
-        {verifiedSources.map((source) => <input key={source.palletId} type="hidden" name="verifiedSourcePalletIds" value={source.palletId} />)}
-        {expiryFields}
-        <p className="mb-3 flex items-center gap-2 rounded-xl border border-status-available/40 bg-status-available/5 p-3 text-body-sm">
-          <ShieldCheck size={19} aria-hidden="true" />Supervisor approval is recorded. Confirming posts the outgoing inventory transaction once.
-        </p>
-        <button type="submit" disabled={!readyForVerify} className="inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 font-label text-body-md font-bold text-white disabled:opacity-50">
-          <Truck size={19} aria-hidden="true" />Confirm Dispatch
-        </button>
-      </form> : <div role="status" className="mt-4 rounded-xl border border-status-pending/40 bg-status-pending/5 p-3">
-        <h3 className="font-label text-body-sm font-bold">Supervisor approval required</h3>
-        <p className="mt-1 text-body-sm text-text-grey">{approvalMessage}</p>
-        <Link href={`/pick-lists/${pickListId}/pick/pallets`} className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-outline-variant bg-white px-4 font-label text-body-sm font-semibold">Return to Picking</Link>
-      </div>}
-      <button type="button" onClick={() => setStep(1)} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 font-label text-body-sm font-semibold">
-        <ArrowLeft size={16} aria-hidden="true" />Back to Scan
-      </button>
-    </section>}
-  </div>;
+    {dispatchApproved ? <form action={dispatchAction} className="mt-3">
+      {pickedAllocations.filter((row) => checked.has(row.allocationId)).map((row) => <input key={row.allocationId} type="hidden" name="confirmedAllocationIds" value={row.allocationId} />)}
+      {expiryFields}
+      <p className="mb-2 flex items-center gap-2 text-body-xs text-text-grey"><ShieldCheck size={15} aria-hidden="true" />Supervisor approval and current picked quantities are checked again when you confirm.</p>
+      <button type="submit" disabled={!allChecked} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 font-label text-label-md font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"><Truck size={17} aria-hidden="true" />Confirm Dispatch</button>
+      {!allChecked && <p className="mt-1 text-center text-body-xs text-text-grey">Confirm every line above to enable dispatch.</p>}
+      <p className="mt-2 text-center text-body-xs text-text-grey">If any cartons do not match, stop here. Return to Picking for correction and Supervisor reapproval.</p>
+    </form> : <div role="status" className="mt-3 rounded-lg border border-status-pending/40 bg-status-pending/5 p-3"><h2 className="font-label text-label-sm font-bold">Supervisor approval required</h2><p className="mt-1 text-body-sm text-text-grey">{approvalMessage}</p><Link href={`/pick-lists/${pickListId}/pick/pallets`} className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-outline-variant bg-white px-3 font-label text-label-sm font-semibold">Return to Picking</Link></div>}
+  </section>;
 }

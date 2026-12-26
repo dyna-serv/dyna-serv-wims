@@ -1116,6 +1116,7 @@ export async function dispatchPickList(
   scannedPickListItemIds: string[],
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
   expiryAcknowledgement?: unknown,
+  physicalConfirmation?: { allocationIds: string[] },
 ): Promise<DispatchPickListResult> {
   // Step 1: Authorization — dispatch.execute required (design.md §7).
   // 2026-08-08: was "withdrawal.execute" — see commitWithdrawal's note above.
@@ -1358,6 +1359,14 @@ export async function dispatchPickList(
         releasedCartons: palletPickAllocations.cartonsReleased, status: palletPickAllocations.status }).from(palletPickAllocations)
         .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
         .where(eq(pickListItems.pickListId, pickListId)).for("update")) as AnyRecord[];
+      if (physicalConfirmation) {
+        const expectedIds = allocations.filter((row) => Number(row.pickedCartons) > 0).map((row) => String(row.id));
+        const submittedIds = physicalConfirmation.allocationIds;
+        const submittedSet = new Set(submittedIds);
+        if (expectedIds.length === 0 || submittedIds.length !== expectedIds.length || submittedSet.size !== expectedIds.length || expectedIds.some((id) => !submittedSet.has(id))) {
+          return { ok: false as const, errors: ["physical_check_incomplete"] };
+        }
+      }
       const readiness = evaluatePalletPickReadiness(allocations.map((row) => ({
         pickListItemId: String(row.pickListItemId), itemCode: String(row.itemCode ?? ""), itemName: String(row.itemCode ?? ""),
         palletId: String(row.palletId ?? ""), status: String(row.status), reservedCartons: Number(row.reservedCartons),
