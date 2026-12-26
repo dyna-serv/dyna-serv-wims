@@ -164,11 +164,12 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   // missing the soft-archive column, keep visible requests represented in the
   // cards instead of silently replacing every metric with false zeroes.
   const now = new Date();
+  const pickListReview = (row: (typeof rows)[number]) => row.approvalType === "pick_list_initial_review" || row.approvalType === "pick_list_dispatch_review";
   const visiblePending = rows.filter(
-    (row) => row.status === "pending" && row.expiryAt.getTime() > now.getTime(),
+    (row) => row.status === "pending" && (pickListReview(row) || Boolean(row.expiryAt && row.expiryAt.getTime() > now.getTime())),
   ).length;
   const visibleExpired = rows.filter(
-    (row) => row.status === "expired" || (row.status === "pending" && row.expiryAt.getTime() <= now.getTime()),
+    (row) => row.status === "expired" || (row.status === "pending" && !pickListReview(row) && (!row.expiryAt || row.expiryAt.getTime() <= now.getTime())),
   ).length;
   const visibleApproved = rows.filter((row) => row.status === "approved").length;
 
@@ -186,7 +187,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
         and(
           isNull(approvalRequests.deletedAt),
           eq(approvalRequests.status, "pending"),
-          sql`${approvalRequests.expiryAt} > ${now}`,
+          sql`(${approvalRequests.expiryAt} > ${now} OR ${approvalRequests.approvalType} IN ('pick_list_initial_review', 'pick_list_dispatch_review'))`,
         ),
       );
     const [expiredRow] = await db
@@ -195,7 +196,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       .where(
         and(
           isNull(approvalRequests.deletedAt),
-          sql`(${approvalRequests.status} = 'expired' OR (${approvalRequests.status} = 'pending' AND ${approvalRequests.expiryAt} <= ${now}))`,
+          sql`(${approvalRequests.status} = 'expired' OR (${approvalRequests.status} = 'pending' AND ${approvalRequests.approvalType} NOT IN ('pick_list_initial_review', 'pick_list_dispatch_review') AND (${approvalRequests.expiryAt} IS NULL OR ${approvalRequests.expiryAt} <= ${now})))`,
         ),
       );
     const [approvedRow] = await db
@@ -278,9 +279,8 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   async function handleReject(formData: FormData) {
     "use server";
     const requestId = String(formData.get("requestId") ?? "");
-    const reason = String(formData.get("reason_note") ?? "").trim();
     const actionResolver = await createPageResolver();
-    const result = await rejectRequest(actionResolver, requestId, reason);
+    const result = await rejectRequest(actionResolver, requestId, "");
     if (result.ok) {
       revalidatePath("/approvals");
       redirect(`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=history&success=request_rejected`);

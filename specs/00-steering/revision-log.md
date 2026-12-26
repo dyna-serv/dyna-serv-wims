@@ -1,5 +1,38 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Simpler Outgoing queue rows
+
+Picking and Dispatch queue rows no longer show picked-carton counts. A pending
+dispatch-review row shows only its Pending Approval status badge, without
+Awaiting Supervisor text or another pending label. It remains read-only, and
+only `for_dispatch` records can start dispatch.
+
+Reviewed current Apple HIG Lists and Tables and Accessibility guidance and
+local `ui-ux-pro-max` compact layout and accessibility recommendations. Kept
+explicit text status and responsive web row behavior. No Apple-platform
+conformance is claimed.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
+## 2026-12-26 — Direct Pick List approval decisions
+
+Pick List review now has direct Approve and Reject actions. Decision note
+inputs and intermediate confirmation steps were removed. Reviewer, outcome,
+and timestamp remain in the append-only decision history; omitted reasons are
+stored as NULL. Existing server authorization, self-review, expiry, snapshot,
+and transition checks remain in place.
+
+Reviewed current Apple HIG Buttons and Accessibility guidance and local
+`ui-ux-pro-max` accessibility, touch-target, and feedback guidance. Applied
+these as semantic web buttons with visible keyboard focus and touch-sized
+targets. No Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## 2026-12-26 — Compact Outgoing Picking and Dispatch queues
 
 Picking and Dispatch queues now use compact responsive rows with server-side
@@ -5308,3 +5341,17 @@ applied the approved WIMS design plan and accessible web patterns.
 
 Product Owner approval: explicit implementation request, 2026-12-26. System
 standing technical approval convention applies.
+## 2026-12-26 — Pick List reservations and reviews do not expire
+
+The Product Owner clarified that Pick List work has no reservation or
+approval deadline. Initial and dispatch Supervisor reviews remain actionable,
+and an active stock reservation remains reserved until an explicit workflow
+transition. Pick List queue/dispatch checks and the scheduled reservation
+expiry sweep must ignore elapsed time. Other approval types (including FIFO
+override) and lot expiry eligibility retain their existing rules. Existing
+inventory and movement records are not rewritten. See approved amendments in
+Specs 08 and 09.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.

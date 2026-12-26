@@ -94,7 +94,7 @@ export async function getApprovalStatus(
     approvalType: row.approvalType,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
-    expiryAt: row.expiryAt.toISOString(),
+    expiryAt: row.expiryAt?.toISOString() ?? null,
     decisionOutcome: row.decisionOutcome,
     decisionAt: row.decisionAt?.toISOString() ?? null,
   }));

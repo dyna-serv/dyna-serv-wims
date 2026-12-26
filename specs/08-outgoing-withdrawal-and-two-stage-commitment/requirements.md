@@ -1,5 +1,50 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Requirements
 
+## Approved amendment — simpler Outgoing queue rows (2026-12-26)
+
+Picking Queue and Dispatch Queue rows SHALL omit picked-carton counts. A
+pending dispatch-review row SHALL show the status label **Pending Approval**
+without an additional Awaiting Supervisor message. Its read-only state and
+the rule that only `for_dispatch` records can start dispatch remain unchanged.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
+## Approved amendment — direct Pick List approval decisions (2026-12-26)
+
+Pick List approval SHALL present direct Approve and Reject actions without
+approval notes, rejection explanations, or an extra confirmation step. The
+decision record SHALL retain the reviewer, outcome, and timestamp; its optional
+reason SHALL be NULL when no reason is supplied. Existing authorization,
+self-review, freshness, expiry, and single-decision guards remain authoritative.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
+## Approved amendment — no Pick List reservation or review expiry (2026-12-26)
+
+Pick List commitments and their initial-picking and dispatch-approval requests
+SHALL NOT expire based on elapsed time. A reservation remains active, and a
+pending Pick List review remains actionable, until an authorized workflow
+transition releases, executes, rejects, or cancels it. Dispatch Queue
+visibility SHALL depend on `pick_lists.status = 'for_dispatch'` and an active
+commitment, not `expires_at`. Dispatch SHALL still revalidate the active
+commitment and approved picking snapshot, but SHALL NOT reject solely because
+a timestamp passed.
+
+The `expires_at` and `approval_requests.expiry_at` fields remain available for
+other commitment and approval types. Pick List commitment and Pick List review
+records use NULL to express no time limit. Lot/manufacturing/expiry-date
+eligibility and its acknowledgement remain unchanged. Do not rewrite existing
+inventory quantities, commitments, or approval history to make statuses appear
+consistent.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## Approved amendment — compact Outgoing queues (2026-12-26)
 
 Outgoing SHALL present compact Picking Queue and Dispatch Queue pages with

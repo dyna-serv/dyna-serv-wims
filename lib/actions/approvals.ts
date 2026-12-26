@@ -14,7 +14,7 @@
 // These actions are online-only; excluded from the offline queue per
 // design.md §5 and tasks.md Non-negotiable boundaries.
 
-import { eq, and, lte, or, isNull, ne } from "drizzle-orm";
+import { eq, and, lte, or, isNull, ne, sql } from "drizzle-orm";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { isExpired } from "@/lib/approval/expiry";
@@ -115,7 +115,7 @@ async function recordDecision(
     | {
         id: string;
         status: string;
-        expiryAt: Date;
+        expiryAt: Date | null;
         createdAt: Date;
         requesterUserId: string;
         approvalType?: string;
@@ -161,8 +161,11 @@ async function recordDecision(
     }
   }
 
-  // Expiry check — fail-closed (null expiryAt → expired per expiry.ts contract)
-  const expiryResult = isExpired({
+  // Pick List workflow reviews have no elapsed-time expiry. Other approval
+  // types keep their existing fail-closed expiry contract.
+  const pickListReview = request.approvalType === "pick_list_initial_review"
+    || request.approvalType === "pick_list_dispatch_review";
+  const expiryResult = pickListReview ? { expired: false } : isExpired({
     createdAt: request.createdAt,
     expiryAt: request.expiryAt,
     now: new Date(),
@@ -201,7 +204,7 @@ async function recordDecision(
     requestId,
     reviewerUserId,
     outcome,
-    reason,
+    reason: reason.trim() || null,
   });
 
   // UPDATE request status to the next state
@@ -213,7 +216,7 @@ async function recordDecision(
   if (isOutboundDiscrepancy) {
     const [caseRow] = await db.select({ status: outboundPalletDiscrepancies.status, version: outboundPalletDiscrepancies.version }).from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.id, request.targetResourceId ?? "")).limit(1).for("update");
     if (!caseRow || caseRow.status !== "recounted") return { ok: false, error: "The discrepancy changed while the decision was being recorded. Refresh the queue and retry." };
-    await db.update(outboundPalletDiscrepancies).set({ status: outcome, approvedByUserId: reviewerUserId, approvedAt: new Date(), decisionReason: reason, version: caseRow.version + 1, updatedAt: new Date() }).where(eq(outboundPalletDiscrepancies.id, request.targetResourceId ?? ""));
+    await db.update(outboundPalletDiscrepancies).set({ status: outcome, approvedByUserId: reviewerUserId, approvedAt: new Date(), decisionReason: reason.trim() || null, version: caseRow.version + 1, updatedAt: new Date() }).where(eq(outboundPalletDiscrepancies.id, request.targetResourceId ?? ""));
   }
 
   const fifoPickListRequest = request.approvalType === "fifo_override" && outcome === "approved"
@@ -355,6 +358,7 @@ export async function archiveExpiredApprovalRequest(
         .set({ status: "expired", deletedAt: new Date(), deletedByUserId: authResult.userId })
         .where(and(
           eq(approvalRequests.id, requestId),
+          sql`${approvalRequests.approvalType} NOT IN ('pick_list_initial_review', 'pick_list_dispatch_review')`,
           isNull(approvalRequests.deletedAt),
           or(
             eq(approvalRequests.status, "expired"),
@@ -393,6 +397,7 @@ export async function archiveAllExpiredApprovals(
         .where(and(
           isNull(approvalRequests.deletedAt),
           ne(approvalRequests.requesterUserId, authResult.userId),
+          sql`${approvalRequests.approvalType} NOT IN ('pick_list_initial_review', 'pick_list_dispatch_review')`,
           or(
             eq(approvalRequests.status, "expired"),
             and(eq(approvalRequests.status, "pending"), lte(approvalRequests.expiryAt, new Date())),

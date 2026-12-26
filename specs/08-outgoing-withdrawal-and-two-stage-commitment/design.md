@@ -1,5 +1,58 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Design
 
+## Approved amendment — simpler Outgoing queue rows (2026-12-26)
+
+Picking and Dispatch rows omit picked-carton counts. Pending dispatch-review
+rows use the existing **Pending Approval** status badge as the sole pending
+state label and render no Awaiting Supervisor text or action. Dispatch remains
+available only for current `for_dispatch` records.
+
+Reviewed current Apple HIG Lists and Tables and Accessibility guidance, along
+with local `ui-ux-pro-max` compact layout, status visibility, and accessibility
+recommendations. Kept the status explicit and the rows scannable using the
+existing responsive web pattern. No Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
+## Approved amendment — direct Pick List approval decisions (2026-12-26)
+
+Pick List review shows direct Approve and Reject buttons. It has no decision
+note inputs or intermediate confirmation step. An omitted reason is stored as
+NULL on the append-only decision record; actor, outcome, and timestamp remain
+recorded. Server authorization, self-review, expiry, target freshness, and
+one-decision transition checks remain unchanged.
+
+Reviewed current Apple HIG Buttons and Accessibility guidance, plus the local
+`ui-ux-pro-max` accessibility, touch-target, and feedback guidance. Applied
+these through semantic web buttons, visible keyboard focus, and at least 44px
+action targets. No Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
+## Approved amendment — no Pick List reservation or review expiry (2026-12-26)
+
+New Pick List `inventory_commitments` and Pick List initial/dispatch
+`approval_requests` store NULL in their respective expiry fields. Read and
+decision paths treat those Pick List workflow records as non-expiring while
+continuing to require `status = 'active'` for a commitment. Dispatch readiness
+and dispatch execution do not compare Pick List reservation timestamps with
+the current time. Disable the Pick List commitment expiry sweep so it cannot
+release reserved balances on a timer. Preserve status-transition, approval,
+snapshot, CAS, and idempotency guards. Other approval/commitment types keep
+their own expiry behavior, and lot expiry eligibility is unchanged.
+
+No historical quantities, balances, commitment rows, pallet allocations, or
+movement records are rewritten. Existing Pick List records that are still
+active remain active even if they carry an old elapsed timestamp.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## Approved amendment — compact Outgoing queues (2026-12-26)
 
 Keep the existing queue records, transitions, and QR screens. Replace the

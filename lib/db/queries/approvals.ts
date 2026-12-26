@@ -6,7 +6,7 @@
 //   specs/09-approval-queue/design.md §3 (Persistence model), §5 (State machine)
 //   specs/09-approval-queue/tasks.md Testing Matrix §Unit tests
 
-import { eq, and, asc, desc, sql, isNull, isNotNull, gt, inArray, notInArray } from "drizzle-orm";
+import { eq, and, asc, desc, sql, isNull, isNotNull, gt, inArray, notInArray, or } from "drizzle-orm";
 import { aliasedTable } from "drizzle-orm/alias";
 import { approvalRequests, approvalDecisions } from "@/lib/db/schema/approvals";
 import { userProfiles } from "@/lib/db/schema/rbac";
@@ -29,7 +29,7 @@ export async function countActionableApprovalRequests(
       inArray(approvalRequests.approvalType, [...new Set(approvalTypes)]),
       eq(approvalRequests.status, "pending"),
       isNull(approvalRequests.deletedAt),
-      gt(approvalRequests.expiryAt, now),
+      or(gt(approvalRequests.expiryAt, now), inArray(approvalRequests.approvalType, ["pick_list_initial_review", "pick_list_dispatch_review"])),
     ));
   return Number(row?.count ?? 0);
 }
@@ -47,7 +47,7 @@ export async function countPendingApprovalCategories(
     .where(and(
       eq(approvalRequests.status, "pending"),
       isNull(approvalRequests.deletedAt),
-      gt(approvalRequests.expiryAt, now),
+      or(gt(approvalRequests.expiryAt, now), inArray(approvalRequests.approvalType, ["pick_list_initial_review", "pick_list_dispatch_review"])),
     ))
     .groupBy(approvalRequests.approvalType) as Array<{ approvalType: string; count: string | number }>;
 
@@ -75,7 +75,7 @@ export type ApprovalRequestRow = {
   approvalType: string;
   reason: string;
   status: string;
-  expiryAt: Date;
+  expiryAt: Date | null;
   createdAt: Date;
   requesterUserId: string;
   requesterDisplayName?: string | null;
@@ -171,7 +171,7 @@ type RawJoinRow = {
   approvalType: string;
   reason: string;
   status: string;
-  expiryAt: Date;
+  expiryAt: Date | null;
   createdAt: Date;
   requesterUserId: string;
   requesterDisplayName: string | null;

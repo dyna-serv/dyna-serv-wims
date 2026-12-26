@@ -705,19 +705,13 @@ export async function commitWithdrawal(
     const pickListId = (insertedPickList as { id: string }).id;
     await recordExpiryAcknowledgement(db, "generation", pickListId, userId, data.expiryAcknowledgement, expiryLines, expiryNow);
 
-    // Commitment TTL — 24 hours from creation, computed server-side (design.md
-    // §6; revision-log.md "Pick-list expiry enforcement: Option C"; Product
-    // Owner decision). A client-supplied expiresAt on the input, if present,
-    // is never read here — it has no effect on this computed value.
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
     const [insertedCommitment] = await db
       .insert(inventoryCommitments)
       .values({
         commitmentNumber,
         pickListId,
         status: "active",
-        expiresAt,
+        expiresAt: null,
         createdByUserId: userId,
       })
       .returning();
@@ -858,7 +852,7 @@ export async function commitWithdrawal(
       requesterUserId: userId,
       reason: "Supervisor review required before source-pallet picking.",
       status: "pending",
-      expiryAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      expiryAt: null,
       sourceCommand: "commitWithdrawal",
       sourceReference: pickListId,
     });
@@ -1238,13 +1232,11 @@ export async function dispatchPickList(
 
       // Step 4b: Load the parent inventory_commitments header for this pick
       // list (exactly one per pick list — see commitments.ts's unique
-      // pick_list_id). expiresAt is loaded here for the reservation-state
-      // recheck below.
+      // pick_list_id). Pick List commitments have no time-based expiry.
       const commitmentRows = (await db
         .select({
           id: inventoryCommitments.id,
           status: inventoryCommitments.status,
-          expiresAt: inventoryCommitments.expiresAt,
         })
         .from(inventoryCommitments)
         .where(eq(inventoryCommitments.pickListId, pickListId))
@@ -1269,69 +1261,6 @@ export async function dispatchPickList(
       // reservation.
       if (commitmentRows[0].status !== "active") {
         return { ok: false as const, errors: ["invalid_transition"] };
-      }
-
-      // Reservation-state recheck (design.md §7) — a commitment past its 24h
-      // TTL is rejected here, in real time, rather than being allowed to
-      // proceed to the physical dispatch writes below. This is the same
-      // `expired` transition the nightly pg_cron sweep (expire_stale_commitments)
-      // writes for commitments that are never attempted; this real-time path is
-      // the primary enforcer, the sweep is the safety net (revision-log.md
-      // "Pick-list expiry enforcement: Option C").
-      const commitmentExpiresAt = commitmentRows[0].expiresAt as
-        | Date
-        | string
-        | null;
-      if (
-        commitmentExpiresAt &&
-        new Date(commitmentExpiresAt).getTime() <= Date.now()
-      ) {
-        // Release every reserved balance back to its pre-reservation state —
-        // stock never left the shelf, only the reservation is undone.
-        for (const line of committedItems) {
-          const commitLineRows = (await db
-            .select({
-              id: inventoryCommitmentLines.id,
-              balanceId: inventoryCommitmentLines.lotLocationBalanceId,
-              qtyCommitted: inventoryCommitmentLines.qtyCommitted,
-            })
-            .from(inventoryCommitmentLines)
-            .where(
-              and(
-                eq(inventoryCommitmentLines.commitmentId, commitmentId),
-                eq(inventoryCommitmentLines.pickListItemId, line.id),
-              ),
-            )
-            .limit(1)) as AnyRecord[];
-          const commitLine = commitLineRows[0] as AnyRecord | undefined;
-          if (!commitLine) continue;
-
-          await db
-            .update(lotLocationBalances)
-            .set({
-              qtyCommitted: sql`${lotLocationBalances.qtyCommitted} - ${commitLine.qtyCommitted}`,
-              version: sql`${lotLocationBalances.version} + 1`,
-              updatedAt: new Date(),
-            })
-            .where(and(
-              eq(lotLocationBalances.id, commitLine.balanceId),
-              sql`${lotLocationBalances.qtyCommitted} >= ${commitLine.qtyCommitted}`,
-            ));
-
-          await db
-            .update(inventoryCommitmentLines)
-            .set({ status: "expired", updatedAt: new Date() })
-            .where(eq(inventoryCommitmentLines.id, commitLine.id));
-        }
-
-        await db
-          .update(inventoryCommitments)
-          .set({ status: "expired", releasedAt: new Date(), updatedAt: new Date() })
-          .where(eq(inventoryCommitments.id, commitmentId));
-
-        // No dispatch/pick transaction is written — the reservation is gone,
-        // not executed.
-        return { ok: false as const, errors: ["commitment_expired"] };
       }
 
       // A location may have been deactivated or reclassified after Stage 1.

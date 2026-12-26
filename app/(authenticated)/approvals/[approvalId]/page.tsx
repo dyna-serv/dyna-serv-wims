@@ -18,7 +18,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { User, Clock, AlertTriangle } from "@/components/ui/icons";
+import { User, Clock, AlertTriangle, CheckCircle2, XCircle } from "@/components/ui/icons";
 import { eq, and } from "drizzle-orm";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -112,7 +112,12 @@ function relativeTime(date: Date, now: Date = new Date()): string {
   return `${diffDays}d ago`;
 }
 
-function expiryCountdown(expiryAt: Date, now: Date = new Date()): string {
+function isPickListReviewType(approvalType: string) {
+  return approvalType === "pick_list_initial_review" || approvalType === "pick_list_dispatch_review";
+}
+
+function expiryCountdown(expiryAt: Date | null, now: Date = new Date()): string {
+  if (!expiryAt) return "No expiration";
   const diffMs = expiryAt.getTime() - now.getTime();
   if (diffMs <= 0) return "Expired";
   const diffMins = Math.floor(diffMs / 60_000);
@@ -221,7 +226,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
         redirect(`/approvals/${approvalId}?error=${encodeURIComponent("Decision could not be recorded. Refresh and review the current request.")}`);
       }
     }
-    const pendingFit = request.status === "pending" && request.expiryAt.getTime() > Date.now() && !request.deletedAt;
+    const pendingFit = request.status === "pending" && Boolean(request.expiryAt && request.expiryAt.getTime() > Date.now()) && !request.deletedAt;
     const selfFit = reviewerUserId === request.requesterUserId;
     return <main className="mx-auto w-full max-w-3xl px-4 py-5 text-slate-950 sm:px-6">
       <PageBreadcrumb backHref="/approvals" backLabel="Approvals" currentLabel={request.requestNumber} monoCurrent className="mb-4" />
@@ -262,7 +267,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
   const formatPreferences = await getFormatPreferences();
   const now = new Date();
-  const isExpired = request.expiryAt.getTime() <= now.getTime();
+  const isExpired = !isPickListReviewType(request.approvalType) && (!request.expiryAt || request.expiryAt.getTime() <= now.getTime());
   const isDeleted = Boolean(request.deletedAt);
   const canArchive = canReview && !isDeleted && (request.status === "expired" || (request.status === "pending" && isExpired));
 
@@ -347,9 +352,8 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
   async function handleReject(formData: FormData) {
     "use server";
-    const reason = ((formData.get("reason_note") as string | null) ?? "").trim();
     const actionResolver = await createPageResolver();
-    const result = await rejectRequest(actionResolver, approvalId, reason);
+    const result = await rejectRequest(actionResolver, approvalId, "");
     if (result.ok) {
       redirect(`/approvals/${approvalId}`);
     } else {
@@ -389,7 +393,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2">
             <div><dt className="font-label text-label-sm text-text-grey">Checkpoint</dt><dd className="mt-0.5 font-body text-body-md">{request.approvalType === "pick_list_initial_review" ? "Before picking" : "Before dispatch"}</dd></div>
             <div><dt className="font-label text-label-sm text-text-grey">Requester</dt><dd className="mt-0.5 font-body text-body-md">{request.requesterDisplayName ?? "Unknown user"}</dd></div>
-            <div><dt className="font-label text-label-sm text-text-grey">Expires</dt><dd className={`mt-0.5 font-body text-body-md ${isExpired ? "text-status-held" : ""}`}>{expiryCountdown(request.expiryAt, now)}</dd></div>
+            <div><dt className="font-label text-label-sm text-text-grey">Expires</dt><dd className={`mt-0.5 font-body text-body-md ${isExpired ? "text-status-held" : ""}`}>{isPickListReviewType(request.approvalType) ? "No expiration" : expiryCountdown(request.expiryAt, now)}</dd></div>
             <div><dt className="font-label text-label-sm text-text-grey">Reason</dt><dd className="mt-0.5 font-body text-body-md">{request.reason}</dd></div>
           </dl>
         </section>
@@ -414,18 +418,14 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
         ) : <p role="alert" className="mt-3 rounded-xl bg-status-held/10 p-3 font-body text-body-sm text-status-held">Pick List details are unavailable. Refresh the request; approval is disabled until its current snapshot can be reviewed.</p>}
 
         {canDecidePickList && <section className="mt-3 rounded-xl border border-outline-variant/40 bg-surface-white p-4 shadow-elevation-1" aria-label="Review decision">
-          <form action={handleApprove}>
-            <button type="submit" className="min-h-12 w-full rounded-xl bg-primary px-5 font-label text-label font-bold text-surface-white hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">Approve Pick List</button>
-          </form>
-          <details className="mt-3 border-t border-outline-variant/30 pt-3">
-            <summary className="min-h-10 cursor-pointer font-label text-label font-semibold text-status-held focus-visible:outline-2 focus-visible:outline-brand-navy">Reject request</summary>
-            <form action={handleReject} className="mt-3 space-y-3">
-              <label htmlFor="pick-reject-note" className="block font-label text-label-sm font-semibold">Reason for rejection</label>
-              <label htmlFor="pick-reject-note" className="block font-label text-label-sm font-semibold">Reason for rejection</label>
-              <textarea id="pick-reject-note" name="reason_note" required minLength={3} maxLength={1000} rows={2} placeholder="Explain what needs correction" className="w-full rounded-lg border border-outline-variant/40 bg-surface-white px-3 py-2 font-body text-body-md" />
-              <button type="submit" className="min-h-11 w-full rounded-lg border border-status-held/40 px-4 font-label text-label font-bold text-status-held">Confirm rejection</button>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <form action={handleApprove}>
+              <button type="submit" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-label text-label font-bold text-surface-white hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"><CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" /><span className="min-w-0 text-center leading-tight">Approve Pick List</span></button>
             </form>
-          </details>
+            <form action={handleReject}>
+              <button type="submit" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-status-held/40 px-4 font-label text-label font-bold text-status-held focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"><XCircle className="h-5 w-5 shrink-0" aria-hidden="true" /><span className="min-w-0 text-center leading-tight">Reject request</span></button>
+            </form>
+          </div>
         </section>}
 
         {isSelfApproval && request.status === "pending" && <p role="status" className="mt-3 rounded-lg bg-surface-light-grey p-3 font-body text-body-sm text-text-grey">You cannot approve your own request. Another authorized supervisor must review it.</p>}
@@ -518,12 +518,12 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
             <p className="font-label text-label text-text-grey">Expiry</p>
             <p
               className={`mt-0.5 font-body text-body-md ${
-                request.expiryAt.getTime() <= now.getTime()
+                isExpired
                   ? "text-status-held"
                   : "text-on-surface"
               }`}
             >
-              {expiryCountdown(request.expiryAt, now)}
+              {isPickListReviewType(request.approvalType) ? "No expiration" : expiryCountdown(request.expiryAt, now)}
             </p>
           </div>
         </div>
@@ -552,7 +552,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <div>
             <dt className="font-label text-label text-text-grey">Expires</dt>
             <dd className="mt-1 font-body text-body-md text-on-surface">
-              {formatDateTime(request.expiryAt, formatPreferences)}
+              {request.expiryAt ? formatDateTime(request.expiryAt, formatPreferences) : "No expiration"}
             </dd>
           </div>
           <div>

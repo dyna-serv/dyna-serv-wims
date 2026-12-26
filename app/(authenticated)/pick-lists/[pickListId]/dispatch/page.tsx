@@ -103,9 +103,8 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   const expiryReviewLines = items.filter((line) => evaluateExpiry({ ...line, expiryDate: line.expiryDate ?? null, expiryPolicy: line.expiryPolicy }).requiresAcknowledgement)
     .map((line) => ({ itemId: line.itemId, lotId: line.lotId, lotNumber: line.lotNumber, locationId: line.locationId, qty: line.qty, expiryDate: line.expiryDate ?? null, expiryPolicy: line.expiryPolicy!, expiryPolicyVersion: line.expiryPolicyVersion! })) satisfies ExpiryReviewLine[];
   const expiryBlocked = expiryBlockedLines.length > 0;
-  const reservationExpired = commitment?.status === "expired"
-    || Boolean(commitment?.expiresAt && commitment.expiresAt.getTime() <= Date.now());
-  const reservationActive = commitment?.status === "active" && !reservationExpired;
+  const reservationExpired = commitment?.status === "expired";
+  const reservationActive = commitment?.status === "active";
   const isDispatched = pickList.status === "dispatched";
   const isCancelled = pickList.status === "cancelled";
   const [dispatchRecord] = isDispatched

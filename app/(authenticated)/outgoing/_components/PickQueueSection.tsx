@@ -105,7 +105,7 @@ export function PickQueueSection({
               {searchValue
                 ? "No Pick Lists match this search and filter."
                 : isDispatch
-                  ? filter === "primary" ? "No requests are awaiting Supervisor dispatch approval." : filter === "secondary" ? "No Pick Lists are ready for dispatch." : "No Pick Lists are awaiting dispatch."
+                  ? filter === "primary" ? "No Pick Lists are pending dispatch approval." : filter === "secondary" ? "No Pick Lists are ready for dispatch." : "No Pick Lists are awaiting dispatch."
                   : filter === "primary" ? "No Pick Lists are waiting to be picked." : filter === "secondary" ? "No saved picking progress yet." : "No Pick Lists are approved for picking."}
             </p>
           </div>
@@ -130,7 +130,7 @@ export function PickQueueSection({
 
             return (
               <article key={row.id} className="rounded-xl border border-outline-variant/50 bg-surface-white px-3 py-2.5 shadow-elevation-1 sm:px-3.5">
-                <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(8rem,1fr)_minmax(8.5rem,auto)_auto] sm:items-center sm:gap-3">
+                <div className={`grid min-w-0 gap-2 sm:items-center sm:gap-3 ${pendingDispatchApproval ? "sm:grid-cols-[minmax(0,1.4fr)_minmax(8rem,1fr)_minmax(8.5rem,auto)]" : "sm:grid-cols-[minmax(0,1.4fr)_minmax(8rem,1fr)_minmax(8.5rem,auto)_auto]"}`}>
                   <div className="min-w-0">
                     <Link href={`/pick-lists/${row.id}/details`} className="block truncate font-mono text-body-sm font-bold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-royal-blue" title={row.pickListNumber}>
                       {row.pickListNumber}
@@ -146,17 +146,6 @@ export function PickQueueSection({
                   </p>
 
                   <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-                    {isDispatch ? (
-                      <span className="font-mono text-label-sm font-semibold tabular-nums text-text-primary">
-                        {saved?.pickedCartons ?? 0} cartons picked
-                      </span>
-                    ) : hasActivity ? (
-                      <span className="font-mono text-label-sm font-semibold tabular-nums text-text-primary">
-                        {saved?.pickedCartons ?? 0} / {saved?.requestedCartons ?? 0} cartons picked
-                      </span>
-                    ) : (
-                      <span className="font-mono text-label-sm tabular-nums text-text-secondary">0 cartons picked</span>
-                    )}
                     <span className={`inline-flex min-h-6 items-center rounded-full border px-2 py-0.5 font-label text-label-xs font-semibold ${statusClass}`}>
                       {statusLabel}
                     </span>
@@ -179,7 +168,7 @@ export function PickQueueSection({
                       <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   ) : pendingDispatchApproval ? (
-                    <span className="font-label text-label-sm font-semibold text-status-pending sm:text-right">Awaiting Supervisor</span>
+                    null
                   ) : (
                     <span className="font-label text-label-sm text-text-grey sm:text-right">View only</span>
                   )}

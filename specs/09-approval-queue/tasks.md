@@ -1,5 +1,20 @@
 # Approval Queue — Implementation Plan
 
+## Approved amendment — Pick List approvals do not expire (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Permit NULL `approval_requests.expiry_at` while preserving expiry for
+      other request types.
+- [x] Keep pending Pick List initial and dispatch reviews visible/actionable
+      regardless of age; keep unrelated approval expiry behavior unchanged.
+- [x] Remove reservation TTL enforcement and scheduled cleanup for Pick List
+      commitments without changing existing inventory or movement history.
+- [ ] Verify active, long-lived Pick List reservations remain dispatchable
+      after Supervisor approval.
+
 ## Approved amendment — pending counts on approval categories (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit request,
@@ -16,6 +31,19 @@ Status: Approved. Product Owner approval: User, explicit request,
 
 Status: Approved
 
+## Approved amendment — direct Pick List approval decisions (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Remove Pick List reviewer note fields and confirmation steps.
+- [x] Store no decision reason when the reviewer does not supply one.
+- [x] Keep append-only decision history, authorization, freshness, expiry, and
+      self-review protections.
+
+Status: Approved
+
 ## Approved amendment — Supervisor Pick List checkpoints (2026-12-26)
 
 - [ ] Verify first-stage snapshot includes requested items/cartons/units,
@@ -24,13 +52,13 @@ Status: Approved
       Pallet IDs, and discrepancy state.
 - [ ] Enforce current Supervisor `pick_list.approve`, pending/unexpired request,
       target freshness, self-review protection, and exactly one decision.
-- [ ] Keep rejection reason required and history append-only; initial rejection
+- [ ] Keep decision history append-only; initial rejection
       enables safe correction/new request, dispatch rejection returns to
       physical picking and resubmission.
 - [ ] Verify approval alone performs no inventory deduction; only the owning
       approved transition exposes the list to the next Outgoing queue.
 - [ ] Preserve Picking Approval and Dispatch Approval categories, detail links,
-      approve/reject confirmation, other approval types, and decision history.
+      direct approve/reject actions, other approval types, and decision history.
 - [ ] Test both stages, rejected/resubmitted paths, stale/duplicate decisions,
       unauthorized actors, snapshot discrepancies, and inventory consistency.
 - [x] Product Owner approval — User, explicit instruction in conversation,
@@ -304,7 +332,7 @@ Approval: Product Owner User, explicit instruction in conversation,
 - [x] Product Owner approval — User, explicit instruction, 2026-12-26.
 - [x] Second approval — System standing convention, 2026-12-26.
 
-## Approved amendment — free-text rejection reason (2026-12-26)
+## Superseded amendment — free-text rejection reason (2026-12-26)
 
 - [x] Remove rejection reason category controls from queue and detail review.
 - [x] Use one required free-text reason field, retaining server-side decision

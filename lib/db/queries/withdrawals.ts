@@ -342,7 +342,6 @@ export async function listPickLists(
         SELECT 1 FROM ${inventoryCommitments}
         WHERE ${inventoryCommitments.pickListId} = ${pickLists.id}
           AND ${inventoryCommitments.status} = 'active'
-          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > now())
       )`,
       pausedAt: pickLists.pausedAt,
       pausedByUserId: pickLists.pausedByUserId,
@@ -444,7 +443,6 @@ export async function countReadyPickListsForDispatch(db: DbLike): Promise<number
         SELECT 1 FROM ${inventoryCommitments}
         WHERE ${inventoryCommitments.pickListId} = ${pickLists.id}
           AND ${inventoryCommitments.status} = 'active'
-          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > now())
       )`,
     ));
   return Number(row?.count ?? 0);

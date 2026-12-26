@@ -1,5 +1,45 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved amendment — simpler Outgoing queue rows (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Remove picked-carton counts from Picking and Dispatch queue rows.
+- [x] Show Pending Approval without Awaiting Supervisor copy or extra text.
+- [x] Preserve pending-row read-only behavior and dispatch eligibility guards.
+
+Status: Approved
+
+## Approved amendment — direct Pick List approval decisions (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Remove approval-note and rejection-reason inputs from Pick List review.
+- [x] Submit Approve and Reject directly while preserving server decision guards.
+- [x] Record optional decision reason as NULL when omitted.
+
+Status: Approved
+
+## Approved amendment — no Pick List reservation or review expiry (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Create Pick List commitments and initial/dispatch approval requests
+      without elapsed-time expiry; keep FIFO override and lot-expiry rules.
+- [x] Remove time-based expiry checks from Pick List queue visibility,
+      correction, approval, and dispatch; retain active-state and snapshot
+      revalidation.
+- [x] Disable the scheduled stale Pick List commitment release without
+      changing existing balances or historical rows.
+- [ ] Verify long-lived pending approvals and active reservations remain
+      available in their appropriate queues.
+
 ## Approved amendment — compact Outgoing queues (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit implementation
@@ -54,7 +94,7 @@ Status: Approved
 - [x] Complete Picking only after shared allocation/conservation readiness;
       write pending dispatch review without decrementing inventory. Require
       Supervisor `pick_list.approve` before Dispatch Queue visibility.
-- [x] Require rejection reasons; return dispatch-review rejections to floor
+- [x] Return dispatch-review rejections to floor
       picking and initial-review rejections to corrected request submission.
 - [ ] Verify duplicate submissions/decisions/scans, transition permissions,
       inventory conservation, FIFO preservation, and one-time dispatch.

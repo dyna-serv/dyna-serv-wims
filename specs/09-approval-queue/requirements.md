@@ -1,5 +1,18 @@
 # Approval Queue — Requirements
 
+## Approved amendment — Pick List approvals do not expire (2026-12-26)
+
+Initial-picking and dispatch-approval requests for Pick Lists SHALL remain
+actionable until a Supervisor approves or rejects them, or an authorized
+workflow correction supersedes them. Elapsed time SHALL NOT expire or hide
+these requests. Their `approval_requests.expiry_at` value SHALL be NULL.
+Other approval types retain their own expiry contract, including FIFO
+override approvals.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## Approved amendment — pending counts on approval categories (2026-12-26)
 
 The reviewer category tabs SHALL show a compact count for each category with
@@ -174,11 +187,11 @@ Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
 
-## Approved amendment — free-text rejection reason (2026-12-26)
+## Superseded amendment — free-text rejection reason (2026-12-26)
 
-Rejection SHALL require a free-text explanation. A separate rejection reason
-category is not required or displayed. Decision history SHALL store the
-provided explanation.
+The requirement for a free-text rejection explanation is superseded by the
+approved direct Pick List decision amendment in Spec 08. Pick List rejection
+does not require or store a reviewer explanation.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.

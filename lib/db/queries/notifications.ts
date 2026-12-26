@@ -18,7 +18,7 @@
 // through withRlsTransaction (lib/db/rls-transaction.ts), as
 // lib/actions/notifications.ts's markNotificationReadAction does.
 
-import { and, desc, eq, exists, gt, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb } from "@/lib/db/client";
 import { notifications } from "@/lib/db/schema/notifications";
 import { approvalRequests } from "@/lib/db/schema/approvals";
@@ -57,7 +57,7 @@ function currentSourceCondition(executor: DbLike, now: Date) {
           eq(approvalRequests.id, notifications.sourceId),
           eq(approvalRequests.status, "pending"),
           isNull(approvalRequests.deletedAt),
-          gt(approvalRequests.expiryAt, now),
+          or(gt(approvalRequests.expiryAt, now), inArray(approvalRequests.approvalType, ["pick_list_initial_review", "pick_list_dispatch_review"])),
         )),
     ),
   );

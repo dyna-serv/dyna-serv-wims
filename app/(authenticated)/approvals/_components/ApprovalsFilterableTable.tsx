@@ -77,7 +77,9 @@ function ApprovalSubmitButton({
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={disabled || pending} aria-busy={pending} className={className}>
-      <span aria-live="polite">{pending ? pendingText : children}</span>
+      <span aria-live="polite" className="inline-flex min-w-0 max-w-full items-center justify-center gap-2 text-center leading-tight">
+        {pending ? pendingText : children}
+      </span>
     </button>
   );
 }
@@ -162,7 +164,16 @@ function relativeTime(date: Date, now: Date = new Date()): string {
   return `${diffDays}d ago`;
 }
 
-function expiryCountdown(expiryAt: Date, now: Date = new Date()): { label: string; isExpired: boolean; isUrgent: boolean } {
+function isPickListReview(request: Pick<ApprovalRequestRow, "approvalType">) {
+  return request.approvalType === "pick_list_initial_review" || request.approvalType === "pick_list_dispatch_review";
+}
+
+function requestExpired(request: ApprovalRequestRow, now: Date = new Date()) {
+  return !isPickListReview(request) && (!request.expiryAt || request.expiryAt.getTime() <= now.getTime());
+}
+
+function expiryCountdown(expiryAt: Date | null, now: Date = new Date(), noExpiry = false): { label: string; isExpired: boolean; isUrgent: boolean } {
+  if (noExpiry || !expiryAt) return { label: "No expiration", isExpired: false, isUrgent: false };
   const diffMs = expiryAt.getTime() - now.getTime();
   if (diffMs <= 0) return { label: "Expired", isExpired: true, isUrgent: false };
   const diffMins = Math.floor(diffMs / 60_000);
@@ -222,13 +233,9 @@ export function ApprovalsFilterableTable({
   const [requestedQty, setRequestedQty] = useState<string>("1");
   const [reasonCategory, setReasonCategory] = useState<string>("customer_preference");
   const [reasonNote, setReasonNote] = useState<string>("");
-  const [rejectNote, setRejectNote] = useState<string>("");
-  const [approveNote, setApproveNote] = useState<string>("");
-  const [showRejectForm, setShowRejectForm] = useState(false);
 
   const now = new Date();
   const isPickListApproval = approvalCategory === "picking" || approvalCategory === "dispatch";
-  const [confirmApprove, setConfirmApprove] = useState(false);
 
   // Unique available items from stockRows for dropdown
   const uniqueItems = useMemo(() => {
@@ -256,7 +263,7 @@ export function ApprovalsFilterableTable({
   const filteredAndSorted = useMemo(() => {
     return rows
       .filter((req) => {
-        const isExp = req.expiryAt.getTime() <= Date.now();
+        const isExp = requestExpired(req);
         const effectiveStatus = req.status === "pending" && isExp ? "expired" : req.status;
 
         // Status filter
@@ -360,7 +367,7 @@ export function ApprovalsFilterableTable({
       header: "Expiry Countdown",
       enableColumnFilter: false,
       cell: ({ row }: { row: { original: ApprovalRequestRow } }) => {
-        const info = expiryCountdown(row.original.expiryAt, now);
+        const info = expiryCountdown(row.original.expiryAt, now, isPickListReview(row.original));
         return info.isExpired
           ? <span className="font-bold text-status-held">Expired</span>
           : info.isUrgent
@@ -370,11 +377,11 @@ export function ApprovalsFilterableTable({
     }] : []),
     {
       id: "status",
-      accessorFn: (request) => request.status === "pending" && request.expiryAt.getTime() <= now.getTime() ? "expired" : request.status,
+      accessorFn: (request) => request.status === "pending" && requestExpired(request, now) ? "expired" : request.status,
       header: "Status",
       enableColumnFilter: false,
       cell: ({ row }) => {
-        const status = (row.original.status === "pending" && row.original.expiryAt.getTime() <= now.getTime() ? "expired" : row.original.status) as ApprovalStatus;
+        const status = (row.original.status === "pending" && requestExpired(row.original, now) ? "expired" : row.original.status) as ApprovalStatus;
         return <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-label font-bold uppercase tracking-wider ${STATUS_CLASSES[status] ?? "bg-surface-light-grey text-text-grey"}`}>{STATUS_LABELS[status] ?? status}</span>;
       },
     },
@@ -386,10 +393,10 @@ export function ApprovalsFilterableTable({
       meta: { align: "right" },
       cell: ({ row }) => {
         const request = row.original;
-        const effectiveStatus = (request.status === "pending" && request.expiryAt.getTime() <= now.getTime() ? "expired" : request.status) as ApprovalStatus;
+        const effectiveStatus = (request.status === "pending" && requestExpired(request, now) ? "expired" : request.status) as ApprovalStatus;
         return (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <button type="button" onClick={() => { setReviewModalRequest(request); setConfirmApprove(false); setShowRejectForm(false); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-royal-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+            <button type="button" onClick={() => setReviewModalRequest(request)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-xs font-bold text-white hover:bg-brand-royal-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
               <span>{showDeleted ? "View" : "Review"}</span><ChevronRight size={13} />
             </button>
             {!showDeleted && effectiveStatus === "expired" && (
@@ -491,9 +498,9 @@ export function ApprovalsFilterableTable({
         tableBreakpoint="lg"
         renderMobileCard={({ row }) => {
           const request = row.original;
-          const effectiveStatus = (request.status === "pending" && request.expiryAt.getTime() <= now.getTime() ? "expired" : request.status) as ApprovalStatus;
+          const effectiveStatus = (request.status === "pending" && requestExpired(request, now) ? "expired" : request.status) as ApprovalStatus;
           const snapshot = getSnapshotData(request.targetSnapshot);
-          const expiry = expiryCountdown(request.expiryAt, now);
+          const expiry = expiryCountdown(request.expiryAt, now, isPickListReview(request));
           return (
             <article key={request.id} className="rounded-xl border border-outline-variant/50 bg-surface-white p-3.5">
               <div className="flex items-start justify-between gap-3">
@@ -511,7 +518,7 @@ export function ApprovalsFilterableTable({
                 {!isPickListApproval && <><div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Reason</dt><dd className="mt-0.5 break-words text-on-surface">{REASON_CATEGORY_LABELS[request.reason] ?? request.reason}</dd></div><div className="min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Expires</dt><dd className={`mt-0.5 ${expiry.isExpired ? "font-semibold text-status-held" : expiry.isUrgent ? "font-semibold text-status-pending" : "text-on-surface"}`}>{expiry.label}</dd></div>{snapshot.location_code && <div className="col-span-2 min-w-0"><dt className="font-label text-label-xs font-semibold text-text-grey">Target location · quantity</dt><dd className="mt-0.5 break-words text-on-surface">{snapshot.location_code} · {snapshot.requested_qty ?? "Not recorded"}</dd></div>}</>}
               </dl>
               <div className="mt-3 flex flex-wrap gap-2 border-t border-outline-variant/40 pt-3">
-                <button type="button" onClick={() => { setReviewModalRequest(request); setConfirmApprove(false); setShowRejectForm(false); }} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                <button type="button" onClick={() => setReviewModalRequest(request)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
                   {showDeleted ? "View request" : "Review request"}<ChevronRight size={15} aria-hidden="true" />
                 </button>
                 {!showDeleted && effectiveStatus === "expired" && <button type="button" onClick={() => setArchiveRequest(request)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 font-label text-label-sm font-bold text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"><Archive size={14} aria-hidden="true" />Archive</button>}
@@ -539,7 +546,7 @@ export function ApprovalsFilterableTable({
       </Modal>
       {/* ── Modal 1: Interactive Review & Decision Modal ───────────────── */}
       {reviewModalRequest && (
-        <Modal isOpen onClose={() => { setReviewModalRequest(null); setConfirmApprove(false); setShowRejectForm(false); }} ariaLabel={`Review approval request ${reviewModalRequest.requestNumber}`} showCloseButton={false} size="lg" className="max-h-[92dvh]">
+        <Modal isOpen onClose={() => setReviewModalRequest(null)} ariaLabel={`Review approval request ${reviewModalRequest.requestNumber}`} showCloseButton={false} size="lg" className="max-h-[92dvh]">
           <div
             className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
@@ -555,13 +562,13 @@ export function ApprovalsFilterableTable({
                     <span
                       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-label font-bold uppercase ${
                         STATUS_CLASSES[
-                          reviewModalRequest.status === "pending" && reviewModalRequest.expiryAt.getTime() <= now.getTime()
+                          reviewModalRequest.status === "pending" && requestExpired(reviewModalRequest, now)
                             ? "expired"
                             : (reviewModalRequest.status as ApprovalStatus)
                         ]
                       }`}
                     >
-                      {reviewModalRequest.status === "pending" && reviewModalRequest.expiryAt.getTime() <= now.getTime()
+                      {reviewModalRequest.status === "pending" && requestExpired(reviewModalRequest, now)
                         ? "EXPIRED"
                         : reviewModalRequest.status.toUpperCase()}
                     </span>
@@ -602,16 +609,16 @@ export function ApprovalsFilterableTable({
                     Expiry Window:
                   </span>
                   <span className="font-medium text-on-surface font-heading">
-                    {formatDateTime(reviewModalRequest.expiryAt)}
+                    {reviewModalRequest.expiryAt ? formatDateTime(reviewModalRequest.expiryAt) : "No expiration"}
                   </span>
                   <span
                     className={`block text-[11px] font-bold ${
-                      reviewModalRequest.expiryAt.getTime() <= now.getTime()
+                      requestExpired(reviewModalRequest, now)
                         ? "text-rose-600"
                         : "text-amber-600"
                     }`}
                   >
-                    {expiryCountdown(reviewModalRequest.expiryAt, now).label}
+                    {expiryCountdown(reviewModalRequest.expiryAt, now, isPickListReview(reviewModalRequest)).label}
                   </span>
                 </div>
               </div>
@@ -670,7 +677,7 @@ export function ApprovalsFilterableTable({
                       <h4 className="font-label text-body-xs font-bold text-on-surface">Quantity discrepancies</h4>
                       <ul className="mt-1 space-y-1 text-body-xs text-text-grey">{snapshot.discrepancies?.map((discrepancy, index) => <li key={discrepancy.id ?? index}>Discrepancy {discrepancy.id?.slice(0, 8) ?? index + 1} · {discrepancy.status ?? "status unavailable"}</li>)}</ul>
                     </div>}
-                    <p className="text-body-xs text-text-grey">Submitted {formatDateTime(reviewModalRequest.createdAt)} · Expires {expiryCountdown(reviewModalRequest.expiryAt, now).label}</p>
+                    <p className="text-body-xs text-text-grey">Submitted {formatDateTime(reviewModalRequest.createdAt)} · {isPickListReview(reviewModalRequest) ? "No expiration" : `Expires ${expiryCountdown(reviewModalRequest.expiryAt, now).label}`}</p>
                   </section>
                 );
               })()}
@@ -771,85 +778,31 @@ export function ApprovalsFilterableTable({
               )}
 
               {/* Decision Section (if pending and not expired) */}
-              {reviewModalRequest.status === "pending" && reviewModalRequest.expiryAt.getTime() > now.getTime() && (
+              {reviewModalRequest.status === "pending" && !requestExpired(reviewModalRequest, now) && (
                 <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface-white/95 px-4 pb-3 pt-3 shadow-[0_-8px_16px_-16px_rgba(15,23,42,0.5)] backdrop-blur-sm">
                   <p className="mb-2 font-label text-body-xs font-bold text-text-grey">Supervisor decision</p>
                   <div className="grid gap-2.5 md:grid-cols-2">
-                    {/* Approve Form */}
-                    <form action={approveAction} className="flex min-w-0 flex-col gap-2 rounded-xl border border-status-available/30 bg-status-available/5 p-3">
+                    <form action={approveAction} className="min-w-0">
                       <input type="hidden" name="requestId" value={reviewModalRequest.id} />
-                      <div>
-                        <h3 className="font-label text-body-sm font-bold text-on-surface">Approve request</h3>
-                        <p className="mt-0.5 text-body-xs text-text-grey">Advances this request to its next workflow step.</p>
-                      </div>
-                      <label className="grid gap-1 font-label text-label-xs font-semibold text-text-grey">
-                        Approval note <span className="font-normal">(optional)</span>
-                        <input
-                          type="text"
-                          name="reason"
-                          value={approveNote}
-                          onChange={(e) => setApproveNote(e.target.value)}
-                          aria-label="Optional approval note"
-                          placeholder="Add a note"
-                          className="h-11 w-full rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-body text-body-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
-                        />
-                      </label>
-                      {confirmApprove ? <div role="group" aria-label="Confirm approval" className="space-y-2 rounded-lg border border-status-available/30 bg-surface-white p-2.5">
-                        <p className="text-body-xs text-on-surface">Approve <span className="font-mono font-semibold">{reviewModalRequest.requestNumber}</span>? This records the decision and advances its workflow.</p>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button type="button" onClick={() => setConfirmApprove(false)} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant/50 bg-surface-white px-2 font-label text-label-xs font-semibold text-on-surface">Back</button>
-                          <ApprovalSubmitButton pendingText="Approving…" disabled={reviewModalRequest.requesterUserId === currentUserId} className="inline-flex min-h-11 flex-row flex-nowrap items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-status-available px-2 font-label text-label-xs font-bold text-white disabled:opacity-40"><CheckCircle2 className="shrink-0" size={14} /><span className="whitespace-nowrap">Confirm approval</span></ApprovalSubmitButton>
-                        </div>
-                      </div> : <button type="button" disabled={reviewModalRequest.requesterUserId === currentUserId} onClick={() => setConfirmApprove(true)} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-status-available px-3 font-label text-label-sm font-bold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"><CheckCircle2 size={15} />Approve request</button>}
+                      <ApprovalSubmitButton pendingText="Approving…" disabled={reviewModalRequest.requesterUserId === currentUserId} className="inline-flex min-h-12 w-full min-w-0 items-center justify-center gap-2 rounded-xl bg-status-available px-3 font-label text-label-sm font-bold text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy disabled:cursor-not-allowed disabled:opacity-40"><CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" /><span className="min-w-0">Approve request</span></ApprovalSubmitButton>
                     </form>
 
-                    {/* Reject Form */}
-                    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-status-held/30 bg-status-held/5 p-3">
-                      <div>
-                        <h3 className="font-label text-body-sm font-bold text-on-surface">Reject request</h3>
-                        <p className="mt-0.5 text-body-xs text-text-grey">A reason is required and saved with the decision.</p>
-                      </div>
-                      <button
-                        type="button"
-                        aria-expanded={showRejectForm}
-                        onClick={() => setShowRejectForm((open) => !open)}
-                        className="inline-flex min-h-11 w-full flex-row flex-nowrap items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-status-held/40 bg-surface-white px-3 font-label text-label-sm font-bold text-status-held hover:bg-status-held/5 disabled:cursor-not-allowed disabled:opacity-40"
-                        disabled={reviewModalRequest.requesterUserId === currentUserId}
-                      >
-                        <XCircle className="shrink-0" size={15} aria-hidden="true" />
-                        <span className="whitespace-nowrap">{showRejectForm ? "Hide rejection form" : "Reject request"}</span>
-                      </button>
-                      {showRejectForm && <form action={rejectAction} className="space-y-2 border-t border-status-held/20 pt-2">
+                    <form action={rejectAction} className="min-w-0">
                         <input type="hidden" name="requestId" value={reviewModalRequest.id} />
-                        <label className="grid gap-1 font-label text-label-xs font-semibold text-text-grey">
-                          Rejection reason
-                          <input
-                            type="text"
-                            name="reason_note"
-                            required
-                            minLength={3}
-                            maxLength={1000}
-                            value={rejectNote}
-                            onChange={(e) => setRejectNote(e.target.value)}
-                            placeholder="Explain what needs correction"
-                            className="h-11 w-full rounded-lg border border-outline-variant/50 bg-surface-white px-3 font-body text-body-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
-                          />
-                        </label>
                         <ApprovalSubmitButton
                           pendingText="Recording rejection…"
                           disabled={reviewModalRequest.requesterUserId === currentUserId}
-                          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-status-held px-3 font-label text-label-sm font-bold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="inline-flex min-h-12 w-full min-w-0 items-center justify-center gap-2 rounded-xl border border-status-held/40 bg-surface-white px-3 font-label text-label-sm font-bold text-status-held hover:bg-status-held/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          <XCircle size={15} aria-hidden="true" /><span>Confirm rejection</span>
+                          <XCircle className="h-5 w-5 shrink-0" aria-hidden="true" /><span className="min-w-0">Reject request</span>
                         </ApprovalSubmitButton>
-                      </form>}
-                    </div>
+                    </form>
                   </div>
                 </div>
               )}
 
               {/* Expired Archive option */}
-              {reviewModalRequest.expiryAt.getTime() <= now.getTime() && !showDeleted && (
+              {requestExpired(reviewModalRequest, now) && !showDeleted && (
                 <form action={archiveAction} className="rounded-xl border border-border bg-surface-light-grey/60 p-4 space-y-3">
                   <input type="hidden" name="requestId" value={reviewModalRequest.id} />
                   <span className="font-label text-xs font-bold text-on-surface block uppercase">
@@ -871,10 +824,10 @@ export function ApprovalsFilterableTable({
 
             {/* Modal Footer */}
             <div className="flex items-center justify-between border-t border-border bg-surface-light-grey/40 px-4 py-2">
-              {reviewModalRequest.status !== "pending" || reviewModalRequest.expiryAt.getTime() <= now.getTime() ? <Link href={`/approvals/${reviewModalRequest.id}`} className="inline-flex min-h-10 items-center gap-1 text-label-xs font-label font-bold text-brand-navy hover:underline"><span>View approval history</span><ArrowRight size={13} /></Link> : <span />}
+              {reviewModalRequest.status !== "pending" || requestExpired(reviewModalRequest, now) ? <Link href={`/approvals/${reviewModalRequest.id}`} className="inline-flex min-h-10 items-center gap-1 text-label-xs font-label font-bold text-brand-navy hover:underline"><span>View approval history</span><ArrowRight size={13} /></Link> : <span />}
               <button
                 type="button"
-                onClick={() => { setReviewModalRequest(null); setConfirmApprove(false); }}
+                onClick={() => setReviewModalRequest(null)}
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-4 font-label text-label-sm font-bold text-on-surface hover:bg-surface-light-grey"
               >
                 Close

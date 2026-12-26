@@ -1,5 +1,18 @@
 # Approval Queue — Design
 
+## Approved amendment — Pick List approvals do not expire (2026-12-26)
+
+Treat NULL `expiry_at` as no time limit only for `pick_list_initial_review`
+and `pick_list_dispatch_review`. Include pending Pick List requests in queue
+rows and category counts regardless of age, and do not run expiry rejection or
+archive behavior for those types. Continue to require a concrete future
+`expiry_at` for other approval types such as `fifo_override`; their current
+expiry checks and archive behavior remain unchanged.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## Approved amendment — pending counts on approval categories (2026-12-26)
 
 Read unexpired, undeleted pending counts grouped by approval type under the
@@ -82,10 +95,16 @@ detail routes.
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
 
-## Approved amendment — free-text rejection reason (2026-12-26)
+## Superseded amendment — free-text rejection reason (2026-12-26)
 
-Show one required free-text rejection reason. Remove the category selector and
-allow the text field to use the available width next to the Reject action.
+The required rejection field described here is superseded for Pick List review
+by Spec 08's approved direct-decision amendment. Show direct Approve and Reject
+actions without reviewer note fields or an extra confirmation step.
+
+Reviewed current Apple HIG Buttons and Accessibility guidance and local
+`ui-ux-pro-max` accessibility, touch-target, and feedback guidance. Applied
+semantic web buttons, visible keyboard focus, and touch-sized actions. No
+Apple-platform conformance is claimed.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.

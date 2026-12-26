@@ -56,8 +56,9 @@ export const approvalRequests = pgTable(
     // Optional business justification; empty string is allowed when no comment is provided.
     reason: text("reason").notNull(),
     status: approvalRequestStatusEnum("status").default("pending").notNull(),
-    // Set to now() + 24 hours at creation time per design.md §5.
-    expiryAt: timestamp("expiry_at", { withTimezone: true }).notNull(),
+    // Nullable for Pick List reviews, which remain actionable until decided.
+    // Other approval types retain their own required expiry window.
+    expiryAt: timestamp("expiry_at", { withTimezone: true }),
     // Optional tracing fields.
     correlationId: uuid("correlation_id"),
     sourceCommand: text("source_command"),
@@ -86,7 +87,7 @@ export const approvalDecisions = pgTable(
     reviewerUserId: uuid("reviewer_user_id").notNull(),
     // 'approved' | 'rejected'; CHECK constraint in SQL migration.
     outcome: text("outcome").notNull(),
-    // Reviewer justification. Required by policy for rejections.
+    // Optional reviewer note; direct Pick List decisions leave this NULL.
     reason: text("reason"),
     decidedAt: timestamp("decided_at", { withTimezone: true })
       .defaultNow()

@@ -60,7 +60,7 @@ export async function reviseAllocatedPickList(
         .sort((left, right) => left.itemId.localeCompare(right.itemId));
       const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt, flowType: pickLists.flowType,
         partyId: pickLists.customerPartyId, deletedAt: pickLists.deletedAt, commitmentId: inventoryCommitments.id,
-        commitmentStatus: inventoryCommitments.status, expiresAt: inventoryCommitments.expiresAt })
+        commitmentStatus: inventoryCommitments.status })
         .from(pickLists).leftJoin(inventoryCommitments, eq(inventoryCommitments.pickListId, pickLists.id))
         .where(eq(pickLists.id, pickListId)).limit(1).for("update", { of: pickLists }) as Row[];
       if (!list) return { ok: false as const, errors: ["not_found"] };
@@ -77,11 +77,11 @@ export async function reviseAllocatedPickList(
       }
       if (list.deletedAt || list.status !== "allocated") return { ok: false as const, errors: ["invalid_status"] };
       const initialReview = await latestPickListReview(db, pickListId, "pick_list_initial_review");
-      if (initialReview?.status === "pending" && initialReview.expiryAt > new Date()) {
+      if (initialReview?.status === "pending") {
         return { ok: false as const, errors: ["approval_pending"] };
       }
       if (list.pausedAt) return { ok: false as const, errors: ["pick_list_paused"] };
-      if (!list.commitmentId || list.commitmentStatus !== "active" || !list.expiresAt || new Date(list.expiresAt).getTime() <= Date.now()) {
+      if (!list.commitmentId || list.commitmentStatus !== "active") {
         return { ok: false as const, errors: ["commitment_not_active"] };
       }
       const manifests = await db.select({ id: outboundPalletManifests.id }).from(outboundPalletManifests)

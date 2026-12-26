@@ -31,7 +31,7 @@ export default async function EditPickListPage({ params, searchParams }: PagePro
     notFound();
   }
   const currentReview = await latestPickListReview(db, pickListId, "pick_list_initial_review");
-  if (currentReview?.status === "pending" && currentReview.expiryAt > new Date()) {
+  if (currentReview?.status === "pending") {
     notFound();
   }
   const [pickListState] = await db.select({ pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1);

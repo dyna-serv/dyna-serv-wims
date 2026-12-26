@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, or, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db/client";
@@ -43,7 +43,9 @@ function dependencies(): NotificationOutboxDependencies {
       switch (payload.category) {
         case "approval_pending": {
           const [row] = await db.select({ id: approvalRequests.id }).from(approvalRequests).where(and(
-            eq(approvalRequests.id, payload.sourceId), eq(approvalRequests.status, "pending"), gt(approvalRequests.expiryAt, now), isNull(approvalRequests.deletedAt),
+            eq(approvalRequests.id, payload.sourceId), eq(approvalRequests.status, "pending"),
+            or(gt(approvalRequests.expiryAt, now), inArray(approvalRequests.approvalType, ["pick_list_initial_review", "pick_list_dispatch_review"])),
+            isNull(approvalRequests.deletedAt),
           )).limit(1);
           return Boolean(row);
         }
