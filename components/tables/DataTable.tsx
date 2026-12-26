@@ -116,6 +116,9 @@ export interface DataTableProps<TData> {
   initialPageSize?: number;
   /** Total matching server records when the supplied data contains only a loaded page. */
   sourceTotalCount?: number;
+  serverPagination?: { pageIndex: number; pageSize: number; totalCount: number; onChange: (next: PaginationState) => void };
+  serverSorting?: { value: SortingState; onChange: (next: SortingState) => void };
+  serverFiltering?: { value: ColumnFiltersState; onChange: (next: ColumnFiltersState) => void };
   /** Singular/plural label for the range shown beside the table controls. */
   paginationItemLabel?: string;
   /** Hide the loaded-row summary when the parent renders shared server pagination. */
@@ -134,6 +137,12 @@ export interface DataTableProps<TData> {
   onClearCompactFilters?: () => void;
   /** Places list controls on a full-width row below the title when toolbars are dense. */
   headerToolbarPlacement?: "inline" | "below-title";
+  toolbarFilters?: ReactNode;
+  titleBadge?: ReactNode;
+  isLoading?: boolean;
+  externalFiltersActive?: boolean;
+  emptyDescription?: string;
+  onClearAllFilters?: () => void;
   /** Equivalent summary content for the stacked layout, if the table needs it. */
   renderMobileFooter?: ReactNode;
   actions?: ReactNode;
@@ -167,6 +176,9 @@ export function DataTable<TData>({
   enablePagination = true,
   initialPageSize = 10,
   sourceTotalCount,
+  serverPagination,
+  serverSorting,
+  serverFiltering,
   paginationItemLabel,
   showRowSummary = true,
   pageSizeOptions = [5, 10, 20, 50],
@@ -179,6 +191,12 @@ export function DataTable<TData>({
   compactFilterActiveCount = 0,
   onClearCompactFilters,
   headerToolbarPlacement = "inline",
+  toolbarFilters,
+  titleBadge,
+  isLoading = false,
+  externalFiltersActive = false,
+  emptyDescription,
+  onClearAllFilters,
   renderMobileFooter,
   actions,
   emptyMessage = "No records found matching current criteria.",
@@ -235,19 +253,38 @@ export function DataTable<TData>({
     data,
     columns: enrichedColumns,
     state: {
-      sorting,
-      columnFilters,
+      sorting: serverSorting?.value ?? sorting,
+      columnFilters: serverFiltering?.value ?? columnFilters,
       globalFilter: onSearchValueChange ? undefined : globalFilter,
       grouping,
       expanded,
-      pagination: enablePagination ? pagination : undefined,
+      pagination: enablePagination
+        ? serverPagination
+          ? { pageIndex: serverPagination.pageIndex, pageSize: serverPagination.pageSize }
+          : pagination
+        : undefined,
     },
-    onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
+    onSortingChange: (updater) => {
+      if (!serverSorting) return setSorting(updater);
+      const previous = serverSorting.value;
+      serverSorting.onChange(typeof updater === "function" ? updater(previous) : updater);
+    },
+    onColumnFiltersChange: (updater) => {
+      if (!serverFiltering) return setColumnFilters(updater);
+      const previous = serverFiltering.value;
+      serverFiltering.onChange(typeof updater === "function" ? updater(previous) : updater);
+    },
     onGlobalFilterChange: onSearchValueChange ? undefined : setGlobalFilter,
     onGroupingChange: setGrouping,
     onExpandedChange: setExpanded,
-    onPaginationChange: enablePagination ? setPagination : undefined,
+    onPaginationChange: enablePagination
+      ? serverPagination
+        ? (updater) => {
+            const previous = { pageIndex: serverPagination.pageIndex, pageSize: serverPagination.pageSize };
+            serverPagination.onChange(typeof updater === "function" ? updater(previous) : updater);
+          }
+        : setPagination
+      : undefined,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -255,6 +292,10 @@ export function DataTable<TData>({
     getExpandedRowModel: getExpandedRowModel(),
     getPaginationRowModel: enablePagination ? getPaginationRowModel() : undefined,
     filterFns: customFilterFns,
+    manualPagination: Boolean(serverPagination),
+    manualSorting: Boolean(serverSorting),
+    manualFiltering: Boolean(serverFiltering),
+    pageCount: serverPagination ? Math.ceil(serverPagination.totalCount / serverPagination.pageSize) : undefined,
   });
 
   const isGrouped = grouping.length > 0;
@@ -271,7 +312,8 @@ export function DataTable<TData>({
     }
   };
 
-  const hasActiveFilters = columnFilters.length > 0 || Boolean(!onSearchValueChange && visibleGlobalFilter);
+  const activeFilters = serverFiltering?.value ?? columnFilters;
+  const hasActiveFilters = activeFilters.length > 0 || externalFiltersActive || Boolean(visibleGlobalFilter);
   const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
     const query = visibleGlobalFilter.trim().toLocaleLowerCase();
     const searchableColumns = table.getVisibleLeafColumns().filter((column) => column.getCanGlobalFilter());
@@ -301,11 +343,11 @@ export function DataTable<TData>({
     else setGlobalFilter(value);
   };
   const rows = unavailable ? [] : table.getRowModel().rows;
-  const emptyReason = unavailable ? "unavailable" : data.length === 0 ? "no-data" : "no-match";
+  const emptyReason = unavailable ? "unavailable" : hasActiveFilters ? "no-match" : "no-data";
   const visibleEmptyMessage = unavailable
     ? unavailableMessage
     : emptyReason === "no-match"
-      ? "No records match the current filters."
+      ? emptyMessage
       : emptyMessage;
   const emptyStateRole = unavailable ? "alert" : "status";
 
@@ -313,6 +355,7 @@ export function DataTable<TData>({
     setColumnFilters([]);
     if (onSearchValueChange) onSearchValueChange("");
     else setGlobalFilter("");
+    onClearAllFilters?.();
     onClearCompactFilters?.();
   };
 
@@ -372,9 +415,10 @@ export function DataTable<TData>({
     <div className={`flex min-w-0 flex-wrap items-center gap-2 ${headerToolbarPlacement === "below-title" ? "w-full" : "flex-1 justify-end"}`}>
       {headerToolbarPlacement === "below-title" ? (
         <>
-          {(searchControl || filtersControl || groupingControl) && (
+          {(searchControl || toolbarFilters || filtersControl || groupingControl) && (
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               {searchControl}
+              {toolbarFilters}
               {filtersControl}
               {groupingControl}
             </div>
@@ -384,6 +428,7 @@ export function DataTable<TData>({
       ) : (
         <>
           {searchControl}
+          {toolbarFilters}
           {filtersControl}
           {groupingControl}
           {actions}
@@ -391,10 +436,10 @@ export function DataTable<TData>({
       )}
     </div>
   );
-  const hasHeaderToolbar = Boolean(searchControl || filtersControl || groupingControl || actions);
+  const hasHeaderToolbar = Boolean(searchControl || toolbarFilters || filtersControl || groupingControl || actions);
 
   return (
-    <div className={`min-w-0 w-full space-y-4 ${className}`}>
+    <div className={`min-w-0 w-full space-y-4 ${className}`} aria-busy={isLoading}>
       {/* ── Table card header and filter toolbar ── */}
       {shouldRenderHeader && (
         <div className="rounded-xl border border-border bg-surface p-4 shadow-elevation-1 space-y-4">
@@ -411,7 +456,10 @@ export function DataTable<TData>({
                 </div>
               )}
               <div>
-                {title && <h2 className="font-heading text-subgroup-title text-on-surface">{title}</h2>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {title && <h2 className="font-heading text-subgroup-title text-on-surface">{title}</h2>}
+                  {titleBadge}
+                </div>
                 {subtitle && <p className="mt-2 font-body text-body-xs text-text-secondary">{subtitle}</p>}
               </div>
             </div>
@@ -526,7 +574,11 @@ export function DataTable<TData>({
 
             {/* Table Body */}
             <tbody>
-              {rows.length === 0 ? (
+              {isLoading ? Array.from({ length: 5 }, (_, index) => (
+                <tr key={`skeleton-${index}`} aria-hidden="true">
+                  {columns.map((column, columnIndex) => <td key={column.id ?? columnIndex} className="px-4 py-3"><span className={`block h-4 animate-pulse rounded bg-slate-200 ${columnIndex === 3 ? "w-4/5" : "w-2/3"}`} /></td>)}
+                </tr>
+              )) : rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length}
@@ -541,11 +593,7 @@ export function DataTable<TData>({
                       <p className="font-heading text-body-md font-semibold text-on-surface">
                         {visibleEmptyMessage}
                       </p>
-                      {emptyReason === "no-match" && (
-                        <p className="font-body text-body-sm text-text-grey">
-                          Clear a filter or search for a different value to see more records.
-                        </p>
-                      )}
+                      {emptyReason === "no-match" && <><p className="font-body text-body-sm text-text-grey">{emptyDescription ?? "Clear a filter or search for a different value to see more records."}</p>{onClearAllFilters && <button type="button" onClick={clearAllFilters} className="mt-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-navy underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue">Clear Filters</button>}</>}
                     </div>
                   </td>
                 </tr>
@@ -619,7 +667,9 @@ export function DataTable<TData>({
 
       {/* ── Mobile Bento-Cards (Stacked Rows for Handhelds / Screens < 1024px) ── */}
       <div className={`space-y-4 block ${stackedVisibility}`}>
-        {rows.length === 0 ? (
+        {isLoading ? (
+          <div aria-hidden="true" className="space-y-3 rounded-xl border border-outline-variant/30 bg-surface-white p-4 shadow-elevation-1">{Array.from({ length: 3 }, (_, index) => <div key={`mobile-skeleton-${index}`} className="h-24 animate-pulse rounded-lg bg-slate-100" />)}</div>
+        ) : rows.length === 0 ? (
           <div
             data-testid="data-table-empty-state"
             data-empty-reason={emptyReason}
@@ -629,11 +679,7 @@ export function DataTable<TData>({
             <p className="font-heading text-body-md font-semibold text-on-surface">
               {visibleEmptyMessage}
             </p>
-            {emptyReason === "no-match" && (
-              <p className="mt-1 font-body text-body-sm text-text-grey">
-                Clear a filter or search for a different value to see more records.
-              </p>
-            )}
+            {emptyReason === "no-match" && <><p className="mt-1 font-body text-body-sm text-text-grey">{emptyDescription ?? "Clear a filter or search for a different value to see more records."}</p>{onClearAllFilters && <button type="button" onClick={clearAllFilters} className="mt-2 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-navy underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue">Clear Filters</button>}</>}
           </div>
         ) : (
           table.getRowModel().rows.map((row) => {
@@ -755,16 +801,21 @@ export function DataTable<TData>({
       </div>
 
       {/* ── Table Pagination ─────────────────────────────────────────────── */}
-      {enablePagination && table.getFilteredRowModel().rows.length > 0 && (
+      {enablePagination && (serverPagination?.totalCount ?? table.getFilteredRowModel().rows.length) > 0 && (
         <TablePagination
           pageIndex={table.getState().pagination.pageIndex}
           pageSize={table.getState().pagination.pageSize}
-          totalCount={table.getFilteredRowModel().rows.length}
+          totalCount={serverPagination?.totalCount ?? table.getFilteredRowModel().rows.length}
           pageCount={table.getPageCount()}
-          canPreviousPage={table.getCanPreviousPage()}
-          canNextPage={table.getCanNextPage()}
-          onPageChange={(p) => table.setPageIndex(p)}
-          onPageSizeChange={(s) => table.setPageSize(s)}
+          canPreviousPage={serverPagination ? serverPagination.pageIndex > 0 : table.getCanPreviousPage()}
+          canNextPage={serverPagination ? serverPagination.pageIndex + 1 < Math.ceil(serverPagination.totalCount / serverPagination.pageSize) : table.getCanNextPage()}
+          onPageChange={(p) => serverPagination
+            ? serverPagination.onChange({ pageIndex: p, pageSize: serverPagination.pageSize })
+            : table.setPageIndex(p)}
+          onPageSizeChange={(s) => serverPagination
+            ? serverPagination.onChange({ pageIndex: 0, pageSize: s })
+            : table.setPageSize(s)}
+          resetPageOnSizeChange={!serverPagination}
           pageSizeOptions={pageSizeOptions}
           itemLabel={paginationItemLabel}
         />

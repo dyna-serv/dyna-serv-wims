@@ -24,6 +24,7 @@ export interface TablePaginationProps {
   pageSize: number;
   onPageChange: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
+  resetPageOnSizeChange?: boolean;
   pageSizeOptions?: number[];
   itemLabel?: string;
   mobilePageInfoBesidePageSize?: boolean;
@@ -42,6 +43,7 @@ export function TablePagination({
   pageSize,
   onPageChange,
   onPageSizeChange,
+  resetPageOnSizeChange = true,
   pageSizeOptions = [5, 10, 20, 50],
   itemLabel,
   mobilePageInfoBesidePageSize = false,
@@ -115,9 +117,9 @@ export function TablePagination({
               onChange={(event) => {
                 const newSize = Number(event.target.value);
                 onPageSizeChange(newSize);
-                if (is0Indexed) {
+                if (is0Indexed && resetPageOnSizeChange) {
                   onPageChange(0);
-                } else {
+                } else if (!is0Indexed && resetPageOnSizeChange) {
                   onPageChange(1);
                 }
               }}

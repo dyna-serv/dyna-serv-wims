@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §6 (Item model), §7
 
-import { eq, ilike, or, and, isNull, isNotNull, desc, sql } from "drizzle-orm";
+import { eq, ilike, or, and, isNull, isNotNull, asc, desc, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { items, itemCategories, itemOrganizationLinks, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
@@ -18,6 +18,7 @@ export type DbLike = { select: (...args: any[]) => any };
 const parentCategory = alias(itemCategories, "parent_category");
 
 export type ItemListRow = {
+  categoryId: string | null;
   categoryName?: string | null;
   organizationCode: string | null;
   organizationName: string | null;
@@ -188,6 +189,10 @@ export type ListItemsOpts = {
   search?: string | null;
   limit?: number;
   offset?: number;
+  organizationPartyId?: string | null;
+  categoryIds?: string[];
+  sortBy?: "code" | "organizationCode" | "categoryName" | "name" | "uom" | "isActive" | "createdAt";
+  sortDirection?: "asc" | "desc";
   /** Return the complete matching set for a client-side sortable/filterable table. */
   includeAll?: boolean;
 };
@@ -197,19 +202,18 @@ export type ListItemsOpts = {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns a paginated list of items, optionally filtered by search string
- * matched against code, name, and barcode. Ordered by created_at DESC.
+ * Returns a server-paginated item catalog with filters applied before paging.
  */
 export async function listItems(
   db: DbLike,
   opts: ListItemsOpts = {},
-): Promise<ListResult<ItemListRow>> {
+): Promise<ListResult<ItemListRow> & { catalogTotal: number }> {
   const limit = opts.limit ?? 25;
   const offset = opts.offset ?? 0;
   const search = opts.search?.trim() ?? null;
 
-  const whereClause = search
-    ? or(
+  const filters: SQL[] = [];
+  if (search) filters.push(or(
         ilike(items.code, `%${search}%`),
         ilike(itemCategories.name, `%${search}%`),
         ilike(parentCategory.name, `%${search}%`),
@@ -220,14 +224,29 @@ export async function listItems(
         ilike(items.customerItemCode, `%${search}%`),
         ilike(parties.code, `%${search}%`),
         ilike(parties.name, `%${search}%`),
-      )
-    : undefined;
+      )!);
+  if (opts.organizationPartyId) filters.push(eq(itemOrganizationLinks.partyId, opts.organizationPartyId));
+  if (opts.categoryIds?.length) filters.push(or(...opts.categoryIds.map((id) => eq(items.categoryId, id)))!);
+  const whereClause = filters.length ? and(...filters) : undefined;
+
+  const sortColumns = {
+    code: items.code,
+    organizationCode: parties.code,
+    categoryName: itemCategories.name,
+    name: items.name,
+    uom: items.uom,
+    isActive: items.isActive,
+    createdAt: items.createdAt,
+  } as const;
+  const sortColumn = sortColumns[opts.sortBy ?? "createdAt"];
+  const orderBy = (opts.sortDirection ?? "desc") === "asc" ? asc(sortColumn) : desc(sortColumn);
 
   const query = db
     .select({
       id: items.id,
       code: items.code,
       name: items.name,
+      categoryId: items.categoryId,
       categoryName: itemCategories.name,
       organizationCode: parties.code,
       organizationName: parties.name,
@@ -242,20 +261,22 @@ export async function listItems(
     .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
     .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
     .where(whereClause)
-    .orderBy(desc(items.createdAt));
+    .orderBy(orderBy, asc(items.id));
 
-  const rawRows = opts.includeAll
-    ? await query
-    : await query.limit(limit).offset(offset);
-
-  const [countRow] = await db
-    .select({ count: sql<string>`count(*)` })
-    .from(items)
-    .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
-    .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
-    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
-    .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
-    .where(whereClause);
+  const [rawRows, countRows] = await Promise.all([
+    opts.includeAll ? query : query.limit(limit).offset(offset),
+    db.select({
+      count: sql<string>`count(*)`,
+      catalogTotal: sql<string>`(select count(*) from public.items)`,
+    })
+      .from(items)
+      .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
+      .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
+      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+      .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
+      .where(whereClause),
+  ]);
+  const [countRow] = countRows;
 
   return {
     rows: (rawRows as ItemListRow[]).map((row) => ({
@@ -263,7 +284,18 @@ export async function listItems(
       uom: row.uom.toLowerCase() === "pallet" ? "piece" : row.uom,
     })),
     total: Number(countRow?.count ?? 0),
+    catalogTotal: Number(countRow?.catalogTotal ?? 0),
   };
+}
+
+export async function listItemOrganizationOptions(
+  db: DbLike,
+): Promise<Array<{ id: string; code: string; name: string }>> {
+  const rows = await db.select({ id: parties.id, code: parties.code, name: parties.name })
+    .from(parties)
+    .where(eq(parties.isActive, true))
+    .orderBy(asc(parties.code));
+  return rows as Array<{ id: string; code: string; name: string }>;
 }
 
 // ---------------------------------------------------------------------------
@@ -401,11 +433,14 @@ export async function getActiveItemOrganizations(db: DbLike): Promise<SupplierPa
     .where(eq(parties.isActive, true)).orderBy(parties.name);
   const options = new Map<string, SupplierPartyOption>();
   for (const row of rows as Array<{ id: string; code: string; name: string; relationship: string | null }>) {
-    const model = row.relationship === "vmi_customer" ? "vmi" : row.relationship === "trading_supplier" ? "trading" : undefined;
+    const relationship = row.relationship === "internal_supplies" || row.relationship === "vmi_customer" || row.relationship === "trading_customer" || row.relationship === "trading_supplier"
+      ? row.relationship
+      : undefined;
+    const model = relationship === "vmi_customer" ? "vmi" : relationship === "trading_supplier" ? "trading" : undefined;
     const previous = options.get(row.id);
     options.set(row.id, {
       id: row.id, code: row.code, name: row.name,
-      relationships: row.relationship ? [...new Set([...(previous?.relationships ?? []), row.relationship as SupplierPartyOption["relationship"]])] : previous?.relationships,
+      relationships: relationship ? [...new Set([...(previous?.relationships ?? []), relationship])] : previous?.relationships,
       defaultInventoryModel: previous?.defaultInventoryModel ?? model as SupplierPartyOption["defaultInventoryModel"],
     });
   }

@@ -4648,3 +4648,16 @@ server actions validate current role grants, self-approval, request expiry, and
 immutable workflow snapshots. Initial approval opens picking, and final dispatch
 still owns the one-time inventory transaction. The existing Spec 08 and Spec 09
 amendments capture the compact UI and recovery behavior.
+
+## 2026-12-24 — Master Material Catalog organization filtering and pagination
+
+The Data Management Items catalog now filters by canonical
+`item_organization_links`, searches and sorts across the full matching set, and
+loads only the requested server page. Organization and category filters,
+page size, page, and sort persist in the URL; counts reflect both filtered and
+full catalog totals. The table adds organization badges and responsive loading
+and empty states while preserving the existing item actions, import flow, and
+export endpoint. Reviewed Apple HIG Lists and Tables, Search Fields, Layout,
+Searching, and Accessibility topics; applied concise scan-oriented rows,
+responsive layout, descriptive search controls, and clear keyboard focus. No
+business logic, inventory records, or database schema changed.

@@ -25,7 +25,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
-import { listItems } from "@/lib/db/queries/items";
+import { getItemCategories, listItemOrganizationOptions, listItems, type ListItemsOpts } from "@/lib/db/queries/items";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
 import type { LocationMapRow } from "@/lib/db/queries/locations";
@@ -54,6 +54,11 @@ interface PageProps {
     tab?: string;
     search?: string;
     page?: string;
+    pageSize?: string;
+    organization?: string;
+    category?: string;
+    sort?: string;
+    direction?: string;
     view?: string;
     label?: string;
     id?: string;
@@ -65,6 +70,11 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
     tab: tabParam,
     search,
     page: pageParam,
+    pageSize: pageSizeParam,
+    organization: organizationIdParam,
+    category: categoryParam,
+    sort: sortParam,
+    direction: directionParam,
     view: viewParam,
     label: selectedLabel,
     id: selectedLocationId,
@@ -108,12 +118,12 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
             Configure, manage, and export core system data.
           </p>
         </div>
-        <Link
+        {activeTab !== "items" && <Link
           href={`/api/enrollment/export?tab=${activeTab}`}
           className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 font-label text-label text-on-surface transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
           Export current data
-        </Link>
+        </Link>}
       </div>
 
       {/* Tab switcher — office pattern per ui-ux-design-plan.md §3 */}
@@ -151,6 +161,12 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
         <ItemsTab
           resolver={resolver}
           search={search}
+          pageParam={pageParam}
+          pageSizeParam={pageSizeParam}
+          organizationIdParam={organizationIdParam}
+          categoryParam={categoryParam}
+          sortParam={sortParam}
+          directionParam={directionParam}
         />
       ) : (
         <LocationsTab
@@ -197,9 +213,21 @@ async function PartiesTab({
 async function ItemsTab({
   resolver,
   search,
+  pageParam,
+  pageSizeParam,
+  organizationIdParam,
+  categoryParam,
+  sortParam,
+  directionParam,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
+  pageParam?: string;
+  pageSizeParam?: string;
+  organizationIdParam?: string;
+  categoryParam?: string;
+  sortParam?: string;
+  directionParam?: string;
 }) {
   const [canManage, itemsReadResult] = await Promise.all([
     requirePermission(resolver, "items.manage").then(
@@ -218,12 +246,46 @@ async function ItemsTab({
     );
   }
 
-  const { rows, total } = await listItems(db, { search, includeAll: true });
+  const pageSize = [10, 25, 50, 100].includes(Number(pageSizeParam)) ? Number(pageSizeParam) : 10;
+  const requestedPage = Number.isSafeInteger(Number(pageParam)) && Number(pageParam) > 0 ? Number(pageParam) : 1;
+  const sortBy = (["code", "organizationCode", "categoryName", "name", "uom", "isActive", "createdAt"].includes(sortParam ?? "")
+    ? sortParam
+    : "createdAt") as NonNullable<ListItemsOpts["sortBy"]>;
+  const sortDirection = directionParam === "asc" ? "asc" : "desc";
+  const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  const categoryIds = categoryParam?.split(",").filter(isUuid) ?? [];
+  const organizationPartyId = organizationIdParam && isUuid(organizationIdParam) ? organizationIdParam : "";
+  const filters = { search, organizationPartyId: organizationPartyId || undefined, categoryIds, sortBy, sortDirection };
+  const [result, organizations, categories] = await Promise.all([
+    listItems(db, { ...filters, limit: pageSize, offset: (requestedPage - 1) * pageSize }),
+    listItemOrganizationOptions(db),
+    getItemCategories(db),
+  ]);
+  const currentPage = result.total > 0 && (requestedPage - 1) * pageSize >= result.total
+    ? Math.ceil(result.total / pageSize)
+    : requestedPage;
+  const { rows, total, catalogTotal } = currentPage === requestedPage
+    ? result
+    : await listItems(db, { ...filters, limit: pageSize, offset: (currentPage - 1) * pageSize });
 
   return (
     <div className="mt-4">
       {canManage && <div className="mb-4"><ClearAllMasterData target="material" /></div>}
-      <ItemsEnrollmentTable data={rows} total={total} canManage={canManage} search={search} />
+      <ItemsEnrollmentTable
+        data={rows}
+        total={total}
+        catalogTotal={catalogTotal}
+        canManage={canManage}
+        search={search ?? ""}
+        organizations={organizations}
+        categories={categories}
+        page={currentPage}
+        pageSize={pageSize}
+        organizationPartyId={organizationPartyId}
+        categoryIds={categoryIds}
+        sortBy={sortBy}
+        sortDirection={sortDirection}
+      />
     </div>
   );
 }
