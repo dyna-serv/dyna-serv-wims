@@ -1,7 +1,7 @@
 "use client";
 
 
-import { Component, useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -23,12 +23,13 @@ import { Button } from "@/components/ui/Button";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
 import { Modal, ModalBody, ModalFooter } from "./DashboardModal";
 import { Dropdown, DropdownItem, DropdownPopover, DropdownTrigger } from "@/components/ui/boardui/Dropdown";
-import { FlowMovementChart } from "./FlowMovementChart";
+const DashboardChartLoading = () => <div aria-hidden="true" className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" />;
+const FlowMovementChart = dynamic(() => import("./FlowMovementChart").then((module) => module.FlowMovementChart), { loading: DashboardChartLoading });
 import styles from "./CustomizableDashboard.module.css";
-import { DeliveryPerformanceChart } from "./DeliveryPerformanceChart";
-import { LocationOccupancyChart } from "./LocationOccupancyChart";
+const DeliveryPerformanceChart = dynamic(() => import("./DeliveryPerformanceChart").then((module) => module.DeliveryPerformanceChart), { loading: DashboardChartLoading });
+const LocationOccupancyChart = dynamic(() => import("./LocationOccupancyChart").then((module) => module.LocationOccupancyChart), { loading: DashboardChartLoading });
 import { KpiGrid } from "./KpiGrid";
-import { WeeklyTrendChart, type WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
+import type { WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
 import type { Layout as GridLayout } from "react-grid-layout";
 import type {
   DeliveryPerformanceDatum,
@@ -78,6 +79,10 @@ const ActivityCalendarWidget = dynamic(
 const PersonalRemindersWidget = dynamic(
   () => import("./PersonalRemindersWidget").then((module) => module.PersonalRemindersWidget),
   { ssr: false, loading: () => <div className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" role="status">Loading your reminders</div> },
+);
+const WeeklyTrendChart = dynamic(
+  () => import("@/components/analytics/WeeklyTrendChart").then((module) => module.WeeklyTrendChart),
+  { loading: DashboardChartLoading },
 );
 
 /** Catch a failed editor chunk import as well as errors inside the grid itself. */
@@ -438,6 +443,41 @@ function WidgetContent({
 function ActivityList({ title, items, empty, format = "activity", limit = 10 }: { title: string; items: Props["recentActivity"]; empty: string; format?: string; limit?: number }) {
   if (format === "table") return <div className="overflow-x-auto rounded-xl border border-border bg-surface-white shadow-elevation-1"><table className="w-full border-collapse text-left font-body text-[14px] leading-5"><caption className="px-4 py-3 text-left font-body text-[14px] leading-5 font-semibold text-on-surface">{title}</caption><thead><tr className="border-y border-border bg-surface-light-grey"><th scope="col" className="px-4 py-3">Activity</th><th scope="col" className="px-4 py-3">Time</th></tr></thead><tbody>{items.length ? items.slice(0, limit).map((item) => <tr key={item.id} className="border-b border-border"><td className="px-4 py-3 text-on-surface">{item.description}</td><td className="px-4 py-3 text-text-grey">{item.timestamp ? new Date(item.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—"}</td></tr>) : <tr><td colSpan={2} className="px-4 py-3 text-text-grey">{empty}</td></tr>}</tbody></table></div>;
     return <section className={`min-w-0 rounded-xl border border-border bg-surface-white p-4 shadow-elevation-1 ${styles.activityList}`}><div className="flex min-w-0 items-center gap-2"><Activity size={18} className="shrink-0 text-brand-navy" aria-hidden="true" /><h2 className="min-w-0 wrap-break-word font-body text-[14px] leading-5 font-semibold text-on-surface">{title}</h2></div>{items.length ? <ol className="mt-3 divide-y divide-border">{items.slice(0, limit).map((item) => <li key={item.id} className={`${styles.activityRow} py-3 first:pt-0 last:pb-0`}><span className={`${styles.activityDescription} font-body text-[14px] leading-5 text-on-surface`}>{item.description}</span>{item.timestamp && <time className={`${styles.activityTime} font-body text-[12px] leading-4 tabular-nums text-text-grey`} dateTime={item.timestamp}>{new Date(item.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>}</li>)}</ol> : <p className="mt-3 font-body text-[14px] leading-5 text-text-grey">{empty}</p>}</section>;
+}
+
+function DeferredWidgetBody({ children, defer }: { children: ReactNode; defer: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!defer) {
+      setReady(true);
+      return;
+    }
+
+    const element = host.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setReady(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setReady(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "400px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [defer]);
+
+  return (
+    <div ref={host} onFocusCapture={() => setReady(true)} aria-busy={defer && !ready}>
+      {ready || !defer
+        ? children
+        : <div aria-hidden="true" className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" />}
+    </div>
+  );
 }
 
 export function CustomizableDashboard({
@@ -870,7 +910,7 @@ export function CustomizableDashboard({
             {pendingRevision ? <p role="status" className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Layout saved. Refresh the dashboard if data does not appear.</p>
               : isEditing && !configuration.widgets.some((saved) => saved.instanceId === widget.instanceId && widgetDataSettings(saved.settings) === widgetDataSettings(widget.settings))
                 ? <p className="rounded-xl border border-border bg-surface-white p-4 text-[14px] leading-5 text-text-grey">Save changes to load this widget.</p>
-                : <WidgetContent widget={widget} compactFeatured={!isEditing && (widget.widgetKey === "activity-calendar" || widget.widgetKey === "actionable-alerts")} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} deliveryPerformance={deliveryPerformance} unavailableWidgets={unavailableWidgets} recentActivity={recentActivity} weeklyTrendData={weeklyTrendData} monthlyOutgoingQty={monthlyOutgoingQty} widgetData={widgetData} quickLinks={quickLinks} productivityData={productivityData} />}
+                : <DeferredWidgetBody defer={!isEditing && ["weekly-outgoing-trend", "location-occupancy", "movement-trend", "delivery-performance"].includes(widget.widgetKey)}><WidgetContent widget={widget} compactFeatured={!isEditing && (widget.widgetKey === "activity-calendar" || widget.widgetKey === "actionable-alerts")} hasReceivingAccess={hasReceivingAccess} hasPickListAccess={hasPickListAccess} hasReportingAccess={hasReportingAccess} openWrrs={openWrrs} openPickLists={openPickLists} kpis={kpis} flowData={flowData} occupancyData={occupancyData} deliveryPerformance={deliveryPerformance} unavailableWidgets={unavailableWidgets} recentActivity={recentActivity} weeklyTrendData={weeklyTrendData} monthlyOutgoingQty={monthlyOutgoingQty} widgetData={widgetData} quickLinks={quickLinks} productivityData={productivityData} /></DeferredWidgetBody>}
           </div>
         </div>
       </div>

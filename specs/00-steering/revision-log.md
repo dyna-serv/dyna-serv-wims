@@ -4965,3 +4965,14 @@ Reviewed the approved 2026-12-19 Receiving capacity-only decision, Apple HIG
 Feedback and Accessibility, and local `/ui-ux-pro-max` guidance. Applied clear
 CBM and slot capacity feedback as responsive web patterns; no Apple-platform
 conformance is claimed.
+
+## 2026-12-26 — Landing page load-time optimization
+
+The authenticated layout and landing page now share a request-scoped
+authorization resolver, avoiding duplicate session/grant/scope reads during
+the same render without caching identity or permissions across requests.
+Dashboard chart modules are split from the route's main client bundle and
+offscreen chart widgets load as they approach the viewport; keyboard focus
+also activates a deferred widget. Dashboard data and authorization contracts
+are unchanged. Production build and TypeScript checks passed; the Office
+landing tests passed.

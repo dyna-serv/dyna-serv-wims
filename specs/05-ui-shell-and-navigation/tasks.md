@@ -125,6 +125,19 @@ Testing: Unit and E2E tests for `/` rendering under floor, office, and Organizat
 - [x] Implement office-surface-only `<ActivityHeatmap>` widget imported from `16-reporting-and-analytics`, gated by `reporting.read` at widget level; omit entirely for floor sessions and sessions lacking `reporting.read`. (Confirmed already satisfied: `HomeDashboardHeatmapSection`, gated by `hasReportingAccess`.)
 - [x] Verify `/` never displays financial/margin KPI cards (reserved for `/reports`). (Fixed this session: Low Stock Items card was gated on the wrong capability, `reporting.financial_read` instead of `reporting.read` — corrected and design-system-auditor verified PASS.)
 
+### Landing page load-time optimization — 2026-12-26
+
+Status: Approved. Product Owner approval: User, explicit request to address
+slow website loading, 2026-12-26. Technical/design sign-off: System; changes
+preserve route authorization and dashboard behavior.
+
+- [x] Share one page authorization resolver across the authenticated layout
+  and child page for the current React server request only.
+- [x] Split dashboard chart code and defer offscreen chart widgets until they
+  approach the viewport; focus loads a deferred widget for keyboard and screen
+  reader navigation.
+- [x] Verify production build/type checking and the Office landing tests.
+
 ## Testing matrix
 
 ### Unit tests (Vitest)

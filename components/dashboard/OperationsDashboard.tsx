@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { DashboardHeader, type DateHorizon } from "./DashboardHeader";
 import { KpiGrid } from "./KpiGrid";
-import { FlowMovementChart } from "./FlowMovementChart";
-import { DeliveryPerformanceChart } from "./DeliveryPerformanceChart";
-import { LocationOccupancyChart } from "./LocationOccupancyChart";
+const DashboardChartLoading = () => <div aria-hidden="true" className="min-h-48 animate-pulse rounded-xl bg-surface-light-grey" />;
+const FlowMovementChart = dynamic(() => import("./FlowMovementChart").then((module) => module.FlowMovementChart), { loading: DashboardChartLoading });
+const DeliveryPerformanceChart = dynamic(() => import("./DeliveryPerformanceChart").then((module) => module.DeliveryPerformanceChart), { loading: DashboardChartLoading });
+const LocationOccupancyChart = dynamic(() => import("./LocationOccupancyChart").then((module) => module.LocationOccupancyChart), { loading: DashboardChartLoading });
 import { useRouter } from "next/navigation";
 import type {
   DashboardKpiData,

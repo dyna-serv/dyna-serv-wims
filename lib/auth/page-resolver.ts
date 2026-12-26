@@ -11,6 +11,7 @@
 //   lib/supabase/server.ts — createClient (SSR-safe)
 
 import { and, eq, gt, isNull, lte, or } from "drizzle-orm";
+import { cache } from "react";
 import { createRequestAuthorizationResolver } from "@/lib/rbac/session";
 import type { RawAuthorizationRecord } from "@/lib/rbac/session";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
@@ -114,7 +115,10 @@ async function loadAuthorizationRecordViaSupabase(
   };
 }
 
-export async function createPageResolver() {
+// The authenticated layout and its page both need the same request context.
+// React.cache shares one resolver during that Server Component render, avoiding
+// a second session/grants/scope database read without caching across requests.
+export const createPageResolver = cache(async function createPageResolver() {
   return createRequestAuthorizationResolver({
     getAuthenticatedSession,
 
@@ -206,4 +210,4 @@ export async function createPageResolver() {
       }
     },
   });
-}
+});

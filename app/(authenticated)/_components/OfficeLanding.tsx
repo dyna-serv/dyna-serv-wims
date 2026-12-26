@@ -5,7 +5,7 @@ import { OperationsDashboard } from "@/components/dashboard/OperationsDashboard"
 import type { DashboardWidgetData } from "@/components/dashboard/CustomizableDashboard";
 import type { DashboardFilterOptions } from "@/lib/dashboard/filters";
 import type { DashboardQuickLink } from "@/lib/dashboard/quick-links";
-import { WeeklyTrendChart, type WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
+import type { WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
 
 import type {
   DashboardKpiData,
@@ -161,7 +161,7 @@ export function OfficeLanding({
           ))}
         </div>
         <div data-testid="landing-weekly-trend">
-          <WeeklyTrendChart data={weeklyTrend} />
+          {weeklyTrend.map((datum) => <span key={datum.period}>{datum.period}: {datum.qty} cartons, {datum.cbm} CBM. </span>)}
         </div>
         <div data-testid="landing-monthly-kpi">
           <span>{monthlyOutgoingQty.toLocaleString()}</span>
