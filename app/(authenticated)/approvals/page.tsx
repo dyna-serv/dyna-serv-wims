@@ -30,6 +30,7 @@ import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { eq, and, isNull, sql } from "drizzle-orm";
 import { ApprovalsFilterableTable } from "./_components/ApprovalsFilterableTable";
+import { tabTriggerClassName } from "@/components/ui/tabStyles";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -326,7 +327,6 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto max-w-container space-y-3">
-      {canRequest && <ApprovalCenterTabs active="review" showMyRequests />}
       {/* ── Page Header ────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-end justify-between gap-2 border-b border-outline-variant/40 pb-2">
         <div>
