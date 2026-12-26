@@ -7,6 +7,8 @@ Status: Approved. Product Owner approval: User, explicit instruction in chat,
 
 - [x] Add short Date first; make Pick List # plain text; compact rows and icons.
 - [x] Show only PDF and preapproval Edit/Delete in the table.
+- [x] Remove the generic table header and loaded-record summary panel while
+      preserving column headers, filters, and pagination.
 - [x] Release reservations atomically when deleting a never-submitted list.
 - [ ] Verify action visibility, row navigation, and server guards in a database
       workflow test. TypeScript, lint, and the focused page test pass.

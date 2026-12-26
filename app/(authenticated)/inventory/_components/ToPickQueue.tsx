@@ -150,6 +150,8 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
           <DataTable
             columns={deletedColumns}
             data={filteredRows}
+            showHeader={false}
+            showRowSummary={false}
             enableGlobalSearch={false}
             initialPageSize={10}
             tableBreakpoint="md"
@@ -199,6 +201,8 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
           <DataTable
             columns={activeColumns}
             data={filteredRows}
+            showHeader={false}
+            showRowSummary={false}
             enableGlobalSearch={false}
             initialPageSize={10}
             tableBreakpoint="md"

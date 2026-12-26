@@ -8,7 +8,7 @@ non-link text. Removed direct picking and approval actions from rows. Rows now
 show PDF, with Edit and Delete only for an unsubmitted draft that has no
 approval record. Delete still uses the existing guarded reservation-release
 command. The table keeps status and filters, uses compact icons and actions,
-and removes duplicate footer text.
+and suppresses the generic title/icon/loaded-record header panel.
 
 Reviewed Apple HIG Lists and Tables, Entering Data, and Accessibility guidance.
 Applied compact table hierarchy, clear timestamps, touch-sized actions, and
