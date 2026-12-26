@@ -42,6 +42,9 @@ export const wrrStatusEnum = pgEnum("wrr_status", [
 
 export const pickListStatusEnum = pgEnum("pick_list_status", [
   "allocated",
+  "for_picking",
+  "pending_dispatch_approval",
+  "for_dispatch",
   "picked",
   "dispatched",
   "cancelled",

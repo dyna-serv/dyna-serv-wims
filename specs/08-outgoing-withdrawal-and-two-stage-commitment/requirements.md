@@ -386,3 +386,14 @@ created, and require a fresh request against current stock.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — route Pick Lists through two queue checkpoints (2026-12-26)
+
+1. An allocated Pick List is shown in the active Pick List queue as **Pending Picking Approval** until an authorized Supervisor approves its current immutable initial snapshot. Approval moves it to **For Picking** in that same active queue; it does not put it in Dispatch.
+2. Warehouse picking remains available from the active Pick List queue after first approval. Completing all required source-pallet picks submits the exact ready snapshot and changes the status to **Pending Dispatch Approval**. Incomplete allocations or unresolved discrepancies block submission.
+3. Second Supervisor approval moves the record to **For Dispatch**, removes it from the active Pick List queue, and makes it available in the existing Dispatch Queue. No Dispatch UI redesign is in scope.
+4. Successful existing QR verification and final dispatch changes status to **Dispatched**, writes Outgoing Ledger/inventory effects exactly once, and moves the Pick List to Archive. Existing archive/deleted behavior remains durable.
+5. Reject decisions require a reason, preserve request/decision history, and keep the Pick List recoverable. Corrected snapshots can be resubmitted; stale approvals and duplicate decisions cannot advance state.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

@@ -5014,3 +5014,18 @@ with no catalog-code or Customer PN fallback. The Pick List snapshot preserves
 the operator's value, including blank. Removed the base-units-per-box helper
 sentence while retaining quantity calculations. This supersedes the
 2026-12-24 identity-field display clarification and is approved in Spec 08.
+
+## 2026-12-26 — Two-stage Pick List approval routing
+
+The Product Owner requested separate Supervisor approvals before warehouse
+picking and before dispatch. Pick Lists remain active through `allocated`,
+`for_picking`, and `pending_dispatch_approval`; only `for_dispatch` appears in
+the existing Dispatch Queue. Successful QR verification changes the list to
+`dispatched` and makes it available in Pick List Archive. Rejections preserve
+decision history and return second-stage requests to picking for correction.
+The Preview database enum and legacy `picked` reconciliation migrations were
+applied to the user-confirmed Preview project. The two existing `picked` rows
+were preserved as `for_picking`; no inventory transaction or record deletion
+occurred. Dispatch UI was left intact. Reviewed Apple HIG Lists and Tables,
+Tab Bars, Feedback, Accessibility, and the local `ui-ux-pro-max` guidance for
+the Pick List and Approval Queue surfaces.

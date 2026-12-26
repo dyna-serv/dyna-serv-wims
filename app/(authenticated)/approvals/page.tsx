@@ -58,7 +58,7 @@ function ApprovalCenterTabs({ active, showMyRequests }: { active: "review" | "mi
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 const APPROVAL_SUCCESS_MESSAGES: Record<string, string> = {
   request_archived: "Approval request archived.",
   expired_archived: "Expired approval requests archived.",
@@ -357,9 +357,23 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           <p className="mt-1 max-w-2xl font-body text-body-sm text-text-grey">
             {showDeleted || showArchived
               ? "Resolved approval requests remain available for review and audit."
-              : "Review FIFO override requests, confirm the target and reason, then record a decision."}
+            : "Review picking, dispatch, and FIFO requests, confirm the details, then record a decision."}
           </p>
         </div>
+
+      {pickListReviewPermission.kind === "authorized" && !showArchived && !showDeleted && (
+        <nav aria-label="Approval types" className="flex flex-wrap gap-2">
+          {[
+            ["pick_list_initial_review", "Picking Approval"],
+            ["pick_list_dispatch_review", "Dispatch Approval"],
+            ["all", "Other approvals"],
+          ].map(([type, label]) => (
+            <Link key={type} href={type === "all" ? "/approvals" : `/approvals?type=${type}`} aria-current={(typeFilter ?? "all") === type ? "page" : undefined} className={`inline-flex min-h-10 items-center rounded-lg border px-3 font-label text-label-sm font-bold ${((typeFilter ?? "all") === type) ? "border-brand-navy bg-brand-navy text-white" : "border-outline-variant/50 bg-surface-white text-on-surface"}`}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
         {/* View Tabs */}
         <nav aria-label="Review queue views" className={`${tabListClassName} min-h-11 gap-5 self-start sm:self-auto`}>

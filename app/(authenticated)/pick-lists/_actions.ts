@@ -150,7 +150,7 @@ export async function deletePickList(formData: FormData) {
   if (pickListId) {
     const [current] = await db.select({ pausedAt: pickLists.pausedAt, status: pickLists.status }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1);
     if (current?.pausedAt) redirect(`/pick-lists/${pickListId}/pick?result=paused_cannot_delete`);
-    if (current?.status === "allocated" || current?.status === "picked") {
+    if (current?.status === "allocated" || current?.status === "for_picking" || current?.status === "pending_dispatch_approval") {
       redirect(`/pick-lists/${pickListId}/pick?result=cancellation_reconciliation_required`);
     }
     await db.update(pickLists).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(pickLists.id, pickListId));

@@ -288,3 +288,20 @@ Approval: Product Owner User; second approver System standing approval conventio
 The canonical model SHALL add `outbound_pallet_discrepancies` linked to one exact outbound manifest line and source row/allocation, with immutable source pallet/content/location snapshots, expected and observed cartons/base quantity, status, actor/time/reason, independent `pick_recovery.approve` decision, request idempotency key, and optimistic version. `outbound_pallet_discrepancy_events` SHALL retain append-only recount and decision history. Count or approval alone SHALL NOT alter inventory or close a case. A single authorized resolver SHALL reconcile the exact source allocation, pallet content, held reservations, and any independently approved FIFO/FEFO alternate atomically. Unidentified extra stock remains blocked until its provenance is verified.
 
 Approval: Product Owner User; second approver System standing approval convention, 2026-12-21. This additive model amendment does not authorize migration application before source-map reconciliation and disposable PostgreSQL replay.
+
+## Approved amendment — Pick List approval lifecycle states (2026-12-26)
+
+The canonical `pick_list_status` SHALL distinguish `allocated` (awaiting first
+review), `for_picking` (first review approved and warehouse picking active),
+`pending_dispatch_approval` (physical picking complete and second review
+pending), `for_dispatch` (second review approved and ready for Dispatch),
+`dispatched`, and `cancelled`. Existing `picked` rows SHALL be preserved and
+reconciled to `for_picking` during migration; no inventory or ledger rows are
+changed by this status reconciliation.
+
+Approval history remains in `approval_requests` and `approval_decisions`.
+Status transitions must be transactional with the corresponding supervisor
+decision and fail closed on stale snapshots.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

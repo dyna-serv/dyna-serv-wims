@@ -45,7 +45,7 @@ export async function openCanonicalOutboundDiscrepancy(
         .from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.operationRequestId, input.operationRequestId)).limit(1);
       if (prior) return { ok: true as const, pickedCartons: 0, remainingDemand: 0, discrepancyId: prior.id, approvalRequestId: prior.approvalRequestId ?? undefined };
       const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, input.pickListId)).limit(1).for("update");
-      if (!list || list.status !== "picked") return fail("pick_list_unavailable", "This pick list is not in its dispatch phase.", "Refresh the pick list and review the current dispatch state.");
+      if (!list || list.status !== "for_dispatch") return fail("pick_list_unavailable", "This pick list is not approved for dispatch.", "Return to the Pick List queue and review its current approval status.");
       if (list.pausedAt) return fail("pick_list_paused", "This pick list is paused. No discrepancy was opened.", "Resume the pick list before continuing dispatch verification.");
       const [line] = await db.select({ line: outboundPalletManifestLines, manifest: outboundPalletManifests })
         .from(outboundPalletManifestLines).innerJoin(outboundPalletManifests, eq(outboundPalletManifests.id, outboundPalletManifestLines.manifestId))
@@ -85,7 +85,7 @@ export async function recordCanonicalOutboundSourceRecount(
       const [prior] = await db.select({ discrepancyId: outboundPalletDiscrepancies.id, goodCartons: outboundPalletDiscrepancies.goodCartons, pickedCartons: outboundPalletDiscrepancies.pickedCartons, damagedCartons: outboundPalletDiscrepancies.damagedCartons, missingCartons: outboundPalletDiscrepancies.missingCartons }).from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.recountRequestId, input.operationRequestId)).limit(1);
       if (prior) return prior.discrepancyId === input.discrepancyId && Number(prior.goodCartons) === input.goodCartons && Number(prior.pickedCartons) === input.pickedCartons && Number(prior.damagedCartons) === input.damagedCartons && Number(prior.missingCartons) === input.missingCartons ? { ok: true as const, pickedCartons: input.goodCartons, remainingDemand: 0 } : fail("request_conflict", "This recount request ID was already used for different evidence.", "Refresh the discrepancy and create a new recount request.");
       const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, input.pickListId)).limit(1).for("update");
-      if (!list || list.status !== "picked") return fail("pick_list_unavailable", "This pick list is no longer in its dispatch phase.", "Refresh and review the current dispatch state.");
+      if (!list || list.status !== "for_dispatch") return fail("pick_list_unavailable", "This pick list is no longer approved for dispatch.", "Refresh and review the current approval state.");
       if (list.pausedAt) return fail("pick_list_paused", "This pick list is paused. The recount was not recorded.", "Resume the pick list before continuing.");
       const [caseRow] = await db.select().from(outboundPalletDiscrepancies).where(and(eq(outboundPalletDiscrepancies.id, input.discrepancyId), eq(outboundPalletDiscrepancies.status, "open"))).limit(1).for("update");
       if (!caseRow) return fail("discrepancy_unavailable", "This discrepancy is no longer open for recount.", "Refresh the case and follow its current review status.");
@@ -124,7 +124,7 @@ export async function resolveCanonicalOutboundSourceDiscrepancy(
       const [replay] = await db.select({ id: outboundPalletDiscrepancies.id, status: outboundPalletDiscrepancies.status }).from(outboundPalletDiscrepancies).where(eq(outboundPalletDiscrepancies.resolutionRequestId, input.operationRequestId)).limit(1);
       if (replay) return replay.id === input.discrepancyId && replay.status === "resolved" ? { ok: true as const, pickedCartons: 0, remainingDemand: 0, discrepancyId: replay.id } : fail("request_conflict", "This resolution request ID was already used.", "Refresh the discrepancy and use a new request ID.");
       const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, input.pickListId)).limit(1).for("update");
-      if (!list || list.status !== "picked") return fail("pick_list_unavailable", "This pick list is no longer in its dispatch phase.", "Refresh and review the current dispatch state.");
+      if (!list || list.status !== "for_dispatch") return fail("pick_list_unavailable", "This pick list is no longer approved for dispatch.", "Refresh and review the current approval state.");
       if (list.pausedAt) return fail("pick_list_paused", "This pick list is paused. The discrepancy was not resolved.", "Resume the pick list before continuing.");
       const [caseRow] = await db.select().from(outboundPalletDiscrepancies).where(and(eq(outboundPalletDiscrepancies.id, input.discrepancyId), eq(outboundPalletDiscrepancies.status, "approved"))).limit(1).for("update");
       if (!caseRow) return fail("approval_required", "The discrepancy has no current independent approval.", "Ask an authorized recovery reviewer to approve the exact recount before resolving it.");
@@ -197,6 +197,7 @@ export async function recordCanonicalPalletPick(
         .limit(1).for("update");
       const row = rows[0];
       if (!row) return fail("allocation_not_found", "This source pallet is not assigned to the pick list.", "Refresh the pick list or ask a supervisor to review the source allocation.");
+      if (row.listStatus !== "for_picking") return fail("invalid_transition", "This Pick List is not open for picking.", "Wait for picking approval or review its current approval status.");
       const a = row.allocation;
       if (!(await currentApprovedPickListReview(db, input.pickListId, "pick_list_initial_review"))) {
         return fail("initial_approval_required", "Supervisor approval is required before picking this list.", "Open the Pick List approval checkpoint and wait for an authorized supervisor.");
@@ -272,7 +273,7 @@ export async function stageCanonicalOutboundPallets(resolver: RequestAuthorizati
       const db = tx.db as Db;
       const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update");
       if (list?.pausedAt) return fail("pick_list_paused", "This pick list is paused. Outbound pallets were not created.", "Resume the pick list before continuing.");
-      if (list?.status !== "picked") return fail("invalid_transition", "Picking must be complete before outbound pallet packing.", "Finish or resolve every source allocation first.");
+      if (list?.status !== "for_dispatch") return fail("invalid_transition", "Supervisor dispatch approval is required before outbound pallet packing.", "Wait for the current dispatch approval before staging outbound pallets.");
       const [unresolved] = await db.select({ id: outboundPalletDiscrepancies.id })
         .from(outboundPalletDiscrepancies)
         .innerJoin(outboundPalletManifestLines, eq(outboundPalletManifestLines.id, outboundPalletDiscrepancies.manifestLineId))

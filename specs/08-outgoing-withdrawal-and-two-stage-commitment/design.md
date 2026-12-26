@@ -162,7 +162,7 @@ picked / dispatch_ready
     │
 ```
 
-**Pick-list status values (reconciled 2026-12-10).** `pick_lists.status` is `allocated | picked | dispatched | cancelled`, matching `01`'s `pick_list_status` enum and `10`'s pick-list status set. `cancelled` was added by `supabase/migrations/0076_material_expiry_policy.sql` for expiry recovery only: it is permitted only while an allocated or picked list holds a reserved lot now blocked by expiry, and it releases that list's commitment in the same transaction (`01` design, "Canonical approved additive expiry model"). It is not a manual cancellation feature; manual cancellation remains out of v1 per the "Option C" decision in `revision-log.md`. The diagram above shows the success path only.
+**Pick-list status values (amended 2026-12-26).** `pick_lists.status` is `allocated | for_picking | pending_dispatch_approval | for_dispatch | dispatched | cancelled`; legacy `picked` is retained only for compatibility and is reconciled to `for_picking`. `allocated` is pending initial Supervisor review; approval changes it to `for_picking`. Warehouse completion submits the immutable actual-pick snapshot and changes it to `pending_dispatch_approval`; Supervisor approval changes it to `for_dispatch`. Only `for_dispatch` enters the existing Dispatch Queue. Successful exact QR verification and the atomic inventory/ledger transaction change it to `dispatched`, which is the Pick List Archive state. Rejection of the second review returns the list to `for_picking` for correction and resubmission. `cancelled` remains reserved for expiry recovery; it is not a manual cancellation feature.
 
 **Pick Lists queue views (2026-12-26).** Open Queue contains undeleted `allocated` lists. Approval of the initial review moves a list to `picked`; that list leaves Open Queue and appears in Archived while remaining active in Dispatch. Other undeleted non-`allocated` lifecycle states also appear in Archived. Soft-deleted lists appear separately in Deleted. These views are derived from `status` and `deleted_at`; they do not change the pick-list lifecycle or dispatch eligibility.
 
@@ -538,3 +538,36 @@ Reviewed current Apple HIG Navigation and Search, Layout, Buttons, and
 Accessibility alongside the WIMS floor design plan and Receiving's staged
 resume screen. Applied as accessible responsive web patterns; no
 Apple-platform conformance is claimed.
+
+## Approved amendment — explicit Pick List status routing (2026-12-26)
+
+Use `allocated` for the initial approval pending state, `for_picking` after the
+first approved review, `pending_dispatch_approval` while the second review is
+pending, and `for_dispatch` after its approval. Approval requests and decisions
+remain the durable review history. First approval atomically changes the list
+from `allocated` to `for_picking`; second approval atomically changes it from
+`pending_dispatch_approval` to `for_dispatch`. Final dispatch accepts only
+`for_dispatch` plus a current matching approved dispatch snapshot, then retains
+its existing exactly-once posting and transitions to `dispatched`.
+
+The active Pick List queue includes allocated, for-picking, and pending-dispatch
+approval work. The existing `/outgoing` Dispatch Queue contains only for-dispatch
+work. The Pick List Archive contains dispatched records. Legacy `picked` rows
+are migrated to `for_picking`, so existing approved work is not lost or exposed
+to Dispatch before second review. No inventory or ledger quantity changes occur
+in this reconciliation.
+
+For approval UI, keep separate Picking Approval and Dispatch Approval views,
+retain Other approvals for existing FIFO/recovery types, and keep existing
+Archive/Deleted history filters. Use 10 rows by default, with search and the
+existing filtering/pagination controls. Dispatch surface and QR flow are not
+redesigned.
+
+Reviewed Apple HIG Lists and Tables, Navigation, Feedback, and Accessibility
+for compact queue scanning, clear stage naming, status and decision feedback,
+and accessible controls. Apply the local `ui-ux-design-plan.md` patterns using
+accessible web semantics and WIMS tokens; no Apple-platform conformance is
+claimed.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

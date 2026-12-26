@@ -43,11 +43,11 @@ async function lifecycle(
       const list = rows[0];
       if (!list) return fail("not_found", "This pick list could not be found.", "Return to the pick list queue and reopen the current list.");
       if (!list.pausedAt) return { ok: true as const, paused: false };
-      if (list.status !== "allocated" && list.status !== "picked") return fail("invalid_transition", "This pick list can no longer be resumed.", "Review its current status in the outgoing queue.");
+      if (!["allocated", "for_picking", "pending_dispatch_approval", "for_dispatch"].includes(list.status)) return fail("invalid_transition", "This pick list can no longer be resumed.", "Review its current status in the Pick List or Dispatch queue.");
 
-      let phase = list.status === "allocated" ? "review" : "picking_or_dispatch";
+      let phase = list.status === "allocated" ? "review" : list.status === "for_dispatch" ? "dispatch" : "picking";
       let progress: Record<string, unknown> = { pickListStatus: list.status };
-      if (list.status === "picked") {
+      if (list.status === "for_picking" || list.status === "pending_dispatch_approval" || list.status === "for_dispatch") {
         const allocations = await db.select({ status: palletPickAllocations.status, reservedQty: palletPickAllocations.quantityReserved, pickedQty: palletPickAllocations.quantityPicked })
           .from(palletPickAllocations)
           .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
@@ -62,7 +62,7 @@ async function lifecycle(
         };
       }
 
-      if (list.status === "picked") {
+      if (list.status === "for_picking" || list.status === "pending_dispatch_approval" || list.status === "for_dispatch") {
         const active = await db.select({ allocationId: palletPickAllocations.id, sourceStatus: pallets.status, palletLocationId: pallets.locationId, allocatedLocationId: palletPickAllocations.sourceLocationId, locationActive: locations.isActive, remainingCartons: palletContents.remainingCartonCount, allocationCartons: palletPickAllocations.cartonsReserved, pickedCartons: palletPickAllocations.cartonsPicked, expiryDate: lots.expiryDate, expiryPolicy: items.expiryPolicy, lotStatus: lots.status, isPerishable: items.isPerishable })
           .from(palletPickAllocations)
           .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))

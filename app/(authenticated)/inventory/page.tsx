@@ -449,7 +449,7 @@ async function PickListsTab({ createdPickListId, view, canGenerate }: { createdP
   const isDeleted = view === "deleted";
   const isArchived = view === "archived";
   const { rows } = await listPickLists(db, {
-    limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: "allocated" }),
+    limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: ["allocated", "for_picking", "pending_dispatch_approval"] }),
   });
 
   return (
@@ -517,7 +517,7 @@ async function PickListsTab({ createdPickListId, view, canGenerate }: { createdP
                       Pick list created and added to the To Pick Queue.
                     </h3>
                     <p className="mt-0.5 font-body text-body-xs text-text-grey">
-                      The list is active in the To Pick Queue. Review or print the PDF, then approve it to move it to Dispatch. Create a replacement draft for corrections.
+                      The list is active in the Open Queue for Supervisor picking approval. After approval, the warehouse completes picking and requests dispatch approval.
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <Link

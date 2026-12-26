@@ -21,7 +21,7 @@ const pickedRow: PickListRow = {
   ...allocatedRow,
   id: "pick-ready",
   pickListNumber: "PL-PICKED-001",
-  status: "picked",
+  status: "for_dispatch",
 };
 
 describe("PickQueueSection", () => {
@@ -39,7 +39,7 @@ describe("PickQueueSection", () => {
     expect(screen.queryByRole("link", { name: /^dispatch/i })).not.toBeInTheDocument();
   });
 
-  it("keeps picked work in a dedicated To Dispatch queue", () => {
+  it("keeps second-stage-approved work in a dedicated To Dispatch queue", () => {
     render(<PickQueueSection mode="dispatch" rows={[pickedRow]} canExecute />);
 
     expect(screen.getByRole("heading", { name: "To Dispatch" })).toBeInTheDocument();

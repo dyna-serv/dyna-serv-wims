@@ -31,6 +31,8 @@ import { pallets } from "@/lib/db/schema/pallets";
 import { pickLists } from "@/lib/db/schema/pick_lists";
 import { getPickListReviewSnapshot, reviewSnapshotMatches } from "@/lib/approval/pick-list-review";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
+import { pickListStatusAfterReview } from "@/lib/approval/pick-list-status";
+import type { PickListReviewType } from "@/lib/approval/pick-list-review";
 import { commitWithdrawal } from "@/lib/actions/withdrawals";
 
 const defaultRlsDeps: RlsTransactionDeps = {
@@ -136,7 +138,7 @@ async function recordDecision(
   let pickListReviewListStatus: string | undefined;
   if (isPickListReview) {
     const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, request.targetResourceId ?? "")).limit(1).for("update");
-    const expectedStatus = request.approvalType === "pick_list_initial_review" ? ["allocated", "picked"] : ["picked"];
+    const expectedStatus = request.approvalType === "pick_list_initial_review" ? ["allocated"] : ["pending_dispatch_approval"];
     const currentSnapshot = await getPickListReviewSnapshot(db, request.targetResourceId ?? "", request.approvalType as "pick_list_initial_review" | "pick_list_dispatch_review");
     if (!list || !expectedStatus.includes(list.status) || list.pausedAt || !currentSnapshot || !reviewSnapshotMatches(currentSnapshot, request.targetSnapshot)) {
       return { ok: false, error: "This Pick List changed after review was requested. Refresh the workflow and submit a current review request." };
@@ -185,10 +187,13 @@ async function recordDecision(
   // Apply the first approval projection only after all decision guards pass.
   // The request and Pick List are locked above, so a failed projection returns
   // before any append-only decision or request state is written.
-  if (isPickListReview && request.approvalType === "pick_list_initial_review" && outcome === "approved") {
-    const [updated] = await db.update(pickLists).set({ ...(pickListReviewListStatus === "allocated" ? { status: "picked" as const } : {}), approvedAt: new Date(), approvedByUserId: reviewerUserId, updatedAt: new Date() })
-      .where(and(eq(pickLists.id, request.targetResourceId ?? ""), eq(pickLists.status, pickListReviewListStatus as "allocated" | "picked"))).returning({ id: pickLists.id });
-    if (!updated) return { ok: false, error: "This Pick List changed while approval was being recorded. Refresh and review it again." };
+  if (isPickListReview) {
+    const nextPickListStatus = pickListStatusAfterReview(request.approvalType as PickListReviewType, outcome);
+    if (nextPickListStatus) {
+      const [updated] = await db.update(pickLists).set({ status: nextPickListStatus, ...(request.approvalType === "pick_list_initial_review" && outcome === "approved" ? { approvedAt: new Date(), approvedByUserId: reviewerUserId } : {}), updatedAt: new Date() })
+        .where(and(eq(pickLists.id, request.targetResourceId ?? ""), eq(pickLists.status, pickListReviewListStatus as "allocated" | "pending_dispatch_approval"))).returning({ id: pickLists.id });
+      if (!updated) return { ok: false, error: "This Pick List changed while approval was being recorded. Refresh and review it again." };
+    }
   }
 
   // INSERT decision row (append-only — no UPDATE path for ordinary sessions)

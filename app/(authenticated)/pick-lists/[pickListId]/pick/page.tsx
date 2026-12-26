@@ -33,7 +33,8 @@ export default async function PickListApprovalPage({ params, searchParams }: Pag
 
   const pickList = await getPickList(db, pickListId);
   if (!pickList) notFound();
-  if (pickList.status === "picked") redirect(`/pick-lists/${pickListId}/pick/pallets`);
+  if (pickList.status === "for_picking" || pickList.status === "pending_dispatch_approval") redirect(`/pick-lists/${pickListId}/pick/pallets`);
+  if (pickList.status === "for_dispatch") redirect(`/pick-lists/${pickListId}/dispatch`);
   if (pickList.status === "dispatched") redirect("/outgoing");
   if (pickList.status !== "allocated") notFound();
 

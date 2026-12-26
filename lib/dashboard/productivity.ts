@@ -53,8 +53,8 @@ function queue(rows: Row[], kind: "approval" | "inspection" | "discrepancy" | "p
       const label = String(row.label);
       const href = kind === "approval" ? `/approvals/${id}` : kind === "inspection" ? `/inspection/${id}`
         : kind === "discrepancy" ? `/receiving/${String(row.wrr_id)}`
-        : row.status === "allocated" && canPick ? `/pick-lists/${id}/pick`
-        : row.status === "picked" && canDispatch ? `/pick-lists/${id}/dispatch` : `/pick-lists/${id}/print`;
+        : (row.status === "allocated" || row.status === "for_picking") && canPick ? `/pick-lists/${id}/pick`
+        : row.status === "for_dispatch" && canDispatch ? `/pick-lists/${id}/dispatch` : `/pick-lists/${id}/print`;
       return { id, label, href };
     }),
   };

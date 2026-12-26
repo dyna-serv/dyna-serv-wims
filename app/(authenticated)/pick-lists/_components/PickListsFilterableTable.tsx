@@ -12,6 +12,9 @@ import { useEnrollmentTableSearch } from "@/components/tables/useEnrollmentTable
 
 const STATUS_CLASSES: Record<string, string> = {
   allocated: "bg-status-pending/15 text-status-pending",
+  for_picking: "bg-brand-navy/15 text-brand-navy",
+  pending_dispatch_approval: "bg-status-pending/15 text-status-pending",
+  for_dispatch: "bg-status-available/15 text-status-available",
   picked: "bg-brand-navy/15 text-brand-navy",
   dispatched: "bg-status-available/15 text-status-available",
 };
@@ -23,6 +26,14 @@ const FLOW_LABELS: Record<string, string> = {
 };
 
 function statusLabel(status: string) {
+  const labels: Record<string, string> = {
+    allocated: "Pending Picking Approval",
+    for_picking: "For Picking",
+    pending_dispatch_approval: "Pending Dispatch Approval",
+    for_dispatch: "For Dispatch",
+    dispatched: "Dispatched",
+  };
+  if (labels[status]) return labels[status];
   return status.replace(/_/g, " ").toUpperCase();
 }
 
@@ -30,12 +41,15 @@ function PickListAction({
   row,
   canExecute,
   deleted,
+  archived = false,
 }: {
   row: PickListRow;
   canExecute: boolean;
   deleted: boolean;
+  archived?: boolean;
 }) {
   if (deleted) return <span className="font-body text-body-sm text-text-grey">Deleted</span>;
+  if (archived || row.status === "dispatched") return <Link href={`/pick-lists/${row.id}/dispatch`} className="font-label text-label-sm font-bold text-brand-navy">View more</Link>;
 
   return (
     <div className="flex flex-wrap justify-end gap-2">
@@ -51,16 +65,22 @@ function PickListAction({
           href={`/pick-lists/${row.id}/pick`}
           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
-          Review &amp; Approve
+          Request Picking Approval
           <ArrowRight size={14} aria-hidden="true" />
         </Link>
       )}
-      {row.status === "picked" && (
+      {(row.status === "for_picking" || row.status === "pending_dispatch_approval") && (
+        <Link href={`/pick-lists/${row.id}/pick/pallets`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+          {row.status === "for_picking" ? "Continue Picking" : "Review Pending Approval"}
+          <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      )}
+      {row.status === "for_dispatch" && (
         <Link
           href={`/pick-lists/${row.id}/dispatch`}
           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-navy px-3 font-label text-label-xs font-bold text-white shadow-xs hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
-          Dispatch
+          For Dispatch
           <ArrowRight size={14} aria-hidden="true" />
         </Link>
       )}
@@ -113,9 +133,10 @@ interface Props {
   total: number;
   canExecute: boolean;
   isDeleted: boolean;
+  isArchived?: boolean;
 }
 
-export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, search = "", pageIndex = 0, pageSize = 25, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
+export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, isArchived = false, search = "", pageIndex = 0, pageSize = 10, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
   search?: string; pageIndex?: number; pageSize?: number; sorting?: SortingState; filters?: ColumnFiltersState;
 }) {
   const pathname = usePathname();
@@ -187,9 +208,9 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, s
       header: "Actions",
       enableSorting: false,
       meta: { align: "right" },
-      cell: (info) => <PickListAction row={info.row.original} canExecute={canExecute} deleted={isDeleted} />,
+      cell: (info) => <PickListAction row={info.row.original} canExecute={canExecute} deleted={isDeleted} archived={isArchived} />,
     },
-  ], [canExecute, formatDateTime, isDeleted]);
+  ], [canExecute, formatDateTime, isDeleted, isArchived]);
 
   return (
     <DataTable
@@ -207,7 +228,7 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, s
         onClearAll: () => updateQuery({ filters: null, search: null, page: "1" }),
       }}
       showRowSummary={false}
-      title={isDeleted ? "Deleted Pick Lists" : "Open Pick Lists"}
+      title={isDeleted ? "Deleted Pick Lists" : isArchived ? "Archived Pick Lists" : "Open Pick Lists"}
       subtitle="Review pick list status, recipient, inventory model, and created date."
       searchLabel="Search pick lists"
       searchPlaceholder="Search by pick list, recipient, model, or status…"
@@ -215,7 +236,7 @@ export function PickListsFilterableTable({ rows, total, canExecute, isDeleted, s
       initialPageSize={10}
       tableBreakpoint="md"
       stickyColumnIds={["pickListNumber"]}
-      emptyMessage={isDeleted ? "No deleted pick lists are available." : "No pick lists are available."}
+      emptyMessage={isDeleted ? "No deleted pick lists are available." : isArchived ? "No dispatched pick lists are archived yet." : "No pick lists are available."}
       renderMobileCard={({ row }) => (
         <PickListCard row={row} canExecute={canExecute} deleted={isDeleted} formatDate={formatDate} />
       )}

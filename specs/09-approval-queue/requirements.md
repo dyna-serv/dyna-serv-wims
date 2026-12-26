@@ -135,3 +135,17 @@ second approver System standing approval convention, 2026-12-24.
 
 Product Owner approval: explicit request to complete the approved Spec 08
 workflow in conversation, 2026-12-21. System standing second sign-off applies.
+
+## Approved amendment — stage-specific Pick List review tabs (2026-12-26)
+
+The review queue SHALL offer separate **Picking Approval** and **Dispatch
+Approval** views, preserving existing FIFO and recovery approvals under an
+Other approvals view and existing Archive/Deleted filters. Pick List approval
+detail SHALL expose requested/actual item quantities, source pallets, decision
+history, reviewer, time, outcome, and remarks. Only `pick_list.approve`
+Supervisors may approve or reject either checkpoint. Rejection requires a
+reason. Review pagination defaults to 10 rows and keeps search/filter state
+within its stage view.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

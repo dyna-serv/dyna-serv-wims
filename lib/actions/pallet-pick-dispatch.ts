@@ -56,6 +56,7 @@ export async function recordPalletPick(
       const priorResult = priorRequest[0]?.eventData?.result as Result | undefined;
       if (priorResult) return priorResult;
       if (row.pausedAt) return failure("pick_list_paused", "This pick list is paused. No pick quantity was recorded.", "Resume the pick list before continuing.");
+      if (row.listStatus !== "for_picking") return failure("invalid_transition", "This Pick List is not open for picking.", "Wait for picking approval or review the current Pick List status.");
       if (allocation.status === "picked" && allocation.pickedQty === allocation.allocatedQty) return { ok: true as const, pickedCartons: allocation.cartonCount, remainingDemand: 0 };
       if (row.listStatus !== "picked" || !["reserved", "partially_picked"].includes(allocation.status)) return failure("invalid_transition", "This source allocation is no longer awaiting a pick.", "Refresh to load the current allocation and exception status.");
       if (row.pallet.status !== "active" || String(row.pallet.locationId) !== allocation.locationId || row.locationActive !== true) return failure("source_unavailable", "The reserved source pallet is no longer active at its listed position.", "Stop picking this allocation and ask a supervisor to review the source.");
@@ -111,7 +112,7 @@ export async function stageOutboundPallet(
       const db = tx.db as Db;
       const list = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update");
       if (list[0]?.pausedAt) return failure("pick_list_paused", "This pick list is paused. Outbound pallets were not created.", "Resume the pick list before continuing.");
-      if (list[0]?.status !== "picked") return failure("invalid_transition", "Picking must be completed before outbound pallet packing.", "Finish or resolve every source allocation first.");
+      if (list[0]?.status !== "for_dispatch") return failure("invalid_transition", "Supervisor dispatch approval is required before outbound pallet packing.", "Wait for the current dispatch approval before staging outbound pallets.");
       // Recheck after locking the pick-list header so concurrent stage requests
       // serialize and return the original outbound set instead of duplicating it.
       const existing = await db.select({ palletId: pallets.palletId }).from(dispatchPalletManifests).innerJoin(pallets, eq(pallets.id, dispatchPalletManifests.palletId)).where(and(eq(dispatchPalletManifests.pickListId, pickListId), inArray(dispatchPalletManifests.status, ["staged", "verified", "dispatched"]))).limit(1);

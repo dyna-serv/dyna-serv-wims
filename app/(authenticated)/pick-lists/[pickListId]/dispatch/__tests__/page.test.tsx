@@ -13,6 +13,7 @@ describe("DispatchConfirmationPage", () => {
     const source = pageSource();
     expect(mod.default.name).toBe("DispatchConfirmationPage");
     expect(source).toContain('if (pickList.status === "allocated") redirect(`/pick-lists/${pickListId}/pick`)');
+    expect(source).toContain('pickList.status !== "for_dispatch"');
     expect(source).toContain("evaluatePalletPickReadiness");
   });
 

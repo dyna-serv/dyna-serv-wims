@@ -313,7 +313,7 @@ export async function listPickLists(
   opts: {
     limit: number;
     offset: number;
-    status?: string;
+    status?: string | string[];
     archived?: boolean;
     deleted?: boolean;
     search?: string;
@@ -350,14 +350,15 @@ export async function listPickLists(
     .leftJoin(parties, eq(parties.id, pickLists.customerPartyId))
     .leftJoin(endCustomerParties, eq(endCustomerParties.id, pickLists.endCustomerPartyId));
 
-  const statusFilter = opts.status
-    ? eq(pickLists.status, opts.status as "allocated" | "picked" | "dispatched")
+  const statusValues = Array.isArray(opts.status) ? opts.status : opts.status ? [opts.status] : [];
+  const statusFilter = statusValues.length
+    ? inArray(pickLists.status, statusValues as Array<"allocated" | "for_picking" | "pending_dispatch_approval" | "for_dispatch" | "picked" | "dispatched" | "cancelled">)
     : undefined;
   const lifecycleFilter = opts.deleted
     ? sql`${pickLists.deletedAt} IS NOT NULL`
     : opts.archived
-      ? and(sql`${pickLists.deletedAt} IS NULL`, sql`${pickLists.status} <> 'allocated'`)
-      : and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "allocated"));
+      ? and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "dispatched"))
+      : and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, ["allocated", "for_picking", "pending_dispatch_approval"]));
   const conditions = [lifecycleFilter, statusFilter];
   const search = opts.search?.trim();
   if (search) conditions.push(or(
@@ -367,7 +368,7 @@ export async function listPickLists(
   ));
   for (const filter of opts.filters ?? []) {
     const values = Array.isArray(filter.value) ? filter.value.filter((value): value is string => typeof value === "string") : [];
-    if (filter.id === "status" && values.length) conditions.push(inArray(pickLists.status, values as Array<"allocated" | "picked" | "dispatched">));
+    if (filter.id === "status" && values.length) conditions.push(inArray(pickLists.status, values as Array<"allocated" | "for_picking" | "pending_dispatch_approval" | "for_dispatch" | "picked" | "dispatched" | "cancelled">));
     else if (filter.id === "flowType" && values.length) conditions.push(inArray(pickLists.flowType, values as Array<"vmi" | "trading" | "supplies">));
     else if (filter.id === "pickListNumber" || filter.id === "recipient") {
       const pattern = textFilterPattern(filter.value);
@@ -654,7 +655,6 @@ export type DeliveryReceiptStatus = "missing" | "uploaded";
 // R9.3: "ledger SHALL support date... filters" — v1 shipped without it;
 // added 2026-08-19 (user request: date-range filter on read-only pages).
 function buildPickLedgerFilter(dateRange?: LedgerDateRange, deliveryReceiptStatus?: DeliveryReceiptStatus) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pickFilter = eq(inventoryTransactions.movementType, "pick");
   let filter = dateRange ? and(
     pickFilter,

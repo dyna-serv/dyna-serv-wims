@@ -232,3 +232,12 @@ second approver System standing approval convention, 2026-12-24.
       explain a stock-change failure without claiming a Pick List exists.
 - [x] Product Owner approval — User, explicit instruction, 2026-12-26.
 - [x] Technical approval — System standing approval convention, 2026-12-26.
+
+## Approved amendment — stage-specific Pick List approval queue (2026-12-26)
+
+- [ ] Add Picking Approval and Dispatch Approval tabs, retaining Other approvals and Archive/Deleted views.
+- [ ] Default to 10 rows and preserve searchable, filtered, paginated request details.
+- [ ] Verify Supervisor-only approval/rejection, required reject reason, immutable history, and stage routing after each decision.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

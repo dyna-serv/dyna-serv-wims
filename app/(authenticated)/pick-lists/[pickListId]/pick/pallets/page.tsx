@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Package, Truck } from "@/components/ui/icons";
+import { ArrowLeft, Package } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -22,8 +22,9 @@ export default async function PalletPickPage({ params, searchParams }: { params:
   const list = await getPickList(db, pickListId);
   if (!list) notFound();
   if (list.status === "allocated") redirect(`/pick-lists/${pickListId}/pick`);
+  if (list.status === "for_dispatch") redirect(`/pick-lists/${pickListId}/dispatch`);
   if (list.status === "dispatched") redirect("/outgoing");
-  if (list.status !== "picked") notFound();
+  if (list.status !== "for_picking" && list.status !== "pending_dispatch_approval") notFound();
   const board = await getPalletPickBoard(db, pickListId);
   const remainingAtSource = (entry: (typeof board)[number]) => Math.max(0, entry.allocatedCartons - entry.pickedCartons - entry.releasedCartons);
   const unresolved = board.some((entry) => entry.status === "short" && remainingAtSource(entry) > 0);

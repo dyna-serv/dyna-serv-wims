@@ -28,7 +28,8 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   const pickList = await getPickList(db, pickListId);
   if (!pickList) notFound();
   if (pickList.status === "allocated") redirect(`/pick-lists/${pickListId}/pick`);
-  if (pickList.status !== "picked" && pickList.status !== "dispatched" && pickList.status !== "cancelled") redirect(`/pick-lists/${pickListId}/pick/pallets`);
+  if (pickList.status === "for_picking" || pickList.status === "pending_dispatch_approval") redirect(`/pick-lists/${pickListId}/pick/pallets`);
+  if (pickList.status !== "for_dispatch" && pickList.status !== "dispatched" && pickList.status !== "cancelled") redirect(`/pick-lists/${pickListId}/pick/pallets`);
 
   const [items, board] = await Promise.all([
     getPickListItems(db, pickListId),
@@ -39,7 +40,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
   // Dispatch is the completion step. When physical source allocations still
   // need confirmation, take the operator straight back to the scan surface
   // instead of presenting a dead-end blocked panel.
-  if (pickList.status === "picked") {
+  if (pickList.status === "for_dispatch") {
     const scanReadiness = evaluatePalletPickReadiness(
       board.map((row) => ({ pickListItemId: row.pickListItemId, itemCode: row.customerItemCode, itemName: row.itemName, palletId: row.palletId, status: row.status, reservedCartons: row.allocatedCartons, pickedCartons: row.pickedCartons, releasedCartons: row.releasedCartons, reservedUnits: row.allocatedUnits, pickedUnits: row.pickedUnits })),
       items.map((line) => ({ id: line.id, itemCode: line.customerItemCode ?? line.itemId, qty: line.qty })),
@@ -60,7 +61,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     const actionPermission = await requirePermission(actionResolver, "dispatch.execute");
     if (actionPermission.kind !== "authorized") return { ok: false, message: "You cannot verify source pallets for this Pick List.", nextAction: "Ask a supervisor to review dispatch access." };
     const currentPickList = await getPickList(db, pickListId);
-    if (!currentPickList || currentPickList.status !== "picked" || currentPickList.pausedAt) return { ok: false, message: "This Pick List is not ready for source-pallet verification.", nextAction: "Return to Picking and refresh its current status." };
+    if (!currentPickList || currentPickList.status !== "for_dispatch" || currentPickList.pausedAt) return { ok: false, message: "This Pick List is not approved for dispatch verification.", nextAction: "Return to the Pick List queue and refresh its current approval status." };
     const currentBoard = await getPalletPickBoard(db, pickListId);
     const matched = currentBoard.some((row) => normalisePalletId(row.palletId) === normalisePalletId(palletId) && row.pickedCartons > 0);
     if (!matched) return { ok: false, message: "This Pallet ID is not assigned to the picked allocations in this Pick List.", nextAction: "Scan one of the listed source Pallet IDs." };
@@ -83,6 +84,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     });
     if (dispatched.ok || dispatched.errors[0] === "already_dispatched") {
       revalidatePath("/outgoing");
+      revalidatePath("/pick-lists");
       revalidatePath(`/pick-lists/${pickListId}/dispatch`);
       redirect(`/pick-lists/${pickListId}/dispatch?result=dispatched`);
     }
@@ -95,6 +97,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     if (!released.ok) redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=${encodeURIComponent(released.errors[0] ?? "release_failed")}`);
     revalidatePath("/outgoing");
     revalidatePath("/inventory");
+    revalidatePath("/pick-lists");
     redirect(`/pick-lists/${pickListId}/dispatch?result=released`);
   }
 

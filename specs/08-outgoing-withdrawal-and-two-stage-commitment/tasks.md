@@ -514,3 +514,14 @@ specification approval.
 
 Implementation and browser verification evidence remain distinct from this
 specification approval.
+
+## Approved amendment — explicit Pick List approval routing (2026-12-26)
+
+- [ ] Add distinct `for_picking`, `pending_dispatch_approval`, and `for_dispatch` status transitions while retaining current item/pallet/quantity relationships.
+- [ ] Keep initial-approved and second-review-pending lists in the active Pick List queue; expose Complete Picking and stage badges.
+- [ ] Transition to the existing Dispatch Queue only after current second-stage approval; require `for_dispatch` in final dispatch.
+- [ ] Archive only after successful final QR verification/dispatch; preserve exactly-once inventory and Outgoing Ledger behavior.
+- [ ] Verify approved/rejected/corrected/resubmitted paths, duplicate/replay prevention, and legacy status reconciliation.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

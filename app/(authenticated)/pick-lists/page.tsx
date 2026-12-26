@@ -30,10 +30,11 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
   const canExecute = executePermission.kind === "authorized";
   const { tab, search, page: pageParam, pageSize: pageSizeParam, sort, direction, filters: filtersParam } = await searchParams;
   const isDeleted = tab === "deleted";
+  const isArchived = tab === "archived";
   const parsedPage = Number(pageParam ?? 1);
   const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 100_000) : 1;
-  const parsedPageSize = Number(pageSizeParam ?? 25);
-  const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 25;
+  const parsedPageSize = Number(pageSizeParam ?? 10);
+  const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 10;
   const validSorts = new Set(["pickListNumber", "status", "flowType", "recipient", "createdAt"]);
   const sorting: SortingState = [{ id: sort && validSorts.has(sort) ? sort : "createdAt", desc: direction === "desc" }];
   const filters = parsePickListFilters(filtersParam);
@@ -43,7 +44,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
     search,
     filters,
     sorting: sorting[0],
-    ...(isDeleted ? { deleted: true } : { status: "allocated" }),
+    ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: ["allocated", "for_picking", "pending_dispatch_approval"] }),
   });
 
   return (
@@ -54,7 +55,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
             Pick Lists
           </h1>
           <p className="mt-1 font-body text-body-md text-text-grey">
-            Review allocated outbound work, edit it before approval, and move approved lists to Dispatch.
+            Track supervisor review, physical picking, dispatch approval, and completed Pick Lists.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -69,7 +70,8 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
       </div>
 
       <nav data-floor-tabs className="mt-6 flex gap-1 border-b border-outline-variant/30" aria-label="Pick list views">
-        <Link href="/pick-lists" aria-current={!isDeleted ? "page" : undefined} className={`border-b-2 px-4 py-3 font-label text-label font-bold ${!isDeleted ? "border-brand-primary text-brand-primary" : "border-transparent text-text-grey"}`}>Open</Link>
+        <Link href="/pick-lists" aria-current={!isDeleted && !isArchived ? "page" : undefined} className={`border-b-2 px-4 py-3 font-label text-label font-bold ${!isDeleted && !isArchived ? "border-brand-primary text-brand-primary" : "border-transparent text-text-grey"}`}>Open Queue</Link>
+        <Link href="/pick-lists?tab=archived" aria-current={isArchived ? "page" : undefined} className={`border-b-2 px-4 py-3 font-label text-label font-bold ${isArchived ? "border-brand-primary text-brand-primary" : "border-transparent text-text-grey"}`}>Archived</Link>
         <Link href="/pick-lists?tab=deleted" aria-current={isDeleted ? "page" : undefined} className={`border-b-2 px-4 py-3 font-label text-label font-bold ${isDeleted ? "border-brand-primary text-brand-primary" : "border-transparent text-text-grey"}`}>Deleted</Link>
       </nav>
 
@@ -79,6 +81,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
           total={total}
           canExecute={canExecute}
           isDeleted={isDeleted}
+          isArchived={isArchived}
           search={search ?? ""}
           pageIndex={page - 1}
           pageSize={pageSize}

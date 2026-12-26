@@ -277,3 +277,12 @@ Approval: Product Owner User; second approver System standing approval conventio
 - [ ] Verify RLS/default-deny, independent approval, retry/idempotency, concurrent recount/dispatch, rollback, and quantity conservation against disposable PostgreSQL before production migration.
 
 Approval: Product Owner User; second approver System standing approval convention, 2026-12-21.
+
+## Approved amendment — explicit Pick List lifecycle states (2026-12-26)
+
+- [ ] Add `for_picking`, `pending_dispatch_approval`, and `for_dispatch` to the canonical enum and migration.
+- [ ] Reconcile legacy `picked` records to `for_picking` without changing inventory or deleting history.
+- [ ] Verify all other `pick_list_status` consumers compile and preserve terminal dispatch/cancel behavior.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

@@ -18,7 +18,7 @@ import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readin
 
 const deps: RlsTransactionDeps = { getAuthenticatedSession, pool: rlsPool };
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Db = { select: (...args: any[]) => any; insert: (...args: any[]) => any };
+type Db = { select: (...args: any[]) => any; insert: (...args: any[]) => any; update: (...args: any[]) => any };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 export type PickReviewSubmission = { ok: true; requestId: string; state: "pending" | "already_pending" | "already_approved" } | { ok: false; code: string };
@@ -30,7 +30,7 @@ export async function requestPickListInitialReview(resolver: RequestAuthorizatio
     const db = tx.db as Db;
     const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update");
     if (!list) return { ok: false as const, code: "not_found" };
-    if ((list.status !== "allocated" && list.status !== "picked") || list.pausedAt) return { ok: false as const, code: "invalid_transition" };
+    if (list.status !== "allocated" || list.pausedAt) return { ok: false as const, code: "invalid_transition" };
     const snapshot = await getPickListReviewSnapshot(db, pickListId, "pick_list_initial_review");
     if (!snapshot || !snapshot.lines.length || !snapshot.allocations.length) return { ok: false as const, code: "pick_list_snapshot_incomplete" };
     if (await currentApprovedPickListReview(db, pickListId, "pick_list_initial_review")) return { ok: false as const, code: "already_approved" };
@@ -55,7 +55,7 @@ export async function requestPickListDispatchReview(resolver: RequestAuthorizati
     const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update");
     if (!list) return { ok: false as const, code: "not_found" };
     if (list.pausedAt) return { ok: false as const, code: "pick_list_paused" };
-    if (list.status !== "picked") return { ok: false as const, code: "pick_not_active" };
+    if (list.status !== "for_picking") return { ok: false as const, code: "pick_not_active" };
     if (!(await currentApprovedPickListReview(db, pickListId, "pick_list_initial_review"))) return { ok: false as const, code: "initial_approval_required" };
     const snapshot = await getPickListReviewSnapshot(db, pickListId, "pick_list_dispatch_review");
     if (!snapshot) return { ok: false as const, code: "not_found" };
@@ -68,12 +68,16 @@ export async function requestPickListDispatchReview(resolver: RequestAuthorizati
     if (existing?.status === "pending" && reviewSnapshotMatches(snapshot, existing.targetSnapshot)) return { ok: true as const, requestId: existing.id, state: "already_pending" as const };
     if (existing?.status === "approved" && reviewSnapshotMatches(snapshot, existing.targetSnapshot)) return { ok: true as const, requestId: existing.id, state: "already_approved" as const };
     if (existing?.status === "rejected" && reviewSnapshotMatches(snapshot, existing.targetSnapshot)) return { ok: false as const, code: "review_rejected_needs_correction" };
+    const [updated] = await db.update(pickLists).set({ status: "pending_dispatch_approval", updatedAt: new Date() }).where(eq(pickLists.id, pickListId)).returning({ id: pickLists.id });
+    if (!updated) return { ok: false as const, code: "invalid_transition" };
     const [request] = await db.insert(approvalRequests).values({ idempotencyKey: `PICK-LIST-DISPATCH-${pickListId}-${randomUUID()}`, approvalType: "pick_list_dispatch_review", requestedAction: "approve_pick_list_dispatch", targetResourceType: "pick_lists", targetResourceId: pickListId, targetSnapshot: snapshot, partyId: snapshot.customerPartyId, requesterUserId: permission.context.userId, reason: "Supervisor review required before final dispatch.", status: "pending", expiryAt: new Date(Date.now() + 24 * 60 * 60 * 1000), sourceCommand: "requestPickListDispatchReview", sourceReference: pickListId }).returning({ id: approvalRequests.id });
     return { ok: true as const, requestId: request.id, state: "pending" as const };
   });
   if (result.kind === "unauthenticated") return { ok: false, code: "forbidden" };
   revalidatePath(`/pick-lists/${pickListId}/pick/pallets`);
   revalidatePath(`/pick-lists/${pickListId}/dispatch`);
+  revalidatePath("/pick-lists");
+  revalidatePath("/inventory");
   revalidatePath("/approvals");
   return result.value;
 }

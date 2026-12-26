@@ -61,7 +61,7 @@ function dependencies(): NotificationOutboxDependencies {
         }
         case "dispatch_pending": {
           const [row] = await db.select({ id: pickLists.id }).from(pickLists).where(and(
-            eq(pickLists.id, payload.sourceId), eq(pickLists.status, "picked"), isNull(pickLists.deletedAt),
+            eq(pickLists.id, payload.sourceId), eq(pickLists.status, "for_dispatch"), isNull(pickLists.deletedAt),
           )).limit(1);
           return Boolean(row);
         }

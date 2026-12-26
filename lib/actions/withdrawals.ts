@@ -1018,7 +1018,7 @@ export async function completeExactPick(
       if (!(await currentApprovedPickListReview(db, pickListId, "pick_list_initial_review"))) {
         return { ok: false as const, errors: ["initial_approval_required"] };
       }
-      if (headerRows[0].status !== "allocated") {
+      if (headerRows[0].status !== "for_picking") {
         return { ok: false as const, errors: ["invalid_status"] };
       }
       if (headerRows[0].pausedAt) return { ok: false as const, errors: ["pick_list_paused"] };
@@ -1031,29 +1031,19 @@ export async function completeExactPick(
 
       const updated = (await db
         .update(pickLists)
-        .set({ status: "picked", updatedAt: new Date() })
-        .where(and(eq(pickLists.id, pickListId), eq(pickLists.status, "allocated")))
+        .set({ updatedAt: new Date() })
+        .where(and(eq(pickLists.id, pickListId), eq(pickLists.status, "for_picking")))
         .returning({ id: pickLists.id })) as AnyRecord[];
       if (updated.length !== 1) return { ok: false as const, errors: ["invalid_status"] };
-      return { ok: true as const, flowType: headerRows[0].flowType };
+      return { ok: true as const };
     });
 
     if (rlsResult.kind === "unauthenticated") return { ok: false, errors: ["forbidden"] };
     if (rlsResult.value.ok) {
       try {
         await expireWorkflowAudienceNotice("pick_pending", "inventory", pickListId);
-        await notifyGlobalCapabilityAudience({
-          capability: { resource: "dispatch", action: "execute" },
-          category: "dispatch_pending",
-          title: "Dispatch work available",
-          body: "A picked list is ready for dispatch. Open Outgoing to review current work.",
-          sourceType: "dispatch",
-          sourceId: pickListId,
-          flowType: rlsResult.value.flowType,
-          excludeUserId: perm.context.userId,
-        });
       } catch (notificationError) {
-        console.error("[notifications] dispatch audience fan-out failed", notificationError);
+        console.error("[notifications] pick-stage notice cleanup failed", notificationError);
       }
       return { ok: true };
     }
@@ -1195,7 +1185,7 @@ export async function dispatchPickList(
       // 'picked'), not merely "not yet dispatched" — this is what guarantees
       // the exact-box-count check below is checking a state that was
       // actually finalized, not a still-in-progress pick.
-      if (pickList.status !== "picked") {
+      if (pickList.status !== "for_dispatch") {
         return { ok: false as const, errors: ["pick_not_completed"] };
       }
 

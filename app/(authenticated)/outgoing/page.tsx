@@ -97,7 +97,7 @@ async function DispatchTab({ canExecute }: { canExecute: boolean }) {
   const { rows } = await listPickLists(db, {
     limit: 50,
     offset: 0,
-    status: "picked",
+    status: "for_dispatch",
   });
 
   return (

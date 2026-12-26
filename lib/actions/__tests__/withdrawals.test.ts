@@ -325,7 +325,7 @@ function makeWithdrawalDb(
         }
         if (tableName === "pallet_pick_allocations") {
           const itemId = "pick-list-item-uuid-1";
-          const isPicked = pickListRows.some((row) => row.status === "picked");
+          const isPicked = pickListRows.some((row) => row.status === "for_dispatch" || row.status === "picked");
           return makeSelectChain(isPicked ? [{ pickListItemId: itemId, itemCode: "ITEM-01", palletId: "PAL-0001", quantityReserved: 10, quantityPicked: 10, reservedCartons: 1, pickedCartons: 1, releasedCartons: 0, status: "picked" }] : [], forCalls);
         }
         if (tableName === "outbound_pallet_discrepancies") {
@@ -1195,9 +1195,9 @@ describe("dispatchPickList — unauthorized (R7.5, R10.1, R10.2, design.md §7)"
 });
 
 describe("markPickListPicked — physical pick completion", () => {
-  it("moves an allocated Pick List to picked without changing inventory", async () => {
+  it("validates a first-approved Pick List without routing it to dispatch", async () => {
     const db = makeWithdrawalDb([], [
-      [{ status: "allocated" }],
+      [{ status: "for_picking" }],
       [{ id: "line-1" }],
     ]);
 
@@ -1209,7 +1209,7 @@ describe("markPickListPicked — physical pick completion", () => {
     );
 
     expect(result).toEqual({ ok: true });
-    expect(db._updated).toContainEqual(expect.objectContaining({ status: "picked" }));
+    expect(db._updated).not.toContainEqual(expect.objectContaining({ status: "picked" }));
     expect(db.insert).not.toHaveBeenCalled();
   });
 });
@@ -1523,7 +1523,7 @@ describe("dispatchPickList — row lock on initial pick_lists lookup (R3.3, desi
 
 describe("dispatchPickList — success (R7.5, design.md §7)", () => {
   it("dispatches verified picks without requiring a second pick-list-item scan", async () => {
-    const picked = pickListRow({ status: "picked" });
+    const picked = pickListRow({ status: "for_dispatch" });
     const db = makeWithdrawalDb([picked], [
       [picked],
       [{ id: "pick-list-item-uuid-1", qty: 10, numberOfBoxes: 1, expiryDate: null, lotStatus: "available", expiryPolicy: "block_release", expiryPolicyVersion: 1, isPerishable: false }],
@@ -1549,9 +1549,8 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
   // path), (4) inventory_units rows already 'selected' for this line (the
   // fix-it-felix exact-box-count check — count must equal numberOfBoxes),
   // then per-line: (5) lot_location_balances, (6) inventory_commitment_lines.
-  // Status must be 'picked', not 'allocated' — dispatch now requires the
-  // exact-picking stage (markPickListPicked/completeExactPick) to have
-  // already completed (fix-it-felix, spec 08 R3.3 2026-08-24).
+  // Status must be 'for_dispatch' — the warehouse has completed picking and
+  // a supervisor approved the actual-pick snapshot before final verification.
   function fullDispatchSelectSequence(picked: AnyRecord) {
     return [
       [picked],
@@ -1578,7 +1577,7 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
   }
 
   it("(AC: supervisor dispatches picked list) returns { ok: true } after exact picking", async () => {
-    const picked = pickListRow({ status: "picked" });
+    const picked = pickListRow({ status: "for_dispatch" });
     const db = makeWithdrawalDb([picked], fullDispatchSelectSequence(picked));
 
     const result = await dispatchPickList(
@@ -1592,7 +1591,7 @@ describe("dispatchPickList — success (R7.5, design.md §7)", () => {
   });
 
   it("(AC: warehouse_staff dispatches picked list) returns { ok: true } for warehouse_staff with execute capability", async () => {
-    const picked = pickListRow({ status: "picked" });
+    const picked = pickListRow({ status: "for_dispatch" });
     const db = makeWithdrawalDb([picked], fullDispatchSelectSequence(picked));
 
     const result = await dispatchPickList(
@@ -1661,7 +1660,7 @@ describe("dispatchPickList — commitment expiry enforcement (24-hour TTL PO dec
   };
 
   it("(AC: expired commitment rejected in real time, no dispatch write) returns { ok: false, errors: ['commitment_expired'] } and inserts NO inventory_transactions 'pick' row when the commitment's expires_at is in the past", async () => {
-    const allocated = pickListRow({ status: "picked" });
+    const allocated = pickListRow({ status: "for_dispatch" });
     const commitmentHeader = {
       id: "commitment-uuid-1",
       status: "active",
@@ -1694,7 +1693,7 @@ describe("dispatchPickList — commitment expiry enforcement (24-hour TTL PO dec
   });
 
   it("(AC: expiry side effects ARE written in the same rejection path) transitions the expired commitment to status 'expired' and releases its qty_committed, in the same transaction that rejects the dispatch", async () => {
-    const allocated = pickListRow({ status: "picked" });
+    const allocated = pickListRow({ status: "for_dispatch" });
     const commitmentHeader = {
       id: "commitment-uuid-1",
       status: "active",
@@ -1735,7 +1734,7 @@ describe("dispatchPickList — commitment expiry enforcement (24-hour TTL PO dec
   });
 
   it("(AC: non-expired commitment still dispatches normally — regression guard) returns { ok: true } when the commitment's expires_at is still in the future", async () => {
-    const allocated = pickListRow({ status: "picked" });
+    const allocated = pickListRow({ status: "for_dispatch" });
     const commitmentHeader = {
       id: "commitment-uuid-1",
       status: "active",
@@ -2025,7 +2024,7 @@ function makeCapturingUpdate(opts: {
 // Two-line dispatch fixture shared by the tests below.
 // Line A: item-uuid-1 / lot-uuid-1 / loc-uuid-1, qty 10.
 // Line B: item-uuid-2 / lot-uuid-2 / loc-uuid-2, qty 4.
-const dispatchPickListRow = pickListRow({ status: "picked" });
+const dispatchPickListRow = pickListRow({ status: "for_dispatch" });
 
 const lineA = {
   id: "pli-uuid-1",
