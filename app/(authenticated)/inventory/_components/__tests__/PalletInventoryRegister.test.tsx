@@ -47,18 +47,29 @@ describe("PalletInventoryRegister", () => {
     expect(screen.getAllByText("10", { exact: true }).length).toBeGreaterThan(0);
     expect(screen.getAllByText("1 item/lot row").length).toBeGreaterThan(0);
     expect(screen.getByRole("combobox", { name: "Search pallets, contents, lots, WRRs, or locations" })).toBeInTheDocument();
-    const openRecordLinks = screen.getAllByRole("link", { name: "Open record" });
-    expect(openRecordLinks.length).toBeGreaterThan(0);
-    expect(openRecordLinks[0]).toHaveAttribute("href", `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`);
+    expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("12/16/26").length).toBeGreaterThan(0);
+    const dateHeader = screen.getByRole("columnheader", { name: "Date" });
+    expect(dateHeader).toHaveAttribute("aria-sort", "none");
+    fireEvent.click(screen.getByRole("button", { name: "Date" }));
+    expect(screen.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "descending");
   });
 
-  it("opens the manifest as a shared expandable row detail", () => {
+  it("opens compact pallet details from the date and links to the full QR record", () => {
     render(<PalletInventoryRegister pallets={[pallet]} />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: `View manifest for pallet ${pallet.palletId}` })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: `Show details for pallet ${pallet.palletId}, created 12/16/26` })[0]);
 
-    expect(screen.getAllByRole("heading", { name: "Pallet manifest" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("heading", { name: "Pallet details" }).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Carrier Tape, S08 1000M").length).toBeGreaterThan(0);
     expect(screen.getAllByText("WRR WRR-2026-001", { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("On hand:", { exact: false }).length).toBeGreaterThan(0);
+    const viewMoreLinks = screen.getAllByRole("link", { name: "View more" });
+    expect(viewMoreLinks[0]).toHaveAttribute("href", `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`);
+  });
+
+  it("shortens multi-location labels to the first location and additional count", () => {
+    render(<PalletInventoryRegister pallets={[{ ...pallet, locationLabel: "A01-4, A01-5" }]} />);
+    expect(screen.getAllByText("A01-4 +1").length).toBeGreaterThan(0);
   });
 });

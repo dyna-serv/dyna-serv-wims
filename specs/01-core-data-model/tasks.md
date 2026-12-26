@@ -1,5 +1,21 @@
 # Core Data Model — Tasks
 
+## Approved amendment — compact Pallet register (2026-12-26)
+
+Status: Approved
+
+- [x] Product Owner approval — User, explicit direction in chat, 2026-12-26.
+- [x] Second approval — System standing approval convention, 2026-12-26.
+- [x] Add creation date as the first sortable column and a keyboard-accessible
+      date-cell disclosure; remove the Actions column.
+- [x] Center carton/unit values and compress the collapsed row.
+- [x] Show concise current status/quantities and manifest; put `View more` in
+      expanded details for QR and lifecycle history.
+- [x] Format multiple locations as the first label plus `+N`.
+- [x] Render each pallet independently with distinct mixed-item colors and a
+      small representative carton stack paired with exact carton totals.
+- [x] Add focused component coverage and run targeted tests and type-check.
+
 Status: Approved
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Historical import provenance tasks are amended by

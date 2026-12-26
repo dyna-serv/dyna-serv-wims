@@ -4993,3 +4993,24 @@ technical approval follows the standing System sign-off convention. The
 Receiving migration was applied to the connected Supabase project and its
 reservation function was verified to retain the CBM guard without a slot
 check. Focused Receiving tests and typecheck passed.
+## 2026-12-26 — Compact Pallet register and carton visualization
+
+The Product Owner requested a compact Pallets table with a short sortable
+creation date at the far left, centered carton details, no Actions column, and
+an expandable date-cell summary. Expanded details include status, current
+quantities, manifest, a `View more` link to the QR/full history record, concise
+multi-location labels (`A01-4 +1`), and a small separate carton visualization
+for each pallet. Mixed item groups use distinct colors, while exact carton
+totals remain textual so the representative 2 × 2 visualization is not
+mistaken for a physical count. Approved in `01-core-data-model` requirements,
+design, and tasks. Reviewed Apple HIG Lists and Tables, Disclosure Controls,
+Accessibility, and Buttons; applied to accessible web patterns.
+## 2026-12-26 — WRR-derived Pick List Item Code
+
+The Product Owner clarified that the Pick List Customer PN selector and Item
+Code are different fields. The editable Item Code now starts only from the
+originating WRR line's `customer_item_code`; a blank WRR value remains blank,
+with no catalog-code or Customer PN fallback. The Pick List snapshot preserves
+the operator's value, including blank. Removed the base-units-per-box helper
+sentence while retaining quantity calculations. This supersedes the
+2026-12-24 identity-field display clarification and is approved in Spec 08.

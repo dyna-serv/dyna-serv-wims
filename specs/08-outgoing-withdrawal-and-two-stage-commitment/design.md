@@ -6,6 +6,23 @@ Updated: 2026-11-04 (DRA import runtime contract; approval unchanged)
 
 ## 1. Design intent
 
+### Approved amendment — WRR-derived Pick List Item Code (2026-12-26)
+
+Keep the Customer PN selector and Pick List Item Code as separate values. On
+item selection, initialize the editable Item Code from the recommended source
+lot's WRR `customerItemCode`, or `""` when unavailable. An explicit source
+selection refreshes that default; operator edits then stay in the draft. Send
+the value with each source allocation and persist it to
+`pick_list_items.item_code`, preserving `""`. This snapshot is descriptive;
+the server still validates enrolled item identity, stock, lot, location,
+quantity, SPQ, and allocation. Do not show the base-units-per-box helper copy;
+keep the calculated units value and all existing quantity checks.
+
+Reviewed current Apple HIG Text Fields, Labels, and Accessibility topics on
+2026-12-26. Applied clear persistent labeling, direct editability, and
+keyboard-accessible focus as web patterns; no Apple-platform conformance is
+claimed.
+
 Outbound withdrawal is an authoritative pick-list-generation-and-execution workflow, not a single “click to subtract stock” action. It starts from the Master Inventory surface and keeps the final inventory decrement at a server transaction boundary. There is no separate withdrawal-request entity.
 
 The design follows the settled document model: an operational `pick_list` is generated at commitment/pick confirmation, and a priced `acknowledgement_receipt` is generated for handoff. Neither is replaced by a `withdrawal_slip`, and the signed paper receipt is not scanned back as a required state transition.

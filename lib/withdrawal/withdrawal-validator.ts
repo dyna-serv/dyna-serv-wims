@@ -16,6 +16,7 @@ export type ValidatedWithdrawalLine = {
   lotId: string;
   locationId: string;
   qty: number;
+  itemCode?: string;
   customerItemCode?: string;
   itemCodeIsProvisional?: boolean;
 };
@@ -203,6 +204,11 @@ function validateLine(
     errors.push(`lines[${index}]: customerItemCode must be a string of 100 characters or fewer when provided`);
   }
 
+  const itemCode = line["itemCode"];
+  if (itemCode !== undefined && (typeof itemCode !== "string" || itemCode.length > 100)) {
+    errors.push(`lines[${index}]: itemCode must be a string of 100 characters or fewer when provided`);
+  }
+
   if (errors.length > 0) {
     return { errors, line: null };
   }
@@ -216,6 +222,10 @@ function validateLine(
 
   if (typeof customerItemCode === "string" && customerItemCode.trim() !== "") {
     result.customerItemCode = customerItemCode.trim();
+  }
+
+  if (typeof itemCode === "string") {
+    result.itemCode = itemCode.trim();
   }
 
   if (typeof line["itemCodeIsProvisional"] === "boolean") {

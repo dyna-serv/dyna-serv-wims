@@ -3,7 +3,6 @@
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { evaluateExpiry, type ExpiryPolicy, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
 import { ExpiryAcknowledgementFields } from "@/components/inventory/ExpiryAcknowledgementFields";
-import { PackConversionSummary } from "@/components/inventory/PackConversionSummary";
 import { BoxQuantityControl, capBoxesInput } from "./BoxQuantityControl";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -28,6 +27,7 @@ type StockSource = {
   supplierItemCode?: string | null;
   dsgcItemNumber?: string | null;
   customerItemCode: string | null;
+  wrrCustomerItemCode?: string | null;
   organizationId: string | null;
   organizationName: string | null;
   flowType: "vmi" | "trading" | "supplies";
@@ -60,6 +60,7 @@ type DraftLine = {
   manualSplit: boolean;
   manualAllocations: Array<{ balanceId: string; boxes: string }>;
   customerItemCode: string;
+  itemCode: string;
   importedSourceRow?: number;
   importedSourceCode?: string;
   importedSourceDescription?: string;
@@ -80,6 +81,7 @@ function blankDraftLine(id: string): DraftLine {
     manualSplit: true,
     manualAllocations: [],
     customerItemCode: "",
+    itemCode: "",
   };
 }
 
@@ -812,6 +814,7 @@ export function MultiItemPickListDraft({
       sourceBalanceId,
       manualSplit: false,
       manualAllocations: [],
+      itemCode: nextSource?.wrrCustomerItemCode?.trim() ?? "",
     });
   };
 
@@ -827,6 +830,7 @@ export function MultiItemPickListDraft({
         manualSplit: false,
         manualAllocations: [],
         sourceBalanceId: fixedSource?.balanceId ?? "",
+        itemCode: fixedSource?.wrrCustomerItemCode?.trim() ?? "",
       });
       return;
     }
@@ -893,6 +897,7 @@ export function MultiItemPickListDraft({
           lotId: source.lotId,
           locationId: source.locationId,
           qty: boxesToPieces(boxes, item?.spq ?? 1),
+          itemCode: line.itemCode.trim(),
           ...(customerItemCode ? { customerItemCode } : {}),
           itemCodeIsProvisional: false,
           valid: Boolean(item && itemHasRequiredCode && requestedBoxes !== null && hasWholeCartonQuantity && hasEnoughStock && palletTraceabilityShortageBoxes === 0),
@@ -1034,7 +1039,7 @@ export function MultiItemPickListDraft({
           const match = matchItemAgainstCatalog({ itemCode: line.importedSourceCode, customerItemCode: line.customerItemCode, description: line.importedSourceDescription }, uniqueItems.map((item) => ({ ...item, id: item.itemId, code: item.itemCode, name: item.itemName })));
           const matched = isAutomaticIdentity(match) ? uniqueItems.find((item) => item.itemId === match.bestMatch?.item.id) : undefined;
           const boxes = matched ? line.importedQuantityUnit === "boxes" ? line.importedRawQuantity ?? 0 : line.importedRawQuantity && matched.spq > 0 && line.importedRawQuantity % matched.spq === 0 ? line.importedRawQuantity / matched.spq : 0 : 0;
-          return { ...line, itemId: matched?.itemId ?? "", boxes: matched ? String(boxes || "") : line.importedQuantityUnit === "boxes" ? String(line.importedRawQuantity || "") : "", manualAllocations: [], sourceBalanceId: "", customerItemCode: matched?.customerItemCode ?? "", unmappedItemCode: matched ? undefined : line.importedSourceCode, unmappedDescription: matched ? undefined : line.importedSourceDescription, unmappedQuantity: line.importedRawQuantity, unmappedQuantityUnit: line.importedQuantityUnit };
+          return { ...line, itemId: matched?.itemId ?? "", itemCode: matched?.wrrCustomerItemCode?.trim() ?? "", boxes: matched ? String(boxes || "") : line.importedQuantityUnit === "boxes" ? String(line.importedRawQuantity || "") : "", manualAllocations: [], sourceBalanceId: "", customerItemCode: matched?.customerItemCode ?? "", unmappedItemCode: matched ? undefined : line.importedSourceCode, unmappedDescription: matched ? undefined : line.importedSourceDescription, unmappedQuantity: line.importedRawQuantity, unmappedQuantityUnit: line.importedQuantityUnit };
         }));
       }
     } else {
@@ -1078,6 +1083,7 @@ export function MultiItemPickListDraft({
       code: row.itemCode?.trim() || row.customerItemCode?.trim() || "",
       description: row.itemDescription?.trim() || "",
       customerItemCode: item?.customerItemCode ?? "",
+      itemCode: item?.wrrCustomerItemCode?.trim() ?? "",
       customerCodeIsAmbiguous,
     };
   }
@@ -1142,7 +1148,7 @@ export function MultiItemPickListDraft({
         }
         if (request.item && request.quantityUnit === "units" && request.rawQuantity > 0 && !boxes) warnings.push(`DRA row ${request.sourceRow}: ${request.rawQuantity} units do not match ${request.item.spq} units per box. Enter the intended box quantity before generating.`);
         if (!request.rawQuantity || request.rawQuantity < 0 || !Number.isSafeInteger(request.rawQuantity)) warnings.push(`DRA row ${request.sourceRow} has an invalid or missing quantity. Correct it in the draft before generating.`);
-        nextLines.push({ id: crypto.randomUUID(), itemId: request.item?.itemId ?? "", boxes: request.item ? String(boxes || "") : request.quantityUnit === "boxes" ? String(boxes || "") : "", sourceBalanceId: "", manualSplit: true, manualAllocations: allocations, customerItemCode: request.customerItemCode, importedSourceRow: request.sourceRow, importedSourceCode: request.code, importedSourceDescription: request.description, importedRawQuantity: request.rawQuantity, importedQuantityUnit: request.quantityUnit, ...(!request.item ? { unmappedItemCode: request.code, unmappedDescription: request.description, unmappedQuantity: request.rawQuantity, unmappedQuantityUnit: request.quantityUnit } : {}) });
+        nextLines.push({ id: crypto.randomUUID(), itemId: request.item?.itemId ?? "", itemCode: request.item?.wrrCustomerItemCode?.trim() ?? "", boxes: request.item ? String(boxes || "") : request.quantityUnit === "boxes" ? String(boxes || "") : "", sourceBalanceId: "", manualSplit: true, manualAllocations: allocations, customerItemCode: request.customerItemCode, importedSourceRow: request.sourceRow, importedSourceCode: request.code, importedSourceDescription: request.description, importedRawQuantity: request.rawQuantity, importedQuantityUnit: request.quantityUnit, ...(!request.item ? { unmappedItemCode: request.code, unmappedDescription: request.description, unmappedQuantity: request.rawQuantity, unmappedQuantityUnit: request.quantityUnit } : {}) });
         allocated += allocatedBoxes;
       });
       setOrganizationId(nextOrganizationId);
@@ -1225,7 +1231,7 @@ export function MultiItemPickListDraft({
               setEnrolledItems((current) => [...current.filter((candidate) => candidate.itemId !== item.itemId), item]);
               const raw = enrollmentLine.importedRawQuantity ?? 0;
               const boxes = enrollmentLine.importedQuantityUnit === "boxes" ? raw : raw > 0 && raw % spq === 0 ? raw / spq : 0;
-              setLines((current) => current.map((line) => line.id === enrollmentLine.id ? { ...line, itemId: item.itemId, boxes: String(boxes || ""), manualAllocations: [], sourceBalanceId: "", unmappedItemCode: undefined, unmappedDescription: undefined } : line));
+              setLines((current) => current.map((line) => line.id === enrollmentLine.id ? { ...line, itemId: item.itemId, itemCode: "", boxes: String(boxes || ""), manualAllocations: [], sourceBalanceId: "", unmappedItemCode: undefined, unmappedDescription: undefined } : line));
               setEnrollment(null);
               setEnrollmentMessage("Material enrolled and mapped. Receive stock before allocating this material.");
               return saved;
@@ -1395,6 +1401,7 @@ export function MultiItemPickListDraft({
                               ? String(line.unmappedQuantity) : "";
                           updateLine(line.id, {
                             itemId,
+                            itemCode: selectedItem?.sources[0]?.wrrCustomerItemCode?.trim() ?? "",
                             boxes: resolvedBoxes,
                             sourceBalanceId: "",
                             manualSplit: true,
@@ -1409,7 +1416,7 @@ export function MultiItemPickListDraft({
                     </div>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Item Code
-                      <input aria-label="Item Code from WRR" title="Taken from the originating WRR line when available" value={(selectedSource ?? recommendedSource)?.customerItemCode?.trim() || item?.itemCode || ""} readOnly placeholder="Item code unavailable" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-mono text-base text-slate-700" />
+                      <input aria-label="Item Code" maxLength={100} value={line.itemCode} onChange={(event) => updateLine(line.id, { itemCode: event.currentTarget.value })} disabled={!canEditLines} className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 font-mono text-base text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy disabled:bg-slate-100" />
                     </label>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Category
@@ -1433,7 +1440,6 @@ export function MultiItemPickListDraft({
                       </label>
                     </div>
                     {!item && line.importedSourceRow !== undefined && <p role="status" className="text-sm font-semibold text-red-700">Unmapped imported row {line.importedSourceRow}{line.unmappedItemCode ? ` · ${line.unmappedItemCode}` : ""}{line.unmappedDescription ? ` · ${line.unmappedDescription}` : ""}. Requested {line.unmappedQuantity} {line.unmappedQuantityUnit}. Select an enrolled material to continue.</p>}
-                    {item && <PackConversionSummary packCount={requestedBoxes} spq={item.spq} />}
                     <section className="grid min-w-0 gap-3 sm:col-span-2 lg:col-span-4" aria-label="Location allocation">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="font-label text-base font-bold text-slate-800">Location allocation</h4>

@@ -9,6 +9,17 @@ Status: Approved
 - [x] Separate soft-deleted lists into Deleted; keep archive/deleted views filterable in later work.
 
 Product Owner approval: User, explicit instruction in conversation, 2026-12-26. System standing second sign-off applies.
+
+## Approved amendment — WRR-derived Pick List Item Code (2026-12-26)
+
+- [x] Product Owner approval — User, explicit instruction in conversation, 2026-12-26.
+- [x] Second approval — System standing convention, 2026-12-26.
+- [x] Initialize the editable Pick List Item Code only from selected WRR data;
+      leave it blank when the WRR value is blank.
+- [x] Keep Customer PN separate and persist editable Item Code, including blank,
+      through normal and FIFO-approval generation.
+- [x] Remove the base-units-per-box helper copy without changing quantity math.
+- [x] Add focused validator and generation coverage; run type-check and lint.
 Historical outgoing import tasks are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-11-04 (DRA import implementation verification)
 

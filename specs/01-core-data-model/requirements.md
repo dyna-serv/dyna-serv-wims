@@ -1,5 +1,23 @@
 # Core Data Model — Requirements
 
+## Approved amendment — compact Pallet register (2026-12-26)
+
+The Master Inventory Pallets register SHALL show a compact sortable table with
+creation date first, followed by Pallet ID, status, location, centered carton
+and unit totals, and contents. It SHALL omit a dedicated Actions column. A
+date-cell disclosure SHALL reveal a concise pallet status and quantity summary,
+the item/lot manifest, a small per-pallet carton visualization, and a `View
+more` link to the full record and QR. The full record remains the source for
+the lifecycle event history; the summary SHALL label only quantities supported
+by current pallet contents and recorded events. Multiple locations SHALL be
+shown as the first location plus the count of additional locations (for
+example, `A01-4 +1`). Each physical Pallet ID SHALL have its own visualization;
+mixed item groups SHALL use distinct colors, and the view SHALL state that the
+small illustration is representative while displaying the exact carton count.
+
+Status: Approved. Product Owner approval: User, explicit direction in chat,
+2026-12-26. Second approval: System standing approval convention, 2026-12-26.
+
 Status: Approved
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Historical import provenance requirements are amended by

@@ -9,6 +9,7 @@ export type PalletCompositionLine = {
 
 type PalletCompositionIllustrationProps = {
   contents: PalletCompositionLine[];
+  compact?: boolean;
   selectedItemCode?: string | null;
   onSelectItem?: (itemCode: string) => void;
   className?: string;
@@ -83,12 +84,52 @@ function PalletBase() {
 
 export function PalletCompositionIllustration({
   contents,
+  compact = false,
   selectedItemCode,
   onSelectItem,
   className = "",
 }: PalletCompositionIllustrationProps) {
   const groups = groupContents(contents);
   const boxSlots = Math.max(1, Math.min(groups.length, 4));
+  if (compact) {
+    const sampleGroups = groups.length
+      ? Array.from({ length: 4 }, (_, index) => groups[index % Math.min(groups.length, 4)])
+      : [];
+    return (
+      <section className={`w-full ${className}`} aria-label="Pallet carton illustration">
+        <div className="w-full rounded-lg border border-outline-variant/50 bg-surface-white p-2.5">
+          <p className="mb-1 text-center font-label text-label-xs font-semibold text-text-secondary">
+            {groups.reduce((sum, group) => sum + group.cartonCount, 0).toLocaleString()} cartons · sample layout
+          </p>
+          <svg viewBox="0 0 132 114" role="img" aria-label="Representative four-carton, two by two pallet layout; exact carton count is shown above">
+            {sampleGroups.map((group, index) => {
+              const style = GROUP_STYLES[(groups.indexOf(group as ItemGroup)) % GROUP_STYLES.length] ?? GROUP_STYLES[0];
+              const x = 18 + (index % 2) * 43;
+              const y = 29 + Math.floor(index / 2) * 27;
+              return (
+                <g key={`${group?.itemCode ?? "empty"}-${index}`} stroke="currentColor" strokeWidth="1" strokeLinejoin="round" className="text-outline-variant">
+                  <polygon points={`${x},${y} ${x + 14},${y - 7} ${x + 28},${y} ${x + 14},${y + 7}`} className={style.top} />
+                  <polygon points={`${x},${y} ${x + 14},${y + 7} ${x + 14},${y + 25} ${x},${y + 18}`} className={style.front} />
+                  <polygon points={`${x + 14},${y + 7} ${x + 28},${y} ${x + 28},${y + 18} ${x + 14},${y + 25}`} className={style.side} />
+                </g>
+              );
+            })}
+            <path d="M8 85 65 57l58 28-58 28z" fill="#c79a68" stroke="#8b6845" strokeWidth="1" />
+            <path d="M8 85v6l57 21v-6M123 85v6l-58 21v-6" fill="#a97a4e" stroke="#8b6845" strokeWidth="1" />
+          </svg>
+          <ul className="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1" aria-label="Item color key">
+            {groups.slice(0, 4).map((group, index) => (
+              <li key={group.itemCode} className="flex max-w-full items-center gap-1 font-mono text-[0.65rem] text-text-secondary">
+                <span className={`h-2 w-2 shrink-0 rounded-sm ${GROUP_STYLES[index % GROUP_STYLES.length].marker}`} aria-hidden="true" />
+                <span className="truncate">{group.itemCode}</span>
+              </li>
+            ))}
+          </ul>
+          {groups.length > 4 && <p className="mt-1 text-center font-body text-body-xs text-text-grey">Manifest lists all {groups.length} item groups.</p>}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={`w-full ${className}`} aria-label="Pallet composition">
       <div className="rounded-xl border border-outline-variant/50 bg-surface-white p-3 sm:p-4">

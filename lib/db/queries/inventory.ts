@@ -36,6 +36,7 @@ export type StockViewRow = {
   description?: string | null;
   supplierItemCode?: string | null;
   customerItemCode?: string | null;
+  wrrCustomerItemCode?: string | null;
   dsgcItemNumber?: string | null;
   categoryName?: string | null;
   subcategoryName?: string | null;
@@ -108,6 +109,7 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
       description: items.description,
       supplierItemCode: items.supplierItemCode,
       customerItemCode: items.customerItemCode,
+      wrrCustomerItemCode: wrrItems.customerItemCode,
       dsgcItemNumber: items.dsgcItemNumber,
       categoryName: sql<string | null>`COALESCE(${parentCategories.name}, ${itemCategories.name})`,
       subcategoryName: sql<string | null>`CASE WHEN ${itemCategories.parentId} IS NOT NULL THEN ${itemCategories.name} ELSE NULL END`,

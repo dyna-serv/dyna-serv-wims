@@ -161,6 +161,16 @@ describe("validateWithdrawal — valid input (R1.1, R1.2, design.md §6)", () =>
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.lines[0].customerItemCode).toBeUndefined();
   });
+
+  it("preserves an explicitly blank Pick List Item Code without substituting a catalog code", () => {
+    const result = validateWithdrawal({
+      ...validWithdrawalInput(),
+      lines: [{ ...validWithdrawalInput().lines[0], itemCode: "" }],
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.lines[0].itemCode).toBe("");
+  });
 });
 
 // ---------------------------------------------------------------------------

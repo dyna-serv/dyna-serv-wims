@@ -46,6 +46,7 @@ export default async function NewPickListPage() {
           supplierItemCode: row.supplierItemCode ?? null,
           dsgcItemNumber: row.dsgcItemNumber ?? null,
           customerItemCode: row.customerItemCode ?? null,
+          wrrCustomerItemCode: row.wrrCustomerItemCode ?? null,
           organizationId: row.organizationId ?? null,
           organizationName: row.organizationName ?? null,
           flowType: row.flowType,

@@ -15,6 +15,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+async function selectSearchableOption(label: string, optionName: string | RegExp) {
+  const input = screen.getByRole("combobox", { name: label });
+  const showOptions = input.parentElement?.querySelector<HTMLButtonElement>('button[aria-label="Show options"]');
+  if (!showOptions) throw new Error(`Missing option button for ${label}`);
+  fireEvent.click(showOptions);
+  fireEvent.click(await screen.findByRole("option", { name: optionName }));
+}
+
 vi.mock("../../_actions", () => ({
   parseDraDocumentAction: vi.fn(),
 }));
@@ -153,7 +161,7 @@ describe("MultiItemPickListDraft organization selection", () => {
     expect(screen.getByRole("button", { name: /Generate Pick List/i })).toBeEnabled();
   });
 
-  it("omits an empty optional customer item code from the generation payload", () => {
+  it("keeps Item Code blank without a WRR value, lets it be edited, and removes the box helper", async () => {
     render(
       <MultiItemPickListDraft
         stock={stock}
@@ -164,16 +172,41 @@ describe("MultiItemPickListDraft organization selection", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "party-vmi-owner" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "End Customer / Recipient" }), { target: { value: "party-end-customer" } });
+    await selectSearchableOption("Organization", "VMI Owner Organization");
+    await selectSearchableOption("End Customer / Recipient", /Test end customer/);
     const itemSearch = screen.getAllByRole("combobox", { name: "Search item code" })[0];
-    fireEvent.change(itemSearch, { target: { value: "SUP-ITEM" } });
-    fireEvent.click(screen.getByRole("button", { name: /SUP-ITEM-1/ }));
+    fireEvent.focus(itemSearch);
+    fireEvent.click(await screen.findByRole("option", { name: /ITEM-1/ }));
+
+    const itemCode = screen.getAllByLabelText("Item Code")[0];
+    expect(itemCode).toHaveValue("");
+    expect(itemCode).not.toHaveAttribute("readonly");
+    fireEvent.change(itemCode, { target: { value: "PICKLIST-CODE" } });
     fireEvent.change(screen.getByLabelText("Qty (Boxes)"), { target: { value: "1" } });
 
-    const request = screen.getByDisplayValue(/party-vmi-owner/) as HTMLInputElement;
-    const payload = JSON.parse(request.value) as { lines: Array<Record<string, unknown>> };
-    expect(payload.lines[0]).not.toHaveProperty("customerItemCode");
+    expect(itemCode).toHaveValue("PICKLIST-CODE");
+    expect(screen.queryByText(/base units per box|each box contains/i)).not.toBeInTheDocument();
+  });
+
+  it("prefills editable Item Code from the selected WRR line", async () => {
+    render(
+      <MultiItemPickListDraft
+        stock={[{ ...stock[0], wrrCustomerItemCode: "WRR-CUSTOMER-CODE" }]}
+        customers={[{ id: "party-customer", code: "CUST-1", name: "Test customer", relationship: "vmi_customer" }]}
+        endCustomers={[{ id: "party-end-customer", code: "END-1", name: "Test end customer" }]}
+        createAction={vi.fn()}
+        overrideAction={vi.fn()}
+      />,
+    );
+
+    await selectSearchableOption("Organization", "VMI Owner Organization");
+    await selectSearchableOption("End Customer / Recipient", /Test end customer/);
+    fireEvent.focus(screen.getAllByRole("combobox", { name: "Search item code" })[0]);
+    fireEvent.click(await screen.findByRole("option", { name: /ITEM-1/ }));
+
+    const itemCode = screen.getAllByLabelText("Item Code")[0];
+    expect(itemCode).toHaveValue("WRR-CUSTOMER-CODE");
+    expect(itemCode).not.toHaveAttribute("readonly");
   });
 
   it("defaults the requested boxes to the first FIFO location", () => {
@@ -387,12 +420,16 @@ describe("MultiItemPickListDraft organization selection", () => {
 
     fireEvent.change(locationSelectors[0], { target: { value: "" } });
 
-    const customerItemCodeInputs = screen.getAllByTitle("Inherited from the selected Data Management item");
-    expect(customerItemCodeInputs[0]).toHaveAttribute("readonly");
-    expect(customerItemCodeInputs[0]).toHaveValue("");
+    const itemCodeInput = screen.getAllByLabelText("Item Code")[0];
+    expect(itemCodeInput).not.toHaveAttribute("readonly");
+    expect(itemCodeInput).toHaveValue("");
+    fireEvent.change(itemCodeInput, { target: { value: "PICKLIST-CODE" } });
+    expect(itemCodeInput).toHaveValue("PICKLIST-CODE");
+    expect(screen.queryByText(/base units per box|each box contains/i)).not.toBeInTheDocument();
     const request = screen.getByDisplayValue(/party-vmi-owner/) as HTMLInputElement;
     expect(JSON.parse(request.value).lines.reduce((sum: number, line: { qty: number }) => sum + line.qty, 0)).toBe(12);
     expect(JSON.parse(request.value).lines.every((line: { customerItemCode?: string }) => !line.customerItemCode)).toBe(true);
+    expect(JSON.parse(request.value).lines[0].itemCode).toBe("PICKLIST-CODE");
   });
 
   it("groups split lot records by lot number and edits exact location allocations inside the plan", () => {

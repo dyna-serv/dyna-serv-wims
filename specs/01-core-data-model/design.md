@@ -1,5 +1,25 @@
 # Core Data Model — Design
 
+## Approved amendment — compact Pallet register (2026-12-26)
+
+Use the existing Pallet register read model and shared semantic DataTable.
+Sort the `Date` column by `createdAt` and use an accessible disclosure control
+inside each date cell to expand the row. Keep the collapsed row to one compact
+line, center carton/unit values, and shorten multi-location labels to the first
+label plus `+N`. Expanded details show status, current remaining cartons and
+units, item/lot rows, a compact distinct-color carton-stack illustration, and
+a `View more` link to `/inventory/pallets/[palletId]` for QR and full history.
+Do not infer shipped totals from current pallet contents; show event-backed
+counts only when the read model supplies them. The illustration uses a small
+representative 2 × 2 footprint and explicitly pairs it with exact carton
+totals, one illustration per Pallet ID.
+
+Reviewed Apple HIG Lists and Tables, Disclosure Controls, Accessibility, and
+Buttons guidance on 2026-12-26. Applied as accessible web patterns: sortable
+semantic columns, a labeled keyboard-operable disclosure adjacent to the date,
+progressive detail, and a clearly labeled full-record link. No Apple-platform
+conformance is claimed.
+
 Status: Approved
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved
 Historical import provenance design is amended by

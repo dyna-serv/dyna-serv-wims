@@ -217,7 +217,8 @@ export async function requestFifoOverride(
           qtyCommitted: lotLocationBalances.qtyCommitted,
           itemId: items.id,
           itemCode: items.code,
-          customerItemCode: wrrItems.customerItemCode,
+          itemMasterCustomerItemCode: items.customerItemCode,
+          wrrCustomerItemCode: wrrItems.customerItemCode,
           organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
@@ -321,7 +322,8 @@ export async function requestFifoOverride(
         targetSnapshot: {
           item_id: selected.itemId,
           item_code: selected.itemCode,
-          customer_item_code: selected.customerItemCode,
+          customer_item_code: selected.itemMasterCustomerItemCode,
+          pick_list_item_code: data.lines.find((line) => line.lotId === selected.lotId && line.locationId === selected.locationId)?.itemCode ?? selected.wrrCustomerItemCode?.trim() ?? "",
           lot_id: selected.lotId,
           lot_number: selected.lotNumber,
           location_id: selected.locationId,
@@ -338,7 +340,7 @@ export async function requestFifoOverride(
               location_code: source?.locationLabel ?? line.locationId,
               quantity: String(line.qtyAllocated),
               item_code: source?.itemCode ?? item.itemCode,
-              customer_item_code: source?.customerItemCode ?? item.customerItemCode,
+              customer_item_code: source?.itemMasterCustomerItemCode ?? item.itemMasterCustomerItemCode,
             };
           }),
           actor_user_id: permission.context.userId,
@@ -526,7 +528,8 @@ export async function commitWithdrawal(
           // only as a per-release reference. Trading uses its immutable rate
           // card snapshot below; Supplies intentionally has no price.
           sellingPrice: items.sellingPrice,
-          customerItemCode: wrrItems.customerItemCode,
+          itemMasterCustomerItemCode: items.customerItemCode,
+          wrrCustomerItemCode: wrrItems.customerItemCode,
           dsgcItemNumber: items.dsgcItemNumber,
           supplierItemCode: items.supplierItemCode,
           organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
@@ -598,12 +601,12 @@ export async function commitWithdrawal(
         `);
         verifiedLines.push({
           ...selected,
-          // Pick List Item Code follows the customer item code declared on
-          // the originating WRR line. Fall back to the enrolled item code
-          // for stock whose WRR did not record one.
-          itemCode: selected.customerItemCode?.trim() || selected.itemCode,
+          // Preserve the editable Pick List Item Code draft. Older callers
+          // without this field still inherit the WRR code, never the catalog
+          // code.
+          itemCode: requestedLine.itemCode ?? selected.wrrCustomerItemCode?.trim() ?? "",
           qty: requestedQty,
-          customerItemCode: selected.customerItemCode,
+          customerItemCode: selected.itemMasterCustomerItemCode,
         });
         continue;
       }
@@ -655,13 +658,17 @@ export async function commitWithdrawal(
             row.locationId === allocatedLine.locationId,
         );
         if (!source) throw new Error("unable_to_reserve_stock");
+        const requestedSource = data.lines.find((line) =>
+          line.itemId === itemId && line.lotId === allocatedLine.lotId && line.locationId === allocatedLine.locationId,
+        );
         verifiedLines.push({
           ...source,
-          // Keep the committed snapshot consistent with the Item Code shown
-          // for the selected WRR stock source in the Pick List form.
-          itemCode: source.customerItemCode?.trim() || source.itemCode,
+          // Keep the committed snapshot consistent with the editable Pick
+          // List Item Code. An explicit blank must not fall back to the
+          // catalog item's internal code.
+          itemCode: requestedSource?.itemCode ?? source.wrrCustomerItemCode?.trim() ?? "",
           qty: allocatedLine.qtyAllocated,
-          customerItemCode: source.customerItemCode,
+          customerItemCode: source.itemMasterCustomerItemCode,
         });
       }
     }

@@ -412,7 +412,8 @@ function allocationRow(overrides: Partial<AnyRecord> = {}): AnyRecord {
     itemId: "item-uuid-1",
     itemCode: "ITEM-001",
     itemDescription: "Test item",
-    customerItemCode: null,
+    itemMasterCustomerItemCode: null,
+    wrrCustomerItemCode: null,
     dsgcItemNumber: "DSGC-001",
     supplierItemCode: "SUP-001",
     defaultSupplierPartyId: "party-uuid-customer",
@@ -594,8 +595,21 @@ describe("commitWithdrawal — provisional item code blocks generation (R1.3, de
 // ---------------------------------------------------------------------------
 
 describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
-  it("stores the originating WRR customer item code as the Pick List Item Code", async () => {
-    const db = makeWithdrawalDb([], [[allocationRow({ customerItemCode: "WRR-CUSTOMER-CODE" })]], [cartonRows(2)]);
+  it("persists an explicitly blank Pick List Item Code even when the catalog and WRR have values", async () => {
+    const db = makeWithdrawalDb([], [[allocationRow({ itemCode: "INTERNAL-CATALOG-CODE", itemMasterCustomerItemCode: "CATALOG-PN", wrrCustomerItemCode: "WRR-CODE" })]], [cartonRows(2)]);
+    const input = {
+      ...validCommitInput(),
+      lines: validCommitInput().lines.map((line) => ({ ...line, itemCode: "" })),
+    };
+
+    const result = await commitWithdrawal(supervisorResolver(), input, mockRlsDeps(db).deps);
+
+    expect(result.ok).toBe(true);
+    expect(db._inserted).toContainEqual(expect.objectContaining({ itemCode: "" }));
+  });
+
+  it("stores WRR Item Code separately from the catalog Customer PN", async () => {
+    const db = makeWithdrawalDb([], [[allocationRow({ itemMasterCustomerItemCode: "CATALOG-PN", wrrCustomerItemCode: "WRR-CUSTOMER-CODE" })]], [cartonRows(2)]);
 
     const result = await commitWithdrawal(
       supervisorResolver(),
@@ -606,7 +620,7 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
     expect(result.ok).toBe(true);
     expect(db._inserted).toContainEqual(expect.objectContaining({
       itemCode: "WRR-CUSTOMER-CODE",
-      customerItemCode: "WRR-CUSTOMER-CODE",
+      customerItemCode: "CATALOG-PN",
     }));
   });
 

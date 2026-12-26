@@ -12,6 +12,23 @@ Updated: 2026-12-24 (Pick List item identity field contract; approval unchanged)
 
 Product Owner approval: User, explicit instruction in conversation, 2026-12-26. System standing second sign-off applies.
 
+## Approved amendment — WRR-derived Pick List Item Code (2026-12-26)
+
+1. The editable Pick List `Item Code` field SHALL initialize only from the
+   selected/recommended stock source's originating WRR `customer_item_code`.
+   If that value is NULL or blank, the field SHALL remain blank; neither the
+   catalog Item Code nor Customer PN SHALL be used as a fallback.
+2. The operator may edit this value before generation. The submitted value,
+   including an intentional blank, SHALL be saved to `pick_list_items.item_code`
+   independently of the Customer PN selector and its snapshot.
+3. Changing the selected source resets the default from that source's WRR.
+   Remove the base-units-per-box helper sentence from the line editor while
+   preserving unit calculation and SPQ/quantity validation.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. System standing second sign-off applies. This amendment supersedes
+the 2026-12-24 identity-field display rule for the Pick List Item Code field.
+
 ## 1. Purpose and scope
 
 This feature governs outbound withdrawal from the **Stock View** (Master Inventory) surface through FIFO/FEFO allocation, pick-list generation, commitment, physical picking/dispatch scan, inventory decrement, and handoff to priced **Delivery Receipt / Acknowledgement Receipt** documents.
