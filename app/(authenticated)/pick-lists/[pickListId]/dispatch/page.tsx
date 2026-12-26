@@ -131,6 +131,8 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     dispatch_approval_required: "Supervisor approval of this exact pick summary is required before dispatch.",
     physical_check_incomplete: "Confirm every displayed item, lot, and source-pallet line before dispatch.",
     dispatch_stock_conflict: "Dispatch was not confirmed because remaining stock cannot cover the other active Pick List reservations. No stock was deducted. Refresh and ask a Supervisor to review the affected reservations.",
+    dispatch_schema_error: "Dispatch was not confirmed because a database update is needed. No stock was deducted. Ask an administrator to update the database, then refresh.",
+    dispatch_database_error: "Dispatch was not confirmed because the database could not complete the posting. No stock was deducted. Refresh and retry; contact an administrator if it continues.",
   };
   const sourceAllocations = board.map((row) => ({
     allocationId: row.allocationId,

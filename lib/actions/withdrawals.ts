@@ -1560,7 +1560,17 @@ export async function dispatchPickList(
       if (error.message.includes("stock_expiry_blocked") || error.message.includes("material_expiry_blocked")) return { ok: false, errors: ["material_expiry_blocked"] };
       if (["expiry_date_required", "expiry_date_invalid", "expiry_policy_unavailable"].includes(error.message)) return { ok: false, errors: [error.message] };
     }
-    return { ok: false, errors: ["dispatch_stock_conflict"] };
+    const databaseError = postgresErrorDetails(error);
+    if (["42703", "42P01", "42883"].includes(databaseError.code ?? "")) {
+      return { ok: false, errors: ["dispatch_schema_error"] };
+    }
+    if (databaseError.code === "23514" && databaseError.constraint === "qty_committed_within_remaining") {
+      return { ok: false, errors: ["dispatch_stock_conflict"] };
+    }
+    if (["40001", "40P01"].includes(databaseError.code ?? "")) {
+      return { ok: false, errors: ["concurrent_modification"] };
+    }
+    return { ok: false, errors: ["dispatch_database_error"] };
   }
 
   if (rlsResult.kind === "unauthenticated") {

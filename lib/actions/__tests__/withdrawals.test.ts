@@ -1966,6 +1966,7 @@ function makeCapturingInsert() {
 
 function makeCapturingUpdate(opts: {
   throwOnCall?: (table: TableRef, callNumberForTable: number) => boolean;
+  errorForCall?: (table: TableRef, callNumberForTable: number) => unknown;
   // Optional row-count override for a given (table, per-table call number).
   // When this returns a defined number, `.where(...)` resolves to a
   // postgres-js-shaped affected-row-count result instead of the default
@@ -2000,7 +2001,7 @@ function makeCapturingUpdate(opts: {
       if (opts.throwOnCall?.(table, n)) {
         return {
           where: vi.fn().mockImplementation(() => {
-            throw new Error("simulated_constraint_violation");
+            throw opts.errorForCall?.(table, n) ?? new Error("simulated_constraint_violation");
           }),
         };
       }
@@ -2107,6 +2108,7 @@ const commitLineB = {
 function makeFullDispatchDb(
   updateOpts: {
     throwOnCall?: (table: TableRef, callNumberForTable: number) => boolean;
+    errorForCall?: (table: TableRef, callNumberForTable: number) => unknown;
     rowCountForCall?: (
       table: TableRef,
       callNumberForTable: number,
@@ -2397,7 +2399,7 @@ describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.m
         ["pli-uuid-1", "pli-uuid-2"],
         deps,
       );
-      expect(result).toEqual({ ok: false, errors: ["dispatch_stock_conflict"] });
+      expect(result).toEqual({ ok: false, errors: ["dispatch_database_error"] });
 
       expect(conn.commit).not.toHaveBeenCalled();
       expect(conn.rollback).toHaveBeenCalledTimes(1);
@@ -2411,6 +2413,25 @@ describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.m
       expect(pickListStatusUpdates).toHaveLength(0);
     },
   );
+
+  it("classifies a missing database column as a schema error instead of a stock conflict", async () => {
+    const db = makeFullDispatchDb({
+      throwOnCall: (table, n) => table === lotLocationBalances && n === 2,
+      errorForCall: () => Object.assign(new Error('column "transfer_line_id" does not exist'), { code: "42703" }),
+    });
+    const { deps, conn } = mockRlsDeps(db);
+
+    const result = await dispatchPickList(
+      supervisorResolver(),
+      dispatchPickListRow.id,
+      ["pli-uuid-1", "pli-uuid-2"],
+      deps,
+    );
+
+    expect(result).toEqual({ ok: false, errors: ["dispatch_schema_error"] });
+    expect(conn.commit).not.toHaveBeenCalled();
+    expect(conn.rollback).toHaveBeenCalledTimes(1);
+  });
 });
 
 // ---------------------------------------------------------------------------
