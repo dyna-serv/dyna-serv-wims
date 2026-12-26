@@ -1296,6 +1296,38 @@ export async function dispatchPickList(
           return { ok: false as const, errors: ["physical_check_incomplete"] };
         }
       }
+
+      // lot_location_balances.qty_committed is the fast availability counter,
+      // while active inventory_commitment_lines are the ownership ledger for
+      // reservations. Older picking activity can leave the counter lower than
+      // the still-active commitment lines. Subtracting this Pick List's full
+      // line quantity from that stale counter can make it negative and fail
+      // qty_committed_within_remaining, even when enough physical stock remains
+      // for this dispatch and the other active commitments. Rebuild the
+      // post-dispatch committed counter from the other active commitments for
+      // the affected balances; the balance CAS below still serializes writes.
+      const currentCommitmentLines = (await db
+        .select({ balanceId: inventoryCommitmentLines.lotLocationBalanceId })
+        .from(inventoryCommitmentLines)
+        .where(and(eq(inventoryCommitmentLines.commitmentId, commitmentId), eq(inventoryCommitmentLines.status, "active")))) as AnyRecord[];
+      const affectedBalanceIds = [...new Set(currentCommitmentLines.map((row) => String(row.balanceId)))];
+      const otherActiveCommitmentLines = affectedBalanceIds.length
+        ? (await db
+            .select({ balanceId: inventoryCommitmentLines.lotLocationBalanceId, qtyCommitted: inventoryCommitmentLines.qtyCommitted })
+            .from(inventoryCommitmentLines)
+            .innerJoin(inventoryCommitments, eq(inventoryCommitments.id, inventoryCommitmentLines.commitmentId))
+            .where(and(
+              inArray(inventoryCommitmentLines.lotLocationBalanceId, affectedBalanceIds),
+              eq(inventoryCommitmentLines.status, "active"),
+              eq(inventoryCommitments.status, "active"),
+              sql`${inventoryCommitments.id} <> ${commitmentId}`,
+            ))) as AnyRecord[]
+        : [];
+      const committedByOtherPickLists = new Map<string, number>();
+      for (const line of otherActiveCommitmentLines) {
+        const balanceId = String(line.balanceId);
+        committedByOtherPickLists.set(balanceId, (committedByOtherPickLists.get(balanceId) ?? 0) + Number(line.qtyCommitted));
+      }
       const readiness = evaluatePalletPickReadiness(allocations.map((row) => ({
         pickListItemId: String(row.pickListItemId), itemCode: String(row.itemCode ?? ""), itemName: String(row.itemCode ?? ""),
         palletId: String(row.palletId ?? ""), status: String(row.status), reservedCartons: Number(row.reservedCartons),
@@ -1341,6 +1373,11 @@ export async function dispatchPickList(
           .limit(1)) as AnyRecord[];
         const balance = balanceRows[0] as AnyRecord;
 
+        const committedByOtherPickListsForBalance = committedByOtherPickLists.get(String(balance.id)) ?? 0;
+        if (Number(balance.qtyRemaining) - Number(line.qty) < committedByOtherPickListsForBalance) {
+          return { ok: false as const, errors: ["dispatch_stock_conflict"] };
+        }
+
         // Resolve the matching inventory_commitment_line for this pick_list_item.
         // commitmentId is guaranteed resolved here — see the invariant guard above.
         const commitLineRows = (await db
@@ -1383,7 +1420,7 @@ export async function dispatchPickList(
           .update(lotLocationBalances)
           .set({
             qtyRemaining: balance.qtyRemaining - line.qty,
-            qtyCommitted: balance.qtyCommitted - line.qty,
+            qtyCommitted: committedByOtherPickListsForBalance,
             updatedAt: new Date(),
           })
           .where(

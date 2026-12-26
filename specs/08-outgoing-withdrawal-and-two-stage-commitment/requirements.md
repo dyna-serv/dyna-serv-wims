@@ -1,5 +1,20 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Requirements
 
+## Approved UI amendment — compact responsive queue rows and search (2026-12-26)
+
+Picking and Dispatch Queue rows SHALL share a responsive card layout. Each row
+SHALL show the Pick List ID first, with customer, Inventory Model, and created
+date together as secondary metadata. Status and the available primary action
+SHALL remain together at the trailing edge on wider screens and stack without
+overflow on mobile. Rows SHALL omit picked-carton counts. Search SHALL update
+the existing server-filtered queue after a short typing debounce without a
+separate Search button. Existing status filters, database-derived counts,
+query rules, navigation, and action eligibility SHALL remain unchanged.
+
+Product Owner approval: User, explicit implementation request,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## Approved amendment — simpler Outgoing queue rows (2026-12-26)
 
 Picking Queue and Dispatch Queue rows SHALL omit picked-carton counts. A

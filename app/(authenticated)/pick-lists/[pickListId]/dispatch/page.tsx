@@ -130,6 +130,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     expiry_acknowledgement_required: "Review the expiry acknowledgement and submit again.",
     dispatch_approval_required: "Supervisor approval of this exact pick summary is required before dispatch.",
     physical_check_incomplete: "Confirm every displayed item, lot, and source-pallet line before dispatch.",
+    dispatch_stock_conflict: "Dispatch was not confirmed because remaining stock cannot cover the other active Pick List reservations. No stock was deducted. Refresh and ask a Supervisor to review the affected reservations.",
   };
   const sourceAllocations = board.map((row) => ({
     allocationId: row.allocationId,

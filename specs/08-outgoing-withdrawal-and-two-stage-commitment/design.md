@@ -1,5 +1,27 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Design
 
+## Approved UI amendment — compact responsive queue rows and search (2026-12-26)
+
+Use one queue card structure for Picking and Dispatch. The leading block
+contains the semibold navy Pick List ID and one compact wrapping line for
+customer, Inventory Model, and created date. The trailing block contains the
+status badge and existing next action. At mobile widths, metadata wraps and the
+status/action block stacks; at wider sizes, details and status/actions align
+left and right in a compact row. Search is controlled in the client and
+debounced before replacing the current queue URL, which continues to load
+server-filtered results. Search does not alter queue status counts or row
+eligibility.
+
+Reviewed current Apple HIG Lists and Tables, Search Fields, Layout, and
+Accessibility guidance with local `ui-ux-pro-max` responsive, compact
+hierarchy, keyboard-focus, and touch-target guidance. Applied accessible web
+patterns using the existing WIMS navy and semantic status colors. No
+Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit implementation request,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## Approved amendment — simpler Outgoing queue rows (2026-12-26)
 
 Picking and Dispatch rows omit picked-carton counts. Pending dispatch-review

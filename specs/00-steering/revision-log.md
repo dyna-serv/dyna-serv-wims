@@ -1,5 +1,23 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Compact responsive Outgoing queue cards and debounced search
+
+Picking and Dispatch now share a responsive compact row. Pick List ID leads,
+with customer, Inventory Model, and created date grouped beneath it; status and
+the existing eligible action stay together at the trailing edge. Search
+debounces while typing and continues to use the server-filtered queue. Status
+filters, database-derived counts, navigation, and workflow actions are
+unchanged.
+
+Reviewed current Apple HIG Lists and Tables, Search Fields, Layout, and
+Accessibility guidance and local `ui-ux-pro-max` responsive and accessibility
+guidance. Applied these to accessible WIMS web patterns without claiming
+Apple-platform conformance.
+
+Product Owner approval: User, explicit implementation request,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
 ## 2026-12-26 — Simpler Outgoing queue rows
 
 Picking and Dispatch queue rows no longer show picked-carton counts. A pending

@@ -1,5 +1,21 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved UI amendment — compact responsive queue rows and search (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit implementation
+request, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Share a compact responsive card layout between Picking and Dispatch.
+- [x] Keep Pick List ID, customer, Inventory Model, and created date grouped.
+- [x] Pair status with the existing eligible action; stack details cleanly on
+      mobile and preserve accessible action targets.
+- [x] Replace the Search button with debounced server-filtered search.
+- [x] Preserve status filters, database-derived counts, and workflow actions.
+- [x] Record the Apple HIG and `ui-ux-pro-max` review.
+
+Status: Approved
+
 ## Approved amendment — simpler Outgoing queue rows (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit instruction in
