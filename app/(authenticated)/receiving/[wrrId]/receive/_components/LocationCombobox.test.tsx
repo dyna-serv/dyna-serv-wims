@@ -75,4 +75,19 @@ describe("LocationCombobox", () => {
     fireEvent.click(screen.getByRole("option", { name: "A07-1" }));
     expect(onChange).toHaveBeenLastCalledWith("uuid-a1");
   });
+
+  it("keeps suggestions closed when focusing a selected location so the submit action stays reachable", () => {
+    render(<LocationCombobox id="selected-location" defaultValue="A01-1" options={[
+      { id: "A01-1", label: "A01-1" },
+      { id: "A01-2", label: "A01-2" },
+    ]} required />);
+    const input = screen.getByRole("combobox");
+
+    fireEvent.focus(input);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "A01-2" } });
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "A01-2" })).toBeInTheDocument();
+  });
 });

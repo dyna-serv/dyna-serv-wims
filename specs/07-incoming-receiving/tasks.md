@@ -4,6 +4,22 @@ Status: Approved
 Historical incoming import tasks are amended by [amendment-historical-import.md](amendment-historical-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-12-17
 
+## Shared pallet QR with location-specific labels — 2026-12-26 (Approved)
+
+- [x] Keep one Pallet ID/QR for one logical pallet while printing one label per assigned location, with identical QR/ID and location-specific carton totals.
+- [x] Add per-location print and Print All Labels actions; derive label details from saved allocations so edits refresh label details.
+- [x] On QR match, display grouped locations/carton totals and require explicit physical allocation confirmation before the existing atomic commit.
+- [x] Preserve QR format, receiving inventory records, allocation relations, and commit/idempotency guards; add no schema migration.
+- [x] Product/Operations Lead approval — User, explicit implementation request, 2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
+
+## Receiving step navigation and QR visibility — 2026-12-26 (Approved)
+
+- [x] Remove Back controls on Steps 1 and 2; retain Step 4 Back navigation to label printing.
+- [x] Show the existing Pallet ID QR on Step 4 without changing its payload or scanner matching.
+- [x] Product/Operations Lead approval — User, explicit implementation request, 2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
+
 ## Pallet preview material and layer presentation — 2026-12-24 (Approved)
 
 - [x] Use kraft carton color and subtle wrap/carton texture with a clearly
@@ -73,8 +89,8 @@ remain out of Receiving.
 ### Location, pallet identity, and atomic placement
 
 - [ ] Search eligible locations with active/type/occupancy/capacity and refresh support.
-- [ ] Split multi-destination contents to child pallets, preserve parent lineage, and enforce row-level quantity conservation.
-- [ ] Issue unique server-side Pallet IDs; print 2×2 ID-only labels and audit same-ID reprints.
+- [ ] Split physically separate loads to child pallet identities, preserve parent lineage, and enforce row-level quantity conservation; represent location-only splits with shared-ID location allocations per the approved amendment above.
+- [ ] Issue unique server-side Pallet IDs; print location-specific 2×2 labels under the same logical identity and audit same-ID reprints.
 - [ ] Scan Pallet ID and assigned location, show live manifest, and require explicit physical confirmation.
 - [ ] Commit pallet, manifest, lot/location balances, inventory transactions, events, and draft state atomically/idempotently.
 - [x] Record an authorized staged-pallet release before cancellation so discarded cartons return to WRR availability without posting stock.

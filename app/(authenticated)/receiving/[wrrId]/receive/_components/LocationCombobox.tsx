@@ -129,8 +129,12 @@ export function LocationCombobox({
         placeholder={placeholder}
         onFocus={() => {
           setIsFocused(true);
-          setOpen(true);
-          setShowAllOnFocus(true);
+          // Keep a previously selected location settled when the worker
+          // focuses it to continue the placement form. Reopen suggestions on
+          // input edits or ArrowDown so the menu cannot cover the primary
+          // submit action while the saved choice is already valid.
+          setOpen(!selected);
+          setShowAllOnFocus(!selected);
           setActiveIndex(-1);
           setScanMessage("");
         }}
@@ -154,6 +158,7 @@ export function LocationCombobox({
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
+            setShowAllOnFocus(true);
             moveActive(event.key === "ArrowDown" ? 1 : -1);
             return;
           }

@@ -5274,3 +5274,37 @@ Buttons, and Toggles, and the local `ui-ux-pro-max` guidance.
 
 Product Owner approval: explicit implementation request, 2026-12-26. System
 standing technical approval convention applies.
+
+## 2026-12-26 — Receiving step navigation and QR visibility
+
+The Product Owner requested that Steps 1 and 2 omit Back controls, while Step 4
+keeps navigation to the QR label step. Step 4 also displays the existing Pallet
+ID QR beside the saved location/carton summary so warehouse staff can see the
+identity while confirming placement. QR payload and scan matching are
+unchanged.
+
+Reviewed current Apple HIG Design Principles, Feedback, and Accessibility. The
+local `/ui-ux-pro-max` skill was not present in the session catalog; applied
+the approved WIMS design plan and accessible web patterns.
+
+Product Owner approval: explicit implementation request, 2026-12-26. System
+standing technical approval convention applies.
+
+## 2026-12-26 — Shared pallet QR and location-specific Receiving labels
+
+The Product Owner clarified that one logical Receiving pallet keeps one Pallet
+ID and QR even when its cartons are allocated across multiple locations.
+Receiving prints one compact label per destination using the same QR/ID and
+that destination's carton total. Scanning the shared QR displays all
+destination allocations and requires explicit location/carton confirmation
+before placement. This replaces the earlier rule that location allocation
+splits always create new child pallet identities; physical pallet splits still
+use separate identities. No schema change or existing-record rewrite is
+needed.
+
+Reviewed current Apple HIG Labels, Buttons, Feedback, and Accessibility. The
+local `/ui-ux-pro-max` skill was not listed in the available skill catalog;
+applied the approved WIMS design plan and accessible web patterns.
+
+Product Owner approval: explicit implementation request, 2026-12-26. System
+standing technical approval convention applies.

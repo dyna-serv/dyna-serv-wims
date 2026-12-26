@@ -33,16 +33,43 @@ Updated: 2026-12-17
 
 1. Each final pallet has one or more eligible Storage destinations. Searchable suggestions show active status, location type, and current remaining CBM.
 2. Receiving capacity is based on combined allocated CBM, not a one-pallet-per-location rule or the location's configured pallet-slot count. Multiple pallets may share a Storage location while combined CBM stays within its configured capacity. Inactive, wrong-type, or over-CBM destinations block commit and provide a recovery choice.
-3. When item/lot contents require different destinations, split into separately handled child pallets, issue new Pallet IDs, keep parent lineage, and conserve each item/lot quantity. Never record one active pallet at multiple locations.
+3. When the physical load is separated into distinct pallets, split into separately handled child pallets, issue new Pallet IDs, keep parent lineage, and conserve each item/lot quantity. When only storage destinations differ for one logical pallet, use the approved shared-ID location-label amendment below.
+
+#### Approved amendment — location-specific labels for one pallet identity (2026-12-26)
+
+For carton splits of one logical pallet across Storage locations, the selected
+allocations stay attached to the same receiving pallet draft and committed
+pallet. They do not issue child Pallet IDs or QR values. The earlier child-pallet
+rule applies only when the physical handling unit itself is split into separate
+pallets, not when one pallet's cartons are allocated to multiple locations.
+
+Each distinct assigned location produces one printable label. All location
+labels for the logical pallet use its exact existing Pallet ID and QR payload;
+each shows its location and the total cartons stored there. Staff can print one
+location label or all labels. Label details come from current saved allocations
+so edited locations/counts update labels without changing QR identity.
+
+When the shared QR is scanned, show the Pallet ID and all assigned locations
+with their carton quantities. Require the receiver to attest that the displayed
+location allocations match the physical placement before commit. This does not
+create a QR identity or inventory quantity per location.
+
+#### Approved amendment — receiving step navigation and QR visibility (2026-12-26)
+
+Remove the Back control from pallet grouping (Step 1) and location assignment
+(Step 2). Keep Step 4's Back navigation to the label step, and show the existing
+Pallet ID QR on Step 4 beside the saved location/carton summary and scanner.
+The visible QR uses the same Pallet ID payload as the printed location labels.
+Do not change scan matching or placement authorization.
 4. Explicitly unpalletized quantities are supported only where the inventory model allows them; do not create a virtual pallet to force reconciliation.
 
 ### R4. Label, scan, and atomic placement
 
-1. After manifest and destination are finalized, the server issues one unique, never-reused Pallet ID. The physical QR payload is only that ID. The label is 2×2 inches; reprint uses the same ID and appends an actor/time event.
-2. Staff print, attach, and inspect the label, then scan the Pallet ID and assigned location. The system presents expected/scanned identities and the live manifest for confirmation.
+1. After manifest and destination allocations are finalized, the server issues one unique, never-reused Pallet ID for the logical pallet. The physical QR payload is only that ID. Print compact 2×2-inch location-specific label copies with the same QR/ID and their own location/carton details.
+2. Staff print, attach, and inspect the location label, then scan the shared Pallet ID. The system presents expected/scanned identities and every location/carton allocation for explicit physical confirmation.
 3. The command rechecks authorization, WRR and item/lot consistency, expected/actual/discrepancy state, SPQ conversion, location eligibility/capacity, current versions, idempotency, and quantity conservation.
 4. Successful placement atomically creates/activates the pallet and manifest, updates lot/location balances, posts immutable inventory transactions/events, and marks the draft committed. No available-stock success appears before server confirmation.
-5. Wrong, duplicate, stale, retired, or mismatched pallet/location scan does not mutate stock. Retry uses the same idempotency identity and returns the original confirmed result.
+5. Wrong, duplicate, stale, retired Pallet ID scans or unconfirmed/mismatched location allocations do not mutate stock. Retry uses the same idempotency identity and returns the original confirmed result.
 6. Printed labels or scanned observations alone never imply a stock commit.
 
 7. An authorized receiver can discard a staged pallet with an immutable
@@ -69,7 +96,7 @@ Updated: 2026-12-17
 | WRR over | Hold overage outside available stock until authorized approval/disposition. |
 | Damaged/inspection count | Create quarantined quantity and inspection case, not pickable stock. |
 | Mixed item/lot pallet | Keep each item-scoped row separate; validate individually under one pallet/location. |
-| Different destination needed | Split to child pallets, conserve each row, repeat location/label/scan loop. |
+| One pallet uses multiple destinations | Keep the same Pallet ID, print one label per destination, and confirm all location/carton allocations after scanning. Split child pallets only when the physical load is separated. |
 | Ambiguous or repeated lot text | Resolve by exact item/owner-scoped `lot_id`; never merge text matches. |
 | Printer/network failure | Keep draft staged and ID reserved; retry same label or commit request. |
 | Manifest mismatch | Keep staged, show row-level variance, require correction or authorized exception. |

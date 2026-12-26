@@ -13,9 +13,9 @@ Specs 01, 02, 06, 11, 18, 23, and 24. WRR lines own expected item quantities. `r
 1. Review/create WRR expected item lines and source evidence. CIPL import is local draft fill followed by explicit operator review.
 2. At arrival, record actual item/lot quantities and exceptions independently from expected values.
 3. Build staged manifests from the physical pallet arrangement. A row resolves to exact WRR line, item, item-scoped lot, carton count, base quantity, and SPQ snapshot. Permit one-to-many WRR-line/pallet mapping and mixed pallets.
-4. Split before commit when contents need separate destinations. Each child is a real physical handling unit with unique server-issued Pallet ID and parent lineage. Verify row-by-row conservation.
+4. Split into child identities before commit only when the physical load itself is divided into separate handling units. If one logical pallet's cartons use multiple storage destinations, retain one Pallet ID and represent the destinations with location allocations and labels. Verify row-by-row conservation.
 5. Select eligible destination(s), display live capacity and occupancy, and revalidate under lock during commit.
-6. Issue the ID-only pallet label; staff print/apply, scan Pallet ID and destination, review the live manifest, and confirm physical presence.
+6. Issue the shared Pallet ID QR; print/apply one location-specific label per destination, scan the shared ID, review every location/carton allocation, and confirm physical presence.
 7. A single idempotent server transaction creates/links stock lot segments, inserts pallet and manifest rows, updates authoritative lot/location balances, creates inventory transactions and pallet events, and commits the draft. Every guard is repeated inside the transaction.
 
 ## Data and validation rules
@@ -24,7 +24,7 @@ Specs 01, 02, 06, 11, 18, 23, and 24. WRR lines own expected item quantities. `r
 - Carton count is derived/validated against the frozen SPQ and base-unit quantity. No physical identity is assigned per carton.
 - Missing, damage, inspection, rejection, and authorized overage are separate quantity dispositions. Only accepted Storage quantities become available.
 - Internal unit accounting records may be retained for ledger compatibility, but are not physical labels, QR payloads, scan inputs, or allocation authority.
-- Every active pallet has one location. `pallet_contents` totals must reconcile with represented location balances; parent and child totals cannot be simultaneously active.
+- Every active pallet's `pallet_contents` total must reconcile with its location allocations and represented location balances. A single active pallet may have multiple storage locations; parent and child totals cannot be simultaneously active.
 - Capacity, pallet version, WRR remaining quantity, authorization, and idempotency are checked at server command time.
 
 ## Failure and retry behavior
@@ -39,7 +39,7 @@ Invalid scans and changed capacity leave the staged draft intact and offer refre
 - Continue saved pallets: keep each staged pallet summary compact, with View pallet details beside Cancel pallet. Details stay collapsed until requested and show the same item, lot, carton, IP Number, SPQ, units, UOM, and CBM fields used by the On this pallet builder. Cancel returns cartons for regrouping after confirmation.
 - Location/split: eligible location autosuggest with live availability, capacity, before/after split manifests, conservation summary.
 - Receiving location suggestions are disabled when the pending allocation would exceed the location's remaining CBM. A Storage location may hold multiple pallets; its configured pallet-slot count is not a Receiving limit. Physical footprint, stack-height, and weight remain informational in Receiving and do not block placement. Keep commit-time CBM, active-location, and transaction checks authoritative in case location data changes after the suggestions load.
-- Label and confirmation: 2×2 ID-only Pallet QR; print state; source/destination scan; manifest attestation; explicit commit state.
+- Label and confirmation: one same-ID/QR 2×2 label per distinct destination; location/carton label detail; individual and all-label print; grouped destination/carton scan summary; Step 4 QR visibility; explicit location verification and commit state. Hide Back on Steps 1 and 2 and retain it on Step 4.
 - Master Inventory: item/lot/location stock view with pallet links and a separate searchable Pallets register/detail.
 
 ## Pallet preview visual contract — 2026-12-24
@@ -80,6 +80,35 @@ placement without changing the scan or commit sequence.
 Review guidance: Apple HIG Feedback, Layout, and Accessibility; local
 `/ui-ux-pro-max` handheld, accessible-name, and logical reading-order guidance.
 Apply these as responsive web patterns within the WIMS design system.
+
+## Shared pallet QR with location-specific labels — 2026-12-26
+
+One staged draft and one committed `pallets` row own the logical Pallet ID and
+QR payload. `receiving_pallet_draft_allocations` and
+`pallet_location_allocations` remain authoritative for per-location cartons.
+Render one compact 2 × 2 inch label per distinct destination, aggregating that
+location's cartons across item/lot rows. Every label encodes and prints the
+same Pallet ID; location and carton count come from current saved allocations.
+Individual print actions target one label; Print All Labels prints every label
+in the staged receiving batch.
+
+After a matching QR scan, show all destination/carton totals grouped by
+location and require explicit physical allocation confirmation before server
+commit. The existing command still revalidates every saved allocation and
+commits one logical pallet atomically. QR payload and normalization are
+unchanged; no schema migration is needed.
+
+Review guidance: current Apple HIG [Labels](https://developer.apple.com/design/human-interface-guidelines/labels), [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) (clear action names, consistent feedback, accessible non-color status, and readable label text). Apply as semantic web controls within the WIMS floor workflow. The local `/ui-ux-pro-max` skill was not present in this session's available skill catalog; use the approved WIMS design plan and reviewed HIG.
+
+## Receiving navigation and final-step QR visibility — 2026-12-26
+
+Hide Back controls on the Step 1 grouping and Step 2 location-assignment
+surfaces. Keep Step 4's Back route to label printing. Show the same generated
+Pallet ID QR on Step 4, beside its saved location/carton summary and scan
+controls, so warehouse staff can view the identity in the confirmation
+context. Do not create another QR payload or change the existing scanner.
+
+Review guidance: current Apple HIG [Design Principles](https://developer.apple.com/design/human-interface-guidelines/design-principles), [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) (preserve task context, make scan/confirmation state clear, and keep the visible QR and controls accessible). Use semantic responsive web patterns within the WIMS system; the local `/ui-ux-pro-max` skill was not available in the session catalog.
 
 ## Security and audit
 

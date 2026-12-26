@@ -82,11 +82,11 @@
     line-height: 7pt !important;
   }
 
-  body[data-pallet-label-print-mode="current"] .pallet-label-print-card:not([data-current-pallet-label="true"]) {
+  body[data-pallet-label-print-mode="single"] .pallet-label-print-card:not([data-print-target="true"]) {
     display: none !important;
   }
 
-  body[data-pallet-label-print-mode="current"] .pallet-label-print-card[data-current-pallet-label="true"] {
+  body[data-pallet-label-print-mode="single"] .pallet-label-print-card[data-print-target="true"] {
     break-after: auto !important;
     page-break-after: auto !important;
   }
@@ -109,6 +109,20 @@
     max-width: 100% !important;
     margin: 0 !important;
     overflow-wrap: anywhere !important;
+    font-size: 6pt !important;
+    line-height: 7pt !important;
+  }
+
+  .pallet-label-print-location {
+    max-width: 100% !important;
+    margin: 0 !important;
+    overflow-wrap: anywhere !important;
+    font-size: 7pt !important;
+    line-height: 8pt !important;
+  }
+
+  .pallet-label-print-cartons {
+    margin: 0 !important;
     font-size: 6pt !important;
     line-height: 7pt !important;
   }

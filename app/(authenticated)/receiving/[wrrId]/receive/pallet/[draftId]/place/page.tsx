@@ -33,7 +33,7 @@ const messages: Record<string, string> = {
   invalid_input: "The pallet confirmation details are incomplete. Review the current pallet and try again.",
   not_found: "This pallet or WRR is no longer available. Refresh the Receiving queue and open the current pallet.",
   invalid_status: "This pallet changed before confirmation. Refresh the Receiving queue and review its current status.",
-  placement_required: "Assign and save this pallet’s Storage location before scanning its Pallet ID.",
+  placement_required: "Review all listed locations and carton quantities, then confirm the physical placement. Nothing was posted.",
   pallet_scan_mismatch: "The scanned value did not match this pallet after normalization. The pallet has not been placed; scan its label again or check that the open pallet is the one on the physical load.",
   already_scanned: "Already scanned.",
   different_wrr: "This pallet belongs to a different WRR. No placement was recorded.",
@@ -252,6 +252,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
             : scannedDraft ? "different_wrr" : "pallet_not_found";
         redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${reason}&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       }
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) {
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
@@ -268,7 +269,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       draftId,
       scannedPalletId: scannedPallet,
       idempotencyKey: requestKey,
-      placementConfirmed: true,
+      placementConfirmed: formData.get("locationsVerified") === "on",
       verifiedAllocations: currentAllocations.map((allocation) => ({
         draftContentId: allocation.draftContentId,
         locationId: allocation.locationId,
@@ -319,7 +320,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
 
   return <ReceivingPageLayout wrrNumber={wrr.wrrNumber}>
     <ReceivingStepper current={currentStep} completed={completedSteps} links={stepLinks} />
-    <ReceivingStepBackLink href={previousStepHref} />
+    {currentStep === "confirmation" && <ReceivingStepBackLink href={previousStepHref} />}
     {justConfirmed && <section role="status" aria-live="polite" className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950">
       <h2 className="font-heading text-body-lg font-bold">Pallet placed · {justConfirmed.palletId}</h2>
       <ul className="mt-2 divide-y divide-emerald-200">
@@ -354,7 +355,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {!editingAllocations && <>
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} placementLines={placementLines} autoConfirm={palletVerified && !query.error} />
+        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} placementLines={placementLines} />
       </>}
 
       {!editingAllocations && !palletVerified && <>
@@ -364,18 +365,22 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {palletVerified && !editingAllocations && <>
+        <label className="flex min-h-14 items-start gap-3 rounded-lg border border-outline-variant bg-surface-white p-3 font-body text-body-md text-on-surface">
+          <input type="checkbox" name="locationsVerified" required className="mt-1 h-5 w-5 shrink-0 accent-primary" />
+          <span>I verified that each listed location and carton quantity matches the physical pallet placement.</span>
+        </label>
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
         <input type="hidden" name="scannedPalletId" value={query.scannedPalletId ?? draft.palletId} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        {query.error && <div className="space-y-3">
+        <div className="space-y-3">
           {query.error === "expiry_acknowledgement_required" && <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
             <label className="flex min-h-14 items-start gap-3 text-sm text-amber-950"><input type="checkbox" name="expiryAcknowledged" className="mt-1 h-5 w-5" /><span>I reviewed the expiry warning for this placement.</span></label>
             <label htmlFor="expiry-reason" className="block text-sm font-semibold text-amber-950">Reason</label>
             <textarea id="expiry-reason" name="expiryReason" maxLength={1000} required className="min-h-16 w-full rounded-lg border border-slate-400 bg-white p-2 text-sm" />
           </section>}
-          <ReceivingSubmitButton pendingLabel="Placing pallet…" name="flowAction" value="place" className="min-h-14 w-full rounded-lg bg-primary px-4 py-2 text-body-md font-bold text-white hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : "Retry placement"}</ReceivingSubmitButton>
-        </div>}
+          <ReceivingSubmitButton pendingLabel="Placing pallet…" name="flowAction" value="place" className="min-h-14 w-full rounded-lg bg-primary px-4 py-2 text-body-md font-bold text-white hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">{query.error === "expiry_acknowledgement_required" ? "Confirm review and place pallet" : query.error ? "Retry placement" : "Confirm location and place pallet"}</ReceivingSubmitButton>
+        </div>
       </>}
     </form>
   </ReceivingPageLayout>;
