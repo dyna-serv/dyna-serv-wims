@@ -1,5 +1,28 @@
 # Core Data Model — Design
 
+## Approved amendment — Stock View warehouse inventory summary (2026-12-26)
+
+The Stock View summary is server-computed from the canonical pallet-monitoring
+read model, which already reconciles pallet locations, remaining carton counts,
+allocation movements, count adjustments, confirmed pick reservations, and
+dispatch movements. Extend its complete-result summary with distinct occupied
+storage locations, and scope its totals to active physical pallets with
+remaining stock. Render a single compact row of three metrics above the Stock
+View table. The query uses no table pagination, search text, or visible page
+rows; Stock View has no organization-specific filter, so these are warehouse
+totals. Dynamic server reads refresh the values when users return after
+receiving, picking, dispatch, or inventory adjustments. Existing inventory
+balances and transaction records remain unchanged.
+
+Relevant Apple HIG topics reviewed: Layout (visual hierarchy, grouping,
+adaptability, text-size changes), Accessibility, and Color and Contrast. Apply
+these as web guidance: leading reading order, responsive stacking, readable
+labels, non-color-only cues, and existing WIMS tokens. Platform-specific Apple
+controls are not applicable.
+
+Product Owner approval: User, explicit implementation request, 2026-12-26.
+Second approval: System standing technical approval convention, 2026-12-26.
+
 ## Approved amendment — compact pallet quantity detail and QR (2026-12-26)
 
 Depends on Specs 01, 02, 05, and 08. Read existing `pallet_contents`,

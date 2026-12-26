@@ -1,5 +1,21 @@
 # Core Data Model — Tasks
 
+## Approved amendment — Stock View warehouse inventory summary (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit implementation
+request, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Reuse canonical complete pallet-monitoring totals for on-hand cartons
+      and active pallets; add distinct occupied storage locations.
+- [x] Show three compact responsive summary metrics above the Stock View
+      register without changing table search, filters, or pagination.
+- [x] Verify totals include reserved and picked stock, exclude dispatched and
+      unconfirmed/cancelled stock, and do not derive from the visible page.
+- [x] Verify empty, mixed-status, and multiple-location query behavior and existing
+      Stock View behavior.
+- [x] Record Apple HIG Layout, Accessibility, and Color and Contrast review.
+
 ## Approved amendment — compact pallet quantity detail and QR (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit direction in chat,

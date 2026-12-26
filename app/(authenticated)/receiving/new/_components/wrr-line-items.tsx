@@ -65,7 +65,6 @@ interface LineState {
   remarks: string;
   itemId: string;
   disposition: "store" | "inspect";
-  importedLocked: boolean;
 }
 
 const EMPTY_LINE: LineState = {
@@ -87,7 +86,6 @@ const EMPTY_LINE: LineState = {
   remarks: "",
   itemId: "",
   disposition: "store",
-  importedLocked: false,
 };
 
 const STANDARD_UOM_OPTIONS = [
@@ -162,7 +160,6 @@ export function WrrLineItems({
           remarks: imp.remarks || "",
           itemId: imp.itemId || "",
           disposition: imp.disposition || "store",
-          importedLocked: Boolean(imp.itemWasMatched ?? item),
         };
       });
       setLines(mapped);
@@ -331,7 +328,6 @@ export function WrrLineItems({
 
       {lines.map((line, index) => {
         const isCiplLine = Boolean(importedLines?.[index]?.isImportedSource);
-        const isImported = line.importedLocked;
         const selectedItem = itemOptions.find((item) => item.id === line.itemId);
         const isPerishable = Boolean(selectedItem?.isPerishable);
         return (
@@ -350,12 +346,7 @@ export function WrrLineItems({
                 <span className="font-heading text-sm font-bold text-on-surface">
                   Line {index + 1}
                 </span>
-                {isImported && (
-                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-label text-label-xs font-semibold text-brand-navy border border-blue-200">
-                    Auto-populated from CIPL (Locked)
-                  </span>
-                )}
-                {isCiplLine && !isImported && <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-brand-navy">From CIPL</span>}
+                {isCiplLine && <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold leading-4 text-brand-navy">From CIPL · editable</span>}
               </div>
               {lines.length > 1 && (
                 <button
@@ -382,7 +373,7 @@ export function WrrLineItems({
             <input type="hidden" name={`line_${index}_sourceQuantityUnit`} value={line.sourceQuantityUnit} />
             <input type="hidden" name={`line_${index}_sourceSpq`} value={line.sourceSpq} />
             <input type="hidden" name={`line_${index}_isImportedSource`} value={isCiplLine ? "true" : "false"} />
-            <input type="hidden" name={`line_${index}_importedLocked`} value={isImported ? "true" : "false"} />
+            <input type="hidden" name={`line_${index}_importedLocked`} value="false" />
 
             {/* Let fields wrap according to the space inside the form card. */}
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-4">
@@ -407,7 +398,6 @@ export function WrrLineItems({
                     importedFromDocument={isCiplLine}
                     onInputValueChange={(value) => editItemCode(index, value)}
                     onRefresh={onRefresh}
-                    disabled={isImported}
                   />
                 </div>
               </div>
@@ -525,9 +515,8 @@ export function WrrLineItems({
                       min="1"
                       step="1"
                       value={line.cartonQty}
-                      readOnly={isImported}
                       onChange={(e) => updateCartonQty(index, e.target.value)}
-                      className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface ${isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"}`}
+                      className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-mono text-mono-md text-on-surface"
                     />
                     <input type="hidden" name={`line_${index}_expectedQty`} value={line.expectedQty} />
                     <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
@@ -580,13 +569,10 @@ export function WrrLineItems({
                   required
                   min="0.0001"
                   step="0.0001"
-                  readOnly={isImported}
                   value={line.unitCbm}
                   onChange={(e) => updateLine(index, "unitCbm", e.target.value)}
                   placeholder="0.0000"
-                  className={`mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy ${
-                    isImported ? "bg-slate-100 cursor-not-allowed" : "bg-surface-white"
-                  }`}
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-mono text-mono-md text-on-surface placeholder:font-body placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
                 <p className="mt-1 min-h-10 font-body text-body-sm text-text-grey">
                   Cubic meter volume per carton
@@ -601,13 +587,13 @@ export function WrrLineItems({
                 <div className="relative mt-1">
                   <SearchableSelect
                     id={`line-${index}-uom`}
-                    name={line.itemId || isImported ? undefined : `line_${index}_uom`}
+                    name={line.itemId ? undefined : `line_${index}_uom`}
                     required
-                    disabled={Boolean(line.itemId) || isImported}
+                    disabled={Boolean(line.itemId)}
                     value={line.uom}
                     onChange={(e) => updateLine(index, "uom", e.target.value)}
                     className={`h-11 w-full appearance-none rounded-lg border border-slate-200 px-3 pr-10 font-body text-body-md text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20 ${
-                      line.itemId || isImported ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"
+                      line.itemId ? "cursor-not-allowed bg-slate-100" : "bg-surface-white"
                     }`}
                   >
                     {!line.uom && <option value="">Select UOM…</option>}
@@ -618,7 +604,7 @@ export function WrrLineItems({
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                   </SearchableSelect>
-                  {(line.itemId || isImported) && <input type="hidden" name={`line_${index}_uom`} value={line.uom} />}
+                  {line.itemId && <input type="hidden" name={`line_${index}_uom`} value={line.uom} />}
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-grey" aria-hidden="true" />
                 </div>
                 <p className="mt-1 font-body text-body-sm text-text-grey">

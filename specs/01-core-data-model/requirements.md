@@ -1,5 +1,21 @@
 # Core Data Model — Requirements
 
+## Approved amendment — Stock View warehouse inventory summary (2026-12-26)
+
+Master Inventory → Stock View SHALL show complete warehouse-wide totals for
+cartons on hand, active physical pallets, and occupied storage locations above
+the stock register. Cartons on hand include quantities still physically in the
+warehouse, including reserved and confirmed-picked cartons; completed dispatch
+movements are excluded. Active pallets are distinct physical pallet IDs with
+remaining on-hand cartons. Occupied locations are distinct valid active storage
+locations containing on-hand stock. Totals SHALL come from complete database
+inventory and pallet movement data, not the visible, filtered, or paginated
+rows. Deleted, cancelled, staged/unconfirmed receiving work SHALL NOT count.
+The summary is read-only and SHALL NOT change inventory quantities or records.
+
+Product Owner approval: User, explicit implementation request, 2026-12-26.
+Second approval: System standing technical approval convention, 2026-12-26.
+
 ## Approved amendment — compact pallet quantity detail and QR (2026-12-26)
 
 Expanded Pallet Details SHALL omit the 3D carton illustration and use the full

@@ -47,16 +47,37 @@ describe("listPalletMonitoring original pallet view", () => {
       id: "pallet-1", pallet_id: "DSGC-PLT-000001", handling_unit_type: "pallet", status: "active",
       created_at: new Date("2026-01-01"), original_cartons: 4, on_hand: 3, available: 2, reserved: 1,
       current_locations: [{ id: "loc-1", label: "A01-1", cartons: 3 }], contents: [], total_count: 1,
-      summary_original_pallets: 1, summary_cartons_on_hand: 3, summary_split_pallets: 0, summary_reserved_pallets: 1,
+      summary_original_pallets: 1, summary_cartons_on_hand: 3, summary_occupied_locations: 1,
+      summary_split_pallets: 0, summary_reserved_pallets: 1,
     }]);
 
-    const result = await listPalletMonitoring({ execute }, { limit: 50, originalPalletsOnly: true });
+    const result = await listPalletMonitoring({ execute }, { limit: 1, filter: "with-stock", originalPalletsOnly: true });
     const statement = execute.mock.calls[0]?.[0];
     const query = new PgDialect().sqlToQuery(statement as Parameters<PgDialect["sqlToQuery"]>[0]);
 
     expect(query.sql).toContain("matched.handling_unit_type = 'pallet'");
     expect(query.sql).toContain("matched.on_hand > 0 OR matched.dispatched_cartons = 0");
+    expect(query.sql).toContain("p.status = 'active'");
+    expect(query.sql).toContain("summary_cartons_on_hand");
+    expect(query.sql).toContain("OVER () AS summary_original_pallets");
+    expect(query.sql).toContain("location.is_active = true AND location.location_type = 'storage'");
+    expect(query.sql).toContain("count(DISTINCT location.id)");
     expect(query.params).toContain(true);
-    expect(result).toMatchObject({ total: 1, summary: { originalPallets: 1, cartonsOnHand: 3, reservedPallets: 1 } });
+    expect(result).toMatchObject({
+      total: 1,
+      summary: { originalPallets: 1, cartonsOnHand: 3, occupiedLocations: 1, reservedPallets: 1 },
+    });
+  });
+
+  it("returns zero warehouse totals when no physical pallet has on-hand cartons", async () => {
+    const execute = vi.fn().mockResolvedValue([]);
+
+    const result = await listPalletMonitoring({ execute }, { limit: 1, filter: "with-stock", originalPalletsOnly: true });
+
+    expect(result).toEqual({
+      rows: [],
+      total: 0,
+      summary: { originalPallets: 0, cartonsOnHand: 0, occupiedLocations: 0, splitPallets: 0, reservedPallets: 0 },
+    });
   });
 });

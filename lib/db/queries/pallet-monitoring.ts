@@ -34,7 +34,7 @@ export type PalletMonitorSort = "received-desc" | "received-asc" | "pallet-asc" 
 export type PalletMonitorResult = {
   rows: PalletMonitorRow[];
   total: number;
-  summary: { originalPallets: number; cartonsOnHand: number; splitPallets: number; reservedPallets: number };
+  summary: { originalPallets: number; cartonsOnHand: number; occupiedLocations: number; splitPallets: number; reservedPallets: number };
 };
 
 function parseJson<T>(value: unknown): T[] {
@@ -575,11 +575,19 @@ export async function listPalletMonitoring(
         OR (${filter} = 'no-stock' AND matched.on_hand = 0 AND matched.dispatched_cartons = 0)
         OR (${filter} = 'fully-reserved' AND matched.on_hand > 0 AND matched.available = 0 AND matched.reserved > 0 AND matched.dispatched_cartons = 0)
         OR (${filter} = 'unavailable' AND matched.on_hand > 0 AND matched.available = 0 AND matched.reserved = 0 AND matched.dispatched_cartons = 0))
+    ), location_count AS (
+      SELECT count(DISTINCT location.id)::int AS occupied_locations
+      FROM filtered f
+      CROSS JOIN LATERAL jsonb_array_elements(f.current_locations) current_location(value)
+      JOIN public.locations location ON location.id = (current_location.value->>'id')::uuid
+      WHERE f.handling_unit_type = 'pallet' AND f.status = 'active' AND f.on_hand > 0
+        AND location.is_active = true AND location.location_type = 'storage'
     )
     SELECT filtered.*, org.name AS organization_name,
       count(*) OVER () AS total_count,
-      count(*) FILTER (WHERE filtered.handling_unit_type = 'pallet') OVER () AS summary_original_pallets,
-      COALESCE(sum(filtered.on_hand) OVER (), 0) AS summary_cartons_on_hand,
+      count(*) FILTER (WHERE filtered.handling_unit_type = 'pallet' AND filtered.status = 'active' AND filtered.on_hand > 0) OVER () AS summary_original_pallets,
+      COALESCE(sum(filtered.on_hand) FILTER (WHERE filtered.handling_unit_type = 'pallet' AND filtered.status = 'active' AND filtered.on_hand > 0) OVER (), 0) AS summary_cartons_on_hand,
+      (SELECT occupied_locations FROM location_count) AS summary_occupied_locations,
       count(*) FILTER (WHERE filtered.handling_unit_type = 'pallet' AND jsonb_array_length(filtered.current_locations) > 1) OVER () AS summary_split_pallets,
       count(*) FILTER (WHERE filtered.handling_unit_type = 'pallet' AND filtered.reserved > 0) OVER () AS summary_reserved_pallets
     FROM filtered
@@ -602,6 +610,7 @@ export async function listPalletMonitoring(
     summary: {
       originalPallets: Number(raw[0]?.summary_original_pallets ?? 0),
       cartonsOnHand: Number(raw[0]?.summary_cartons_on_hand ?? 0),
+      occupiedLocations: Number(raw[0]?.summary_occupied_locations ?? 0),
       splitPallets: Number(raw[0]?.summary_split_pallets ?? 0),
       reservedPallets: Number(raw[0]?.summary_reserved_pallets ?? 0),
     },

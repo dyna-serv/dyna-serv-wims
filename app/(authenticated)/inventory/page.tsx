@@ -44,6 +44,8 @@ import { getCycleCountSession, listCountLocations, listCycleCountSessions } from
 import floorParity from "@/components/ui/FloorPageParity.module.css";
 import { listPalletInventory } from "@/lib/db/queries/pallet-inventory";
 import { PalletInventoryRegister } from "./_components/PalletInventoryRegister";
+import { StockViewWarehouseSummary } from "./_components/StockViewWarehouseSummary";
+import { listPalletMonitoring } from "@/lib/db/queries/pallet-monitoring";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "stock-view", label: "Stock View" },
@@ -286,12 +288,20 @@ async function StockCountTabSection({ countId, error }: { countId?: string; erro
 // ─── Stock View tab (default) ─────────────────────────────────────────────────
 
 async function StockViewTab({ query, canManageMigration }: { query?: string; canManageMigration: boolean }) {
-  const rows = await listStockView(db);
+  const [rows, warehouseSummary] = await Promise.all([
+    listStockView(db),
+    listPalletMonitoring(db, { limit: 1, filter: "with-stock", originalPalletsOnly: true }),
+  ]);
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
   const items = groupStockByItem(rows).filter((item) => !normalizedQuery || `${item.itemCode} ${item.itemName} ${item.categoryName ?? ""} ${item.subcategoryName ?? ""} ${item.lots.map((lot) => lot.lotNumber).join(" ")}`.toLowerCase().includes(normalizedQuery));
 
   return (
-    <div className="mt-5 space-y-5">
+    <div className="mt-5 space-y-3">
+      <StockViewWarehouseSummary
+        cartonsOnHand={warehouseSummary.summary.cartonsOnHand}
+        activePallets={warehouseSummary.summary.originalPallets}
+        occupiedLocations={warehouseSummary.summary.occupiedLocations}
+      />
       <div>
         {items.length === 0 ? (
           <div className="rounded-xl border border-outline-variant bg-surface-white px-6 py-12 text-center shadow-elevation-1">

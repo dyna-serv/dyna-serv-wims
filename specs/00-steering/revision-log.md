@@ -1,5 +1,25 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Stock View warehouse inventory summary
+
+Added three compact totals above the Master Inventory → Stock View register:
+Cartons On Hand, Active Pallets, and Occupied Locations. Totals come from the
+complete canonical pallet-monitoring result, before display pagination, and
+include active physical pallets with remaining on-hand cartons. Occupied
+locations count distinct active storage locations containing those cartons.
+Reserved and confirmed-picked cartons remain on hand; dispatched stock is
+excluded. No inventory records or quantities are changed. Cards stack on
+smaller screens and use a single compact row at wider sizes. The existing
+register and its search, filters, and pagination remain in place.
+
+Reviewed current Apple HIG Layout, Accessibility, and Color and Contrast.
+Applied responsive grouping, readable hierarchy, and WIMS semantic accent
+colors with labels, not color alone, to the web UI. No Apple-platform
+conformance is claimed.
+
+Product Owner direction: explicit implementation request, 2026-12-26.
+System standing technical sign-off applies.
+
 ## 2026-12-26 — Master Inventory Pick Lists tab compact queue
 
 Updated the embedded Master Inventory → Pick Lists queue (the surface shown in
