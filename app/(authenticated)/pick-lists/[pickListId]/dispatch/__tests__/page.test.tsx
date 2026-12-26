@@ -44,4 +44,8 @@ describe("DispatchConfirmationPage", () => {
     expect(source).toContain("expectedSourceIds.size !== verifiedSourceIds.size");
     expect(source).toContain("dispatchPickList(");
   });
+
+  it("routes a successful QR dispatch directly to the Outgoing Ledger", () => {
+    expect(pageSource()).toContain('redirect("/outgoing?tab=ledger&dispatch=confirmed")');
+  });
 });

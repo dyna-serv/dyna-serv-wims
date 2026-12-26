@@ -41,7 +41,7 @@ type TabKey = "picking" | "dispatch" | "ledger";
 export default async function OutgoingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; receiptStatus?: string; receiptUpload?: string }>;
+  searchParams: Promise<{ tab?: string; receiptStatus?: string; receiptUpload?: string; dispatch?: string }>;
 }) {
   const resolver = await createPageResolver();
 
@@ -55,7 +55,7 @@ export default async function OutgoingPage({
   }
 
   const canExecute = executePermission.kind === "authorized";
-  const { tab, receiptStatus, receiptUpload } = await searchParams;
+  const { tab, receiptStatus, receiptUpload, dispatch } = await searchParams;
   const activeTab: TabKey = tab === "ledger" ? "ledger" : tab === "dispatch" ? "dispatch" : "picking";
 
   return (
@@ -95,7 +95,7 @@ export default async function OutgoingPage({
       {activeTab === "picking" ? <PickingTab canExecute={canExecute} /> : activeTab === "dispatch" ? (
         <DispatchTab canExecute={canExecute} />
       ) : (
-        <OutgoingLedgerTab resolver={resolver} receiptStatus={receiptStatus} receiptUpload={receiptUpload} />
+        <OutgoingLedgerTab resolver={resolver} receiptStatus={receiptStatus} receiptUpload={receiptUpload} dispatchConfirmed={dispatch === "confirmed"} />
       )}
     </PageContainer>
   );
@@ -105,7 +105,7 @@ async function DispatchTab({ canExecute }: { canExecute: boolean }) {
   const { rows } = await listPickLists(db, {
     limit: 50,
     offset: 0,
-    status: "for_dispatch",
+    status: ["pending_dispatch_approval", "for_dispatch"],
   });
 
   return (
@@ -138,10 +138,12 @@ async function OutgoingLedgerTab({
   resolver,
   receiptStatus,
   receiptUpload,
+  dispatchConfirmed,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   receiptStatus?: string;
   receiptUpload?: string;
+  dispatchConfirmed: boolean;
 }) {
   const ledgerResult = await listOutgoingLedger(resolver, {
     limit: 100,
@@ -167,6 +169,7 @@ async function OutgoingLedgerTab({
         Read-only record of outgoing inventory transactions (picks). No edits
         or deletions — corrections use new approved transactions.
       </p>
+      {dispatchConfirmed && <p role="status" className="rounded-xl border border-status-available/30 bg-status-available/10 px-4 py-3 font-body text-body-sm text-text-primary">Dispatch confirmed. The outgoing ledger has been updated.</p>}
       {receiptUpload && <ReceiptUploadNotice status={receiptUpload} />}
 
       <OutgoingLedgerClientTable

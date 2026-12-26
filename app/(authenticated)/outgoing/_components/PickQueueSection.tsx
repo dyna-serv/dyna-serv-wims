@@ -26,13 +26,17 @@ export function PickQueueSection({
   const isDispatch = mode === "dispatch";
   const title = isDispatch ? "To Dispatch" : "To Pick";
   const description = isDispatch
-    ? "Picking is complete. Confirm the vehicle details and release these orders."
+    ? "Pending picks wait for Supervisor approval. Approved picks are ready for QR verification and dispatch."
     : "Supervisor approved these Pick Lists. Scan their source pallets and confirm the actual picked cartons.";
   const emptyMessage = isDispatch
-    ? "Completed picks will appear here when they are ready for dispatch."
+    ? "Completed picks waiting for approval or ready for dispatch will appear here."
     : "Pick Lists approved for picking will appear here.";
   const sectionId = `queue-${mode}-title`;
   const Icon = isDispatch ? CheckCircle2 : PackageCheck;
+  const awaitingDispatchApproval = isDispatch
+    ? rows.filter((row) => row.status === "pending_dispatch_approval").length
+    : 0;
+  const readyToDispatch = isDispatch ? rows.length - awaitingDispatchApproval : 0;
 
   return (
     <section aria-labelledby={sectionId}>
@@ -61,7 +65,9 @@ export function PickQueueSection({
               : "bg-[#DCE6FF] text-brand-navy"
           }`}
         >
-          {rows.length} {isDispatch ? "ready" : "waiting"}
+          {isDispatch
+            ? `${awaitingDispatchApproval} awaiting approval · ${readyToDispatch} ready`
+            : `${rows.length} waiting`}
         </span>
       </div>
 
@@ -96,11 +102,17 @@ export function PickQueueSection({
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                         isDispatch
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          ? row.status === "pending_dispatch_approval"
+                            ? "bg-amber-50 text-amber-800 border border-amber-200"
+                            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           : "bg-amber-50 text-amber-700 border border-amber-200"
                       }`}
                     >
-                      {isDispatch ? "PICKED" : "FOR PICKING"}
+                      {isDispatch
+                        ? row.status === "pending_dispatch_approval"
+                          ? "PENDING DISPATCH APPROVAL"
+                          : "FOR DISPATCH"
+                        : "FOR PICKING"}
                     </span>
                   </div>
                   <p className="mt-1 truncate font-body text-xs font-semibold text-text-primary" title={row.flowType === "vmi" ? "End Customer" : "Customer / Recipient"}>
@@ -114,11 +126,15 @@ export function PickQueueSection({
                 <div className="min-w-0 md:text-right">
                   <p className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">Next step</p>
                   <p className="mt-0.5 font-body text-xs font-semibold text-text-primary">
-                    {isDispatch ? "Confirm dispatch" : "Pick & verify"}
+                    {isDispatch
+                      ? row.status === "pending_dispatch_approval"
+                        ? "Waiting for Supervisor"
+                        : "Confirm dispatch"
+                      : "Pick & verify"}
                   </p>
                 </div>
 
-                {canExecute ? (
+                {canExecute && (!isDispatch || row.status === "for_dispatch") ? (
                   <div className="col-start-2 row-start-2 flex flex-wrap items-center justify-end gap-2 md:col-start-auto md:row-start-auto">
                     <Link
                       href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick/pallets`}
@@ -129,7 +145,11 @@ export function PickQueueSection({
                     </Link>
                   </div>
                 ) : (
-                  <span className="font-label text-xs text-text-grey">View only</span>
+                  <span className="font-label text-xs text-text-grey">
+                    {isDispatch && row.status === "pending_dispatch_approval"
+                      ? "Dispatch opens after approval"
+                      : "View only"}
+                  </span>
                 )}
               </div>
             </article>

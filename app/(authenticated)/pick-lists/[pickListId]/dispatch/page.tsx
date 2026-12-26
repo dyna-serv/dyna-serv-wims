@@ -86,7 +86,7 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
       revalidatePath("/outgoing");
       revalidatePath("/pick-lists");
       revalidatePath(`/pick-lists/${pickListId}/dispatch`);
-      redirect(`/pick-lists/${pickListId}/dispatch?result=dispatched`);
+      redirect("/outgoing?tab=ledger&dispatch=confirmed");
     }
     redirect(`/pick-lists/${pickListId}/dispatch?result=error&reason=${encodeURIComponent(dispatched.errors[0] ?? "dispatch_failed")}`);
   }

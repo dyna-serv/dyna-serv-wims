@@ -9,6 +9,9 @@ Status: Approved. Product Owner approval: User, explicit instruction in chat,
 - [x] Show only PDF and preapproval Edit/Delete in the table.
 - [x] Remove the generic table header and loaded-record summary panel while
       preserving column headers, filters, and pagination.
+- [x] Keep status visible but remove the Pick List status-column filter; compact
+      the two location-allocation choices while retaining their side-by-side
+      desktop layout.
 - [x] Release reservations atomically when deleting a never-submitted list.
 - [ ] Verify action visibility, row navigation, and server guards in a database
       workflow test. TypeScript, lint, and the focused page test pass.
@@ -566,6 +569,20 @@ specification approval.
 - [ ] Transition to the existing Dispatch Queue only after current second-stage approval; require `for_dispatch` in final dispatch.
 - [ ] Archive only after successful final QR verification/dispatch; preserve exactly-once inventory and Outgoing Ledger behavior.
 - [ ] Verify approved/rejected/corrected/resubmitted paths, duplicate/replay prevention, and legacy status reconciliation.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — Dispatch Queue pending-review visibility (2026-12-26)
+
+- [x] Route successful Complete Picking submission to Outgoing → Dispatch Queue.
+- [x] Include pending dispatch-approval and approved-for-dispatch records in
+      Dispatch Queue, with accurate status labels.
+- [x] Disable/hide dispatch and QR verification for pending approval records;
+      expose the existing dispatch action after approval only.
+- [x] Redirect confirmed successful QR dispatch to Outgoing → Outgoing Ledger.
+- [x] Verify approval-pending visibility, approved dispatch, and confirmed
+      dispatch navigation without changing the atomic inventory transaction.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.

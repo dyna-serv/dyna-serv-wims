@@ -214,17 +214,7 @@ export function PalletPickPanel({ pickListNumber, allocations, allPicked = false
         <p className="mt-1 font-body text-body-sm text-text-grey">{allPicked ? "All carton quantities are saved. Review the confirmed pallet and item/lot quantities below." : "Scan any allocated source pallet. Its item, lot, location, and required cartons are listed below."}</p>
         {scannedPalletId && <p role="status" className="mt-2 rounded-lg border border-status-available/30 bg-status-available/5 px-3 py-2 font-body text-body-xs text-on-surface">Last verified pallet: <span className="font-mono font-semibold">{scannedPalletId}</span>. Confirmed carton quantities remain saved in the allocation list below.</p>}
 
-        {!allPicked && <>
-          <form onSubmit={submitScan} className="mt-3 flex gap-2">
-            <label className="sr-only" htmlFor="source-pallet-scan">Source Pallet ID</label>
-            <input id="source-pallet-scan" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={scanValue} onChange={(event) => setScanValue(event.target.value)} placeholder="Enter Pallet ID" className="min-h-11 min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-body-sm text-on-surface placeholder:font-body placeholder:text-text-grey focus-visible:outline-2 focus-visible:outline-brand-navy" />
-            <button type="submit" className="min-h-11 shrink-0 rounded-lg bg-brand-navy px-4 font-label text-body-sm font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Scan</button>
-          </form>
-          <button type="button" aria-expanded={cameraOpen} aria-controls="source-pallet-camera" onClick={() => setCameraOpen((open) => !open)} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 font-label text-label-sm font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"><Camera size={15} aria-hidden="true" />{cameraOpen ? "Close camera" : "Scan with camera"}</button>
-          {cameraOpen && <div id="source-pallet-camera" className="mt-2 rounded-lg border border-outline-variant/50 bg-surface-light-grey/30 p-2"><MobileQRScanner onScan={handleCameraScan} /></div>}
-        </>}
-
-        <div className="mt-4 space-y-2" aria-label="Allocated source pallets">
+        <div className="mt-3 space-y-2" aria-label="Allocated source pallets">
           {palletGroups.map((group) => <article key={group.palletId} className="rounded-lg border border-outline-variant/40 p-3">
             <h3 className="font-mono text-body-sm font-bold text-brand-navy">{group.palletId}</h3>
             <ul className="mt-2 divide-y divide-outline-variant/30">
@@ -236,6 +226,15 @@ export function PalletPickPanel({ pickListNumber, allocations, allPicked = false
             </ul>
           </article>)}
         </div>
+        {!allPicked && <>
+          <form onSubmit={submitScan} className="mt-3 flex gap-2">
+            <label className="sr-only" htmlFor="source-pallet-scan">Source Pallet ID</label>
+            <input id="source-pallet-scan" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={scanValue} onChange={(event) => setScanValue(event.target.value)} placeholder="Enter Pallet ID" className="min-h-11 min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface-white px-3 font-mono text-body-sm text-on-surface placeholder:font-body placeholder:text-text-grey focus-visible:outline-2 focus-visible:outline-brand-navy" />
+            <button type="submit" className="min-h-11 shrink-0 rounded-lg bg-brand-navy px-4 font-label text-body-sm font-bold text-surface-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Scan</button>
+          </form>
+          <button type="button" aria-expanded={cameraOpen} aria-controls="source-pallet-camera" onClick={() => setCameraOpen((open) => !open)} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand-navy/30 bg-surface-white px-3 font-label text-label-sm font-semibold text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"><Camera size={15} aria-hidden="true" />{cameraOpen ? "Close camera" : "Scan with camera"}</button>
+          {cameraOpen && <div id="source-pallet-camera" className="mt-2 rounded-lg border border-outline-variant/50 bg-surface-light-grey/30 p-2"><MobileQRScanner onScan={handleCameraScan} /></div>}
+        </>}
       </> : allPicked ? <div role="status" className="py-2">
         <h2 className="font-heading text-body-lg font-bold text-on-surface">Picking confirmed</h2>
         <p className="mt-1 font-body text-body-sm text-text-grey">All required pallet and item/lot quantities are recorded. Submit the completed picking record below for Supervisor Dispatch Approval.</p>

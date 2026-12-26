@@ -74,4 +74,14 @@ describe("Pick-list approval route (app/(authenticated)/pick-lists/[pickListId]/
     expect(source).toContain("Back to Pick Lists");
     expect(source).not.toContain("PageBreadcrumb");
   });
+
+  it("routes completed picking to Dispatch Queue instead of rendering pending as a failure", () => {
+    const source = readFileSync(resolve(__dirname, "../pallets/page.tsx"), "utf8");
+    const action = source.slice(
+      source.indexOf("async function requestDispatchReview"),
+      source.indexOf("async function confirmPick"),
+    );
+    expect(action).toContain('redirect("/outgoing?tab=dispatch")');
+    expect(action).not.toContain("result.state");
+  });
 });

@@ -19,6 +19,19 @@ targeted register change.
 Status: Approved. Product Owner approval: User, explicit instruction in chat,
 2026-12-26. Second approval: System standing approval convention, 2026-12-26.
 
+## Approved amendment — Dispatch Queue pending-review visibility (2026-12-26)
+
+The existing Dispatch Queue query includes both `pending_dispatch_approval`
+and `for_dispatch`. The row status badge distinguishes pending Supervisor
+review from approved dispatch work. Pending rows have no dispatch link or QR
+verification control; `for_dispatch` rows use the existing dispatch route.
+Successful final dispatch redirects to Outgoing → Outgoing Ledger only after
+the existing idempotent inventory/ledger command confirms success. Completing
+picking redirects to Outgoing → Dispatch Queue, with the pending row visible.
+
+Product Owner approval: User, explicit instruction in conversation, 2026-12-26.
+Second approval: System standing technical approval convention, 2026-12-26.
+
 ## Approved amendment — Outgoing picking queue and two-stage Pick List review (2026-12-26)
 
 The existing `pick_lists.status`, generic `approval_requests` and append-only
@@ -240,7 +253,7 @@ picked / dispatch_ready
     │
 ```
 
-**Pick-list status values (amended 2026-12-26).** `pick_lists.status` is `allocated | for_picking | pending_dispatch_approval | for_dispatch | dispatched | cancelled`; legacy `picked` is retained only for compatibility and is reconciled to `for_picking`. `allocated` is pending initial Supervisor review; approval changes it to `for_picking`. Warehouse completion submits the immutable actual-pick snapshot and changes it to `pending_dispatch_approval`; Supervisor approval changes it to `for_dispatch`. Only `for_dispatch` enters the existing Dispatch Queue. Successful exact QR verification and the atomic inventory/ledger transaction change it to `dispatched`, which is the Pick List Archive state. Rejection of the second review returns the list to `for_picking` for correction and resubmission. `cancelled` remains reserved for expiry recovery; it is not a manual cancellation feature.
+**Pick-list status values (amended 2026-12-26).** `pick_lists.status` is `allocated | for_picking | pending_dispatch_approval | for_dispatch | dispatched | cancelled`; legacy `picked` is retained only for compatibility and is reconciled to `for_picking`. `allocated` is pending initial Supervisor review; approval changes it to `for_picking`. Warehouse completion submits the immutable actual-pick snapshot and changes it to `pending_dispatch_approval`; Supervisor approval changes it to `for_dispatch`. The Dispatch Queue shows both `pending_dispatch_approval` and `for_dispatch`; only `for_dispatch` can open QR verification. Successful exact QR verification and the atomic inventory/ledger transaction change it to `dispatched`, which is the Pick List Archive state. Rejection of the second review returns the list to `for_picking` for correction and resubmission. `cancelled` remains reserved for expiry recovery; it is not a manual cancellation feature.
 
 **Pick Lists queue views (2026-12-26).** Open Queue contains undeleted `allocated` lists. Approval of the initial review moves a list to `picked`; that list leaves Open Queue and appears in Archived while remaining active in Dispatch. Other undeleted non-`allocated` lifecycle states also appear in Archived. Soft-deleted lists appear separately in Deleted. These views are derived from `status` and `deleted_at`; they do not change the pick-list lifecycle or dispatch eligibility.
 
@@ -629,8 +642,8 @@ from `allocated` to `for_picking`; second approval atomically changes it from
 its existing exactly-once posting and transitions to `dispatched`.
 
 The active Pick List queue includes allocated, for-picking, and pending-dispatch
-approval work. The existing `/outgoing` Dispatch Queue contains only for-dispatch
-work. The Pick List Archive contains dispatched records. Legacy `picked` rows
+approval work. The existing `/outgoing` Dispatch Queue shows pending dispatch approvals and
+for-dispatch work; only `for_dispatch` opens QR verification. The Pick List Archive contains dispatched records. Legacy `picked` rows
 are migrated to `for_picking`, so existing approved work is not lost or exposed
 to Dispatch before second review. No inventory or ledger quantity changes occur
 in this reconciliation.
@@ -665,8 +678,8 @@ Picking Queue reuses the source pallet scanner and records actual picked
 cartons without decrementing stock. Complete Picking submits the dispatch
 review snapshot. Only Supervisor approval moves the list to `for_dispatch`,
 which enters the existing Dispatch Queue and existing QR verification page.
-`pending_dispatch_approval` is visible in Approval Queue and Pick List detail,
-not as a duplicate operational row. Archive lists dispatched and cancelled
+`pending_dispatch_approval` is visible in Approval Queue, Pick List detail,
+and as a blocked pending row in the Dispatch Queue. Archive lists dispatched and cancelled
 Pick Lists; Outgoing queue entries link to read-only detail while work is
 active. Final dispatch, inventory writes, and ledger posting remain in the
 existing exactly-once transaction.

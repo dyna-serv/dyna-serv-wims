@@ -49,8 +49,6 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
   const isArchived = view === "archived";
   const { preferences, formatTime, formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [flowFilter, setFlowFilter] = useState("");
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -60,9 +58,9 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
         (row.customerPartyId ?? "").toLowerCase().includes(q);
       const flowMatch = (row.flowType ?? "").toLowerCase().includes(q);
       const searchMatch = !q || plMatch || partyMatch || flowMatch;
-      return searchMatch && (!statusFilter || row.status === statusFilter) && (!flowFilter || row.flowType === flowFilter);
+      return searchMatch;
     });
-  }, [rows, searchQuery, statusFilter, flowFilter]);
+  }, [rows, searchQuery]);
 
   const dateCell = (value: Date | string | null | undefined) => value ? (
     <time dateTime={(value instanceof Date ? value : new Date(value)).toISOString()} className="flex flex-col whitespace-nowrap font-mono text-body-xs tabular-nums leading-4">
@@ -93,23 +91,9 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
           className="h-9 w-full rounded-md border border-outline-variant/50 bg-surface-white pl-8 pr-2.5 font-body text-body-sm text-on-surface placeholder:text-text-grey/60 focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20"
         />
       </label>
-      <label>
-        <span className="sr-only">Filter by status</span>
-        <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 max-w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 font-body text-body-sm text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20">
-          <option value="">All statuses</option>
-          {[...new Set(rows.map((row) => row.status))].sort().map((status) => <option key={status} value={status}>{PICK_STATUS_LABELS[status] ?? status.replaceAll("_", " ")}</option>)}
-        </select>
-      </label>
-      <label>
-        <span className="sr-only">Filter by inventory model</span>
-        <select aria-label="Filter by inventory model" value={flowFilter} onChange={(e) => setFlowFilter(e.target.value)} className="h-9 max-w-full rounded-md border border-outline-variant/50 bg-surface-white px-2.5 font-body text-body-sm text-on-surface focus:border-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy/20">
-          <option value="">All models</option>
-          {Object.entries(FLOW_LABELS).map(([value, flow]) => <option key={value} value={value}>{flow.label}</option>)}
-        </select>
-      </label>
-      {(searchQuery || statusFilter || flowFilter) && (
-        <button type="button" onClick={() => { setSearchQuery(""); setStatusFilter(""); setFlowFilter(""); }} className="inline-flex h-9 items-center rounded-md px-2 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
-          Clear filters
+      {searchQuery && (
+        <button type="button" onClick={() => setSearchQuery("")} className="inline-flex h-9 items-center rounded-md px-2 font-label text-label-xs font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+          Clear search
         </button>
       )}
     </div>
@@ -120,7 +104,7 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
     { accessorKey: "pickListNumber", header: "Pick List #", size: 170, cell: ({ getValue }) => <span className="font-mono text-body-sm font-semibold text-brand-navy">{String(getValue() || "Not assigned")}</span> },
     { accessorKey: "flowType", header: "Inventory Model", size: 125, cell: ({ getValue }) => <span className="inline-flex rounded-full bg-surface-light-grey px-2 py-0.5 font-label text-label-xs font-bold text-text-grey uppercase">{String(getValue() || "Not recorded")}</span> },
     { id: "recipient", header: "End Customer", size: 155, accessorFn: (row) => row.endCustomerPartyName || row.endCustomerPartyId || "Not assigned" },
-    { accessorKey: "status", header: "Status", size: 175, cell: ({ getValue }) => String(getValue() || "Not recorded").replaceAll("_", " ") },
+    { accessorKey: "status", header: "Status", size: 175, cell: ({ getValue }) => PICK_STATUS_LABELS[String(getValue())] ?? String(getValue() || "Not recorded").replaceAll("_", " ") },
     ...(isDeleted ? [{ accessorKey: "deletedAt", header: "Deleted At", cell: ({ getValue }: { getValue: () => unknown }) => { const value = getValue(); return value ? formatDateTime(value as Date | string) : "Not recorded"; } } as ColumnDef<PickListRow, unknown>] : []),
     { id: "actions", header: "Actions", size: 125, enableSorting: false, cell: ({ row }) => actionsCell(row.original) },
   ];
@@ -130,7 +114,7 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
     { accessorKey: "pickListNumber", header: "Pick List #", size: 170, cell: ({ getValue }) => <span className="font-mono text-body-sm font-semibold text-brand-navy">{String(getValue() || "Not assigned")}</span> },
     { accessorKey: "flowType", header: "Inventory Model", size: 125, cell: ({ row }) => { const flowConfig = FLOW_LABELS[row.original.flowType] ?? { label: row.original.flowType.toUpperCase(), style: "bg-surface-light-grey text-text-grey border-outline-variant/40" }; return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-label text-label-xs font-bold uppercase ${flowConfig.style}`}>{flowConfig.label}</span>; } },
     { id: "endCustomer", header: "End Customer", size: 155, accessorFn: (row) => row.endCustomerPartyName || row.endCustomerPartyId || "Not assigned", cell: ({ row }) => <span className="inline-flex items-center gap-1.5 font-body text-body-sm font-semibold text-on-surface"><Building2 size={13} aria-hidden="true" />{row.original.endCustomerPartyName || row.original.endCustomerPartyId}</span> },
-    { id: "status", header: "Status", size: 180, cell: ({ row }) => <span className="inline-flex items-center rounded-full border border-outline-variant/40 bg-surface-light-grey px-2 py-0.5 font-label text-label-xs font-bold text-on-surface">{PICK_STATUS_LABELS[row.original.status] ?? row.original.status.replaceAll("_", " ")}</span> },
+    { accessorKey: "status", header: "Status", size: 180, cell: ({ row }) => <span className="inline-flex items-center rounded-full border border-outline-variant/40 bg-surface-light-grey px-2 py-0.5 font-label text-label-xs font-bold text-on-surface">{PICK_STATUS_LABELS[row.original.status] ?? row.original.status.replaceAll("_", " ")}</span> },
     { id: "actions", header: "Actions", size: 185, meta: { align: "right" }, cell: ({ row }) => actionsCell(row.original) },
   ];
 
@@ -189,10 +173,10 @@ export function ToPickQueue({ rows, view = "open", canManageDrafts = false }: To
           <p className="font-body text-body-sm text-text-grey">No pick lists match the current search and filters.</p>
           <button
             type="button"
-            onClick={() => { setSearchQuery(""); setStatusFilter(""); setFlowFilter(""); }}
+            onClick={() => setSearchQuery("")}
             className="mt-3 font-label text-label-xs font-bold text-brand-navy underline"
           >
-            Clear filter
+            Clear search
           </button>
         </div>
       ) : (

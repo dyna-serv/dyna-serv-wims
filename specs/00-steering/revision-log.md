@@ -9,6 +9,8 @@ show PDF, with Edit and Delete only for an unsubmitted draft that has no
 approval record. Delete still uses the existing guarded reservation-release
 command. The table keeps status and filters, uses compact icons and actions,
 and suppresses the generic title/icon/loaded-record header panel.
+The location-allocation options were also compressed, and the Pick List status
+column filter was removed while keeping the status itself visible.
 
 Reviewed Apple HIG Lists and Tables, Entering Data, and Accessibility guidance.
 Applied compact table hierarchy, clear timestamps, touch-sized actions, and
@@ -5180,3 +5182,13 @@ The Product Owner removed My Requests from the Approval page and made Review
 Queue the direct landing view. Legacy `view=mine` URLs now show the queue, and
 `/approvals/mine` redirects to `/approvals`. Requester authorization for direct
 approval detail access remains intact.
+
+## 2026-12-26 — Dispatch Queue pending-review visibility
+
+After reporting a completion error, the Product Owner clarified the desired
+handoff: successful Complete Picking should open Outgoing → Dispatch Queue,
+where the record is visible as Pending Dispatch Approval but has no dispatch
+action. Supervisor approval changes the same row to dispatchable; successful
+QR confirmation routes directly to Outgoing Ledger. This changes queue
+visibility only; dispatch remains server-gated on `for_dispatch` and the
+existing atomic stock/ledger transaction remains authoritative.

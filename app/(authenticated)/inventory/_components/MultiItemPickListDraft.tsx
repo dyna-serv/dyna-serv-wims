@@ -1459,27 +1459,27 @@ export function MultiItemPickListDraft({
                         </button>
                       </>}
                       {openAllocationLineIds.has(line.id) && item && requestedBoxes !== null && (
-                        <div id={`allocation-editor-mobile-${line.id}`} className="grid min-w-0 gap-3 rounded-xl border border-brand-navy/15 bg-slate-50 p-3 font-normal md:grid-cols-2 md:p-4">
-                          <section aria-labelledby={`other-locations-${line.id}`} className={`min-w-0 rounded-xl border p-3 sm:p-4 ${line.manualSplit ? "border-brand-navy bg-blue-50/70" : "border-slate-200 bg-white"}`}>
-                            <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div id={`allocation-editor-mobile-${line.id}`} className="grid min-w-0 gap-2 rounded-xl border border-brand-navy/15 bg-slate-50 p-2 font-normal md:grid-cols-2 md:p-3">
+                          <section aria-labelledby={`other-locations-${line.id}`} className={`min-w-0 rounded-lg border p-2.5 sm:p-3 ${line.manualSplit ? "border-brand-navy bg-blue-50/70" : "border-slate-200 bg-white"}`}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
-                                <h5 id={`other-locations-${line.id}`} className="font-heading text-base font-bold text-brand-navy">Other locations</h5>
-                                <p className="mt-1 text-sm leading-5 text-slate-700">Split boxes across eligible locations, keeping the {allocationStrategy} order visible.</p>
+                                <h5 id={`other-locations-${line.id}`} className="font-heading text-sm font-bold text-brand-navy">Other locations</h5>
+                                <p className="mt-0.5 text-xs leading-4 text-slate-700">Split boxes across eligible locations in {allocationStrategy} order.</p>
                               </div>
-                              {!line.manualSplit && <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines} className="min-h-11 shrink-0 rounded-lg border border-brand-navy bg-white px-3 text-sm font-bold text-brand-navy hover:bg-blue-50 disabled:opacity-50">Use multiple locations</button>}
+                              {!line.manualSplit && <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines} className="min-h-11 shrink-0 rounded-lg border border-brand-navy bg-white px-2.5 text-xs font-bold text-brand-navy hover:bg-blue-50 disabled:opacity-50">Use multiple locations</button>}
                             </div>
-                            {line.manualSplit ? <div className="mt-3"><AllocationRankPlan plan={allocationPlan} sources={item.sources} allocations={line.manualAllocations} requestedBoxes={requestedBoxes} disabled={!canEditLines} onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)} onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)} /></div> : <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">The fixed location is active. Choose “Use multiple locations” to add cartons from other {allocationStrategy}-ranked locations.</p>}
+                            {line.manualSplit ? <div className="mt-2"><AllocationRankPlan plan={allocationPlan} sources={item.sources} allocations={line.manualAllocations} requestedBoxes={requestedBoxes} disabled={!canEditLines} onToggle={(balanceId) => handleManualLocationToggle(line.id, balanceId)} onChange={(balanceId, value) => handleManualAllocationChange(line.id, balanceId, value)} /></div> : <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs leading-4 text-slate-700">Fixed location is active. Choose multiple locations to split cartons across the {allocationStrategy} order.</p>}
                           </section>
-                          <section aria-labelledby={`fixed-location-${line.id}`} className={`min-w-0 rounded-xl border p-3 sm:p-4 ${!line.manualSplit ? "border-brand-navy bg-blue-50/70" : "border-slate-200 bg-white"}`}>
-                            <div className="flex flex-wrap items-start justify-between gap-3">
+                          <section aria-labelledby={`fixed-location-${line.id}`} className={`min-w-0 rounded-lg border p-2.5 sm:p-3 ${!line.manualSplit ? "border-brand-navy bg-blue-50/70" : "border-slate-200 bg-white"}`}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
-                                <h5 id={`fixed-location-${line.id}`} className="font-heading text-base font-bold text-brand-navy">Fixed {allocationStrategy} location</h5>
-                                <p className="mt-1 text-sm leading-5 text-slate-700">Use one source location, starting with the {allocationStrategy === "FEFO" ? "earliest-expiring" : "oldest-received"} eligible stock.</p>
+                                <h5 id={`fixed-location-${line.id}`} className="font-heading text-sm font-bold text-brand-navy">Fixed {allocationStrategy} location</h5>
+                                <p className="mt-0.5 text-xs leading-4 text-slate-700">Use one location from the {allocationStrategy === "FEFO" ? "earliest-expiring" : "oldest-received"} eligible stock.</p>
                               </div>
-                              {line.manualSplit && <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines} className="min-h-11 shrink-0 rounded-lg border border-brand-navy bg-white px-3 text-sm font-bold text-brand-navy hover:bg-blue-50 disabled:opacity-50">Use fixed {allocationStrategy}</button>}
+                              {line.manualSplit && <button type="button" onClick={() => handleManualSplitToggle(line.id)} disabled={!canEditLines} className="min-h-11 shrink-0 rounded-lg border border-brand-navy bg-white px-2.5 text-xs font-bold text-brand-navy hover:bg-blue-50 disabled:opacity-50">Use fixed {allocationStrategy}</button>}
                             </div>
-                            {!line.manualSplit && <div className="mt-3 grid gap-3">
-                              <label className="grid gap-1 text-sm font-semibold text-slate-800">Select fixed location
+                            {!line.manualSplit && <div className="mt-2 grid gap-2">
+                              <label className="grid gap-1 text-xs font-semibold text-slate-800">Select fixed location
                                 <SearchableSelect aria-label={`Fixed ${allocationStrategy} location`} value={line.sourceBalanceId} onChange={(event) => handleSourceChange(line.id, event.target.value)} disabled={!canEditLines} className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-3 font-body text-sm text-slate-900 outline-hidden focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15 disabled:bg-slate-100">
                                   <option value="">Select a location</option>
                                   {item.sources.map((source) => {
@@ -1488,13 +1488,13 @@ export function MultiItemPickListDraft({
                                   })}
                                 </SearchableSelect>
                               </label>
-                              {(selectedSource ?? recommendedSource) && <div className="rounded-lg border border-blue-200 bg-white p-3 text-sm text-slate-800">
+                              {(selectedSource ?? recommendedSource) && <div className="rounded-lg border border-blue-200 bg-white p-2.5 text-xs text-slate-800">
                                 <p className="font-semibold">{(selectedSource ?? recommendedSource)?.locationLabel} · Lot {(selectedSource ?? recommendedSource)?.lotNumber}</p>
                                 <p className="mt-1 text-sm text-slate-700">{receiptDetail((selectedSource ?? recommendedSource)?.receivedAt, formatDateMedium, formatDateKey)}</p>
                                 <p className="mt-2 font-semibold">{selectedSource ? selectedAvailableBoxes : availableBoxesForSource(recommendedSource!)} boxes available · {fifoAllocations.reduce((sum, allocation) => sum + allocation.boxes, 0)} allocated</p>
                               </div>}
                             </div>}
-                            {line.manualSplit && recommendedSource && <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/60 p-3 text-sm text-slate-800">
+                            {line.manualSplit && recommendedSource && <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50/60 p-2.5 text-xs text-slate-800">
                               <p className="font-semibold">Recommended first: {recommendedSource.locationLabel} · Lot {recommendedSource.lotNumber}</p>
                               <p className="mt-1 text-sm text-slate-700">{receiptDetail(recommendedSource.receivedAt, formatDateMedium, formatDateKey)}</p>
                               <p className="mt-2 font-semibold">{availableBoxesForSource(recommendedSource)} boxes available</p>
