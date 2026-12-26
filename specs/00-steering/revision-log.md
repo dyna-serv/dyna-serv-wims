@@ -1,5 +1,26 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Compact Pallets register interaction and layout
+
+The Master Inventory Pallets table now follows the Stock View register pattern:
+Date, Pallet ID, Status, Location, Cartons, and Units, with the disclosure
+chevron before the short date. The full table row toggles details, while
+sorting, filters, and nested controls remain separate. The Contents and Actions
+columns are removed; item, lot, and WRR search remains available. Expanded
+details are compact and responsive, include every recorded location and a
+`View more` link to the existing record. The small isometric wooden-pallet
+preview uses item-specific colors and carton counts; because dimensions are not
+available in this register read model, it is labeled illustrative and preserves
+the exact carton total.
+
+Reviewed Apple HIG Lists and Tables, Disclosure Controls, and Accessibility;
+applied accessible web semantics and progressive detail without claiming
+Apple-platform conformance. Existing pallet inventory data and calculations
+were not changed.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
 ## 2026-12-26 — Receiving saved-pallet details and discard
 
 The receiving builder now exposes read-only content details on each staged

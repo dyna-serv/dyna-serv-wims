@@ -140,6 +140,8 @@ export interface DataTableProps<TData> {
   pageSizeOptions?: number[];
   renderRowSubComponent?: (props: { row: Row<TData> }) => ReactNode;
   isRowExpanded?: (row: Row<TData>) => boolean;
+  /** Make each desktop data row an accessible disclosure trigger. */
+  expandOnRowClick?: boolean;
   renderMobileCard?: (props: { row: Row<TData> }) => ReactNode;
   /** Custom summary/footer rows, kept inside the semantic desktop table. */
   renderFooter?: ReactNode;
@@ -194,6 +196,7 @@ export function DataTable<TData>({
   pageSizeOptions = [5, 10, 20, 50],
   renderRowSubComponent,
   isRowExpanded,
+  expandOnRowClick = false,
   renderMobileCard,
   renderFooter,
   headerContent,
@@ -555,6 +558,7 @@ export function DataTable<TData>({
                         data-sticky={isStickyColumn(header.column.id) ? "start" : undefined}
                         data-align={align === "left" ? undefined : align}
                         data-numeric={align === "right" ? "" : undefined}
+                        style={header.column.columnDef.size ? { width: `${header.column.columnDef.size}px` } : undefined}
                       >
                         {header.isPlaceholder ? null : (
                           <div
@@ -662,7 +666,22 @@ export function DataTable<TData>({
 
                   return (
                     <React.Fragment key={row.id}>
-                      <tr className="hover:bg-background group">
+                      <tr
+                        className={`group ${expandOnRowClick ? "cursor-pointer hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-royal-blue" : "hover:bg-background"}`}
+                        tabIndex={expandOnRowClick ? 0 : undefined}
+                        aria-expanded={expandOnRowClick ? (row.getIsExpanded() || Boolean(isRowExpanded?.(row))) : undefined}
+                        onClick={expandOnRowClick ? (event) => {
+                          const target = event.target as HTMLElement;
+                          if (target.closest("button, a, input, select, textarea, [role='button']")) return;
+                          row.toggleExpanded();
+                        } : undefined}
+                        onKeyDown={expandOnRowClick ? (event) => {
+                          if (event.key !== "Enter" && event.key !== " ") return;
+                          if (event.target !== event.currentTarget) return;
+                          event.preventDefault();
+                          row.toggleExpanded();
+                        } : undefined}
+                      >
                         {row.getVisibleCells().map((cell) => {
                           const align = cell.column.columnDef.meta?.align || "left";
                           return (
@@ -671,6 +690,7 @@ export function DataTable<TData>({
                               data-sticky={isStickyColumn(cell.column.id) ? "start" : undefined}
                               data-align={align === "left" ? undefined : align}
                               data-numeric={align === "right" ? "" : undefined}
+                              style={cell.column.columnDef.size ? { width: `${cell.column.columnDef.size}px` } : undefined}
                               className="whitespace-nowrap"
                             >
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}

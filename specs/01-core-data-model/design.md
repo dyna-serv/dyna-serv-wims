@@ -3,22 +3,28 @@
 ## Approved amendment — compact Pallet register (2026-12-26)
 
 Use the existing Pallet register read model and shared semantic DataTable.
-Sort the `Date` column by `createdAt` and use an accessible disclosure control
-inside each date cell to expand the row. Keep the collapsed row to one compact
-line, center carton/unit values, and shorten multi-location labels to the first
-label plus `+N`. Expanded details show status, current remaining cartons and
-units, item/lot rows, a compact distinct-color carton-stack illustration, and
-a `View more` link to `/inventory/pallets/[palletId]` for QR and full history.
-Do not infer shipped totals from current pallet contents; show event-backed
-counts only when the read model supplies them. The illustration uses a small
-representative 2 × 2 footprint and explicitly pairs it with exact carton
-totals, one illustration per Pallet ID.
+Order columns as Date, Pallet ID, Status, Location, Cartons, and Units; sort
+Date by `createdAt`. Show the disclosure chevron before the short date and let
+the full table row expand by pointer or keyboard. Header sorting and filter
+controls remain separate from the row disclosure. Use compact column widths,
+right-align numeric quantities, and shorten multi-location labels to the first
+label plus `+N`. Expanded details use a responsive compact two-column layout:
+item description/code, lot, WRR, cartons, units, and all recorded locations on
+the left; one small mixed-color carton illustration for this physical pallet
+on the right. `View more` opens `/inventory/pallets/[palletId]` for QR and full
+history. Do not infer shipped totals from current pallet contents; show
+event-backed counts only when the read model supplies them. Arrange cartons
+from recorded carton counts, using actual dimensions when available. The
+current read model has no item dimensions, so its small 3D stack is explicitly
+illustrative and is paired with the exact recorded carton total. Each Pallet
+ID is rendered independently.
 
 Reviewed Apple HIG Lists and Tables, Disclosure Controls, Accessibility, and
-Buttons guidance on 2026-12-26. Applied as accessible web patterns: sortable
-semantic columns, a labeled keyboard-operable disclosure adjacent to the date,
-progressive detail, and a clearly labeled full-record link. No Apple-platform
-conformance is claimed.
+Buttons guidance on 2026-12-26. Applied as web patterns: sortable semantic
+columns, a full-row keyboard-operable disclosure marked by a leading chevron,
+progressive detail, and a clearly labeled full-record link. Embedded interactive
+controls remain independent from row expansion. No Apple-platform conformance
+is claimed.
 
 Status: Approved
 Updated: 2026-10-23 — Zone-only RCV/Hold location amendment approved

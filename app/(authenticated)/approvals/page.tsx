@@ -41,14 +41,14 @@ function ApprovalCenterTabs({ active, showMyRequests }: { active: "review" | "mi
       <Link
         href="/approvals"
         aria-current={active === "review" ? "page" : undefined}
-        className={tabTriggerClassName(active === "review", "min-w-0 flex-1 justify-center px-4 text-center text-label-sm")}
+        className={tabTriggerClassName(active === "review", "min-h-10 min-w-0 flex-1 justify-center px-3 py-1 text-center text-label-sm")}
       >
         Review Queue
       </Link>
       <Link
         href="/approvals?view=mine"
         aria-current={active === "mine" ? "page" : undefined}
-        className={tabTriggerClassName(active === "mine", "min-w-0 flex-1 justify-center px-4 text-center text-label-sm")}
+        className={tabTriggerClassName(active === "mine", "min-h-10 min-w-0 flex-1 justify-center px-3 py-1 text-center text-label-sm")}
       >
         My Requests
       </Link>
@@ -59,6 +59,7 @@ function ApprovalCenterTabs({ active, showMyRequests }: { active: "review" | "mi
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const PAGE_SIZE = 10;
+const PICK_LIST_APPROVAL_TYPES = ["pick_list_initial_review", "pick_list_dispatch_review"];
 const APPROVAL_SUCCESS_MESSAGES: Record<string, string> = {
   request_archived: "Approval request archived.",
   expired_archived: "Expired approval requests archived.",
@@ -136,13 +137,24 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     : recoveryReviewPermission.kind === "authorized" ? recoveryReviewPermission.context.userId
     : pickListReviewPermission.kind === "authorized" ? pickListReviewPermission.context.userId : "";
   const showDeleted = tabParam === "deleted";
-  const showArchived = tabParam === "archived";
+  const showArchived = tabParam === "history" || tabParam === "archived";
+  const approvalCategory = typeFilter === "pick_list_initial_review"
+    ? "picking"
+    : typeFilter === "pick_list_dispatch_review"
+      ? "dispatch"
+      : "other";
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
   const offset = (currentPage - 1) * PAGE_SIZE;
 
   // Type filter: URL param "type" maps to approvalType; "all" means no filter.
-  const approvalType =
-    typeFilter && typeFilter !== "all" ? typeFilter : undefined;
+  const approvalType = pickListReviewPermission.kind === "authorized"
+    ? approvalCategory === "picking" ? "pick_list_initial_review"
+      : approvalCategory === "dispatch" ? "pick_list_dispatch_review"
+        : undefined
+    : typeFilter && typeFilter !== "all" ? typeFilter : undefined;
+  const excludeApprovalTypes = pickListReviewPermission.kind === "authorized" && approvalCategory === "other"
+    ? PICK_LIST_APPROVAL_TYPES
+    : undefined;
 
   // Load requests and stock balance rows for create-override modal in parallel.
   const [requestData, stockRows, archivedRequestData] = await Promise.all([
@@ -152,6 +164,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           limit: PAGE_SIZE,
           offset,
           approvalType,
+          excludeApprovalTypes,
           archived: showArchived,
           deleted: showDeleted,
         });
@@ -165,6 +178,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           limit: PAGE_SIZE,
           offset,
           approvalType,
+          excludeApprovalTypes,
         });
       }
     })(),
@@ -173,6 +187,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       limit: 1,
       offset: 0,
       approvalType,
+      excludeApprovalTypes,
       archived: true,
     }).catch(() => ({ rows: [], total: 0 })),
   ]);
@@ -268,9 +283,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     }
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect(
-        "/approvals?success=expired_archived",
-      );
+      redirect(`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=history&success=expired_archived`);
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -291,7 +304,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       if (result.fulfillmentError) {
         redirect(`/approvals?tab=archived&success=request_approved&warning=fifo_pick_list_not_created&reason=${encodeURIComponent(result.fulfillmentError)}`);
       }
-      redirect("/approvals?tab=archived&success=request_approved");
+      redirect(`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=history&success=request_approved`);
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -306,7 +319,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const result = await rejectRequest(actionResolver, requestId, reason);
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?tab=archived&success=request_rejected");
+      redirect(`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=history&success=request_rejected`);
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -338,94 +351,82 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
 
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?success=fifo_override_submitted");
+      redirect("/approvals?type=other&tab=pending&success=fifo_override_submitted");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
+  const categoryHref = (category: "picking" | "dispatch" | "other", status = showArchived ? "history" : "pending") => {
+    const categoryType = category === "picking" ? "pick_list_initial_review" : category === "dispatch" ? "pick_list_dispatch_review" : "other";
+    return `/approvals?type=${categoryType}&tab=${status}`;
+  };
+
   return (
-    <div className="mx-auto max-w-container space-y-6">
+    <div className="mx-auto max-w-container space-y-3">
       {canRequest && <ApprovalCenterTabs active="review" showMyRequests />}
       {/* ── Page Header ────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 border-b border-outline-variant/40 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-outline-variant/40 pb-2">
         <div>
-          <h1 className="font-heading font-bold text-title-xl text-on-surface">
-            {showDeleted ? "Deleted Approvals" : showArchived ? "Archived Approvals" : "Approval Queue"}
+          <h1 className="font-heading font-bold text-title-lg text-on-surface">
+            {showDeleted ? "Deleted Approvals" : showArchived ? "Approval History" : "Approval Queue"}
           </h1>
-          <p className="mt-1 max-w-2xl font-body text-body-sm text-text-grey">
-            {showDeleted || showArchived
-              ? "Resolved approval requests remain available for review and audit."
-            : "Review picking, dispatch, and FIFO requests, confirm the details, then record a decision."}
+          <p className="mt-0.5 max-w-2xl font-body text-body-sm text-text-grey">
+            {showDeleted || showArchived ? "Resolved requests and decision history." : "Review request details and record a decision."}
           </p>
         </div>
+        <span className="font-mono text-body-sm font-semibold text-text-grey">{total} {showDeleted ? "deleted" : showArchived ? "in history" : "pending"}</span>
+      </div>
 
-      {pickListReviewPermission.kind === "authorized" && !showArchived && !showDeleted && (
-        <nav aria-label="Approval types" className="flex flex-wrap gap-2">
-          {[
-            ["pick_list_initial_review", "Picking Approval"],
-            ["pick_list_dispatch_review", "Dispatch Approval"],
-            ["all", "Other approvals"],
-          ].map(([type, label]) => (
-            <Link key={type} href={type === "all" ? "/approvals" : `/approvals?type=${type}`} aria-current={(typeFilter ?? "all") === type ? "page" : undefined} className={`inline-flex min-h-10 items-center rounded-lg border px-3 font-label text-label-sm font-bold ${((typeFilter ?? "all") === type) ? "border-brand-navy bg-brand-navy text-white" : "border-outline-variant/50 bg-surface-white text-on-surface"}`}>
-              {label}
-            </Link>
-          ))}
+      {pickListReviewPermission.kind === "authorized" && (
+        <nav aria-label="Approval categories" className="-mx-1 overflow-x-auto px-1">
+          <div className={`${tabListClassName} min-h-9 w-max min-w-full flex-nowrap gap-4 whitespace-nowrap`}>
+            {([["picking", "Picking Approval"], ["dispatch", "Dispatch Approval"], ["other", "Other Approvals"]] as const).map(([category, label]) => (
+              <Link key={category} href={categoryHref(category)} aria-current={approvalCategory === category ? "page" : undefined} className={tabTriggerClassName(approvalCategory === category, "min-h-9 px-2 text-label-sm")}>
+                {label}
+              </Link>
+            ))}
+          </div>
         </nav>
       )}
 
-        {/* View Tabs */}
-        <nav aria-label="Review queue views" className={`${tabListClassName} min-h-11 gap-5 self-start sm:self-auto`}>
+      {/* Pending and History stay directly below the selected approval category. */}
+      <div className="flex min-w-0 items-center justify-between gap-3 border-b border-outline-variant/30">
+        <nav aria-label="Approval request status" className="-mx-1 min-w-0 overflow-x-auto px-1">
+          <div className={`${tabListClassName} min-h-9 w-max flex-nowrap gap-4 whitespace-nowrap`}>
           <Link
-            href={`/approvals${typeFilter ? `?type=${typeFilter}` : ""}`}
+            href={pickListReviewPermission.kind === "authorized" ? categoryHref(approvalCategory, "pending") : "/approvals?tab=pending"}
             aria-current={!showDeleted && !showArchived ? "page" : undefined}
-            className={tabTriggerClassName(!showDeleted && !showArchived, "px-3")}
+            className={tabTriggerClassName(!showDeleted && !showArchived, "min-h-9 px-2 text-label-sm")}
           >
-            <span>Active Queue</span>
-            {metricCounts.pending > 0 && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
-                  !showDeleted && !showArchived
-                    ? "bg-brand-navy/10 text-brand-navy"
-                    : "bg-status-pending/20 text-status-pending font-bold"
-                }`}
-              >
-                {metricCounts.pending}
-              </span>
-            )}
+            <span>Pending</span>
+            {!showDeleted && !showArchived && total > 0 && <span className="rounded-full bg-status-pending/15 px-1.5 py-0.5 font-mono text-label-xs text-status-pending">{total}</span>}
           </Link>
           <Link
-            href={`/approvals?tab=archived${typeFilter ? `&type=${typeFilter}` : ""}`}
+            href={pickListReviewPermission.kind === "authorized" ? categoryHref(approvalCategory, "history") : "/approvals?tab=history"}
             aria-current={showArchived ? "page" : undefined}
-            className={tabTriggerClassName(showArchived, "px-3")}
+            className={tabTriggerClassName(showArchived, "min-h-9 px-2 text-label-sm")}
           >
-            <span>Archived</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs ${
-                  showArchived
-                  ? "bg-brand-navy/10 text-brand-navy"
-                  : "bg-surface-light-grey text-text-grey font-bold"
-              }`}
-            >
-              {metricCounts.archived}
-            </span>
+            <span>History</span>
+            {showArchived && total > 0 && <span className="rounded-full bg-surface-light-grey px-1.5 py-0.5 font-mono text-label-xs text-text-grey">{total}</span>}
           </Link>
-          <Link
-            href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
-            aria-current={showDeleted ? "page" : undefined}
-            className={tabTriggerClassName(showDeleted, "px-3")}
-          >
-            <span>Deleted</span>
-          </Link>
+          </div>
         </nav>
+        {showArchived && <Link href={`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=deleted`} aria-current={showDeleted ? "page" : undefined} className="shrink-0 py-2 font-label text-label-xs font-semibold text-text-grey underline underline-offset-2">Deleted</Link>}
       </div>
+
+      {showDeleted && (
+        <div role="status" className="rounded-lg border border-outline-variant/40 bg-surface-white px-3 py-2 font-body text-body-sm text-text-grey">
+          Deleted approval requests remain available for audit.
+        </div>
+      )}
 
       {/* ── Status Banner (Error or Success feedback) ───────────────── */}
       {actionError && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-status-held/30 bg-status-held/10 p-4 font-body text-body-sm text-status-held"
+          className="flex items-start gap-3 rounded-lg border border-status-held/30 bg-status-held/10 p-3 font-body text-body-sm text-status-held"
         >
           <span className="font-bold">Error:</span>
           <span>{actionError}</span>
@@ -435,13 +436,13 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       {actionSuccess && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-status-available/30 bg-status-available/10 p-4 font-body text-body-sm text-status-available"
+          className="flex items-start gap-3 rounded-lg border border-status-available/30 bg-status-available/10 p-3 font-body text-body-sm text-status-available"
         >
           <span>{actionSuccess}</span>
         </div>
       )}
       {actionWarning === "fifo_pick_list_not_created" && (
-        <div role="alert" className="flex items-start gap-3 rounded-xl border border-status-pending/40 bg-status-pending/10 p-4 font-body text-body-sm text-on-surface">
+        <div role="alert" className="flex items-start gap-3 rounded-lg border border-status-pending/40 bg-status-pending/10 p-3 font-body text-body-sm text-on-surface">
           <span>FIFO override approved, but stock changed before the Pick List could be created. Review current stock and submit a new Pick List request.</span>
         </div>
       )}
@@ -449,7 +450,8 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       {/* ── Interactive Approvals Filterable Table Component ────────── */}
       <ApprovalsFilterableTable
         rows={rows}
-        showDeleted={showDeleted || showArchived}
+        showDeleted={showDeleted}
+        approvalCategory={approvalCategory}
         currentUserId={currentUserId}
         stockRows={stockRows}
         metrics={metricCounts}
@@ -473,7 +475,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
               <Link
                 href={`/approvals?${new URLSearchParams({
                   ...(typeFilter ? { type: typeFilter } : {}),
-                  ...(showDeleted ? { tab: "deleted" } : showArchived ? { tab: "archived" } : {}),
+                  ...(showDeleted ? { tab: "deleted" } : showArchived ? { tab: "history" } : { tab: "pending" }),
                   page: String(currentPage - 1),
                 })}`}
                 className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface px-3 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey"
@@ -485,7 +487,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
               <Link
                 href={`/approvals?${new URLSearchParams({
                   ...(typeFilter ? { type: typeFilter } : {}),
-                  ...(showDeleted ? { tab: "deleted" } : showArchived ? { tab: "archived" } : {}),
+                  ...(showDeleted ? { tab: "deleted" } : showArchived ? { tab: "history" } : { tab: "pending" }),
                   page: String(currentPage + 1),
                 })}`}
                 className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface px-3 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey"

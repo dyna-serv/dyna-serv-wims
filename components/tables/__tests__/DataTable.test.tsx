@@ -276,3 +276,29 @@ describe("DataTable contextual column help", () => {
     expect(helpButton.parentElement).toHaveClass("business-term-help");
   });
 });
+
+describe("DataTable row disclosure", () => {
+  it("expands from the full row and ignores clicks on nested controls", () => {
+    render(
+      <DataTable
+        columns={[
+          { accessorKey: "name", header: "Name" },
+          { id: "control", header: "Control", cell: () => <button type="button">Row action</button> },
+        ]}
+        data={[{ name: "Pallet 1" }]}
+        enableGlobalSearch={false}
+        expandOnRowClick
+        renderRowSubComponent={({ row }) => <div>Details for {row.original.name}</div>}
+      />,
+    );
+
+    const table = screen.getByRole("table");
+    const row = within(table).getByText("Pallet 1").closest("tr");
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(within(row!).getByRole("button", { name: "Row action" }));
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(within(row!).getByText("Pallet 1"));
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    expect(within(table).getByText("Details for Pallet 1")).toBeInTheDocument();
+  });
+});

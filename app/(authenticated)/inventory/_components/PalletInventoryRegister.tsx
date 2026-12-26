@@ -36,38 +36,39 @@ function compactLocation(label: string | null) {
   return locations.length > 1 ? `${locations[0]} +${locations.length - 1}` : locations[0];
 }
 
-function palletContentsSearchText(pallet: PalletInventoryRow) {
-  return pallet.contents
-    .map((content) => [content.itemName, content.itemCode, content.lotNumber, content.wrrNumber ?? ""].join(" "))
-    .join(" ");
-}
-
 export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
   const [query, setQuery] = useState(initialQuery);
+  const visiblePallets = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase();
+    if (!term) return pallets;
+    return pallets.filter((pallet) => [
+      pallet.palletId,
+      pallet.status,
+      pallet.locationLabel ?? "",
+      shortDate(pallet.createdAt),
+      ...pallet.contents.flatMap((content) => [content.itemName, content.itemCode, content.lotNumber, content.wrrNumber ?? ""]),
+    ].some((value) => value.toLocaleLowerCase().includes(term)));
+  }, [pallets, query]);
   const columns = useMemo<ColumnDef<PalletInventoryRow, unknown>[]>(() => [
     {
       accessorKey: "createdAt",
       id: "date",
       header: "Date",
+      size: 108,
       meta: { align: "left" },
       cell: ({ row, getValue }) => {
         const expanded = row.getIsExpanded();
         return (
-          <button
-            type="button"
-            onClick={() => row.toggleExpanded()}
-            aria-expanded={expanded}
-            aria-label={`${expanded ? "Hide" : "Show"} details for pallet ${row.original.palletId}, created ${shortDate(getValue() as Date)}`}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-1.5 font-mono text-body-sm font-semibold tabular-nums text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue"
-          >
-            {shortDate(getValue() as Date)}
+          <span className="inline-flex items-center gap-1.5 font-mono text-body-sm font-semibold tabular-nums text-brand-navy">
             {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
-          </button>
+            {shortDate(getValue() as Date)}
+          </span>
         );
       },
     },
     {
       accessorKey: "palletId",
+      size: 230,
       header: "Pallet ID",
       meta: { filterVariant: "text", filterLabel: "Pallet ID" },
       cell: ({ row, getValue }) => (
@@ -77,6 +78,7 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
     {
       accessorFn: (pallet) => statusLabel(pallet.status),
       id: "status",
+      size: 124,
       header: "Status",
       meta: {
         filterVariant: "multi-select",
@@ -91,6 +93,7 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
     {
       accessorFn: (pallet) => compactLocation(pallet.locationLabel) ?? (pallet.status === "active" ? "Placement pending" : "No current location"),
       id: "location",
+      size: 150,
       header: "Location",
       meta: { filterVariant: "text", filterLabel: "Location" },
       cell: ({ getValue }) => <span className="text-on-surface">{String(getValue())}</span>,
@@ -99,29 +102,24 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
       accessorFn: totalCartonsOnHand,
       id: "cartonCount",
       header: "Cartons",
-      meta: { filterVariant: "numeric-range", filterLabel: "Cartons", align: "center" },
-      cell: ({ getValue }) => <span className="font-mono tabular-nums font-semibold text-on-surface">{Number(getValue()).toLocaleString()}</span>,
+      size: 110,
+      meta: { filterVariant: "numeric-range", filterLabel: "Cartons", align: "right" },
+      cell: ({ getValue }) => <span className="block pr-2 text-right font-mono tabular-nums font-semibold text-on-surface">{Number(getValue()).toLocaleString()}</span>,
     },
     {
       accessorFn: totalUnits,
       id: "units",
       header: "Units",
-      meta: { filterVariant: "numeric-range", filterLabel: "Units", align: "center" },
-      cell: ({ getValue }) => <span className="font-mono tabular-nums font-semibold text-on-surface">{Number(getValue()).toLocaleString()}</span>,
-    },
-    {
-      accessorFn: palletContentsSearchText,
-      id: "contents",
-      header: "Contents",
-      meta: { filterVariant: "text", filterLabel: "Contents" },
-      cell: ({ row }) => <span className="text-text-secondary">{row.original.contents.length} item/lot {row.original.contents.length === 1 ? "row" : "rows"}</span>,
+      size: 110,
+      meta: { filterVariant: "numeric-range", filterLabel: "Units", align: "right" },
+      cell: ({ getValue }) => <span className="block pr-2 text-right font-mono tabular-nums font-semibold text-on-surface">{Number(getValue()).toLocaleString()}</span>,
     },
   ], []);
 
   return (
     <DataTable
       columns={columns}
-      data={pallets}
+      data={visiblePallets}
       searchValue={query}
       onSearchValueChange={setQuery}
       title="Pallet monitoring"
@@ -129,53 +127,83 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
       icon={<Package size={18} aria-hidden="true" />}
       searchLabel="Search pallets, contents, lots, WRRs, or locations"
       searchPlaceholder="Search pallet, item, lot, or location"
-      emptyMessage="Pallets appear here after receiving confirms their placement."
+      emptyMessage={query.trim() ? "No records match the current filters." : "Pallets appear here after receiving confirms their placement."}
       tableBreakpoint="lg"
-      renderRowSubComponent={({ row }) => {
+      expandOnRowClick
+      renderMobileCard={({ row }) => {
         const pallet = row.original;
+        const expanded = row.getIsExpanded();
         return (
-          <section className="grid gap-3 border-t border-outline-variant/40 bg-background/50 p-3 sm:grid-cols-[minmax(0,1fr)_9rem] sm:p-4" aria-label={`Details for pallet ${pallet.palletId}`}>
-            <div className="min-w-0">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-heading text-base font-semibold text-on-surface">Pallet details</h3>
-                <Link
-                  href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-outline-variant/60 bg-surface px-3 font-label text-label-sm font-semibold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue"
-                >
-                  View more
-                </Link>
-              </div>
-              <p className="mb-2 flex flex-wrap gap-x-4 gap-y-1 font-body text-body-xs text-text-secondary">
-                <span>Status: <strong className="text-on-surface">{statusLabel(pallet.status)}</strong></span>
-                <span>On hand: <strong className="font-mono tabular-nums text-on-surface">{totalCartonsOnHand(pallet).toLocaleString()} cartons</strong></span>
-                <span><strong className="font-mono tabular-nums text-on-surface">{totalUnits(pallet).toLocaleString()}</strong> units</span>
-                {pallet.parentPalletId && <span>Parent: <strong className="font-mono text-on-surface">{pallet.parentPalletId}</strong></span>}
-              </p>
-              {pallet.contents.length === 0 ? (
-                <p className="rounded-lg border border-outline-variant/40 bg-surface px-3 py-3 font-body text-body-sm text-text-secondary">No pallet contents recorded.</p>
-              ) : (
-                <ul className="divide-y divide-outline-variant/40 rounded-lg border border-outline-variant/40 bg-surface px-3">
-                  {pallet.contents.map((content) => (
-                    <li key={`${content.itemId}-${content.lotId}`} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2">
-                      <div className="min-w-0">
-                        <p className="break-words font-body text-body-sm font-semibold text-on-surface">{content.itemName}</p>
-                        <p className="mt-0.5 break-words font-mono text-body-xs text-text-secondary">{content.itemCode} · Lot {content.lotNumber}</p>
-                        {content.wrrNumber && <p className="mt-0.5 font-body text-body-xs text-text-secondary">WRR {content.wrrNumber}</p>}
-                      </div>
-                      <p className="shrink-0 font-body text-body-xs text-on-surface">
-                        <span className="font-mono tabular-nums font-semibold">{content.cartonCount.toLocaleString()}</span> cartons · <span className="font-mono tabular-nums font-semibold">{content.quantity.toLocaleString()}</span> units
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className="ml-auto w-full min-w-0 max-w-[9rem]">
-              <PalletCompositionIllustration compact contents={pallet.contents.map((content) => ({ itemCode: content.itemCode, itemName: content.itemName, lotNumber: content.lotNumber, cartonCount: content.cartonCount }))} />
-            </div>
-          </section>
+          <article key={row.id} className="overflow-hidden rounded-xl border border-outline-variant/40 bg-surface-white">
+            <button
+              type="button"
+              onClick={() => row.toggleExpanded()}
+              aria-expanded={expanded}
+              className="flex min-h-14 w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-royal-blue"
+            >
+              {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="w-[4.5rem] shrink-0 font-mono text-xs tabular-nums text-text-secondary">{shortDate(pallet.createdAt)}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold text-brand-navy">{pallet.palletId}</span>
+                  <span className="shrink-0 font-mono text-xs tabular-nums">{totalCartonsOnHand(pallet)} ct</span>
+                </span>
+                <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[0.7rem] text-text-secondary">
+                  <span className="shrink-0">{statusLabel(pallet.status)}</span>
+                  <span className="truncate">{compactLocation(pallet.locationLabel) || "No current location"}</span>
+                  <span className="ml-auto shrink-0 font-mono tabular-nums">{totalUnits(pallet)} units</span>
+                </span>
+              </span>
+            </button>
+            {expanded && <div className="border-t border-outline-variant/40">{renderDetails(pallet)}</div>}
+          </article>
         );
       }}
+      renderRowSubComponent={({ row }) => {
+        return renderDetails(row.original);
+      }}
     />
+  );
+}
+
+function renderDetails(pallet: PalletInventoryRow) {
+  return (
+    <section className="grid grid-cols-1 gap-2.5 bg-background/40 p-2.5 sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:items-center" aria-label={`Details for pallet ${pallet.palletId}`}>
+      <div className="min-w-0">
+        {pallet.contents.length === 0 ? (
+          <p className="px-1 py-2 text-sm text-text-secondary">No pallet contents recorded.</p>
+        ) : (
+          <ul className="divide-y divide-outline-variant/40 rounded-lg border border-outline-variant/40 bg-surface px-2.5">
+            {pallet.contents.map((content) => (
+              <li key={`${content.itemId}-${content.lotId}`} className="grid gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-on-surface" title={content.itemName}>{content.itemName}</p>
+                  <p className="truncate font-mono text-[0.7rem] text-text-secondary" title={`${content.itemCode} · Lot ${content.lotNumber}`}>
+                    {content.itemCode} · Lot {content.lotNumber}
+                    {content.wrrNumber && <span className="font-body"> · WRR {content.wrrNumber}</span>}
+                  </p>
+                </div>
+                <p className="text-xs text-on-surface sm:text-right">
+                  <span className="font-mono tabular-nums font-semibold">{content.cartonCount.toLocaleString()}</span> cartons · <span className="font-mono tabular-nums font-semibold">{content.quantity.toLocaleString()}</span> units
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[0.7rem] text-text-secondary">
+          <span>Locations: <strong className="font-mono text-on-surface">{pallet.locationLabel || "Not assigned"}</strong></span>
+          {pallet.parentPalletId && <span>Parent: <strong className="font-mono text-on-surface">{pallet.parentPalletId}</strong></span>}
+          <Link
+            href={`/inventory/pallets/${encodeURIComponent(pallet.palletId)}`}
+            className="inline-flex min-h-8 items-center rounded-md px-1.5 font-label text-label-xs font-semibold text-brand-navy underline decoration-brand-navy/30 underline-offset-2 hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-royal-blue"
+          >
+            View more
+          </Link>
+        </p>
+      </div>
+      <div className="w-[8.5rem] justify-self-center sm:justify-self-end">
+        <PalletCompositionIllustration compact contents={pallet.contents.map((content) => ({ itemCode: content.itemCode, itemName: content.itemName, lotNumber: content.lotNumber, cartonCount: content.cartonCount }))} />
+      </div>
+    </section>
   );
 }

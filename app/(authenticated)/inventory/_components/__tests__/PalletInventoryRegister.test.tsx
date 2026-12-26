@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PalletInventoryRegister } from "../PalletInventoryRegister";
 import type { PalletInventoryRow } from "@/lib/db/queries/pallet-inventory";
@@ -37,39 +37,74 @@ const pallet: PalletInventoryRow = {
 };
 
 describe("PalletInventoryRegister", () => {
-  it("uses the shared table with searchable pallet fields and readable record values", () => {
+  it("uses a compact date-first table without Contents or Actions columns", () => {
     render(<PalletInventoryRegister pallets={[pallet]} />);
 
     expect(screen.getByRole("heading", { name: "Pallet monitoring" })).toBeInTheDocument();
-    expect(screen.getAllByText(pallet.palletId).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Available").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("A01-1").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("10", { exact: true }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1 item/lot row").length).toBeGreaterThan(0);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText(pallet.palletId)).toBeInTheDocument();
+    expect(within(table).getByText("Available")).toBeInTheDocument();
+    expect(within(table).getByText("A01-1")).toBeInTheDocument();
+    expect(within(table).getAllByText("10", { exact: true }).length).toBeGreaterThan(0);
     expect(screen.getByRole("combobox", { name: "Search pallets, contents, lots, WRRs, or locations" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
-    expect(screen.getAllByText("12/16/26").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("columnheader", { name: "Contents" })).not.toBeInTheDocument();
+    expect(within(table).getByText("12/16/26")).toBeInTheDocument();
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual([
+      expect.stringContaining("Date"),
+      expect.stringContaining("Pallet ID"),
+      expect.stringContaining("Status"),
+      expect.stringContaining("Location"),
+      expect.stringContaining("Cartons"),
+      expect.stringContaining("Units"),
+    ]);
     const dateHeader = screen.getByRole("columnheader", { name: "Date" });
     expect(dateHeader).toHaveAttribute("aria-sort", "none");
     fireEvent.click(screen.getByRole("button", { name: "Date" }));
     expect(screen.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "descending");
+    const row = within(table).getByText("12/16/26").closest("tr");
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Filter by Date" }));
+    expect(row).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("opens compact pallet details from the date and links to the full QR record", () => {
+  it("opens compact pallet details from the full row and links to the full QR record", () => {
     render(<PalletInventoryRegister pallets={[pallet]} />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: `Show details for pallet ${pallet.palletId}, created 12/16/26` })[0]);
+    const table = screen.getByRole("table");
+    const dateCell = within(table).getByText("12/16/26");
+    const row = dateCell.closest("tr");
+    expect(row).toBeInTheDocument();
+    fireEvent.click(row!);
 
-    expect(screen.getAllByRole("heading", { name: "Pallet details" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Carrier Tape, S08 1000M").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("WRR WRR-2026-001", { exact: false }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("On hand:", { exact: false }).length).toBeGreaterThan(0);
+    expect(within(table).getByText("Carrier Tape, S08 1000M")).toBeInTheDocument();
+    expect(within(table).getByText(/WRR-2026-001/)).toBeInTheDocument();
+    expect(within(table).getByText("Locations:", { exact: false })).toBeInTheDocument();
     const viewMoreLinks = screen.getAllByRole("link", { name: "View more" });
     expect(viewMoreLinks[0]).toHaveAttribute("href", `/inventory/pallets/${encodeURIComponent(pallet.palletId)}`);
+  });
+
+  it("keeps item, lot, and WRR search working without a visible Contents column", () => {
+    render(<PalletInventoryRegister pallets={[pallet]} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Search pallets, contents, lots, WRRs, or locations" }), {
+      target: { value: "WRR-2026-001" },
+    });
+    expect(within(screen.getByRole("table")).getByText(pallet.palletId)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search pallets, contents, lots, WRRs, or locations" }), {
+      target: { value: "no-match" },
+    });
+    expect(screen.getAllByText("No records match the current filters.")).toHaveLength(2);
   });
 
   it("shortens multi-location labels to the first location and additional count", () => {
     render(<PalletInventoryRegister pallets={[{ ...pallet, locationLabel: "A01-4, A01-5" }]} />);
     expect(screen.getAllByText("A01-4 +1").length).toBeGreaterThan(0);
+  });
+
+  it("shows every recorded location inside expanded details", () => {
+    render(<PalletInventoryRegister pallets={[{ ...pallet, locationLabel: "A01-4, A01-5" }]} />);
+    const table = screen.getByRole("table");
+    fireEvent.click(within(table).getByText("12/16/26").closest("tr")!);
+    expect(within(table).getByText("A01-4, A01-5")).toBeInTheDocument();
   });
 });

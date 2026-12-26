@@ -23,6 +23,26 @@ const GROUP_STYLES = [
   { front: "fill-status-neutral", side: "fill-status-neutral/70", top: "fill-status-neutral/40", marker: "bg-status-neutral" },
 ];
 
+const COMPACT_CARTON_COLORS = [
+  { front: "#c9955f", side: "#ad7947", top: "#e1b47e", marker: "#173c8f" },
+  { front: "#8cad78", side: "#6e8c5c", top: "#b8cea5", marker: "#25805b" },
+  { front: "#729db4", side: "#547e95", top: "#a6c4d4", marker: "#397b9c" },
+  { front: "#c37e69", side: "#9f5f50", top: "#dda895", marker: "#a55143" },
+  { front: "#a18bb8", side: "#7c688f", top: "#c2b3d2", marker: "#705985" },
+];
+
+function compactCartonColor(index: number) {
+  const preset = COMPACT_CARTON_COLORS[index];
+  if (preset) return preset;
+  const hue = (index * 137.508) % 360;
+  return {
+    front: `hsl(${hue} 40% 61%)`,
+    side: `hsl(${hue} 42% 47%)`,
+    top: `hsl(${hue} 43% 77%)`,
+    marker: `hsl(${hue} 54% 42%)`,
+  };
+}
+
 type ItemGroup = {
   itemCode: string;
   itemName: string | null;
@@ -92,40 +112,52 @@ export function PalletCompositionIllustration({
   const groups = groupContents(contents);
   const boxSlots = Math.max(1, Math.min(groups.length, 4));
   if (compact) {
-    const sampleGroups = groups.length
-      ? Array.from({ length: 4 }, (_, index) => groups[index % Math.min(groups.length, 4)])
-      : [];
+    const totalCartons = groups.reduce((sum, group) => sum + group.cartonCount, 0);
+    const visibleCartons = Math.min(totalCartons, 24);
+    const cartons: Array<{ itemCode: string; groupIndex: number; cartonIndex: number }> = [];
+    for (let cartonIndex = 0; cartons.length < visibleCartons; cartonIndex += 1) {
+      for (const [groupIndex, group] of groups.entries()) {
+        if (cartonIndex >= group.cartonCount || cartons.length >= visibleCartons) continue;
+        cartons.push({ itemCode: group.itemCode, groupIndex, cartonIndex });
+      }
+    }
     return (
-      <section className={`w-full ${className}`} aria-label="Pallet carton illustration">
-        <div className="w-full rounded-lg border border-outline-variant/50 bg-surface-white p-2.5">
-          <p className="mb-1 text-center font-label text-label-xs font-semibold text-text-secondary">
-            {groups.reduce((sum, group) => sum + group.cartonCount, 0).toLocaleString()} cartons · sample layout
+      <section className={`w-full ${className}`} aria-label="Illustrative pallet stack">
+        <div className="w-full rounded-lg border border-outline-variant/40 bg-surface-white px-1.5 py-1">
+          <p className="text-center font-mono text-[0.65rem] font-semibold tabular-nums text-text-secondary">
+            {totalCartons.toLocaleString()} cartons · illustrative
           </p>
-          <svg viewBox="0 0 132 114" role="img" aria-label="Representative four-carton, two by two pallet layout; exact carton count is shown above">
-            {sampleGroups.map((group, index) => {
-              const style = GROUP_STYLES[(groups.indexOf(group as ItemGroup)) % GROUP_STYLES.length] ?? GROUP_STYLES[0];
-              const x = 18 + (index % 2) * 43;
-              const y = 29 + Math.floor(index / 2) * 27;
+          <svg viewBox="0 0 144 104" role="img" aria-label={`Illustrative isometric wooden pallet stack representing ${totalCartons} cartons`} className="mx-auto block h-[5.75rem] w-full max-w-[8rem]">
+            {cartons.map((carton, index) => {
+              const slot = index % 6;
+              const layer = Math.floor(index / 6);
+              const column = slot % 3;
+              const row = Math.floor(slot / 3);
+              const x = 30 + column * 16 + row * 16;
+              const y = 61 - column * 8 + row * 8 - layer * 10;
+              const color = compactCartonColor(carton.groupIndex);
               return (
-                <g key={`${group?.itemCode ?? "empty"}-${index}`} stroke="currentColor" strokeWidth="1" strokeLinejoin="round" className="text-outline-variant">
-                  <polygon points={`${x},${y} ${x + 14},${y - 7} ${x + 28},${y} ${x + 14},${y + 7}`} className={style.top} />
-                  <polygon points={`${x},${y} ${x + 14},${y + 7} ${x + 14},${y + 25} ${x},${y + 18}`} className={style.front} />
-                  <polygon points={`${x + 14},${y + 7} ${x + 28},${y} ${x + 28},${y + 18} ${x + 14},${y + 25}`} className={style.side} />
+                <g key={`${carton.itemCode}-${carton.cartonIndex}`} stroke="#765b42" strokeWidth="0.55" strokeLinejoin="round">
+                  <polygon points={`${x},${y} ${x + 9},${y - 5} ${x + 18},${y} ${x + 9},${y + 5}`} fill={color.top} />
+                  <polygon points={`${x},${y} ${x + 9},${y + 5} ${x + 9},${y + 15} ${x},${y + 10}`} fill={color.front} />
+                  <polygon points={`${x + 9},${y + 5} ${x + 18},${y} ${x + 18},${y + 10} ${x + 9},${y + 15}`} fill={color.side} />
+                  <path d={`M${x + 4} ${y + 2}v8`} stroke="#f3dfc2" strokeOpacity=".55" strokeWidth=".55" />
                 </g>
               );
             })}
-            <path d="M8 85 65 57l58 28-58 28z" fill="#c79a68" stroke="#8b6845" strokeWidth="1" />
-            <path d="M8 85v6l57 21v-6M123 85v6l-58 21v-6" fill="#a97a4e" stroke="#8b6845" strokeWidth="1" />
+            <path d="M14 76 70 48l60 28-60 28z" fill="#c99a68" stroke="#805e3b" strokeWidth="1" />
+            <path d="M14 76v6l56 20v-6M130 76v6l-60 20v-6" fill="#a87548" stroke="#805e3b" strokeWidth="1" />
+            <path d="M29 83v10m30-3v10m31-10v10m24-17v10" stroke="#e0b37d" strokeWidth="2" />
           </svg>
-          <ul className="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-1" aria-label="Item color key">
-            {groups.slice(0, 4).map((group, index) => (
-              <li key={group.itemCode} className="flex max-w-full items-center gap-1 font-mono text-[0.65rem] text-text-secondary">
-                <span className={`h-2 w-2 shrink-0 rounded-sm ${GROUP_STYLES[index % GROUP_STYLES.length].marker}`} aria-hidden="true" />
-                <span className="truncate">{group.itemCode}</span>
+          <ul className="flex flex-wrap justify-center gap-x-1.5 gap-y-0.5" aria-label="Item color key">
+            {groups.map((group, index) => (
+              <li key={group.itemCode} className="flex max-w-full items-center gap-1 font-mono text-[0.6rem] text-text-secondary">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-sm" style={{ backgroundColor: compactCartonColor(index).marker }} aria-hidden="true" />
+                <span className="max-w-[5rem] truncate" title={group.itemCode}>{group.itemCode}</span>
               </li>
             ))}
           </ul>
-          {groups.length > 4 && <p className="mt-1 text-center font-body text-body-xs text-text-grey">Manifest lists all {groups.length} item groups.</p>}
+          {totalCartons > visibleCartons && <p className="mt-0.5 text-center text-[0.6rem] text-text-grey">Showing a sample stack; exact carton total above.</p>}
         </div>
       </section>
     );

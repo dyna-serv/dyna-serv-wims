@@ -6,10 +6,11 @@
 //   specs/09-approval-queue/design.md §3 (Persistence model), §5 (State machine)
 //   specs/09-approval-queue/tasks.md Testing Matrix §Unit tests
 
-import { eq, and, asc, desc, sql, isNull, isNotNull, gt, inArray } from "drizzle-orm";
+import { eq, and, asc, desc, sql, isNull, isNotNull, gt, inArray, notInArray } from "drizzle-orm";
 import { aliasedTable } from "drizzle-orm/alias";
 import { approvalRequests, approvalDecisions } from "@/lib/db/schema/approvals";
 import { userProfiles } from "@/lib/db/schema/rbac";
+import { pickLists } from "@/lib/db/schema/pick_lists";
 
 const requesterProfiles = aliasedTable(userProfiles, "approval_requester_profiles");
 const reviewerProfiles = aliasedTable(userProfiles, "approval_reviewer_profiles");
@@ -52,6 +53,8 @@ export type ApprovalRequestRow = {
   createdAt: Date;
   requesterUserId: string;
   requesterDisplayName?: string | null;
+  targetResourceId?: string;
+  pickListNumber?: string | null;
   targetSnapshot: unknown;
   deletedAt?: Date | null;
   deletedByUserId?: string | null;
@@ -172,14 +175,12 @@ type RawJoinRow = {
  */
 export async function listPendingApprovalRequests(
   db: DbLike,
-  opts: { limit: number; offset: number; approvalType?: string },
+  opts: { limit: number; offset: number; approvalType?: string; excludeApprovalTypes?: string[] },
 ): Promise<{ rows: ApprovalRequestRow[]; total: number }> {
-  const whereClause = opts.approvalType
-    ? and(
-        eq(approvalRequests.status, "pending"),
-        eq(approvalRequests.approvalType, opts.approvalType),
-      )
-    : eq(approvalRequests.status, "pending");
+  const conditions = [eq(approvalRequests.status, "pending")];
+  if (opts.approvalType) conditions.push(eq(approvalRequests.approvalType, opts.approvalType));
+  if (opts.excludeApprovalTypes?.length) conditions.push(notInArray(approvalRequests.approvalType, opts.excludeApprovalTypes));
+  const whereClause = and(...conditions);
 
   // Data query — paginated, oldest first
   const [rows, countRows] = await Promise.all([
@@ -194,10 +195,13 @@ export async function listPendingApprovalRequests(
       createdAt: approvalRequests.createdAt,
       requesterUserId: approvalRequests.requesterUserId,
       requesterDisplayName: requesterProfiles.displayName,
+      targetResourceId: approvalRequests.targetResourceId,
+      pickListNumber: pickLists.pickListNumber,
       targetSnapshot: approvalRequests.targetSnapshot,
     })
     .from(approvalRequests)
     .leftJoin(requesterProfiles, eq(requesterProfiles.id, approvalRequests.requesterUserId))
+    .leftJoin(pickLists, and(eq(approvalRequests.targetResourceType, "pick_lists"), eq(approvalRequests.targetResourceId, pickLists.id)))
     .where(whereClause)
     .orderBy(asc(approvalRequests.createdAt))
     .limit(opts.limit)
@@ -217,16 +221,17 @@ export async function listPendingApprovalRequests(
 /** Open or soft-archived approval queue rows for the reviewer UI. */
 export async function listApprovalQueueRequests(
   db: DbLike,
-  opts: { limit: number; offset: number; approvalType?: string; archived?: boolean; deleted?: boolean },
+  opts: { limit: number; offset: number; approvalType?: string; excludeApprovalTypes?: string[]; archived?: boolean; deleted?: boolean },
 ): Promise<{ rows: ApprovalRequestRow[]; total: number }> {
   const viewClause = opts.deleted
     ? isNotNull(approvalRequests.deletedAt)
     : opts.archived
       ? and(isNull(approvalRequests.deletedAt), sql`${approvalRequests.status} <> 'pending'`)
       : and(isNull(approvalRequests.deletedAt), eq(approvalRequests.status, "pending"));
-  const whereClause = opts.approvalType
-    ? and(viewClause, eq(approvalRequests.approvalType, opts.approvalType))
-    : viewClause;
+  const conditions = [viewClause];
+  if (opts.approvalType) conditions.push(eq(approvalRequests.approvalType, opts.approvalType));
+  if (opts.excludeApprovalTypes?.length) conditions.push(notInArray(approvalRequests.approvalType, opts.excludeApprovalTypes));
+  const whereClause = and(...conditions);
   const rows = (await db
     .select({
       id: approvalRequests.id,
@@ -238,12 +243,15 @@ export async function listApprovalQueueRequests(
       createdAt: approvalRequests.createdAt,
       requesterUserId: approvalRequests.requesterUserId,
       requesterDisplayName: requesterProfiles.displayName,
+      targetResourceId: approvalRequests.targetResourceId,
+      pickListNumber: pickLists.pickListNumber,
       targetSnapshot: approvalRequests.targetSnapshot,
       deletedAt: approvalRequests.deletedAt,
       deletedByUserId: approvalRequests.deletedByUserId,
     })
     .from(approvalRequests)
     .leftJoin(requesterProfiles, eq(requesterProfiles.id, approvalRequests.requesterUserId))
+    .leftJoin(pickLists, and(eq(approvalRequests.targetResourceType, "pick_lists"), eq(approvalRequests.targetResourceId, pickLists.id)))
     .where(whereClause)
     .orderBy(asc(approvalRequests.createdAt))
     .limit(opts.limit)
