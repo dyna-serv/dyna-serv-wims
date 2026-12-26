@@ -34,6 +34,32 @@ export async function countActionableApprovalRequests(
   return Number(row?.count ?? 0);
 }
 
+export type ApprovalCategoryCounts = { picking: number; dispatch: number; other: number };
+
+/** Counts actionable, undeleted requests for the reviewer category tabs. */
+export async function countPendingApprovalCategories(
+  db: DbLike,
+  now = new Date(),
+): Promise<ApprovalCategoryCounts> {
+  const rows = await db
+    .select({ approvalType: approvalRequests.approvalType, count: sql<string>`count(*)` })
+    .from(approvalRequests)
+    .where(and(
+      eq(approvalRequests.status, "pending"),
+      isNull(approvalRequests.deletedAt),
+      gt(approvalRequests.expiryAt, now),
+    ))
+    .groupBy(approvalRequests.approvalType) as Array<{ approvalType: string; count: string | number }>;
+
+  return rows.reduce<ApprovalCategoryCounts>((counts, row) => {
+    const count = Number(row.count ?? 0);
+    if (row.approvalType === "pick_list_initial_review") counts.picking += count;
+    else if (row.approvalType === "pick_list_dispatch_review") counts.dispatch += count;
+    else counts.other += count;
+    return counts;
+  }, { picking: 0, dispatch: 0, other: 0 });
+}
+
 // Minimal structural type that both the real Drizzle db instance and test
 // stubs satisfy.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

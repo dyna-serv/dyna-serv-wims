@@ -16,6 +16,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import {
+  countPendingApprovalCategories,
   listApprovalQueueRequests,
   listPendingApprovalRequests,
 } from "@/lib/db/queries/approvals";
@@ -121,7 +122,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     : undefined;
 
   // Load requests and stock balance rows for create-override modal in parallel.
-  const [requestData, stockRows, archivedRequestData] = await Promise.all([
+  const [requestData, stockRows, archivedRequestData, categoryCounts] = await Promise.all([
     (async () => {
       try {
         return await listApprovalQueueRequests(db, {
@@ -154,6 +155,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       excludeApprovalTypes,
       archived: true,
     }).catch(() => ({ rows: [], total: 0 })),
+    countPendingApprovalCategories(db).catch(() => ({ picking: 0, dispatch: 0, other: 0 })),
   ]);
 
   const { rows, total } = requestData;
@@ -346,6 +348,11 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
             {([["picking", "Picking Approval"], ["dispatch", "Dispatch Approval"], ["other", "Other Approvals"]] as const).map(([category, label]) => (
               <Link key={category} href={categoryHref(category)} aria-current={approvalCategory === category ? "page" : undefined} className={tabTriggerClassName(approvalCategory === category, "min-h-9 px-2 text-label-sm")}>
                 {label}
+                {categoryCounts[category] > 0 && (
+                  <span aria-label={`${categoryCounts[category]} pending requests`} className="ml-1.5 rounded-full bg-status-pending/15 px-1.5 py-0.5 font-mono text-label-xs font-semibold text-status-pending">
+                    {categoryCounts[category]}
+                  </span>
+                )}
               </Link>
             ))}
           </div>

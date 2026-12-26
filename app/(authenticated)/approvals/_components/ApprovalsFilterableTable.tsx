@@ -798,7 +798,7 @@ export function ApprovalsFilterableTable({
                         <p className="text-body-xs text-on-surface">Approve <span className="font-mono font-semibold">{reviewModalRequest.requestNumber}</span>? This records the decision and advances its workflow.</p>
                         <div className="grid grid-cols-2 gap-2">
                           <button type="button" onClick={() => setConfirmApprove(false)} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant/50 bg-surface-white px-2 font-label text-label-xs font-semibold text-on-surface">Back</button>
-                          <ApprovalSubmitButton pendingText="Approving…" disabled={reviewModalRequest.requesterUserId === currentUserId} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-status-available px-2 font-label text-label-xs font-bold text-white disabled:opacity-40"><CheckCircle2 size={14} />Confirm approval</ApprovalSubmitButton>
+                          <ApprovalSubmitButton pendingText="Approving…" disabled={reviewModalRequest.requesterUserId === currentUserId} className="inline-flex min-h-11 flex-row flex-nowrap items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-status-available px-2 font-label text-label-xs font-bold text-white disabled:opacity-40"><CheckCircle2 className="shrink-0" size={14} /><span className="whitespace-nowrap">Confirm approval</span></ApprovalSubmitButton>
                         </div>
                       </div> : <button type="button" disabled={reviewModalRequest.requesterUserId === currentUserId} onClick={() => setConfirmApprove(true)} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-status-available px-3 font-label text-label-sm font-bold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"><CheckCircle2 size={15} />Approve request</button>}
                     </form>
@@ -813,11 +813,11 @@ export function ApprovalsFilterableTable({
                         type="button"
                         aria-expanded={showRejectForm}
                         onClick={() => setShowRejectForm((open) => !open)}
-                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-status-held/40 bg-surface-white px-3 font-label text-label-sm font-bold text-status-held hover:bg-status-held/5 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex min-h-11 w-full flex-row flex-nowrap items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-status-held/40 bg-surface-white px-3 font-label text-label-sm font-bold text-status-held hover:bg-status-held/5 disabled:cursor-not-allowed disabled:opacity-40"
                         disabled={reviewModalRequest.requesterUserId === currentUserId}
                       >
-                        <XCircle size={15} aria-hidden="true" />
-                        {showRejectForm ? "Hide rejection form" : "Reject request"}
+                        <XCircle className="shrink-0" size={15} aria-hidden="true" />
+                        <span className="whitespace-nowrap">{showRejectForm ? "Hide rejection form" : "Reject request"}</span>
                       </button>
                       {showRejectForm && <form action={rejectAction} className="space-y-2 border-t border-status-held/20 pt-2">
                         <input type="hidden" name="requestId" value={reviewModalRequest.id} />

@@ -1,5 +1,23 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved amendment — compact Outgoing queues (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit implementation
+request, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Add searchable compact rows for Picking Queue and Dispatch Queue while
+      preserving current scan route links and dispatch permission guards.
+- [x] Add database-derived All / For Picking / In Progress counts, with
+      In Progress based on saved allocation activity.
+- [x] Add database-derived All / Pending Approval / Ready for Dispatch counts;
+      keep pending-review rows read-only and show Awaiting Supervisor.
+- [x] Show customer, date, Pick List ID, and picked carton progress; use
+      Start Picking or Resume Picking based on persisted activity.
+- [x] Verify search, counts, zero states, row badges/actions, responsive layout,
+      and that QR interfaces/inventory mutation paths are unchanged.
+- [x] Record the Apple HIG and `ui-ux-pro-max` review.
+
 ## Approved amendment — compact Pick List register actions (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit instruction in chat,
@@ -598,3 +616,20 @@ Approval: Product Owner User, explicit instruction in conversation,
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — two-step dispatch floor flow (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-26. Second approval: System standing technical approval
+convention, 2026-12-26.
+
+- [x] Replace Scan / Verify / Complete with Scan / Verify in the dispatch
+      landing page, connected stepper, and active workflow.
+- [x] Put the final Confirm Dispatch form in Verify and remove the separate
+      Complete screen without changing server dispatch validation or posting.
+- [x] Preserve scan feedback, source identity review, session resume, pending
+      approval blocking, and success only after confirmed server posting.
+- [x] Record current Apple HIG Buttons, Alerts, and Feedback guidance and
+      local `/ui-ux-pro-max` review in implementation notes.
+- [x] Run focused type/lint checks and verify the final diff; no database
+      migration is required.

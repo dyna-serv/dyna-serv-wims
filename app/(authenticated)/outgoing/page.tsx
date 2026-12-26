@@ -25,7 +25,13 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listOutgoingLedger } from "@/lib/actions/withdrawals";
-import { listPickLists, type OutgoingLedgerRow } from "@/lib/db/queries/withdrawals";
+import {
+  countPickListQueueStatuses,
+  countPickListsWithPickingActivity,
+  listPickLists,
+  listPickListPickingProgress,
+  type OutgoingLedgerRow,
+} from "@/lib/db/queries/withdrawals";
 import { PickQueueSection } from "./_components/PickQueueSection";
 import { OutgoingLedgerClientTable } from "./_components/OutgoingLedgerClientTable";
 import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
@@ -41,7 +47,7 @@ type TabKey = "picking" | "dispatch" | "ledger";
 export default async function OutgoingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; receiptStatus?: string; receiptUpload?: string; dispatch?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; receiptStatus?: string; receiptUpload?: string; dispatch?: string }>;
 }) {
   const resolver = await createPageResolver();
 
@@ -55,7 +61,7 @@ export default async function OutgoingPage({
   }
 
   const canExecute = executePermission.kind === "authorized";
-  const { tab, receiptStatus, receiptUpload, dispatch } = await searchParams;
+  const { tab, q, receiptStatus, receiptUpload, dispatch } = await searchParams;
   const activeTab: TabKey = tab === "ledger" ? "ledger" : tab === "dispatch" ? "dispatch" : "picking";
 
   return (
@@ -92,8 +98,8 @@ export default async function OutgoingPage({
         </Link>
       </div>
 
-      {activeTab === "picking" ? <PickingTab canExecute={canExecute} /> : activeTab === "dispatch" ? (
-        <DispatchTab canExecute={canExecute} />
+      {activeTab === "picking" ? <PickingTab canExecute={canExecute} search={q ?? ""} /> : activeTab === "dispatch" ? (
+        <DispatchTab canExecute={canExecute} search={q ?? ""} />
       ) : (
         <OutgoingLedgerTab resolver={resolver} receiptStatus={receiptStatus} receiptUpload={receiptUpload} dispatchConfirmed={dispatch === "confirmed"} />
       )}
@@ -101,30 +107,53 @@ export default async function OutgoingPage({
   );
 }
 
-async function DispatchTab({ canExecute }: { canExecute: boolean }) {
-  const { rows } = await listPickLists(db, {
-    limit: 50,
-    offset: 0,
-    status: ["pending_dispatch_approval", "for_dispatch"],
-  });
+async function DispatchTab({ canExecute, search }: { canExecute: boolean; search: string }) {
+  const [{ rows }, stateCounts] = await Promise.all([
+    listPickLists(db, {
+      limit: 50,
+      offset: 0,
+      status: ["pending_dispatch_approval", "for_dispatch"],
+      search,
+    }),
+    countPickListQueueStatuses(db, ["pending_dispatch_approval", "for_dispatch"]),
+  ]);
+  const pending = stateCounts.pending_dispatch_approval ?? 0;
+  const ready = stateCounts.for_dispatch ?? 0;
 
   return (
     <div className="mt-6">
-      <PickQueueSection mode="dispatch" rows={rows} canExecute={canExecute} />
+      <PickQueueSection
+        mode="dispatch"
+        rows={rows}
+        canExecute={canExecute}
+        searchValue={search}
+        progress={await listPickListPickingProgress(db, rows.map((row) => row.id))}
+        counts={{ all: pending + ready, primary: pending, secondary: ready }}
+      />
     </div>
   );
 }
 
-async function PickingTab({ canExecute }: { canExecute: boolean }) {
-  const { rows } = await listPickLists(db, {
-    limit: 50,
-    offset: 0,
-    status: "for_picking",
-  });
+async function PickingTab({ canExecute, search }: { canExecute: boolean; search: string }) {
+  const [{ rows }, stateCounts, inProgress] = await Promise.all([
+    listPickLists(db, { limit: 50, offset: 0, status: "for_picking", search }),
+    countPickListQueueStatuses(db, ["for_picking"]),
+    countPickListsWithPickingActivity(db),
+  ]);
+  const all = stateCounts.for_picking ?? 0;
+  const progress = await listPickListPickingProgress(db, rows.map((row) => row.id));
+  const inProgressCount = Math.min(all, inProgress);
 
   return (
     <div className="mt-6">
-      <PickQueueSection mode="pick" rows={rows} canExecute={canExecute} />
+      <PickQueueSection
+        mode="pick"
+        rows={rows}
+        canExecute={canExecute}
+        searchValue={search}
+        progress={progress}
+        counts={{ all, primary: Math.max(0, all - inProgressCount), secondary: inProgressCount }}
+      />
     </div>
   );
 }

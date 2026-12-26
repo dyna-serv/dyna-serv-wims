@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, PackageCheck } from "@/components/ui/icons";
-import type { PickListRow } from "@/lib/db/queries/withdrawals";
+import { ArrowRight, Search } from "@/components/ui/icons";
+import type { PickListPickingProgress, PickListRow } from "@/lib/db/queries/withdrawals";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 type QueueMode = "pick" | "dispatch";
+type QueueFilter = "all" | "primary" | "secondary";
+type QueueCounts = { all: number; primary: number; secondary: number };
 
 const FLOW_LABELS: Record<string, string> = {
   vmi: "VMI",
@@ -17,143 +20,162 @@ export function PickQueueSection({
   mode,
   rows,
   canExecute,
+  counts,
+  progress,
+  searchValue,
 }: {
   mode: QueueMode;
   rows: PickListRow[];
   canExecute: boolean;
+  counts: QueueCounts;
+  progress: Record<string, PickListPickingProgress>;
+  searchValue: string;
 }) {
   const { formatDateTime } = useFormatSettings();
   const isDispatch = mode === "dispatch";
-  const title = isDispatch ? "To Dispatch" : "To Pick";
-  const description = isDispatch
-    ? "Pending picks wait for Supervisor approval. Approved picks are ready for QR verification and dispatch."
-    : "Supervisor approved these Pick Lists. Scan their source pallets and confirm the actual picked cartons.";
-  const emptyMessage = isDispatch
-    ? "Completed picks waiting for approval or ready for dispatch will appear here."
-    : "Pick Lists approved for picking will appear here.";
+  const [filter, setFilter] = useState<QueueFilter>("all");
   const sectionId = `queue-${mode}-title`;
-  const Icon = isDispatch ? CheckCircle2 : PackageCheck;
-  const awaitingDispatchApproval = isDispatch
-    ? rows.filter((row) => row.status === "pending_dispatch_approval").length
-    : 0;
-  const readyToDispatch = isDispatch ? rows.length - awaitingDispatchApproval : 0;
+  const labels = isDispatch
+    ? { all: "All", primary: "Pending Approval", secondary: "Ready for Dispatch" }
+    : { all: "All", primary: "For Picking", secondary: "In Progress" };
+  const filters: Array<{ key: QueueFilter; label: string; count: number }> = [
+    { key: "all", label: labels.all, count: counts.all },
+    { key: "primary", label: labels.primary, count: counts.primary },
+    { key: "secondary", label: labels.secondary, count: counts.secondary },
+  ];
+  const visibleRows = rows.filter((row) => {
+    if (filter === "all") return true;
+    if (isDispatch) return filter === "primary"
+      ? row.status === "pending_dispatch_approval"
+      : row.status === "for_dispatch";
+    return filter === "primary"
+      ? !progress[row.id]?.hasActivity
+      : progress[row.id]?.hasActivity === true;
+  });
 
   return (
-    <section aria-labelledby={sectionId}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
-              isDispatch
-                ? "bg-status-available/15 text-status-available"
-                : "bg-[#E4ECFF] text-brand-navy"
+    <section aria-labelledby={sectionId} className="mt-4 space-y-3">
+      <h2 id={sectionId} className="font-heading text-title-md font-bold text-on-surface">
+        {isDispatch ? "Dispatch Queue" : "Picking Queue"}
+      </h2>
+
+      <div role="group" aria-label={`${isDispatch ? "Dispatch" : "Picking"} queue filters`} className="flex flex-wrap gap-1.5">
+        {filters.map(({ key, label, count }) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={filter === key}
+            onClick={() => setFilter(key)}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 font-label text-label-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-royal-blue ${
+              filter === key
+                ? "border-brand-navy bg-brand-navy text-white"
+                : "border-outline-variant/60 bg-surface-white text-text-secondary hover:bg-surface-light-grey"
             }`}
           >
-            <Icon size={22} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id={sectionId} className="font-heading text-headline-md font-bold text-on-surface">
-              {title}
-            </h2>
-            <p className="mt-1 max-w-2xl font-body text-body-sm text-text-grey">{description}</p>
-          </div>
-        </div>
-        <span
-          className={`rounded-full px-3 py-1 font-label text-label font-bold ${
-            isDispatch
-              ? "bg-status-available/15 text-status-available"
-              : "bg-[#DCE6FF] text-brand-navy"
-          }`}
-        >
-          {isDispatch
-            ? `${awaitingDispatchApproval} awaiting approval · ${readyToDispatch} ready`
-            : `${rows.length} waiting`}
-        </span>
+            {label}
+            <span className={`rounded-full px-1.5 font-mono text-label-xs tabular-nums ${filter === key ? "bg-white/15 text-white" : "bg-surface-light-grey text-text-primary"}`}>
+              {count}
+            </span>
+          </button>
+        ))}
       </div>
 
-      <div className="mt-4 space-y-3">
-        {rows.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-surface-white px-6 py-12 text-center">
-            <Icon className="mx-auto text-slate-400" size={32} aria-hidden="true" />
-            <p className="mt-3 font-heading text-sm font-bold text-text-primary">{emptyMessage}</p>
+      <form action="/outgoing" method="get" role="search" className="flex gap-2">
+        <input type="hidden" name="tab" value={isDispatch ? "dispatch" : "picking"} />
+        <label className="relative min-w-0 flex-1">
+          <span className="sr-only">Search Pick Lists by number or customer</span>
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-grey" />
+          <input
+            type="search"
+            name="q"
+            defaultValue={searchValue}
+            placeholder="Search Pick List or customer"
+            className="min-h-10 w-full rounded-lg border border-outline-variant/60 bg-surface-white pl-9 pr-3 font-body text-body-sm text-on-surface placeholder:text-text-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue"
+          />
+        </label>
+        <button type="submit" className="min-h-10 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue">
+          Search
+        </button>
+      </form>
+
+      <div className="space-y-2" aria-live="polite">
+        {visibleRows.length === 0 ? (
+          <div className="rounded-xl border border-outline-variant/50 bg-surface-white px-3 py-5 text-center shadow-elevation-1">
+            <p className="font-body text-body-sm text-text-grey">
+              {searchValue
+                ? "No Pick Lists match this search and filter."
+                : isDispatch
+                  ? filter === "primary" ? "No requests are awaiting Supervisor dispatch approval." : filter === "secondary" ? "No Pick Lists are ready for dispatch." : "No Pick Lists are awaiting dispatch."
+                  : filter === "primary" ? "No Pick Lists are waiting to be picked." : filter === "secondary" ? "No saved picking progress yet." : "No Pick Lists are approved for picking."}
+            </p>
           </div>
         ) : (
-          rows.map((row) => (
-            <article
-              key={row.id}
-              className="rounded-2xl border border-slate-200/80 bg-surface-white p-3 transition-all duration-150 hover:border-slate-300 hover:shadow-xs sm:p-4"
-            >
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-4">
-                <div
-                  className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border md:flex ${
-                    isDispatch
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200/60"
-                      : "bg-blue-50 text-brand-navy border-blue-200/60"
-                  }`}
-                >
-                  <Icon size={20} aria-hidden="true" />
-                </div>
+          visibleRows.map((row) => {
+            const saved = progress[row.id];
+            const hasActivity = saved?.hasActivity === true;
+            const pendingDispatchApproval = isDispatch && row.status === "pending_dispatch_approval";
+            const statusLabel = isDispatch
+              ? pendingDispatchApproval ? "Pending Approval" : "Ready for Dispatch"
+              : hasActivity ? "In Progress" : "For Picking";
+            const statusClass = isDispatch
+              ? pendingDispatchApproval
+                ? "border-status-pending/30 bg-status-pending/10 text-status-pending"
+                : "border-status-available/30 bg-status-available/10 text-status-available"
+              : hasActivity
+                ? "border-brand-royal-blue/25 bg-brand-royal-blue/10 text-brand-navy"
+                : "border-status-pending/30 bg-status-pending/10 text-status-pending";
 
-                <div className="col-span-2 min-w-0 md:col-span-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/pick-lists/${row.id}/details`} className="font-mono text-sm font-bold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-navy">
+            return (
+              <article key={row.id} className="rounded-xl border border-outline-variant/50 bg-surface-white px-3 py-2.5 shadow-elevation-1 sm:px-3.5">
+                <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(8rem,1fr)_minmax(8.5rem,auto)_auto] sm:items-center sm:gap-3">
+                  <div className="min-w-0">
+                    <Link href={`/pick-lists/${row.id}/details`} className="block truncate font-mono text-body-sm font-bold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-royal-blue" title={row.pickListNumber}>
                       {row.pickListNumber}
                     </Link>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                        isDispatch
-                          ? row.status === "pending_dispatch_approval"
-                            ? "bg-amber-50 text-amber-800 border border-amber-200"
-                            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : "bg-amber-50 text-amber-700 border border-amber-200"
-                      }`}
-                    >
-                      {isDispatch
-                        ? row.status === "pending_dispatch_approval"
-                          ? "PENDING DISPATCH APPROVAL"
-                          : "FOR DISPATCH"
-                        : "FOR PICKING"}
+                    <p className="mt-0.5 truncate font-body text-label-sm text-text-primary" title={row.endCustomerPartyName ?? row.endCustomerPartyId}>
+                      {row.endCustomerPartyName ?? row.endCustomerPartyId}
+                      <span className="ml-1 text-text-grey">· {FLOW_LABELS[row.flowType] ?? row.flowType}</span>
+                    </p>
+                  </div>
+
+                  <p className="font-body text-label-sm text-text-secondary sm:text-center">
+                    {formatDateTime(row.createdAt)}
+                  </p>
+
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+                    {isDispatch ? (
+                      <span className="font-mono text-label-sm font-semibold tabular-nums text-text-primary">
+                        {saved?.pickedCartons ?? 0} cartons picked
+                      </span>
+                    ) : hasActivity ? (
+                      <span className="font-mono text-label-sm font-semibold tabular-nums text-text-primary">
+                        {saved?.pickedCartons ?? 0} / {saved?.requestedCartons ?? 0} cartons picked
+                      </span>
+                    ) : (
+                      <span className="font-mono text-label-sm tabular-nums text-text-secondary">0 cartons picked</span>
+                    )}
+                    <span className={`inline-flex min-h-6 items-center rounded-full border px-2 py-0.5 font-label text-label-xs font-semibold ${statusClass}`}>
+                      {statusLabel}
                     </span>
                   </div>
-                  <p className="mt-1 truncate font-body text-xs font-semibold text-text-primary" title={row.flowType === "vmi" ? "End Customer" : "Customer / Recipient"}>
-                    {row.endCustomerPartyName ?? row.endCustomerPartyId}
-                  </p>
-                  <p className="mt-0.5 font-body text-xs text-text-grey">
-                    <span className="font-mono">{FLOW_LABELS[row.flowType] ?? row.flowType}</span> · Created {formatDateTime(row.createdAt)}
-                  </p>
-                </div>
 
-                <div className="min-w-0 md:text-right">
-                  <p className="font-label text-[10px] font-bold uppercase tracking-wider text-text-grey">Next step</p>
-                  <p className="mt-0.5 font-body text-xs font-semibold text-text-primary">
-                    {isDispatch
-                      ? row.status === "pending_dispatch_approval"
-                        ? "Waiting for Supervisor"
-                        : "Confirm dispatch"
-                      : "Pick & verify"}
-                  </p>
-                </div>
-
-                {canExecute && (!isDispatch || row.status === "for_dispatch") ? (
-                  <div className="col-start-2 row-start-2 flex flex-wrap items-center justify-end gap-2 md:col-start-auto md:row-start-auto">
+                  {canExecute && (!isDispatch || row.status === "for_dispatch") ? (
                     <Link
                       href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick/pallets`}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 font-label text-xs font-bold text-white transition-all hover:bg-brand-navy/90 active:scale-98"
+                      className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue sm:justify-self-end"
                     >
-                      <span>{isDispatch ? "Dispatch" : "Start picking"}</span>
+                      {isDispatch ? "Dispatch" : hasActivity ? "Resume Picking" : "Start Picking"}
                       <ArrowRight size={14} aria-hidden="true" />
                     </Link>
-                  </div>
-                ) : (
-                  <span className="font-label text-xs text-text-grey">
-                    {isDispatch && row.status === "pending_dispatch_approval"
-                      ? "Dispatch opens after approval"
-                      : "View only"}
-                  </span>
-                )}
-              </div>
-            </article>
-          ))
+                  ) : pendingDispatchApproval ? (
+                    <span className="font-label text-label-sm font-semibold text-status-pending sm:text-right">Awaiting Supervisor</span>
+                  ) : (
+                    <span className="font-label text-label-sm text-text-grey sm:text-right">View only</span>
+                  )}
+                </div>
+              </article>
+            );
+          })
         )}
       </div>
     </section>

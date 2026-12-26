@@ -23,8 +23,8 @@ describe("DispatchConfirmationPage", () => {
 
   it("shows a Receiving-style landing page and concise details for each stage", () => {
     const source = workflowSource();
-    expect(source).toContain('const steps = ["Scan", "Verify", "Complete"]');
-    expect(source).toContain('const stepDetails = ["Confirm source pallets", "Review picked quantities", "Post dispatch"]');
+    expect(source).toContain('const steps = ["Scan", "Verify"]');
+    expect(source).toContain('const stepDetails = ["Scan each source pallet", "Confirm the matching pallets and dispatch"]');
     expect(source).toContain("Dispatch details");
     expect(source).toContain("Continue dispatch");
     expect(source).toContain("Picked cartons");

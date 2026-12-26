@@ -406,6 +406,66 @@ export async function listPickLists(
   return { rows: rows as PickListRow[], total: Number((countResult as Array<{ count: string }>)[0]?.count ?? 0) };
 }
 
+export type PickListPickingProgress = {
+  requestedCartons: number;
+  pickedCartons: number;
+  hasActivity: boolean;
+};
+
+/** Counts live queue states from the full, RLS-scoped Pick List table. */
+export async function countPickListQueueStatuses(
+  db: DbLike,
+  statuses: string[],
+): Promise<Record<string, number>> {
+  if (statuses.length === 0) return {};
+  const rows = await db.select({ status: pickLists.status, count: sql<string>`count(*)` })
+    .from(pickLists)
+    .where(and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, statuses as Array<"for_picking" | "pending_dispatch_approval" | "for_dispatch">)))
+    .groupBy(pickLists.status) as Array<{ status: string; count: string | number }>;
+  return Object.fromEntries(rows.map((row) => [row.status, Number(row.count ?? 0)]));
+}
+
+/** Number of approved picking lists with actual saved allocation activity. */
+export async function countPickListsWithPickingActivity(db: DbLike): Promise<number> {
+  const [row] = await db.select({ count: sql<string>`count(DISTINCT ${pickListItems.pickListId})` })
+    .from(palletPickAllocations)
+    .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+    .innerJoin(pickLists, eq(pickLists.id, pickListItems.pickListId))
+    .where(and(
+      eq(pickLists.status, "for_picking"),
+      sql`${pickLists.deletedAt} IS NULL`,
+      sql`(${palletPickAllocations.cartonsPicked} > 0 OR ${palletPickAllocations.status} IN ('partially_picked', 'picked', 'short'))`,
+    ));
+  return Number(row?.count ?? 0);
+}
+
+/** Returns saved carton progress for rows currently rendered in a queue. */
+export async function listPickListPickingProgress(
+  db: DbLike,
+  pickListIds: string[],
+): Promise<Record<string, PickListPickingProgress>> {
+  if (pickListIds.length === 0) return {};
+  const rows = await db.select({
+    pickListId: pickListItems.pickListId,
+    requestedCartons: sql<number>`COALESCE(sum(${palletPickAllocations.cartonsReserved}), 0)::int`,
+    pickedCartons: sql<number>`COALESCE(sum(${palletPickAllocations.cartonsPicked}), 0)::int`,
+    hasActivity: sql<boolean>`bool_or(${palletPickAllocations.cartonsPicked} > 0 OR ${palletPickAllocations.status} IN ('partially_picked', 'picked', 'short'))`,
+  }).from(palletPickAllocations)
+    .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+    .where(inArray(pickListItems.pickListId, pickListIds))
+    .groupBy(pickListItems.pickListId) as Array<{
+      pickListId: string;
+      requestedCartons: number;
+      pickedCartons: number;
+      hasActivity: boolean;
+    }>;
+  return Object.fromEntries(rows.map((row) => [row.pickListId, {
+    requestedCartons: Number(row.requestedCartons ?? 0),
+    pickedCartons: Number(row.pickedCartons ?? 0),
+    hasActivity: row.hasActivity === true,
+  }]));
+}
+
 // ---------------------------------------------------------------------------
 // listRecentPickLists
 //

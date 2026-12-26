@@ -1,5 +1,40 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Compact Outgoing Picking and Dispatch queues
+
+Picking and Dispatch queues now use compact responsive rows with server-side
+search by Pick List number or customer. Queue tabs show database counts for
+their states. Picking progress is based on persisted carton-pick allocation
+activity; saved rows show Resume Picking, while untouched approved rows show
+Start Picking. Dispatch distinguishes Pending Approval from Ready for Dispatch,
+shows Awaiting Supervisor without an action for pending rows, and retains the
+existing QR route only for approved rows. Search/filter presentation does not
+change approval, scan, or inventory mutation behavior.
+
+Reviewed current Apple HIG Lists and Tables, Tab bars, Accessibility, and
+Notifications guidance and local `ui-ux-pro-max` recommendations. Applied
+compact scan-friendly hierarchy, responsive rows, and explicit status/action
+labels with existing WIMS tokens. No Apple-platform conformance is claimed.
+
+Product Owner direction: explicit implementation request, 2026-12-26.
+System standing technical sign-off applies.
+
+## 2026-12-26 — Approval category pending counts
+
+Picking Approval, Dispatch Approval, and Other Approvals now show compact
+counts for their unexpired, undeleted pending requests. Counts are grouped by
+approval type on the server under the current reviewer session and map FIFO
+override and other non-Pick-List approval types to Other Approvals. Zero-count
+badges are hidden. Existing page revalidation refreshes the counts after
+approval decisions.
+
+Reviewed current Apple HIG Tab bars and Notifications guidance. Applied small,
+current, actionable counts beside the labels using accessible web patterns and
+the existing WIMS pending color. No Apple-platform conformance is claimed.
+
+Product Owner direction: explicit request, 2026-12-26. System standing
+technical sign-off applies.
+
 ## 2026-12-26 — Stock View warehouse inventory summary
 
 Added three compact totals above the Master Inventory → Stock View register:
@@ -5212,3 +5247,16 @@ action. Supervisor approval changes the same row to dispatchable; successful
 QR confirmation routes directly to Outgoing Ledger. This changes queue
 visibility only; dispatch remains server-gated on `for_dispatch` and the
 existing atomic stock/ledger transaction remains authoritative.
+
+## 2026-12-26 — Two-step dispatch floor flow
+
+The Product Owner reduced the dispatch floor sequence to Scan and Verify. The
+separate Complete screen is removed; the explicit Confirm Dispatch action moves
+into Verify. Scan still checks each allocated source Pallet ID, and Verify
+shows the accepted identities and server-confirmed picked summary. The final
+server transaction retains approval, allocation, quantity, expiry, discrepancy,
+authorization, concurrency, idempotency, and exactly-once inventory/ledger
+guards. This changes navigation only and adds no database objects.
+
+Product Owner approval: explicit instruction in conversation, 2026-12-26.
+System standing technical approval convention applies.

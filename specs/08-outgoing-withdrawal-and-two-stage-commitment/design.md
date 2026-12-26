@@ -1,5 +1,30 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Design
 
+## Approved amendment — compact Outgoing queues (2026-12-26)
+
+Keep the existing queue records, transitions, and QR screens. Replace the
+oversized queue headers and cards with a shared compact list treatment. Use
+server-side Pick List/customer search. Dispatch counts query undeleted
+`pending_dispatch_approval` and `for_dispatch` records. Picking counts query
+all undeleted `for_picking` records, then identify progress from persisted
+`pick_list_pallet_allocations.picked_qty` and recorded allocation activity;
+never infer progress from opening the screen. Count queries cover the full
+queue independent of row limits. Rows show status, creation date, customer,
+and picked cartons/progress. A pending dispatch-review row has an Awaiting
+Supervisor label and no dispatch link; approved rows retain the existing
+Dispatch route. Picking rows preserve the existing pick route, with Start or
+Resume determined from saved activity. This is a queue presentation/search
+change only; existing scanning interfaces and inventory mutations are not
+changed.
+
+Reviewed current Apple HIG Lists and Tables, Tab bars, Accessibility, and
+Notifications guidance. Apply concise scan-friendly rows, responsive
+navigation, clear actionable badges, and visible statuses with WIMS web
+patterns; no Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit implementation request, 2026-12-26.
+Second approval: System standing technical approval convention, 2026-12-26.
+
 ## Approved amendment — compact Pick List register actions (2026-12-26)
 
 The table uses Date, Pick List #, Inventory Model, Recipient, Status, and
@@ -692,3 +717,32 @@ tokens. No Apple-platform conformance is claimed.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved design amendment — two-step dispatch floor flow (2026-12-26)
+
+The dispatch route presents **Scan** followed by **Verify**. The landing page
+and connected stepper both show these two stages. Scan retains the Pick List
+summary, allocated source Pallet IDs, item/lot/location/carton context, manual
+and camera scanning, and clear accepted/rejected scan feedback. Verify is a
+short review of the exact scanned source identities and server-confirmed
+picked totals; its primary action is **Confirm Dispatch**. There is no
+additional Complete screen. The verified source IDs and resume behavior remain
+intact.
+
+The Verify action submits to the existing final dispatch command. The command
+continues to enforce supervisor approval, exact current source identity and
+allocation state, picked quantity/readiness, expiry acknowledgements,
+unresolved discrepancies, authorization, concurrency, and idempotency before
+its atomic inventory/ledger transaction. The UI reduction removes a redundant
+navigation step and does not remove any server guard or physical evidence.
+Only server confirmation may show the existing dispatch success state.
+
+Review guidance: current Apple HIG Buttons, Alerts, and Feedback; local
+`/ui-ux-pro-max`; approved WIMS floor design plan. Apply clear verb-first
+primary action, restrained confirmation, responsive touch targets, and
+accessible status feedback as web patterns; no Apple-platform conformance is
+claimed.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.

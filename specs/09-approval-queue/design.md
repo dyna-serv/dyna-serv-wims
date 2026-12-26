@@ -1,5 +1,23 @@
 # Approval Queue — Design
 
+## Approved amendment — pending counts on approval categories (2026-12-26)
+
+Read unexpired, undeleted pending counts grouped by approval type under the
+current reviewer session/RLS scope. Map `pick_list_initial_review` to Picking,
+`pick_list_dispatch_review` to Dispatch, and all other types to Other. Display
+a small labeled count beside each category name only when its value is above
+zero. Keep the count server-rendered and refresh it with the existing queue
+page revalidation after approval decisions. Counts are indicators, not a new
+notification delivery system.
+
+Reviewed current Apple HIG Tab bars and Notifications guidance: use a badge
+only for actionable pending work, keep it current, and make the queue itself
+available in the page. Apply these as accessible web patterns with existing
+WIMS styling; no Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit request, 2026-12-26. Second approval:
+System standing technical approval convention, 2026-12-26.
+
 Status: Approved
 Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24 hours)
 

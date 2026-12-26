@@ -73,6 +73,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
+  countPendingApprovalCategories,
   getApprovalRequest,
   listPendingApprovalRequests,
 } from "../approvals";
@@ -146,6 +147,41 @@ function makeSelectChain(rows: unknown[]) {
 
 const NOW = new Date("2026-08-08T10:00:00Z");
 const EXPIRY = new Date("2026-08-08T10:30:00Z");
+
+describe("countPendingApprovalCategories", () => {
+  it("maps actionable approval types into the three reviewer tabs", async () => {
+    const rows = [
+      { approvalType: "pick_list_initial_review", count: "2" },
+      { approvalType: "pick_list_dispatch_review", count: "1" },
+      { approvalType: "fifo_override", count: "3" },
+      { approvalType: "outbound_source_discrepancy", count: "4" },
+    ];
+    const chain: Record<string, unknown> = {};
+    for (const method of ["from", "where"]) {
+      chain[method] = vi.fn(() => chain);
+    }
+    chain.groupBy = vi.fn().mockResolvedValue(rows);
+    const db = { select: vi.fn(() => chain) };
+
+    const result = await countPendingApprovalCategories(db as never, NOW);
+
+    expect(result).toEqual({ picking: 2, dispatch: 1, other: 7 });
+    expect(db.select).toHaveBeenCalledOnce();
+    expect((chain.groupBy as ReturnType<typeof vi.fn>)).toHaveBeenCalledOnce();
+  });
+
+  it("returns zero counts for empty queues", async () => {
+    const chain: Record<string, unknown> = {};
+    for (const method of ["from", "where"]) chain[method] = vi.fn(() => chain);
+    chain.groupBy = vi.fn().mockResolvedValue([]);
+
+    await expect(countPendingApprovalCategories({ select: () => chain } as never, NOW)).resolves.toEqual({
+      picking: 0,
+      dispatch: 0,
+      other: 0,
+    });
+  });
+});
 
 function rawRequestRow(overrides: {
   id?: string;

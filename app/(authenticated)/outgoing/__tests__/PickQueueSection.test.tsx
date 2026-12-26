@@ -1,76 +1,88 @@
 // @vitest-environment jsdom
 
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
-import type { PickListRow } from "@/lib/db/queries/withdrawals";
+import type { PickListPickingProgress, PickListRow } from "@/lib/db/queries/withdrawals";
 import { PickQueueSection } from "../_components/PickQueueSection";
 
-const allocatedRow: PickListRow = {
+const forPickingRow: PickListRow = {
   id: "pick-allocated",
   pickListNumber: "PL-ALLOCATED-001",
-  status: "allocated",
-      customerPartyId: "organization-1",
-      customerPartyName: "Summit Industrial Supply",
-      endCustomerPartyId: "organization-1",
-      endCustomerPartyName: "Summit Industrial Supply",
+  status: "for_picking",
+  customerPartyId: "organization-1",
+  customerPartyName: "Summit Industrial Supply",
+  endCustomerPartyId: "organization-1",
+  endCustomerPartyName: "Summit Industrial Supply",
   flowType: "supplies",
   createdAt: new Date("2026-08-23T08:00:00Z"),
 };
 
-const pickedRow: PickListRow = {
-  ...allocatedRow,
+const readyRow: PickListRow = {
+  ...forPickingRow,
   id: "pick-ready",
   pickListNumber: "PL-PICKED-001",
   status: "for_dispatch",
 };
 
-describe("PickQueueSection", () => {
-  it("keeps allocated work in a dedicated To Pick queue", () => {
-    render(<PickQueueSection mode="pick" rows={[allocatedRow]} canExecute />);
+const counts = { all: 2, primary: 1, secondary: 1 };
+const noProgress: Record<string, PickListPickingProgress> = {};
 
-    expect(screen.getByRole("heading", { name: "To Pick" })).toBeInTheDocument();
-    expect(screen.getByText("1 waiting")).toBeInTheDocument();
+describe("PickQueueSection", () => {
+  it("shows compact picking filters, saved progress, and the correct resume action", () => {
+    render(<PickQueueSection
+      mode="pick"
+      rows={[forPickingRow, { ...forPickingRow, id: "pick-progress", pickListNumber: "PL-PROGRESS-001" }]}
+      canExecute
+      counts={counts}
+      searchValue=""
+      progress={{ "pick-progress": { requestedCartons: 10, pickedCartons: 4, hasActivity: true } }}
+    />);
+
+    expect(screen.getByRole("heading", { name: "Picking Queue" })).toBeInTheDocument();
+    expect(screen.queryByText("Next step")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "For Picking 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "In Progress 1" })).toBeInTheDocument();
+    expect(screen.getByText("4 / 10 cartons picked")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /resume picking/i })).toHaveAttribute(
+      "href",
+      "/pick-lists/pick-progress/pick/pallets",
+    );
     expect(screen.getByRole("link", { name: /start picking/i })).toHaveAttribute(
       "href",
       "/pick-lists/pick-allocated/pick/pallets",
     );
-    expect(screen.queryByRole("link", { name: /^edit$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /^dispatch/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "In Progress 1" }));
+    expect(screen.queryByText("PL-ALLOCATED-001")).not.toBeInTheDocument();
+    expect(screen.getByText("PL-PROGRESS-001")).toBeInTheDocument();
   });
 
-  it("keeps second-stage-approved work in a dedicated To Dispatch queue", () => {
-    render(<PickQueueSection mode="dispatch" rows={[pickedRow]} canExecute />);
+  it("shows pending dispatch work as read-only and approved work with Dispatch", () => {
+    render(<PickQueueSection
+      mode="dispatch"
+      rows={[{ ...readyRow, status: "pending_dispatch_approval" }, readyRow]}
+      canExecute
+      counts={counts}
+      searchValue=""
+      progress={{ "pick-ready": { requestedCartons: 8, pickedCartons: 8, hasActivity: true } }}
+    />);
 
-    expect(screen.getByRole("heading", { name: "To Dispatch" })).toBeInTheDocument();
-    expect(screen.getByText("0 awaiting approval · 1 ready")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dispatch Queue" })).toBeInTheDocument();
+    expect(screen.getByText("Awaiting Supervisor")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^dispatch/i })).toHaveAttribute(
       "href",
       "/pick-lists/pick-ready/dispatch",
     );
-    expect(screen.queryByRole("link", { name: /start pick/i })).not.toBeInTheDocument();
-  });
-
-  it("shows dispatch-review-pending picks without enabling dispatch", () => {
-    render(
-      <PickQueueSection
-        mode="dispatch"
-        rows={[{ ...pickedRow, status: "pending_dispatch_approval" }]}
-        canExecute
-      />,
-    );
-
-    expect(screen.getByText("PENDING DISPATCH APPROVAL")).toBeInTheDocument();
-    expect(screen.getByText("Waiting for Supervisor")).toBeInTheDocument();
-    expect(screen.getByText("Dispatch opens after approval")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pending Approval 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ready for Dispatch 1" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pending Approval 1" }));
     expect(screen.queryByRole("link", { name: /^dispatch/i })).not.toBeInTheDocument();
   });
 
-  it("shows a phase-specific empty state without hiding the other queue", () => {
-    render(<PickQueueSection mode="dispatch" rows={[]} canExecute />);
+  it("renders a search field for Pick List number or customer and a compact empty state", () => {
+    render(<PickQueueSection mode="dispatch" rows={[]} canExecute counts={{ all: 0, primary: 0, secondary: 0 }} progress={noProgress} searchValue="" />);
 
-    expect(screen.getByText("0 awaiting approval · 0 ready")).toBeInTheDocument();
-    expect(
-      screen.getByText("Completed picks waiting for approval or ready for dispatch will appear here."),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search Pick Lists by number or customer" })).toBeInTheDocument();
+    expect(screen.getByText("No Pick Lists are awaiting dispatch.")).toBeInTheDocument();
   });
 });

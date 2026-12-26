@@ -1,5 +1,23 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Requirements
 
+## Approved amendment — compact Outgoing queues (2026-12-26)
+
+Outgoing SHALL present compact Picking Queue and Dispatch Queue pages with
+search by Pick List number or customer. Dispatch SHALL distinguish all,
+pending Supervisor dispatch approval, and approved-for-dispatch work with
+database-derived counts. Picking SHALL distinguish all, untouched For Picking,
+and In Progress, where In Progress requires saved picking activity. Rows SHALL
+show Pick List, customer, creation date, and the relevant carton progress or
+picked total. Pending dispatch approval is read-only and SHALL show Awaiting
+Supervisor; only `for_dispatch` records may enter QR verification. Untouched
+approved picking work shows Start Picking and saved work shows Resume Picking.
+The two-step picking and existing Dispatch QR/inventory mutation contracts
+remain unchanged. Successful dispatch leaves the active queue and remains in
+the Outgoing Ledger.
+
+Product Owner approval: User, explicit implementation request, 2026-12-26.
+Second approval: System standing technical approval convention, 2026-12-26.
+
 ## Approved amendment — compact Pick List register actions (2026-12-26)
 
 The Pick Lists register SHALL place a short creation Date first, keep Pick List
@@ -484,3 +502,23 @@ Approval: Product Owner User, explicit instruction in conversation,
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — two-step dispatch floor flow (2026-12-26)
+
+The dispatch floor experience SHALL present two steps only: **Scan** and
+**Verify**. Scan identifies each source Pallet ID allocated to the approved
+Pick List and shows the matching pallet/item summary. Verify shows a concise
+summary of the scanned pallet identities and server-confirmed picked totals,
+with the explicit **Confirm Dispatch** action in the same step. The separate
+Complete step and landing-page step card SHALL be removed.
+
+This is a presentation simplification. The final dispatch command SHALL retain
+its current server-side checks for the approved Pick List, complete source
+identity set, allocations, picked quantities, expiry acknowledgements,
+unresolved discrepancies, current reservations, authorization, idempotency,
+and exactly-once inventory/ledger posting. Scanning a pallet SHALL NOT itself
+post dispatch or imply that unpicked cartons are loaded.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.

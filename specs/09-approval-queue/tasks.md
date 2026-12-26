@@ -1,5 +1,19 @@
 # Approval Queue — Implementation Plan
 
+## Approved amendment — pending counts on approval categories (2026-12-26)
+
+Status: Approved. Product Owner approval: User, explicit request,
+2026-12-26. Second approval: System standing technical approval convention,
+2026-12-26.
+
+- [x] Count unexpired, undeleted pending requests by Picking, Dispatch, and
+      Other categories under the current reviewer access scope.
+- [x] Show compact badges beside nonzero category counts and preserve tab
+      navigation and active-category styling.
+- [x] Verify category mapping, zero-count omission, responsive layout, and
+      refreshed counts after queue decisions.
+- [x] Record the Apple HIG Tab bars and Notifications review.
+
 Status: Approved
 
 ## Approved amendment — Supervisor Pick List checkpoints (2026-12-26)

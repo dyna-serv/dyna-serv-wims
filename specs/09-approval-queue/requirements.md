@@ -1,5 +1,17 @@
 # Approval Queue — Requirements
 
+## Approved amendment — pending counts on approval categories (2026-12-26)
+
+The reviewer category tabs SHALL show a compact count for each category with
+unexpired, undeleted pending requests. Picking Approval and Dispatch Approval
+counts SHALL include only their respective Pick List review type. Other
+Approvals SHALL include the remaining approval types. Counts SHALL use the
+same server-side access scope as the queue and refresh after a decision or
+other queue change. A zero count SHALL not display a notification badge.
+
+Product Owner approval: User, explicit request, 2026-12-26. Second approval:
+System standing technical approval convention, 2026-12-26.
+
 Status: Approved
 
 ## Approved amendment — Supervisor Pick List checkpoints (2026-12-26)

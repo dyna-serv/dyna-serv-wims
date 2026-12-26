@@ -7,7 +7,7 @@ import { PageBreadcrumb } from "@/components/global/PageBreadcrumb";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { getPickList, getPickListItems, getPalletPickBoard, getSourcePalletContents } from "@/lib/db/queries/withdrawals";
+import { getPickList, getPickListItems, getPalletPickBoard } from "@/lib/db/queries/withdrawals";
 import { dispatchPickList, releaseExpiryBlockedPickList } from "@/lib/actions/withdrawals";
 import { resumePickList } from "@/lib/actions/pick-list-lifecycle";
 import { evaluateExpiry, type ExpiryReviewLine } from "@/lib/inventory/expiry-policy";
@@ -35,7 +35,6 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
     getPickListItems(db, pickListId),
     getPalletPickBoard(db, pickListId),
   ]);
-  const sourceContents = await getSourcePalletContents(db, [...new Set(board.filter((row) => row.pickedCartons > 0).map((row) => row.palletId))]);
 
   // Dispatch is the completion step. When physical source allocations still
   // need confirmation, take the operator straight back to the scan surface
@@ -176,7 +175,6 @@ export default async function DispatchConfirmationPage({ params, searchParams }:
         pickListId={pickListId}
         pickListNumber={pickList.pickListNumber}
         allocations={sourceAllocations}
-        sourceContents={sourceContents}
         expiryFields={<ExpiryAcknowledgementFields lines={expiryReviewLines} />}
         dispatchApproved={Boolean(secondReview) && !expiryBlocked}
         approvalMessage={approvalMessage}
