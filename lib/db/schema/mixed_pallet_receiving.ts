@@ -232,6 +232,27 @@ export const receivingPalletDraftSplits = pgTable(
   }),
 );
 
+export const receivingPalletDraftReleases = pgTable(
+  "receiving_pallet_draft_releases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    draftId: uuid("draft_id")
+      .references(() => receivingPalletDrafts.id)
+      .notNull(),
+    releasedBy: uuid("released_by")
+      .references(() => userProfiles.id)
+      .notNull(),
+    releasedAt: timestamp("released_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    draftUnique: unique("receiving_pallet_draft_releases_draft_unique").on(
+      table.draftId,
+    ),
+  }),
+);
+
 export const palletEvents = pgTable(
   "pallet_events",
   {

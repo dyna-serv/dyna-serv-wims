@@ -61,7 +61,7 @@ describe("PalletQrScanInput", () => {
 
   it("keeps the Pallet ID emphasized without overpowering the item details", () => {
     render(<PalletQrScanInput palletId="DSGC-PLT-20261215-000001" placementLines={[
-      { itemName: "Carrier Tape", lotNumber: "LOT-1", locationLabel: "A01-1", cartonCount: 4 },
+      { itemCode: "ITEM-1", itemName: "Carrier Tape", lotNumber: "LOT-1", locationLabel: "A01-1", cartonCount: 4, quantity: 400 },
     ]} />);
     expect(screen.getByText("DSGC-PLT-20261215-000001")).toHaveClass("text-body-lg");
   });

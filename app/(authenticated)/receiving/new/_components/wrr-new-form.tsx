@@ -386,6 +386,25 @@ export function WrrNewForm({ action, vendorParties, itemOptions, canEnrollItems 
             />
           </div>
 
+          {/* IP Number — optional shipment-level reference inherited by each WRR line */}
+          <div>
+            <label
+              htmlFor="ipNumber"
+              className="block font-label text-label text-text-grey"
+            >
+              IP Number
+            </label>
+            <input
+              id="ipNumber"
+              name="ipNumber"
+              defaultValue={initialDraft?.payload.ipNumber ?? ""}
+              type="text"
+              maxLength={100}
+              placeholder="Optional import permit number"
+              className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
+            />
+          </div>
+
           {/* MAWB/MBL Number — optional */}
           <div>
             <label

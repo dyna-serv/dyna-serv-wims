@@ -4,6 +4,14 @@ Status: Approved
 Historical outgoing import requirements are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original requirements remain otherwise unchanged.
 Updated: 2026-12-24 (Pick List item identity field contract; approval unchanged)
 
+## Approved amendment — Pick List queue archive (2026-12-26)
+
+1. The Open Queue SHALL contain undeleted Pick Lists with `status = allocated`.
+2. When a Pick List is approved for picking and transitions to `picked`, it SHALL leave Open Queue and appear in Archived while continuing in the Dispatch workflow. Other undeleted non-`allocated` statuses SHALL also appear in Archived.
+3. Soft-deleted Pick Lists SHALL appear in a separate Deleted view. Archive and Deleted views SHALL remain available for later status and record filtering.
+
+Product Owner approval: User, explicit instruction in conversation, 2026-12-26. System standing second sign-off applies.
+
 ## 1. Purpose and scope
 
 This feature governs outbound withdrawal from the **Stock View** (Master Inventory) surface through FIFO/FEFO allocation, pick-list generation, commitment, physical picking/dispatch scan, inventory decrement, and handoff to priced **Delivery Receipt / Acknowledgement Receipt** documents.
@@ -332,3 +340,20 @@ WIMS workflow and brand contracts; no Apple-platform conformance is claimed.
 
 Approval: Product Owner User, explicit implementation request, 2026-12-25;
 second approver System standing approval convention, 2026-12-25.
+
+## Approved amendment — Dispatch landing and resume (2026-12-26)
+
+1. Entering Dispatch from its queue SHALL show a landing page with a clear
+   three-stage stepper and brief descriptions for Scan, Verify, and Complete.
+   It SHALL summarize the Pick List number, source pallets, picked cartons,
+   and picked units before the operator continues.
+2. The landing action SHALL start the workflow or continue at the saved stage.
+   The current stage and verified source Pallet IDs SHALL be retained for the
+   browser session and restored when the operator returns to the same Pick
+   List. Restored IDs SHALL be limited to current picked source pallets.
+3. A visible breadcrumb/back link SHALL return directly to the Dispatch Queue.
+   Existing scan matching, approval, expiry, transactional validation, and
+   idempotent posting requirements remain unchanged.
+
+Approval: Product Owner User, explicit implementation request, 2026-12-26;
+second approver System standing approval convention, 2026-12-26.

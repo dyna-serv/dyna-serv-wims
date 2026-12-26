@@ -1,22 +1,27 @@
-# Lot-Level Import Permit Number — Requirements
+# WRR-Level Import Permit Number — Requirements
 
 Status: Approved — Product/Operations Lead and Technical Lead, 2026-12-23.
 
 ## Objective
 
-Keep the WRR header focused on shipment references and record Import Permit
-(IP) numbers against the item lot they describe. Allow the permit number to be
-added later from Incoming Ledger after the permit is issued.
+Keep the optional Import Permit (IP) Number in New WRR Header Information,
+then carry the entered value into Stage 1 receiving so the existing per-lot
+save and post-receiving edit behavior remains available. Allow the permit
+number to be added later from Incoming Ledger after it is issued.
 
 ## Requirements
 
-1. Remove IP Number from New WRR Header Information. Keep MAWB / MBL as an
-   optional shipment-level field and preserve its existing save behavior.
+1. Show IP Number in New WRR Header Information as an optional shipment-level
+   field and save it on the WRR document. Keep MAWB / MBL as an optional
+   shipment-level field and preserve its existing save behavior.
 2. Show an optional editable IP Number input directly below Lot Number on
    each Stage 1 pallet content row. Preserve the entered value through pallet
    draft save, edit, retry, and split. The field does not block receiving when
-   blank. If the WRR line already has an IP Number, use it as the initial
-   Stage 1 value so the receiver can confirm or correct it.
+   blank. Prefill it from the WRR header IP Number when present so the
+   receiver can confirm or correct it. Preserve the existing WRR-wide
+   carry-forward behavior: after a value is saved on a pallet, prefill that
+   saved value on new pallets in the same WRR. Within a pallet, editing one
+   content row updates the other rows to that same shared value.
 3. When a lot is created during receiving, copy the saved Stage 1 IP Number
    to the canonical lot. A blank value remains valid and does not block
    receiving.
@@ -37,11 +42,17 @@ added later from Incoming Ledger after the permit is issued.
 
 ## Acceptance criteria
 
-- New WRR shows MAWB / MBL in Header Information and no header IP Number.
-- New WRR has no IP Number input. Stage 1 pallet contents has an optional IP
-  Number input directly below Lot Number on every physical item/lot row.
+- New WRR shows optional IP Number and MAWB / MBL in Header Information.
+- New WRR saves the optional header IP Number on the WRR document and applies
+  it to each WRR line as the receiving default. Stage 1 pallet contents keeps
+  its optional IP Number input directly below Lot Number on every physical
+  item/lot row.
 - Stage 1 IP values survive save, resume/edit, idempotent retry, and pallet
   split without replacing the WRR source value.
+- A saved IP Number on one pallet is prefilled on the next pallet built for
+  the same WRR.
+- Editing the IP Number on one row applies the same value to all content rows
+  on that pallet.
 - Receiving creates the lot with the saved Stage 1 IP Number.
 - Incoming Ledger can add/update a missing or later-issued IP Number for an
   exact received lot, and a reload shows the saved value.
@@ -52,3 +63,15 @@ added later from Incoming Ledger after the permit is issued.
 
 - Product/Operations Lead: User, approved in conversation, 2026-12-23.
 - Technical Lead: System, approved in conversation, 2026-12-23.
+
+## Approved revision — optional WRR header field (2026-12-26)
+
+The 2026-12-23 decision to remove IP Number from New WRR Header Information is
+superseded. The field is optional at WRR creation and its value seeds the
+existing Stage 1 per-lot IP Number behavior. The receiver may leave it blank
+or keep correcting a value at Stage 1; lot creation and later Incoming Ledger
+editing remain unchanged.
+
+- Product/Operations Lead: User, explicit instruction in conversation,
+  2026-12-26.
+- Technical Lead: System, standing approval convention, 2026-12-26.

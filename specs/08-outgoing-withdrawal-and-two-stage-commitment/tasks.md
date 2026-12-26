@@ -1,6 +1,14 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
 Status: Approved
+
+## Approved amendment — Pick List queue archive (2026-12-26)
+
+- [x] Keep undeleted `allocated` lists in Open Queue.
+- [x] Show approved `picked` lists in Archived while preserving their Dispatch workflow.
+- [x] Separate soft-deleted lists into Deleted; keep archive/deleted views filterable in later work.
+
+Product Owner approval: User, explicit instruction in conversation, 2026-12-26. System standing second sign-off applies.
 Historical outgoing import tasks are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-11-04 (DRA import implementation verification)
 
@@ -476,6 +484,22 @@ specification approval.
 - [x] Product Owner approval — User, explicit implementation request,
       2026-12-25.
 - [x] Technical approval — System standing approval convention, 2026-12-25.
+
+Implementation and browser verification evidence remain distinct from this
+specification approval.
+
+## Approved task amendment — Dispatch landing and resume (2026-12-26)
+
+- [x] Add a Receiving-aligned dispatch landing page with a three-stage
+      stepper, brief stage details, and picked-work summary.
+- [x] Resume the current stage and source Pallet ID verification progress from
+      the current browser session, filtering saved IDs against current sources.
+- [x] Return from the workflow breadcrumb directly to the Dispatch Queue.
+- [x] Preserve server-side verification and the existing atomic dispatch
+      transaction and approval gates.
+- [x] Product Owner approval — User, explicit implementation request,
+      2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
 
 Implementation and browser verification evidence remain distinct from this
 specification approval.

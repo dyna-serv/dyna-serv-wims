@@ -44,6 +44,12 @@ Updated: 2026-12-17
 5. Wrong, duplicate, stale, retired, or mismatched pallet/location scan does not mutate stock. Retry uses the same idempotency identity and returns the original confirmed result.
 6. Printed labels or scanned observations alone never imply a stock commit.
 
+7. An authorized receiver can discard a staged pallet with an immutable
+   release record. Its cartons return to WRR availability without posting
+   inventory. The operator confirms the cancellation before it is submitted.
+8. Each staged pallet has a read-only details option showing item, lot,
+   carton and unit quantities, and IP Number.
+
 ### R5. Reconciliation and history
 
 1. WRR expected, actual received, accepted-to-storage, inspection/quarantined, missing, damaged, and overage quantities reconcile per item and item-scoped lot.

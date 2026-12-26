@@ -83,7 +83,9 @@ Stores append-only decisions:
 
 No update/delete path is available to ordinary users or administrators for historical decisions. If a correction is required, a new compensating/audit event is recorded.
 
-Expired approval requests may be soft-archived by an authorized reviewer. The archive records `deleted_at` and `deleted_by_user_id` on `approval_requests`; it does not remove the request, its decisions, or its audit history. Archived requests are excluded from the Open queue and appear in a read-only Deleted tab. The archive command atomically requires an expired `pending`/`expired` request and a null `deleted_at`; active and other terminal requests cannot be archived.
+Undeleted requests with a terminal decision (approved, rejected, or expired) are excluded from the Active Queue and appear in a read-only Archived view. Soft-deleted approval requests are shown in a separate Deleted view. Expired approval requests may be soft-archived by an authorized reviewer; that operation records `deleted_at` and `deleted_by_user_id` on `approval_requests` and does not remove the request, its decisions, or its audit history. The archive command atomically requires an expired `pending`/`expired` request and a null `deleted_at`; active and other terminal requests cannot be soft-deleted through that command.
+
+**UI guidance reviewed (2026-12-26).** Apple HIG Navigation and search, Accessibility, and Layout; local `/ui-ux-pro-max` accessibility, keyboard navigation, touch target, and responsive layout rules. Archived and Deleted are separate labeled links; archive rows remain read-only and expose status in text. Apple-specific controls are not applicable to this web surface.
 
 `consumed_at` belongs on the `approval_decisions` row. The pick-list generation command sets it atomically in the same transaction that begins the Stage 1 commitment — a second generation attempt against the same decision row checks `consumed_at IS NOT NULL` before proceeding and fails with a consumption-conflict error without touching the decision record. The invariant that a decision cannot be consumed twice is enforced at the database level, not only by application logic.
 

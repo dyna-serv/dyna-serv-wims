@@ -140,11 +140,6 @@ function hasRequiredItemCode(item: Pick<CatalogItem, "itemCode" | "supplierItemC
   return Boolean(item.itemCode.trim());
 }
 
-function optionalCustomerItemCode(lineValue: string | null | undefined, sourceValue: string | null | undefined): string | undefined {
-  const value = lineValue?.trim() || sourceValue?.trim() || "";
-  return value.length > 0 && value.length <= 100 ? value : undefined;
-}
-
 function availableBoxesForSource(source: Pick<StockSource, "availableQty" | "spq">): number {
   return Math.max(0, Math.floor(piecesToBoxes(source.availableQty, source.spq)));
 }
@@ -1414,7 +1409,7 @@ export function MultiItemPickListDraft({
                     </div>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Item Code
-                      <input aria-label="Customer Item Code from WRR" title="Taken from the originating WRR line" value={line.customerItemCode || recommendedSource?.customerItemCode || ""} readOnly placeholder="Not recorded on WRR" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-mono text-base text-slate-700" />
+                      <input aria-label="Item Code from WRR" title="Taken from the originating WRR line when available" value={(selectedSource ?? recommendedSource)?.customerItemCode?.trim() || item?.itemCode || ""} readOnly placeholder="Item code unavailable" className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-100 px-3 font-mono text-base text-slate-700" />
                     </label>
                     <label className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
                       Category

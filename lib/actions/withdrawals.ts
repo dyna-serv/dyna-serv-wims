@@ -582,6 +582,10 @@ export async function commitWithdrawal(
         `);
         verifiedLines.push({
           ...selected,
+          // Pick List Item Code follows the customer item code declared on
+          // the originating WRR line. Fall back to the enrolled item code
+          // for stock whose WRR did not record one.
+          itemCode: selected.customerItemCode?.trim() || selected.itemCode,
           qty: requestedQty,
           customerItemCode: selected.customerItemCode,
         });
@@ -635,13 +639,11 @@ export async function commitWithdrawal(
             row.locationId === allocatedLine.locationId,
         );
         if (!source) throw new Error("unable_to_reserve_stock");
-        const requestedLine = data.lines.find((line) =>
-          line.itemId === source.itemId &&
-          line.lotId === source.lotId &&
-          line.locationId === source.locationId,
-        );
         verifiedLines.push({
           ...source,
+          // Keep the committed snapshot consistent with the Item Code shown
+          // for the selected WRR stock source in the Pick List form.
+          itemCode: source.customerItemCode?.trim() || source.itemCode,
           qty: allocatedLine.qtyAllocated,
           customerItemCode: source.customerItemCode,
         });

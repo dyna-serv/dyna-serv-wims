@@ -455,13 +455,12 @@ export function WrrLineItems({
               </div>
             </div>
 
-            {/* Lot and permit references are recorded per expected WRR line. */}
+            {/* Lot references remain per expected line; IP Number is entered
+                once in Header Information and applied to each line on submit. */}
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-4">
               <div className="flex min-w-0 flex-col">
                 <label htmlFor={`line-${index}-lotNumber`} className="block min-h-6 font-label text-label text-text-grey">Lot Number</label>
                 <input id={`line-${index}-lotNumber`} value={line.lotNumber} onChange={(event) => updateLine(index, "lotNumber", event.target.value)} maxLength={100} className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy" />
-                <label htmlFor={`line-${index}-ipNumber`} className="mt-2 block min-h-6 font-label text-label text-text-grey">IP Number</label>
-                <input id={`line-${index}-ipNumber`} value={line.ipNumber} onChange={(event) => updateLine(index, "ipNumber", event.target.value)} maxLength={100} className="mt-1 h-11 w-full rounded-lg border border-slate-200 bg-surface-white px-3 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy" />
               </div>
               {/* Col 1: Manufacturing Date */}
               <div className="flex min-w-0 flex-col">

@@ -37,6 +37,9 @@ Updated: 2026-12-17
 - [ ] Issue unique server-side Pallet IDs; print 2×2 ID-only labels and audit same-ID reprints.
 - [ ] Scan Pallet ID and assigned location, show live manifest, and require explicit physical confirmation.
 - [ ] Commit pallet, manifest, lot/location balances, inventory transactions, events, and draft state atomically/idempotently.
+- [x] Record an authorized staged-pallet release before cancellation so discarded cartons return to WRR availability without posting stock.
+- [x] Show item, lot, carton, unit, and IP details from every staged pallet in the receiving builder.
+- [x] Add a confirmed Cancel pallet action on each staged pallet card so operators can rebuild it from returned WRR cartons.
 - [ ] Ensure wrong/duplicate/stale scans, changed capacity, concurrency conflicts, and timeouts create no duplicate or partial inventory result.
 
 ### Inventory and ledger integration
@@ -50,3 +53,4 @@ Updated: 2026-12-17
 - [ ] Verify RLS and atomic placement against real PostgreSQL before hosted deployment.
 - [ ] Review camera/manual scan, printer failure/reprint, location stale state, mixed manifest, and all quantity discrepancy paths.
 - [ ] Record independent UI, accessibility, RBAC, and receiving-to-inventory reconciliation review.
+- [ ] Apply and verify the staged-pallet release migration against disposable real PostgreSQL.

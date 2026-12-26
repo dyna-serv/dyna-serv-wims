@@ -217,17 +217,16 @@ export async function listPendingApprovalRequests(
 /** Open or soft-archived approval queue rows for the reviewer UI. */
 export async function listApprovalQueueRequests(
   db: DbLike,
-  opts: { limit: number; offset: number; approvalType?: string; deleted?: boolean },
+  opts: { limit: number; offset: number; approvalType?: string; archived?: boolean; deleted?: boolean },
 ): Promise<{ rows: ApprovalRequestRow[]; total: number }> {
-  const deletedClause = opts.deleted
+  const viewClause = opts.deleted
     ? isNotNull(approvalRequests.deletedAt)
-    : isNull(approvalRequests.deletedAt);
-  const statusClause = opts.deleted
-    ? isNotNull(approvalRequests.deletedAt)
-    : eq(approvalRequests.status, "pending");
+    : opts.archived
+      ? and(isNull(approvalRequests.deletedAt), sql`${approvalRequests.status} <> 'pending'`)
+      : and(isNull(approvalRequests.deletedAt), eq(approvalRequests.status, "pending"));
   const whereClause = opts.approvalType
-    ? and(deletedClause, statusClause, eq(approvalRequests.approvalType, opts.approvalType))
-    : and(deletedClause, statusClause);
+    ? and(viewClause, eq(approvalRequests.approvalType, opts.approvalType))
+    : viewClause;
   const rows = (await db
     .select({
       id: approvalRequests.id,

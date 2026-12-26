@@ -15,15 +15,20 @@ for new WRRs. Do not migrate old header values onto every line automatically.
 
 ## Stage 1 receiving and lot creation
 
-New WRR does not show an IP control. On every Stage 1 pallet content row, show
-an optional IP Number input immediately below Lot Number. Initialize it from
-the WRR line's existing `ip_number` when present, allowing the receiver to
-confirm or correct it without changing the source WRR value. Store the
-normalized value on `receiving_pallet_draft_contents.ip_number` so saving,
-resuming/editing, idempotent retry, and splitting a draft preserve it. Lot
-creation reads the saved pallet content value into canonical `lots.ip_number`;
-a blank value stays null. Editing an IP value does not create a stock
-transaction. Keep the existing Incoming Ledger update path available.
+New WRR shows an optional IP Number in Header Information and saves it on the
+WRR document. Apply a nonblank header value to every WRR line as its initial
+receiving value. On every Stage 1 pallet content row, show the existing
+optional IP Number input immediately below Lot Number. Initialize it from the
+WRR line's IP Number, allowing the receiver to confirm or correct it without
+changing the WRR source value. A WRR uses one shared IP Number. When a saved
+pallet content has a nonblank IP Number, use the most recently saved value to
+prefill rows on subsequently built pallets in that WRR. Within the current
+pallet, changing one IP input updates every content row to keep the shared
+value consistent. Keep the value on pallet contents so saving, resuming/editing,
+idempotent retry, and splitting a draft preserve it. Lot creation reads the
+saved pallet content value into canonical `lots.ip_number`; a blank value
+stays null. Editing an IP value does not create a stock transaction. Keep the
+existing Incoming Ledger update path available.
 
 ## Incoming Ledger edit
 
@@ -55,3 +60,13 @@ Postgres before marking database tasks complete.
 
 - Product/Operations Lead: User, approved in conversation, 2026-12-23.
 - Technical Lead: System, approved in conversation, 2026-12-23.
+
+## Approved revision — optional WRR header field (2026-12-26)
+
+The optional New WRR header value is the source for the existing Stage 1
+per-lot defaults. Stage 1 remains editable, and later lot-level Incoming
+Ledger correction remains available. No other receiving behavior changes.
+
+- Product/Operations Lead: User, explicit instruction in conversation,
+  2026-12-26.
+- Technical Lead: System, standing approval convention, 2026-12-26.

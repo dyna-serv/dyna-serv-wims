@@ -314,6 +314,7 @@ export async function listPickLists(
     limit: number;
     offset: number;
     status?: string;
+    archived?: boolean;
     deleted?: boolean;
     search?: string;
     filters?: Array<{ id: string; value: unknown }>;
@@ -352,10 +353,12 @@ export async function listPickLists(
   const statusFilter = opts.status
     ? eq(pickLists.status, opts.status as "allocated" | "picked" | "dispatched")
     : undefined;
-  const deletedFilter = opts.deleted
+  const lifecycleFilter = opts.deleted
     ? sql`${pickLists.deletedAt} IS NOT NULL`
-    : sql`${pickLists.deletedAt} IS NULL`;
-  const conditions = [deletedFilter, statusFilter];
+    : opts.archived
+      ? and(sql`${pickLists.deletedAt} IS NULL`, sql`${pickLists.status} <> 'allocated'`)
+      : and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "allocated"));
+  const conditions = [lifecycleFilter, statusFilter];
   const search = opts.search?.trim();
   if (search) conditions.push(or(
     ilike(pickLists.pickListNumber, `%${search}%`),

@@ -232,7 +232,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       ) : activeTab === "pick-lists" ? (
         <PickListsTab
           createdPickListId={pickListCreated}
-          view={pickListView === "deleted" ? "deleted" : "open"}
+          view={pickListView === "deleted" ? "deleted" : pickListView === "archived" ? "archived" : "open"}
           canGenerate={canGenerate}
         />
       ) : activeTab === "stock-count" ? (
@@ -445,47 +445,61 @@ function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
 
 // ─── Pick Lists tab ───────────────────────────────────────────────────────────
 
-async function PickListsTab({ createdPickListId, view, canGenerate }: { createdPickListId?: string; view: "open" | "deleted"; canGenerate: boolean }) {
+async function PickListsTab({ createdPickListId, view, canGenerate }: { createdPickListId?: string; view: "open" | "archived" | "deleted"; canGenerate: boolean }) {
   const isDeleted = view === "deleted";
-  // Only allocated lists belong in this To Pick view. Picked lists move to the
-  // Dispatch queue and dispatched records remain in the Outgoing Ledger.
+  const isArchived = view === "archived";
   const { rows } = await listPickLists(db, {
-    limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : { status: "allocated" }),
+    limit: 50, offset: 0, ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: "allocated" }),
   });
 
   return (
     <div className="mt-4 space-y-4">
       {/* Segmented View Switcher */}
-      <div className="flex items-center gap-1.5 rounded-2xl border border-outline-variant/30 bg-surface-white p-1.5 shadow-xs w-fit" aria-label="Pick list views">
+      <nav aria-label="Pick list views" className="flex flex-wrap gap-5 border-b border-outline-variant/30">
         <Link
           href="/inventory?tab=pick-lists"
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 font-label text-label font-bold transition-all ${
-            !isDeleted
-              ? "bg-brand-navy text-surface-white shadow-xs"
+          aria-current={!isDeleted && !isArchived ? "page" : undefined}
+          className={`flex min-h-11 items-center gap-2 border-b-2 px-1 font-label text-label font-bold transition-colors ${
+            !isDeleted && !isArchived
+              ? "border-brand-navy text-on-surface"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
           }`}
         >
           <span>Open Queue</span>
-          {!isDeleted && rows.length > 0 && (
+          {!isDeleted && !isArchived && rows.length > 0 && (
             <span className="rounded-full bg-surface-white/20 px-2 py-0.5 font-mono text-mono-xs text-surface-white">
               {rows.length}
             </span>
           )}
         </Link>
         <Link
-          href="/inventory?tab=pick-lists&pickListView=deleted"
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 font-label text-label font-bold transition-all ${
-            isDeleted
-              ? "bg-brand-navy text-surface-white shadow-xs"
+          href="/inventory?tab=pick-lists&pickListView=archived"
+          aria-current={isArchived ? "page" : undefined}
+          className={`flex min-h-11 items-center gap-2 border-b-2 px-1 font-label text-label font-bold transition-colors ${
+            isArchived
+              ? "border-brand-navy text-on-surface"
               : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
           }`}
         >
-          <span>Archived / Deleted</span>
+          <span>Archived</span>
         </Link>
-      </div>
+        <Link
+          href="/inventory?tab=pick-lists&pickListView=deleted"
+          aria-current={isDeleted ? "page" : undefined}
+          className={`flex min-h-11 items-center gap-2 border-b-2 px-1 font-label text-label font-bold transition-colors ${
+            isDeleted
+              ? "border-brand-navy text-on-surface"
+              : "text-text-grey hover:bg-surface-light-grey hover:text-on-surface"
+          }`}
+        >
+          <span>Deleted</span>
+        </Link>
+      </nav>
 
       {isDeleted ? (
-        <ToPickQueue rows={rows} isDeleted={true} />
+        <ToPickQueue rows={rows} view="deleted" />
+      ) : isArchived ? (
+        <ToPickQueue rows={rows} view="archived" />
       ) : (
         <>
           {createdPickListId && rows.some((row) => row.id === createdPickListId) && (

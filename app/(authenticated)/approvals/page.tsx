@@ -30,7 +30,7 @@ import {
 } from "@/lib/actions/approvals";
 import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
 import { approvalRequests } from "@/lib/db/schema/approvals";
-import { eq, and, isNull, isNotNull, sql } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { ApprovalsFilterableTable } from "./_components/ApprovalsFilterableTable";
 import MyApprovalRequestsView from "./_components/MyApprovalRequestsView";
 
@@ -133,6 +133,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     : recoveryReviewPermission.kind === "authorized" ? recoveryReviewPermission.context.userId
     : pickListReviewPermission.kind === "authorized" ? pickListReviewPermission.context.userId : "";
   const showDeleted = tabParam === "deleted";
+  const showArchived = tabParam === "archived";
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
   const offset = (currentPage - 1) * PAGE_SIZE;
 
@@ -148,10 +149,11 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           limit: PAGE_SIZE,
           offset,
           approvalType,
+          archived: showArchived,
           deleted: showDeleted,
         });
       } catch {
-        if (showDeleted) {
+        if (showDeleted || showArchived) {
           throw new Error(
             "Archived approvals are not available until the database migration is applied.",
           );
@@ -183,7 +185,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   let metricCounts = {
     pending: visiblePending,
     expired: visibleExpired,
-    archived: showDeleted ? total : 0,
+    archived: showDeleted || showArchived ? total : 0,
     approved: visibleApproved,
   };
   try {
@@ -209,7 +211,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const [archivedRow] = await db
       .select({ count: sql<string>`count(*)` })
       .from(approvalRequests)
-      .where(isNotNull(approvalRequests.deletedAt));
+      .where(sql`${approvalRequests.deletedAt} IS NOT NULL OR ${approvalRequests.status} <> 'pending'`);
     const [approvedRow] = await db
       .select({ count: sql<string>`count(*)` })
       .from(approvalRequests)
@@ -218,7 +220,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     metricCounts = {
       pending: Math.max(Number(pendingRow?.count ?? 0), visiblePending),
       expired: Math.max(Number(expiredRow?.count ?? 0), visibleExpired),
-      archived: Math.max(Number(archivedRow?.count ?? 0), showDeleted ? total : 0),
+      archived: Math.max(Number(archivedRow?.count ?? 0), showDeleted || showArchived ? total : 0),
       approved: Math.max(Number(approvedRow?.count ?? 0), visibleApproved),
     };
   } catch {
@@ -276,7 +278,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const result = await approveRequest(actionResolver, requestId, reason);
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?success=request_approved");
+      redirect("/approvals?tab=archived&success=request_approved");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -291,7 +293,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const result = await rejectRequest(actionResolver, requestId, reason);
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect("/approvals?success=request_rejected");
+      redirect("/approvals?tab=archived&success=request_rejected");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
@@ -337,11 +339,11 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       <div className="flex flex-col gap-3 border-b border-outline-variant/40 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-heading font-bold text-title-xl text-on-surface">
-            {showDeleted ? "Archived Approvals" : "Approval Queue"}
+            {showDeleted ? "Deleted Approvals" : showArchived ? "Archived Approvals" : "Approval Queue"}
           </h1>
           <p className="mt-1 max-w-2xl font-body text-body-sm text-text-grey">
-            {showDeleted
-              ? "Historical and archived approval decisions retained permanently for compliance and audit logs."
+            {showDeleted || showArchived
+              ? "Resolved approval requests remain available for review and audit."
               : "Review FIFO override requests, confirm the target and reason, then record a decision."}
           </p>
         </div>
@@ -350,14 +352,14 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
         <nav aria-label="Review queue views" className={`${tabListClassName} min-h-11 gap-5 self-start sm:self-auto`}>
           <Link
             href={`/approvals${typeFilter ? `?type=${typeFilter}` : ""}`}
-            aria-current={!showDeleted ? "page" : undefined}
-            className={tabTriggerClassName(!showDeleted, "px-3")}
+            aria-current={!showDeleted && !showArchived ? "page" : undefined}
+            className={tabTriggerClassName(!showDeleted && !showArchived, "px-3")}
           >
             <span>Active Queue</span>
             {metricCounts.pending > 0 && (
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${
-                  !showDeleted
+                  !showDeleted && !showArchived
                     ? "bg-brand-navy/10 text-brand-navy"
                     : "bg-status-pending/20 text-status-pending font-bold"
                 }`}
@@ -367,20 +369,27 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
             )}
           </Link>
           <Link
-            href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
-            aria-current={showDeleted ? "page" : undefined}
-            className={tabTriggerClassName(showDeleted, "px-3")}
+            href={`/approvals?tab=archived${typeFilter ? `&type=${typeFilter}` : ""}`}
+            aria-current={showArchived ? "page" : undefined}
+            className={tabTriggerClassName(showArchived, "px-3")}
           >
             <span>Archived</span>
             <span
               className={`rounded-full px-2 py-0.5 text-xs ${
-                  showDeleted
+                  showArchived
                   ? "bg-brand-navy/10 text-brand-navy"
                   : "bg-surface-light-grey text-text-grey font-bold"
               }`}
             >
               {metricCounts.archived}
             </span>
+          </Link>
+          <Link
+            href={`/approvals?tab=deleted${typeFilter ? `&type=${typeFilter}` : ""}`}
+            aria-current={showDeleted ? "page" : undefined}
+            className={tabTriggerClassName(showDeleted, "px-3")}
+          >
+            <span>Deleted</span>
           </Link>
         </nav>
       </div>
@@ -408,7 +417,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       {/* ── Interactive Approvals Filterable Table Component ────────── */}
       <ApprovalsFilterableTable
         rows={rows}
-        showDeleted={showDeleted}
+        showDeleted={showDeleted || showArchived}
         currentUserId={currentUserId}
         stockRows={stockRows}
         metrics={metricCounts}
@@ -432,7 +441,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
               <Link
                 href={`/approvals?${new URLSearchParams({
                   ...(typeFilter ? { type: typeFilter } : {}),
-                  ...(showDeleted ? { tab: "deleted" } : {}),
+                  ...(showDeleted ? { tab: "deleted" } : showArchived ? { tab: "archived" } : {}),
                   page: String(currentPage - 1),
                 })}`}
                 className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface px-3 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey"
@@ -444,7 +453,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
               <Link
                 href={`/approvals?${new URLSearchParams({
                   ...(typeFilter ? { type: typeFilter } : {}),
-                  ...(showDeleted ? { tab: "deleted" } : {}),
+                  ...(showDeleted ? { tab: "deleted" } : showArchived ? { tab: "archived" } : {}),
                   page: String(currentPage + 1),
                 })}`}
                 className="inline-flex h-9 items-center justify-center rounded-lg border border-outline-variant/30 bg-surface px-3 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey"

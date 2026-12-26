@@ -594,6 +594,22 @@ describe("commitWithdrawal — provisional item code blocks generation (R1.3, de
 // ---------------------------------------------------------------------------
 
 describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
+  it("stores the originating WRR customer item code as the Pick List Item Code", async () => {
+    const db = makeWithdrawalDb([], [[allocationRow({ customerItemCode: "WRR-CUSTOMER-CODE" })]], [cartonRows(2)]);
+
+    const result = await commitWithdrawal(
+      supervisorResolver(),
+      validCommitInput(),
+      mockRlsDeps(db).deps,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(db._inserted).toContainEqual(expect.objectContaining({
+      itemCode: "WRR-CUSTOMER-CODE",
+      customerItemCode: "WRR-CUSTOMER-CODE",
+    }));
+  });
+
   it("(AC: returns pickListId on success) returns { ok: true, pickListId: string } when authorized with valid non-provisional input", async () => {
     const db = makeWithdrawalDb([], [[allocationRow()]], [cartonRows(2)]);
 

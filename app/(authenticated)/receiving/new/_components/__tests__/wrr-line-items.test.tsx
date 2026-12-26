@@ -38,14 +38,10 @@ describe("WrrLineItems mobile item selection", () => {
     expect(screen.queryByLabelText(/Expected Lot Number/i)).not.toBeInTheDocument();
   });
 
-  it("keeps the edited IP Number in the WRR form payload", () => {
+  it("keeps IP Number out of expected line inputs", () => {
     render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
 
-    fireEvent.change(screen.getByRole("textbox", { name: "IP Number" }), {
-      target: { value: "IP-2026-0042" },
-    });
-
-    expect(document.querySelector<HTMLInputElement>('input[name="line_0_ipNumber"]')).toHaveValue("IP-2026-0042");
+    expect(screen.queryByRole("textbox", { name: "IP Number" })).not.toBeInTheDocument();
   });
 
   it("constrains the responsive calendar popover to the viewport", () => {

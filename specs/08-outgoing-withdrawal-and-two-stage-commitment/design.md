@@ -147,6 +147,10 @@ picked / dispatch_ready
 
 **Pick-list status values (reconciled 2026-12-10).** `pick_lists.status` is `allocated | picked | dispatched | cancelled`, matching `01`'s `pick_list_status` enum and `10`'s pick-list status set. `cancelled` was added by `supabase/migrations/0076_material_expiry_policy.sql` for expiry recovery only: it is permitted only while an allocated or picked list holds a reserved lot now blocked by expiry, and it releases that list's commitment in the same transaction (`01` design, "Canonical approved additive expiry model"). It is not a manual cancellation feature; manual cancellation remains out of v1 per the "Option C" decision in `revision-log.md`. The diagram above shows the success path only.
 
+**Pick Lists queue views (2026-12-26).** Open Queue contains undeleted `allocated` lists. Approval of the initial review moves a list to `picked`; that list leaves Open Queue and appears in Archived while remaining active in Dispatch. Other undeleted non-`allocated` lifecycle states also appear in Archived. Soft-deleted lists appear separately in Deleted. These views are derived from `status` and `deleted_at`; they do not change the pick-list lifecycle or dispatch eligibility.
+
+**UI guidance reviewed (2026-12-26).** Apple HIG Navigation and search, Accessibility, and Layout; local `/ui-ux-pro-max` accessibility, keyboard navigation, touch target, and responsive layout rules. The archive views use labeled, keyboard-focusable links with the established flat underline tabs, and status is stated as text. Apple-specific controls are not applicable to this web surface.
+
 Ownership boundaries:
 
 - `08` owns pick-list generation/commit/physical execution state and domain commands.
@@ -498,4 +502,22 @@ progressive disclosure, readable responsive groupings, accessible input
 purpose, and multiple input methods. Applied `/ui-ux-pro-max` guidance for
 responsive layout, keyboard operation, nearby feedback, and 44px minimum
 targets, alongside the WIMS floor design plan. These are web patterns; no
+Apple-platform conformance is claimed.
+
+## Dispatch landing and resume shell — 2026-12-26
+
+The Dispatch Queue entry opens a short landing page before the Scan stage. It
+shows the Pick List number, source-pallet count, picked cartons and units, a
+three-stage progress indicator, and one brief action description per stage:
+Scan source pallets, Verify picked quantities, and Complete dispatch. The
+primary action starts or continues the workflow. The breadcrumb returns to the
+Dispatch Queue directly. If the operator leaves the route, the active stage
+and verified source Pallet IDs are retained in the current browser session and
+restored on return. Restored IDs are limited to current sources; the existing
+server command still rechecks the exact source set and all dispatch guards
+before posting. No database objects or inventory behavior change.
+
+Reviewed current Apple HIG Navigation and Search, Layout, Buttons, and
+Accessibility alongside the WIMS floor design plan and Receiving's staged
+resume screen. Applied as accessible responsive web patterns; no
 Apple-platform conformance is claimed.

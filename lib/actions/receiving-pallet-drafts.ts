@@ -222,12 +222,12 @@ export async function releaseReceivingPalletDraft(
   input: { draftId: string },
   rlsDeps: RlsTransactionDeps = deps,
 ): Promise<ReleaseReceivingPalletDraftResult> {
-  const permission = await requirePermission(resolver, "receiving.scan");
+  const permission = await requirePermission(resolver, "receiving.confirm");
   if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
   if (!simulationMode && !(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
   if (!/^[0-9a-f-]{36}$/i.test(input?.draftId ?? "")) return { ok: false, code: "invalid_input" };
   try {
-    const result = await withRlsTransaction(rlsDeps, async (txRaw) => {
+    const result = await withRlsTransaction(rlsDeps, async (txRaw, session) => {
       const tx = txRaw as Tx;
       const draft = (await runRows(tx, `SELECT d.id, d.status, w.status AS wrr_status
         FROM public.receiving_pallet_drafts d
@@ -235,6 +235,8 @@ export async function releaseReceivingPalletDraft(
         WHERE d.id = $1 FOR UPDATE OF d, w`, [input.draftId]))[0];
       if (!draft) return { ok: false as const, code: "not_found" as const };
       if (draft.wrr_status !== "receiving_in_progress" || draft.status !== "staged") return { ok: false as const, code: "invalid_status" as const };
+      await runRows(tx, "DELETE FROM public.receiving_pallet_draft_allocations WHERE draft_id=$1", [input.draftId]);
+      await runRows(tx, "INSERT INTO public.receiving_pallet_draft_releases (draft_id,released_by) VALUES ($1,$2)", [input.draftId, session.userId]);
       await runRows(tx, "UPDATE public.receiving_pallet_drafts SET status='cancelled', updated_at=now() WHERE id=$1 AND status='staged'", [input.draftId]);
       return { ok: true as const };
     });

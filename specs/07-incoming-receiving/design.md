@@ -29,12 +29,13 @@ Specs 01, 02, 06, 11, 18, 23, and 24. WRR lines own expected item quantities. `r
 
 ## Failure and retry behavior
 
-Invalid scans and changed capacity leave the staged draft intact and offer refresh/rescan/location selection. Unresolved quantity discrepancies remain visible and block completion. A timeout reuses the same idempotency key and returns the original result. A failed print does not lose or replace the issued Pallet ID. No optimistic success state is shown for stock placement.
+Invalid scans and changed capacity leave the staged draft intact and offer refresh/rescan/location selection. Unresolved quantity discrepancies remain visible and block completion. A timeout reuses the same idempotency key and returns the original result. A failed print does not lose or replace the issued Pallet ID. No optimistic success state is shown for stock placement. Discarding a staged pallet records the acting receiver and release time, then cancels the draft atomically. Its cartons become available for regrouping and no inventory is posted.
 
 ## Screen responsibilities
 
 - WRR detail: expected lines, source documents, import review, expected/actual/remaining totals, discrepancy routing.
 - Pallet builder: item/lot autosuggest, carton and base-unit quantity, SPQ conversion, manifest visualization, remaining WRR allocation.
+- Continue saved pallets: read-only details for each staged pallet, including item, lot, cartons, units, and IP Number; provide a confirmed Cancel pallet action that returns its cartons for regrouping.
 - Location/split: eligible location autosuggest with live availability, capacity, before/after split manifests, conservation summary.
 - Label and confirmation: 2×2 ID-only Pallet QR; print state; source/destination scan; manifest attestation; explicit commit state.
 - Master Inventory: item/lot/location stock view with pallet links and a separate searchable Pallets register/detail.

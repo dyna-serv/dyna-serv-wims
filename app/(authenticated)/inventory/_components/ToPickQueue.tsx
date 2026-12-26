@@ -34,11 +34,13 @@ const FLOW_LABELS: Record<string, { label: string; style: string }> = {
 
 interface ToPickQueueProps {
   rows: PickListRow[];
-  isDeleted?: boolean;
+  view?: "open" | "archived" | "deleted";
   createAction?: ReactNode;
 }
 
-export function ToPickQueue({ rows, isDeleted = false, createAction }: ToPickQueueProps) {
+export function ToPickQueue({ rows, view = "open", createAction }: ToPickQueueProps) {
+  const isDeleted = view === "deleted";
+  const isArchived = view === "archived";
   const { formatDateTime } = useFormatSettings();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -58,7 +60,8 @@ export function ToPickQueue({ rows, isDeleted = false, createAction }: ToPickQue
     { accessorKey: "pickListNumber", header: "Pick List #", cell: ({ getValue }) => <span className="font-mono font-bold text-brand-navy">{String(getValue() || "Not assigned")}</span> },
     { accessorKey: "flowType", header: "Inventory Model", cell: ({ getValue }) => <span className="inline-flex rounded-full bg-surface-light-grey px-2.5 py-1 font-label text-label-xs font-bold text-text-grey uppercase">{String(getValue() || "Not recorded")}</span> },
     { id: "recipient", header: "Recipient", accessorFn: (row) => row.endCustomerPartyName || row.endCustomerPartyId || "Not assigned" },
-    { accessorKey: "deletedAt", header: "Deleted At", cell: ({ getValue }) => { const value = getValue(); return value ? formatDateTime(value as Date | string) : "Not recorded"; } },
+    { accessorKey: "status", header: "Status", cell: ({ getValue }) => String(getValue() || "Not recorded").replaceAll("_", " ") },
+    ...(isDeleted ? [{ accessorKey: "deletedAt", header: "Deleted At", cell: ({ getValue }: { getValue: () => unknown }) => { const value = getValue(); return value ? formatDateTime(value as Date | string) : "Not recorded"; } } as ColumnDef<PickListRow, unknown>] : []),
     { id: "actions", header: "Action", cell: ({ row }) => <Link href={`/pick-lists/${row.original.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey"><FileText size={14} aria-hidden="true" /> View PDF</Link> },
   ];
 
@@ -71,31 +74,31 @@ export function ToPickQueue({ rows, isDeleted = false, createAction }: ToPickQue
     { id: "actions", header: "Actions", meta: { align: "right" }, cell: ({ row }) => <div className="flex flex-wrap items-center justify-end gap-2"><Link href={`/pick-lists/${row.original.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/60 bg-surface-white px-3 font-label text-label-xs font-bold text-on-surface hover:bg-surface-light-grey"><FileText size={14} aria-hidden="true" /> PDF</Link><Link href={`/pick-lists/${row.original.id}/pick`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-3.5 font-label text-label-xs font-bold text-surface-white hover:bg-brand-navy/90"><span>Review &amp; Approve</span><ArrowRight size={14} aria-hidden="true" /></Link></div> },
   ];
 
-  if (isDeleted) {
+  if (isDeleted || isArchived) {
     return (
       <section
-        aria-labelledby="deleted-pick-lists-heading"
+        aria-labelledby="archived-pick-lists-heading"
         className="overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-white shadow-elevation-2"
       >
         <div className="border-b border-outline-variant/30 px-5 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 id="deleted-pick-lists-heading" className="font-heading text-title-lg font-bold text-on-surface">
-                Deleted Pick Lists
+              <h2 id="archived-pick-lists-heading" className="font-heading text-title-lg font-bold text-on-surface">
+                {isDeleted ? "Deleted Pick Lists" : "Archived Pick Lists"}
               </h2>
               <p className="mt-1 font-body text-body-sm text-text-grey">
-                Soft-deleted pick lists remain available for audit and compliance records.
+                {isDeleted ? "Deleted pick lists remain available for audit and compliance records." : "Pick lists that moved from To Pick remain available here while their work continues in Dispatch or the Outgoing Ledger."}
               </p>
             </div>
             <span className="rounded-full bg-surface-light-grey px-3 py-1 font-label text-label-xs font-bold text-text-grey">
-              {rows.length} archived
+              {rows.length} {isDeleted ? "deleted" : "archived"}
             </span>
           </div>
         </div>
 
         {rows.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <p className="font-body text-body-md text-text-grey">No deleted pick lists found.</p>
+            <p className="font-body text-body-md text-text-grey">{isDeleted ? "No deleted pick lists found." : "No archived pick lists found."}</p>
           </div>
         ) : (<>
           <DataTable
@@ -106,10 +109,10 @@ export function ToPickQueue({ rows, isDeleted = false, createAction }: ToPickQue
             enablePagination={false}
             tableBreakpoint="md"
             stickyColumnIds={["pickListNumber"]}
-            emptyMessage="No deleted pick lists found."
+            emptyMessage={isDeleted ? "No deleted pick lists found." : "No archived pick lists found."}
             renderMobileCard={({ row }) => {
               const item = row.original;
-              return <MobileDataCard title={item.pickListNumber} subtitle={item.endCustomerPartyName || item.endCustomerPartyId} badge={<span className="rounded-full bg-surface-light-grey px-2 py-1 font-label text-xs font-bold uppercase text-text-secondary">{item.flowType}</span>} fields={[{ label: "Deleted", value: item.deletedAt ? formatDateTime(item.deletedAt) : "Not recorded" }]} actions={<Link href={`/pick-lists/${item.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 px-4 font-label text-sm font-bold text-on-surface"><FileText size={15} /> View PDF</Link>} />;
+              return <MobileDataCard title={item.pickListNumber} subtitle={item.endCustomerPartyName || item.endCustomerPartyId} badge={<span className="rounded-full bg-surface-light-grey px-2 py-1 font-label text-xs font-bold uppercase text-text-secondary">{item.flowType}</span>} fields={[{ label: isDeleted ? "Deleted" : "Status", value: isDeleted ? (item.deletedAt ? formatDateTime(item.deletedAt) : "Not recorded") : item.status.replaceAll("_", " ") }]} actions={<Link href={`/pick-lists/${item.id}/print`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant/60 px-4 font-label text-sm font-bold text-on-surface"><FileText size={15} /> View PDF</Link>} />;
             }}
           />
         </>)}
@@ -179,7 +182,7 @@ export function ToPickQueue({ rows, isDeleted = false, createAction }: ToPickQue
             <Boxes size={19} className="stroke-[1.8]" aria-hidden="true" />
           </div>}
           <p className="font-heading text-body-md font-semibold text-on-surface">
-            {isDeleted ? "No deleted pick lists found." : "No pick lists yet."}
+            {isDeleted ? "No deleted pick lists found." : isArchived ? "No archived pick lists found." : "No pick lists yet."}
           </p>
         </div>
       ) : filteredRows.length === 0 ? (

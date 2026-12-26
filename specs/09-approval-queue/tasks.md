@@ -1,6 +1,14 @@
 # Approval Queue — Implementation Plan
 
 Status: Approved
+
+## Approved amendment — resolved request archive view (2026-12-26)
+
+- [x] Show approved/rejected/expired terminal requests in Archived immediately after decision.
+- [x] Keep soft-deleted requests in a separate Deleted view and preserve durable decisions.
+- [x] Keep approved Pick List decisions readable by the Pick List workflow after they leave the Active Queue.
+
+Product Owner approval: User, explicit instruction in conversation, 2026-12-26. System standing second sign-off applies.
 Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24 hours)
 
 ## Approved amendment — outbound source discrepancy review (2026-12-21)

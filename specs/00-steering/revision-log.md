@@ -1,5 +1,41 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Receiving saved-pallet details and discard
+
+The receiving builder now exposes read-only content details on each staged
+pallet and a confirmed Cancel pallet action. Cancellation records the receiver
+and release time, clears saved location allocations, and returns the cartons
+for regrouping without posting inventory. A database migration adds the
+release record and updates the draft transition guard. The migration still
+needs application and disposable-Postgres verification.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
+## 2026-12-26 — Carry IP Number forward across WRR pallets
+
+The Stage 1 pallet form now prefills a new pallet's IP Number from the most
+recent nonblank IP Number saved on another pallet in the same WRR. The WRR
+header remains without an IP input, and the value remains stored on pallet
+contents and copied to each received lot.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
+## 2026-12-26 — Pick List and approval archive views
+
+Pick Lists that leave To Pick after initial approval now appear in Archived
+while their `picked` status keeps them active in the Dispatch workflow.
+Open Queue remains limited to undeleted `allocated` lists, and soft-deleted
+lists have a separate Deleted view. Approval requests with terminal decisions
+appear in Archived after the decision; soft-deleted requests remain in Deleted.
+Both workflows retain their durable records and decision history. The views
+derive from existing status and soft-delete fields and do not alter inventory,
+reservations, or dispatch authorization.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
 ## 2026-12-24 — Pick List reservation error and inline feedback
 
 The work Preview reservation log shows the `pick_list_items` insert failing.
@@ -4834,3 +4870,28 @@ pick validation and physical quantity handling are unchanged.
 Reviewed Apple HIG Layout, Accessibility, and Text Fields; local
 `/ui-ux-pro-max`; and the approved WIMS floor design plan. Applied these as
 responsive web patterns, not Apple-platform conformance.
+
+## 2026-12-26 — Dispatch landing, resume, and queue navigation
+
+Dispatch now opens with a Receiving-aligned landing page that summarizes the
+Pick List and picked quantities, explains Scan, Verify, and Complete, and
+offers Start or Continue. The active stage and verified source Pallet IDs are
+saved in the current browser session and restored only for current picked
+sources. The breadcrumb returns directly to the Dispatch Queue. Final server
+validation, supervisor approval, expiry acknowledgement, and one-time ledger
+posting remain authoritative and unchanged. No schema or inventory behavior
+changed.
+
+Reviewed current Apple HIG Navigation and Search, Layout, Buttons, and
+Accessibility with the WIMS floor design plan and Receiving's resume pattern.
+Applied as accessible responsive web patterns; no Apple-platform conformance
+is claimed.
+
+## 2026-12-26 — Optional WRR header IP Number restored
+
+The user superseded the 2026-12-23 decision to remove IP Number from New WRR.
+The optional field now appears in Header Information, is saved on the WRR, and
+seeds each WRR line so Stage 1 receiving starts with the same value. Existing
+editable Stage 1 per-lot capture, WRR-wide carry-forward, lot creation, and
+Incoming Ledger correction remain in place. Blank remains valid. No receiving
+quantity or inventory-posting behavior changes.

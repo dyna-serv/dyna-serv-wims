@@ -36,6 +36,7 @@ async function handleCreateWrr(_previousState: { errors: string[] }, formData: F
   );
 
   const lines = [];
+  const headerIpNumber = ((formData.get("ipNumber") as string | null) ?? "").trim() || null;
   for (let i = 0; i < lineCount; i++) {
     const rawExpectedQty = formData.get(`line_${i}_expectedQty`) as string | null;
     const rawUnitCbm = formData.get(`line_${i}_unitCbm`) as string | null;
@@ -55,7 +56,7 @@ async function handleCreateWrr(_previousState: { errors: string[] }, formData: F
       lotNumber:
         (formData.get(`line_${i}_lotNumber`) as string | null) || null,
       ipNumber:
-        (formData.get(`line_${i}_ipNumber`) as string | null) || null,
+        headerIpNumber || (formData.get(`line_${i}_ipNumber`) as string | null) || null,
       expectedCartonCount: (() => {
         const value = (formData.get(`line_${i}_expectedCartonCount`) as string | null)?.trim();
         return value ? Number(value) : null;
@@ -87,7 +88,7 @@ async function handleCreateWrr(_previousState: { errors: string[] }, formData: F
     // PEZA Number is no longer collected on this form (2026-08-19 user
     // request) — wrr_documents.peza_number stays nullable and unset here.
     pezaNumber: null,
-    ipNumber: null,
+    ipNumber: headerIpNumber,
     mawbMblNumber:
       (formData.get("mawbMblNumber") as string | null) || null,
     lines,

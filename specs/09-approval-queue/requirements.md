@@ -1,6 +1,13 @@
 # Approval Queue — Requirements
 
 Status: Approved
+
+## Approved amendment — resolved request archive view (2026-12-26)
+
+1. Undeleted requests with a terminal decision SHALL leave the Active Queue and appear in Archived immediately after approval or rejection. Approval decisions and request records remain durable and reviewable.
+2. Soft-deleted approval requests SHALL appear in a separate Deleted view. Archive and Deleted views SHALL support later status and record filtering.
+
+Product Owner approval: User, explicit instruction in conversation, 2026-12-26. System standing second sign-off applies.
 Updated: 2026-11-04 (Product Owner decision: fifo_override expiry extended to 24 hours)
 
 ## 1. Purpose and scope
