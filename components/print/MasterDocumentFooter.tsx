@@ -25,7 +25,7 @@ export function MasterDocumentFooter({
   showSignatures = true,
   showDisclaimer = false,
   signatureBlocks = DEFAULT_SIGNATURE_BLOCKS,
-  disclaimerText = "Dyna-Serv Warehouse Inventory Management System • Confidential Warehouse Document",
+  disclaimerText = "",
   className = "",
 }: MasterDocumentFooterProps) {
   if (!showSignatures && !showDisclaimer) {

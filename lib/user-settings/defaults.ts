@@ -98,9 +98,9 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsData = {
   },
   printTemplate: {
     companyName: DEFAULT_DOCUMENT_TEMPLATE.companyName,
-    subtitle: "Warehouse Inventory Management System (WIMS)",
+    subtitle: "",
     facilityAddress: "Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024",
-    contactInfo: "Tel: +63 (49) 541-2345 | Mobile: +63 917 555 8899 | Email: warehouse.ops@dyna-serv.com",
+    contactInfo: "",
     logoUrl: "/logo-hd.png",
     taxOrPezaReg: "",
     isoAccreditation: "",

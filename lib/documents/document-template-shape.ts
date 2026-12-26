@@ -23,16 +23,16 @@ export type DocumentTemplate = {
 };
 
 export const DEFAULT_DOCUMENT_TEMPLATE: DocumentTemplate = {
-  companyName: "DYNA-SERV ENTERPRISES / LOGISTICS",
-  subtitle: "Warehouse Inventory Management System (WIMS)",
+  companyName: "DYNA-SERV GLOBAL CORPORATION",
+  subtitle: "",
   facilityAddress: "Lot 14 Block 3, Laguna Technopark Special Economic Zone, Biñan, Laguna 4024",
-  contactInfo: "Tel: +63 (49) 541-2345 | Mobile: +63 917 555 8899 | Email: warehouse.ops@dyna-serv.com",
+  contactInfo: "",
   logoUrl: "/logo-hd.png",
   taxOrPezaReg: "",
   isoAccreditation: "",
   headerAlignment: "left",
   titleAlignment: "left",
   showSignatures: true,
-  showDisclaimer: true,
+  showDisclaimer: false,
   previewOrientation: "portrait",
 };

@@ -72,9 +72,9 @@ export const generalSettingsSchema = z.object({
   }),
   printTemplate: z.object({
     companyName: nonEmptyText,
-    subtitle: nonEmptyText,
+    subtitle: z.string().trim().max(300),
     facilityAddress: nonEmptyText,
-    contactInfo: nonEmptyText,
+    contactInfo: z.string().trim().max(500),
     logoUrl: z.string().max(4_000_000).optional(),
     taxOrPezaReg: z.string().optional(),
     isoAccreditation: z.string().optional(),

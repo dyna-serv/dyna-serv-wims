@@ -16,7 +16,6 @@ import { displayLocationLabel } from "@/lib/location-map/label";
 import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
-import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import "./PalletLabelPrint.css";
 
 type LocationLabel = {
@@ -96,7 +95,7 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
 
   return (
     <ReceivingPageLayout wrrNumber={wrr.wrrNumber} printHidden className="pallet-label-print-root">
-      <div className="print-hide"><ReceivingStepper current="qr" completed={["grouping", "location"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` }} /><ReceivingStepBackLink href={draft.status === "staged" ? `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` : `/receiving/${wrrId}/receive`} /></div>
+      <div className="print-hide"><ReceivingStepper current="qr" completed={["grouping", "location"]} links={{ grouping: `/receiving/${wrrId}/receive/pallet/new`, location: `/receiving/${wrrId}/receive/pallet/${draftId}/place?edit=1` }} /></div>
       <p className="mt-3 font-label text-body-md font-semibold text-text-grey print-hide">Pallet QR · Step 3 of 4</p>
       <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface print-hide">Print and apply the labels</h1>
       <p className="mt-2 font-label text-body-md font-semibold text-on-surface print-hide">Pallet labels · {labels.length}</p>
@@ -107,7 +106,6 @@ export default async function ReceivingPalletLabelPage({ params, searchParams }:
           <div className="pallet-label-print-qr mx-auto my-2 flex w-fit items-center justify-center bg-white p-1"><QRCode value={label.palletId} size={128} level="M" /></div>
           <p className="pallet-label-print-id break-all font-mono text-base font-bold">{label.palletId}</p>
           <p className="pallet-label-print-location mt-1 font-sans text-sm font-bold">{label.locationLabel}</p>
-          <p className="pallet-label-print-cartons font-mono text-sm font-bold">{label.cartonCount} {label.cartonCount === 1 ? "carton" : "cartons"} here</p>
           <div className="pallet-label-print-contents mt-2 border-t border-slate-300 pt-2 text-left">
             <p className="pallet-label-print-contents-heading text-xs font-semibold">Contents</p>
             {label.rows.map((row, index) => <div key={`${row.itemCode}-${row.lotNumber}-${index}`} className="pallet-label-print-content-row mt-1 text-xs">

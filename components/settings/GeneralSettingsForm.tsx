@@ -583,18 +583,10 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
 
         <SettingsGroup title="Header content" forceOpen={hasFieldError("printTemplate.")}>
           <SettingsFieldGrid>
-            <Input
-              label="Corporate header title"
-              value={draft.printTemplate.companyName}
-              onChange={(e) => update("printTemplate", { companyName: e.target.value })}
-              error={errorFor("printTemplate.companyName")}
-            />
-            <Input
-              label="Subtitle / department"
-              value={draft.printTemplate.subtitle}
-              onChange={(e) => update("printTemplate", { subtitle: e.target.value })}
-              error={errorFor("printTemplate.subtitle")}
-            />
+            <div className="sm:col-span-2 rounded-md border border-border bg-background px-3 py-2">
+              <p className="font-label text-label-xs font-semibold text-text-secondary">Corporate header</p>
+              <p className="mt-1 font-label text-label-sm font-bold text-heading">{DEFAULT_GENERAL_SETTINGS.printTemplate.companyName}</p>
+            </div>
             <div className="sm:col-span-2">
               <Input
                 label="Facility address on documents"
@@ -603,12 +595,6 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
                 error={errorFor("printTemplate.facilityAddress")}
               />
             </div>
-            <Input
-              label="Contact line"
-              value={draft.printTemplate.contactInfo}
-              onChange={(e) => update("printTemplate", { contactInfo: e.target.value })}
-              error={errorFor("printTemplate.contactInfo")}
-            />
             <Input
               label="PEZA registration / tax ID"
               helperText="Leave blank to print the company TIN from the identity section above."
@@ -652,12 +638,6 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
               checked={draft.printTemplate.showSignatures ?? true}
               onChange={(e) => update("printTemplate", { showSignatures: e.target.checked })}
             />
-            <Switch
-              label="Legal / retention notice"
-              description="Adds the standard retention statement to the document footer."
-              checked={draft.printTemplate.showDisclaimer ?? false}
-              onChange={(e) => update("printTemplate", { showDisclaimer: e.target.checked })}
-            />
           </div>
         </SettingsGroup>
 
@@ -699,11 +679,11 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
                 documentDate={new Date()}
                 status="VERIFIED"
                 warehouseName={draft.facility.facilityName}
-                companyName={draft.printTemplate.companyName}
+                companyName={DEFAULT_GENERAL_SETTINGS.printTemplate.companyName}
                 logoUrl={logoPreviewUrl ?? undefined}
-                subtitle={draft.printTemplate.subtitle}
+                subtitle=""
                 facilityAddress={draft.printTemplate.facilityAddress}
-                contactInfo={draft.printTemplate.contactInfo}
+                contactInfo=""
                 taxOrPezaReg={
                   draft.printTemplate.taxOrPezaReg?.trim()
                     ? draft.printTemplate.taxOrPezaReg
@@ -773,7 +753,7 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
 
                 <MasterDocumentFooter
                   showSignatures={draft.printTemplate.showSignatures ?? true}
-                  showDisclaimer={draft.printTemplate.showDisclaimer ?? false}
+                  showDisclaimer={false}
                 />
               </div>
             </div>

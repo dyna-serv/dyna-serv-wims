@@ -34,7 +34,7 @@ describe("PalletQrScanInput", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(screen.getByRole("status")).toHaveTextContent(/checking the scanned pallet id/i);
-    expect(screen.getByText("PAL-20261215-000001")).toBeInTheDocument();
+    expect(screen.queryByText("PAL-20261215-000001")).not.toBeInTheDocument();
     expect(screen.queryByText(/did not match/i)).not.toBeInTheDocument();
   });
 
@@ -54,26 +54,18 @@ describe("PalletQrScanInput", () => {
     expect(screen.getByText(/pallet.*verified/i)).toBeInTheDocument();
   });
 
-  it("shows the saved location totals and waits for explicit placement confirmation", async () => {
+  it("hides pallet details after a matching scan and waits for explicit placement confirmation", async () => {
     const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
-    render(<form><PalletQrScanInput palletId="DSGC-PLT-20261215-000001" initialValue="dsgc-plt-20261215-000001" placementLines={[
-      { itemCode: "ITEM-1", itemName: "Carrier Tape", lotNumber: "LOT-1", locationLabel: "A01-1", cartonCount: 4, quantity: 400 },
-      { itemCode: "ITEM-1", itemName: "Carrier Tape", lotNumber: "LOT-2", locationLabel: "A01-1", cartonCount: 6, quantity: 600 },
-      { itemCode: "ITEM-2", itemName: "Labels", lotNumber: "LOT-3", locationLabel: "B02-2", cartonCount: 5, quantity: 100 },
-    ]} /></form>);
-    expect(screen.getByText("A01-1")).toBeInTheDocument();
-    expect(screen.getByText("10 cartons · 1,000 units")).toBeInTheDocument();
-    expect(screen.getByText("B02-2")).toBeInTheDocument();
-    expect(screen.getAllByText("5 cartons · 100 units")).toHaveLength(2);
-    expect(screen.getByRole("status")).toHaveTextContent(/review the location totals/i);
+    render(<form><PalletQrScanInput palletId="DSGC-PLT-20261215-000001" initialValue="dsgc-plt-20261215-000001" /></form>);
+    expect(screen.getByRole("status")).toHaveTextContent(/confirm placement/i);
+    expect(screen.queryByLabelText("Pallet details")).not.toBeInTheDocument();
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("keeps the Pallet ID emphasized without overpowering the item details", () => {
-    render(<PalletQrScanInput palletId="DSGC-PLT-20261215-000001" placementLines={[
-      { itemCode: "ITEM-1", itemName: "Carrier Tape", lotNumber: "LOT-1", locationLabel: "A01-1", cartonCount: 4, quantity: 400 },
-    ]} />);
-    expect(screen.getByText("DSGC-PLT-20261215-000001")).toHaveClass("text-body-md");
-    expect(screen.getByRole("figure", { name: "Pallet QR for DSGC-PLT-20261215-000001" })).toBeInTheDocument();
+  it("does not show QR, Pallet ID, or quantity details while waiting for a scan", () => {
+    render(<PalletQrScanInput palletId="DSGC-PLT-20261215-000001" />);
+    expect(screen.queryByText("DSGC-PLT-20261215-000001")).not.toBeInTheDocument();
+    expect(screen.queryByRole("figure")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Pallet" })).toBeInTheDocument();
   });
 });

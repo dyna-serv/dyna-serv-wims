@@ -366,9 +366,6 @@ export default async function WrrPrintPage({ params }: PageProps) {
               </div>
             </div>
 
-            <p className="mt-6 text-center font-body text-[10px] text-text-grey/70">
-              Dyna-Serv Warehouse Inventory Management System &bull; Confidential Receiving Document &bull; Retention: Permanent
-            </p>
           </div>
         </div>
       </div>

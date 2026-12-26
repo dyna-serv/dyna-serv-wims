@@ -42,12 +42,22 @@ export function LocationCountSelector({
   const matchingLocations = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return locations.filter((location) => {
-      // Location labels are normally the canonical search value (for example,
-      // A01-1), but keep the component fields in the index too. This also
-      // makes the search resilient to imported/legacy rows whose label is
-      // missing while rack/level/position are present.
-      const searchableLocation = [
+      // `label` is normalized for display (A1-01 -> A01-1), so search both
+      // canonical and legacy rack/level/position spellings.
+      const rack = location.rack?.trim().toUpperCase();
+      const level = location.level?.trim();
+      const rawPosition = location.position?.trim();
+      const positionNumber = Number(rawPosition);
+      const position = rawPosition && Number.isInteger(positionNumber) && positionNumber > 0
+        ? String(positionNumber).padStart(2, "0")
+        : rawPosition;
+      const locationCodeAliases = [
         location.label,
+        rack && position && level ? `${rack}${position}-${level}` : null,
+        rack && level && position ? `${rack}${level}-${position}` : null,
+      ];
+      const searchableLocation = [
+        ...locationCodeAliases,
         location.id,
         location.zone,
         location.rack,

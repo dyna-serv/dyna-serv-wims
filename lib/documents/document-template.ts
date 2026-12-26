@@ -49,37 +49,22 @@ export async function getDocumentTemplate(db: DbLike): Promise<DocumentTemplate>
   const storedTemplate = value?.printTemplate ?? {};
   const facility = value?.facility ?? {};
 
-  const contactFromFacility = firstFilled(
-    [
-      facility.contactPhone ? `Tel: ${facility.contactPhone}` : undefined,
-      facility.contactEmail ? `Email: ${facility.contactEmail}` : undefined,
-    ]
-      .filter(Boolean)
-      .join(" | "),
-  );
-
   return {
     ...DEFAULT_DOCUMENT_TEMPLATE,
     ...storedTemplate,
+    // Keep the corporate masthead identical across generated documents.
+    companyName: DEFAULT_DOCUMENT_TEMPLATE.companyName,
+    subtitle: "",
+    contactInfo: "",
+    showDisclaimer: false,
     facilityAddress:
       firstFilled(storedTemplate.facilityAddress, facility.physicalAddress) ??
       DEFAULT_DOCUMENT_TEMPLATE.facilityAddress,
-    contactInfo:
-      firstFilled(storedTemplate.contactInfo, contactFromFacility) ??
-      DEFAULT_DOCUMENT_TEMPLATE.contactInfo,
     // The facility block's TIN is the registered number; the print template's
     // field is free text that may also carry a PEZA registration. The explicit
     // print value wins when set, otherwise the registered TIN is printed.
     taxOrPezaReg:
       firstFilled(storedTemplate.taxOrPezaReg, facility.tinNumber ? `TIN ${facility.tinNumber}` : undefined) ??
       DEFAULT_DOCUMENT_TEMPLATE.taxOrPezaReg,
-    // Keep previously saved templates aligned with the renamed corporate
-    // document identity instead of allowing an old cached setting to bring
-    // the legacy masthead back into generated documents.
-    companyName:
-      storedTemplate.companyName === "DYNA-SERV GLOBAL CORPORATION"
-        ? DEFAULT_DOCUMENT_TEMPLATE.companyName
-        : firstFilled(storedTemplate.companyName, facility.companyName) ??
-          DEFAULT_DOCUMENT_TEMPLATE.companyName,
   };
 }

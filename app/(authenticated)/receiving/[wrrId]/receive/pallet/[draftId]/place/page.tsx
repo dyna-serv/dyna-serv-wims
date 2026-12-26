@@ -105,17 +105,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   if (!contents.length) notFound();
   const savedAllocations = await db.select({ draftContentId: receivingPalletDraftAllocations.draftContentId, locationId: receivingPalletDraftAllocations.locationId, locationLabel: locations.label, cartonCount: receivingPalletDraftAllocations.cartonCount })
     .from(receivingPalletDraftAllocations).innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId)).where(eq(receivingPalletDraftAllocations.draftId, draftId));
-  const placementLines = savedAllocations.map((allocation) => {
-    const content = contents.find((row) => row.id === allocation.draftContentId);
-    return {
-      itemCode: content?.itemCode ?? "Unknown item",
-      itemName: content?.itemName ?? "Item",
-      lotNumber: content?.lotNumber ?? "Unknown lot",
-      locationLabel: displayLocationLabel(allocation.locationLabel) ?? "Storage location",
-      cartonCount: allocation.cartonCount,
-      quantity: allocation.cartonCount * Number(content?.spq ?? 0),
-    };
-  });
   const confirmedDraftId = /^[0-9a-f-]{36}$/i.test(query.confirmedDraftId ?? "") ? query.confirmedDraftId! : "";
   const justConfirmed = confirmedDraftId ? (await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId })
     .from(receivingPalletDrafts).where(and(eq(receivingPalletDrafts.id, confirmedDraftId), eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed"))).limit(1))[0] : undefined;
@@ -355,7 +344,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {!editingAllocations && <>
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} placementLines={placementLines} />
+        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} />
       </>}
 
       {!editingAllocations && !palletVerified && <>

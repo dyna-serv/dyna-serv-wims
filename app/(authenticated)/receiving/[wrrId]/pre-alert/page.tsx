@@ -239,9 +239,6 @@ export default async function PreAlertExportPage({ params }: PageProps) {
               <p className="mt-1 text-[9px] text-slate-500">Authorized Signature &amp; Date</p>
             </div>
           </div>
-          <p className="mt-5 text-center font-mono text-[9px] text-slate-400">
-            Dyna-Serv Warehouse Inventory Management System &bull; Confidential Pre-Alert Advice
-          </p>
         </footer>
       </article>
     </div>
