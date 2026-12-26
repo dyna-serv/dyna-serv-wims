@@ -1,5 +1,22 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Edit role permissions in the existing access window
+
+The Roles & permissions window keeps built-in system roles protected. An
+authorized administrator can open a built-in role's complete permission list
+as a prefilled custom copy, then save it in the same window. Existing custom
+roles continue to use the in-window permission checklist and save action.
+Successful saves stay in the window and confirm the outcome; server-side RBAC
+authorization and audit behavior are unchanged.
+
+Reviewed Apple HIG Sheets, Entering Data, and Accessibility guidance. Applied
+the scoped in-context editor, explicit save feedback, keyboard-accessible
+controls, and readable permission labels using the existing web design system.
+No Apple-platform conformance is claimed.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
 ## 2026-12-26 — Compact Pallet Details and reserved carton explanation
 
 Expanded Pallet Details now uses the full row width, without the 3D carton

@@ -84,33 +84,36 @@ interface RoleManagementModalProps {
 
 export function RoleManagementModal({ isOpen, onClose, roles, canManageAccess = false, onSaved }: RoleManagementModalProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [copyFrom, setCopyFrom] = useState<DynamicRole | null>(null);
   const [busy, setBusy] = useState(false);
   if (!isOpen) return null;
   const selected = roles.find((role) => role.id === selectedId) ?? roles[0] ?? null;
   const creating = selectedId === "__new__";
+  const copying = selectedId === "__copy__" && Boolean(copyFrom);
   return <AccessDialog title="Roles & permissions" onClose={onClose} busy={busy}>
     <div className="grid gap-6 p-4 sm:p-6 md:grid-cols-3">
       <div className="space-y-3">
         <h3 className="font-heading text-body-md text-heading">Role catalog</h3>
-        {canManageAccess && <Button variant="primary" size="sm" fullWidth type="button" disabled={busy} onClick={() => setSelectedId("__new__")}>Create role</Button>}
-        <div className="space-y-2">{roles.map((role) => <button key={role.id} type="button" disabled={busy} aria-pressed={!creating && selected?.id === role.id} onClick={() => setSelectedId(role.id)} className={`${button} w-full text-left ${!creating && selected?.id === role.id ? "bg-background text-heading" : "bg-surface text-text-primary"}`}><span className="block wrap-break-word">{role.name}</span><span className="block font-body text-body-sm text-text-secondary">{role.isSystem ? "Protected system role" : "Custom role"}{!role.isActive ? " · Inactive" : ""}</span></button>)}</div>
+        {canManageAccess && <Button variant="primary" size="sm" fullWidth type="button" disabled={busy} onClick={() => { setCopyFrom(null); setSelectedId("__new__"); }}>Create role</Button>}
+        <div className="space-y-2">{roles.map((role) => <button key={role.id} type="button" disabled={busy} aria-pressed={!creating && !copying && selected?.id === role.id} onClick={() => { setCopyFrom(null); setSelectedId(role.id); }} className={`${button} w-full text-left ${!creating && !copying && selected?.id === role.id ? "bg-background text-heading" : "bg-surface text-text-primary"}`}><span className="block wrap-break-word">{role.name}</span><span className="block font-body text-body-sm text-text-secondary">{role.isSystem ? "Protected system role" : "Custom role"}{!role.isActive ? " · Inactive" : ""}</span></button>)}</div>
       </div>
       <div className="min-w-0 md:col-span-2">
-        {!selected && !creating ? <p className="font-body text-body-sm text-text-secondary">No roles are available.</p> : <RoleEditor key={creating ? "__new__" : selected?.id} role={creating ? null : selected} canManageAccess={canManageAccess} onBusy={setBusy} onSaved={() => { onSaved?.(); onClose(); }} />}
+        {!selected && !creating && !copying ? <p className="font-body text-body-sm text-text-secondary">No roles are available.</p> : <RoleEditor key={creating ? "__new__" : copying ? `copy-${copyFrom?.id}` : selected?.id} role={creating || copying ? null : selected} seedRole={copying ? copyFrom : null} canManageAccess={canManageAccess} onCopy={(role) => { setCopyFrom(role); setSelectedId("__copy__"); }} onBusy={setBusy} onSaved={onSaved} />}
       </div>
     </div>
   </AccessDialog>;
 }
 
-function RoleEditor({ role, canManageAccess, onBusy, onSaved }: { role: DynamicRole | null; canManageAccess: boolean; onBusy: (busy: boolean) => void; onSaved: () => void }) {
+function RoleEditor({ role, seedRole = null, canManageAccess, onCopy, onBusy, onSaved }: { role: DynamicRole | null; seedRole?: DynamicRole | null; canManageAccess: boolean; onCopy: (role: DynamicRole) => void; onBusy: (busy: boolean) => void; onSaved?: () => void }) {
   const editable = canManageAccess && !role?.isSystem;
-  const [key, setKey] = useState(role?.key ?? "");
-  const [name, setName] = useState(role?.name ?? "");
-  const [description, setDescription] = useState(role?.description ?? "");
-  const [grants, setGrants] = useState((role?.grants ?? []).map(({ permissionId, scopeKind }) => ({ permissionId, scopeKind })));
+  const [key, setKey] = useState(role?.key ?? (seedRole ? `${seedRole.key}_custom`.slice(0, 100) : ""));
+  const [name, setName] = useState(role?.name ?? (seedRole ? `${seedRole.name} custom` : ""));
+  const [description, setDescription] = useState(role?.description ?? seedRole?.description ?? "");
+  const [grants, setGrants] = useState((role?.grants ?? seedRole?.grants ?? []).map(({ permissionId, scopeKind }) => ({ permissionId, scopeKind })));
   const [catalog, setCatalog] = useState<PermissionOption[] | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [pending, setPending] = useState(false);
@@ -129,15 +132,23 @@ function RoleEditor({ role, canManageAccess, onBusy, onSaved }: { role: DynamicR
   const ready = confirmed && reason.trim().length >= 3 && reason.trim().length <= 1000 && !pending;
   async function mutate(deactivate: boolean) {
     if (!ready || !editable) return;
-    setPending(true); onBusy(true); setError(null);
+    setPending(true); onBusy(true); setError(null); setSuccess(null);
     try {
       const result = deactivate && role ? await deleteDynamicRole(role.id, reason.trim()) : await saveDynamicRole({ ...(role ? { id: role.id } : {}), key, name, description, grants, reason: reason.trim() });
-      if (result.ok) onSaved();
+      if (result.ok) {
+        if (deactivate) onSaved?.();
+        else {
+          setSuccess(role ? "Changes saved. They apply to every account assigned this role." : "Role saved. Protected system roles were not changed.");
+          setReason("");
+          setConfirmed(false);
+          onSaved?.();
+        }
+      }
       else setError(result.error);
     } catch { setError("The change could not be saved. Check your connection and try again."); }
     finally { setPending(false); onBusy(false); }
   }
-  if (!editable) return <div className="space-y-4"><h3 className="font-heading text-headline-sm text-heading">{role?.name}</h3><p className="font-body text-body-sm text-text-secondary">{role?.description}</p>{role?.isSystem && <p className="rounded-lg bg-background p-3 font-body text-body-sm text-text-primary">System roles are protected. Create a custom role for a different permission bundle.</p>}<h4 className="font-label text-label text-heading">Exact permissions</h4><GrantList grants={role?.grants ?? []} /></div>;
+  if (!editable) return <div className="space-y-4"><h3 className="font-heading text-headline-sm text-heading">{role?.name}</h3><p className="font-body text-body-sm text-text-secondary">{role?.description}</p>{role?.isSystem && <p className="rounded-lg bg-background p-3 font-body text-body-sm text-text-primary">System roles are protected. Create a custom copy to adjust its permission checklist.</p>}<div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-label text-label text-heading">Exact permissions</h4>{role?.isSystem && canManageAccess && <Button variant="primary" size="sm" type="button" onClick={() => onCopy(role)}>Create custom copy</Button>}</div><GrantList grants={role?.grants ?? []} /></div>;
   return <form onSubmit={(event) => { event.preventDefault(); void mutate(false); }} className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-2">
       <Input label="Role key" value={key} onChange={(event) => setKey(event.target.value)} disabled={Boolean(role) || pending} required pattern="[a-z][a-z0-9_]+" minLength={2} maxLength={100} sizeVariant="sm" />
@@ -156,6 +167,7 @@ function RoleEditor({ role, canManageAccess, onBusy, onSaved }: { role: DynamicR
     <label className="block space-y-1 font-label text-label text-heading">Reason for change<textarea className={input} required value={reason} onChange={(event) => setReason(event.target.value)} disabled={pending} maxLength={1000} minLength={3} /></label>
     <label className="flex min-h-11 items-center gap-3 font-body text-body-sm text-text-primary"><input type="checkbox" className="h-5 w-5 accent-primary" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={pending} />I confirm these access changes and their effect on assigned accounts.</label>
     {error && <p role="alert" className="font-body text-body-sm text-status-held">{error}</p>}
+    {success && <p role="status" className="rounded-lg bg-background p-3 font-body text-body-sm text-text-primary">{success}</p>}
     <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
       {role?.isActive && <Button variant="outline" size="sm" type="button" disabled={!ready} onClick={() => void mutate(true)}>Deactivate role</Button>}
       <Button variant="primary" size="sm" type="submit" disabled={!ready || mixedScopes || !catalog || Boolean(catalogError)}>{pending ? "Saving…" : role && !role.isActive ? "Reactivate role" : "Save role"}</Button>
