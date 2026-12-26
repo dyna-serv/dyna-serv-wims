@@ -223,7 +223,7 @@ export async function recordCanonicalPalletPick(
       const priorResult = prior[0]?.eventData?.result as CanonicalPalletResult | undefined;
       if (priorResult) return priorResult;
       if (row.pausedAt) return fail("pick_list_paused", "This pick list is paused. No pick quantity was recorded.", "Resume the pick list before continuing.");
-      if (!(["allocated", "picked"].includes(String(row.listStatus)) && ["reserved", "short"].includes(String(a.status)))) return fail("invalid_transition", "This source allocation is no longer awaiting a pick.", "Refresh to load the current allocation and exception status.");
+      if (row.listStatus !== "for_picking" || !["reserved", "short"].includes(String(a.status))) return fail("invalid_transition", "This source allocation is no longer awaiting a pick.", "Refresh to load the current allocation and exception status.");
       if (row.pallet.status !== "active" || row.pallet.locationId !== a.sourceLocationId || row.locationActive !== true) return fail("source_unavailable", "The reserved pallet is no longer active at its listed position.", "Stop picking this allocation and ask a supervisor to review the source.");
       const remainingAllocation = remainingPickableCartons(Number(a.cartonsReserved), Number(a.cartonsPicked), Number(a.cartonsReleased ?? 0));
       if (remainingAllocation === null) return fail("allocation_not_conserved", "The source allocation has invalid picked and released carton totals.", "Keep this pick list blocked and ask a supervisor to review its history.");

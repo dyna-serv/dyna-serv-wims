@@ -28,8 +28,8 @@ Status: Approved
 
 ## Approved UI amendment — compact supervisor review queue (2026-12-26)
 
-- [x] Keep Review Queue and My Requests as compact top-level tabs; add
-      horizontally scrollable Picking, Dispatch, and Other categories followed
+- [x] Open directly to Review Queue; add horizontally scrollable Picking,
+      Dispatch, and Other categories followed
       by Pending and History.
 - [x] Use the six-column Pick List approval table and retain specialized Other
       Approval columns, functional controls, and 10-row pagination.
@@ -280,3 +280,21 @@ second approver System standing approval convention, 2026-12-24.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — remove My Requests view (2026-12-26)
+
+- [x] Remove the My Requests tab and list view from the approval landing page.
+- [x] Make Review Queue the direct default and ignore legacy `view=mine`.
+- [x] Redirect `/approvals/mine` to the Review Queue.
+- [x] Keep requester authorization for direct approval detail access.
+- [x] Product Owner approval — User, explicit instruction, 2026-12-26.
+- [x] Second approval — System standing convention, 2026-12-26.
+
+## Approved amendment — free-text rejection reason (2026-12-26)
+
+- [x] Remove rejection reason category controls from queue and detail review.
+- [x] Use one required free-text reason field, retaining server-side decision
+      authorization and rejection history behavior.
+- [x] Expand the reason field beside the Reject action in the queue modal.
+- [x] Product Owner approval — User, explicit instruction, 2026-12-26.
+- [x] Second approval — System standing convention, 2026-12-26.

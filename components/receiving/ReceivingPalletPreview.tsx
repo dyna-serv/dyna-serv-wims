@@ -17,6 +17,22 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
   const cartonPatternIds = new Map([...colors.keys()].map((code, index) => [code, `cartonKraft${index}`]));
   const placements = capacity.placements.slice().sort((a, b) => a.x + a.y - b.x - b.y || a.z - b.z);
   const { length, width } = capacity.footprintCm;
+  const occupiedLength = placements.length ? Math.max(...placements.map((box) => box.x + box.length)) : length;
+  const occupiedWidth = placements.length ? Math.max(...placements.map((box) => box.y + box.width)) : width;
+  // Keep the measured stacking arrangement, while enlarging a sparse layer in
+  // the illustration so the cartons read against the pallet surface at a
+  // useful size. This is display-only; capacity and fit use the real cm values.
+  const displayScale = placements.length
+    ? Math.min(1.7, length / occupiedLength, width / occupiedWidth)
+    : 1;
+  const displayOffsetX = (length - occupiedLength * displayScale) / 2;
+  const displayOffsetY = (width - occupiedWidth * displayScale) / 2;
+  const projectCarton = (x: number, y: number, z: number): [number, number] => project(
+    displayOffsetX + x * displayScale,
+    displayOffsetY + y * displayScale,
+    z,
+  );
+  const cartonPolygon = (...corners: Array<[number, number, number]>) => corners.map(([x, y, z]) => projectCarton(x, y, z).join(",")).join(" ");
   const stackHeight = Math.max(24, capacity.stackHeightCm);
   const extent = [project(0, 0, stackHeight), project(length, 0, stackHeight), project(0, width, stackHeight), project(length, width, stackHeight), project(0, 0, -14), project(length, width, -14)];
   const xs = extent.map(([x]) => x), ys = extent.map(([, y]) => y);
@@ -61,17 +77,17 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
         const dimmed = selectedItem !== null && selectedItem !== box.itemCode;
         const cartonPattern = `url(#${cartonPatternIds.get(box.itemCode) ?? "cartonKraft0"})`;
         return <g key={`${box.itemCode}-${index}`} opacity={dimmed ? 0.2 : 1} className="transition-opacity motion-reduce:transition-none">
-          <polygon points={polygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill={cartonPattern} stroke="#76563d" strokeWidth="0.8" />
-          <polygon points={polygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill={cartonPattern} fillOpacity="0.78" stroke="#76563d" strokeWidth="0.8" />
-          <polygon points={polygon([x, y, z + h], [x + l, y, z + h], [x + l, y + w, z + h], [x, y + w, z + h])} fill={cartonPattern} fillOpacity="0.9" stroke="#76563d" strokeWidth="0.8" />
-          <polygon points={polygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill="url(#cartonWrap)" pointerEvents="none" />
-          <polygon points={polygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill="url(#cartonWrap)" fillOpacity="0.8" pointerEvents="none" />
-          <line x1={project(x + l / 2, y, z + h)[0]} y1={project(x + l / 2, y, z + h)[1]} x2={project(x + l / 2, y + w, z + h)[0]} y2={project(x + l / 2, y + w, z + h)[1]} stroke="#ead3ad" strokeWidth="1.7" />
+          <polygon points={cartonPolygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill={cartonPattern} stroke="#76563d" strokeWidth="0.8" />
+          <polygon points={cartonPolygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill={cartonPattern} fillOpacity="0.78" stroke="#76563d" strokeWidth="0.8" />
+          <polygon points={cartonPolygon([x, y, z + h], [x + l, y, z + h], [x + l, y + w, z + h], [x, y + w, z + h])} fill={cartonPattern} fillOpacity="0.9" stroke="#76563d" strokeWidth="0.8" />
+          <polygon points={cartonPolygon([x, y + w, z], [x + l, y + w, z], [x + l, y + w, z + h], [x, y + w, z + h])} fill="url(#cartonWrap)" pointerEvents="none" />
+          <polygon points={cartonPolygon([x + l, y, z], [x + l, y + w, z], [x + l, y + w, z + h], [x + l, y, z + h])} fill="url(#cartonWrap)" fillOpacity="0.8" pointerEvents="none" />
+          <line x1={projectCarton(x + l / 2, y, z + h)[0]} y1={projectCarton(x + l / 2, y, z + h)[1]} x2={projectCarton(x + l / 2, y + w, z + h)[0]} y2={projectCarton(x + l / 2, y + w, z + h)[1]} stroke="#ead3ad" strokeWidth="1.7" />
         </g>;
       })}
     </svg>
     {cartons === 0 && <p className="mt-2 text-center text-sm text-slate-600">Add a WRR line to build this pallet.</p>}
     {rows.length > 1 && <div className="mt-2 flex flex-wrap gap-2" aria-label="Highlight material cartons">{[...colors].map(([code, color]) => <button key={code} type="button" aria-pressed={selectedItem === code} onClick={() => setSelectedItem(selectedItem === code ? null : code)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 px-3 text-xs font-semibold text-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy"><span className="size-3 rounded-full" style={{ backgroundColor: color }} />{code}</button>)}</div>}
-    <p className="mt-3 text-xs text-slate-600">Pallet surface: {length} × {width} cm. Carton positions use their Data Management dimensions.</p>
+    <p className="mt-3 text-xs text-slate-600">Pallet surface: {length} × {width} cm. Stacking order follows Data Management dimensions; carton size is scaled in this illustration.</p>
   </section>;
 }

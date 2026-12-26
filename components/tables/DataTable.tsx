@@ -151,6 +151,8 @@ export interface DataTableProps<TData> {
   headerContent?: ReactNode;
   /** Filters that supplement column filters on stacked layouts. */
   compactFilterContent?: ReactNode;
+  /** Keep the supplemental filter button beside search at every viewport width. */
+  filterButtonAlwaysVisible?: boolean;
   compactFilterActiveCount?: number;
   onClearCompactFilters?: () => void;
   /** Use a bottom-docked, Apply/Cancel filter drawer on compact screens. */
@@ -204,6 +206,7 @@ export function DataTable<TData>({
   renderFooter,
   headerContent,
   compactFilterContent,
+  filterButtonAlwaysVisible = false,
   compactFilterActiveCount = 0,
   onClearCompactFilters,
   mobileFilterDrawer = false,
@@ -418,7 +421,7 @@ export function DataTable<TData>({
     />
   ) : null;
   const filtersControl = filterableHeaders?.length || compactFilterContent ? (
-    <div className={stackedVisibility}>
+    <div className={filterButtonAlwaysVisible ? "" : stackedVisibility}>
       <TableFiltersPopover
         columns={(filterableHeaders ?? []).map((header) => header.column)}
         table={table}

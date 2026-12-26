@@ -6,12 +6,10 @@
 //   specs/00-steering/ui-ux-design-plan.md §2 (typography), §6 (office Level 1
 //     elevation: bg-surface-white), §9 (office table pattern)
 //
-// Surface: Shared. Requesters see their own requests; reviewers additionally
-// see the queue. Each view remains separately permission-gated.
+// Surface: Shared. Authorized reviewers open directly to the review queue.
 // Offline: approval queue operations are Tier 2 — online only, never cached.
 
 import Link from "next/link";
-import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createPageResolver } from "@/lib/auth/page-resolver";
@@ -32,29 +30,6 @@ import { listStockView, type StockViewRow } from "@/lib/db/queries/inventory";
 import { approvalRequests } from "@/lib/db/schema/approvals";
 import { eq, and, isNull, sql } from "drizzle-orm";
 import { ApprovalsFilterableTable } from "./_components/ApprovalsFilterableTable";
-import MyApprovalRequestsView from "./_components/MyApprovalRequestsView";
-
-function ApprovalCenterTabs({ active, showMyRequests }: { active: "review" | "mine"; showMyRequests: boolean }) {
-  if (!showMyRequests) return null;
-  return (
-    <nav aria-label="Approval sections" className="grid grid-cols-2 border-b border-outline-variant/40 sm:inline-flex sm:min-w-[24rem]">
-      <Link
-        href="/approvals"
-        aria-current={active === "review" ? "page" : undefined}
-        className={tabTriggerClassName(active === "review", "min-h-10 min-w-0 flex-1 justify-center px-3 py-1 text-center text-label-sm")}
-      >
-        Review Queue
-      </Link>
-      <Link
-        href="/approvals?view=mine"
-        aria-current={active === "mine" ? "page" : undefined}
-        className={tabTriggerClassName(active === "mine", "min-h-10 min-w-0 flex-1 justify-center px-3 py-1 text-center text-label-sm")}
-      >
-        My Requests
-      </Link>
-    </nav>
-  );
-}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -76,7 +51,6 @@ interface PageProps {
     type?: string;
     page?: string;
     tab?: string;
-    view?: string;
     error?: string;
     success?: string;
     warning?: string;
@@ -90,7 +64,6 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     type: typeFilter,
     page: pageParam,
     tab: tabParam,
-    view: viewParam,
     error: actionError,
     success: successCode,
     warning: actionWarning,
@@ -99,15 +72,13 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   const actionSuccess = successCode ? APPROVAL_SUCCESS_MESSAGES[successCode] ?? null : null;
 
   const resolver = await createPageResolver();
-  const [reviewPermission, recoveryReviewPermission, pickListReviewPermission, requestPermission] = await Promise.all([
+  const [reviewPermission, recoveryReviewPermission, pickListReviewPermission] = await Promise.all([
     requirePermission(resolver, "fifo_override.approve"),
     requirePermission(resolver, "pick_recovery.approve"),
     requirePermission(resolver, "pick_list.approve"),
-    requirePermission(resolver, "fifo_override.request"),
   ]);
   const canReview = reviewPermission.kind === "authorized" || recoveryReviewPermission.kind === "authorized" || pickListReviewPermission.kind === "authorized";
-  const canRequest = requestPermission.kind === "authorized";
-  if (!canReview && !canRequest) {
+  if (!canReview) {
     return (
       <div className="mx-auto max-w-container px-4 py-12 text-center">
         <p className="font-body text-body-md text-text-grey">
@@ -120,18 +91,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     );
   }
 
-  const activeView = viewParam === "mine" && canRequest ? "mine" : canReview ? "review" : "mine";
-  if (activeView === "mine") {
-    return (
-      <div className="mx-auto max-w-container space-y-4">
-        {canReview && <ApprovalCenterTabs active="mine" showMyRequests={canRequest} />}
-        <MyApprovalRequestsView pageParam={pageParam} />
-      </div>
-    );
-  }
-
   // Queue data and actions remain behind the reviewer capability.
-  if (!canReview) return null;
   const currentUserId = reviewPermission.kind === "authorized"
     ? reviewPermission.context.userId
     : recoveryReviewPermission.kind === "authorized" ? recoveryReviewPermission.context.userId
@@ -315,9 +275,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   async function handleReject(formData: FormData) {
     "use server";
     const requestId = String(formData.get("requestId") ?? "");
-    const category = String(formData.get("reason_category") ?? "other");
-    const note = String(formData.get("reason_note") ?? "");
-    const reason = note ? `${category}: ${note}` : category;
+    const reason = String(formData.get("reason_note") ?? "").trim();
     const actionResolver = await createPageResolver();
     const result = await rejectRequest(actionResolver, requestId, reason);
     if (result.ok) {

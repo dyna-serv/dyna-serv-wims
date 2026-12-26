@@ -222,7 +222,6 @@ export function ApprovalsFilterableTable({
   const [requestedQty, setRequestedQty] = useState<string>("1");
   const [reasonCategory, setReasonCategory] = useState<string>("customer_preference");
   const [reasonNote, setReasonNote] = useState<string>("");
-  const [rejectCategory, setRejectCategory] = useState<string>("other");
   const [rejectNote, setRejectNote] = useState<string>("");
   const [approveNote, setApproveNote] = useState<string>("");
 
@@ -797,22 +796,8 @@ export function ApprovalsFilterableTable({
                   </form>
 
                   {/* Reject Form */}
-                  <form action={rejectAction} className="grid gap-2 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_auto] sm:items-end">
+                  <form action={rejectAction} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                     <input type="hidden" name="requestId" value={reviewModalRequest.id} />
-                    <label className="grid gap-1 font-label text-label-xs font-semibold text-text-grey">Reason category
-                      <SearchableSelect
-                        name="reason_category"
-                        value={rejectCategory}
-                        onChange={(e) => setRejectCategory(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-outline-variant/50 bg-surface-white px-2.5 font-body text-body-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
-                      >
-                        {REASON_CATEGORIES.map((c) => (
-                          <option key={c.value} value={c.value}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </SearchableSelect>
-                    </label>
                     <label className="grid gap-1 font-label text-label-xs font-semibold text-text-grey">Reason
                       <input
                         type="text"

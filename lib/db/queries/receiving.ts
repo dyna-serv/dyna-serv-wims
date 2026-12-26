@@ -515,6 +515,7 @@ export type IncomingLedgerRow = {
   createdAt: Date;
   itemCode: string;
   itemName: string;
+  customerItemCode: string | null;
   lotNumber: string;
   ipNumber: string | null;
   qty: number;
@@ -583,6 +584,7 @@ export async function listIncomingLedger(
     conditions.push(or(
       ilike(itemsTable.code, pattern),
       ilike(itemsTable.name, pattern),
+      ilike(sourceWrrItem.customerItemCode, pattern),
       ilike(lots.lotNumber, pattern),
       ilike(wrrDocuments.wrrNumber, pattern),
       ilike(wrrDocuments.commercialInvoiceNo, pattern),
@@ -599,6 +601,7 @@ export async function listIncomingLedger(
     createdAt: inventoryTransactions.createdAt,
     itemCode: itemsTable.code,
     itemName: itemsTable.name,
+    customerItemCode: sourceWrrItem.customerItemCode,
     lotNumber: lots.lotNumber,
     ipNumber: lots.ipNumber,
     qty: inventoryTransactions.qty,
@@ -620,6 +623,7 @@ export async function listIncomingLedger(
       createdAt: inventoryTransactions.createdAt,
       itemCode: itemsTable.code,
       itemName: itemsTable.name,
+      customerItemCode: sourceWrrItem.customerItemCode,
       lotId: lots.id,
       lotNumber: lots.lotNumber,
       ipNumber: lots.ipNumber,

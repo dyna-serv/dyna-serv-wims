@@ -25,8 +25,11 @@ function totalCartonsOnHand(pallet: PalletInventoryRow) {
 }
 
 function shortDate(date: Date) {
-  const value = new Date(date);
-  return `${String(value.getMonth() + 1).padStart(2, "0")}/${String(value.getDate()).padStart(2, "0")}/${String(value.getFullYear()).slice(-2)}`;
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "2-digit", day: "2-digit", year: "2-digit" }).format(new Date(date));
+}
+
+function shortTime(date: Date) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }).format(new Date(date));
 }
 
 function compactLocation(label: string | null) {
@@ -54,14 +57,14 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
       accessorKey: "createdAt",
       id: "date",
       header: "Date",
-      size: 108,
+      size: 125,
       meta: { align: "left" },
       cell: ({ row, getValue }) => {
         const expanded = row.getIsExpanded();
         return (
-          <span className="inline-flex items-center gap-1.5 font-mono text-body-sm font-semibold tabular-nums text-brand-navy">
-            {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
-            {shortDate(getValue() as Date)}
+          <span className="inline-flex items-center gap-1.5 font-mono text-body-xs font-semibold tabular-nums text-brand-navy">
+            {expanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+            <span className="flex flex-col leading-4"><span>{shortDate(getValue() as Date)}</span><span className="text-text-grey">{shortTime(getValue() as Date)}</span></span>
           </span>
         );
       },
@@ -144,7 +147,7 @@ export function PalletInventoryRegister({ pallets, initialQuery = "" }: Props) {
               {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="w-[4.5rem] shrink-0 font-mono text-xs tabular-nums text-text-secondary">{shortDate(pallet.createdAt)}</span>
+                  <span className="w-[5.5rem] shrink-0 font-mono text-[11px] leading-4 tabular-nums text-text-secondary">{shortDate(pallet.createdAt)}<br />{shortTime(pallet.createdAt)}</span>
                   <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold text-brand-navy">{pallet.palletId}</span>
                   <span className="shrink-0 font-mono text-xs tabular-nums">{totalCartonsOnHand(pallet)} ct</span>
                 </span>

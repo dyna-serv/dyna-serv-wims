@@ -7,7 +7,6 @@ import type { ColumnDef, PaginationState, SortingState } from "@tanstack/react-t
 import { FileSpreadsheet } from "@/components/ui/icons";
 import { DataTable } from "@/components/tables/DataTable";
 import { FilterDateInput } from "@/components/ui/FilterDateInput";
-import { FilterPopover } from "@/components/ui/FilterPopover";
 import type { IncomingLedgerFilters, IncomingLedgerRow } from "@/lib/db/queries/receiving";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { updateReceivedLotIpNumber } from "@/lib/actions/receiving-ip-number";
@@ -101,9 +100,10 @@ export function WrrLedgerFilterableTable({
 
   const { formatDateMedium, formatTime } = useFormatSettings();
   const columns = useMemo<ColumnDef<IncomingLedgerRow, unknown>[]>(() => [
-    { accessorKey: "itemCode", header: "Item", cell: ({ row }) => <div className="min-w-36"><div className="font-semibold text-on-surface">{row.original.itemCode} · {row.original.itemName}</div><div className="font-mono text-xs text-text-grey">Lot {row.original.lotNumber}</div></div> },
-    { accessorKey: "ipNumber", header: "IP Number", cell: ({ row }) => <LotIpEditor row={row.original} /> },
     { accessorKey: "createdAt", header: "Date / time", enableColumnFilter: false, cell: ({ getValue }) => { const date = new Date(getValue() as Date); return <div className="whitespace-nowrap"><div className="font-medium">{formatDateMedium(date)}</div><div className="text-xs text-text-grey">{formatTime(date)}</div></div>; } },
+    { accessorKey: "itemCode", header: "Item", cell: ({ row }) => <div className="min-w-36"><div className="font-semibold text-on-surface">{row.original.itemCode} · {row.original.itemName}</div><div className="font-mono text-xs text-text-grey">Lot {row.original.lotNumber}</div></div> },
+    { accessorKey: "customerItemCode", header: "Customer Item Code", cell: ({ getValue }) => <span className="font-mono">{String(getValue() ?? "—")}</span> },
+    { accessorKey: "ipNumber", header: "IP Number", cell: ({ row }) => <LotIpEditor row={row.original} /> },
     { accessorKey: "movementType", header: "Movement", cell: ({ getValue }) => String(getValue()) === "putaway" ? "Putaway" : "Receiving" },
     { accessorKey: "qty", header: "Quantity", cell: ({ row }) => <span className="font-mono">{row.original.qty} {row.original.uom ?? ""}</span> },
     { accessorKey: "locationLabel", header: "To location", cell: ({ getValue }) => String(getValue() ?? "—") },
@@ -157,16 +157,11 @@ export function WrrLedgerFilterableTable({
       serverPagination={{ pageIndex, pageSize, totalCount: total, onChange: (next: PaginationState) => updateTableQuery({ page: String(next.pageIndex + 1), pageSize: String(next.pageSize) }) }}
       serverSorting={{ value: sorting, onChange: (next: SortingState) => updateTableQuery({ sort: next[0]?.id ?? "createdAt", direction: next[0]?.desc ? "desc" : "asc", page: "1" }) }}
       showRowSummary={false}
-      headerContent={
-        <div className="hidden lg:block">
-          <FilterPopover activeCount={additionalFilterCount} onClear={clearAdditionalFilters}>
-            {additionalFilterFields}
-          </FilterPopover>
-        </div>
-      }
       compactFilterContent={additionalFilterFields}
+      filterButtonAlwaysVisible
       compactFilterActiveCount={additionalFilterCount}
       onClearCompactFilters={clearAdditionalFilters}
+      headerToolbarPlacement="below-title"
       initialSorting={[{ id: "createdAt", desc: true }]}
       enableGlobalSearch
       emptyMessage="No incoming transactions found for these filters."

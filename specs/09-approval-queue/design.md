@@ -32,8 +32,8 @@ decision confirmation/reason UI.
 
 ## Approved UI amendment — compact supervisor review queue (2026-12-26)
 
-Keep Review Queue and My Requests as compact top-level tabs. Reviewer queue
-navigation uses a horizontally scrollable category row for Picking Approval,
+Open directly to Review Queue. Reviewer navigation uses a horizontally
+scrollable category row for Picking Approval,
 Dispatch Approval, and Other Approvals, followed immediately by Pending and
 History tabs. Keep the request count in this navigation, with search, filters,
 and actions in the same compact request-table surface.
@@ -53,6 +53,24 @@ predictable responsive navigation, visible keyboard focus, and clear
 confirmation/decision feedback as accessible web patterns. Platform-specific
 sheet and alert controls are not copied into the web UI; no Apple-platform
 conformance is claimed.
+
+## Approved amendment — Review Queue default (2026-12-26)
+
+The approval landing page contains the Review Queue only. Remove the My
+Requests tab and redirect legacy `/approvals/mine` and `?view=mine` navigation
+to `/approvals`. Keep requester permission checks on individual approval
+detail routes.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — free-text rejection reason (2026-12-26)
+
+Show one required free-text rejection reason. Remove the category selector and
+allow the text field to use the available width next to the Reject action.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
 
 ## 1. Design intent
 

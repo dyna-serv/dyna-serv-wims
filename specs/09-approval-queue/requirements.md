@@ -26,8 +26,8 @@ Product Owner approval: User, explicit instruction in conversation,
 
 ## Approved UI amendment — compact supervisor review queue (2026-12-26)
 
-1. The reviewer surface SHALL retain Review Queue and My Requests as compact
-   top-level tabs, then provide horizontally scrollable Picking Approval,
+1. The reviewer surface SHALL open directly to Review Queue, then provide
+   horizontally scrollable Picking Approval,
    Dispatch Approval, and Other Approvals categories. Pending and History views
    SHALL appear directly below the selected category.
 2. Pick List approval tables SHALL show Request ID, Pick List, Requester, Date,
@@ -162,6 +162,15 @@ Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.
 
+## Approved amendment — free-text rejection reason (2026-12-26)
+
+Rejection SHALL require a free-text explanation. A separate rejection reason
+category is not required or displayed. Decision history SHALL store the
+provided explanation.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
 ## Approved UI amendment — concise Pick List review (2026-12-24)
 
 Pick List approval detail SHALL present a concise decision view: request status,
@@ -189,6 +198,16 @@ history, reviewer, time, outcome, and remarks. Only `pick_list.approve`
 Supervisors may approve or reject either checkpoint. Rejection requires a
 reason. Review pagination defaults to 10 rows and keeps search/filter state
 within its stage view.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — Review Queue default (2026-12-26)
+
+Remove the separate My Requests view and its top-level tab. The Approval page
+opens directly to Review Queue, including when a legacy `view=mine` URL is
+used. Requester authorization for opening an individual approval detail remains
+unchanged.
 
 Approval: Product Owner User, explicit instruction in conversation,
 2026-12-26; second approver System standing approval convention, 2026-12-26.

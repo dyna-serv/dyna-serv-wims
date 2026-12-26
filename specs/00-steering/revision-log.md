@@ -5138,3 +5138,10 @@ were preserved as `for_picking`; no inventory transaction or record deletion
 occurred. Dispatch UI was left intact. Reviewed Apple HIG Lists and Tables,
 Tab Bars, Feedback, Accessibility, and the local `ui-ux-pro-max` guidance for
 the Pick List and Approval Queue surfaces.
+
+## 2026-12-26 — Approval Queue default
+
+The Product Owner removed My Requests from the Approval page and made Review
+Queue the direct landing view. Legacy `view=mine` URLs now show the queue, and
+`/approvals/mine` redirects to `/approvals`. Requester authorization for direct
+approval detail access remains intact.

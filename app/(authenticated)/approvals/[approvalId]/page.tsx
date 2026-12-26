@@ -347,10 +347,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
   async function handleReject(formData: FormData) {
     "use server";
-    const category = (formData.get("reason_category") as string | null) ?? "";
-    const note = (formData.get("reason_note") as string | null) ?? "";
-    // Combine category + optional note into the reason string written to the DB.
-    const reason = note ? `${category}: ${note}` : category;
+    const reason = ((formData.get("reason_note") as string | null) ?? "").trim();
     const actionResolver = await createPageResolver();
     const result = await rejectRequest(actionResolver, approvalId, reason);
     if (result.ok) {
@@ -376,7 +373,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
 
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-5 text-on-surface sm:px-6">
-        <PageBreadcrumb backHref={isRequesterView ? "/approvals?view=mine" : "/approvals"} backLabel={isRequesterView ? "My Requests" : "Approval Queue"} currentLabel={request.requestNumber} monoCurrent />
+        <PageBreadcrumb backHref="/approvals" backLabel="Review Queue" currentLabel={request.requestNumber} monoCurrent />
         <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="font-heading text-headline-md font-bold">Pick List review</h1>
@@ -423,13 +420,9 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
           <details className="mt-3 border-t border-outline-variant/30 pt-3">
             <summary className="min-h-10 cursor-pointer font-label text-label font-semibold text-status-held focus-visible:outline-2 focus-visible:outline-brand-navy">Reject request</summary>
             <form action={handleReject} className="mt-3 space-y-3">
-              <label htmlFor="pick-reject-reason" className="block font-label text-label-sm font-semibold">Reason for rejection</label>
-              <SearchableSelect id="pick-reject-reason" name="reason_category" required defaultValue="" className="h-11 w-full rounded-lg border border-outline-variant/40 bg-surface-white px-3 font-body text-body-md">
-                <option value="" disabled>Select a reason</option>
-                {REASON_CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}
-              </SearchableSelect>
-              <label htmlFor="pick-reject-note" className="block font-label text-label-sm font-semibold">Additional note <span className="font-normal text-text-grey">(optional)</span></label>
-              <textarea id="pick-reject-note" name="reason_note" rows={2} className="w-full rounded-lg border border-outline-variant/40 bg-surface-white px-3 py-2 font-body text-body-md" />
+              <label htmlFor="pick-reject-note" className="block font-label text-label-sm font-semibold">Reason for rejection</label>
+              <label htmlFor="pick-reject-note" className="block font-label text-label-sm font-semibold">Reason for rejection</label>
+              <textarea id="pick-reject-note" name="reason_note" required minLength={3} maxLength={1000} rows={2} placeholder="Explain what needs correction" className="w-full rounded-lg border border-outline-variant/40 bg-surface-white px-3 py-2 font-body text-body-md" />
               <button type="submit" className="min-h-11 w-full rounded-lg border border-status-held/40 px-4 font-label text-label font-bold text-status-held">Confirm rejection</button>
             </form>
           </details>
@@ -449,8 +442,8 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   return (
     <div className="mx-auto max-w-container">
       <PageBreadcrumb
-        backHref={isRequesterView ? "/approvals?view=mine" : isDeleted ? "/approvals?tab=deleted" : "/approvals"}
-        backLabel={isRequesterView ? "My Requests" : isDeleted ? "Archived Approvals" : "Approval Queue"}
+        backHref={isDeleted ? "/approvals?tab=deleted" : "/approvals"}
+        backLabel={isDeleted ? "Archived Approvals" : "Review Queue"}
         currentLabel={request.requestNumber}
         monoCurrent
       />
@@ -871,50 +864,21 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
               submit a new override request if needed.
             </p>
             <form action={handleReject} className="mt-4 space-y-4">
-              {/* Reason category — required select per tasks.md §1 */}
-              <div>
-                <label
-                  htmlFor="reject-reason-category"
-                  className="block font-label text-label text-text-grey"
-                >
-                  Reason for rejection{" "}
-                  <span aria-hidden="true" className="text-brand-red">*</span>
-                  <span className="sr-only">(required)</span>
-                </label>
-                <SearchableSelect
-                  id="reject-reason-category"
-                  name="reason_category"
-                  required
-                  defaultValue=""
-                  className="mt-1 h-11 w-full rounded border border-outline-variant/30 bg-surface-white px-3 font-body text-body-md text-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
-                >
-                  <option value="" disabled>
-                    Select a reason…
-                  </option>
-                  {REASON_CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </SearchableSelect>
-              </div>
-
-              {/* Optional additional note */}
               <div>
                 <label
                   htmlFor="reject-reason-note"
                   className="block font-label text-label text-text-grey"
                 >
-                  Additional note{" "}
-                  <span className="text-text-grey font-body text-body-sm">
-                    (optional)
-                  </span>
+                  Reason for rejection <span aria-hidden="true" className="text-brand-red">*</span>
                 </label>
                 <textarea
                   id="reject-reason-note"
                   name="reason_note"
+                  required
+                  minLength={3}
+                  maxLength={1000}
                   rows={2}
-                  placeholder="Any additional context for the requester…"
+                  placeholder="Explain what needs correction"
                   className="mt-1 w-full rounded border border-outline-variant/30 bg-surface-white px-3 py-2 font-body text-body-md text-on-surface placeholder:text-status-neutral focus:outline-hidden focus:ring-2 focus:ring-brand-navy"
                 />
               </div>

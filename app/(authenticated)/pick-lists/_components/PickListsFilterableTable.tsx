@@ -41,12 +41,16 @@ function shortDate(date: Date | string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "2-digit", day: "2-digit", year: "2-digit" }).format(new Date(date));
 }
 
+function shortTime(date: Date | string) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }).format(new Date(date));
+}
+
 function PickListActions({ item, canExecute }: { item: PickListRow; canExecute: boolean }) {
   const canChange = canExecute && item.status === "allocated" && !item.hasApproval && !item.deletedAt;
-  return <div className="flex flex-wrap items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
-    <Link href={`/pick-lists/${item.id}/print`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-label-xs font-semibold text-brand-navy"><FileText size={14} aria-hidden="true" />PDF</Link>
-    {canChange && <Link href={`/pick-lists/${item.id}/edit`} className="inline-flex min-h-10 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-label-xs font-semibold text-brand-navy"><Pencil size={14} aria-hidden="true" />Edit</Link>}
-    {canChange && <form action={deletePickList} onSubmit={(event) => { if (!window.confirm(`Delete ${item.pickListNumber} and release its reserved stock?`)) event.preventDefault(); }}><input type="hidden" name="pickListId" value={item.id} /><button type="submit" className="inline-flex min-h-10 items-center gap-1 rounded-md border border-status-held/40 px-2 font-label text-label-xs font-semibold text-status-held"><Trash2 size={14} aria-hidden="true" />Delete</button></form>}
+  return <div className="flex flex-wrap items-center gap-1" onClick={(event) => event.stopPropagation()}>
+    <Link aria-label={`Download PDF for ${item.pickListNumber}`} href={`/pick-lists/${item.id}/print`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-[11px] font-semibold text-brand-navy"><FileText size={12} aria-hidden="true" />PDF</Link>
+    {canChange && <Link aria-label={`Edit ${item.pickListNumber}`} href={`/pick-lists/${item.id}/edit`} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-[11px] font-semibold text-brand-navy"><Pencil size={12} aria-hidden="true" />Edit</Link>}
+    {canChange && <form action={deletePickList} onSubmit={(event) => { if (!window.confirm(`Delete ${item.pickListNumber} and release its reserved stock?`)) event.preventDefault(); }}><input type="hidden" name="pickListId" value={item.id} /><button aria-label={`Delete ${item.pickListNumber}`} type="submit" className="inline-flex min-h-8 items-center gap-1 rounded-md border border-status-held/40 px-2 font-label text-[11px] font-semibold text-status-held"><Trash2 size={12} aria-hidden="true" />Delete</button></form>}
   </div>;
 }
 
@@ -65,7 +69,7 @@ function PickListCard({
     <article className="space-y-2 rounded-xl border border-outline-variant/30 bg-surface-white p-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-navy" role="button" tabIndex={0} aria-label={`View details for ${item.pickListNumber}`} onClick={(event) => { if (!(event.target as HTMLElement).closest("a, button, form")) router.push(`/pick-lists/${item.id}/details`); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); router.push(`/pick-lists/${item.id}/details`); } }}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-label-xs text-text-grey">{shortDate(item.createdAt)}</p>
+          <p className="font-mono text-label-xs leading-4 text-text-grey">{shortDate(item.createdAt)} · {shortTime(item.createdAt)}</p>
           <h3 className="break-words font-mono text-body-sm font-bold text-on-surface">{item.pickListNumber}</h3>
         </div>
         <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 font-label text-label-xs ${STATUS_CLASSES[item.status] ?? "bg-status-neutral/15 text-status-neutral"}`}>
@@ -102,18 +106,19 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
   const columns = useMemo<ColumnDef<PickListRow, unknown>[]>(() => [
-    { accessorKey: "createdAt", id: "date", header: "Date", size: 105,
-      cell: (info) => <time className="font-mono text-body-sm tabular-nums" dateTime={new Date(info.getValue() as Date).toISOString()}>{shortDate(info.getValue() as Date)}</time> },
+    { accessorKey: "createdAt", id: "date", header: "Date / time", size: 135,
+      cell: (info) => <time className="flex flex-col font-mono text-body-xs tabular-nums leading-4" dateTime={new Date(info.getValue() as Date).toISOString()}><span>{shortDate(info.getValue() as Date)}</span><span className="text-text-grey">{shortTime(info.getValue() as Date)}</span></time> },
     {
       accessorKey: "pickListNumber",
       header: "Pick List #",
-      size: 205,
+      size: 175,
       meta: { filterVariant: "text", filterLabel: "Pick List #" },
       cell: (info) => <span className="font-mono text-body-sm font-semibold text-on-surface">{String(info.getValue())}</span>,
     },
     {
       accessorKey: "status",
       header: "Status",
+      size: 185,
       meta: {
         filterVariant: "multi-select",
         filterLabel: "Status",
@@ -133,6 +138,7 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
     {
       accessorKey: "flowType",
       header: "Inventory Model",
+      size: 135,
       meta: {
         filterVariant: "multi-select",
         filterLabel: "Inventory Model",
@@ -148,10 +154,11 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
       id: "recipient",
       accessorFn: (row) => row.endCustomerPartyName ?? row.endCustomerPartyId ?? "Not assigned",
       header: "Recipient",
+      size: 160,
       meta: { filterVariant: "text", filterLabel: "Recipient" },
       cell: (info) => <span className="break-words">{String(info.getValue())}</span>,
     },
-    { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <PickListActions item={row.original} canExecute={canExecute} /> },
+    { id: "actions", header: "Actions", size: 175, enableSorting: false, cell: ({ row }) => <PickListActions item={row.original} canExecute={canExecute} /> },
   ], [canExecute]);
 
   return (
