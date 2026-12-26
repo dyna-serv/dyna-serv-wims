@@ -11,6 +11,29 @@ function rowsOf(result: unknown): RawRow[] {
   return Array.isArray(value) ? value as RawRow[] : [];
 }
 
+/**
+ * Stock-count pallet adjustments are still an unapplied candidate migration in
+ * some environments. Keep pallet reads available there, while including the
+ * append-only adjustment ledger whenever it has been installed.
+ */
+async function palletCountAdjustmentsCte(db: DbLike): Promise<ReturnType<typeof sql>> {
+  const rows = rowsOf(await db.execute(sql`
+    SELECT to_regclass('public.pallet_count_adjustments') IS NOT NULL AS available
+  `));
+  const available = rows[0]?.available === true || rows[0]?.available === "t";
+  return available
+    ? sql`count_adjustments AS (
+        SELECT pallet_location_allocation_id, sum(cartons_delta)::int AS cartons_delta,
+          sum(quantity_delta)::int AS quantity_delta
+        FROM public.pallet_count_adjustments GROUP BY pallet_location_allocation_id
+      )`
+    : sql`count_adjustments AS (
+        SELECT NULL::uuid AS pallet_location_allocation_id,
+          0::int AS cartons_delta, 0::int AS quantity_delta
+        WHERE false
+      )`;
+}
+
 export type PalletMonitorRow = {
   id: string;
   palletId: string;
@@ -60,6 +83,7 @@ export type StockPalletTrace = {
 
 /** Original receiving pallet identity nested under the item's lot in Stock View. */
 export async function listStockPalletTraceability(db: DbLike): Promise<Record<string, StockPalletTrace[]>> {
+  const adjustmentsCte = await palletCountAdjustmentsCte(db);
   const result = rowsOf(await db.execute(sql`
     WITH movement_totals AS (
       SELECT pallet_content_id, location_id,
@@ -73,10 +97,7 @@ export async function listStockPalletTraceability(db: DbLike): Promise<Record<st
         FROM public.inbound_pallet_disposition_movements
       ) all_movements
       GROUP BY pallet_content_id, location_id
-    ), count_adjustments AS (
-      SELECT pallet_location_allocation_id, sum(cartons_delta)::int AS cartons_delta
-      FROM public.pallet_count_adjustments GROUP BY pallet_location_allocation_id
-    ), reservation_totals AS (
+    ), ${adjustmentsCte}, reservation_totals AS (
       SELECT pallet_content_id, source_location_id AS location_id,
         sum(cartons_reserved)::int AS cartons_reserved
       FROM public.pallet_pick_allocations
@@ -194,6 +215,7 @@ export async function listPalletMonitoring(
   const offset = Math.max(0, opts.offset ?? 0);
   const filter = opts.filter ?? "all";
   const sort = opts.sort ?? "received-desc";
+  const adjustmentsCte = await palletCountAdjustmentsCte(db);
   const raw = rowsOf(await db.execute(sql`
     WITH movement_totals AS (
       SELECT pallet_content_id, location_id,
@@ -207,11 +229,7 @@ export async function listPalletMonitoring(
         FROM public.inbound_pallet_disposition_movements
       ) all_movements
       GROUP BY pallet_content_id, location_id
-    ), count_adjustments AS (
-      SELECT pallet_location_allocation_id, sum(cartons_delta)::int AS cartons_delta,
-        sum(quantity_delta)::int AS quantity_delta
-      FROM public.pallet_count_adjustments GROUP BY pallet_location_allocation_id
-    ), reservation_totals AS (
+    ), ${adjustmentsCte}, reservation_totals AS (
       SELECT pallet_content_id, source_location_id AS location_id,
         sum(cartons_reserved)::int AS cartons_reserved,
         sum(quantity_reserved)::int AS quantity_reserved

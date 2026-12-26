@@ -28,7 +28,7 @@ describe("listStockPalletTraceability", () => {
     ]);
 
     const result = await listStockPalletTraceability({ execute });
-    const query = new PgDialect().sqlToQuery(execute.mock.calls[0]?.[0] as Parameters<PgDialect["sqlToQuery"]>[0]);
+    const query = new PgDialect().sqlToQuery(execute.mock.calls[1]?.[0] as Parameters<PgDialect["sqlToQuery"]>[0]);
 
     expect(query.sql).toContain("public.pallet_location_allocations");
     expect(query.sql).toContain("public.pallet_allocation_movements");
@@ -37,7 +37,19 @@ describe("listStockPalletTraceability", () => {
       expect.objectContaining({ palletId: "DSGC-PLT-000001", cartonCount: 3, available: 2, reserved: 1 }),
       expect.objectContaining({ palletId: "DSGC-PLT-000002", cartonCount: 2, locations: [expect.objectContaining({ label: "A02-1", cartons: 2 })] }),
     ]);
-    expect(execute).toHaveBeenCalledOnce();
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(query.sql).not.toContain("FROM public.pallet_count_adjustments");
+  });
+
+  it("uses recorded adjustments when the optional count table is installed", async () => {
+    const execute = vi.fn()
+      .mockResolvedValueOnce([{ available: true }])
+      .mockResolvedValueOnce([]);
+
+    await listStockPalletTraceability({ execute });
+    const query = new PgDialect().sqlToQuery(execute.mock.calls[1]?.[0] as Parameters<PgDialect["sqlToQuery"]>[0]);
+
+    expect(query.sql).toContain("FROM public.pallet_count_adjustments");
   });
 });
 
@@ -52,7 +64,7 @@ describe("listPalletMonitoring original pallet view", () => {
     }]);
 
     const result = await listPalletMonitoring({ execute }, { limit: 1, filter: "with-stock", originalPalletsOnly: true });
-    const statement = execute.mock.calls[0]?.[0];
+    const statement = execute.mock.calls[1]?.[0];
     const query = new PgDialect().sqlToQuery(statement as Parameters<PgDialect["sqlToQuery"]>[0]);
 
     expect(query.sql).toContain("matched.handling_unit_type = 'pallet'");
@@ -67,6 +79,7 @@ describe("listPalletMonitoring original pallet view", () => {
       total: 1,
       summary: { originalPallets: 1, cartonsOnHand: 3, occupiedLocations: 1, reservedPallets: 1 },
     });
+    expect(query.sql).not.toContain("FROM public.pallet_count_adjustments");
   });
 
   it("returns zero warehouse totals when no physical pallet has on-hand cartons", async () => {

@@ -370,7 +370,7 @@ export async function listPickLists(
         SELECT 1 FROM ${inventoryCommitments}
         WHERE ${inventoryCommitments.pickListId} = ${pickLists.id}
           AND ${inventoryCommitments.status} = 'active'
-          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > ${new Date()})
+          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > now())
       ))`
     : undefined;
   const conditions = [lifecycleFilter, statusFilter, activeDispatchReservationFilter];
