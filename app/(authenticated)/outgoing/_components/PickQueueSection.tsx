@@ -47,7 +47,7 @@ export function PickQueueSection({
     if (filter === "all") return true;
     if (isDispatch) return filter === "primary"
       ? row.status === "pending_dispatch_approval"
-      : row.status === "for_dispatch";
+      : row.status === "for_dispatch" && row.dispatchReservationActive === true;
     return filter === "primary"
       ? !progress[row.id]?.hasActivity
       : progress[row.id]?.hasActivity === true;
@@ -114,13 +114,16 @@ export function PickQueueSection({
             const saved = progress[row.id];
             const hasActivity = saved?.hasActivity === true;
             const pendingDispatchApproval = isDispatch && row.status === "pending_dispatch_approval";
+            const expiredDispatchReservation = isDispatch && row.status === "for_dispatch" && row.dispatchReservationActive !== true;
             const statusLabel = isDispatch
-              ? pendingDispatchApproval ? "Pending Approval" : "Ready for Dispatch"
+              ? pendingDispatchApproval ? "Pending Approval" : expiredDispatchReservation ? "Reservation expired" : "Ready for Dispatch"
               : hasActivity ? "In Progress" : "For Picking";
             const statusClass = isDispatch
               ? pendingDispatchApproval
                 ? "border-status-pending/30 bg-status-pending/10 text-status-pending"
-                : "border-status-available/30 bg-status-available/10 text-status-available"
+                : expiredDispatchReservation
+                  ? "border-status-error/30 bg-status-error/10 text-error"
+                  : "border-status-available/30 bg-status-available/10 text-status-available"
               : hasActivity
                 ? "border-brand-royal-blue/25 bg-brand-royal-blue/10 text-brand-navy"
                 : "border-status-pending/30 bg-status-pending/10 text-status-pending";
@@ -159,12 +162,20 @@ export function PickQueueSection({
                     </span>
                   </div>
 
-                  {canExecute && (!isDispatch || row.status === "for_dispatch") ? (
+                  {canExecute && (!isDispatch || row.status === "for_dispatch" && !expiredDispatchReservation) ? (
                     <Link
                       href={isDispatch ? `/pick-lists/${row.id}/dispatch` : `/pick-lists/${row.id}/pick/pallets`}
                       className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-brand-navy px-3 font-label text-label-sm font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-brand-royal-blue sm:justify-self-end"
                     >
                       {isDispatch ? "Dispatch" : hasActivity ? "Resume Picking" : "Start Picking"}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  ) : canExecute && expiredDispatchReservation ? (
+                    <Link
+                      href={`/pick-lists/${row.id}/dispatch`}
+                      className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-outline-variant px-3 font-label text-label-sm font-semibold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-2 focus-visible:outline-brand-royal-blue sm:justify-self-end"
+                    >
+                      Review
                       <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                   ) : pendingDispatchApproval ? (

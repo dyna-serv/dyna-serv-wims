@@ -61,6 +61,7 @@ export type PickListRow = {
   flowType: string;
   createdAt: Date;
   hasApproval?: boolean;
+  dispatchReservationActive?: boolean;
   deliveryReceiptPath?: string | null;
   deliveryReceiptStatus?: string;
   deliveryReceiptUploadedAt?: Date | null;
@@ -337,6 +338,12 @@ export async function listPickLists(
       flowType: pickLists.flowType,
       createdAt: pickLists.createdAt,
       hasApproval: sql<boolean>`EXISTS (SELECT 1 FROM ${approvalRequests} review WHERE review.target_resource_type = 'pick_lists' AND review.target_resource_id = ${pickLists.id})`,
+      dispatchReservationActive: sql<boolean>`EXISTS (
+        SELECT 1 FROM ${inventoryCommitments}
+        WHERE ${inventoryCommitments.pickListId} = ${pickLists.id}
+          AND ${inventoryCommitments.status} = 'active'
+          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > now())
+      )`,
       pausedAt: pickLists.pausedAt,
       pausedByUserId: pickLists.pausedByUserId,
       pauseReason: pickLists.pauseReason,
@@ -365,15 +372,7 @@ export async function listPickLists(
       : opts.status
         ? sql`${pickLists.deletedAt} IS NULL`
         : and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "allocated"));
-  const activeDispatchReservationFilter = statusValues.includes("for_dispatch")
-    ? sql`(${pickLists.status} <> 'for_dispatch' OR EXISTS (
-        SELECT 1 FROM ${inventoryCommitments}
-        WHERE ${inventoryCommitments.pickListId} = ${pickLists.id}
-          AND ${inventoryCommitments.status} = 'active'
-          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > now())
-      ))`
-    : undefined;
-  const conditions = [lifecycleFilter, statusFilter, activeDispatchReservationFilter];
+  const conditions = [lifecycleFilter, statusFilter];
   const search = opts.search?.trim();
   if (search) conditions.push(or(
     ilike(pickLists.pickListNumber, `%${search}%`),
@@ -432,6 +431,23 @@ export async function countPickListQueueStatuses(
     .where(and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, statuses as Array<"for_picking" | "pending_dispatch_approval" | "for_dispatch">)))
     .groupBy(pickLists.status) as Array<{ status: string; count: string | number }>;
   return Object.fromEntries(rows.map((row) => [row.status, Number(row.count ?? 0)]));
+}
+
+/** Counts only approved dispatch requests whose stock reservation is still active. */
+export async function countReadyPickListsForDispatch(db: DbLike): Promise<number> {
+  const [row] = await db.select({ count: sql<string>`count(*)` })
+    .from(pickLists)
+    .where(and(
+      eq(pickLists.status, "for_dispatch"),
+      sql`${pickLists.deletedAt} IS NULL`,
+      sql`EXISTS (
+        SELECT 1 FROM ${inventoryCommitments}
+        WHERE ${inventoryCommitments.pickListId} = ${pickLists.id}
+          AND ${inventoryCommitments.status} = 'active'
+          AND (${inventoryCommitments.expiresAt} IS NULL OR ${inventoryCommitments.expiresAt} > now())
+      )`,
+    ));
+  return Number(row?.count ?? 0);
 }
 
 /** Number of approved picking lists with actual saved allocation activity. */

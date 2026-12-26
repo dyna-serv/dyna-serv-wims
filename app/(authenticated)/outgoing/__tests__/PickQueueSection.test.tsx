@@ -22,6 +22,7 @@ const readyRow: PickListRow = {
   id: "pick-ready",
   pickListNumber: "PL-PICKED-001",
   status: "for_dispatch",
+  dispatchReservationActive: true,
 };
 
 const counts = { all: 2, primary: 1, secondary: 1 };
@@ -77,6 +78,26 @@ describe("PickQueueSection", () => {
     expect(screen.getByRole("button", { name: "Ready for Dispatch 1" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pending Approval 1" }));
     expect(screen.queryByRole("link", { name: /^dispatch/i })).not.toBeInTheDocument();
+  });
+
+  it("keeps expired approved reservations visible but out of Ready for Dispatch", () => {
+    const expiredRow = { ...readyRow, dispatchReservationActive: false };
+    render(<PickQueueSection
+      mode="dispatch"
+      rows={[expiredRow]}
+      canExecute
+      counts={{ all: 1, primary: 0, secondary: 0 }}
+      searchValue=""
+      progress={noProgress}
+    />);
+
+    expect(screen.getByText("Reservation expired")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^review/i })).toHaveAttribute(
+      "href",
+      "/pick-lists/pick-ready/dispatch",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ready for Dispatch 0" }));
+    expect(screen.queryByText("PL-PICKED-001")).not.toBeInTheDocument();
   });
 
   it("renders a search field for Pick List number or customer and a compact empty state", () => {

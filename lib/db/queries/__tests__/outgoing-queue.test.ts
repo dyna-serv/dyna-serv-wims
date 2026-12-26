@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  countReadyPickListsForDispatch,
   countPickListQueueStatuses,
   countPickListsWithPickingActivity,
   listPickListPickingProgress,
@@ -24,6 +25,12 @@ describe("outgoing queue data", () => {
 
     await expect(countPickListQueueStatuses(db as never, ["pending_dispatch_approval", "for_dispatch"]))
       .resolves.toEqual({ pending_dispatch_approval: 2, for_dispatch: 3 });
+  });
+
+  it("counts only unexpired reservations as ready for dispatch", async () => {
+    const db = makeDb([{ count: "0" }]);
+
+    await expect(countReadyPickListsForDispatch(db as never)).resolves.toBe(0);
   });
 
   it("counts in-progress lists only from saved picked or exception activity", async () => {

@@ -26,6 +26,7 @@ import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listOutgoingLedger } from "@/lib/actions/withdrawals";
 import {
+  countReadyPickListsForDispatch,
   countPickListQueueStatuses,
   countPickListsWithPickingActivity,
   listPickLists,
@@ -108,7 +109,7 @@ export default async function OutgoingPage({
 }
 
 async function DispatchTab({ canExecute, search }: { canExecute: boolean; search: string }) {
-  const [{ rows }, stateCounts] = await Promise.all([
+  const [{ rows }, stateCounts, ready] = await Promise.all([
     listPickLists(db, {
       limit: 50,
       offset: 0,
@@ -116,9 +117,10 @@ async function DispatchTab({ canExecute, search }: { canExecute: boolean; search
       search,
     }),
     countPickListQueueStatuses(db, ["pending_dispatch_approval", "for_dispatch"]),
+    countReadyPickListsForDispatch(db),
   ]);
   const pending = stateCounts.pending_dispatch_approval ?? 0;
-  const ready = stateCounts.for_dispatch ?? 0;
+  const all = pending + (stateCounts.for_dispatch ?? 0);
 
   return (
     <div className="mt-6">
@@ -128,7 +130,7 @@ async function DispatchTab({ canExecute, search }: { canExecute: boolean; search
         canExecute={canExecute}
         searchValue={search}
         progress={await listPickListPickingProgress(db, rows.map((row) => row.id))}
-        counts={{ all: pending + ready, primary: pending, secondary: ready }}
+        counts={{ all, primary: pending, secondary: ready }}
       />
     </div>
   );
