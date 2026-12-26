@@ -31,6 +31,7 @@ import { pallets } from "@/lib/db/schema/pallets";
 import { pickLists } from "@/lib/db/schema/pick_lists";
 import { getPickListReviewSnapshot, reviewSnapshotMatches } from "@/lib/approval/pick-list-review";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
+import { commitWithdrawal } from "@/lib/actions/withdrawals";
 
 const defaultRlsDeps: RlsTransactionDeps = {
   getAuthenticatedSession,
@@ -55,7 +56,7 @@ type DbLike = {
 // ---------------------------------------------------------------------------
 
 export type ApprovalActionResult =
-  | { ok: true }
+  | { ok: true; pickListId?: string; fulfillmentError?: string }
   | { ok: false; error: string };
 
 // ---------------------------------------------------------------------------
@@ -210,7 +211,10 @@ async function recordDecision(
     await db.update(outboundPalletDiscrepancies).set({ status: outcome, approvedByUserId: reviewerUserId, approvedAt: new Date(), decisionReason: reason, version: caseRow.version + 1, updatedAt: new Date() }).where(eq(outboundPalletDiscrepancies.id, request.targetResourceId ?? ""));
   }
 
-  return { ok: true };
+  const fifoPickListRequest = request.approvalType === "fifo_override" && outcome === "approved"
+    ? request.targetSnapshot?.pick_list_request
+    : undefined;
+  return { ok: true, ...(fifoPickListRequest ? { fifoPickListRequest } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -255,6 +259,19 @@ export async function approveRequest(
 
   if (rlsResult.kind === "unauthenticated") {
     return { ok: false, error: "Forbidden" };
+  }
+  if (rlsResult.value.ok && "fifoPickListRequest" in rlsResult.value && rlsResult.value.fifoPickListRequest) {
+    const committed = await commitWithdrawal(resolver, {
+      ...(rlsResult.value.fifoPickListRequest as Record<string, unknown>),
+      approvalRequestId: requestId,
+    }, rlsDeps);
+    if (committed.ok) {
+      revalidatePath("/inventory");
+      revalidatePath("/outgoing");
+      revalidatePath("/pick-lists");
+      return { ok: true, pickListId: committed.pickListId };
+    }
+    return { ok: true, fulfillmentError: committed.errors[0] ?? "pick_list_generation_failed" };
   }
   if (rlsResult.value.ok) {
     revalidatePath("/approvals");

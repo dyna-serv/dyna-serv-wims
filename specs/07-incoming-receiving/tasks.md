@@ -15,6 +15,30 @@ Updated: 2026-12-17
       2026-12-24.
 - [x] Technical approval — System standing approval convention, 2026-12-24.
 
+## Pallet preview fit feedback — 2026-12-26 (Approved)
+
+- [x] Remove the success message and green container when cartons fit; retain fit validation and warnings for WRR over-allocation, missing dimensions, or pallet capacity failures.
+- [x] Product/Operations Lead approval — User, explicit direction in chat, 2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
+
+## Receiving location fit suggestions — 2026-12-26 (Approved)
+
+- [x] Disable Storage location suggestions that have no configured pallet slot available for the pending pallet; retain commit-time capacity validation.
+- [x] Product/Operations Lead approval — User, explicit direction in chat, 2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
+
+## Compact saved pallet details — 2026-12-26 (Approved)
+
+- [x] Place View pallet details beside Cancel pallet, keep each saved-pallet summary compact, and expand to the builder's item/lot/carton/IP/SPQ/units/UOM/CBM details.
+- [x] Product/Operations Lead approval — User, explicit direction in chat, 2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
+
+## Receiving CBM-only location capacity — 2026-12-26 (Approved)
+
+- [x] Align location suggestions, Receiving commit checks, and the database trigger with the approved CBM and pallet-slot contract; physical fit checks do not block Receiving placement.
+- [x] Product/Operations Lead approval — User, explicit direction in chat, 2026-12-19 capacity-only correction reaffirmed by 2026-12-26 report.
+- [x] Technical approval — System standing approval convention, 2026-12-26.
+
 ## Sign-off
 
 - Product/Operations Lead: User, 2026-12-17.
@@ -24,6 +48,7 @@ Updated: 2026-12-17
 
 ### WRR and actual receiving
 
+- [x] On successful WRR creation, return to the WRRs queue tab and identify the new WRR with a shipment summary.
 - [ ] Preserve WRR expected quantity by item code and CIPL source evidence; validate import mapping, UOM, SPQ, and lot context.
 - [ ] Review current receiving implementation against the approved actual-versus-expected and exception contract; keep working receiving changes intact.
 - [ ] Build/edit mixed pallet manifests from exact WRR line, item, lot, carton count, and base quantity.

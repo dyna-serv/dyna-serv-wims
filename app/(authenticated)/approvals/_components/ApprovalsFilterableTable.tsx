@@ -98,6 +98,15 @@ interface SnapshotData {
   reason_note?: string;
   allocation_version?: number;
   requested_at?: string;
+  recommended_sources?: Array<{
+    lot_id?: string;
+    lot_number?: string;
+    location_id?: string;
+    location_code?: string;
+    quantity?: string | number;
+    item_code?: string;
+    customer_item_code?: string | null;
+  }>;
 }
 
 function getSnapshotData(snapshot: unknown): SnapshotData {
@@ -533,7 +542,7 @@ export function ApprovalsFilterableTable({
                     </span>
                   </div>
                   <p className="font-body text-body-xs text-text-grey">
-                    FIFO Allocation Override Evaluation
+                    {reviewModalRequest.approvalType === "fifo_override" ? "FIFO Allocation Override Evaluation" : reviewModalRequest.approvalType.replaceAll("_", " ")}
                   </p>
                 </div>
               </div>
@@ -586,35 +595,67 @@ export function ApprovalsFilterableTable({
               <div className="space-y-2">
                 <h3 className="font-heading text-body-md font-bold text-on-surface flex items-center gap-1.5">
                   <Layers size={16} className="text-brand-navy" />
-                  <span>Target Override Details</span>
+                  <span>{reviewModalRequest.approvalType === "fifo_override" ? "FIFO Override Details" : "Request Details"}</span>
                 </h3>
 
                 {(() => {
                   const s = getSnapshotData(reviewModalRequest.targetSnapshot);
                   return (
-                    <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="rounded-xl border border-border bg-surface p-4 space-y-4">
+                      <div>
+                        {reviewModalRequest.approvalType === "fifo_override" && <>
+                        <h4 className="font-label text-body-sm font-bold text-on-surface">Recommended FIFO/FEFO sources</h4>
+                        <p className="mt-1 text-body-xs text-text-grey">The normal allocation order for this requested quantity.</p>
+                        {s.recommended_sources?.length ? (
+                          <ul className="mt-2 space-y-2">
+                            {s.recommended_sources.map((source, index) => (
+                              <li key={`${source.lot_id ?? source.lot_number ?? index}:${source.location_id ?? source.location_code ?? index}`} className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-border/70 bg-surface-light-grey/40 p-3 text-body-sm sm:grid-cols-4">
+                                <div><span className="block text-body-xs text-text-grey">Lot</span><span className="font-mono font-bold">{source.lot_number ?? "—"}</span></div>
+                                <div><span className="block text-body-xs text-text-grey">Location</span><span className="font-mono font-semibold">{source.location_code ?? "—"}</span></div>
+                                <div><span className="block text-body-xs text-text-grey">Allocated qty</span><span className="font-mono font-bold">{source.quantity ?? "—"}</span></div>
+                                <div><span className="block text-body-xs text-text-grey">Item code</span><span className="font-mono font-semibold">{source.customer_item_code || source.item_code || "—"}</span></div>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : <p className="mt-2 text-body-sm text-text-grey">No recommended source snapshot is available for this older request.</p>}
+                        </>}
+                      </div>
+                      {reviewModalRequest.approvalType === "fifo_override" && <>
+                      <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+                        <h4 className="font-label text-body-sm font-bold text-amber-950">Requested alternate source</h4>
+                        <p className="mt-1 text-body-xs text-amber-900">Approval authorizes this one alternate lot and location. Stock is rechecked when the Pick List is committed.</p>
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-3 text-body-sm sm:grid-cols-4">
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">Customer Part Number</span>
+                          <span className="text-text-grey block text-body-xs font-bold">Customer Part Number</span>
                           <span className="font-mono font-bold text-on-surface">{s.customer_item_code || "Not recorded"}</span>
                         </div>
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">WIMS Item Code</span>
+                          <span className="text-text-grey block text-body-xs font-bold">WIMS Item Code</span>
                           <span className="font-mono font-bold text-on-surface">{s.item_code ?? "—"}</span>
                         </div>
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">Requested Lot</span>
+                          <span className="text-text-grey block text-body-xs font-bold">Requested Lot</span>
                           <span className="font-mono font-bold text-brand-navy">{s.lot_number ?? "—"}</span>
                         </div>
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">Location</span>
+                          <span className="text-text-grey block text-body-xs font-bold">Location</span>
                           <span className="font-mono font-bold text-on-surface">{s.location_code ?? "—"}</span>
                         </div>
                         <div>
-                          <span className="text-text-grey block text-[10px] uppercase font-bold">Requested Qty</span>
+                          <span className="text-text-grey block text-body-xs font-bold">Requested Qty</span>
                           <span className="font-mono font-bold text-on-surface">{s.requested_qty ?? "—"}</span>
                         </div>
+                        <div>
+                          <span className="text-text-grey block text-body-xs font-bold">Available at request</span>
+                          <span className="font-mono font-bold text-on-surface">{s.available_qty_at_request ?? "—"}</span>
+                        </div>
+                        <div>
+                          <span className="text-text-grey block text-body-xs font-bold">Inventory model</span>
+                          <span className="font-semibold capitalize text-on-surface">{s.flow_type ?? "—"}</span>
+                        </div>
                       </div>
+                      </>}
 
                       <div className="pt-2 border-t border-border">
                         <span className="text-text-grey block text-[10px] uppercase font-bold mb-1">Business Justification</span>
@@ -657,9 +698,9 @@ export function ApprovalsFilterableTable({
                     <input type="hidden" name="requestId" value={reviewModalRequest.id} />
                     <div className="flex items-center justify-between">
                       <span className="font-label text-xs font-bold text-emerald-900 uppercase">
-                        Authorize One-Time FIFO Override
+                        {reviewModalRequest.approvalType === "fifo_override" ? "Authorize One-Time FIFO Override" : "Authorize Request"}
                       </span>
-                      <span className="text-[11px] text-emerald-700">Authoritative commitment authorization</span>
+                      <span className="text-[11px] text-emerald-700">{reviewModalRequest.approvalType === "fifo_override" ? "One-time commitment authorization" : "Records an approval decision"}</span>
                     </div>
                     <input
                       type="text"
@@ -675,7 +716,7 @@ export function ApprovalsFilterableTable({
                       className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 font-label text-label-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-40"
                     >
                       <CheckCircle2 size={16} />
-                      <span>Authorize &amp; Approve Override</span>
+                      <span>{reviewModalRequest.approvalType === "fifo_override" ? "Approve FIFO &amp; Create Pick List" : "Approve Request"}</span>
                     </ApprovalSubmitButton>
                   </form>
 

@@ -100,6 +100,25 @@ The approval queue SHALL support `pick_list_initial_review` and `pick_list_dispa
 
 Approval: Product Owner User, explicit instruction in conversation, 2026-12-24; second approver System standing approval convention, 2026-12-24.
 
+## Approved amendment — FIFO request details and Pick List continuation (2026-12-26)
+
+1. A FIFO override request SHALL retain its exact Pick List generation payload
+   and the normal FIFO/FEFO source allocation used for comparison in the
+   immutable request snapshot.
+2. Approval detail SHALL show the recommended source lots, locations, and
+   quantities beside the requested alternate source, with customer item code,
+   WIMS item code, requested quantity, available quantity, inventory model,
+   and justification.
+3. Approving a valid FIFO override SHALL immediately revalidate and commit the
+   saved Pick List request through the existing server-side generation command.
+   On success, route to the created Pick List in Open Queue. If stock changed
+   and creation fails, explain that the approval was recorded but no Pick List
+   was created, and direct the operator to review stock and submit a new
+   request. No client-supplied approval state or stock reservation is trusted.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.
+
 ## Approved UI amendment — concise Pick List review (2026-12-24)
 
 Pick List approval detail SHALL present a concise decision view: request status,

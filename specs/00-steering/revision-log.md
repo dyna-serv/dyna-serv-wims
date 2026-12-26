@@ -4887,6 +4887,17 @@ Accessibility with the WIMS floor design plan and Receiving's resume pattern.
 Applied as accessible responsive web patterns; no Apple-platform conformance
 is claimed.
 
+## 2026-12-26 — FIFO approval creates its Pick List and shows full comparison
+
+New FIFO override requests retain the validated Pick List generation payload
+and normal FIFO/FEFO allocation in the approval snapshot. Reviewers see the
+recommended sources beside the requested alternate, with item codes, lots,
+locations, quantities, stock availability, model, and justification. Approving
+the request rechecks current stock and invokes the existing Pick List commit
+command with the exact approval ID. Success returns to the created list in
+Open Queue; stock-change failure states that no list was created and asks for
+a fresh request. Approved historical requests remain reviewable.
+
 ## 2026-12-26 — Optional WRR header IP Number restored
 
 The user superseded the 2026-12-23 decision to remove IP Number from New WRR.
@@ -4895,3 +4906,62 @@ seeds each WRR line so Stage 1 receiving starts with the same value. Existing
 editable Stage 1 per-lot capture, WRR-wide carry-forward, lot creation, and
 Incoming Ledger correction remain in place. Blank remains valid. No receiving
 quantity or inventory-posting behavior changes.
+
+## 2026-12-26 — WRR creation returns to the WRRs work queue
+
+After a WRR is successfully created, the user now lands on the WRRs queue tab
+and sees a confirmation summary with its WRR number, source Organization,
+flow, and expected line count. The normal queue remains the place to review
+and open the new record; WRR staging and inventory behavior are unchanged.
+
+Reviewed current Apple HIG Feedback and Navigation with the approved WIMS
+receiving design. Applied clear, in-context status feedback and consistent
+queue navigation as responsive web patterns; no Apple-platform conformance is
+claimed.
+
+## 2026-12-26 — Pallet preview shows fit warnings only
+
+Removed the green success message and its container when the current carton
+arrangement fits. The preview and capacity calculation are unchanged; WRR
+over-allocation, missing dimensions, and pallet-capacity failures still show
+an adjacent warning and block saving as before.
+
+Reviewed Apple HIG Feedback and Accessibility, the receiving design plan, and
+local `/ui-ux-pro-max` guidance. Applied accessible warning feedback as a
+responsive web pattern; no Apple-platform conformance is claimed.
+
+## 2026-12-26 — Receiving suggestions enforce pallet-slot capacity
+
+Storage location recommendations now disable a position when active and other
+staged pallets already occupy its configured pallet-slot limit, accounting for
+the pending pallet being assigned. The selector continues to show the
+unavailable reason and keep the option greyed out. Commit-time checks remain
+authoritative if location capacity changes after the page loads.
+
+## 2026-12-26 — Compact saved pallet details
+
+Saved pallet rows now keep View pallet details beside Cancel pallet and use a
+compact collapsed summary. Opening details shows the On this pallet item/lot
+breakdown with carton count, IP Number, SPQ, total units, UOM, and CBM. Cancel
+confirmation and release behavior are unchanged.
+
+Reviewed Apple HIG Disclosure Controls, Layout, and Accessibility with the
+approved Receiving design and local `/ui-ux-pro-max` guidance. Applied
+progressive disclosure and compact responsive web layout; no Apple-platform
+conformance is claimed.
+
+## 2026-12-26 — Receiving location capacity follows CBM and pallet slots
+
+The location picker and Receiving placement had retained physical-fit blockers
+for location footprint, stack height, and weight even though the approved
+Receiving contract is capacity-only. Removed those blockers from suggestions
+and commit validation. Receiving placement now checks active Storage status,
+configured pallet slots, CBM, and transaction integrity; a migration restores
+the same reservation-only behavior in the database trigger after the later
+shared-capacity migration. A 1.31 CBM allocation is covered against a location
+with 164.33 CBM remaining.
+
+Reviewed the approved 2026-12-19 Receiving capacity-only decision, Apple HIG
+Feedback and Accessibility, and local `/ui-ux-pro-max` guidance. Applied clear
+CBM and slot capacity feedback as responsive web patterns; no Apple-platform
+conformance is claimed.

@@ -714,6 +714,18 @@ describe("requestFifoOverride — exact alternate pallet approval", () => {
       approvalType: "fifo_override",
       targetResourceId: "balance-uuid-2",
     }));
+    const requestSnapshot = (db._inserted as Array<{ approvalType?: string; targetSnapshot?: Record<string, unknown> }>).find(
+      (row) => row.approvalType === "fifo_override",
+    )?.targetSnapshot;
+    expect(requestSnapshot?.pick_list_request).toEqual(expect.objectContaining({
+      partyId: input.partyId,
+      flowType: input.flowType,
+      generationRequestId: expect.any(String),
+      lines: input.lines,
+    }));
+    expect(requestSnapshot?.recommended_sources).toEqual(expect.arrayContaining([
+      expect.objectContaining({ lot_number: "LOT-OLD", location_code: "A01-1" }),
+    ]));
     const inserted = (db._inserted as Array<{ approvalType?: string; expiryAt?: Date }>).find(
       (row) => row.approvalType === "fifo_override",
     );

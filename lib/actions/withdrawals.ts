@@ -329,10 +329,26 @@ export async function requestFifoOverride(
           requested_qty: String(alternateQty),
           available_qty_at_request: String(available),
           flow_type: data.flowType,
+          recommended_sources: standard.lines.map((line) => {
+            const source = rows.find((row) => row.lotId === line.lotId && row.locationId === line.locationId);
+            return {
+              lot_id: line.lotId,
+              lot_number: source?.lotNumber ?? line.lotId,
+              location_id: line.locationId,
+              location_code: source?.locationLabel ?? line.locationId,
+              quantity: String(line.qtyAllocated),
+              item_code: source?.itemCode ?? item.itemCode,
+              customer_item_code: source?.customerItemCode ?? item.customerItemCode,
+            };
+          }),
           actor_user_id: permission.context.userId,
           reason: trimmedReason,
           allocation_version: selected.allocationVersion,
           requested_at: now.toISOString(),
+          // Keep the exact reviewed generation payload so approval can
+          // immediately resume the Pick List commit instead of losing the
+          // operator's allocation draft between routes.
+          pick_list_request: { ...data, generationRequestId: randomUUID() },
         },
         partyId: data.partyId,
         requesterUserId: permission.context.userId,

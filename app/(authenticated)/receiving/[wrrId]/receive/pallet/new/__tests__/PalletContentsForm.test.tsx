@@ -5,6 +5,22 @@ import { describe,expect,it,vi } from "vitest";
 import { PalletContentsForm } from "../PalletContentsForm";
 
 describe("PalletContentsForm allocation limits",()=>{
+  it("keeps the fit preview but hides success feedback when the cartons fit",()=>{
+    render(<PalletContentsForm lines={[{id:"line-1",itemId:"item-1",itemCode:"MAT-A",itemName:"Material A",lot:"LOT-A",spq:12,uom:"piece",expectedCartons:1,allocatedCartons:0,remainingCartons:1,lengthCm:30,widthCm:30,heightCm:20}]} save={vi.fn(async()=>{})} initialContents={[{wrrItemId:"line-1",itemId:"item-1",lotNumber:"LOT-A",cartonCount:1}]}/>);
+    expect(screen.queryByText(/cartons fit within the .* pallet surface/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Save pallet contents/i })).toBeEnabled();
+  });
+
+  it("keeps the warning when carton dimensions exceed pallet capacity",()=>{
+    const save = vi.fn(async()=>{});
+    const { container } = render(<PalletContentsForm lines={[{id:"line-1",itemId:"item-1",itemCode:"MAT-A",itemName:"Material A",lot:"LOT-A",spq:12,uom:"piece",expectedCartons:1,allocatedCartons:0,remainingCartons:1,lengthCm:130,widthCm:110,heightCm:20}]} save={save} initialContents={[{wrrItemId:"line-1",itemId:"item-1",lotNumber:"LOT-A",cartonCount:1}]}/>);
+    expect(screen.getByRole("alert")).toHaveTextContent(/exceeds pallet capacity/i);
+    fireEvent.submit(container.querySelector("form")!);
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("alert").length).toBeGreaterThan(1);
+  });
+
   it("shows the remaining allocation and caps carton entry",()=>{
     render(<PalletContentsForm lines={[{id:"line-1",itemId:"item-1",itemCode:"MAT-A",itemName:"Material A",lot:"LOT-A",spq:12,uom:"piece",expectedCartons:9,allocatedCartons:0,remainingCartons:9,unitCbm:0.1}]} save={vi.fn(async()=>{})} totalPalletsCreated={0}/>);
     const submit = screen.getByRole("button", { name: /Save pallet contents/i });

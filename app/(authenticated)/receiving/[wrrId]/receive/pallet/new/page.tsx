@@ -8,12 +8,13 @@ import { items } from "@/lib/db/schema/items";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { releaseReceivingPalletDraft, saveReceivingPalletDraft, updateReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { PalletContentsForm } from "./PalletContentsForm";
-import { CancelPalletDraftForm } from "./CancelPalletDraftForm";
+import { StagedPalletCard } from "./StagedPalletCard";
 import { ReceivingPageLayout } from "@/components/receiving/ReceivingPageLayout";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import { receivingPalletDraftContents, receivingPalletDrafts } from "@/lib/db/schema/mixed_pallet_receiving";
 import { receivingPalletDraftAllocations } from "@/lib/db/schema/pallet_allocations";
+import { wrrItems } from "@/lib/db/schema/wrr";
 import { locations } from "@/lib/db/schema/locations";
 import { summarizeReceivingCartons, type ReceivingCartonLineProgress } from "@/lib/receiving/pallet-progress";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
@@ -62,9 +63,10 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
     .orderBy(receivingPalletDrafts.createdAt);
   const stagedPalletDetailRows = stagedDraftRows.length > 0
-    ? await db.select({ draftId: receivingPalletDraftContents.draftId, itemCode: items.code, itemName: items.name, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, ipNumber: receivingPalletDraftContents.ipNumber })
+    ? await db.select({ draftId: receivingPalletDraftContents.draftId, itemCode: items.code, itemName: items.name, lotNumber: receivingPalletDraftContents.lotNumber, cartonCount: receivingPalletDraftContents.cartonCount, quantity: receivingPalletDraftContents.quantity, ipNumber: receivingPalletDraftContents.ipNumber, spq: receivingPalletDraftContents.spqSnapshot, uom: wrrItems.uom, unitCbm: sql<string | null>`COALESCE(${receivingPalletDraftContents.unitCbmSnapshot}, ${wrrItems.unitCbm}, ${items.volumeCbm})` })
       .from(receivingPalletDraftContents)
       .innerJoin(items, eq(items.id, receivingPalletDraftContents.itemId))
+      .leftJoin(wrrItems, eq(wrrItems.id, receivingPalletDraftContents.wrrItemId))
       .where(inArray(receivingPalletDraftContents.draftId, stagedDraftRows.map((row) => row.id)))
     : [];
   const stagedDetailsByDraft = new Map<string, typeof stagedPalletDetailRows>();
@@ -219,7 +221,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
           const assigned = draftsWithLocations.has(draft.id);
           const summary = stagedSummaryByDraft.get(draft.id) ?? { cartons: 0, lines: 0 };
           const progressMessage = assigned ? "Location saved · ready to print Pallet QR · staged, not posted" : "Next: assign a storage location · staged, not posted";
-          return <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div className="min-w-0 flex-1"><p className="break-all font-mono text-sm font-bold">{draft.palletId}</p><p className="mt-1 text-xs text-slate-700">{summary.lines} product/lot {summary.lines === 1 ? "line" : "lines"} · {summary.cartons} cartons</p><p className="text-xs font-semibold text-amber-800">{remainingCartons > 0 ? "Finish pallet grouping before assigning a location" : progressMessage}</p><details className="mt-2"><summary className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-800">View pallet details</summary><ul className="mt-2 space-y-2 rounded-lg bg-slate-50 p-3">{(stagedDetailsByDraft.get(draft.id) ?? []).map((row, index) => <li key={`${row.itemCode}-${row.lotNumber}-${index}`} className="border-b border-slate-200 pb-2 last:border-0 last:pb-0"><p className="font-mono text-sm font-bold text-slate-900">{row.itemCode} · {row.itemName}</p><p className="mt-1 text-sm text-slate-700">Lot {row.lotNumber} · {row.cartonCount} cartons · {row.quantity} units</p><p className="text-sm text-slate-600">IP Number: {row.ipNumber || "Not entered"}</p></li>)}</ul></details></div><div className="flex flex-wrap items-center gap-2"><CancelPalletDraftForm draftId={draft.id} action={discard} />{remainingCartons === 0 && <Link href={assigned ? `/receiving/${wrrId}/receive/pallet/${draft.id}/label` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place?edit=1`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-brand-navy px-4 text-sm font-bold text-brand-navy">{!assigned ? "Assign location" : "Print / resume QR"}</Link>}</div></li>;
+          return <StagedPalletCard key={draft.id} draftId={draft.id} palletId={draft.palletId} lineCount={summary.lines} cartonCount={summary.cartons} statusMessage={remainingCartons > 0 ? "Finish pallet grouping before assigning a location" : progressMessage} details={(stagedDetailsByDraft.get(draft.id) ?? []).map((row) => ({ ...row, quantity: Number(row.quantity), unitCbm: row.unitCbm == null ? null : Number(row.unitCbm) }))} detailsAction={discard} nextHref={remainingCartons === 0 ? assigned ? `/receiving/${wrrId}/receive/pallet/${draft.id}/label` : `/receiving/${wrrId}/receive/pallet/${draft.id}/place?edit=1` : undefined} nextLabel={remainingCartons === 0 ? assigned ? "Print / resume QR" : "Assign location" : undefined} />;
         })}</ul>
       </section>}
       {invalidLineCount > 0 && <p role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{invalidLineCount} WRR {invalidLineCount === 1 ? "line needs" : "lines need"} valid item and carton-packaging details before pallet grouping can continue. Review the WRR with a supervisor.</p>}

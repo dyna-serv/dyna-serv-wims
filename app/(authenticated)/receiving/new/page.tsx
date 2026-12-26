@@ -99,7 +99,7 @@ async function handleCreateWrr(_previousState: { errors: string[] }, formData: F
 
   const result = await createWrr(actionResolver, input);
   if (result.ok) {
-    redirect(`/receiving/${result.wrrId}`);
+    redirect(`/receiving?tab=wrrs&created=${encodeURIComponent(result.wrrId)}`);
   }
 
   // Return errors in-place so controlled shipment-line state and the CIPL

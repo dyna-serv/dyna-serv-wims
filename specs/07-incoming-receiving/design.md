@@ -34,9 +34,11 @@ Invalid scans and changed capacity leave the staged draft intact and offer refre
 ## Screen responsibilities
 
 - WRR detail: expected lines, source documents, import review, expected/actual/remaining totals, discrepancy routing.
+- WRR creation success: return to the WRRs work-queue tab and show a confirmation summary with WRR number, source Organization, flow, and expected line count; keep the created record visible in the standard queue.
 - Pallet builder: item/lot autosuggest, carton and base-unit quantity, SPQ conversion, manifest visualization, remaining WRR allocation.
-- Continue saved pallets: read-only details for each staged pallet, including item, lot, cartons, units, and IP Number; provide a confirmed Cancel pallet action that returns its cartons for regrouping.
+- Continue saved pallets: keep each staged pallet summary compact, with View pallet details beside Cancel pallet. Details stay collapsed until requested and show the same item, lot, carton, IP Number, SPQ, units, UOM, and CBM fields used by the On this pallet builder. Cancel returns cartons for regrouping after confirmation.
 - Location/split: eligible location autosuggest with live availability, capacity, before/after split manifests, conservation summary.
+- Receiving location suggestions are disabled when the pending pallet would exceed allocated CBM or configured pallet-slot limits. Physical footprint, stack-height, and weight remain informational in Receiving and do not block placement. Keep commit-time CBM, pallet-slot, active-location, and transaction checks authoritative in case location data changes after the suggestions load.
 - Label and confirmation: 2×2 ID-only Pallet QR; print state; source/destination scan; manifest attestation; explicit commit state.
 - Master Inventory: item/lot/location stock view with pallet links and a separate searchable Pallets register/detail.
 
@@ -51,11 +53,21 @@ separate columns. The visual never changes carton count, dimensions, or
 capacity validation. Mixed or non-3 × 3 arrangements continue to use their
 validated placements.
 
+Show a warning beside the preview when carton quantity exceeds the WRR
+allocation, carton dimensions are unavailable, or the arrangement exceeds
+pallet capacity. Do not show an informational success message or success
+container when the arrangement fits; preserve the preview and all fit checks.
+
 Review guidance: Apple HIG Layout and Accessibility (visual hierarchy,
 adaptability, and accessible status communication); local
 `/ui-ux-pro-max` responsive, contrast, and visual-element guidance. This
 responsive web preview follows the WIMS brand and does not claim Apple-platform
 conformance.
+
+For the warning-only feedback adjustment, reviewed Apple HIG Feedback and
+Accessibility and local `/ui-ux-pro-max` guidance. Keep warning text adjacent
+to the preview and available to assistive technology; use responsive web
+patterns without claiming Apple-platform conformance.
 
 ## Step 4 pallet scan summary — 2026-12-24
 

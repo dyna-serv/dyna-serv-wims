@@ -21,7 +21,7 @@ import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { listWrrDocuments, findWrrDocumentByNumber, listIncomingLedger, type IncomingLedgerFilters } from "@/lib/db/queries/receiving";
+import { listWrrDocuments, findWrrDocumentByNumber, getWrrDocument, listIncomingLedger, type IncomingLedgerFilters } from "@/lib/db/queries/receiving";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
 import { readTextFilterValue } from "@/lib/table-filter-values";
 import { QuickJumpScanner } from "./_components/QuickJumpScanner";
@@ -93,7 +93,7 @@ const TABS: Array<{ key: TabKey; label: string; mobileLabel: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; status?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string; search?: string; cancelled?: string; cancelError?: string; q?: string; from?: string; to?: string; flow?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string; search?: string; created?: string; cancelled?: string; cancelError?: string; q?: string; from?: string; to?: string; flow?: string }>;
 }
 
 export default async function ReceivingListPage({ searchParams }: PageProps) {
@@ -106,6 +106,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
     direction: directionParam,
     filters: filtersParam,
     search: searchParam,
+    created: createdWrrId,
     cancelled: cancelledParam,
     cancelError: cancelErrorParam,
     q,
@@ -193,7 +194,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       {activeTab === "receive" ? (
         <ReceiveTab statusFilter={statusFilter} pageParam={pageParam} canCancel={canCreate} cancelled={cancelledParam === "1"} cancelError={cancelErrorParam === "1"} />
       ) : activeTab === "wrrs" ? (
-        <WrrsTab statusFilter={statusFilter} pageParam={pageParam} pageSizeParam={pageSizeParam} search={searchParam} sort={sortParam} direction={directionParam} filtersParam={filtersParam} canCreate={canCreate} />
+        <WrrsTab statusFilter={statusFilter} pageParam={pageParam} pageSizeParam={pageSizeParam} search={searchParam} sort={sortParam} direction={directionParam} filtersParam={filtersParam} createdWrrId={createdWrrId} canCreate={canCreate} />
       ) : (
         <LedgerTab filters={{ q, from, to, flow: flow as IncomingLedgerFilters["flow"] }} page={pageParam} pageSize={pageSizeParam} sort={sortParam} direction={directionParam} />
       )}
@@ -442,6 +443,7 @@ async function WrrsTab({
   sort,
   direction,
   filtersParam,
+  createdWrrId,
   canCreate,
 }: {
   statusFilter?: string;
@@ -451,6 +453,7 @@ async function WrrsTab({
   sort?: string;
   direction?: string;
   filtersParam?: string;
+  createdWrrId?: string;
   canCreate: boolean;
 }) {
   const currentPage = Math.max(1, Number(pageParam ?? "1") || 1);
@@ -480,8 +483,32 @@ async function WrrsTab({
     return <ReceivingDataError />;
   }
 
+  // Creation returns to this queue with the new WRR ID so the operator gets
+  // confirmation and a compact summary without leaving the queue context.
+  // Only query canonical UUIDs; other URL values are ignored safely.
+  let createdWrr: Awaited<ReturnType<typeof getWrrDocument>> = null;
+  if (createdWrrId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(createdWrrId)) {
+    try {
+      createdWrr = await withReceivingReadTimeout(getWrrDocument(db, createdWrrId));
+    } catch (error) {
+      console.error("[receiving] created WRR confirmation failed", error);
+    }
+  }
+
   return (
     <div className="mt-6">
+      {createdWrr ? (
+        <section aria-labelledby="wrr-created-heading" role="status" className="mb-4 rounded-xl border border-status-available/30 bg-status-available/5 p-4 shadow-elevation-1 sm:p-5">
+          <h2 id="wrr-created-heading" className="font-heading text-lg font-bold text-on-surface">WRR created and added to the work queue</h2>
+          <p className="mt-1 font-body text-sm text-text-grey">Review this staged shipment here, then open it when receiving begins.</p>
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div><dt className="font-label text-text-grey">WRR number</dt><dd className="mt-1 font-mono font-semibold text-on-surface">{createdWrr.wrrNumber}</dd></div>
+            <div><dt className="font-label text-text-grey">Organization</dt><dd className="mt-1 font-semibold text-on-surface">{createdWrr.vendorPartyName ?? "Not available"}</dd></div>
+            <div><dt className="font-label text-text-grey">Flow</dt><dd className="mt-1 font-semibold capitalize text-on-surface">{createdWrr.flowType}</dd></div>
+            <div><dt className="font-label text-text-grey">Expected lines</dt><dd className="mt-1 font-semibold text-on-surface">{createdWrr.items.length}</dd></div>
+          </dl>
+        </section>
+      ) : null}
       <WrrFilterableTable rows={rows} total={total} canCreate={canCreate} pageIndex={currentPage - 1} pageSize={pageSize} search={search ?? ""} sorting={sorting} filters={filters} />
     </div>
   );

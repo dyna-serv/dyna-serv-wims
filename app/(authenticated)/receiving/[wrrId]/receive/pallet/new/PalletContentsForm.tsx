@@ -88,7 +88,7 @@ export function PalletContentsForm({ lines, save, discard, requestId, totalPalle
   const capacity = packReceivingCartons(selected.flatMap((entry) => { const line = lineFor(entry.wrrItemId); return line ? [{ itemCode: line.itemCode, cartonCount: entry.cartonCount, lengthCm: line.lengthCm ?? null, widthCm: line.widthCm ?? null, heightCm: line.heightCm ?? null, boxesPerPallet: line.boxesPerPallet }] : []; }));
   const exceedsWrrQuantity = selected.some((row, index) => row.cartonCount > maximumFor(index));
   const dimensionsIncomplete = !capacity.ok && /length, width, and height are required/.test(capacity.error ?? "");
-  const previewMessage = selectedCartons === 0 ? "Add cartons to check the pallet arrangement." : exceedsWrrQuantity ? "The selected cartons exceed the quantity available on a WRR line. Reduce the quantity before saving." : capacity.ok ? `${capacity.cartonCount} cartons fit within the ${capacity.footprintCm.length} × ${capacity.footprintCm.width} cm pallet surface. Planned stack: ${capacity.stackHeightCm.toFixed(1)} cm. Location capacity is checked separately.` : dimensionsIncomplete ? `Dimensions incomplete. ${capacity.error}` : `Exceeds pallet capacity. ${capacity.error}`;
+  const previewMessage = exceedsWrrQuantity ? "The selected cartons exceed the quantity available on a WRR line. Reduce the quantity before saving." : selectedCartons === 0 || capacity.ok ? null : dimensionsIncomplete ? `Dimensions incomplete. ${capacity.error}` : `Exceeds pallet capacity. ${capacity.error}`;
 
   return (
     <form action={save} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:p-6" onSubmit={(event) => {
@@ -130,7 +130,7 @@ export function PalletContentsForm({ lines, save, discard, requestId, totalPalle
           </section>
 
         </div>
-        <aside className="min-w-0 lg:sticky lg:top-5"><ReceivingPalletPreview rows={visualizationRows} capacity={capacity} exceedsWrrQuantity={exceedsWrrQuantity} /><p role="status" className={`mt-2 rounded-lg px-3 py-2 font-body text-body-sm ${selectedCartons === 0 ? "bg-slate-50 text-slate-700" : exceedsWrrQuantity || (!capacity.ok && !dimensionsIncomplete) ? "bg-rose-50 text-rose-900" : dimensionsIncomplete ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-900"}`}>{previewMessage}</p></aside>
+        <aside className="min-w-0 lg:sticky lg:top-5"><ReceivingPalletPreview rows={visualizationRows} capacity={capacity} exceedsWrrQuantity={exceedsWrrQuantity} />{previewMessage && <p role="alert" className={`mt-2 rounded-lg px-3 py-2 font-body text-body-sm ${exceedsWrrQuantity || !dimensionsIncomplete ? "bg-rose-50 text-rose-900" : "bg-amber-50 text-amber-950"}`}>{previewMessage}</p>}</aside>
       </div>
 
       <details className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">

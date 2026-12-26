@@ -63,6 +63,8 @@ import type {
 import { approveRequest, rejectRequest } from "../approvals";
 import { mockRlsDeps } from "@/lib/db/__tests__/helpers/mock-rls";
 
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
 // ---------------------------------------------------------------------------
 // Resolver mock helpers (same pattern as parties.test.ts)
 // ---------------------------------------------------------------------------
@@ -141,7 +143,7 @@ function makeApprovalDb(requestRows: Record<string, any>, decisionRows?: any[]) 
     const resolved = Promise.resolve(rows);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: Record<string, any> = {};
-    for (const method of ["from", "where", "leftJoin", "orderBy", "limit", "offset"]) {
+    for (const method of ["from", "where", "leftJoin", "orderBy", "limit", "offset", "for"]) {
       chain[method] = vi.fn(() => chain);
     }
     chain["then"] = resolved.then.bind(resolved);

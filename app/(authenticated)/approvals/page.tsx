@@ -78,6 +78,8 @@ interface PageProps {
     view?: string;
     error?: string;
     success?: string;
+    warning?: string;
+    reason?: string;
     q?: string;
   }>;
 }
@@ -90,6 +92,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     view: viewParam,
     error: actionError,
     success: successCode,
+    warning: actionWarning,
     q: searchQuery,
   } = await searchParams;
   const actionSuccess = successCode ? APPROVAL_SUCCESS_MESSAGES[successCode] ?? null : null;
@@ -142,7 +145,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     typeFilter && typeFilter !== "all" ? typeFilter : undefined;
 
   // Load requests and stock balance rows for create-override modal in parallel.
-  const [requestData, stockRows] = await Promise.all([
+  const [requestData, stockRows, archivedRequestData] = await Promise.all([
     (async () => {
       try {
         return await listApprovalQueueRequests(db, {
@@ -166,6 +169,12 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
       }
     })(),
     listStockView(db).catch(() => [] as StockViewRow[]),
+    listApprovalQueueRequests(db, {
+      limit: 1,
+      offset: 0,
+      approvalType,
+      archived: true,
+    }).catch(() => ({ rows: [], total: 0 })),
   ]);
 
   const { rows, total } = requestData;
@@ -185,7 +194,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
   let metricCounts = {
     pending: visiblePending,
     expired: visibleExpired,
-    archived: showDeleted || showArchived ? total : 0,
+      archived: Math.max(archivedRequestData.total, showArchived ? total : 0),
     approved: visibleApproved,
   };
   try {
@@ -208,10 +217,6 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           sql`(${approvalRequests.status} = 'expired' OR (${approvalRequests.status} = 'pending' AND ${approvalRequests.expiryAt} <= ${now}))`,
         ),
       );
-    const [archivedRow] = await db
-      .select({ count: sql<string>`count(*)` })
-      .from(approvalRequests)
-      .where(sql`${approvalRequests.deletedAt} IS NOT NULL OR ${approvalRequests.status} <> 'pending'`);
     const [approvedRow] = await db
       .select({ count: sql<string>`count(*)` })
       .from(approvalRequests)
@@ -220,7 +225,7 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     metricCounts = {
       pending: Math.max(Number(pendingRow?.count ?? 0), visiblePending),
       expired: Math.max(Number(expiredRow?.count ?? 0), visibleExpired),
-      archived: Math.max(Number(archivedRow?.count ?? 0), showDeleted || showArchived ? total : 0),
+      archived: Math.max(archivedRequestData.total, showArchived ? total : 0),
       approved: Math.max(Number(approvedRow?.count ?? 0), visibleApproved),
     };
   } catch {
@@ -278,6 +283,14 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const result = await approveRequest(actionResolver, requestId, reason);
     if (result.ok) {
       revalidatePath("/approvals");
+      if (result.pickListId) {
+        revalidatePath("/inventory");
+        revalidatePath("/outgoing");
+        redirect(`/inventory?tab=pick-lists&pickListCreated=${encodeURIComponent(result.pickListId)}`);
+      }
+      if (result.fulfillmentError) {
+        redirect(`/approvals?tab=archived&success=request_approved&warning=fifo_pick_list_not_created&reason=${encodeURIComponent(result.fulfillmentError)}`);
+      }
       redirect("/approvals?tab=archived&success=request_approved");
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
@@ -411,6 +424,11 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
           className="flex items-start gap-3 rounded-xl border border-status-available/30 bg-status-available/10 p-4 font-body text-body-sm text-status-available"
         >
           <span>{actionSuccess}</span>
+        </div>
+      )}
+      {actionWarning === "fifo_pick_list_not_created" && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-status-pending/40 bg-status-pending/10 p-4 font-body text-body-sm text-on-surface">
+          <span>FIFO override approved, but stock changed before the Pick List could be created. Review current stock and submit a new Pick List request.</span>
         </div>
       )}
 

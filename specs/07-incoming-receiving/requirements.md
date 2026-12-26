@@ -17,7 +17,8 @@ Updated: 2026-12-17
 1. WRR is the expected shipment record, organized by item/WRR line and expected base-unit quantity. It contains source Organization, item/customer codes, lot reference when known, UOM/SPQ snapshot, regulatory/commercial references, and CIPL evidence.
 2. CIPL import populates a reviewable draft only. Unknown/ambiguous item mapping, invalid UOM/SPQ, unresolved lot, and quantity discrepancies remain explicit; no silent row dropping or stock mutation.
 3. WRR creation generates no pallet identity and no available inventory. Source Organization, Inventory Model, actor scope, and active item mappings are checked server-side.
-4. Supplier advance-notice intake remains owned by Spec 22. Its `WAN:<uuid>` identifier is not a warehouse stock identity.
+4. After successful WRR creation, the user SHALL land on the WRRs work-queue tab and see a confirmation summary identifying the created WRR and its shipment context. The new WRR SHALL remain available in the normal queue for review and receiving.
+5. Supplier advance-notice intake remains owned by Spec 22. Its `WAN:<uuid>` identifier is not a warehouse stock identity.
 
 ### R2. Actual receiving and pallet manifests
 

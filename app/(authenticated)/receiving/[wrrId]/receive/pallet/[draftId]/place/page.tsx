@@ -27,7 +27,6 @@ import { StorageAllocationEditor } from "./StorageAllocationEditor";
 import { getPalletDraftsNeedingLocations } from "@/lib/db/queries/receiving-pallet-allocation-progress";
 import { assessReceivingLocation } from "@/lib/receiving/location-recommendations";
 import { countUngroupedCartons } from "@/lib/receiving/pallet-progress";
-import { packReceivingCartons } from "@/lib/receiving/pallet-capacity";
 
 const messages: Record<string, string> = {
   forbidden: "You do not have access to confirm this pallet. Return to the Receiving queue or ask a supervisor for access.",
@@ -46,7 +45,7 @@ const messages: Record<string, string> = {
   pallet_count_exceeded: "That Storage position has reached its configured pallet limit. Choose another location or ask a supervisor to review its capacity.",
   location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
   schema_outdated: "Pallet placement needs a database update before it can be saved. Nothing was posted. Ask a supervisor to apply the receiving update, then retry.",
-  capacity_exceeded: "The carton dimensions, pallet height, weight, or Storage capacity exceed a verified limit. Review the item dimensions and pallet measurements, or choose another eligible Storage position.",
+  capacity_exceeded: "The pallet exceeds a verified carton-packing or Storage CBM limit. Review the pallet contents or choose a Storage position with enough CBM.",
   save_failed: "The location assignment could not be saved. Refresh the page and review the pallet's locations before trying again.",
   allocation_mismatch: "Assign every item and lot quantity exactly once across the selected Storage locations.",
   placement_mismatch: "The saved location or carton count changed. Review the placement details and submit again.",
@@ -127,7 +126,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     .innerJoin(items, eq(items.id, receivingPalletDraftContents.itemId))
     .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
     .where(eq(receivingPalletDraftAllocations.draftId, justConfirmed.id)) : [];
-  const palletCapacity = packReceivingCartons(contents.map((content) => ({ itemCode: content.itemCode, cartonCount: content.cartonCount, lengthCm: content.lengthCm == null ? null : Number(content.lengthCm), widthCm: content.widthCm == null ? null : Number(content.widthCm), heightCm: content.heightCm == null ? null : Number(content.heightCm), boxesPerPallet: content.boxesPerPallet })));
   const palletVerified = normalisePalletId(query.scannedPalletId ?? "") === normalisePalletId(draft.palletId);
   const editingAllocations = query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId);
   const destinationSelected = !editingAllocations && savedAllocations.length > 0;
@@ -213,18 +211,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         maxPalletCount: candidate.maxPalletCount, activePalletCount: Number(candidate.activePalletCount),
         stagedPalletCount: Number(candidate.stagedSinglePalletCount), requiredCbm, requiredCbmVerified,
       });
-      const palletLength = draft.measuredLengthCm == null ? 120 : Number(draft.measuredLengthCm);
-      const palletWidth = draft.measuredWidthCm == null ? 100 : Number(draft.measuredWidthCm);
-      const physicalLimitReason = !palletCapacity.ok
-        ? palletCapacity.error ?? "Carton dimensions cannot be verified."
-        : candidate.lengthCm != null && candidate.widthCm != null && !((palletLength <= Number(candidate.lengthCm) && palletWidth <= Number(candidate.widthCm)) || (palletWidth <= Number(candidate.lengthCm) && palletLength <= Number(candidate.widthCm)))
-          ? "The pallet footprint exceeds this Storage position's configured dimensions."
-          : candidate.maxStackHeightCm != null && palletCapacity.stackHeightCm > Number(candidate.maxStackHeightCm)
-            ? "The pallet exceeds this Storage position's configured stacking height."
-            : candidate.maxWeightKg != null && (draft.measuredWeightKg ?? draft.estimatedWeightKg) != null && Number(draft.measuredWeightKg ?? draft.estimatedWeightKg) > Number(candidate.maxWeightKg)
-              ? "The pallet exceeds this Storage position's configured weight limit."
-              : "";
-      return { ...candidate, maximum, occupied, ...assessment, reason: physicalLimitReason || assessment.reason, unavailable: assessment.disabled || Boolean(physicalLimitReason) };
+      return { ...candidate, maximum, occupied, ...assessment, unavailable: assessment.disabled };
     }).filter((candidate) => candidate.label)
       .sort((a, b) => a.recommendationRank - b.recommendationRank || b.remainingCbm - a.remainingCbm ||
         a.label!.localeCompare(b.label!, undefined, { numeric: true, sensitivity: "base" }));

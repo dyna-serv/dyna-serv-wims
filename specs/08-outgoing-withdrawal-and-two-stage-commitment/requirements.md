@@ -357,3 +357,15 @@ second approver System standing approval convention, 2026-12-25.
 
 Approval: Product Owner User, explicit implementation request, 2026-12-26;
 second approver System standing approval convention, 2026-12-26.
+
+## Approved amendment — FIFO approval creates the Pick List (2026-12-26)
+
+An approved FIFO override SHALL resume the exact saved generation payload and
+create its Pick List through `commitWithdrawal` after current stock and the
+one-time approval are revalidated. A successful commit SHALL appear in Open
+Queue and return the reviewer to that created list. If the authoritative
+recheck fails, preserve the recorded approval, explain that no Pick List was
+created, and require a fresh request against current stock.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-26; second approver System standing approval convention, 2026-12-26.

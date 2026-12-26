@@ -368,28 +368,6 @@ export async function commitReceivingPalletDraft(
       }
       for (const target of allocationLocations) {
         const requested = savedAllocations.filter((a) => String(a.location_id) === String(target.location_id)).reduce((sum, a) => sum + Number(a.carton_count) * Number(a.unit_cbm), 0);
-        if (target.length_cm != null && target.width_cm != null) {
-          const palletLength = measurements.measured_length_cm == null ? 120 : Number(measurements.measured_length_cm);
-          const palletWidth = measurements.measured_width_cm == null ? 100 : Number(measurements.measured_width_cm);
-          const locationLength = Number(target.length_cm), locationWidth = Number(target.width_cm);
-          const fits = (palletLength <= locationLength && palletWidth <= locationWidth) || (palletWidth <= locationLength && palletLength <= locationWidth);
-          if (!fits) return { ok: false as const, code: "capacity_exceeded" as const };
-        }
-        if (target.max_stack_height_cm != null && capacity.stackHeightCm > Number(target.max_stack_height_cm)) return { ok: false as const, code: "capacity_exceeded" as const };
-        if (target.max_weight_kg != null) {
-          const targetAllocations = savedAllocations.filter((a) => String(a.location_id) === String(target.location_id));
-          const allocatedContents = targetAllocations.map((allocation) => ({
-            allocation,
-            content: contents.find((candidate) => String(candidate.id) === String(allocation.draft_content_id)),
-          }));
-          const verifiedWeight = allocatedContents.every(({ content }) => content?.weight_kg != null);
-          if (measurements.measured_weight_kg != null && Number(measurements.measured_weight_kg) > Number(target.max_weight_kg)) {
-            return { ok: false as const, code: "capacity_exceeded" as const };
-          } else if (verifiedWeight) {
-            const allocatedWeight = allocatedContents.reduce((sum, { allocation, content }) => sum + Number(allocation.carton_count) * Number(content?.weight_kg), 0);
-            if (allocatedWeight > Number(target.max_weight_kg)) return { ok: false as const, code: "capacity_exceeded" as const };
-          }
-        }
         if (Number(target.max_cbm_capacity) > 0) {
           const occupied = (await runRows(tx, `SELECT
             COALESCE((SELECT sum(pc.carton_count*COALESCE(wi.unit_cbm,0)) FROM public.pallets p LEFT JOIN public.pallet_contents pc ON pc.pallet_id=p.id LEFT JOIN public.wrr_items wi ON wi.id=pc.wrr_item_id WHERE p.location_id=$1 AND p.status='active' AND NOT EXISTS (SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id)),0)

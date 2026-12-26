@@ -265,3 +265,22 @@ design system.
 
 Approval: Product Owner User, explicit request in conversation, 2026-12-24;
 second approver System standing approval convention, 2026-12-24.
+
+## FIFO approval detail and commit continuation — 2026-12-26
+
+The immutable FIFO request snapshot contains the validated Pick List request
+payload and recommended FIFO/FEFO allocation alongside the requested alternate
+source. The review panel presents both paths with lot, location, item codes,
+quantity, and available stock, then explains that approval triggers a fresh
+server recheck. A successful approval invokes the existing `commitWithdrawal`
+command with the saved payload and exact approval ID, then returns to the new
+Pick List in Open Queue. The command owns current stock validation, one-time
+approval consumption, and reservation creation. If current stock no longer
+matches, retain the decision and show that the Pick List was not created so a
+new request can be submitted. Legacy FIFO snapshots without the saved payload
+remain reviewable but cannot create a Pick List automatically.
+
+Reviewed current Apple HIG Layout, Lists and Tables, Disclosure Controls, and
+Accessibility with the WIMS design plan and local `/ui-ux-pro-max` review
+patterns. Applied as accessible responsive web patterns; no Apple-platform
+conformance is claimed.

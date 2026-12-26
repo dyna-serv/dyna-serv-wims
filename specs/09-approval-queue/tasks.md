@@ -218,3 +218,17 @@ Superseded by the Product Owner's 2026-12-19 Receiving Step 2 correction. No app
 
 Approval: Product Owner User, explicit request in conversation, 2026-12-24;
 second approver System standing approval convention, 2026-12-24.
+
+## Approved FIFO continuation task amendment (2026-12-26)
+
+- [x] Store the exact validated generation payload and recommended allocations
+      in each new FIFO override snapshot.
+- [x] Show recommended FIFO/FEFO and alternate source details in review,
+      with item codes, lots, locations, quantities, available stock, model,
+      and reason.
+- [x] After approval, invoke the authoritative Pick List generation command
+      with the saved payload and exact one-time approval ID.
+- [x] Return successful generation to the created Pick List in Open Queue and
+      explain a stock-change failure without claiming a Pick List exists.
+- [x] Product Owner approval — User, explicit instruction, 2026-12-26.
+- [x] Technical approval — System standing approval convention, 2026-12-26.

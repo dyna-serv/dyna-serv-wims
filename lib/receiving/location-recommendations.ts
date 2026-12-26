@@ -21,12 +21,15 @@ export type ReceivingFitAssessment = {
 /** UI recommendation; commit-time SQL revalidates active status and capacity. */
 export function assessReceivingLocation(input: ReceivingFitInput): ReceivingFitAssessment {
   const remainingCbm = Math.max(0, input.maximumCbm - input.occupiedCbm);
+  const occupiedPalletSlots = input.activePalletCount + input.stagedPalletCount;
   const cbmUnverified = !input.requiredCbmVerified || input.requiredCbm <= 0;
   const cbmInsufficient = !cbmUnverified && input.requiredCbm > remainingCbm + 1e-6;
   const reason = !input.isActive
     ? "Storage position is inactive."
     : input.isMerged
       ? "Storage position is a merged component and cannot receive pallets."
+      : input.maxPalletCount > 0 && occupiedPalletSlots >= input.maxPalletCount
+        ? `Location full — ${occupiedPalletSlots} of ${input.maxPalletCount} pallet slots occupied.`
       : input.maximumCbm <= 0
         ? "Storage capacity is not configured."
         : cbmUnverified

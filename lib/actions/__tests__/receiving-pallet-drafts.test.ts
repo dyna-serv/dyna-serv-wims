@@ -107,7 +107,7 @@ describe("updateReceivingPalletDraft", () => {
       statements.push({ sql: text, params: query.params ?? [] });
       if (text.includes("FROM public.receiving_pallet_drafts d JOIN public.wrr_documents")) return [{ id: draftId, wrr_id: "44444444-4444-4444-4444-444444444444", pallet_id: palletId, status: "staged", wrr_status: "receiving_in_progress" }];
       if (text.includes("FROM public.receiving_pallet_draft_contents WHERE draft_id=$1 FOR UPDATE")) return [{ id: "88888888-8888-4888-8888-888888888888", wrr_item_id: lineId, item_id: "66666666-6666-4666-8666-666666666666", lot_number: "99999", carton_count: 2 }];
-      if (text.includes("FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents")) return [{ item_id: "66666666-6666-4666-8666-666666666666", lot_number: "99999", expected_carton_count: 10, expected_qty: 10000, committed_at: null, spq: 1000, is_active: true, default_supplier_party_id: "party", vendor_party_id: "party", length_cm: 30, width_cm: 30, height_cm: 20, boxes_per_pallet: 10, code: "MAT-A" }];
+      if (text.includes("FROM public.wrr_items wi JOIN public.items i ON i.id=wi.item_id JOIN public.wrr_documents")) return [{ item_id: "66666666-6666-4666-8666-666666666666", lot_number: "99999", expected_carton_count: 10, expected_qty: 10000, committed_at: null, spq: 1000, is_active: true, organization_party_id: "party", vendor_party_id: "party", length_cm: 30, width_cm: 30, height_cm: 20, boxes_per_pallet: 10, code: "MAT-A" }];
       if (text.includes("other_staged")) return [{ committed: 1, other_staged: 2 }];
       if (text.includes(" cbm,CASE")) return [{ cbm: 0.6, weight: null }];
       return [];
@@ -121,7 +121,7 @@ describe("updateReceivingPalletDraft", () => {
 });
 
 describe("saveReceivingPalletDraftAllocations location IDs", () => {
-  it("accepts a canonical location UUID for a 0.26 CBM allocation at a 165 CBM position", async () => {
+  it("accepts a 1.31 CBM pallet when a location has 164.33 CBM remaining", async () => {
     const { saveReceivingPalletDraftAllocations } = await import("../receiving-pallet-drafts");
     const draftId = "22222222-2222-2222-2222-222222222222";
     const contentId = "55555555-5555-5555-5555-555555555555";
@@ -133,14 +133,14 @@ describe("saveReceivingPalletDraftAllocations location IDs", () => {
       statements.push({ sql: text, params: query.params ?? [] });
       if (text.includes("FROM public.receiving_pallet_drafts WHERE id=$1 FOR UPDATE")) return [{ id: draftId, status: "staged", wrr_id: "44444444-4444-4444-4444-444444444444", pallet_id: palletId }];
       if (text.includes("receiving_fit_snapshot")) return [];
-      if (text.includes("FROM public.receiving_pallet_draft_contents dc")) return [{ id: contentId, wrr_item_id: "77777777-7777-4777-8777-777777777777", item_id: "88888888-8888-4888-8888-888888888888", lot_number: "99999", carton_count: 2, quantity: 2000, spq_snapshot: 1000, code: "MAT-A", unit_cbm: 0.13 }];
+      if (text.includes("FROM public.receiving_pallet_draft_contents dc")) return [{ id: contentId, wrr_item_id: "77777777-7777-4777-8777-777777777777", item_id: "88888888-8888-4888-8888-888888888888", lot_number: "99999", carton_count: 10, quantity: 20, spq_snapshot: 2, code: "MAT-A", unit_cbm: 0.131 }];
       if (text.includes("SELECT id,label,is_active,location_type,max_cbm_capacity FROM public.locations WHERE id=$1")) return [{ id: locationId, label: "A07-1", is_active: true, location_type: "storage", max_cbm_capacity: 165 }];
       if (text.includes("SELECT max_cbm_capacity FROM public.locations")) return [{ max_cbm_capacity: 165 }];
-      if (text.includes("AS cbm")) return [{ cbm: 0 }];
+      if (text.includes("AS cbm")) return [{ cbm: 0.67 }];
       return [];
     });
-    const result = await saveReceivingPalletDraftAllocations(resolver, { draftId, allocations: [{ draftContentId: contentId, locationId, cartonCount: 2 }] }, deps);
-    expect(result).toMatchObject({ ok: true, allocations: [{ locationLabel: "A07-1", cartonCount: 2 }] });
+    const result = await saveReceivingPalletDraftAllocations(resolver, { draftId, allocations: [{ draftContentId: contentId, locationId, cartonCount: 10 }] }, deps);
+    expect(result).toMatchObject({ ok: true, allocations: [{ locationLabel: "A07-1", cartonCount: 10 }] });
     expect(statements.some((entry) => entry.sql.includes("WHERE id=$1") && entry.params.includes(locationId))).toBe(true);
     expect(statements.some((entry) => entry.sql.startsWith("INSERT INTO public.receiving_pallet_draft_allocations") && entry.params.includes(locationId))).toBe(true);
   });
