@@ -10,6 +10,7 @@ import { db } from "@/lib/db/client";
 import { getPalletMonitoringDetail } from "@/lib/db/queries/pallet-monitoring";
 import { requirePermission } from "@/lib/rbac/guard";
 import { withdrawalValidationMessages } from "@/lib/ui/user-messages";
+import { deleteUnsubmittedPickList } from "@/lib/actions/delete-unsubmitted-pick-list";
 
 export async function lookupPalletForScan(palletId: string) {
   const code = palletId.trim();
@@ -96,6 +97,22 @@ export async function createApprovedPickList(formData: FormData): Promise<void> 
   revalidatePath("/outgoing");
   revalidatePath("/approvals");
   redirect(`/inventory?tab=pick-lists&pickListCreated=${encodeURIComponent(result.pickListId)}`);
+}
+
+export async function deleteUnsubmittedPickListFromInventory(formData: FormData): Promise<void> {
+  const pickListId = String(formData.get("pickListId") ?? "");
+  const result = await deleteUnsubmittedPickList(await createPageResolver(), pickListId);
+  revalidatePath("/inventory");
+  revalidatePath("/pick-lists");
+  revalidatePath("/outgoing");
+  if (!result.ok) {
+    const errorCode = result.error === "approval_started" ? "delete_approval_started"
+      : result.error === "physical_work_started" ? "delete_work_started"
+        : result.error === "reservation_changed" ? "delete_reservation_changed"
+          : result.error === "forbidden" ? "delete_forbidden" : "delete_unavailable";
+    redirect(`/inventory?tab=pick-lists&pickListError=${errorCode}`);
+  }
+  redirect("/inventory?tab=pick-lists&pickListView=deleted");
 }
 
 export async function markPickListReadyForDispatch(formData: FormData): Promise<void> {

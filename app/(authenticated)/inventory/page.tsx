@@ -21,7 +21,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, Download, ArrowLeftRight, FileText, Check, ShieldCheck } from "@/components/ui/icons";
+import { CheckCircle2, Download, ArrowLeftRight, FileText, Check } from "@/components/ui/icons";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
@@ -105,6 +105,26 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       primary: "The selected stock is no longer available for this Organization and location.",
       next: "Refresh inventory, select the current FIFO location, and try again.",
     },
+    delete_approval_started: {
+      primary: "This Pick List has an approval request and can no longer be deleted.",
+      next: "Use the approval history to review its status.",
+    },
+    delete_work_started: {
+      primary: "Physical work has started for this Pick List, so it cannot be deleted.",
+      next: "Continue the existing workflow from Outgoing.",
+    },
+    delete_reservation_changed: {
+      primary: "The stock reservation changed before the Pick List could be deleted.",
+      next: "Refresh the queue and review the current reservation.",
+    },
+    delete_forbidden: {
+      primary: "Your account does not have permission to delete this Pick List.",
+      next: "Ask an administrator for access.",
+    },
+    delete_unavailable: {
+      primary: "This Pick List is no longer an editable draft.",
+      next: "Refresh the queue to see its current status.",
+    },
     pick_list_schema_outdated: {
       primary: "The Pick List could not be created because the database needs the latest Pick List update. No stock was reserved.",
       next: "Ask an administrator to apply the update, then try again.",
@@ -138,11 +158,12 @@ export default async function InventoryPage({ searchParams }: PageProps) {
   const resolver = await createPageResolver();
 
   // Gate: pick_list.read required for all tabs on this hub.
-  const [permResult, countPermission, inventoryPermission, generatePermission] = await Promise.all([
+  const [permResult, countPermission, inventoryPermission, generatePermission, executePermission] = await Promise.all([
     requirePermission(resolver, "pick_list.read"),
     activeTab === "stock-count" ? requirePermission(resolver, "cycle_count.view") : Promise.resolve(null),
     requirePermission(resolver, "inventory.read"),
     activeTab === "pick-lists" ? requirePermission(resolver, "pick_list.generate") : Promise.resolve(null),
+    activeTab === "pick-lists" ? requirePermission(resolver, "pick_list.execute") : Promise.resolve(null),
   ]);
   if (activeTab === "stock-count" && countPermission?.kind !== "authorized") {
     notFound();
@@ -156,6 +177,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
     permResult.context.activeRoleKeys.includes("administrator");
 
   const canGenerate = generatePermission?.kind === "authorized";
+  const canManageDrafts = executePermission?.kind === "authorized";
 
   return (
     <PageContainer className={floorParity.floorPage}>
@@ -209,7 +231,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       {pickListError && (
         <WorkflowState
           kind="error"
-          title="Pick list was not created"
+          title={pickListError.startsWith("delete_") ? "Pick List was not deleted" : "Pick list was not created"}
           description={`${pickListErrorMessages[pickListError]?.primary ?? `Request could not be completed (${pickListError.replaceAll(",", ", ")}).`} ${pickListErrorMessages[pickListError]?.next ?? "Review the current Organization and available quantity, then try again."}`}
           actionLabel="Refresh inventory"
           actionHref="/inventory"
@@ -234,6 +256,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
           createdPickListId={pickListCreated}
           view={pickListView === "deleted" ? "deleted" : pickListView === "archived" ? "archived" : "open"}
           canGenerate={canGenerate}
+          canManageDrafts={canManageDrafts}
         />
       ) : activeTab === "stock-count" ? (
         <StockCountTabSection countId={countId} error={countError} />
@@ -445,7 +468,7 @@ function groupStockByItem(rows: StockViewRow[]): GroupedItem[] {
 
 // ─── Pick Lists tab ───────────────────────────────────────────────────────────
 
-async function PickListsTab({ createdPickListId, view, canGenerate }: { createdPickListId?: string; view: "open" | "archived" | "deleted"; canGenerate: boolean }) {
+async function PickListsTab({ createdPickListId, view, canGenerate, canManageDrafts }: { createdPickListId?: string; view: "open" | "archived" | "deleted"; canGenerate: boolean; canManageDrafts: boolean }) {
   const isDeleted = view === "deleted";
   const isArchived = view === "archived";
   const { rows, total } = await listPickLists(db, {
@@ -535,13 +558,6 @@ async function PickListsTab({ createdPickListId, view, canGenerate }: { createdP
                         <FileText size={14} />
                         <span>View PDF</span>
                       </Link>
-                      <Link
-                        href={`/pick-lists/${createdPickListId}/pick`}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 font-label text-label-sm font-bold text-surface-white shadow-xs hover:bg-primary/90 active:scale-[0.98] transition-all"
-                      >
-                        <ShieldCheck size={14} />
-                        <span>Review &amp; Approve</span>
-                      </Link>
                     </div>
                   </div>
                 </div>
@@ -549,7 +565,7 @@ async function PickListsTab({ createdPickListId, view, canGenerate }: { createdP
             </AutoDismissNotice>
           )}
 
-          <ToPickQueue key={view} rows={rows} />
+          <ToPickQueue key={view} rows={rows} canManageDrafts={canManageDrafts} />
         </>
       )}
     </div>

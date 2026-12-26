@@ -1,5 +1,23 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-26 — Master Inventory Pick Lists tab compact queue
+
+Updated the embedded Master Inventory → Pick Lists queue (the surface shown in
+the product UI) to put Date / time first and keep the Pick List number as
+non-link text. Removed direct picking and approval actions from rows. Rows now
+show PDF, with Edit and Delete only for an unsubmitted draft that has no
+approval record. Delete still uses the existing guarded reservation-release
+command. The table keeps status and filters, uses compact icons and actions,
+and removes duplicate footer text.
+
+Reviewed Apple HIG Lists and Tables, Entering Data, and Accessibility guidance.
+Applied compact table hierarchy, clear timestamps, touch-sized actions, and
+accessible row controls using web patterns; no Apple-platform conformance is
+claimed.
+
+Product Owner direction: explicit instruction in conversation, 2026-12-26.
+System standing technical sign-off applies.
+
 ## 2026-12-26 — Edit role permissions in the existing access window
 
 The Roles & permissions window keeps built-in system roles protected. An
