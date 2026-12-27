@@ -471,7 +471,8 @@ export async function bulkConfigureWarehouseStoragePositions(input: z.input<type
     if (code === "22023") return { ok: false, error: "No Storage positions matched the scope, or the values need review. Refresh the layout and try again." };
     if (code === "23514") {
       const constraint = (error as { constraint?: string; cause?: { constraint?: string } }).constraint ?? (error as { cause?: { constraint?: string } }).cause?.constraint;
-      if (constraint === "storage_position_unverified") return { ok: false, error: "Some occupied positions need verified pallet measurements before their capacity can change. No changes were saved. Select 'Only update positions with no stock' to update the other positions." };
+      if (constraint === "storage_position_cbm_capacity") return { ok: false, error: "An occupied position contains more stock than the proposed capacity. No changes were saved. Increase its dimensions or select only empty positions." };
+      if (constraint === "storage_position_unverified") return { ok: false, error: "Some occupied positions need pallet weight or stacking measurements before those limits can change. No changes were saved." };
       return { ok: false, error: "One or more positions would violate current pallet capacity or fit. No changes were saved." };
     }
     console.error("Bulk Storage capacity update failed", error);

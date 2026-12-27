@@ -17,7 +17,7 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
   const [scope, setScope] = useState<Scope>(externalRackIds ? "racks" : "all");
   const [rackIds, setRackIds] = useState<string[]>(layout.racks.flatMap((rack) => rack.id ? [rack.id] : []));
   const [levelKeys, setLevelKeys] = useState<string[]>([]);
-  const [onlyEmpty, setOnlyEmpty] = useState(true);
+  const [onlyEmpty, setOnlyEmpty] = useState(false);
   const [replaceOverrides, setReplaceOverrides] = useState(false);
   const [recalculateCbm, setRecalculateCbm] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -76,7 +76,11 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
         maxPalletCount: parsedChanges.maxPalletCount ?? cell.maxPalletCount,
         maxStackHeightCm: parsedChanges.maxStackHeightCm === null ? null : parsedChanges.maxStackHeightCm ?? cell.maxStackHeightCm };
       if (recalculateCbm && after.lengthCm && after.widthCm && after.heightCm) after.maxCbm = Math.round(after.lengthCm * after.widthCm * after.heightCm / 1_000_000 * 10_000) / 10_000;
-      return { cell, after, row: cell.locationId ? rowById.get(cell.locationId) : undefined };
+      const row = cell.locationId ? rowById.get(cell.locationId) : undefined;
+      const currentCbm = row && row.totalUnits > 0 && row.occupiedCbm > 0
+        ? row.occupiedCbm : cell.activePalletCbm ?? 0;
+      const occupiedCbm = currentCbm + (cell.stagedPalletCbm ?? 0);
+      return { cell, after, row, occupiedCbm };
     });
     return { selected: selected.length, updated, skippedOverrides: replaceOverrides ? 0 : overridden.length,
       skippedOccupied: onlyEmpty ? occupied.length : 0, occupied, skipped: selected.length - targets.length };
@@ -86,6 +90,11 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
   function setField(name: string, value: string) { setFields((current) => ({ ...current, [name]: value })); setError(""); setConfirming(false); }
   const hasValidScope = selectedRackIds.length > 0 && (scope !== "levels" || levels.length > 0);
   const hasChanges = Object.keys(parsedChanges).length > 0;
+  const overCapacity = preview.updated.filter(({ after, occupiedCbm }) => {
+    const geometryCbm = after.lengthCm && after.widthCm && after.heightCm
+      ? after.lengthCm * after.widthCm * after.heightCm / 1_000_000 : Infinity;
+    return occupiedCbm > Math.min(after.maxCbm ?? Infinity, geometryCbm) + 0.0001;
+  });
 
   function save() {
     setError(""); setResultMessage("");
@@ -144,12 +153,13 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
     <div className="mt-4 rounded-lg border border-outline-variant bg-white p-3">
       <h5 className="text-sm font-semibold text-on-surface">Change preview</h5>
       <p className="mt-1 text-sm text-text-grey">{preview.updated.length} positions across {new Set(preview.updated.map(({ cell }) => cell.rack)).size} racks affected · {preview.skippedOverrides} custom overrides preserved · {preview.skippedOccupied} occupied positions excluded · {preview.selected} positions in scope</p>
-      {preview.updated.length > 0 && <div className="mt-2 max-h-56 overflow-auto text-xs"><table className="w-full text-left"><thead className="sticky top-0 bg-white text-text-grey"><tr><th className="p-1">Position</th><th className="p-1">Current</th><th className="p-1">After</th></tr></thead><tbody>{preview.updated.map(({ cell, after, row }) => <tr key={cell.id} className="border-t border-slate-100"><td className="p-1 font-mono">{cell.label}<span className="block font-sans text-text-grey">{Number(cell.activePalletCount ?? 0)} committed · {Number(cell.stagedPalletCount ?? 0)} staged · {row?.occupiedCbm.toFixed(2) ?? "—"} CBM occupied</span></td><td className="p-1">{cell.locationMaxCbm ?? "—"} CBM · {cell.locationLengthCm ?? "—"}×{cell.locationWidthCm ?? "—"}×{cell.locationHeightCm ?? "—"} cm · {cell.maxWeightKg ?? "—"} kg · {cell.maxPalletCount ?? "—"} pallets · {cell.maxStackHeightCm ?? "—"} cm stack</td><td className="p-1">{after.maxCbm ?? "—"} CBM · {after.lengthCm ?? "—"}×{after.widthCm ?? "—"}×{after.heightCm ?? "—"} cm · {after.maxWeightKg ?? "—"} kg · {after.maxPalletCount ?? "—"} pallets · {after.maxStackHeightCm ?? "—"} cm stack</td></tr>)}</tbody></table></div>}
+      {preview.updated.length > 0 && <div className="mt-2 max-h-56 overflow-auto text-xs"><table className="w-full text-left"><thead className="sticky top-0 bg-white text-text-grey"><tr><th className="p-1">Position</th><th className="p-1">Current</th><th className="p-1">After</th></tr></thead><tbody>{preview.updated.map(({ cell, after, occupiedCbm }) => <tr key={cell.id} className="border-t border-slate-100"><td className="p-1 font-mono">{cell.label}<span className="block font-sans text-text-grey">{Number(cell.activePalletCount ?? 0)} committed · {Number(cell.stagedPalletCount ?? 0)} staged · {occupiedCbm.toFixed(2)} CBM occupied</span></td><td className="p-1">{cell.locationMaxCbm ?? "—"} CBM · {cell.locationLengthCm ?? "—"}×{cell.locationWidthCm ?? "—"}×{cell.locationHeightCm ?? "—"} cm · {cell.maxWeightKg ?? "—"} kg · {cell.maxPalletCount ?? "—"} pallets · {cell.maxStackHeightCm ?? "—"} cm stack</td><td className="p-1">{after.maxCbm ?? "—"} CBM · {after.lengthCm ?? "—"}×{after.widthCm ?? "—"}×{after.heightCm ?? "—"} cm · {after.maxWeightKg ?? "—"} kg · {after.maxPalletCount ?? "—"} pallets · {after.maxStackHeightCm ?? "—"} cm stack</td></tr>)}</tbody></table></div>}
       {onlyEmpty && preview.occupied.length > 0 && <p className="mt-2 text-xs text-amber-900">Excluded occupied positions: {preview.occupied.map((cell) => `${cell.label} (${cell.activePalletCount ?? 0} committed, ${cell.stagedPalletCount ?? 0} staged)`).join(" · ")}. The database rechecks all occupancy before save.</p>}
     </div>
     {error && <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
+    {overCapacity.length > 0 && <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{overCapacity.slice(0, 3).map(({ cell, occupiedCbm }) => `${cell.label} contains ${occupiedCbm.toFixed(4)} CBM`).join(" · ")}{overCapacity.length > 3 ? ` · ${overCapacity.length - 3} more` : ""}. Increase the proposed dimensions to fit this stock, or select only empty positions.</p>}
     {resultMessage && <p role="status" className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{resultMessage}</p>}
     {confirming && <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Apply the entered changes to {preview.updated.length} positions across {new Set(preview.updated.map(({ cell }) => cell.rack)).size} racks?</p>}
-    <div className="mt-4 flex justify-end gap-2">{confirming && <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface">Cancel</button>}<button type="button" disabled={isPending || !hasValidScope || !hasChanges || preview.updated.length === 0} onClick={confirming ? save : () => setConfirming(true)} className="min-h-11 rounded-lg bg-brand-navy px-4 text-sm font-semibold text-white disabled:opacity-50">{isPending ? "Saving…" : confirming ? "Confirm capacity changes" : "Review capacity changes"}</button></div>
+    <div className="mt-4 flex justify-end gap-2">{confirming && <button type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface">Cancel</button>}<button type="button" disabled={isPending || !hasValidScope || !hasChanges || preview.updated.length === 0 || overCapacity.length > 0} onClick={confirming ? save : () => setConfirming(true)} className="min-h-11 rounded-lg bg-brand-navy px-4 text-sm font-semibold text-white disabled:opacity-50">{isPending ? "Saving…" : confirming ? "Confirm capacity changes" : "Review capacity changes"}</button></div>
   </section>;
 }

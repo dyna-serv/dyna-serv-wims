@@ -5,7 +5,7 @@ import type { LocationMapRow } from "@/lib/db/queries/locations";
 
 type LayoutDb = { execute: (query: ReturnType<typeof sql>) => Promise<unknown> };
 
-export type SavedMapCell = WarehouseMapCell & { id: string | null; locationId: string | null; isDisabled: boolean; lengthCm?: number | null; widthCm?: number | null; heightCm?: number | null; maxCbmOverride?: number | null; locationLengthCm?: number | null; locationWidthCm?: number | null; locationHeightCm?: number | null; locationMaxCbm?: number | null; maxWeightKg?: number | null; maxPalletCount?: number; maxStackHeightCm?: number | null; activePalletCount?: number; stagedPalletCount?: number };
+export type SavedMapCell = WarehouseMapCell & { id: string | null; locationId: string | null; isDisabled: boolean; lengthCm?: number | null; widthCm?: number | null; heightCm?: number | null; maxCbmOverride?: number | null; locationLengthCm?: number | null; locationWidthCm?: number | null; locationHeightCm?: number | null; locationMaxCbm?: number | null; maxWeightKg?: number | null; maxPalletCount?: number; maxStackHeightCm?: number | null; activePalletCount?: number; stagedPalletCount?: number; activePalletCbm?: number; stagedPalletCbm?: number };
 export type SavedWarehouseLayout = {
   version: number;
   editingReady: boolean;
@@ -112,7 +112,21 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
       (SELECT COUNT(DISTINCT p.id)::integer FROM public.pallets p WHERE p.status='active' AND
         (p.location_id=l.id OR EXISTS(SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id AND a.location_id=l.id))) AS active_pallet_count,
       (SELECT COUNT(DISTINCT d.id)::integer FROM public.receiving_pallet_draft_allocations a
-        JOIN public.receiving_pallet_drafts d ON d.id=a.draft_id WHERE a.location_id=l.id AND d.status='staged') AS staged_pallet_count
+        JOIN public.receiving_pallet_drafts d ON d.id=a.draft_id WHERE a.location_id=l.id AND d.status='staged') AS staged_pallet_count,
+      COALESCE((SELECT sum(a.carton_count*a.unit_cbm) FROM public.pallet_location_allocations a
+        JOIN public.pallets p ON p.id=a.pallet_uuid WHERE a.location_id=l.id AND p.status='active'),0)
+        + COALESCE((SELECT sum(pc.carton_count*COALESCE(pc.unit_cbm_snapshot,wi.unit_cbm,0))
+          FROM public.pallets p JOIN public.pallet_contents pc ON pc.pallet_id=p.id
+          LEFT JOIN public.wrr_items wi ON wi.id=pc.wrr_item_id
+          WHERE p.location_id=l.id AND p.status='active'
+            AND NOT EXISTS (SELECT 1 FROM public.pallet_location_allocations a WHERE a.pallet_uuid=p.id)),0)
+        AS active_pallet_cbm,
+      COALESCE((SELECT sum(a.carton_count*a.unit_cbm) FROM public.receiving_pallet_draft_allocations a
+        JOIN public.receiving_pallet_drafts d ON d.id=a.draft_id
+        WHERE a.location_id=l.id AND d.status='staged'
+          AND NOT EXISTS (SELECT 1 FROM public.pallet_location_allocations ca
+            JOIN public.pallets cp ON cp.id=ca.pallet_uuid
+            WHERE ca.draft_id=d.id AND ca.location_id=l.id AND cp.status='active')),0) AS staged_pallet_cbm
     FROM public.warehouse_map_cells c
     JOIN public.warehouse_racks r ON r.id = c.rack_id AND r.is_active = true
     LEFT JOIN public.locations l ON l.id = c.location_id
@@ -123,6 +137,7 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
     location_length_cm: string | null; location_width_cm: string | null; location_height_cm: string | null;
     max_cbm_capacity: string | null; max_weight_kg: string | null; max_pallet_count: number; max_stack_height_cm: string | null;
     active_pallet_count: number; staged_pallet_count: number;
+    active_pallet_cbm: string | null; staged_pallet_cbm: string | null;
   }>;
   const mergeRows = await db.execute(sql`
     SELECT m.merged_location_id, l.label, count(*)::integer AS component_count
@@ -173,7 +188,8 @@ export async function getSavedWarehouseLayout(db: LayoutDb): Promise<SavedWareho
       locationMaxCbm: row.max_cbm_capacity === null ? null : Number(row.max_cbm_capacity),
       maxWeightKg: row.max_weight_kg === null ? null : Number(row.max_weight_kg), maxPalletCount: row.max_pallet_count,
       maxStackHeightCm: row.max_stack_height_cm === null ? null : Number(row.max_stack_height_cm),
-      activePalletCount: row.active_pallet_count, stagedPalletCount: row.staged_pallet_count };
+      activePalletCount: row.active_pallet_count, stagedPalletCount: row.staged_pallet_count,
+      activePalletCbm: Number(row.active_pallet_cbm ?? 0), stagedPalletCbm: Number(row.staged_pallet_cbm ?? 0) };
   });
   const levelDefaultRows = await db.execute(sql`SELECT rack_id,level_number,length_cm,width_cm,height_cm,max_cbm FROM public.warehouse_rack_level_defaults`) as Array<{rack_id:string;level_number:number;length_cm:string|null;width_cm:string|null;height_cm:string|null;max_cbm:string|null}>;
   const areaRows = await db.execute(sql`SELECT id,code,name,area_type,map_x,map_y,map_width,map_height,location_id FROM public.warehouse_areas WHERE is_active=true ORDER BY code`) as Array<{id:string;code:string;name:string;area_type:string;map_x:string;map_y:string;map_width:string;map_height:string;location_id:string|null}>;
