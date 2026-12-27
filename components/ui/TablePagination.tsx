@@ -108,11 +108,6 @@ export function TablePagination({
               onChange={(event) => {
                 const newSize = Number(event.target.value);
                 onPageSizeChange(newSize);
-                if (is0Indexed) {
-                  onPageChange(0);
-                } else {
-                  onPageChange(1);
-                }
               }}
               className="h-10 min-w-28 rounded-lg border border-border bg-surface-white px-3 pr-8 font-mono text-xs font-bold text-on-surface focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary"
             >

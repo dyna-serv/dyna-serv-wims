@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { parties, partyRoles, partyRbeClassifications, partyFlowRelationships, items, locations } from "@/lib/db/schema";
+import { parties, partyRoles, partyRbeClassifications, partyFlowRelationships, items, itemOrganizationLinks, locations } from "@/lib/db/schema";
 import { asc, eq } from "drizzle-orm";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
@@ -31,7 +31,20 @@ export async function GET(request: Request) {
 
   let rows: Array<Record<string, unknown>>;
   if (tab === "items") {
-    rows = (await db.select().from(items).orderBy(asc(items.code))) as Array<Record<string, unknown>>;
+    const [itemRows, linkRows] = await Promise.all([
+      db.select().from(items).orderBy(asc(items.code)),
+      db.select({ itemId: itemOrganizationLinks.itemId, organizationCode: parties.code })
+        .from(itemOrganizationLinks)
+        .innerJoin(parties, eq(parties.id, itemOrganizationLinks.partyId)),
+    ]);
+    const codesByItem = new Map<string, string[]>();
+    for (const link of linkRows) {
+      codesByItem.set(link.itemId, [...(codesByItem.get(link.itemId) ?? []), link.organizationCode]);
+    }
+    rows = itemRows.map((item) => ({
+      ...item,
+      organization_codes: (codesByItem.get(item.id) ?? []).join("|"),
+    })) as Array<Record<string, unknown>>;
   } else if (tab === "locations") {
     const [locationRows, layout] = await Promise.all([
       db.select().from(locations).orderBy(asc(locations.label)),

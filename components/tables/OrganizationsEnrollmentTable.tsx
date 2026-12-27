@@ -25,6 +25,7 @@ const ROLE_FILTER_OPTIONS = Object.entries(ROLE_BADGE_STYLES).map(([value, style
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
+import { EnrollmentMultiSelectFilter } from "./EnrollmentMultiSelectFilter";
 
 export function OrganizationsEnrollmentTable({
   data,
@@ -33,6 +34,8 @@ export function OrganizationsEnrollmentTable({
   pageIndex,
   pageSize,
   total,
+  selectedRoles = [],
+  availableRoles = [],
 }: {
   data: PartyListRow[];
   canManage?: boolean;
@@ -40,12 +43,25 @@ export function OrganizationsEnrollmentTable({
   pageIndex?: number;
   pageSize?: number;
   total?: number;
+  selectedRoles?: string[];
+  availableRoles?: string[];
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const tableSearch = useEnrollmentTableSearch(search);
   const { formatDate } = useFormatSettings();
+  const roleOptions = availableRoles.map((value) => ({
+    value,
+    label: ROLE_BADGE_STYLES[value]?.label ?? value.replace(/_/g, " "),
+  }));
+  const updateRoles = (values: string[]) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("role");
+    values.forEach((value) => params.append("role", value));
+    params.set("page", "1");
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
   const updatePagination = (next: PaginationState) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("page", String(next.pageIndex + 1));
@@ -211,6 +227,17 @@ export function OrganizationsEnrollmentTable({
       searchLabel="Search organizations"
       searchValue={tableSearch.searchValue}
       onSearchValueChange={tableSearch.onSearchValueChange}
+      compactFilterContent={(
+        <EnrollmentMultiSelectFilter
+          label="Business roles"
+          options={roleOptions}
+          selected={selectedRoles}
+          onChange={updateRoles}
+        />
+      )}
+      filterButtonAlwaysVisible
+      compactFilterActiveCount={selectedRoles.length}
+      onClearCompactFilters={() => updateRoles([])}
       {...(pageIndex !== undefined && pageSize !== undefined && total !== undefined ? {
         serverPagination: { pageIndex, pageSize, totalCount: total, onChange: updatePagination },
         pageSizeOptions: [10, 25, 50, 100],
@@ -225,9 +252,10 @@ export function OrganizationsEnrollmentTable({
         <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton
             data={data}
+            downloadUrl="/api/enrollment/export?tab=parties"
             filename="organizations_directory"
             sheetName="Organizations"
-            buttonLabel="Export loaded rows"
+            buttonLabel="Export all organizations"
             columns={[
               { header: "Code", key: "code" },
               { header: "Name", key: "name" },

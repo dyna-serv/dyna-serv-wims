@@ -63,6 +63,40 @@ Product Owner approval: User, explicit instruction in conversation,
 2026-12-26. Second approval: System standing technical approval convention,
 2026-12-26.
 
+## 2026-12-27 — Enrollment role and organization filters
+
+Added page-level multi-select filters to the Organizations and Material
+directories. Organization role choices are loaded from roles currently present
+in `party_roles`; filtering uses the existing server-side role relationship
+query. Material organization choices come from the complete linked
+organization set, include Unassigned, and filter through
+`item_organization_links` before pagination. Search, sorting, pagination,
+records, and database schema remain unchanged. The controls use labeled native
+checkboxes, keyboard focus, and bounded scrollable option lists.
+
+Reviewed Apple HIG Lists and Tables, Accessibility, Layout, and Design
+Principles, alongside the approved WIMS UI plan and the local
+`ui-ux-pro-max` guidance. Applied to responsive selection, visible focus,
+succinct labels, and table filtering as web patterns; no Apple-platform
+conformance is claimed.
+
+Product Owner approval: explicit implementation request, 2026-12-27. System
+standing technical approval convention applies.
+
+## 2026-12-27 — Table page size and complete enrollment exports
+
+The shared page-size selector now sends one size change; each owning table
+resets its page index. This fixes the conflicting updates that prevented 10,
+50, and 100 row selections from sticking. Existing bounded scrolling for
+pages above 25 rows remains in place. Organization and Material export menus
+now download the complete server export in CSV or Excel form, independent of
+the visible page; the Material export includes all linked organization codes.
+Reviewed the current Apple HIG Lists and Tables, Layout, and Accessibility
+topics for predictable controls, bounded scrolling, and clear export labels.
+
+Product Owner approval: explicit correction request, 2026-12-27. System
+standing technical approval convention applies.
+
 ## 2026-12-27 — Center date and status in Outgoing queues
 
 The Product Owner requested that Picking and Dispatch queue rows restore a

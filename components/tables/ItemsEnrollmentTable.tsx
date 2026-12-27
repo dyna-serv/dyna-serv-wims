@@ -10,6 +10,7 @@ import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
+import { EnrollmentMultiSelectFilter } from "./EnrollmentMultiSelectFilter";
 
 export function ItemsEnrollmentTable({
   data,
@@ -22,6 +23,7 @@ export function ItemsEnrollmentTable({
   categories,
   uoms,
   organizations,
+  selectedOrganizations = [],
 }: {
   data: ItemListRow[];
   canManage?: boolean;
@@ -32,7 +34,8 @@ export function ItemsEnrollmentTable({
   sorting: SortingState;
   categories: Array<{ id: string; name: string }>;
   uoms: string[];
-  organizations: Array<{ id: string; name: string }>;
+  organizations: Array<{ id: string; code: string; name: string }>;
+  selectedOrganizations?: string[];
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -45,6 +48,13 @@ export function ItemsEnrollmentTable({
       if (value === null || value === "") params.delete(key);
       else params.set(key, value);
     }
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+  const updateOrganizations = (values: string[]) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("org");
+    values.forEach((value) => params.append("org", value));
+    params.set("page", "1");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
   const columns = useMemo<ColumnDef<ItemListRow, unknown>[]>(() => [
@@ -205,6 +215,24 @@ export function ItemsEnrollmentTable({
       searchLabel="Search materials"
       searchValue={tableSearch.searchValue}
       onSearchValueChange={tableSearch.onSearchValueChange}
+      compactFilterContent={(
+        <EnrollmentMultiSelectFilter
+          label="Organizations"
+          searchable
+          options={[
+            { value: "__unassigned__", label: "Unassigned" },
+            ...organizations.map((organization) => ({
+              value: organization.id,
+              label: `${organization.code} — ${organization.name}`,
+            })),
+          ]}
+          selected={selectedOrganizations}
+          onChange={updateOrganizations}
+        />
+      )}
+      filterButtonAlwaysVisible
+      compactFilterActiveCount={selectedOrganizations.length}
+      onClearCompactFilters={() => updateOrganizations([])}
       initialPageSize={pageSize}
       pageSizeOptions={[10, 25, 50, 100]}
       serverPagination={{
@@ -258,9 +286,10 @@ export function ItemsEnrollmentTable({
         <div className="flex flex-wrap items-center gap-2">
           <ExportDataButton
             data={data}
+            downloadUrl="/api/enrollment/export?tab=items"
             filename="materials_catalog"
             sheetName="Materials"
-            buttonLabel="Export loaded rows"
+            buttonLabel="Export all materials"
             columns={[
               { header: "Material Code", key: "code" },
               { header: "Category", key: "categoryName" },

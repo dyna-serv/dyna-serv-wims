@@ -25,7 +25,7 @@ import { tabListClassName, tabTriggerClassName } from "@/components/ui/tabStyles
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
-import { listParties, listPartyOrganizationNames } from "@/lib/db/queries/parties";
+import { listParties, listPartyOrganizationNames, listPartyRoleValues } from "@/lib/db/queries/parties";
 import { getItemCategories, getItemUoms, listItemOrganizations, listItems } from "@/lib/db/queries/items";
 import { listLocationMapRows } from "@/lib/db/queries/locations";
 import { getSavedWarehouseLayout, withWarehouseMapCoordinates } from "@/lib/db/queries/warehouse-layout";
@@ -60,6 +60,8 @@ interface PageProps {
     view?: string;
     label?: string;
     id?: string;
+    role?: string | string[];
+    org?: string | string[];
   }>;
 }
 
@@ -74,7 +76,11 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
     view: viewParam,
     label: selectedLabel,
     id: selectedLocationId,
+    role: selectedRoleParams,
+    org: selectedOrganizationParams,
   } = await searchParams;
+  const selectedRoles = normalizeMultiParam(selectedRoleParams);
+  const selectedOrganizations = normalizeMultiParam(selectedOrganizationParams);
 
   const activeTab: TabKey =
     tabParam === "items" ? "items" :
@@ -120,7 +126,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
           href={`/api/enrollment/export?tab=${activeTab}`}
           className="inline-flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 font-label text-label text-on-surface transition-colors hover:bg-surface-variant focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
         >
-          Export current data
+          Export all data
         </Link>
       </div>
 
@@ -155,6 +161,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
           currentPage={currentPage}
           pageSize={pageSize}
           offset={offset}
+          selectedRoles={selectedRoles}
         />
       ) : activeTab === "items" ? (
         <ItemsTab
@@ -164,6 +171,7 @@ export default async function EnrollmentPage({ searchParams }: PageProps) {
           pageSizeParam={pageSizeParam}
           sortParam={sortParam}
           directionParam={directionParam}
+          selectedOrganizations={selectedOrganizations}
         />
       ) : (
         <LocationsTab
@@ -185,18 +193,21 @@ async function PartiesTab({
   currentPage,
   pageSize,
   offset,
+  selectedRoles,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
   currentPage: number;
   pageSize: number;
   offset: number;
+  selectedRoles: string[];
 }) {
-  const [canManage, { rows, total }] = await Promise.all([
+  const [canManage, { rows, total }, availableRoles] = await Promise.all([
     requirePermission(resolver, "parties.manage").then(
       (r) => r.kind === "authorized",
     ),
-    listParties(db, { search, limit: pageSize, offset }),
+    listParties(db, { search, limit: pageSize, offset, filters: selectedRoles.length ? [{ id: "roles", value: selectedRoles }] : [] }),
+    listPartyRoleValues(db),
   ]);
 
   return (
@@ -208,6 +219,8 @@ async function PartiesTab({
         pageIndex={currentPage - 1}
         pageSize={pageSize}
         total={total}
+        selectedRoles={selectedRoles}
+        availableRoles={availableRoles}
       />
     </div>
   );
@@ -221,6 +234,7 @@ async function ItemsTab({
   pageSizeParam,
   sortParam,
   directionParam,
+  selectedOrganizations,
 }: {
   resolver: Awaited<ReturnType<typeof createPageResolver>>;
   search?: string;
@@ -228,6 +242,7 @@ async function ItemsTab({
   pageSizeParam?: string;
   sortParam?: string;
   directionParam?: string;
+  selectedOrganizations: string[];
 }) {
   const [canManage, itemsReadResult] = await Promise.all([
     requirePermission(resolver, "items.manage").then(
@@ -255,7 +270,13 @@ async function ItemsTab({
   const sorting: SortingState = [{ id: sortId, desc: directionParam !== "asc" }];
   const offset = (currentPage - 1) * pageSize;
   const [{ rows, total }, categories, uoms, organizations] = await Promise.all([
-    listItems(db, { search, limit: pageSize, offset, sorting: sorting[0] }),
+    listItems(db, {
+      search,
+      limit: pageSize,
+      offset,
+      sorting: sorting[0],
+      filters: selectedOrganizations.length ? [{ id: "organizationId", value: selectedOrganizations }] : [],
+    }),
     getItemCategories(db),
     getItemUoms(db),
     listItemOrganizations(db),
@@ -274,9 +295,15 @@ async function ItemsTab({
         categories={categories}
         uoms={uoms}
         organizations={organizations}
+        selectedOrganizations={selectedOrganizations}
       />
     </div>
   );
+}
+
+function normalizeMultiParam(value?: string | string[]): string[] {
+  const values = value === undefined ? [] : Array.isArray(value) ? value : [value];
+  return [...new Set(values.map((entry) => entry.trim()).filter(Boolean))];
 }
 
 // ─── Locations tab ────────────────────────────────────────────────────────────

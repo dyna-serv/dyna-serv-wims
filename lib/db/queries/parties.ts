@@ -107,6 +107,15 @@ export async function listPartyOrganizationNames(db: DbLike): Promise<string[]> 
     .sort((left, right) => left.localeCompare(right));
 }
 
+/** Business roles currently present in the organization directory. */
+export async function listPartyRoleValues(db: DbLike): Promise<string[]> {
+  const rows = await db
+    .select({ role: partyRoles.role })
+    .from(partyRoles)
+    .orderBy(partyRoles.role);
+  return [...new Set((rows as Array<{ role: string }>).map(({ role }) => role))];
+}
+
 /** Active organizations that may be selected as an outbound recipient. */
 export async function listActiveEndCustomers(db: DbLike): Promise<Array<Pick<PartyListRow, "id" | "code" | "name">>> {
   const rows = await db

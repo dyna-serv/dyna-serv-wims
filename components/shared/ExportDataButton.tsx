@@ -12,6 +12,8 @@ export interface ExportColumnDef<T> {
 
 interface ExportDataButtonProps<T> {
   data: T[];
+  /** Server export containing the complete dataset, independent of the current page. */
+  downloadUrl?: string;
   filename: string;
   columns?: ExportColumnDef<T>[];
   sheetName?: string;
@@ -20,12 +22,15 @@ interface ExportDataButtonProps<T> {
 
 export function ExportDataButton<T extends object>({
   data,
+  downloadUrl,
   filename,
   columns,
   sheetName = "Sheet1",
   buttonLabel = "Export",
 }: ExportDataButtonProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -78,8 +83,22 @@ export function ExportDataButton<T extends object>({
     });
   }
 
-  function handleExportExcel() {
+  async function fetchFullExport(): Promise<string> {
+    const response = await fetch(downloadUrl!, { cache: "no-store" });
+    if (!response.ok) throw new Error("Export request failed");
+    return response.text();
+  }
+
+  async function handleExportExcel() {
+    setExportError(false);
+    setIsExporting(true);
     try {
+      if (downloadUrl) {
+        const csv = await fetchFullExport();
+        const wb = XLSX.read(csv, { type: "string" });
+        XLSX.writeFile(wb, `${filename}.xlsx`, { bookType: "xlsx" });
+        return;
+      }
       const exportRows = formatDataForExport();
       const ws = XLSX.utils.json_to_sheet(exportRows);
       const wb = XLSX.utils.book_new();
@@ -87,13 +106,27 @@ export function ExportDataButton<T extends object>({
       XLSX.writeFile(wb, `${filename}.xlsx`, { bookType: "xlsx" });
     } catch (err) {
       console.error("Failed to export Excel file:", err);
+      setExportError(true);
     } finally {
       setIsOpen(false);
+      setIsExporting(false);
     }
   }
 
-  function handleExportCsv() {
+  async function handleExportCsv() {
+    setExportError(false);
+    setIsExporting(true);
     try {
+      if (downloadUrl) {
+        const csv = await fetchFullExport();
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${filename}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
+      }
       const exportRows = formatDataForExport();
       const ws = XLSX.utils.json_to_sheet(exportRows);
       const wb = XLSX.utils.book_new();
@@ -101,8 +134,10 @@ export function ExportDataButton<T extends object>({
       XLSX.writeFile(wb, `${filename}.csv`, { bookType: "csv" });
     } catch (err) {
       console.error("Failed to export CSV file:", err);
+      setExportError(true);
     } finally {
       setIsOpen(false);
+      setIsExporting(false);
     }
   }
 
@@ -111,20 +146,21 @@ export function ExportDataButton<T extends object>({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        disabled={data.length === 0}
+        disabled={isExporting || (!downloadUrl && data.length === 0)}
         aria-haspopup="true"
         aria-expanded={isOpen}
         className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-brand-navy focus:outline-hidden focus:ring-2 focus:ring-brand-navy disabled:cursor-not-allowed disabled:opacity-50 transition-all"
       >
         <Download size={14} className="text-slate-500" />
-        <span>{buttonLabel}</span>
+        <span>{isExporting ? "Exporting..." : buttonLabel}</span>
         <ChevronDown size={13} className={`text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
       </button>
 
+      {exportError && <p role="alert" className="mt-1 text-xs text-red-700">Export could not be downloaded. Try again.</p>}
       {isOpen && (
         <div className="absolute right-0 z-50 mt-1.5 w-48 origin-top-right rounded-xl border border-slate-200 bg-white py-1.5 shadow-elevation-2 animate-in fade-in zoom-in-95">
           <div className="px-3 py-1 border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Export {data.length} records
+            {downloadUrl ? "Export all records" : `Export ${data.length} records`}
           </div>
           <button
             type="button"
