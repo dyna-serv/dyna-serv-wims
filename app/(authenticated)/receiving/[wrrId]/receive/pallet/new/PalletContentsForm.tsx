@@ -31,7 +31,7 @@ type SelectedRow = { wrrItemId: string; itemId: string; lotNumber: string; ipNum
 const controlClass = "box-border min-h-12 min-w-0 w-full max-w-full rounded-lg border border-outline-variant bg-surface-white px-3 font-body text-body-md text-on-surface focus:border-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 const labelClass = "block min-h-6 font-label text-body-md font-semibold text-text-grey";
 
-export function PalletContentsForm({ lines, save, discard, requestId, totalPalletsCreated = 0, carryForwardIpNumber = null, initialContents = [], editDraftId }: { lines: Line[]; save: (data: FormData) => Promise<void>; discard?: (data: FormData) => Promise<void>; requestId?: string; totalPalletsCreated?: number; carryForwardIpNumber?: string | null; initialContents?: SelectedRow[]; editDraftId?: string }) {
+export function PalletContentsForm({ lines, save, discard, requestId, totalPalletsCreated = 0, carryForwardIpNumber = null, initialContents = [], editDraftId, maxSingleLocationCbm = 0 }: { lines: Line[]; save: (data: FormData) => Promise<void>; discard?: (data: FormData) => Promise<void>; requestId?: string; totalPalletsCreated?: number; carryForwardIpNumber?: string | null; initialContents?: SelectedRow[]; editDraftId?: string; maxSingleLocationCbm?: number }) {
   const [selected, setSelected] = useState<SelectedRow[]>(initialContents);
   const [sharedIpNumber, setSharedIpNumber] = useState(carryForwardIpNumber ?? initialContents.find((row) => row.ipNumber)?.ipNumber ?? null);
   const [search, setSearch] = useState("");
@@ -130,7 +130,7 @@ export function PalletContentsForm({ lines, save, discard, requestId, totalPalle
           </section>
 
         </div>
-        <aside className="min-w-0 lg:sticky lg:top-5"><ReceivingPalletPreview rows={visualizationRows} capacity={capacity} exceedsWrrQuantity={exceedsWrrQuantity} />{previewMessage && <p role="alert" className={`mt-2 rounded-lg px-3 py-2 font-body text-body-sm ${exceedsWrrQuantity || !dimensionsIncomplete ? "bg-rose-50 text-rose-900" : "bg-amber-50 text-amber-950"}`}>{previewMessage}</p>}</aside>
+        <aside className="min-w-0 lg:sticky lg:top-5"><ReceivingPalletPreview rows={visualizationRows} capacity={capacity} exceedsWrrQuantity={exceedsWrrQuantity} maxSingleLocationCbm={maxSingleLocationCbm} />{previewMessage && <p role="alert" className={`mt-2 rounded-lg px-3 py-2 font-body text-body-sm ${exceedsWrrQuantity || !dimensionsIncomplete ? "bg-rose-50 text-rose-900" : "bg-amber-50 text-amber-950"}`}>{previewMessage}</p>}</aside>
       </div>
 
       <details className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">

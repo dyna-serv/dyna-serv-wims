@@ -26,6 +26,10 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   if ((await requirePermission(resolver, "receiving.scan")).kind !== "authorized") notFound();
   const wrr = await getWrrDocument(db, wrrId);
   if (!wrr) notFound();
+  const [storageCapacitySummary] = await db.select({ maxSingleLocationCbm: sql<string | null>`MAX(${locations.maxCbmCapacity})` })
+    .from(locations)
+    .where(and(eq(locations.locationType, "storage"), eq(locations.isActive, true)));
+  const maxSingleLocationCbm = Number(storageCapacitySummary?.maxSingleLocationCbm ?? 0);
   // The last successful placement confirms the WRR in the same transaction.
   // Keep that success redirect on this page long enough to show the completion
   // receipt instead of bouncing straight to the WRR detail page.
@@ -223,7 +227,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
         })}</ul>
       </section>}
       {invalidLineCount > 0 && <p role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{invalidLineCount} WRR {invalidLineCount === 1 ? "line needs" : "lines need"} valid item and carton-packaging details before pallet grouping can continue. Review the WRR with a supervisor.</p>}
-      {(remainingCartons > 0 || editDraft) && <div className="mt-5"><PalletContentsForm lines={lines} save={save} discard={discard} requestId={requestId} totalPalletsCreated={createdPalletRows.length} carryForwardIpNumber={priorIpRow[0]?.ipNumber ?? null} initialContents={editRows.flatMap((row) => row.wrrItemId ? [{ wrrItemId: row.wrrItemId, itemId: row.itemId, lotNumber: row.lotNumber, ipNumber: row.ipNumber ?? "", cartonCount: row.cartonCount }] : [])} editDraftId={editDraft?.id ?? undefined} /></div>}
+      {(remainingCartons > 0 || editDraft) && <div className="mt-5"><PalletContentsForm lines={lines} save={save} discard={discard} requestId={requestId} totalPalletsCreated={createdPalletRows.length} carryForwardIpNumber={priorIpRow[0]?.ipNumber ?? null} initialContents={editRows.flatMap((row) => row.wrrItemId ? [{ wrrItemId: row.wrrItemId, itemId: row.itemId, lotNumber: row.lotNumber, ipNumber: row.ipNumber ?? "", cartonCount: row.cartonCount }] : [])} editDraftId={editDraft?.id ?? undefined} maxSingleLocationCbm={maxSingleLocationCbm} /></div>}
       {remainingCartons === 0 && stagedDraftRows.length === 0 && !receivingComplete && invalidLineCount === 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4" role="status"><h2 className="font-semibold">Receiving needs review</h2><p className="mt-1 text-sm">The WRR quantities do not reconcile with saved pallet records. Nothing was marked complete. Refresh the WRR or ask a supervisor to reconcile the saved receiving records.</p></section>}
     </ReceivingPageLayout>
   );

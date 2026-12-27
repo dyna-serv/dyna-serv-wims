@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CartonPlacement, PalletCapacityResult } from "@/lib/receiving/pallet-capacity";
 import type { PalletVisualizationRow } from "./PalletVisualization";
 
@@ -8,26 +8,58 @@ const cardboard = ["#c99b6b", "#c29160", "#d0a477", "#b98759", "#c79a6b", "#b98e
 const project = (x: number, y: number, z: number): [number, number] => [(x - y) * 0.9, (x + y) * 0.38 - z * 1.1];
 const polygon = (...corners: Array<[number, number, number]>) => corners.map(([x, y, z]) => project(x, y, z).join(",")).join(" ");
 
-export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = false }: { rows: PalletVisualizationRow[]; capacity: PalletCapacityResult; exceedsWrrQuantity?: boolean }) {
+export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = false, maxSingleLocationCbm = 0 }: { rows: PalletVisualizationRow[]; capacity: PalletCapacityResult; exceedsWrrQuantity?: boolean; maxSingleLocationCbm?: number }) {
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
+  const [capacityWarningOpen, setCapacityWarningOpen] = useState(false);
+  const capacityWarningDialog = useRef<HTMLDialogElement>(null);
+  const previouslyExceededLocationCapacity = useRef(false);
   const cartons = rows.reduce((sum, row) => sum + Math.max(0, row.cartonCount), 0);
   const units = rows.reduce((sum, row) => sum + row.quantity, 0);
   const cbm = rows.reduce((sum, row) => sum + row.cartonCount * Number(row.unitCbm ?? 0), 0);
+  const exceedsSingleLocationCapacity = maxSingleLocationCbm > 0 && cbm > maxSingleLocationCbm + 1e-6;
+  useEffect(() => {
+    if (exceedsSingleLocationCapacity && !previouslyExceededLocationCapacity.current) setCapacityWarningOpen(true);
+    previouslyExceededLocationCapacity.current = exceedsSingleLocationCapacity;
+  }, [exceedsSingleLocationCapacity]);
+  useEffect(() => {
+    const dialog = capacityWarningDialog.current;
+    if (!dialog) return;
+    if (capacityWarningOpen && !dialog.open) dialog.showModal();
+    if (!capacityWarningOpen && dialog.open) dialog.close();
+  }, [capacityWarningOpen]);
   const colors = new Map([...new Set(rows.map((row) => row.itemCode))].map((code, index) => [code, cardboard[index % cardboard.length]]));
   const patternPrefix = useId().replace(/:/g, "");
   const cartonPatternIds = new Map([...colors.keys()].map((code, index) => [code, `${patternPrefix}-cartonKraft${index}`]));
   const placements = capacity.placements.slice().sort((a, b) => a.layer - b.layer || a.y - b.y || a.x - b.x);
   const { length, width } = capacity.footprintCm;
-  // Render the same measured placement coordinates and dimensions used by the
-  // existing fit calculation. The preview must not invent a display grid.
-  const stackHeight = capacity.stackHeightCm;
+  // Keep fit validation based on its measured placements, but use a consistent
+  // illustrative 3 × 3 grid in the preview: nine cartons on each visual layer.
+  const slotLength = length / 3;
+  const slotWidth = width / 3;
+  const visualLayerHeights: number[] = [];
+  const visualPlacements = placements.map((placement, index) => {
+    const layer = Math.floor(index / 9);
+    const position = index % 9;
+    visualLayerHeights[layer] = Math.max(visualLayerHeights[layer] ?? 0, placement.height);
+    const z = visualLayerHeights.slice(0, layer).reduce((sum, height) => sum + height, 0);
+    return {
+      ...placement,
+      x: (position % 3) * slotLength,
+      y: Math.floor(position / 3) * slotWidth,
+      z,
+      length: slotLength,
+      width: slotWidth,
+      layer,
+    };
+  });
+  const stackHeight = visualLayerHeights.reduce((sum, height) => sum + height, 0);
   const cartonPolygon = (...corners: Array<[number, number, number]>) => corners.map((corner) => project(...corner).join(",")).join(" ");
   const extent = [project(0, 0, stackHeight), project(length, 0, stackHeight), project(0, width, stackHeight), project(length, width, stackHeight), project(0, 0, -14), project(length, width, -14)];
   const xs = extent.map(([x]) => x), ys = extent.map(([, y]) => y);
   const minX = Math.min(...xs) - 18, minY = Math.min(...ys) - 16;
   const viewWidth = Math.max(...xs) - Math.min(...xs) + 36;
   const viewHeight = Math.max(...ys) - Math.min(...ys) + 32;
-  const layers = capacity.ok && placements.length ? Math.max(...placements.map((placement) => placement.layer)) + 1 : 0;
+  const layers = visualPlacements.length ? Math.max(...visualPlacements.map((placement) => placement.layer)) + 1 : 0;
   const incomplete = !capacity.ok && /length, width, and height are required/.test(capacity.error ?? "");
   const state = cartons === 0 ? "Empty pallet" : exceedsWrrQuantity ? "Exceeds WRR quantity" : incomplete ? "Dimensions incomplete" : capacity.ok ? "Fits on pallet" : "Exceeds pallet capacity";
   const stateClasses = cartons === 0 ? "bg-slate-100 text-slate-700" : exceedsWrrQuantity ? "bg-rose-50 text-rose-900" : incomplete ? "bg-amber-50 text-amber-900" : capacity.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900";
@@ -70,7 +102,7 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
           <polygon points={polygon([length, start, 0], [length, start + boardWidth, 0], [length, start + boardWidth, -8], [length, start, -8])} fill="#805937" stroke="#765232" strokeWidth=".7" />
         </g>;
       })}
-      {placements.map((box: CartonPlacement, index) => {
+      {visualPlacements.map((box: CartonPlacement, index) => {
         const x = box.x, y = box.y, z = box.z, l = box.length, w = box.width, h = box.height;
         const dimmed = selectedItem !== null && selectedItem !== box.itemCode;
         const cartonPattern = `url(#${cartonPatternIds.get(box.itemCode) ?? "cartonKraft0"})`;
@@ -85,9 +117,16 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
         </g>;
       })}
     </svg>
-    {capacity.ok && layers > 0 && <p role="status" className="mt-2 text-center text-xs font-medium text-slate-700">{layers} {layers === 1 ? "layer" : "layers"} / {capacity.stackHeightCm.toFixed(1)} cm stack height</p>}
+    {capacity.ok && layers > 0 && <p role="status" className="mt-2 text-center text-xs font-medium text-slate-700">{layers} {layers === 1 ? "layer" : "layers"} / {stackHeight.toFixed(1)} cm illustrated stack height</p>}
     {cartons === 0 && <p className="mt-2 text-center text-sm text-slate-600">Add a WRR line to build this pallet.</p>}
     {rows.length > 1 && <div className="mt-2 flex flex-wrap gap-2" aria-label="Highlight material cartons">{[...colors].map(([code, color]) => <button key={code} type="button" aria-pressed={selectedItem === code} onClick={() => setSelectedItem(selectedItem === code ? null : code)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 px-3 text-xs font-semibold text-brand-navy focus-visible:ring-2 focus-visible:ring-brand-navy"><span className="size-3 rounded-full" style={{ backgroundColor: color }} />{code}</button>)}</div>}
-    <p className="mt-3 text-xs text-slate-600">Pallet surface: {length} × {width} cm. Carton size and placement reflect the measured Data Management dimensions.</p>
+    <p className="mt-3 text-xs text-slate-600">Pallet surface: {length} × {width} cm. Visualization only; fit validation uses measured carton dimensions.</p>
+    <dialog ref={capacityWarningDialog} aria-labelledby="pallet-location-capacity-title" aria-describedby="pallet-location-capacity-description" onClose={() => setCapacityWarningOpen(false)} className="fixed inset-0 m-auto w-[min(28rem,calc(100%-2rem))] rounded-xl border border-amber-300 bg-white p-0 text-on-surface shadow-2xl backdrop:bg-slate-950/40">
+      <div className="p-4 sm:p-5">
+        <h2 id="pallet-location-capacity-title" className="font-heading text-lg font-bold">This pallet may need split storage</h2>
+        <p id="pallet-location-capacity-description" className="mt-2 text-sm leading-6 text-slate-700">This pallet needs {cbm.toFixed(2)} CBM. The largest active Storage location is configured for {maxSingleLocationCbm.toFixed(2)} CBM before current stock. It cannot fit in one location at that capacity. You can continue building it, then split the cartons across locations with enough available CBM.</p>
+        <div className="mt-4 flex justify-end"><button type="button" autoFocus onClick={() => capacityWarningDialog.current?.close()} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Continue building</button></div>
+      </div>
+    </dialog>
   </section>;
 }

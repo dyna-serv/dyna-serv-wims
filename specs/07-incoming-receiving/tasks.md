@@ -70,6 +70,14 @@ remain out of Receiving.
 - [x] Product/Operations Lead approval — User, explicit direction in chat, 2026-12-26.
 - [x] Technical approval — System standing approval convention, 2026-12-26.
 
+## Receiving pallet-build storage-capacity warning — 2026-12-27 (Approved)
+
+- [x] While building a pallet, show a compact warning when its CBM exceeds the largest configured active Storage location's CBM capacity.
+- [x] Explain that the pallet may need its cartons split across Storage locations; allow building to continue while preserving destination-specific CBM blocking and commit validation.
+- [x] Preserve server-side CBM validation and inventory quantities.
+- [x] Product/Operations Lead approval — User, explicit implementation request, 2026-12-27.
+- [x] Technical approval — System standing approval convention, 2026-12-27.
+
 ## Sign-off
 
 - Product/Operations Lead: User, 2026-12-17.
