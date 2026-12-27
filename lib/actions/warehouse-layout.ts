@@ -454,7 +454,7 @@ export async function bulkConfigureWarehouseStoragePositions(input: z.input<type
       const db = tx.db as { execute: (query: ReturnType<typeof sql>) => Promise<Array<{ result: { version: number; updatedCount: number; skippedOverrides: number } }>> };
       const rows = await db.execute(sql`
         SELECT public.bulk_configure_warehouse_storage_positions(
-          ${data.expectedVersion}, ${data.rackIds}::uuid[], ${JSON.stringify(data.levels)}::jsonb,
+          ${data.expectedVersion}, ARRAY[${sql.join(data.rackIds.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[], ${JSON.stringify(data.levels)}::jsonb,
           ${data.onlyEmpty}, ${JSON.stringify(data.changes)}::jsonb, ${data.replaceOverrides}, ${data.recalculateCbm}
         ) AS result
       `);
@@ -469,7 +469,11 @@ export async function bulkConfigureWarehouseStoragePositions(input: z.input<type
     if (code === "40001") return { ok: false, error: "The layout changed. Review the latest version before applying capacity.", conflict: true };
     if (code === "42501") return { ok: false, error: "You do not have permission to change Storage capacity." };
     if (code === "22023") return { ok: false, error: "No Storage positions matched the scope, or the values need review. Refresh the layout and try again." };
-    if (code === "23514") return { ok: false, error: "One or more positions would violate current pallet capacity or fit. No changes were saved." };
+    if (code === "23514") {
+      const constraint = (error as { constraint?: string; cause?: { constraint?: string } }).constraint ?? (error as { cause?: { constraint?: string } }).cause?.constraint;
+      if (constraint === "storage_position_unverified") return { ok: false, error: "Some occupied positions need verified pallet measurements before their capacity can change. No changes were saved. Select 'Only update positions with no stock' to update the other positions." };
+      return { ok: false, error: "One or more positions would violate current pallet capacity or fit. No changes were saved." };
+    }
     console.error("Bulk Storage capacity update failed", error);
     return { ok: false, error: "Storage capacity could not be updated. No changes were saved. Try again or contact a supervisor." };
   }

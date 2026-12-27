@@ -17,7 +17,7 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
   const [scope, setScope] = useState<Scope>(externalRackIds ? "racks" : "all");
   const [rackIds, setRackIds] = useState<string[]>(layout.racks.flatMap((rack) => rack.id ? [rack.id] : []));
   const [levelKeys, setLevelKeys] = useState<string[]>([]);
-  const [onlyEmpty, setOnlyEmpty] = useState(false);
+  const [onlyEmpty, setOnlyEmpty] = useState(true);
   const [replaceOverrides, setReplaceOverrides] = useState(false);
   const [recalculateCbm, setRecalculateCbm] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
