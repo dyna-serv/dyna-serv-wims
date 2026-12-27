@@ -218,6 +218,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     const label = displayLocationCoordinates(row.rack, row.position, row.level)
       ?? displayLocationLabel(row.locationLabel)
       ?? row.locationLabel;
+    if (!label) continue;
     const labels = batchLocationsByDraft.get(row.draftId) ?? [];
     if (!labels.includes(label)) labels.push(label);
     batchLocationsByDraft.set(row.draftId, labels);
