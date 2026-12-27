@@ -50,6 +50,12 @@ export function DocumentPrintStyles({ orientation = "portrait" }: DocumentPrintS
           overflow-wrap: anywhere !important;
           word-break: normal !important;
         }
+        [data-document-root] [data-document-compact-no-wrap] {
+          font-size: 7pt !important;
+          white-space: nowrap !important;
+          overflow-wrap: normal !important;
+          word-break: keep-all !important;
+        }
         [data-document-root] th {
           font-weight: 600 !important;
         }

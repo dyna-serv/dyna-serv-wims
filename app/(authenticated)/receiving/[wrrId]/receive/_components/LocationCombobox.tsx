@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export type LocationOption = {
   id: string;
@@ -48,6 +48,7 @@ export function LocationCombobox({
   const [isFocused, setIsFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [scanMessage, setScanMessage] = useState("");
+  const selectingOption = useRef(false);
 
   // Synchronize query when controlled value or options change
   useEffect(() => {
@@ -84,6 +85,7 @@ export function LocationCombobox({
 
   function choose(option: LocationOption) {
     if (option.disabled) return;
+    selectingOption.current = false;
     if (value === undefined) setInternalValue(option.id);
     onChange?.(option.id);
     setQuery(option.label);
@@ -192,6 +194,9 @@ export function LocationCombobox({
         }}
         onBlur={() => {
           setIsFocused(false);
+          // Touch and pen taps can blur the input before the option click is
+          // dispatched. Keep the suggestion mounted until that click selects it.
+          if (selectingOption.current) return;
           setOpen(false);
           setShowAllOnFocus(false);
           setActiveIndex(-1);
@@ -222,7 +227,13 @@ export function LocationCombobox({
                   role="option"
                   aria-selected={activeIndex >= 0 ? activeIndex === index : option.id === selectedValue}
                   aria-disabled={option.disabled || undefined}
-                  onMouseDown={(event) => event.preventDefault()}
+                  onPointerDown={(event) => {
+                    selectingOption.current = !option.disabled;
+                    // Preserve the input focus for mouse users. Touch and pen
+                    // may blur it; the ref above keeps the option available.
+                    if (!option.disabled && event.pointerType === "mouse") event.preventDefault();
+                  }}
+                  onPointerCancel={() => { selectingOption.current = false; }}
                   onClick={() => choose(option)}
                   className={`min-h-14 w-full cursor-pointer px-3 py-3 text-left ${activeIndex === index ? "bg-primary/10 ring-2 ring-inset ring-primary" : ""} ${option.id === selectedValue ? "font-bold" : ""} ${option.disabled ? "cursor-not-allowed bg-surface-light-grey text-text-grey opacity-60" : "active:bg-surface-light-grey"}`}
                 >

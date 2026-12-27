@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { bulkConfigureWarehouseStoragePositions } from "@/lib/actions/warehouse-layout";
 import type { SavedWarehouseLayout } from "@/lib/db/queries/warehouse-layout";
@@ -21,6 +21,9 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
   const [replaceOverrides, setReplaceOverrides] = useState(false);
   const [recalculateCbm, setRecalculateCbm] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
+  // Keep controlled inputs immediate while lowering the priority of parsing and
+  // rebuilding the multi-rack preview after each keystroke.
+  const previewFields = useDeferredValue(fields);
   const [error, setError] = useState("");
   const [resultMessage, setResultMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -34,7 +37,7 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
   const parsedChanges = useMemo(() => {
     const values: Changes = {};
     for (const key of ["lengthCm", "widthCm", "heightCm", "maxCbm", "maxWeightKg", "maxPalletCount", "maxStackHeightCm"] as const) {
-      const raw = fields[key];
+      const raw = previewFields[key];
       if (raw === undefined || raw === "") continue;
       if ((key === "maxWeightKg" || key === "maxStackHeightCm") && raw === "clear") {
         values[key] = null;
@@ -44,7 +47,7 @@ export function WarehouseRackCapacityBulkEditor({ layout, rows, onClose, selecte
       if (Number.isFinite(number)) values[key] = number;
     }
     return values;
-  }, [fields]);
+  }, [previewFields]);
 
   const preview = useMemo(() => {
     const rowById = new Map(rows.map((row) => [row.id, row]));

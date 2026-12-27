@@ -178,7 +178,7 @@ export default async function PickListPrintPage({
             <table data-document-table className="w-full min-w-[1080px] border-collapse border border-slate-300 font-mono text-[11px]">
               <thead>
                 <tr className="bg-slate-100 text-[10px]">
-                  <th className="border border-slate-300 px-1.5 py-1.5 text-center uppercase font-bold tracking-wider text-slate-700 min-w-[3.5rem] whitespace-nowrap">
+                  <th data-document-compact-no-wrap className="border border-slate-300 px-1 py-1.5 text-center text-[8px] uppercase font-bold tracking-normal text-slate-700 min-w-[3.5rem] whitespace-nowrap">
                     Check
                   </th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700 w-8">#</th>
