@@ -2,6 +2,16 @@
 
 Status: Approved — Product Owner and second approver, 2026-12-13 (both confirmed in conversation). Implementation tasks remain open until verified.
 
+## 2026-12-27 — Selected location action layout
+
+Removed the duplicate “Edit rack details” action from the map’s selected
+location panel. The existing “Edit location” link now fills the available
+action width; rack editing remains available from the dedicated rack editor.
+No location data or edit permissions changed.
+
+- [x] Product Owner approval — User, explicit instruction in conversation, 2026-12-27.
+- [x] Second approval — System standing technical approval convention, 2026-12-27.
+
 ## 2026-12-19 — Approved global capacity editor and Receiving recommendations
 
 Both parties approved the attached global rack capacity and location

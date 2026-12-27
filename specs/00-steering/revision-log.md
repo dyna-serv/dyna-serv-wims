@@ -1,5 +1,15 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-27 — Simplify selected location actions
+
+Removed the duplicate “Edit rack details” action from the map’s selected
+location panel. “Edit location” now fills the available action width. Rack
+editing remains available in the dedicated rack editor; no location data or
+permissions changed.
+
+Product Owner approval: explicit implementation request, 2026-12-27. System
+standing technical approval convention applies.
+
 ## 2026-12-27 — Enable guarded master-record deletion
 
 Fixed the Organization, Material, and Location delete command's missing

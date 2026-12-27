@@ -552,12 +552,9 @@ export function LocationMapView({
                   {selectedRow.organizationNames.length > 0 && <div><dt className="text-text-grey">Organizations</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.organizationNames.join(", ")}</dd></div>}
                 </dl>
               </details>
-              {canManage && <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                <Link href={`/enrollment/locations/edit?rack=${encodeURIComponent(selectedRow.mapRack ?? selectedRow.rack ?? "")}`} title="Edit location" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-3 font-label text-label-sm font-semibold text-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+              {canManage && <div className="mt-5">
+                <Link href={`/enrollment/locations/edit?rack=${encodeURIComponent(selectedRow.mapRack ?? selectedRow.rack ?? "")}`} title="Edit location" className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-3 font-label text-label-sm font-semibold text-white hover:bg-brand-navy/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
                   <Pencil size={15} aria-hidden="true" /> Edit location
-                </Link>
-                <Link href={`/enrollment/locations/edit?rack=${encodeURIComponent(selectedRow.mapRack ?? selectedRow.rack ?? "")}`} title="Edit rack details" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-variant bg-white px-3 font-label text-label-sm font-semibold text-brand-navy hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
-                  Edit rack details
                 </Link>
               </div>}
               {!canManage && <p role="note" className="mt-5 rounded-lg border border-outline-variant bg-surface-light-grey/60 px-3 py-2 font-body text-body-xs text-text-grey">
