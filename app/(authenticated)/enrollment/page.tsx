@@ -35,7 +35,6 @@ import {
   OrganizationsEnrollmentTable,
   ItemsEnrollmentTable,
   LocationsEnrollmentTable,
-  ClearAllMasterData,
 } from "@/components/tables";
 
 const PAGE_SIZE = 25;
@@ -202,7 +201,6 @@ async function PartiesTab({
 
   return (
     <div className="mt-4">
-      {canManage && <div className="mb-4"><ClearAllMasterData target="organization" /></div>}
       <OrganizationsEnrollmentTable
         data={rows}
         canManage={canManage}
@@ -265,7 +263,6 @@ async function ItemsTab({
 
   return (
     <div className="mt-4">
-      {canManage && <div className="mb-4"><ClearAllMasterData target="material" /></div>}
       <ItemsEnrollmentTable
         data={rows}
         canManage={canManage}
@@ -296,12 +293,10 @@ async function LocationsTab({
   selectedLabel?: string;
   selectedLocationId?: string;
 }) {
-  const [canManage, canCreateCount, canClearStock, locReadResult] = await Promise.all([
+  const [canManage, locReadResult] = await Promise.all([
     requirePermission(resolver, "locations.manage").then(
       (r) => r.kind === "authorized",
     ),
-    requirePermission(resolver, "cycle_count.create").then((r) => r.kind === "authorized"),
-    requirePermission(resolver, "inventory.manage").then((r) => r.kind === "authorized"),
     requirePermission(resolver, "locations.read"),
   ]);
 
@@ -328,10 +323,6 @@ async function LocationsTab({
     const mapRows = withWarehouseMapCoordinates(rawMapRows, savedLayout);
     return (
       <div className="mt-4">
-        <div className="mb-4 flex flex-wrap gap-3">
-          {canManage && <ClearAllMasterData target="location" />}
-          {canClearStock && <ClearAllMasterData target="stock" />}
-        </div>
         <LocationViewSwitcher view="map" search={search} selectedLabel={selectedLabel} selectedLocationId={selectedLocationId} canManage={canManage} />
         <div className="mt-4">
           <LocationMapView
@@ -357,13 +348,9 @@ async function LocationsTab({
 
   return (
     <div className="mt-4">
-      <div className="mb-4 flex flex-wrap gap-3">
-        {canManage && <ClearAllMasterData target="location" />}
-        {canClearStock && <ClearAllMasterData target="stock" />}
-      </div>
       <LocationViewSwitcher view="table" search={search} selectedLocationId={selectedLocationId} canManage={canManage} />
       <div className="mt-4">
-        <LocationsEnrollmentTable data={rows} canManage={canManage} canCreateCount={canCreateCount} search={search} />
+        <LocationsEnrollmentTable data={rows} canManage={canManage} search={search} />
       </div>
     </div>
   );

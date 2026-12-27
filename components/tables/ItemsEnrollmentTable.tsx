@@ -10,7 +10,6 @@ import type { ItemListRow } from "@/lib/db/queries/items";
 import { ExportDataButton } from "@/components/shared/ExportDataButton";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 import { useEnrollmentTableSearch } from "./useEnrollmentTableSearch";
-import { DeleteMasterRecord } from "./DeleteMasterRecord";
 
 export function ItemsEnrollmentTable({
   data,
@@ -188,12 +187,11 @@ export function ItemsEnrollmentTable({
             >
               View
             </Link>
-            {canManage && <DeleteMasterRecord target="material" id={item.id} name={item.name} />}
           </div>
         );
       },
     },
-  ], [formatDate, canManage, categories, uoms, organizations]);
+  ], [formatDate, categories, uoms, organizations]);
 
   const activeChips = [
     ...(search.trim() ? [{ id: "__search", label: "Search", value: search.trim() }] : []),
@@ -267,7 +265,7 @@ export function ItemsEnrollmentTable({
               { header: "Material Code", key: "code" },
               { header: "Category", key: "categoryName" },
               { header: "Description", key: "name" },
-              { header: "Organization", key: "organizationName" },
+              { header: "Organizations", format: (r) => r.organizationCodes.join(", ") || "Unassigned" },
               { header: "UOM", key: "uom" },
               { header: "Status", format: (r) => (r.isActive ? "Active" : "Inactive") },
               { header: "Enrolled Date", format: (r) => new Date(r.createdAt).toISOString().split("T")[0] },

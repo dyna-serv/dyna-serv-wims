@@ -367,7 +367,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
       {/* ─────────────────────────────────────────────────────────────────── */}
       {/* 📱 MOBILE CARD FEED (< 1024px)                                      */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      <div className="mt-4 block lg:hidden space-y-3">
+      <div className={`mt-4 block lg:hidden space-y-3 ${pagination.pageSize > 25 ? "wims-large-page-cards" : ""}`} role={pagination.pageSize > 25 ? "region" : undefined} aria-label="Master Inventory records" tabIndex={pagination.pageSize > 25 ? 0 : undefined}>
         {pagedMobileData.length > 0 ? (
           pagedMobileData.map((item) => (
             <div
@@ -462,7 +462,7 @@ export function MasterInventoryTable({ initialData = [], statusFilter = "all" }:
       {/* ─────────────────────────────────────────────────────────────────── */}
       {/* 🖥️ DESKTOP TANSTACK TABLE (>= 1024px)                               */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      <div className="mt-4 hidden lg:block overflow-x-auto">
+      <div className={`mt-4 hidden lg:block overflow-x-auto ${pagination.pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pagination.pageSize > 25 ? "region" : undefined} aria-label="Master Inventory table rows" tabIndex={pagination.pageSize > 25 ? 0 : undefined}>
         <table className="w-full text-left border-collapse">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (

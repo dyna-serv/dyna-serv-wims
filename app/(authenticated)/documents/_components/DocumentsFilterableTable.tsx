@@ -225,7 +225,7 @@ export function FilterablePickListsTable({ rows }: { rows: MockPickListDoc[] }) 
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className={`overflow-x-auto ${pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pageSize > 25 ? "region" : undefined} aria-label="Pick List documents table rows" tabIndex={pageSize > 25 ? 0 : undefined}>
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
@@ -473,7 +473,7 @@ export function FilterableARTable({ rows }: { rows: MockARDoc[] }) {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className={`overflow-x-auto ${pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pageSize > 25 ? "region" : undefined} aria-label="Acknowledgement Receipts table rows" tabIndex={pageSize > 25 ? 0 : undefined}>
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant/30 bg-surface-light-grey">

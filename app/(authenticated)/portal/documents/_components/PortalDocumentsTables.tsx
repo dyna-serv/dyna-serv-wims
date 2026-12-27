@@ -52,7 +52,7 @@ export function PickListsTab({ docs }: { docs: DocRow[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto ${pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pageSize > 25 ? "region" : undefined} aria-label="Your Pick Lists table rows" tabIndex={pageSize > 25 ? 0 : undefined}>
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/30 bg-surface-light-grey">
@@ -158,7 +158,7 @@ export function AcknowledgementReceiptsTab({ docs }: { docs: DocRow[] }) {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-white shadow-elevation-1">
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pageSize > 25 ? "region" : undefined} aria-label="Your Acknowledgement Receipts table rows" tabIndex={pageSize > 25 ? 0 : undefined}>
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-outline-variant/30 bg-surface-light-grey">

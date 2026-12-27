@@ -415,7 +415,7 @@ export function DataTable<TData>({
       {/* ── Desktop Data-Dense Table (lg:block) ────────────────────────── */}
       <div className={`hidden ${desktopVisibility} rounded-xl border border-border bg-surface shadow-elevation-1`}>
         <div
-          className="overflow-x-auto rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue"
+          className={`overflow-x-auto rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-royal-blue ${enablePagination && table.getState().pagination.pageSize > 25 ? "wims-large-page-scroll" : ""}`}
           role="region"
           aria-label={title ? `${title} table` : "Data table"}
           tabIndex={0}
@@ -605,7 +605,12 @@ export function DataTable<TData>({
       </div>
 
       {/* ── Mobile Bento-Cards (Stacked Rows for Handhelds / Screens < 1024px) ── */}
-      <div className={`space-y-4 block ${stackedVisibility}`}>
+      <div
+        className={`space-y-4 block ${stackedVisibility} ${enablePagination && table.getState().pagination.pageSize > 25 ? "wims-large-page-cards" : ""}`}
+        role={enablePagination && table.getState().pagination.pageSize > 25 ? "region" : undefined}
+        aria-label={title ? `${title} records` : "Data records"}
+        tabIndex={enablePagination && table.getState().pagination.pageSize > 25 ? 0 : undefined}
+      >
         {rows.length === 0 ? (
           <div
             data-testid="data-table-empty-state"

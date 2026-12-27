@@ -4618,6 +4618,24 @@ the relevant principles as accessible web patterns: distinct dark base and
 raised surfaces, readable foreground contrast, familiar controls, and responsive
 control placement. No Apple-platform conformance is claimed.
 
+## 2026-12-27 — Scrollable large table page sizes
+
+Selecting 50 or 100 rows continues to load and paginate that many records, but
+the table viewport is capped to roughly 25 standard desktop rows and scrolls
+internally. The header stays visible while the rows scroll; the row range and
+page count continue to reflect the selected page size. On narrow screens, the
+corresponding stacked records use a bounded scroll region. This applies across
+all table surfaces with a page-size option above 25, including the shared
+DataTable and custom paginated tables.
+
+Reviewed current Apple HIG Lists and Tables, Scroll Views, Layout, and
+Accessibility, plus local `/ui-ux-pro-max` keyboard navigation and scroll
+behavior guidance. Applied as accessible web patterns with named, keyboard
+focusable scroll regions; no Apple-platform conformance is claimed.
+
+Product Owner approval: User, explicit implementation request, 2026-12-27.
+Second approval: System standing technical approval convention, 2026-12-27.
+
 ## 2026-12-21 — Appearance-aware action hover states
 
 Added stronger neutral hover surface and border tokens for light and dark

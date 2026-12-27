@@ -62,7 +62,7 @@ export function PortalInventoryTable({ rows }: PortalInventoryTableProps) {
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto ${pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pageSize > 25 ? "region" : undefined} aria-label="Your inventory table rows" tabIndex={pageSize > 25 ? 0 : undefined}>
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/30 bg-surface-light-grey">

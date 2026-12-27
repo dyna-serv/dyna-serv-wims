@@ -298,7 +298,7 @@ export function LogisticsRateMatrixTable() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pageSize > 25 ? "region" : undefined} aria-label="Logistics rates table rows" tabIndex={pageSize > 25 ? 0 : undefined}>
           <table className="w-full border-collapse text-left text-xs font-body">
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/70 font-label text-[11px] font-bold uppercase tracking-wider text-text-grey">

@@ -69,7 +69,7 @@ export function PortalOrdersTable({ orders }: PortalOrdersTableProps) {
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto ${pageSize > 25 ? "wims-large-page-scroll" : ""}`} role={pageSize > 25 ? "region" : undefined} aria-label="Your orders table rows" tabIndex={pageSize > 25 ? 0 : undefined}>
         <table className="bui-table">
           <caption className="sr-only">Your orders</caption>
           <thead>

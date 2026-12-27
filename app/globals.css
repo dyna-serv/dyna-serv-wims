@@ -1468,6 +1468,27 @@ html[data-theme="dark"] .brand-logo-badge {
   border-collapse: collapse;
   text-align: start;
 }
+/* Large page sizes still load and paginate the selected number of records,
+ * while the table body stays bounded to roughly 25 standard rows. */
+.wims-large-page-scroll {
+  max-height: calc(1200px + var(--spacing-table-head));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.wims-large-page-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--color-background);
+}
+.wims-large-page-cards {
+  max-height: min(78rem, 80vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-inline-end: 0.25rem;
+}
 /* A sticky identity column only has a horizontal scroll surface when the
  * table keeps its intrinsic column width. Fill the viewport when it fits;
  * otherwise let the DataTable scroll region expose the remaining columns. */
