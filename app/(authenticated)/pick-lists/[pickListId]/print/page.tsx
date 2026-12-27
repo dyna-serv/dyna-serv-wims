@@ -189,8 +189,8 @@ export default async function PickListPrintPage({
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Mfg Date</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Expiry Date</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Expiry Condition at Generation</th>
-                  <th className="border border-slate-300 px-2 py-1.5 text-left uppercase font-bold tracking-wider text-slate-700">Location</th>
-                  <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">SPQ</th>
+                  <th data-document-compact-no-wrap className="border border-slate-300 px-1 py-1.5 text-left uppercase font-bold tracking-normal text-slate-700 whitespace-nowrap" style={{ minWidth: "44pt" }}>Location</th>
+                  <th data-document-compact-no-wrap className="border border-slate-300 px-1 py-1.5 text-right uppercase font-bold tracking-normal text-slate-700 whitespace-nowrap" style={{ minWidth: "28pt" }}>SPQ</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Boxes</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Qty (PCS)</th>
                   {showPrices && <th className="border border-slate-300 px-2 py-1.5 text-right uppercase font-bold tracking-wider text-slate-700">Unit Price</th>}
@@ -213,8 +213,8 @@ export default async function PickListPrintPage({
                       <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{line.manufactureDate ?? "—"}</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{line.expiryDate ?? "—"}</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-slate-700">{expiryAcknowledged(line) ? "Past expiry — acknowledged by warehouse staff" : "—"}</td>
-                      <td className="border border-slate-300 px-2 py-1.5 font-bold text-brand-navy">{line.locationLabel}</td>
-                      <td className="border border-slate-300 px-2 py-1.5 text-right text-slate-700">{line.spq.toLocaleString()}</td>
+                      <td data-document-compact-no-wrap className="border border-slate-300 px-1 py-1.5 font-bold text-brand-navy whitespace-nowrap" style={{ minWidth: "44pt" }}>{line.locationLabel}</td>
+                      <td data-document-compact-no-wrap className="border border-slate-300 px-1 py-1.5 text-right text-slate-700 whitespace-nowrap" style={{ minWidth: "28pt" }}>{line.spq.toLocaleString()}</td>
                       <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">
                         {line.numberOfBoxes.toLocaleString()}
                       </td>

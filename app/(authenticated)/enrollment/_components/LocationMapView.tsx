@@ -545,11 +545,12 @@ export function LocationMapView({
               </details>
               <details className="mt-3 border-t border-outline-variant/70 pt-3 font-body text-body-sm">
                 <summary className="cursor-pointer font-label text-label font-semibold text-brand-navy">Stock contents · {selectedRow.itemCount} items · {selectedRow.lotCount} lots</summary>
-                <dl className="mt-3 space-y-3">
-                  <div><dt className="text-text-grey">Units</dt><dd className="mt-1 font-semibold text-on-surface">{formatNumber(selectedRow.totalUnits, 0)}</dd></div>
-                  <div><dt className="text-text-grey">Item codes</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.itemCodes.length ? selectedRow.itemCodes.join(", ") : "No stock"}</dd></div>
-                  <div><dt className="text-text-grey">Lots</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.lotNumbers.length ? selectedRow.lotNumbers.join(", ") : "No stock"}</dd></div>
-                  {selectedRow.organizationNames.length > 0 && <div><dt className="text-text-grey">Organizations</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.organizationNames.join(", ")}</dd></div>}
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                  <div className="min-w-0"><dt className="text-text-grey">Units</dt><dd className="mt-1 break-words font-semibold text-on-surface">{formatNumber(selectedRow.totalUnits, 0)}</dd></div>
+                  <div className="min-w-0"><dt className="text-text-grey">Boxes</dt><dd className="mt-1 break-words font-semibold text-on-surface">{formatNumber(selectedRow.totalBoxes, 0)}</dd></div>
+                  <div className="min-w-0"><dt className="text-text-grey">Item codes</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.itemCodes.length ? selectedRow.itemCodes.join(", ") : "No stock"}</dd></div>
+                  <div className="min-w-0"><dt className="text-text-grey">Lots</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.lotNumbers.length ? selectedRow.lotNumbers.join(", ") : "No stock"}</dd></div>
+                  <div className="min-w-0"><dt className="text-text-grey">Organizations</dt><dd className="mt-1 break-words font-semibold text-on-surface">{selectedRow.organizationNames.length ? selectedRow.organizationNames.join(", ") : "None"}</dd></div>
                 </dl>
               </details>
               {canManage && <div className="mt-5">

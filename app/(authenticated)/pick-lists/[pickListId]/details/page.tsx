@@ -15,6 +15,8 @@ const statusLabels: Record<string, string> = {
   for_dispatch: "For Dispatch",
   dispatched: "Dispatched",
   cancelled: "Cancelled",
+  rejected: "Rejected",
+  needs_revision: "Needs Revision",
 };
 
 export default async function PickListDetailsPage({ params }: { params: Promise<{ pickListId: string }> }) {
@@ -52,6 +54,7 @@ export default async function PickListDetailsPage({ params }: { params: Promise<
           ) : null}
           {list.status === "allocated" && canExecute && pickingReview?.status === "pending" && <Link href={`/approvals/${pickingReview.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 font-label text-label-sm font-bold text-brand-navy">View pending approval</Link>}
           {list.status === "for_picking" && <Link href="/outgoing?tab=picking" className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 font-label text-label-sm font-bold text-brand-navy">Open Picking Queue</Link>}
+          {list.status === "needs_revision" && canExecute && <Link href={`/pick-lists/${pickListId}/pick/pallets`} className="inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 font-label text-label-sm font-bold text-white">Correct picking</Link>}
           {list.status === "for_dispatch" && <Link href="/outgoing?tab=dispatch" className="inline-flex min-h-11 items-center rounded-lg border border-brand-navy px-4 font-label text-label-sm font-bold text-brand-navy">Open Dispatch Queue</Link>}
         </div>
       </header>

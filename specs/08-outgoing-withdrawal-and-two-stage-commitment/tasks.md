@@ -1,5 +1,43 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved amendment — dispatch review rejection correction (2026-12-28)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-28. Second approval: System standing technical approval
+convention.
+
+- [x] Add `needs_revision` with a forward-only Pick List status migration.
+- [x] Project dispatch-review rejection to `needs_revision`; preserve initial
+      rejection as terminal `rejected` and retain decision history.
+- [x] Add an atomic, guarded correction action that restores prior picked
+      quantities to source pallet contents and resets picked projections only.
+- [x] Keep the same Pick List ID, reservation, source allocations, and history;
+      block correction if outbound manifest or source conservation prevents it.
+- [x] Show Needs Revision in Pick Lists and provide an explicit correction
+      route, then allow a new dispatch approval request after repicking.
+- [x] Keep Needs Revision out of Dispatch and Picking Queue normal-work counts;
+      only `for_dispatch` may enter Dispatch.
+- [ ] Verify approval, rejection, correction, resubmission, and dispatch guards
+      without ledger posting or stock deduction before dispatch confirmation.
+- [ ] Record applicable Apple HIG topics and WIMS feedback guidance.
+
+## Approved amendment — archive initial Supervisor rejections (2026-12-28)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-28. Second approval: System standing technical approval
+convention.
+
+- [ ] Add the `rejected` Pick List status through a forward migration.
+- [ ] On initial rejection, atomically release active commitments and void
+      untouched reserved allocations while preserving approval history.
+- [ ] Include rejected Pick Lists in Archived and render the Rejected status;
+      keep them out of Open Queue and ineligible for edit, picking, and dispatch.
+- [ ] Preserve dispatch-stage rejection returning the Pick List to
+      `for_picking`.
+- [ ] Record workflow behavior in the requirements and design amendments.
+
+Status: Approved
+
 ## Approved UI amendment — source pallet QR reminder (2026-12-27)
 
 Status: Approved. Product Owner approval: User, explicit implementation

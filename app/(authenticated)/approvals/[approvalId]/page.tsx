@@ -190,6 +190,7 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
   if (!request) {
     notFound();
   }
+  const loadedRequest = request;
 
   const isPhysicalFit = request.approvalType === "receiving_physical_fit";
   const isOutboundDiscrepancy = request.approvalType === "outbound_source_discrepancy";
@@ -355,6 +356,9 @@ export default async function ApprovalDetailPage({ params, searchParams }: PageP
     const actionResolver = await createPageResolver();
     const result = await rejectRequest(actionResolver, approvalId, "");
     if (result.ok) {
+      if (loadedRequest.approvalType === "pick_list_dispatch_review") {
+        redirect("/pick-lists?success=dispatch_rejected_needs_revision");
+      }
       redirect(`/approvals/${approvalId}`);
     } else {
       redirect(`/approvals/${approvalId}?error=${encodeURIComponent(result.error)}`);

@@ -96,6 +96,30 @@ the Outgoing Ledger.
 Product Owner approval: User, explicit implementation request, 2026-12-26.
 Second approval: System standing technical approval convention, 2026-12-26.
 
+## Approved amendment — dispatch review rejection correction (2026-12-28)
+
+When a Supervisor rejects dispatch approval after picking, the Pick List SHALL
+transition to `needs_revision` and remain the same Pick List record. It SHALL
+not appear as ordinary new picking work or in Dispatch Queue. The Pick List
+details and correction route SHALL identify the rejected state and provide a
+floor user with an explicit correction path. Before editing, the correction
+command SHALL reverse previously picked quantities back to their exact source
+pallet contents and clear only the current picked projection, atomically;
+it SHALL preserve reservations, released quantities, approval decisions, and
+the Pick List number. It SHALL fail closed if the list has a non-void outbound
+manifest or if restoring source contents would exceed the original pallet
+content quantities. No inventory ledger or location balance mutation SHALL be
+performed by this correction.
+
+After correction, floor staff SHALL be able to pick again and submit a new
+dispatch review. The new request SHALL append approval history and SHALL not
+replace or mutate the rejected request. Dispatch SHALL continue to accept only
+`for_dispatch` Pick Lists. Rejected dispatch reviews SHALL not create an
+Outgoing Ledger record or deduct stock.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
+
 ## Approved amendment — centered queue date and status (2026-12-27)
 
 Picking and Dispatch queue rows SHALL show the Pick List creation date and time
@@ -124,17 +148,31 @@ Status: Approved
 Historical outgoing import requirements are amended by [amendment-historical-outgoing-import.md](amendment-historical-outgoing-import.md); original requirements remain otherwise unchanged.
 Updated: 2026-12-24 (Pick List item identity field contract; approval unchanged)
 
+## Approved amendment — archive initial Supervisor rejections (2026-12-28)
+
+When a Supervisor rejects a Pick List's initial picking approval, the system
+SHALL atomically set the Pick List status to `rejected`, release its active
+inventory commitment, void its untouched reserved pallet allocations, and
+retain the approval request and decision history. The rejected Pick List
+SHALL leave Open Queue and appear in Archived with the visible status
+**Rejected**. Rejected requests SHALL not be editable, picked, or dispatched.
+No physical inventory quantity SHALL be deducted. Rejection of dispatch
+approval continues to return the Pick List to `for_picking` for correction.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
+
 ## Approved amendment — Outgoing picking queue and two-stage Pick List review (2026-12-26)
 
 The Pick List lifecycle SHALL be `allocated` (Pending Picking Approval) →
 `for_picking` → `pending_dispatch_approval` → `for_dispatch` → `dispatched`.
 `allocated` is the committed request awaiting first-stage review. Only the
 submitted request snapshot is locked; unsubmitted correction drafts remain
-editable. A rejected initial review returns the request to its correction
-surface. Corrections SHALL use the existing revision-safe FIFO/FEFO command,
-preserve before/after revision and approval history, and require a new picking
-approval request. A rejected dispatch review SHALL return the record to `for_picking`
-so floor staff can resolve and resubmit actual pick evidence.
+editable. A rejected initial review sets the Pick List to `rejected`, releases
+its untouched reservation, and moves it to Archived. A replacement request
+must be created for corrections. A rejected dispatch review SHALL return the
+record to `for_picking` so floor staff can resolve and resubmit actual pick
+evidence.
 
 The Pick Lists page SHALL show the pending picking-approval request queue and
 read-only history only; it SHALL NOT duplicate the active Picking or Dispatch
@@ -568,14 +606,14 @@ Approval: Product Owner User, explicit instruction in conversation,
 ## Approved amendment — separate request register from physical queues (2026-12-26)
 
 The Pick Lists Open Queue SHALL contain only `allocated` requests awaiting
-initial Supervisor approval (including rejected requests returned for
-correction). After initial approval, picking work SHALL appear only in
+initial Supervisor approval. Rejected initial reviews SHALL be archived.
+After initial approval, picking work SHALL appear only in
 Outgoing → Picking Queue. `pending_dispatch_approval`, `for_dispatch`, and
 non-completed operational records SHALL not be duplicated in the Pick Lists
 page. Their approval history remains in Approval Queue and their operational
 work remains in Outgoing. Pick List table rows open read-only details; request
 submission and correction controls live in that detail flow. The Pick Lists
-Archive contains dispatched and cancelled records; outgoing queue cards and
+Archive contains dispatched, cancelled, and rejected records; outgoing queue cards and
 approval details link to read-only Pick List details while work is active.
 
 Approval: Product Owner User, explicit instruction in conversation,

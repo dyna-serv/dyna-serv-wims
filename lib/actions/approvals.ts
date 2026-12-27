@@ -14,7 +14,7 @@
 // These actions are online-only; excluded from the offline queue per
 // design.md §5 and tasks.md Non-negotiable boundaries.
 
-import { eq, and, lte, or, isNull, ne, sql } from "drizzle-orm";
+import { eq, and, lte, or, isNull, ne, sql, inArray } from "drizzle-orm";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { isExpired } from "@/lib/approval/expiry";
@@ -26,9 +26,11 @@ import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
 import { rlsPool } from "@/lib/db/rls-pool";
 import { getAuthenticatedSession } from "@/lib/auth/get-authenticated-session";
-import { outboundPalletDiscrepancies } from "@/lib/db/schema/pallet-pick-canonical";
+import { outboundPalletDiscrepancies, palletPickAllocations } from "@/lib/db/schema/pallet-pick-canonical";
 import { pallets } from "@/lib/db/schema/pallets";
-import { pickLists } from "@/lib/db/schema/pick_lists";
+import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
+import { inventoryCommitments, inventoryCommitmentLines } from "@/lib/db/schema/commitments";
+import { lotLocationBalances } from "@/lib/db/schema/lot_location_balances";
 import { getPickListReviewSnapshot, reviewSnapshotMatches } from "@/lib/approval/pick-list-review";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
 import { pickListStatusAfterReview } from "@/lib/approval/pick-list-status";
@@ -193,6 +195,57 @@ async function recordDecision(
   if (isPickListReview) {
     const nextPickListStatus = pickListStatusAfterReview(request.approvalType as PickListReviewType, outcome);
     if (nextPickListStatus) {
+      if (request.approvalType === "pick_list_initial_review" && outcome === "rejected") {
+        // Initial rejection archives the request and releases its untouched
+        // reservation. Lock and validate every dependent row before writing so
+        // a partial release cannot be committed.
+        const [commitment] = await db.select({ id: inventoryCommitments.id, status: inventoryCommitments.status })
+          .from(inventoryCommitments).where(eq(inventoryCommitments.pickListId, request.targetResourceId ?? "")).limit(1).for("update");
+        if (!commitment || commitment.status !== "active") {
+          return { ok: false, error: "The reservation is no longer active. Refresh the Pick List before recording this decision." };
+        }
+        const allocations = await db.select({ id: palletPickAllocations.id, status: palletPickAllocations.status })
+          .from(palletPickAllocations)
+          .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+          .where(eq(pickListItems.pickListId, request.targetResourceId ?? ""))
+          .for("update", { of: palletPickAllocations });
+        if (allocations.some((allocation: { status: string }) => allocation.status !== "reserved")) {
+          return { ok: false, error: "Picking has already started. Refresh the Pick List and resolve its current workflow state." };
+        }
+        const lines = await db.select({ id: inventoryCommitmentLines.id, balanceId: inventoryCommitmentLines.lotLocationBalanceId, qty: inventoryCommitmentLines.qtyCommitted })
+          .from(inventoryCommitmentLines)
+          .where(and(eq(inventoryCommitmentLines.commitmentId, commitment.id), eq(inventoryCommitmentLines.status, "active")))
+          .for("update", { of: inventoryCommitmentLines });
+        if (!lines.length) {
+          return { ok: false, error: "The reservation has no active stock lines. Refresh the Pick List before recording this decision." };
+        }
+        const releaseByBalance = new Map<string, number>();
+        for (const line of lines as Array<{ id: string; balanceId: string; qty: number }>) {
+          releaseByBalance.set(line.balanceId, (releaseByBalance.get(line.balanceId) ?? 0) + line.qty);
+        }
+        const lockedBalances: Array<{ id: string; committed: number; qty: number }> = [];
+        for (const [balanceId, qty] of releaseByBalance) {
+          const [balance] = await db.select({ id: lotLocationBalances.id, committed: lotLocationBalances.qtyCommitted })
+            .from(lotLocationBalances).where(eq(lotLocationBalances.id, balanceId)).for("update");
+          if (!balance || Number(balance.committed) < qty) {
+            return { ok: false, error: "The reserved stock changed before rejection could be recorded. Refresh the Pick List and try again." };
+          }
+          lockedBalances.push({ id: balance.id, committed: Number(balance.committed), qty });
+        }
+        for (const balance of lockedBalances) {
+          await db.update(lotLocationBalances).set({ qtyCommitted: balance.committed - balance.qty,
+            version: sql`${lotLocationBalances.version} + 1`, updatedAt: new Date() })
+            .where(eq(lotLocationBalances.id, balance.id));
+        }
+        if (allocations.length) {
+          await db.update(palletPickAllocations).set({ status: "voided", updatedAt: new Date() })
+            .where(and(eq(palletPickAllocations.status, "reserved"), inArray(palletPickAllocations.id, allocations.map((allocation: { id: string }) => allocation.id))));
+        }
+        await db.update(inventoryCommitmentLines).set({ status: "released", updatedAt: new Date() })
+          .where(and(eq(inventoryCommitmentLines.commitmentId, commitment.id), eq(inventoryCommitmentLines.status, "active")));
+        await db.update(inventoryCommitments).set({ status: "released", releasedAt: new Date(), updatedAt: new Date() })
+          .where(eq(inventoryCommitments.id, commitment.id));
+      }
       const [updated] = await db.update(pickLists).set({ status: nextPickListStatus, ...(request.approvalType === "pick_list_initial_review" && outcome === "approved" ? { approvedAt: new Date(), approvedByUserId: reviewerUserId } : {}), updatedAt: new Date() })
         .where(and(eq(pickLists.id, request.targetResourceId ?? ""), eq(pickLists.status, pickListReviewListStatus as "allocated" | "pending_dispatch_approval"))).returning({ id: pickLists.id });
       if (!updated) return { ok: false, error: "This Pick List changed while approval was being recorded. Refresh and review it again." };

@@ -1,7 +1,8 @@
 "use server";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { verifyFloorNetworkAccess } from "@/app/(authenticated)/settings/security/actions";
@@ -28,6 +29,91 @@ type Db = { select: (...args: any[]) => any; insert: (...args: any[]) => any; up
 export type CanonicalPalletResult = { ok: true; pickedCartons: number; remainingDemand: number; palletId?: string; observationState?: "matched" | "mismatch"; discrepancyId?: string; approvalRequestId?: string } | { ok: false; code: string; message: string; nextAction: string };
 
 function fail(code: string, message: string, nextAction: string): CanonicalPalletResult { return { ok: false, code, message, nextAction }; }
+
+export async function resetRejectedPickForCorrection(
+  resolver: RequestAuthorizationResolver,
+  pickListId: string,
+  deps: RlsTransactionDeps = defaultDeps,
+): Promise<{ ok: true } | { ok: false; code: string }> {
+  const permission = await requirePermission(resolver, "pick_list.execute");
+  if (permission.kind !== "authorized") return { ok: false, code: "forbidden" };
+  if (!(await verifyFloorNetworkAccess()).allowed) return { ok: false, code: "network_restricted" };
+  const result = await withRlsTransaction(deps, async (tx) => {
+    const db = tx.db as Db;
+    const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt })
+      .from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update");
+    if (!list || list.status !== "needs_revision") return { ok: false as const, code: "invalid_transition" };
+    if (list.pausedAt) return { ok: false as const, code: "pick_list_paused" };
+
+    const [latestReview] = await db.select({ id: approvalRequests.id, status: approvalRequests.status })
+      .from(approvalRequests)
+      .where(and(eq(approvalRequests.targetResourceType, "pick_lists"), eq(approvalRequests.targetResourceId, pickListId), eq(approvalRequests.approvalType, "pick_list_dispatch_review")))
+      .orderBy(sql`${approvalRequests.createdAt} DESC`, sql`${approvalRequests.id} DESC`).limit(1).for("update");
+    if (!latestReview || latestReview.status !== "rejected") return { ok: false as const, code: "rejected_review_required" };
+
+    const [manifest] = await db.select({ id: outboundPalletManifests.id }).from(outboundPalletManifests)
+      .where(and(eq(outboundPalletManifests.pickListId, pickListId), ne(outboundPalletManifests.status, "void"))).limit(1).for("update");
+    if (manifest) return { ok: false as const, code: "outbound_manifest_exists" };
+
+    const allocations = await db.select({ allocation: palletPickAllocations, content: palletContents, pallet: pallets })
+      .from(palletPickAllocations)
+      .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
+      .innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
+      .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
+      .where(eq(pickListItems.pickListId, pickListId)).for("update", { of: palletPickAllocations, palletContents });
+
+    const restoreByContent = new Map<string, { content: typeof palletContents.$inferSelect; cartons: number; units: number; palletId: string }>();
+    for (const row of allocations) {
+      const cartons = Number(row.allocation.cartonsPicked);
+      const units = Number(row.allocation.quantityPicked);
+      if (cartons < 0 || units < 0 || units !== cartons * Number(row.allocation.spqSnapshot)) {
+        return { ok: false as const, code: "picked_quantity_mismatch" };
+      }
+      if (!cartons) continue;
+      const prior = restoreByContent.get(row.content.id);
+      restoreByContent.set(row.content.id, {
+        content: row.content,
+        cartons: (prior?.cartons ?? 0) + cartons,
+        units: (prior?.units ?? 0) + units,
+        palletId: row.pallet.id,
+      });
+    }
+    for (const { content, cartons, units } of restoreByContent.values()) {
+      const remainingCartons = Number(content.remainingCartonCount) + cartons;
+      const remainingUnits = Number(content.remainingQuantity) + units;
+      if (remainingCartons > Number(content.cartonCount) || remainingUnits > Number(content.quantity)) {
+        return { ok: false as const, code: "source_content_changed" };
+      }
+    }
+
+    await db.execute(sql`SELECT set_config('app.pallet_pick_commit', 'on', true)`);
+    for (const [contentId, restored] of restoreByContent) {
+      await db.update(palletContents).set({
+        remainingCartonCount: Number(restored.content.remainingCartonCount) + restored.cartons,
+        remainingQuantity: Number(restored.content.remainingQuantity) + restored.units,
+        updatedAt: new Date(),
+      }).where(eq(palletContents.id, contentId));
+    }
+    for (const row of allocations) {
+      if (Number(row.allocation.cartonsPicked) > 0) {
+        await db.insert(palletEvents).values({ palletId: row.pallet.id, eventType: "picked", actorUserId: permission.context.userId,
+          eventData: { action: "dispatch_rejection_reversed_for_correction", pickListId, allocationId: row.allocation.id,
+            rejectedReviewId: latestReview.id, restoredCartons: row.allocation.cartonsPicked, restoredUnits: row.allocation.quantityPicked } });
+      }
+      await db.update(palletPickAllocations).set({ cartonsPicked: 0, quantityPicked: 0, pickedAt: null, pickedByUserId: null,
+        status: Number(row.allocation.cartonsReleased ?? 0) > 0 ? "short" : "reserved", updatedAt: new Date() })
+        .where(eq(palletPickAllocations.id, row.allocation.id));
+    }
+    return { ok: true as const };
+  });
+  if (result.kind === "unauthenticated") return { ok: false, code: "forbidden" };
+  revalidatePath(`/pick-lists/${pickListId}`);
+  revalidatePath(`/pick-lists/${pickListId}/details`);
+  revalidatePath(`/pick-lists/${pickListId}/pick/pallets`);
+  revalidatePath("/pick-lists");
+  revalidatePath("/outgoing");
+  return result.value;
+}
 
 export async function openCanonicalOutboundDiscrepancy(
   resolver: RequestAuthorizationResolver,
@@ -197,7 +283,7 @@ export async function recordCanonicalPalletPick(
         .limit(1).for("update");
       const row = rows[0];
       if (!row) return fail("allocation_not_found", "This source pallet is not assigned to the pick list.", "Refresh the pick list or ask a supervisor to review the source allocation.");
-      if (row.listStatus !== "for_picking") return fail("invalid_transition", "This Pick List is not open for picking.", "Wait for picking approval or review its current approval status.");
+      if (row.listStatus !== "for_picking" && row.listStatus !== "needs_revision") return fail("invalid_transition", "This Pick List is not open for picking.", "Wait for picking approval or review its current approval status.");
       const a = row.allocation;
       if (!(await currentApprovedPickListReview(db, input.pickListId, "pick_list_initial_review"))) {
         return fail("initial_approval_required", "Supervisor approval is required before picking this list.", "Open the Pick List approval checkpoint and wait for an authorized supervisor.");
@@ -223,7 +309,7 @@ export async function recordCanonicalPalletPick(
       const priorResult = prior[0]?.eventData?.result as CanonicalPalletResult | undefined;
       if (priorResult) return priorResult;
       if (row.pausedAt) return fail("pick_list_paused", "This pick list is paused. No pick quantity was recorded.", "Resume the pick list before continuing.");
-      if (row.listStatus !== "for_picking" || !["reserved", "short"].includes(String(a.status))) return fail("invalid_transition", "This source allocation is no longer awaiting a pick.", "Refresh to load the current allocation and exception status.");
+      if ((row.listStatus !== "for_picking" && row.listStatus !== "needs_revision") || !["reserved", "short"].includes(String(a.status))) return fail("invalid_transition", "This source allocation is no longer awaiting a pick.", "Refresh to load the current allocation and exception status.");
       if (row.pallet.status !== "active" || row.pallet.locationId !== a.sourceLocationId || row.locationActive !== true) return fail("source_unavailable", "The reserved pallet is no longer active at its listed position.", "Stop picking this allocation and ask a supervisor to review the source.");
       const remainingAllocation = remainingPickableCartons(Number(a.cartonsReserved), Number(a.cartonsPicked), Number(a.cartonsReleased ?? 0));
       if (remainingAllocation === null) return fail("allocation_not_conserved", "The source allocation has invalid picked and released carton totals.", "Keep this pick list blocked and ask a supervisor to review its history.");

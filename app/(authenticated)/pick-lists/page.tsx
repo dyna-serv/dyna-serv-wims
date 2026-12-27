@@ -13,7 +13,7 @@ import { CreatePickListLink } from "./_components/CreatePickListLink";
 import { PickListsFilterableTable } from "./_components/PickListsFilterableTable";
 import type { SortingState } from "@tanstack/react-table";
 
-export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string; search?: string; page?: string; pageSize?: string; sort?: string; direction?: string; error?: string }> }) {
+export default async function PickListsIndexPage({ searchParams }: { searchParams: Promise<{ tab?: string; search?: string; page?: string; pageSize?: string; sort?: string; direction?: string; error?: string; success?: string }> }) {
   const resolver = await createPageResolver();
   const [permission, generatePermission] = await Promise.all([
     requirePermission(resolver, "pick_list.read"),
@@ -26,7 +26,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
   }
 
   const canGenerate = generatePermission.kind === "authorized";
-  const { tab, search, page: pageParam, pageSize: pageSizeParam, sort, direction, error } = await searchParams;
+  const { tab, search, page: pageParam, pageSize: pageSizeParam, sort, direction, error, success } = await searchParams;
   const isDeleted = tab === "deleted";
   const isArchived = tab === "archived";
   const parsedPage = Number(pageParam ?? 1);
@@ -72,6 +72,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
       </nav>
 
       {error && <p role="alert" className="mt-3 rounded-lg border border-status-held/40 bg-status-held/5 p-3 text-body-sm text-on-surface">{error === "approval_started" ? "This Pick List has entered approval and cannot be deleted. Open its details to review the current status." : error === "reservation_changed" ? "The stock reservation changed. Refresh the Pick List before trying again." : "This Pick List is no longer available for deletion. Refresh the queue to see its current status."}</p>}
+      {success === "dispatch_rejected_needs_revision" && <p role="status" className="mt-3 rounded-lg border border-status-pending/40 bg-status-pending/10 p-3 text-body-sm text-on-surface">Dispatch approval was rejected. The Pick List is marked Needs Revision; choose Correct picking to update the pallet quantities and resubmit for Supervisor approval.</p>}
 
       <div className="mt-6">
         <PickListsFilterableTable

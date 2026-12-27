@@ -349,7 +349,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
       <h2 className="text-sm font-bold sm:text-base">Pallets in this receiving batch</h2>
-      <ul className="mt-2 space-y-1.5">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
+      <ul tabIndex={0} className="mt-2 max-h-48 space-y-1.5 overflow-y-auto overscroll-contain pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label="Pallet status list">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
         <span className="min-w-0">
           <span className="block break-all font-mono text-sm font-semibold leading-tight sm:text-base">{pallet.palletId}</span>
           <span className="mt-0.5 block text-xs text-slate-600">Location: {pallet.locations.length > 0 ? pallet.locations.join(" · ") : "Not assigned"}</span>

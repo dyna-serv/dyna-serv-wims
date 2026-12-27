@@ -55,7 +55,7 @@ export async function requestPickListDispatchReview(resolver: RequestAuthorizati
     const [list] = await db.select({ status: pickLists.status, pausedAt: pickLists.pausedAt }).from(pickLists).where(eq(pickLists.id, pickListId)).limit(1).for("update");
     if (!list) return { ok: false as const, code: "not_found" };
     if (list.pausedAt) return { ok: false as const, code: "pick_list_paused" };
-    if (list.status !== "for_picking") return { ok: false as const, code: "pick_not_active" };
+    if (list.status !== "for_picking" && list.status !== "needs_revision") return { ok: false as const, code: "pick_not_active" };
     if (!(await currentApprovedPickListReview(db, pickListId, "pick_list_initial_review"))) return { ok: false as const, code: "initial_approval_required" };
     const snapshot = await getPickListReviewSnapshot(db, pickListId, "pick_list_dispatch_review");
     if (!snapshot) return { ok: false as const, code: "not_found" };
@@ -67,7 +67,7 @@ export async function requestPickListDispatchReview(resolver: RequestAuthorizati
     const existing = await latestPickListReview(db, pickListId, "pick_list_dispatch_review");
     if (existing?.status === "pending" && reviewSnapshotMatches(snapshot, existing.targetSnapshot)) return { ok: true as const, requestId: existing.id, state: "already_pending" as const };
     if (existing?.status === "approved" && reviewSnapshotMatches(snapshot, existing.targetSnapshot)) return { ok: true as const, requestId: existing.id, state: "already_approved" as const };
-    if (existing?.status === "rejected" && reviewSnapshotMatches(snapshot, existing.targetSnapshot)) return { ok: false as const, code: "review_rejected_needs_correction" };
+    if (list.status !== "needs_revision" && existing?.status === "rejected" && reviewSnapshotMatches(snapshot, existing.targetSnapshot)) return { ok: false as const, code: "review_rejected_needs_correction" };
     const [updated] = await db.update(pickLists).set({ status: "pending_dispatch_approval", updatedAt: new Date() }).where(eq(pickLists.id, pickListId)).returning({ id: pickLists.id });
     if (!updated) return { ok: false as const, code: "invalid_transition" };
     const [request] = await db.insert(approvalRequests).values({ idempotencyKey: `PICK-LIST-DISPATCH-${pickListId}-${randomUUID()}`, approvalType: "pick_list_dispatch_review", requestedAction: "approve_pick_list_dispatch", targetResourceType: "pick_lists", targetResourceId: pickListId, targetSnapshot: snapshot, partyId: snapshot.customerPartyId, requesterUserId: permission.context.userId, reason: "Supervisor review required before final dispatch.", status: "pending", expiryAt: null, sourceCommand: "requestPickListDispatchReview", sourceReference: pickListId }).returning({ id: approvalRequests.id });

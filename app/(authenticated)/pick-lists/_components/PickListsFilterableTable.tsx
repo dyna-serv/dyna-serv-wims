@@ -17,6 +17,8 @@ const STATUS_CLASSES: Record<string, string> = {
   for_dispatch: "bg-status-available/15 text-status-available",
   picked: "bg-brand-navy/15 text-brand-navy",
   dispatched: "bg-status-available/15 text-status-available",
+  rejected: "bg-status-held/10 text-status-held",
+  needs_revision: "bg-status-pending/15 text-status-pending",
 };
 
 const FLOW_LABELS: Record<string, string> = {
@@ -32,6 +34,8 @@ function statusLabel(status: string) {
     pending_dispatch_approval: "Pending Dispatch Approval",
     for_dispatch: "For Dispatch",
     dispatched: "Dispatched",
+    rejected: "Rejected",
+    needs_revision: "Needs Revision",
   };
   if (labels[status]) return labels[status];
   return status.replace(/_/g, " ").toUpperCase();
@@ -47,10 +51,12 @@ function shortTime(date: Date | string) {
 
 function PickListActions({ item, canExecute }: { item: PickListRow; canExecute: boolean }) {
   const canChange = canExecute && item.status === "allocated" && !item.hasApproval && !item.deletedAt;
+  const needsCorrection = canExecute && item.status === "needs_revision" && !item.deletedAt;
   return <div className="flex flex-wrap items-center gap-1" onClick={(event) => event.stopPropagation()}>
     <Link aria-label={`Download PDF for ${item.pickListNumber}`} href={`/pick-lists/${item.id}/print`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-[11px] font-semibold text-brand-navy"><FileText size={12} aria-hidden="true" />PDF</Link>
     {canChange && <Link aria-label={`Edit ${item.pickListNumber}`} href={`/pick-lists/${item.id}/edit`} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-outline-variant/50 px-2 font-label text-[11px] font-semibold text-brand-navy"><Pencil size={12} aria-hidden="true" />Edit</Link>}
     {canChange && <form action={deletePickList} onSubmit={(event) => { if (!window.confirm(`Delete ${item.pickListNumber} and release its reserved stock?`)) event.preventDefault(); }}><input type="hidden" name="pickListId" value={item.id} /><button aria-label={`Delete ${item.pickListNumber}`} type="submit" className="inline-flex min-h-8 items-center gap-1 rounded-md border border-status-held/40 px-2 font-label text-[11px] font-semibold text-status-held"><Trash2 size={12} aria-hidden="true" />Delete</button></form>}
+    {needsCorrection && <Link aria-label={`Correct picking for ${item.pickListNumber}`} href={`/pick-lists/${item.id}/pick/pallets`} className="inline-flex min-h-8 items-center rounded-md bg-brand-navy px-2 font-label text-[11px] font-semibold text-white">Correct picking</Link>}
   </div>;
 }
 
@@ -128,6 +134,8 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
           { value: "pending_dispatch_approval", label: "Pending Dispatch Approval" },
           { value: "for_dispatch", label: "For Dispatch" },
           { value: "dispatched", label: "Dispatched" },
+          { value: "rejected", label: "Rejected" },
+          { value: "needs_revision", label: "Needs Revision" },
         ],
       },
       cell: (info) => {
@@ -181,7 +189,7 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
       tableBreakpoint="md"
       stickyColumnIds={["date"]}
       onRowClick={(row) => router.push(`/pick-lists/${row.original.id}/details`)}
-      emptyMessage={isDeleted ? "No deleted pick lists are available." : isArchived ? "No completed or inactive pick lists are archived yet." : "No pick lists are available."}
+      emptyMessage={isDeleted ? "No deleted pick lists are available." : isArchived ? "No completed, rejected, or inactive pick lists are archived yet." : "No pick lists are available."}
       renderMobileCard={({ row }) => (
         <PickListCard row={row} canExecute={canExecute} />
       )}

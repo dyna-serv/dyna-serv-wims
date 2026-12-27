@@ -1,5 +1,33 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-28 — Compact location stock details
+
+Approved a compact two-column location stock contents disclosure that shows
+units, boxes, item codes, lots, and linked organizations with wrapping.
+
+## 2026-12-28 — Correct and resubmit rejected dispatch reviews
+
+Dispatch-approval rejection has its own `needs_revision` state. Floor staff
+return to the same Pick List, can reverse the prior picked projection to its
+original pallet contents through a guarded correction action, repick, and
+submit a new dispatch review while retaining rejected approval history.
+Dispatch remains restricted to supervisor-approved `for_dispatch` requests;
+correction creates no ledger or inventory deduction.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
+
+## 2026-12-28 — Archive rejected initial Pick List approvals
+
+Initial Supervisor rejection now has an explicit terminal `rejected` Pick List
+status. The decision transaction releases the active commitment and voids
+untouched pallet reservations without deducting physical inventory. Rejected
+requests appear in Pick Lists → Archived with the status **Rejected**;
+dispatch-stage rejection still returns the list to `for_picking`.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
+
 ## 2026-12-27 — Pick List source pallet QR reminder
 
 Added a compact info notice beneath source pallet details on the Picking scan

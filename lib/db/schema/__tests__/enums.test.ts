@@ -56,15 +56,19 @@ describe("enums.ts — schema enum definitions (Req 2, 3, 7, 11)", () => {
     ]);
   });
 
-  // `cancelled` is approved by specs/10 (pick-list status set) and added by
-  // migration 0076_material_expiry_policy.sql. The enum must include it.
-  it("exports pickListStatusEnum with allocated/picked/dispatched/cancelled", async () => {
+  // Initial rejections are archived; dispatch rejections return for correction.
+  it("exports pickListStatusEnum with the current Pick List lifecycle statuses", async () => {
     const { pickListStatusEnum } = await import("../enums");
     expect(pickListStatusEnum.enumValues).toEqual([
       "allocated",
+      "for_picking",
+      "pending_dispatch_approval",
+      "for_dispatch",
       "picked",
       "dispatched",
       "cancelled",
+      "rejected",
+      "needs_revision",
     ]);
   });
 

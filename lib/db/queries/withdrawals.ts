@@ -362,15 +362,15 @@ export async function listPickLists(
 
   const statusValues = Array.isArray(opts.status) ? opts.status : opts.status ? [opts.status] : [];
   const statusFilter = statusValues.length
-    ? inArray(pickLists.status, statusValues as Array<"allocated" | "for_picking" | "pending_dispatch_approval" | "for_dispatch" | "picked" | "dispatched" | "cancelled">)
+    ? inArray(pickLists.status, statusValues as Array<"allocated" | "for_picking" | "pending_dispatch_approval" | "for_dispatch" | "picked" | "dispatched" | "cancelled" | "rejected" | "needs_revision">)
     : undefined;
   const lifecycleFilter = opts.deleted
     ? sql`${pickLists.deletedAt} IS NOT NULL`
     : opts.archived
-      ? and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, ["dispatched", "cancelled"]))
+      ? and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, ["dispatched", "cancelled", "rejected"]))
       : opts.status
         ? sql`${pickLists.deletedAt} IS NULL`
-        : and(sql`${pickLists.deletedAt} IS NULL`, eq(pickLists.status, "allocated"));
+      : and(sql`${pickLists.deletedAt} IS NULL`, inArray(pickLists.status, ["allocated", "needs_revision"]));
   const conditions = [lifecycleFilter, statusFilter];
   const search = opts.search?.trim();
   if (search) conditions.push(or(
@@ -380,7 +380,7 @@ export async function listPickLists(
   ));
   for (const filter of opts.filters ?? []) {
     const values = Array.isArray(filter.value) ? filter.value.filter((value): value is string => typeof value === "string") : [];
-    if (filter.id === "status" && values.length) conditions.push(inArray(pickLists.status, values as Array<"allocated" | "for_picking" | "pending_dispatch_approval" | "for_dispatch" | "picked" | "dispatched" | "cancelled">));
+    if (filter.id === "status" && values.length) conditions.push(inArray(pickLists.status, values as Array<"allocated" | "for_picking" | "pending_dispatch_approval" | "for_dispatch" | "picked" | "dispatched" | "cancelled" | "rejected" | "needs_revision">));
     else if (filter.id === "flowType" && values.length) conditions.push(inArray(pickLists.flowType, values as Array<"vmi" | "trading" | "supplies">));
     else if (filter.id === "pickListNumber" || filter.id === "recipient") {
       const pattern = textFilterPattern(filter.value);

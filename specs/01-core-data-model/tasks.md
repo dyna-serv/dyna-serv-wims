@@ -1,5 +1,15 @@
 # Core Data Model — Tasks
 
+## Approved UI amendment — compact location stock contents (2026-12-28)
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-28. Second approval: System standing technical approval
+convention.
+
+- [ ] Keep units and boxes visible in the location stock disclosure.
+- [ ] Lay out item codes, lots, and organization names in a compact responsive
+      two-column grid with wrapping and no horizontal overflow.
+
 ## Approved amendment — Stock View warehouse inventory summary (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit implementation

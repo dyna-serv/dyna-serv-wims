@@ -1,5 +1,15 @@
 # Core Data Model — Requirements
 
+## Approved UI amendment — compact location stock contents (2026-12-28)
+
+Location details SHALL show stock units and box/carton totals together with
+item codes, lot numbers, and linked organization names in a compact two-column
+layout. Values SHALL wrap within their column and remain readable on narrow
+screens; organization names SHALL be shown when links exist.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
+
 ## Approved amendment — Stock View warehouse inventory summary (2026-12-26)
 
 Master Inventory → Stock View SHALL show complete warehouse-wide totals for

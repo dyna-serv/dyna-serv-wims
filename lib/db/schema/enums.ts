@@ -48,6 +48,8 @@ export const pickListStatusEnum = pgEnum("pick_list_status", [
   "picked",
   "dispatched",
   "cancelled",
+  "rejected",
+  "needs_revision",
 ]);
 
 export const movementTypeEnum = pgEnum("movement_type", [

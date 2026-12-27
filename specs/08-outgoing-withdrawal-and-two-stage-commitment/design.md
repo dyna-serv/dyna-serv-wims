@@ -120,6 +120,28 @@ patterns; no Apple-platform conformance is claimed.
 Product Owner approval: User, explicit implementation request, 2026-12-26.
 Second approval: System standing technical approval convention, 2026-12-26.
 
+## Approved amendment — dispatch review rejection correction (2026-12-28)
+
+Dispatch rejection projects `needs_revision`, distinct from `for_picking`.
+The Pick List register exposes a correction action to the existing pallet
+picking surface. A guarded correction command locks the list, latest rejected
+dispatch-review request, allocations, and source contents; it restores only
+already-picked cartons/units to their original `pallet_contents` rows, clears
+the picked projection, appends pallet event evidence, and preserves all
+reservations and released quantities. A non-void outbound manifest or any
+source-content conservation violation blocks correction. This operation does
+not write inventory transactions or change location balances. Normal scan,
+pick, and snapshot submission then operate on the same Pick List, with a new
+append-only dispatch-review request after resubmission. Dispatch guards remain
+`for_dispatch` only.
+
+Reviewed Apple HIG Layout, Feedback, and Accessibility topics alongside the
+WIMS UI/UX design plan and canonical message guide. Applied clear status,
+recovery action, and keyboard-accessible form controls as web patterns.
+
+Approval: Product Owner User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
+
 ## Approved UI amendment — centered queue date and status (2026-12-27)
 
 At wide sizes, each shared Picking/Dispatch queue row uses four aligned
@@ -178,9 +200,8 @@ The existing `pick_lists.status`, generic `approval_requests` and append-only
 `pick_list_initial_review`; dispatch-stage review is
 `pick_list_dispatch_review`. The server owns the transition graph:
 `allocated` → `for_picking` → `pending_dispatch_approval` → `for_dispatch` →
-`dispatched`. Initial rejection leaves the request available for correction;
-any resubmission must carry a fresh revision snapshot after the correction
-command revalidates stock and FIFO/FEFO and preserves the old revision. A
+`dispatched`. Initial rejection archives the request as `rejected` and releases
+its untouched reservation; corrections require a replacement Pick List. A
 dispatch-review rejection returns the record to `for_picking`; no inventory
 ledger mutation occurs at either rejection.
 
@@ -392,9 +413,23 @@ picked / dispatch_ready
     │
 ```
 
-**Pick-list status values (amended 2026-12-26).** `pick_lists.status` is `allocated | for_picking | pending_dispatch_approval | for_dispatch | dispatched | cancelled`; legacy `picked` is retained only for compatibility and is reconciled to `for_picking`. `allocated` is pending initial Supervisor review; approval changes it to `for_picking`. Warehouse completion submits the immutable actual-pick snapshot and changes it to `pending_dispatch_approval`; Supervisor approval changes it to `for_dispatch`. The Dispatch Queue shows both `pending_dispatch_approval` and `for_dispatch`; only `for_dispatch` can open QR verification. Successful exact QR verification and the atomic inventory/ledger transaction change it to `dispatched`, which is the Pick List Archive state. Rejection of the second review returns the list to `for_picking` for correction and resubmission. `cancelled` remains reserved for expiry recovery; it is not a manual cancellation feature.
+**Pick-list status values (amended 2026-12-28).** `pick_lists.status` is `allocated | for_picking | pending_dispatch_approval | for_dispatch | dispatched | cancelled | rejected`; legacy `picked` is retained only for compatibility and is reconciled to `for_picking`. `allocated` is pending initial Supervisor review; approval changes it to `for_picking`, while rejection changes it to `rejected` and releases its untouched reservation. Warehouse completion submits the immutable actual-pick snapshot and changes it to `pending_dispatch_approval`; Supervisor approval changes it to `for_dispatch`. The Dispatch Queue shows both `pending_dispatch_approval` and `for_dispatch`; only `for_dispatch` can open QR verification. Successful exact QR verification and the atomic inventory/ledger transaction change it to `dispatched`, which is a Pick List Archive state. Rejection of the second review returns the list to `for_picking` for correction and resubmission. `cancelled` remains reserved for expiry recovery; it is not a manual cancellation feature.
 
-**Pick Lists queue views (2026-12-26).** Open Queue contains undeleted `allocated` lists. Approval of the initial review moves a list to `picked`; that list leaves Open Queue and appears in Archived while remaining active in Dispatch. Other undeleted non-`allocated` lifecycle states also appear in Archived. Soft-deleted lists appear separately in Deleted. These views are derived from `status` and `deleted_at`; they do not change the pick-list lifecycle or dispatch eligibility.
+**Pick Lists queue views (amended 2026-12-28).** Open Queue contains undeleted `allocated` lists. Approval of the initial review moves a list to `for_picking`; rejection moves it to `rejected` and Archived. Other undeleted non-`allocated` lifecycle states also appear in Archived. Soft-deleted lists appear separately in Deleted. These views are derived from `status` and `deleted_at`; they do not change the pick-list lifecycle or dispatch eligibility.
+
+**Initial rejection archive transition (2026-12-28).** A rejected initial
+Supervisor review changes `pick_lists.status` to `rejected` in the decision
+transaction. Before writing the decision, the transaction locks and validates
+the active commitment, all commitment lines, their balance rows, and the
+Pick List's pallet allocations. It then releases the committed quantities,
+marks commitment lines released, marks the commitment released, and voids the
+untouched reserved allocations. The approval request and decision remain
+durable. Open Queue remains the `allocated` view; Archive includes `rejected`.
+No `qty_remaining` or physical stock is changed. Dispatch-review rejection
+continues to return the Pick List to `for_picking`.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
 
 **UI guidance reviewed (2026-12-26).** Apple HIG Navigation and search, Accessibility, and Layout; local `/ui-ux-pro-max` accessibility, keyboard navigation, touch target, and responsive layout rules. The archive views use labeled, keyboard-focusable links with the established flat underline tabs, and status is stated as text. Apple-specific controls are not applicable to this web surface.
 

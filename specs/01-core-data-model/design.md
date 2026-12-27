@@ -1,5 +1,17 @@
 # Core Data Model — Design
 
+## Approved UI amendment — compact location stock contents (2026-12-28)
+
+The selected-location Stock contents disclosure uses a two-column definition
+list for units, boxes, item codes, lots, and organizations. Long values wrap
+inside their cells without horizontal overflow. Reviewed Apple HIG topics:
+Layout and Accessibility (responsive grouping, readable text, and usable
+disclosure semantics). Existing inventory values and relationships remain
+unchanged.
+
+Product Owner approval: User, explicit instruction in conversation,
+2026-12-28. Second approval: System standing technical approval convention.
+
 ## Approved amendment — Stock View warehouse inventory summary (2026-12-26)
 
 The Stock View summary is server-computed from the canonical pallet-monitoring

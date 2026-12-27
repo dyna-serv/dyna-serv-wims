@@ -283,7 +283,11 @@ export default async function ApprovalQueuePage({ searchParams }: PageProps) {
     const result = await rejectRequest(actionResolver, requestId, "");
     if (result.ok) {
       revalidatePath("/approvals");
-      redirect(`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : approvalCategory === "dispatch" ? "pick_list_dispatch_review" : "other"}&tab=history&success=request_rejected`);
+      if (approvalCategory === "dispatch") {
+        revalidatePath("/pick-lists");
+        redirect("/pick-lists?success=dispatch_rejected_needs_revision");
+      }
+      redirect(`/approvals?type=${approvalCategory === "picking" ? "pick_list_initial_review" : "other"}&tab=history&success=request_rejected`);
     }
     redirect(`/approvals?error=${encodeURIComponent(result.error)}`);
   }
