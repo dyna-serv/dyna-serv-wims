@@ -113,7 +113,7 @@ function stockOrganizationId(row: AnyRecord): string | null {
 }
 
 function stockOrganizationCondition(partyId: string) {
-  return sql`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId}) = ${partyId}`;
+  return sql`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId}) = ${partyId}`;
 }
 
 function hashSnapshot(data: unknown): string {
@@ -219,7 +219,7 @@ export async function requestFifoOverride(
           itemCode: items.code,
           itemMasterCustomerItemCode: items.customerItemCode,
           wrrCustomerItemCode: wrrItems.customerItemCode,
-          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
+          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
           expiryPolicy: items.expiryPolicy,
@@ -238,7 +238,10 @@ export async function requestFifoOverride(
         .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
         .innerJoin(items, eq(items.id, lots.itemId))
         .leftJoin(wrrItems, eq(wrrItems.id, lots.wrrItemId))
-        .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+        .leftJoin(itemOrganizationLinks, and(
+          eq(itemOrganizationLinks.itemId, items.id),
+          eq(itemOrganizationLinks.partyId, items.defaultSupplierPartyId),
+        ))
         .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
         .where(and(
           eq(lots.itemId, itemId),
@@ -532,7 +535,7 @@ export async function commitWithdrawal(
           wrrCustomerItemCode: wrrItems.customerItemCode,
           dsgcItemNumber: items.dsgcItemNumber,
           supplierItemCode: items.supplierItemCode,
-          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
+          organizationPartyId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
           defaultSupplierPartyId: items.defaultSupplierPartyId,
           isPerishable: items.isPerishable,
           expiryPolicy: items.expiryPolicy,
@@ -551,7 +554,10 @@ export async function commitWithdrawal(
         .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
         .innerJoin(items, eq(items.id, lots.itemId))
         .leftJoin(wrrItems, eq(wrrItems.id, lots.wrrItemId))
-        .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+        .leftJoin(itemOrganizationLinks, and(
+          eq(itemOrganizationLinks.itemId, items.id),
+          eq(itemOrganizationLinks.partyId, items.defaultSupplierPartyId),
+        ))
         .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
         .where(and(
           eq(lots.itemId, itemId),

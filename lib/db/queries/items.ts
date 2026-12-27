@@ -3,7 +3,7 @@
 // Traceability:
 //   specs/06-party-and-item-enrollment/design.md §6 (Item model), §7
 
-import { eq, ilike, or, and, isNull, isNotNull, asc, desc, gte, inArray, lte, sql } from "drizzle-orm";
+import { eq, ilike, or, and, isNull, isNotNull, asc, desc, gte, inArray, lte, sql, exists, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { items, itemCategories, itemOrganizationLinks, parties, partyRoles, partyFlowRelationships, lots, wrrItems, inventoryTransactions } from "@/lib/db/schema";
@@ -73,12 +73,22 @@ export type CategoryOption = {
   parentId: string | null;
 };
 
-export type ItemOrganizationOption = { id: string; name: string };
+export type ItemOrganizationOption = { id: string; code: string; name: string };
+
+/** Organizations explicitly assigned to one material. */
+export async function getItemOrganizations(db: DbLike, itemId: string): Promise<ItemOrganizationOption[]> {
+  return await db
+    .select({ id: parties.id, code: parties.code, name: parties.name })
+    .from(itemOrganizationLinks)
+    .innerJoin(parties, eq(itemOrganizationLinks.partyId, parties.id))
+    .where(eq(itemOrganizationLinks.itemId, itemId))
+    .orderBy(parties.name) as ItemOrganizationOption[];
+}
 
 /** Organizations currently linked to at least one catalog item. */
 export async function listItemOrganizations(db: DbLike): Promise<ItemOrganizationOption[]> {
   const rows = await db
-    .select({ id: parties.id, name: parties.name })
+    .select({ id: parties.id, code: parties.code, name: parties.name })
     .from(itemOrganizationLinks)
     .innerJoin(parties, eq(itemOrganizationLinks.partyId, parties.id))
     .orderBy(parties.name);
@@ -104,6 +114,7 @@ export type SupplierPartyOption = {
 export type WrrItemOption = {
   id: string;
   organizationPartyId: string | null;
+  organizationPartyIds?: string[];
   code: string;
   name: string;
   description: string | null;
@@ -145,12 +156,9 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
       .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
       .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
       .where(eq(items.isActive, true))
-      .orderBy(items.code)) as WrrItemOption[];
+      .orderBy(items.code)) as Array<Omit<WrrItemOption, "organizationPartyIds">>;
 
-    return rows.map((r) => ({
-      ...r,
-      uom: r.uom.toLowerCase() === "pallet" ? "piece" : r.uom,
-    }));
+    return collapseWrrItemOptions(rows);
   } catch (error) {
     // Keep the receiving picker useful during a rolling deployment where a
     // newly-added catalog identity column may not yet exist on the database.
@@ -177,19 +185,38 @@ export async function listActiveWrrItemOptions(db: DbLike): Promise<WrrItemOptio
         .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
         .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
         .where(eq(items.isActive, true))
-        .orderBy(items.code)) as Array<Omit<WrrItemOption, "supplierItemCode" | "dsgcItemNumber">>;
+      .orderBy(items.code)) as Array<Omit<WrrItemOption, "organizationPartyIds" | "supplierItemCode" | "dsgcItemNumber">>;
 
-      return rows.map((row) => ({
+      return collapseWrrItemOptions(rows.map((row) => ({
         ...row,
         supplierItemCode: null,
         dsgcItemNumber: null,
-        uom: row.uom.toLowerCase() === "pallet" ? "piece" : row.uom,
-      }));
+      })));
     } catch (fallbackError) {
       console.error("[items] core WRR item options unavailable", fallbackError);
       return [];
     }
   }
+}
+
+function collapseWrrItemOptions(rows: Array<Omit<WrrItemOption, "organizationPartyIds">>): WrrItemOption[] {
+  const byId = new Map<string, WrrItemOption>();
+  for (const row of rows) {
+    const existing = byId.get(row.id);
+    if (existing) {
+      const assignedOrganizations = existing.organizationPartyIds ?? (existing.organizationPartyIds = []);
+      if (row.organizationPartyId && !assignedOrganizations.includes(row.organizationPartyId)) {
+        assignedOrganizations.push(row.organizationPartyId);
+      }
+      continue;
+    }
+    byId.set(row.id, {
+      ...row,
+      organizationPartyIds: row.organizationPartyId ? [row.organizationPartyId] : [],
+      uom: row.uom.toLowerCase() === "pallet" ? "piece" : row.uom,
+    });
+  }
+  return [...byId.values()];
 }
 
 export type ItemOperationalRecords = {
@@ -259,12 +286,17 @@ export async function listItems(
       conditions.push(inArray(items.uom, values.flatMap((value) => value === "piece" ? ["piece", "pallet"] : [value])));
     } else if (filter.id === "organizationId" && values.length) {
       const organizationIds = values.filter((value) => value !== "__unassigned__");
-      const organizationFilter = organizationIds.length
-        ? inArray(itemOrganizationLinks.partyId, organizationIds)
+      const linkForSelectedOrganization = organizationIds.length
+        ? exists(db.select({ itemId: itemOrganizationLinks.itemId }).from(itemOrganizationLinks).where(and(
+            eq(itemOrganizationLinks.itemId, items.id),
+            inArray(itemOrganizationLinks.partyId, organizationIds),
+          )))
         : undefined;
+      const hasNoOrganization = notExists(db.select({ itemId: itemOrganizationLinks.itemId }).from(itemOrganizationLinks)
+        .where(eq(itemOrganizationLinks.itemId, items.id)));
       conditions.push(values.includes("__unassigned__")
-        ? organizationFilter ? or(organizationFilter, isNull(itemOrganizationLinks.partyId))! : isNull(itemOrganizationLinks.partyId)
-        : organizationFilter!);
+        ? linkForSelectedOrganization ? or(linkForSelectedOrganization, hasNoOrganization)! : hasNoOrganization
+        : linkForSelectedOrganization!);
     } else if (filter.id === "isActive") {
       if (typeof filter.value === "boolean") {
         conditions.push(eq(items.isActive, filter.value));
@@ -299,7 +331,7 @@ export async function listItems(
       id: items.id,
       code: items.code,
       name: items.name,
-      organizationId: itemOrganizationLinks.partyId,
+      organizationId: items.defaultSupplierPartyId,
       organizationName: parties.name,
       categoryName: itemCategories.name,
       barcode: items.barcode,
@@ -308,8 +340,7 @@ export async function listItems(
       createdAt: items.createdAt,
     })
     .from(items)
-    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
-    .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
+    .leftJoin(parties, eq(parties.id, items.defaultSupplierPartyId))
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
     .where(whereClause)
@@ -318,8 +349,6 @@ export async function listItems(
     .offset(offset),
     db.select({ count: sql<string>`count(*)` })
       .from(items)
-      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
-      .leftJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
       .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
       .leftJoin(parentCategory, eq(itemCategories.parentId, parentCategory.id))
       .where(whereClause),

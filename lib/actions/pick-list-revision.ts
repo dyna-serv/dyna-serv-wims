@@ -34,7 +34,7 @@ type DemandLine = { itemId: string; qty: number; customerItemCode: string };
 type Result = { ok: true } | { ok: false; errors: string[] };
 
 class RevisionConflict extends Error {}
-function stockOwner(partyId: string) { return sql`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId}) = ${partyId}`; }
+function stockOwner(partyId: string) { return sql`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId}) = ${partyId}`; }
 
 /** Replace allocated demand and source-pallet reservations as one FIFO/FEFO transaction. */
 export async function reviseAllocatedPickList(
@@ -163,7 +163,10 @@ export async function reviseAllocatedPickList(
           spq: items.spq, lotId: lots.id, lotNumber: lots.lotNumber, lotStatus: lots.status, receivedAt: lots.createdAt,
           expiryDate: lots.expiryDate, locationId: locations.id, locationLabel: locations.label,
         }).from(lotLocationBalances).innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
-          .innerJoin(items, eq(items.id, lots.itemId)).leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+          .innerJoin(items, eq(items.id, lots.itemId)).leftJoin(itemOrganizationLinks, and(
+            eq(itemOrganizationLinks.itemId, items.id),
+            eq(itemOrganizationLinks.partyId, items.defaultSupplierPartyId),
+          ))
           .innerJoin(locations, eq(locations.id, lotLocationBalances.locationId))
           .where(and(eq(lots.itemId, demand.itemId), eq(lots.status, "available"), eq(lots.flowType, list.flowType),
             eq(locations.isActive, true), eq(locations.locationType, "storage"), stockOwner(String(list.partyId)),

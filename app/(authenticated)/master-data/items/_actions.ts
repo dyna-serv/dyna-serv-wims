@@ -12,6 +12,7 @@ import { createPageResolver } from "@/lib/auth/page-resolver";
 import { enrollmentResultMessage, enrollmentSaveFailure } from "@/lib/ui/user-messages";
 import { db as _db } from "@/lib/db/client";
 import { createItem, updateItem, deactivateItem } from "@/lib/actions/items";
+import { createParty, type PartyEnrollmentSelection } from "@/lib/actions/parties";
 import { loadWrrCreationDraft } from "../../receiving/new/_actions";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getActiveSupplierParties, getItemCategories, getNextSuggestedItemCodes, getItemOperationalRecords } from "@/lib/db/queries/items";
@@ -24,6 +25,12 @@ export type ItemFormState = {
   ok?: boolean;
   error?: string;
   fieldErrors?: Record<string, string>;
+};
+
+export type ItemLinkedOrganizationCreateState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  organization?: { id: string; code: string; name: string };
 };
 
 // ---------------------------------------------------------------------------
@@ -107,9 +114,10 @@ export async function loadDraEnrollmentOptions(organizationId: string) {
 export async function saveCatalogItem(formData: FormData): Promise<ItemFormState & { itemId?: string }> {
   const resolver = await createPageResolver();
   const input = parseItemFormData(formData);
+  const organizationIds = formData.getAll("organizationIds").map(String).filter(Boolean);
   let result: Awaited<ReturnType<typeof createItem>>;
   try {
-    result = await createItem(resolver, input);
+    result = await createItem(resolver, input, undefined, { organizationIds });
   } catch (error) {
     console.error("Item enrollment failed", error);
     return {
@@ -145,13 +153,14 @@ export async function createWrrItemAction(
     return { error: "The WRR line context is invalid. Return to the WRR and open item enrollment again." };
   }
   const input = parseItemFormData(formData);
+  const organizationIds = formData.getAll("organizationIds").map(String).filter(Boolean);
   const draft = await loadWrrCreationDraft(wrrDraftId);
   if (!draft || draft.targetLineKey !== wrrLineKey || draft.vendorPartyId !== input.defaultSupplierPartyId) {
     return { error: "This WRR draft or source Organization is no longer available. Return to the WRR and open item enrollment again." };
   }
   let result: Awaited<ReturnType<typeof createItem>>;
   try {
-    result = await createItem(resolver, input);
+    result = await createItem(resolver, input, undefined, { organizationIds });
   } catch (error) {
     console.error("WRR item enrollment failed", error);
     return { error: enrollmentSaveFailure("material") };
@@ -179,8 +188,10 @@ export async function updateItemAction(
   const id = formData.get("id") as string;
   const submittedUpdatedAt = formData.get("updatedAt") as string;
   const input = parseItemFormData(formData);
+  const organizationIds = formData.getAll("organizationIds").map(String).filter(Boolean);
 
   const result = await updateItem(resolver, id, input, submittedUpdatedAt, {
+    organizationIds,
     getBarcodeCheckData: async (_actionDb, itemId) =>
       getItemOperationalRecords(_db, itemId),
   });
@@ -202,6 +213,41 @@ export async function updateItemAction(
   revalidatePath("/enrollment");
   revalidatePath(`/master-data/items/${id}`);
   redirect(`/master-data/items/${id}?notice=updated`);
+}
+
+/** Create an Organization inline using the canonical party command and enrollment rules. */
+export async function createItemLinkedOrganizationAction(
+  _prevState: ItemLinkedOrganizationCreateState,
+  formData: FormData,
+): Promise<ItemLinkedOrganizationCreateState> {
+  const resolver = await createPageResolver();
+  const code = String(formData.get("code") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const inventoryModel = String(formData.get("inventoryModel") ?? "");
+  const rbeValue = String(formData.get("rbe") ?? "").trim().toLowerCase();
+  if (!code) return { fieldErrors: { code: "Enter an Organization code." } };
+  if (!name) return { fieldErrors: { name: "Enter an Organization name." } };
+  if (!["vmi", "trading", "supplies"].includes(inventoryModel)) {
+    return { error: "The material's Inventory Model is unavailable. Reload Item Details and try again." };
+  }
+  if (inventoryModel === "vmi" && !["ee", "else", "etc"].includes(rbeValue)) {
+    return { fieldErrors: { rbe: "Choose the Organization's applicable RBE classification." } };
+  }
+
+  const enrollment: PartyEnrollmentSelection = inventoryModel === "vmi"
+    ? { roles: ["customer"], rbe: [rbeValue], flowRelationships: ["vmi_customer"] }
+    : inventoryModel === "trading"
+      ? { roles: ["supplier"], rbe: [], flowRelationships: ["trading_supplier"] }
+      : { roles: ["internal_supplies"], rbe: [], flowRelationships: [] };
+  const result = await createParty(resolver, { code, name, isActive: true }, undefined, enrollment);
+  if (!result.ok) {
+    if ("fieldErrors" in result) return { fieldErrors: result.fieldErrors };
+    return { error: result.error === "Forbidden" ? "You do not have permission to create Organizations." : "The Organization could not be created. Review the details and try again." };
+  }
+
+  revalidatePath("/master-data/parties");
+  revalidatePath("/enrollment");
+  return { organization: { id: result.data.id, code, name } };
 }
 
 // ---------------------------------------------------------------------------

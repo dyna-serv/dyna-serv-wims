@@ -399,7 +399,7 @@ export async function createWrr(
             uom: itemCatalog.uom,
           })
           .from(itemCatalog)
-          .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
+          .leftJoin(itemOrganizationLinks, and(eq(itemOrganizationLinks.itemId, itemCatalog.id), eq(itemOrganizationLinks.partyId, data.vendorPartyId)))
           .where(or(...resolvedItemIds.map((id) => eq(itemCatalog.id, id))))) as Array<{
             id: string;
             organizationPartyId: string | null;
@@ -686,7 +686,7 @@ export async function updateWrrHeader(
       isActive: itemCatalog.isActive,
       organizationPartyId: itemOrganizationLinks.partyId,
     }).from(wrrItems).leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
-      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id)).where(eq(wrrItems.wrrId, wrrId));
+      .leftJoin(itemOrganizationLinks, and(eq(itemOrganizationLinks.itemId, itemCatalog.id), eq(itemOrganizationLinks.partyId, input.vendorPartyId))).where(eq(wrrItems.wrrId, wrrId));
     if (enrolledLines.some((line: { itemId: string | null; isActive: boolean | null; organizationPartyId: string | null }) =>
       !line.itemId || line.isActive !== true || line.organizationPartyId !== input.vendorPartyId)) {
       return { ok: false, errors: ["Every expected line must use an active item enrolled to the selected Organization before changing the WRR header."] } satisfies UpdateWrrResult;
@@ -735,7 +735,7 @@ export async function updateWrrLines(
       .select({ id: wrrItems.id, itemId: wrrItems.itemId, spq: itemCatalog.spq, enrolledUom: itemCatalog.uom, organizationPartyId: itemOrganizationLinks.partyId, isActive: itemCatalog.isActive })
       .from(wrrItems)
       .leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
-      .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
+      .leftJoin(itemOrganizationLinks, and(eq(itemOrganizationLinks.itemId, itemCatalog.id), eq(itemOrganizationLinks.partyId, documents[0].vendorPartyId)))
       .where(and(
         eq(wrrItems.wrrId, wrrId),
         or(...lines.map((line) => eq(wrrItems.id, line.id))),
@@ -1117,7 +1117,7 @@ export async function commitWrrLine(
       const [catalogItem] = await tx
         .select({ spq: itemCatalog.spq, isPerishable: itemCatalog.isPerishable, expiryPolicy: itemCatalog.expiryPolicy, expiryPolicyVersion: itemCatalog.expiryPolicyVersion, isActive: itemCatalog.isActive, organizationPartyId: itemOrganizationLinks.partyId })
         .from(itemCatalog)
-        .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
+        .leftJoin(itemOrganizationLinks, and(eq(itemOrganizationLinks.itemId, itemCatalog.id), eq(itemOrganizationLinks.partyId, doc.vendorPartyId)))
         .where(eq(itemCatalog.id, line.itemId))
         .limit(1);
       if (!catalogItem || !Number.isInteger(catalogItem.spq) || catalogItem.spq <= 0) {

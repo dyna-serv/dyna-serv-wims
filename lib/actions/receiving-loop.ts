@@ -237,7 +237,7 @@ async function loadLine(db: DbLike, wrrId: string, wrrItemId: string): Promise<L
     .from(wrrItems)
     .innerJoin(wrrDocuments, eq(wrrDocuments.id, wrrItems.wrrId))
     .leftJoin(itemCatalog, eq(itemCatalog.id, wrrItems.itemId))
-    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, itemCatalog.id))
+    .leftJoin(itemOrganizationLinks, and(eq(itemOrganizationLinks.itemId, itemCatalog.id), eq(itemOrganizationLinks.partyId, wrrDocuments.vendorPartyId)))
     .where(and(eq(wrrItems.id, wrrItemId), eq(wrrItems.wrrId, wrrId)))
     .limit(1);
   const r = rows[0];

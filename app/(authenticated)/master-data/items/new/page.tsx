@@ -49,10 +49,11 @@ export default async function NewItemPage({ searchParams }: PageProps) {
     };
   }
 
-  const [categories, supplierParties, suggestedCodes] = await Promise.all([
+  const [categories, supplierParties, suggestedCodes, canManageOrganizations] = await Promise.all([
     getItemCategories(db),
     getActiveSupplierParties(db),
     getNextSuggestedItemCodes(db),
+    requirePermission(resolver, "parties.manage").then((result) => result.kind === "authorized"),
   ]);
 
   return (
@@ -74,6 +75,7 @@ export default async function NewItemPage({ searchParams }: PageProps) {
           action={wrrContext ? createWrrItemAction : createItemAction}
           categories={categories}
           supplierParties={supplierParties}
+          canManageOrganizations={canManageOrganizations}
           cancelHref={wrrContext ? `/receiving/new?resumeDraftId=${encodeURIComponent(wrrContext.draftId)}` : "/enrollment?tab=items"}
           initialCode={wrrContext?.code ?? code}
           initialPartyId={organizationId}

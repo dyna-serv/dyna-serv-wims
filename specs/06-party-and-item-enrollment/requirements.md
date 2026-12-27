@@ -127,6 +127,31 @@ Expose Block release / Allow with acknowledgement as an explicit item policy ind
 
 The linked approved amendment governs this feature's expiry behavior. Its specification sign-offs authorize implementation; applicable unit, real-Postgres, security, integration and E2E checks remain mandatory before implementation completion is claimed.
 
+## Shared material organization assignments (2026-12-27)
+
+Status: Approved. Product Owner approval: User, explicit implementation request,
+2026-12-27. Second approval: System standing technical approval convention.
+
+- A material may be linked to multiple existing Organizations through
+  `item_organization_links`; `(item_id, party_id)` remains unique and an item
+  must not be duplicated to make another assignment.
+- Item Details displays all linked Organization names. Item editing presents a
+  searchable multi-select, preselects current links, and applies only explicit
+  additions/removals in the same authorized save operation as material edits.
+- A link removal is rejected if that Organization is referenced by operational
+  records for the material. Existing material identifiers and history remain
+  unchanged.
+- WRR item choices are filtered by the selected Organization's explicit link.
+  Shared materials appear for every linked Organization; changing the
+  Organization clears incompatible selected lines.
+- Inline Organization enrollment reuses canonical `parties` creation and
+  validation, stays in Item Editing, and selects the new Organization only
+  after the server confirms creation.
+- New item enrollment provides the same searchable Organization multi-select.
+  The required Material Origin Organization is always included, and users may
+  assign additional active Organizations with the same inherited Inventory
+  Model. The item and all selected links are created atomically as one item.
+
 ## Documents and CRUD consistency amendment (2026-12-18)
 
 The shared UI consistency amendment covers the existing Documents archive and

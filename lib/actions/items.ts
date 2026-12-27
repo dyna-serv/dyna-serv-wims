@@ -7,12 +7,13 @@
 //     §6 (Item model, Barcode immutability, Item deactivation impact)
 //   specs/00-steering/tech.md — RBAC from session, never from client params
 
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
 import { parseItemInput, checkBarcodeUpdate } from "@/lib/enrollment/item-schema";
 import { items, itemOrganizationLinks } from "@/lib/db/schema/items";
+import { inventoryTransactions, lots, wrrDocuments, wrrItems } from "@/lib/db/schema";
 import { parties, partyFlowRelationships } from "@/lib/db/schema/parties";
 import { withRlsTransaction } from "@/lib/db/rls-transaction";
 import type { RlsTransactionDeps } from "@/lib/db/rls-transaction";
@@ -92,7 +93,7 @@ async function validateActiveOrganization(
       and(
         eq(parties.id, organizationId),
         eq(partyFlowRelationships.isActive, true),
-        sql`${partyFlowRelationships.relationship} IN ('trading_supplier', 'vmi_customer')`,
+        sql`${partyFlowRelationships.relationship} IN ('trading_supplier', 'vmi_customer', 'internal_supplies')`,
       ),
     )
     .limit(1);
@@ -100,11 +101,59 @@ async function validateActiveOrganization(
   if (rows.length === 0) {
     return {
       defaultSupplierPartyId:
-        "Choose an active Trading Supplier or VMI Customer Organization.",
+        "Choose an active Organization with a supported inventory relationship.",
     };
   }
   if (!rows[0].isActive) {
     return { defaultSupplierPartyId: "The selected Organization is inactive. Choose an active Organization." };
+  }
+  return null;
+}
+
+function inventoryModelForRelationship(relationship: string): string | null {
+  return relationship === "vmi_customer" ? "vmi"
+    : relationship === "trading_supplier" ? "trading"
+      : relationship === "internal_supplies" ? "supplies"
+        : null;
+}
+
+async function validateOrganizationAssignments(
+  db: DbLike,
+  originOrganizationId: string,
+  organizationIds: string[],
+): Promise<Record<string, string> | null> {
+  const uniqueIds = [...new Set(organizationIds.map((value) => value.trim()).filter(Boolean))];
+  if (!uniqueIds.includes(originOrganizationId)) {
+    return { organizationIds: "Keep the Material Origin Organization assigned." };
+  }
+
+  for (const organizationId of uniqueIds) {
+    if (await validateActiveOrganization(db, organizationId)) {
+      return { organizationIds: "Choose active Organizations with a supported receiving relationship." };
+    }
+  }
+
+  const relationshipRows = await db.select({ partyId: partyFlowRelationships.partyId, relationship: partyFlowRelationships.relationship })
+    .from(partyFlowRelationships)
+    .where(and(inArray(partyFlowRelationships.partyId, uniqueIds), eq(partyFlowRelationships.isActive, true)));
+  const modelByOrganization = new Map<string, Set<string>>();
+  for (const row of relationshipRows as Array<{ partyId: string; relationship: string }>) {
+    const model = inventoryModelForRelationship(String(row.relationship));
+    if (!model) continue;
+    const models = modelByOrganization.get(row.partyId) ?? new Set<string>();
+    models.add(model);
+    modelByOrganization.set(row.partyId, models);
+  }
+  const originModels = modelByOrganization.get(originOrganizationId);
+  if (!originModels || originModels.size !== 1) {
+    return { defaultSupplierPartyId: "The Material Origin Organization does not have one active Inventory Model relationship." };
+  }
+  const [originModel] = originModels;
+  if (uniqueIds.some((organizationId) => {
+    const models = modelByOrganization.get(organizationId);
+    return models?.size !== 1 || !models.has(originModel);
+  })) {
+    return { organizationIds: "Assign only Organizations with the same Inventory Model as the Material Origin Organization." };
   }
   return null;
 }
@@ -123,6 +172,7 @@ export async function createItem(
   resolver: RequestAuthorizationResolver,
   input: unknown,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  deps?: { organizationIds?: string[] },
 ): Promise<ActionCreateResult> {
   const denied = await checkPermission(resolver, "items.manage");
   if (denied) return denied;
@@ -148,6 +198,11 @@ export async function createItem(
     );
     if (organizationErrors) {
       return { ok: false, fieldErrors: organizationErrors } satisfies ActionCreateResult;
+    }
+    const organizationIds = deps?.organizationIds ?? [data.defaultSupplierPartyId!];
+    const assignmentErrors = await validateOrganizationAssignments(db, data.defaultSupplierPartyId!, organizationIds);
+    if (assignmentErrors) {
+      return { ok: false, fieldErrors: assignmentErrors } satisfies ActionCreateResult;
     }
 
     // Duplicate code/barcode check (both have a DB-level UNIQUE constraint)
@@ -205,9 +260,8 @@ export async function createItem(
       })
       .returning({ id: items.id });
 
-    if (data.defaultSupplierPartyId) {
-      await db.insert(itemOrganizationLinks).values({ itemId: inserted.id, partyId: data.defaultSupplierPartyId });
-    }
+    await db.insert(itemOrganizationLinks).values([...new Set(organizationIds.map((value) => value.trim()).filter(Boolean))]
+      .map((partyId) => ({ itemId: inserted.id, partyId }))).onConflictDoNothing();
 
     return { ok: true, data: { id: inserted.id } } satisfies ActionCreateResult;
     });
@@ -244,6 +298,7 @@ export async function updateItem(
   input: unknown,
   submittedUpdatedAt: string,
   deps?: {
+    organizationIds?: string[];
     getBarcodeCheckData?: (
       db: DbLike,
       itemId: string,
@@ -278,6 +333,33 @@ export async function updateItem(
     );
     if (organizationErrors) {
       return { ok: false, fieldErrors: organizationErrors } satisfies ActionResult;
+    }
+
+    const organizationIds = [...new Set((deps?.organizationIds !== undefined
+      ? deps.organizationIds
+      : [parsed.data.defaultSupplierPartyId!]).map((value) => value.trim()).filter(Boolean))];
+    const assignmentErrors = await validateOrganizationAssignments(db, parsed.data.defaultSupplierPartyId!, organizationIds);
+    if (assignmentErrors) return { ok: false, fieldErrors: assignmentErrors } satisfies ActionResult;
+
+    const existingOrganizationRows = await db.select({ partyId: itemOrganizationLinks.partyId })
+      .from(itemOrganizationLinks).where(eq(itemOrganizationLinks.itemId, id)).for("update");
+    const existingOrganizationIds = (existingOrganizationRows as Array<{ partyId: string }>).map((row) => row.partyId);
+    const removedOrganizationIds = existingOrganizationIds.filter((partyId) => !organizationIds.includes(partyId));
+    for (const partyId of removedOrganizationIds) {
+      const [lotReference] = await db.select({ count: sql<string>`count(*)` }).from(lots)
+        .where(and(eq(lots.itemId, id), eq(lots.ownerPartyId, partyId)));
+      const [wrrReference] = await db.select({ count: sql<string>`count(*)` }).from(wrrItems)
+        .innerJoin(wrrDocuments, eq(wrrDocuments.id, wrrItems.wrrId))
+        .where(and(eq(wrrItems.itemId, id), eq(wrrDocuments.vendorPartyId, partyId)));
+      const [transactionReference] = await db.select({ count: sql<string>`count(*)` }).from(inventoryTransactions)
+        .innerJoin(lots, eq(lots.id, inventoryTransactions.lotId))
+        .where(and(eq(inventoryTransactions.itemId, id), eq(lots.ownerPartyId, partyId)));
+      if (Number(lotReference?.count ?? 0) > 0 || Number(wrrReference?.count ?? 0) > 0 || Number(transactionReference?.count ?? 0) > 0) {
+        return {
+          ok: false,
+          fieldErrors: { organizationIds: "This Organization cannot be removed because existing WRR, inventory, or transaction records depend on the assignment." },
+        } satisfies ActionResult;
+      }
     }
 
     // Fetch current row for stale-edit and barcode immutability checks
@@ -388,13 +470,14 @@ export async function updateItem(
       .returning({ id: items.id });
 
     if (!updated.length) return { ok: false, error: "Not found" } satisfies ActionResult;
-    if (parsed.data.defaultSupplierPartyId) {
-      const [currentOrganization] = await db.select({ partyId: itemOrganizationLinks.partyId })
-        .from(itemOrganizationLinks).where(eq(itemOrganizationLinks.itemId, id)).limit(1);
-      if (currentOrganization?.partyId !== parsed.data.defaultSupplierPartyId) {
-        await db.delete(itemOrganizationLinks).where(eq(itemOrganizationLinks.itemId, id));
-        await db.insert(itemOrganizationLinks).values({ itemId: id, partyId: parsed.data.defaultSupplierPartyId });
+    if (removedOrganizationIds.length) {
+      for (const partyId of removedOrganizationIds) {
+        await db.delete(itemOrganizationLinks).where(and(eq(itemOrganizationLinks.itemId, id), eq(itemOrganizationLinks.partyId, partyId)));
       }
+    }
+    const addedOrganizationIds = organizationIds.filter((partyId) => !existingOrganizationIds.includes(partyId));
+    if (addedOrganizationIds.length) {
+      await db.insert(itemOrganizationLinks).values(addedOrganizationIds.map((partyId) => ({ itemId: id, partyId }))).onConflictDoNothing();
     }
     return { ok: true } satisfies ActionResult;
     });

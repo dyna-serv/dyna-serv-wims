@@ -16,6 +16,8 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useFormDraft } from "@/lib/enrollment/use-form-draft";
 import { RefreshCw } from "@/components/ui/icons";
 import { MASTER_DATA_FIELD, MASTER_DATA_STICKY_FORM_ACTION_ROW } from "../../_components/presentation";
+import { OrganizationMultiSelect } from "./OrganizationMultiSelect";
+import { createItemLinkedOrganizationAction } from "../_actions";
 import type { ItemFormState } from "../_actions";
 import type { ItemDetail, CategoryOption, SupplierPartyOption } from "@/lib/db/queries/items";
 import { MASTER_DATA_PRIMARY_ACTION, MASTER_DATA_SECONDARY_ACTION } from "../../_components/presentation";
@@ -54,6 +56,8 @@ interface ItemFormProps {
   initialValues?: { name?: string; customerItemCode?: string; description?: string; uom?: string; spq?: string; volumeCbm?: string };
   wrrResumeContext?: { draftId: string; lineKey: string; submitLabel: string };
   cancelLabel?: string;
+  linkedOrganizations?: Array<{ id: string; code: string; name: string }>;
+  canManageOrganizations?: boolean;
 }
 
 function computeVolumeCbm(
@@ -87,6 +91,8 @@ export function ItemForm({
   initialValues = {},
   wrrResumeContext,
   cancelLabel = "Cancel",
+  linkedOrganizations = [],
+  canManageOrganizations = false,
 }: ItemFormProps) {
   const [state, formAction, isPending] = useActionState(action, {});
   const draft = useFormDraft();
@@ -100,6 +106,11 @@ export function ItemForm({
 
   // Organization selection & auto-assigned inventory model state
   const [selectedPartyId, setSelectedPartyId] = useState(item?.defaultSupplierPartyId ?? initialPartyId);
+  const [selectedOrganizationIds, setSelectedOrganizationIds] = useState<string[]>(() => {
+    const linkedIds = linkedOrganizations.map((organization) => organization.id);
+    const originId = item?.defaultSupplierPartyId ?? initialPartyId;
+    return [...new Set([...linkedIds, ...(originId ? [originId] : [])])];
+  });
   const [autoAssignedInfo, setAutoAssignedInfo] = useState<string | null>(() => {
     if (item?.defaultSupplierPartyId) {
       const p = supplierParties.find((party) => party.id === item.defaultSupplierPartyId);
@@ -329,6 +340,11 @@ export function ItemForm({
                 const partyId = e.target.value;
                 setSelectedPartyId(partyId);
                 const org = supplierParties.find((p) => p.id === partyId);
+                setSelectedOrganizationIds((current) => {
+                  if (!partyId || !org?.defaultInventoryModel) return [];
+                  const compatible = current.filter((id) => supplierParties.find((party) => party.id === id)?.defaultInventoryModel === org.defaultInventoryModel);
+                  return [...new Set([...compatible, partyId])];
+                });
                 if (org?.defaultInventoryModel) {
                   setInventoryModel(org.defaultInventoryModel);
                   setParentCategoryId("");
@@ -354,6 +370,21 @@ export function ItemForm({
               ))}
             </SearchableSelect>
             {fieldError("defaultSupplierPartyId")}
+          </div>
+          <div className="md:col-span-2">
+            <label className="mb-1.5 block font-label text-label text-on-surface">Organizations</label>
+            <OrganizationMultiSelect
+              organizations={[...supplierParties.filter((organization) => !inventoryModel || organization.defaultInventoryModel === inventoryModel), ...linkedOrganizations].filter((organization, index, all) => all.findIndex((entry) => entry.id === organization.id) === index)}
+              selectedIds={selectedOrganizationIds}
+              onChange={setSelectedOrganizationIds}
+              inventoryModel={inventoryModel}
+              canCreate={canManageOrganizations}
+              createAction={createItemLinkedOrganizationAction}
+              requiredId={selectedPartyId || undefined}
+              disabled={!inventoryModel}
+            />
+            <p className="mt-1 font-body text-xs text-text-grey">{inventoryModel ? "Shared materials appear in each assigned Organization’s WRR item list." : "Select the Material Origin Organization first. Additional Organizations must use the same Inventory Model."}</p>
+            {fieldError("organizationIds")}
           </div>
 
           {/* Inherited Inventory Model */}

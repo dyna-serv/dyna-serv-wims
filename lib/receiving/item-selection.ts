@@ -14,8 +14,10 @@ export function filterReceivingItemOptions(
 
   return itemOptions.filter(
     (item) => {
-      const assignedPartyId = item.organizationPartyId?.trim().toLowerCase();
-      return Boolean(assignedPartyId) && assignedPartyId === normalizedVendorPartyId;
+      const assignedPartyIds = item.organizationPartyIds?.length
+        ? item.organizationPartyIds
+        : item.organizationPartyId ? [item.organizationPartyId] : [];
+      return assignedPartyIds.some((partyId) => partyId.trim().toLowerCase() === normalizedVendorPartyId);
     },
   );
 }

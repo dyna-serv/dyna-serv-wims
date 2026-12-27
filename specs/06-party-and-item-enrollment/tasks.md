@@ -367,3 +367,26 @@ after reconciling the approved location model and the 07/08 label consumers,
   convert only recognized legacy labels at display time.
 - [ ] Update validation, previews, search, and tests for the canonical order;
   verify no user-facing old-format examples remain.
+
+## Approved amendment — shared material organization assignments (2026-12-27)
+
+Status: Approved. Product Owner approval: User, explicit implementation
+request, 2026-12-27. Second approval: System standing technical approval
+convention.
+
+- [x] Add a forward migration removing the one-Organization-per-item unique
+  constraint; retain the `(item_id, party_id)` primary key and all data.
+- [x] Add linked Organization chips to Item Details and a searchable,
+  preselected multi-select to the existing item edit flow and a multi-select
+  assignment field to new item enrollment.
+- [x] Reuse canonical Organization creation/validation in a compact inline
+  modal; select a created Organization only after confirmed creation.
+- [x] Save material fields and Organization link deltas atomically; prevent
+  deleting an in-use link and preserve material IDs/codes and operational
+  history.
+- [x] Update WRR material options and receiving validation for many-to-many
+  Organization links; reset selections when Organization changes.
+- [x] Insert all selected same-model links atomically with new material
+  enrollment and require the Material Origin Organization to stay assigned.
+- [ ] Add focused action, query, migration, and WRR filtering coverage; run
+  type, lint, and relevant regression checks and record evidence.

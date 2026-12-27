@@ -118,7 +118,7 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
       // Lot ownership remains authoritative; canonical item enrollment covers
       // legacy lots that were received before lot owners were recorded.
       organizationName: sql<string | null>`COALESCE(${parties.name}, ${itemOrganizationParties.name}, ${defaultSupplierParties.name})`,
-      organizationId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${itemOrganizationLinks.partyId}, ${items.defaultSupplierPartyId})`,
+      organizationId: sql<string | null>`COALESCE(${lots.ownerPartyId}, ${items.defaultSupplierPartyId})`,
       defaultSupplierPartyId: items.defaultSupplierPartyId,
       uom: items.uom,
       spq: items.spq,
@@ -148,7 +148,10 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
     .innerJoin(lots, eq(lotLocationBalances.lotId, lots.id))
     .leftJoin(wrrItems, eq(lots.wrrItemId, wrrItems.id))
     .innerJoin(items, eq(lots.itemId, items.id))
-    .leftJoin(itemOrganizationLinks, eq(itemOrganizationLinks.itemId, items.id))
+    .leftJoin(itemOrganizationLinks, and(
+      eq(itemOrganizationLinks.itemId, items.id),
+      eq(itemOrganizationLinks.partyId, items.defaultSupplierPartyId),
+    ))
     .innerJoin(locations, eq(lotLocationBalances.locationId, locations.id))
     .leftJoin(itemCategories, eq(items.categoryId, itemCategories.id))
     .leftJoin(parentCategories, eq(itemCategories.parentId, parentCategories.id))

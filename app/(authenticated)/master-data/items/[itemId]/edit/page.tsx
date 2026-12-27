@@ -9,6 +9,7 @@ import {
   getItem,
   getItemCategories,
   getActiveSupplierParties,
+  getItemOrganizations,
 } from "@/lib/db/queries/items";
 import { ItemForm } from "../../_components/item-form";
 import { updateItemAction } from "../../_actions";
@@ -27,13 +28,19 @@ export default async function EditItemPage({ params }: PageProps) {
     notFound();
   }
 
-  const [item, categories, supplierParties] = await Promise.all([
+  const [item, categories, allSupplierParties, linkedOrganizations, canManageOrganizations] = await Promise.all([
     getItem(db, itemId),
     getItemCategories(db),
     getActiveSupplierParties(db),
+    getItemOrganizations(db, itemId),
+    requirePermission(resolver, "parties.manage").then((result) => result.kind === "authorized"),
   ]);
 
   if (!item) notFound();
+  const itemModel = allSupplierParties.find((party) => party.id === item.defaultSupplierPartyId)?.defaultInventoryModel;
+  const supplierParties = itemModel
+    ? allSupplierParties.filter((party) => party.defaultInventoryModel === itemModel)
+    : allSupplierParties;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -53,6 +60,8 @@ export default async function EditItemPage({ params }: PageProps) {
           item={item}
           categories={categories}
           supplierParties={supplierParties}
+          linkedOrganizations={linkedOrganizations}
+          canManageOrganizations={canManageOrganizations}
           cancelHref={`/master-data/items/${itemId}`}
         />
       </div>

@@ -370,3 +370,39 @@ Text Fields. Apply accessible keyboard and screen-reader patterns, predictable
 hierarchy, adequate target sizes, and responsive layouts to the WIMS web UI.
 
 Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+## Approved amendment — shared material organization assignments (2026-12-27)
+
+Status: Approved. Product Owner approval: User, explicit implementation
+request, 2026-12-27. Second approval: System standing technical approval
+convention.
+
+`item_organization_links` is the many-to-many material/Organization relation;
+the composite primary key prevents duplicate links. Drop the legacy
+item-only uniqueness constraint while preserving all existing rows. The item
+edit command validates every selected active Organization and updates material
+fields and relationship deltas in one RLS transaction. Before deleting a link,
+it checks operational references for that material/Organization pair and
+rejects the complete operation if the link is still in use. No material code,
+inventory, WRR, pallet, or transaction record is rewritten.
+
+Item Details reads Organization names through `item_organization_links` joined
+to `parties`. The edit surface uses existing Organization options and the
+canonical Organization enrollment command; selected Organizations appear as
+removable chips and inline creation does not navigate away. WRR selectors
+filter active material IDs against the chosen Organization's links. Receiving
+validation uses an existence check for the WRR Organization rather than
+assuming one link row per material. Queries that project an Organization must
+select the requested relationship or aggregate names instead of relying on an
+arbitrary joined row.
+
+New enrollment keeps Material Origin Organization as the required model
+source and exposes the same searchable assignment control for additional
+Organizations of that model. The existing item creation transaction inserts
+all selected link rows with the one new `items` row, and rejects submissions
+that omit the origin Organization.
+
+Reviewed Apple HIG topics: Layout, Accessibility, Text Fields, Entering Data,
+Feedback, and Buttons. Apply clear labels, keyboard and screen-reader
+operation, responsive field grouping, predictable selection behavior, and
+actionable inline feedback while retaining WIMS visual and workflow contracts.

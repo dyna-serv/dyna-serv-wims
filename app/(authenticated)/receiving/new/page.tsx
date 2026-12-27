@@ -146,7 +146,8 @@ export default async function NewWrrPage({ searchParams }: PageProps) {
       let resolvedItemId = saved.resolvedItemId;
       if (lineKey && itemId && saved.targetLineKey === lineKey && /^line-\d+$/.test(lineKey)) {
         const item = wrrItemOptions.find((candidate) => candidate.id === itemId);
-        if (item && item.organizationPartyId === saved.vendorPartyId && (!saved.resolvedItemId || saved.resolvedItemId === item.id)) {
+        const itemOrganizationIds = item?.organizationPartyIds?.length ? item.organizationPartyIds : item?.organizationPartyId ? [item.organizationPartyId] : [];
+        if (item && itemOrganizationIds.includes(saved.vendorPartyId) && (!saved.resolvedItemId || saved.resolvedItemId === item.id)) {
           const lineIndex = Number(lineKey.slice(5));
           const spq = Number(item.spq);
           const sourceQuantity = Number(payload[`line_${lineIndex}_sourceQuantity`]);
