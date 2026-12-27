@@ -322,8 +322,8 @@ export async function commitReceivingPalletDraft(
         FROM public.receiving_pallet_draft_contents c
         JOIN public.wrr_items wi ON wi.id=c.wrr_item_id
         JOIN public.items i ON i.id=c.item_id
-        LEFT JOIN public.item_organization_links iol ON iol.item_id=i.id AND iol.party_id=draft.vendor_party_id
-        WHERE c.draft_id=$1 ORDER BY c.wrr_item_id,c.lot_number FOR UPDATE OF wi`, [input.draftId]);
+        LEFT JOIN public.item_organization_links iol ON iol.item_id=i.id AND iol.party_id=$2
+        WHERE c.draft_id=$1 ORDER BY c.wrr_item_id,c.lot_number FOR UPDATE OF wi`, [input.draftId, draft.vendor_party_id]);
       if (!contents.length) return { ok: false as const, code: "invalid_status" as const };
       if (contents.some((c) => c.committed_at != null || c.is_active !== true || c.organization_party_id !== draft.vendor_party_id || Number(c.spq) !== Number(c.spq_snapshot) || (c.expected_lot && c.expected_lot !== c.lot_number))) return { ok: false as const, code: "item_not_enrolled" as const };
 
