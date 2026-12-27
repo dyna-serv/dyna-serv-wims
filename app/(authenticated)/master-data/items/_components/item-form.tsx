@@ -178,7 +178,7 @@ export function ItemForm({
     : [];
 
   const suggestedDsgcPartNumber = suggestedDsgcCode;
-  const initialUom = item?.uom ?? initialValues.uom ?? "piece";
+  const initialUom = item?.uom?.trim() || initialValues.uom?.trim() || "piece";
   const isCustomInitialUom = !STANDARD_UOM_OPTIONS.includes(initialUom as (typeof STANDARD_UOM_OPTIONS)[number]) && !!initialUom;
   const [customUomMode, setCustomUomMode] = useState(isCustomInitialUom);
   const [customUomText, setCustomUomText] = useState(isCustomInitialUom ? initialUom : "");

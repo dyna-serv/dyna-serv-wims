@@ -74,7 +74,7 @@ function drawCell(
   height: number,
   font: PDFFont,
   size: number,
-  align: "left" | "center" = "left",
+  align: "left" | "center" | "right" = "left",
   fillColor?: ReturnType<typeof rgb>,
   breakLongWords = true,
 ) {
@@ -95,7 +95,9 @@ function drawCell(
 
   lines.forEach((line, index) => {
     const textWidth = font.widthOfTextAtSize(line, size);
-    const textX = align === "center" ? x + (width - textWidth) / 2 : x + 4;
+    const textX = align === "center"
+      ? x + (width - textWidth) / 2
+      : align === "right" ? x + width - textWidth - 4 : x + 4;
     page.drawText(line, {
       x: textX,
       y: startY - index * lineHeight,

@@ -677,7 +677,6 @@ export function GeneralSettingsForm({ initialSettings, canEdit = true }: { initi
                 documentTitle="WAREHOUSE RECEIVING REPORT (WRR)"
                 documentNumber="WRR-2026-10-0042"
                 documentDate={new Date()}
-                warehouseName={draft.facility.facilityName}
                 companyName={DEFAULT_GENERAL_SETTINGS.printTemplate.companyName}
                 logoUrl={logoPreviewUrl ?? undefined}
                 subtitle=""

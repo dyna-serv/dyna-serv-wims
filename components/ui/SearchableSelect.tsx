@@ -135,6 +135,15 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
     const inputValue = queryState?.forValue === selectedValue && queryState.text !== null
       ? queryState.text
       : selectedOption?.label ?? "";
+    const searchText = queryState?.forValue === selectedValue && queryState.text !== null
+      ? queryState.text.trim().toLocaleLowerCase()
+      : "";
+    const visibleOptions = searchText
+      ? keyedOptions.filter((option) =>
+          [option.label, option.value, option.description, option.group]
+            .some((text) => text?.toLocaleLowerCase().includes(searchText) ?? false),
+        )
+      : keyedOptions;
     const floor = surface === "floor";
     const sizeClass = sizeVariant === "sm" ? "min-h-11 text-sm" : sizeVariant === "lg" ? "min-h-12 text-base" : "min-h-11 text-base";
     const fieldClass = inputClassName
@@ -200,7 +209,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
           isRequired={false}
           isInvalid={Boolean(error)}
           allowsCustomValue={false}
-          items={keyedOptions}
+          items={visibleOptions}
         >
           <div className="relative flex min-w-0 items-center">
             {!hasCommittedSelection ? <Search className={`pointer-events-none absolute left-3.5 size-4 ${floor ? "text-white/70" : "text-text-secondary"}`} aria-hidden="true" /> : null}
@@ -255,6 +264,7 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
             className="z-(--z-menu) w-(--trigger-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface shadow-elevation-2"
           >
             <AriaListBox
+              items={visibleOptions}
               aria-label={`${accessibleLabel} options`}
               className="max-h-64 overflow-y-auto overscroll-contain p-1 outline-hidden"
               renderEmptyState={() => <div role="status" aria-live="polite" className={`px-3 py-3 font-body text-text-secondary ${floor ? "text-base" : "text-sm"}`}>{emptyText}</div>}

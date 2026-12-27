@@ -31,6 +31,26 @@ import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/A
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
 
+declare module "@tanstack/react-table" {
+  interface ColumnMeta<TData, TValue> {
+    align?: "left" | "center" | "right";
+    helpContent?: string;
+    helpTerm?: string;
+    mobileActionDisclosure?: boolean;
+    filterVariant?:
+      | "text"
+      | "multi-select"
+      | "status-pill"
+      | "date-range"
+      | "numeric-range"
+      | "dependent-multi-select"
+      | "boolean";
+    filterLabel?: string;
+    filterOptions?: Array<{ label: string; value: string }>;
+    parentColumnId?: string;
+  }
+}
+
 export interface DataTableProps<TData> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   columns: ColumnDef<TData, any>[];
