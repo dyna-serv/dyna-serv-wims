@@ -39,7 +39,8 @@ function formatNumber(value: number, maximumFractionDigits = 2): string {
 }
 
 function statusForCell(row: LocationMapRow | undefined, isDisabled = false): { color: string; label: string } {
-  if (!row || isDisabled) return { color: STATUS_META.unavailable.color, label: isDisabled ? "Disabled" : "No location assigned" };
+  if (isDisabled) return { color: STATUS_META.unavailable.color, label: "Disabled" };
+  if (!row) return { color: STATUS_META.available.color, label: "Available for location setup" };
   const status = getMapCellDisplayStatus(row?.status, row?.occupiedCbm);
   return { color: STATUS_META[status].color, label: STATUS_META[status].label };
 }
