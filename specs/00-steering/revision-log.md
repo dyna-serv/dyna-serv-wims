@@ -1,5 +1,20 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-27 — Pick List source pallet QR reminder
+
+Added a compact info notice beneath source pallet details on the Picking scan
+screen. Confirm Picking repeats the notice only when selected or recorded
+picked cartons are below the required quantity. It does not block scanning or
+picking, and full-pallet dispatch may carry the pallet QR with the pallet.
+
+Reviewed current Apple HIG Layout, Color, and Accessibility guidance, the WIMS
+UI/UX design plan, and the canonical user-facing message guide. Applied
+responsive wrapping, sufficient contrast, and text-plus-icon communication as
+web patterns without claiming Apple-platform conformance.
+
+Product Owner approval: User, explicit implementation request, 2026-12-27.
+Second approval: System standing technical approval convention.
+
 ## 2026-12-27 — Simplify selected location actions
 
 Removed the duplicate “Edit rack details” action from the map’s selected

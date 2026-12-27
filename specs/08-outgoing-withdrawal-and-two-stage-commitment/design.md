@@ -1,5 +1,25 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Design
 
+## Approved UI amendment — source pallet QR reminder (2026-12-27)
+
+Place a compact inline info notice directly after the grouped source-pallet
+details on the Picking scan step. Use the exact approved reminder copy, a
+decorative info icon, a subtle semantic amber or blue surface, and wrapping
+text. On Confirm Picking, repeat the notice only if the selected carton count
+for any scanned source allocation is below its required available count; in
+the completed confirmation state, show it only if recorded picked cartons are
+below the allocated required cartons after released quantities. The notice is
+informational and does not change scan inputs, picking actions, or dispatch
+eligibility. A full-pallet dispatch may carry its QR attached to the pallet.
+
+Reviewed current Apple HIG Layout, Color, and Accessibility guidance. Applied
+compact responsive layout, contrast, and text-plus-icon information cues as
+accessible web patterns; no Apple-platform conformance is claimed. Follow the
+WIMS mobile-first floor UI plan and the canonical user-facing message guide.
+
+Product Owner approval: User, explicit implementation request, 2026-12-27.
+Second approval: System standing technical approval convention.
+
 ## Approved UI amendment — compact responsive queue rows and search (2026-12-26)
 
 Use one queue card structure for Picking and Dispatch. The leading block

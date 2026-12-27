@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Camera, CheckCircle2, MapPin, QrCode } from "@/components/ui/icons";
+import { AlertTriangle, Camera, CheckCircle2, Info, MapPin, QrCode } from "@/components/ui/icons";
 import { ReceivingStepBackLink } from "@/components/receiving/ReceivingStepBackLink";
 import { ReceivingStepper } from "@/components/receiving/ReceivingStepper";
 import { normalisePalletId } from "@/lib/receiving/loop-rules";
@@ -56,6 +56,7 @@ type Props = {
 };
 
 const REASONS = ["Short quantity", "Damage found", "Wrong item or lot", "Pallet contents do not match", "Other"] as const;
+const PALLET_QR_REMINDER = "Reminder: If picking only part of this pallet, leave the pallet QR attached to the remaining cartons. Remove the QR only when the entire pallet is dispatched. Re-palletized cartons need a new pallet QR.";
 
 export function PalletPickPanel({ pickListNumber, allocations, allPicked = false, onConfirmPick, onReportIssue }: Props) {
   const router = useRouter();
@@ -107,6 +108,13 @@ export function PalletPickPanel({ pickListNumber, allocations, allPicked = false
   function selectedFor(row: PalletPickAllocation) {
     return Math.min(maximumFor(row), Math.max(0, actualCartonsByAllocation[row.allocationId] ?? maximumFor(row)));
   }
+
+  const scannedPickIsPartial = scannedRows.some((row) => selectedFor(row) < remainingFor(row));
+  const completedPickIsPartial = allocations.some((row) => row.pickedCartons < Math.max(0, row.allocatedCartons - (row.releasedCartons ?? 0)));
+  const palletQrReminder = <p role="note" className="mt-2 flex items-start gap-2 rounded-lg border border-brand-navy/20 bg-brand-navy/5 px-2.5 py-2 font-body text-body-xs text-on-surface">
+    <Info size={15} className="mt-0.5 shrink-0 text-brand-navy" aria-hidden="true" />
+    <span>{PALLET_QR_REMINDER}</span>
+  </p>;
 
   function processScan(rawValue: string) {
     const scanned = normalisePalletId(rawValue);
@@ -226,6 +234,7 @@ export function PalletPickPanel({ pickListNumber, allocations, allPicked = false
             </ul>
           </article>)}
         </div>
+        {palletQrReminder}
         {!allPicked && <>
           <form onSubmit={submitScan} className="mt-3 flex gap-2">
             <label className="sr-only" htmlFor="source-pallet-scan">Source Pallet ID</label>
@@ -238,10 +247,12 @@ export function PalletPickPanel({ pickListNumber, allocations, allPicked = false
       </> : allPicked ? <div role="status" className="py-2">
         <h2 className="font-heading text-body-lg font-bold text-on-surface">Picking confirmed</h2>
         <p className="mt-1 font-body text-body-sm text-text-grey">All required pallet and item/lot quantities are recorded. Submit the completed picking record below for Supervisor Dispatch Approval.</p>
+        {completedPickIsPartial && palletQrReminder}
       </div> : <>
         <p className="font-label text-body-xs font-semibold uppercase tracking-wide text-text-grey">Pick List · {pickListNumber}</p>
         <h2 className="mt-1 font-heading text-body-lg font-bold text-on-surface">Confirm Picking</h2>
         <p className="mt-1 font-body text-body-sm text-text-grey">Verified pallet: <span className="font-mono font-semibold text-brand-navy">{scannedPalletId}</span></p>
+        {scannedPickIsPartial && palletQrReminder}
         <div className="mt-3 space-y-2">
           {scannedRows.map((row) => {
             const remaining = remainingFor(row);

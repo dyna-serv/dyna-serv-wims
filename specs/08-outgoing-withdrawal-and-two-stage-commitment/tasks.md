@@ -1,5 +1,18 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved UI amendment — source pallet QR reminder (2026-12-27)
+
+Status: Approved. Product Owner approval: User, explicit implementation
+request, 2026-12-27. Second approval: System standing technical approval
+convention.
+
+- [x] Add the exact compact info reminder beneath source pallet details.
+- [x] Repeat it on Confirm Picking only for a partial pick.
+- [x] Preserve unobstructed scanning, picking, and full-pallet QR dispatch.
+- [x] Record reviewed Apple HIG guidance in the feature design.
+
+Status: Approved
+
 ## Approved UI amendment — compact responsive queue rows and search (2026-12-26)
 
 Status: Approved. Product Owner approval: User, explicit implementation

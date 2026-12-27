@@ -1,5 +1,23 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Requirements
 
+## Approved amendment — source pallet QR reminder (2026-12-27)
+
+The Picking scan screen SHALL show this exact compact informational notice
+below the source pallet details:
+
+> Reminder: If picking only part of this pallet, leave the pallet QR attached
+> to the remaining cartons. Remove the QR only when the entire pallet is
+> dispatched. Re-palletized cartons need a new pallet QR.
+
+The notice SHALL use a subtle amber or blue info treatment with an info icon,
+fit mobile screens, and SHALL NOT add a large card, another step, or block
+scanning or picking. The Pick List confirmation step SHALL repeat the notice
+only when picked cartons are less than the required cartons. Full-pallet
+dispatch SHALL allow the pallet QR to travel with the dispatched pallet.
+
+Product Owner approval: User, explicit implementation request, 2026-12-27.
+Second approval: System standing technical approval convention.
+
 ## Approved UI amendment — compact responsive queue rows and search (2026-12-26)
 
 Picking and Dispatch Queue rows SHALL share a responsive card layout. Each row
