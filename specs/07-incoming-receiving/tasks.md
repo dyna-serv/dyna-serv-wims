@@ -72,7 +72,7 @@ remain out of Receiving.
 
 ## Receiving pallet-build storage-capacity warning — 2026-12-27 (Approved)
 
-- [x] While building a pallet, show a compact warning when its CBM exceeds the largest configured active Storage location's CBM capacity.
+- [x] While building a pallet, show a compact warning when its CBM exceeds the largest configured active Storage location's CBM capacity, capped by measured location volume when available.
 - [x] Explain that the pallet may need its cartons split across Storage locations; allow building to continue while preserving destination-specific CBM blocking and commit validation.
 - [x] Preserve server-side CBM validation and inventory quantities.
 - [x] Product/Operations Lead approval — User, explicit implementation request, 2026-12-27.

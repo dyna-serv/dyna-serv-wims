@@ -5,7 +5,7 @@ import { getWrrDocument } from "@/lib/db/queries/receiving";
 import { db } from "@/lib/db/client";
 import { displayLocationLabel } from "@/lib/location-map/label";
 import { items } from "@/lib/db/schema/items";
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { releaseReceivingPalletDraft, saveReceivingPalletDraft, updateReceivingPalletDraft } from "@/lib/actions/receiving-pallet-drafts";
 import { PalletContentsForm } from "./PalletContentsForm";
 import { StagedPalletCard } from "./StagedPalletCard";
@@ -26,9 +26,19 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
   if ((await requirePermission(resolver, "receiving.scan")).kind !== "authorized") notFound();
   const wrr = await getWrrDocument(db, wrrId);
   if (!wrr) notFound();
-  const [storageCapacitySummary] = await db.select({ maxSingleLocationCbm: sql<string | null>`MAX(${locations.maxCbmCapacity})` })
+  const [storageCapacitySummary] = await db.select({ maxSingleLocationCbm: sql<string | null>`MAX(CASE
+    WHEN ${locations.lengthCm} > 0 AND ${locations.widthCm} > 0 AND ${locations.heightCm} > 0
+      THEN LEAST(${locations.maxCbmCapacity}, (${locations.lengthCm} * ${locations.widthCm} * ${locations.heightCm}) / 1000000)
+    ELSE ${locations.maxCbmCapacity}
+  END)` })
     .from(locations)
-    .where(and(eq(locations.locationType, "storage"), eq(locations.isActive, true)));
+    .where(and(
+      eq(locations.locationType, "storage"),
+      eq(locations.isActive, true),
+      // 9999.9999 is the legacy “capacity not configured” sentinel, not a
+      // physical CBM limit. Keep it out of the fit warning threshold.
+      lt(locations.maxCbmCapacity, "9999.9999"),
+    ));
   const maxSingleLocationCbm = Number(storageCapacitySummary?.maxSingleLocationCbm ?? 0);
   // The last successful placement confirms the WRR in the same transaction.
   // Keep that success redirect on this page long enough to show the completion

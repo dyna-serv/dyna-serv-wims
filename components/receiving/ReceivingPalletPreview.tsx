@@ -69,6 +69,7 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
     <dl className="mt-3 grid grid-cols-4 gap-2 border-y border-slate-100 py-3 text-center">
       {[["Cartons", String(cartons)], ["Units", String(units)], ["CBM", cbm.toFixed(2)], ["Layers", layers ? String(layers) : "—"]].map(([name, value]) => <div key={name}><dt className="text-xs text-slate-600">{name}</dt><dd className="font-mono text-sm font-bold text-brand-navy">{value}</dd></div>)}
     </dl>
+    {exceedsSingleLocationCapacity && <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium leading-5 text-amber-950"><span className="font-bold">⚠ Storage capacity warning:</span> this pallet needs {cbm.toFixed(2)} CBM; the largest configured active Storage location holds {maxSingleLocationCbm.toFixed(2)} CBM before current stock. Plan to split its cartons across locations.</p>}
     <svg viewBox={`${minX} ${minY} ${viewWidth} ${viewHeight}`} role="img" aria-label={`${cartons} cartons on a ${length} by ${width} centimeter pallet; ${layers} layers; ${state.toLowerCase()}`} className="mx-auto mt-3 block h-auto max-h-80 w-full max-w-lg">
       <title>Isometric pallet arrangement</title>
       <defs>
@@ -123,7 +124,7 @@ export function ReceivingPalletPreview({ rows, capacity, exceedsWrrQuantity = fa
     <p className="mt-3 text-xs text-slate-600">Pallet surface: {length} × {width} cm. Visualization only; fit validation uses measured carton dimensions.</p>
     <dialog ref={capacityWarningDialog} aria-labelledby="pallet-location-capacity-title" aria-describedby="pallet-location-capacity-description" onClose={() => setCapacityWarningOpen(false)} className="fixed inset-0 m-auto w-[min(28rem,calc(100%-2rem))] rounded-xl border border-amber-300 bg-white p-0 text-on-surface shadow-2xl backdrop:bg-slate-950/40">
       <div className="p-4 sm:p-5">
-        <h2 id="pallet-location-capacity-title" className="font-heading text-lg font-bold">This pallet may need split storage</h2>
+        <h2 id="pallet-location-capacity-title" className="font-heading text-lg font-bold"><span aria-hidden="true" className="mr-2 text-amber-700">⚠</span>Storage capacity warning</h2>
         <p id="pallet-location-capacity-description" className="mt-2 text-sm leading-6 text-slate-700">This pallet needs {cbm.toFixed(2)} CBM. The largest active Storage location is configured for {maxSingleLocationCbm.toFixed(2)} CBM before current stock. It cannot fit in one location at that capacity. You can continue building it, then split the cartons across locations with enough available CBM.</p>
         <div className="mt-4 flex justify-end"><button type="button" autoFocus onClick={() => capacityWarningDialog.current?.close()} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Continue building</button></div>
       </div>
