@@ -159,7 +159,15 @@ export function ItemsEnrollmentTable({
           ...organizations.map((organization) => ({ value: organization.id, label: organization.name })),
         ],
       },
-      cell: ({ row }) => String(row.original.organizationName || "Unassigned"),
+      cell: ({ row }) => {
+        const { organizationCodes, organizationName } = row.original;
+        if (!organizationCodes.length) return "Unassigned";
+        return (
+          <span title={organizationName || organizationCodes.join(", ")}>
+            {organizationCodes.join(", ")}
+          </span>
+        );
+      },
     },
 
     // 8. Actions

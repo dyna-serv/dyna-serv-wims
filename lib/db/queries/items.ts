@@ -22,6 +22,7 @@ export type ItemListRow = {
   categoryName?: string | null;
   organizationId: string | null;
   organizationName: string | null;
+  organizationCodes: string[];
   id: string;
   code: string;
   name: string;
@@ -354,10 +355,26 @@ export async function listItems(
       .where(whereClause),
   ]);
   const [countRow] = countRows;
+  const itemRows = rawRows as ItemListRow[];
+  const organizationsByItem = new Map<string, string[]>();
+  if (itemRows.length) {
+    const organizationRows = await db
+      .select({ itemId: itemOrganizationLinks.itemId, code: parties.code })
+      .from(itemOrganizationLinks)
+      .innerJoin(parties, eq(parties.id, itemOrganizationLinks.partyId))
+      .where(inArray(itemOrganizationLinks.itemId, itemRows.map((row) => row.id)))
+      .orderBy(parties.code) as Array<{ itemId: string; code: string }>;
+    for (const organization of organizationRows) {
+      const codes = organizationsByItem.get(organization.itemId) ?? [];
+      codes.push(organization.code);
+      organizationsByItem.set(organization.itemId, codes);
+    }
+  }
 
   return {
-    rows: (rawRows as ItemListRow[]).map((row) => ({
+    rows: itemRows.map((row) => ({
       ...row,
+      organizationCodes: organizationsByItem.get(row.id) ?? [],
       uom: row.uom.toLowerCase() === "pallet" ? "piece" : row.uom,
     })),
     total: Number(countRow?.count ?? 0),

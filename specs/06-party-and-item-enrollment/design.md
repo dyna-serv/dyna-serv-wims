@@ -396,6 +396,12 @@ assuming one link row per material. Queries that project an Organization must
 select the requested relationship or aggregate names instead of relying on an
 arbitrary joined row.
 
+The Data Management Material table loads linked Organization codes for the
+visible page and displays all assignments in a compact comma-separated cell.
+Item Details displays compact code chips with full Organization names exposed
+as accessible titles; neither surface derives assignment from the legacy
+single `default_supplier_party_id` field.
+
 New enrollment keeps Material Origin Organization as the required model
 source and exposes the same searchable assignment control for additional
 Organizations of that model. The existing item creation transaction inserts

@@ -379,6 +379,8 @@ convention.
 - [x] Add linked Organization chips to Item Details and a searchable,
   preselected multi-select to the existing item edit flow and a multi-select
   assignment field to new item enrollment.
+- [x] Show every linked Organization in the Material list and Item Details by
+  short Organization code, retaining full names as accessible titles.
 - [x] Reuse canonical Organization creation/validation in a compact inline
   modal; select a created Organization only after confirmed creation.
 - [x] Save material fields and Organization link deltas atomically; prevent

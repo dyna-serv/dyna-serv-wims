@@ -130,8 +130,8 @@ export default async function ItemDetailPage({ params, searchParams }: PageProps
         {linkedOrganizations.length ? (
           <div className="mt-3 flex flex-wrap gap-2" aria-label="Linked Organizations">
             {linkedOrganizations.map((organization) => (
-              <span key={organization.id} className="inline-flex min-h-8 items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-label text-sm font-semibold text-brand-navy">
-                {organization.name}
+              <span key={organization.id} title={organization.name} className="inline-flex min-h-8 items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-label text-sm font-semibold text-brand-navy">
+                {organization.code}
               </span>
             ))}
           </div>

@@ -138,6 +138,9 @@ Status: Approved. Product Owner approval: User, explicit implementation request,
 - Item Details displays all linked Organization names. Item editing presents a
   searchable multi-select, preselects current links, and applies only explicit
   additions/removals in the same authorized save operation as material edits.
+- The Data Management Material list displays every linked Organization by its
+  short Organization code. Item Details uses the same compact code chips and
+  keeps the full Organization name available as the accessible label/title.
 - A link removal is rejected if that Organization is referenced by operational
   records for the material. Existing material identifiers and history remain
   unchanged.
