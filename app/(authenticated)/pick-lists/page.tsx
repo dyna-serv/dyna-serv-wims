@@ -40,7 +40,7 @@ export default async function PickListsIndexPage({ searchParams }: { searchParam
     offset: (page - 1) * pageSize,
     search,
     sorting: sorting[0],
-    ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: "allocated" }),
+    ...(isDeleted ? { deleted: true } : isArchived ? { archived: true } : { status: ["allocated", "needs_revision"] }),
   });
 
   return (
