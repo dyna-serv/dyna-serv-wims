@@ -44,9 +44,16 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
   const complete = allContentsAssigned && chosenOptionsValid && capacityValid;
   const totalCartons = contents.reduce((sum, content) => sum + content.cartonCount, 0);
   const totalCbm = contents.reduce((sum, content) => sum + content.cartonCount * (Number(content.unitCbm) || 0), 0);
+  const selectedLocationIds = [...new Set(allocations.map((allocation) => allocation.locationId))];
+  const singleSelectedLocation = selectedLocationIds.length === 1
+    ? options.find((option) => option.id === selectedLocationIds[0])
+    : undefined;
+  const needsLocationSplit = Boolean(singleSelectedLocation
+    && totalCbm > Number(singleSelectedLocation.capacity?.remaining ?? Number.POSITIVE_INFINITY) + 0.000001
+    && !allContentsAssigned);
   const orderedBatchPallets = useMemo(
-    () => [...batchPallets].sort((a, b) => Number(b.id === currentDraftId) - Number(a.id === currentDraftId)),
-    [batchPallets, currentDraftId],
+    () => [...batchPallets].sort((a, b) => a.palletId.localeCompare(b.palletId, undefined, { numeric: true, sensitivity: "base" })),
+    [batchPallets],
   );
 
   function updateDestination(contentId: string, index: number, field: keyof Destination, value: string | number) {
@@ -122,6 +129,9 @@ export function StorageAllocationEditor({ contents, options, initialAllocations 
           </section>;
         })}
       </div>
+      {needsLocationSplit && singleSelectedLocation && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-950">
+        This pallet needs {totalCbm.toFixed(2)} CBM, but {singleSelectedLocation.label} has {Number(singleSelectedLocation.capacity?.remaining ?? 0).toFixed(2)} CBM free. Assign the remaining cartons to another Storage location, or split a line across locations, before continuing.
+      </p>}
       <p role="status" aria-live="polite" className="text-sm text-slate-700">Pallet total: {totalCartons} cartons · {totalCbm.toFixed(2)} CBM · {new Set(allocations.map((allocation) => allocation.locationId)).size} selected locations</p>
       <input type="hidden" name="flowAction" value="save_location" />
       <input type="hidden" name="allocations" value={JSON.stringify(allocations)} />
