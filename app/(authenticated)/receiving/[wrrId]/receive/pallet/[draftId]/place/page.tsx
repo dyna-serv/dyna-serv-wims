@@ -251,9 +251,12 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     }
     if (flowAction === "verify_qr") {
       if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) {
+        // Keep the scanned-value canonicalization aligned with the database
+        // expression, which strips separators from stored Pallet IDs.
+        const scanKey = normalisePalletId(scannedPallet).replace(/[^A-Z0-9]/g, "");
         const scannedDraft = (await db.select({ id: receivingPalletDrafts.id, status: receivingPalletDrafts.status, wrrId: receivingPalletDrafts.wrrId })
           .from(receivingPalletDrafts)
-          .where(sql`upper(regexp_replace(${receivingPalletDrafts.palletId}, '[^A-Za-z0-9]', '', 'g')) = ${normalisePalletId(scannedPallet)}`)
+          .where(sql`upper(regexp_replace(${receivingPalletDrafts.palletId}, '[^A-Za-z0-9]', '', 'g')) = ${scanKey}`)
           .limit(1))[0];
         if (scannedDraft?.wrrId === wrrId && scannedDraft.status === "staged") {
           redirect(`/receiving/${wrrId}/receive/pallet/${scannedDraft.id}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
