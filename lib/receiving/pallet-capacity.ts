@@ -52,6 +52,69 @@ export function packReceivingCartons(rows: PalletCartonRow[], options: { lengthC
     });
     return { ok: true, placements, cartonCount: cartons, stackHeightCm, footprintCm: { length, width } };
   }
+  // Different item codes may share a pallet. When their cartons share the
+  // same footprint but have different heights, build complete, aligned
+  // footprint layers by height instead of rejecting the pallet as soon as a
+  // second layer is needed. This keeps each upper carton supported by the
+  // matching carton position below it.
+  const first = units[0];
+  const sameFootprint = !!first && units.every((carton) =>
+    (carton.l === first.l && carton.w === first.w) || (carton.l === first.w && carton.w === first.l),
+  );
+  if (sameFootprint && first) {
+    const orientations = [
+      { l: first.l, w: first.w, columns: Math.floor(length / first.l), rows: Math.floor(width / first.w) },
+      { l: first.w, w: first.l, columns: Math.floor(length / first.w), rows: Math.floor(width / first.l) },
+    ].filter((orientation) => orientation.columns > 0 && orientation.rows > 0);
+    const orientation = orientations.sort((a, b) => {
+      const preferredA = a.columns >= 3 && a.rows >= 3 ? 1 : 0;
+      const preferredB = b.columns >= 3 && b.rows >= 3 ? 1 : 0;
+      return preferredB - preferredA || b.columns * b.rows - a.columns * a.rows;
+    })[0];
+    if (!orientation) return fail(`${first.code}: carton footprint ${first.l} × ${first.w} cm exceeds the ${length} × ${width} cm pallet footprint in either orientation.`);
+
+    const perLayer = orientation.columns >= 3 && orientation.rows >= 3
+      ? 9
+      : orientation.columns * orientation.rows;
+    const columnsPerLayer = orientation.columns >= 3 && orientation.rows >= 3
+      ? 3
+      : orientation.columns;
+    const byHeight = new Map<number, Carton[]>();
+    for (const carton of units) byHeight.set(carton.h, [...(byHeight.get(carton.h) ?? []), carton]);
+    const placements: CartonPlacement[] = [];
+    let z = 0;
+    let layer = 0;
+    let supportCount = perLayer;
+    for (const [height, group] of [...byHeight].sort(([a], [b]) => a - b)) {
+      const firstLayerCount = Math.min(group.length, perLayer);
+      if (placements.length > 0 && firstLayerCount > supportCount) {
+        return fail(`${group[0].code}: the mixed carton sizes cannot form a fully supported layer on the cartons below. Split the load across pallets.`);
+      }
+      const groupLayers = Math.ceil(group.length / perLayer);
+      if (options.maxHeightCm && z + groupLayers * height > options.maxHeightCm) {
+        return fail(`Pallet stacking height would exceed the verified ${options.maxHeightCm} cm limit.`);
+      }
+      group.forEach((carton, index) => {
+        const groupLayer = Math.floor(index / perLayer);
+        const position = index % perLayer;
+        placements.push({
+          itemCode: carton.code,
+          x: (position % columnsPerLayer) * orientation.l,
+          y: Math.floor(position / columnsPerLayer) * orientation.w,
+          z: z + groupLayer * height,
+          length: orientation.l,
+          width: orientation.w,
+          height,
+          layer: layer + groupLayer,
+        });
+      });
+      supportCount = group.length % perLayer || perLayer;
+      z += groupLayers * height;
+      layer += groupLayers;
+    }
+    return { ok: true, placements, cartonCount: cartons, stackHeightCm: z, footprintCm: { length, width } };
+  }
+
   units.sort((a, b) => Math.max(b.l, b.w) - Math.max(a.l, a.w) || b.h - a.h);
   const placements: CartonPlacement[] = [];
   const mixedHeights = units.some((carton) => carton.h !== units[0]?.h);
@@ -63,7 +126,7 @@ export function packReceivingCartons(rows: PalletCartonRow[], options: { lengthC
     if (l > length || w > width) return fail(`${carton.code}: carton footprint ${carton.l} × ${carton.w} cm exceeds the ${length} × ${width} cm pallet footprint in either orientation.`);
     if (x + l > length) { y += rowDepth; x = 0; rowDepth = 0; }
     if (y + w > width) {
-      if (mixedHeights) return fail(`${carton.code}: cartons with different heights do not fit together on one layer; separate them onto another pallet to avoid unsupported cartons.`);
+      if (mixedHeights) return fail(`${carton.code}: cartons with different footprints and heights cannot form a fully supported layer. Split the load across pallets.`);
       nextLayer();
     }
     if (options.maxHeightCm && z + carton.h > options.maxHeightCm) return fail(`Pallet stacking height would exceed the verified ${options.maxHeightCm} cm limit.`);
