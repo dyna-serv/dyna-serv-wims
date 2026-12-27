@@ -201,6 +201,27 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const requestedBatchTotal = Number(query.batchTotal);
   const allBatchDrafts = [...committedDrafts, ...stagedDrafts]
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const batchLocationRows = allBatchDrafts.length > 0
+    ? await db.select({
+      draftId: receivingPalletDraftAllocations.draftId,
+      locationLabel: locations.label,
+      rack: locations.rack,
+      position: locations.position,
+      level: locations.level,
+    })
+      .from(receivingPalletDraftAllocations)
+      .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
+      .where(inArray(receivingPalletDraftAllocations.draftId, allBatchDrafts.map((pallet) => pallet.id)))
+    : [];
+  const batchLocationsByDraft = new Map<string, string[]>();
+  for (const row of batchLocationRows) {
+    const label = displayLocationCoordinates(row.rack, row.position, row.level)
+      ?? displayLocationLabel(row.locationLabel)
+      ?? row.locationLabel;
+    const labels = batchLocationsByDraft.get(row.draftId) ?? [];
+    if (!labels.includes(label)) labels.push(label);
+    batchLocationsByDraft.set(row.draftId, labels);
+  }
   const batchTotal = Math.max(allBatchDrafts.length, Number.isInteger(requestedBatchTotal) && requestedBatchTotal > 0 ? requestedBatchTotal : 0, 1);
   const batchOrdinal = Math.max(1, allBatchDrafts.findIndex((pallet) => pallet.id === draftId) + 1);
   async function place(formData: FormData) {
@@ -298,6 +319,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
   const committedIds = new Set(committedDrafts.map((pallet) => pallet.id));
   const batchPalletStatuses = allBatchDrafts.map((pallet) => ({
     ...pallet,
+    locations: batchLocationsByDraft.get(pallet.id) ?? [],
     status: committedIds.has(pallet.id) ? "Completed" as const
       : pallet.id === draftId && palletVerified ? "Verified" as const : "Pending" as const,
   }));
@@ -322,20 +344,20 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-600">{stepLabel}</p>
     <h1 className="mt-1 font-heading text-body-lg font-bold text-on-surface">{editingAllocations ? "Choose location" : "Confirm placement"}</h1>
     {!editingAllocations && batchTotal > 1 && <section aria-label="Pallet verification status" className="mt-3 rounded-xl border border-slate-300 bg-white p-3">
-      <h2 className="text-base font-bold">Pallets in this receiving batch</h2>
-      <ul className="mt-2 space-y-2">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
+      <h2 className="text-sm font-bold sm:text-base">Pallets in this receiving batch</h2>
+      <ul className="mt-2 space-y-1.5">{batchPalletStatuses.map((pallet) => <li key={pallet.id} className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
         <span className="min-w-0">
-          <span className="block break-all font-mono text-lg font-bold leading-tight sm:text-xl">{pallet.palletId}</span>
+          <span className="block break-all font-mono text-sm font-semibold leading-tight sm:text-base">{pallet.palletId}</span>
+          <span className="mt-0.5 block text-xs text-slate-600">Location: {pallet.locations.length > 0 ? pallet.locations.join(" · ") : "Not assigned"}</span>
           {pallet.id === draftId && <span className="mt-0.5 block text-xs text-slate-600">{contents.length} product/lot {contents.length === 1 ? "line" : "lines"} · {contents.reduce((total, row) => total + row.cartonCount, 0)} cartons</span>}
         </span>
-        <span className={`shrink-0 text-sm font-semibold ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
+        <span className={`shrink-0 text-xs font-semibold sm:text-sm ${pallet.status === "Completed" || pallet.status === "Verified" ? "text-emerald-700" : "text-amber-800"}`}>{pallet.status}</span>
       </li>)}</ul>
     </section>}
     {editingAllocations && query.scannedPalletId && <p role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">This pallet is staged for this WRR but has no complete saved location allocation yet. Finish assigning its locations before scanning it again to confirm.</p>}
     {query.error && <div className="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900"><p role="alert" className="text-base">{messages[query.error] ?? "The pallet could not be placed. Nothing was posted. Review the pallet and retry."}</p>{query.reference && /^[A-Za-z0-9_.:-]{1,100}$/.test(query.reference) && <p className="mt-1 text-xs font-medium">Support code: {query.reference}</p>}</div>}
     {!editingAllocations && ["invalid_status", "not_found"].includes(query.error ?? "") && <Link href="/receiving" className="mt-3 flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 text-sm font-bold text-brand-navy hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Return to Receiving queue</Link>}
     {!editingAllocations && ["capacity_exceeded", "location_occupied", "location_unavailable"].includes(query.error ?? "") && <Link href={locationHref} className="mt-3 flex min-h-12 items-center justify-center rounded-lg border border-primary px-4 text-sm font-bold text-primary hover:bg-blue-50">Change storage location</Link>}
-    {!editingAllocations && query.error && <Link href={groupingHref} className="mt-3 flex min-h-11 items-center justify-center rounded-lg border border-outline-variant bg-surface-white px-4 text-sm font-bold text-brand-navy hover:bg-surface-light-grey focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">Edit receiving steps</Link>}
     <form id="location-allocation-form" action={place} className={`mt-4 space-y-3 ${editingAllocations ? "rounded-2xl border border-outline-variant/50 bg-surface-white p-4 sm:p-5" : ""}`}>
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
