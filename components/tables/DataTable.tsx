@@ -12,12 +12,10 @@ import {
   flexRender,
   type ColumnDef,
   type SortingState,
-  type ColumnFiltersState,
   type GroupingState,
   type ExpandedState,
   type PaginationState,
   type Row,
-  type FilterFn,
 } from "@tanstack/react-table";
 import {
   ChevronRight,
@@ -29,71 +27,9 @@ import {
   Database,
 } from "@/components/ui/icons";
 import { TableFiltersPopover } from "./TableFiltersPopover";
-import { ColumnFilter } from "./ColumnFilter";
 import { AutosuggestSearchInput, type SearchSuggestion } from "@/components/ui/AutosuggestSearchInput";
 import { TablePagination } from "@/components/ui/TablePagination";
 import { BusinessTermHelp } from "@/components/ui/BusinessTermHelp";
-import { readTextFilterValue } from "@/lib/table-filter-values";
-
-// ── Built-in Standard TanStack Filter Functions ───────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const customFilterFns: Record<string, FilterFn<any>> = {
-  // Text search
-  textSearch: (row, columnId, filterValue: unknown) => {
-    const filter = readTextFilterValue(filterValue);
-    if (!filter) return true;
-    const cellValue = String(row.getValue(columnId) || "").toLowerCase();
-    const query = filter.query.toLowerCase();
-    if (filter.mode === "startsWith") return cellValue.startsWith(query);
-    if (filter.mode === "equals") return cellValue === query;
-    return cellValue.includes(query);
-  },
-
-  // Numeric Range [min, max]
-  numericRange: (row, columnId, filterValue: [number | "", number | ""]) => {
-    if (!filterValue) return true;
-    const [min, max] = filterValue;
-    const cellValue = Number(row.getValue(columnId) || 0);
-    if (min !== "" && cellValue < Number(min)) return false;
-    if (max !== "" && cellValue > Number(max)) return false;
-    return true;
-  },
-
-  // Date Range [startDate, endDate]
-  dateRange: (row, columnId, filterValue: [string, string]) => {
-    if (!filterValue) return true;
-    const [start, end] = filterValue;
-    const cellValue = row.getValue(columnId);
-    if (!cellValue) return false;
-    const rowDate = new Date(cellValue as string | Date).toISOString().split("T")[0];
-    if (start && rowDate < start) return false;
-    if (end && rowDate > end) return false;
-    return true;
-  },
-
-  // Multi-Select / Dependent Multi-Select
-  multiSelect: (row, columnId, filterValues: string[]) => {
-    if (!filterValues || filterValues.length === 0) return true;
-    const rawValue = row.getValue(columnId);
-    const cellValues = Array.isArray(rawValue) ? rawValue : [rawValue];
-    return cellValues.some((value) => filterValues.includes(String(value)));
-  },
-
-  // Status Pill
-  statusPill: (row, columnId, statusVal: string) => {
-    if (!statusVal || statusVal === "all") return true;
-    const cell = String(row.getValue(columnId) || "").toLowerCase().replace(/[^a-z0-9]/g, "_");
-    const query = statusVal.toLowerCase().replace(/[^a-z0-9]/g, "_");
-    return cell.includes(query);
-  },
-
-  // Boolean Toggle
-  booleanToggle: (row, columnId, filterValue: boolean) => {
-    if (filterValue === undefined) return true;
-    const cell = row.getValue(columnId);
-    return Boolean(cell) === filterValue;
-  },
-};
 
 export interface DataTableProps<TData> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -129,12 +65,6 @@ export interface DataTableProps<TData> {
     value: SortingState;
     onChange: (next: SortingState) => void;
   };
-  /** Server-owned filters for queries that filter before applying their limit. */
-  serverFiltering?: {
-    value: ColumnFiltersState;
-    onChange: (next: ColumnFiltersState) => void;
-    onClearAll?: () => void;
-  };
   /** Hide the loaded-row summary when the parent renders shared server pagination. */
   showRowSummary?: boolean;
   pageSizeOptions?: number[];
@@ -149,15 +79,12 @@ export interface DataTableProps<TData> {
   renderFooter?: ReactNode;
   /** Contextual search filters rendered within the table header card. */
   headerContent?: ReactNode;
-  /** Filters that supplement column filters on stacked layouts. */
+  /** Dedicated page-level filters rendered in the table toolbar. */
   compactFilterContent?: ReactNode;
-  /** Keep the supplemental filter button beside search at every viewport width. */
+  /** Keep dedicated page-level filters beside search at every viewport width. */
   filterButtonAlwaysVisible?: boolean;
   compactFilterActiveCount?: number;
   onClearCompactFilters?: () => void;
-  /** Use a bottom-docked, Apply/Cancel filter drawer on compact screens. */
-  mobileFilterDrawer?: boolean;
-  deferMobileFilterApply?: boolean;
   /** Places list controls on a full-width row below the title when toolbars are dense. */
   headerToolbarPlacement?: "inline" | "below-title";
   /** Equivalent summary content for the stacked layout, if the table needs it. */
@@ -195,7 +122,6 @@ export function DataTable<TData>({
   sourceTotalCount,
   serverPagination,
   serverSorting,
-  serverFiltering,
   showRowSummary = true,
   pageSizeOptions = [5, 10, 20, 50],
   renderRowSubComponent,
@@ -209,8 +135,6 @@ export function DataTable<TData>({
   filterButtonAlwaysVisible = false,
   compactFilterActiveCount = 0,
   onClearCompactFilters,
-  mobileFilterDrawer = false,
-  deferMobileFilterApply = false,
   headerToolbarPlacement = "inline",
   renderMobileFooter,
   actions,
@@ -223,7 +147,6 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   // Table State
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState<string>("");
   const visibleGlobalFilter = searchValue ?? globalFilter;
   const [grouping, setGrouping] = useState<GroupingState>(initialGrouping);
@@ -236,40 +159,11 @@ export function DataTable<TData>({
   const [expanded, setExpanded] = useState<ExpandedState>({});
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState<Set<string>>(() => new Set());
 
-  // Auto-attach appropriate filterFn based on meta.filterVariant if not explicitly defined
-  const enrichedColumns = useMemo(() => {
-    return columns.map((col) => {
-      const meta = col.meta;
-      if (!col.filterFn && meta?.filterVariant) {
-        if (meta.filterVariant === "text") {
-          return { ...col, filterFn: customFilterFns.textSearch };
-        }
-        if (meta.filterVariant === "numeric-range") {
-          return { ...col, filterFn: customFilterFns.numericRange };
-        }
-        if (meta.filterVariant === "date-range") {
-          return { ...col, filterFn: customFilterFns.dateRange };
-        }
-        if (meta.filterVariant === "multi-select" || meta.filterVariant === "dependent-multi-select") {
-          return { ...col, filterFn: customFilterFns.multiSelect };
-        }
-        if (meta.filterVariant === "status-pill") {
-          return { ...col, filterFn: customFilterFns.statusPill };
-        }
-        if (meta.filterVariant === "boolean") {
-          return { ...col, filterFn: customFilterFns.booleanToggle };
-        }
-      }
-      return col;
-    });
-  }, [columns]);
-
   const table = useReactTable({
     data,
-    columns: enrichedColumns,
+    columns,
     state: {
       sorting: serverSorting?.value ?? sorting,
-      columnFilters: serverFiltering?.value ?? columnFilters,
       globalFilter: onSearchValueChange ? undefined : globalFilter,
       grouping,
       expanded,
@@ -285,14 +179,6 @@ export function DataTable<TData>({
         serverSorting.onChange(typeof updater === "function" ? updater(previous) : updater);
       } else {
         setSorting(updater);
-      }
-    },
-    onColumnFiltersChange: (updater) => {
-      if (serverFiltering) {
-        const previous = serverFiltering.value;
-        serverFiltering.onChange(typeof updater === "function" ? updater(previous) : updater);
-      } else {
-        setColumnFilters(updater);
       }
     },
     onGlobalFilterChange: onSearchValueChange ? undefined : setGlobalFilter,
@@ -316,10 +202,8 @@ export function DataTable<TData>({
     getGroupedRowModel: enableGrouping ? getGroupedRowModel() : undefined,
     getExpandedRowModel: getExpandedRowModel(),
     getPaginationRowModel: enablePagination ? getPaginationRowModel() : undefined,
-    filterFns: customFilterFns,
     manualPagination: Boolean(serverPagination),
     manualSorting: Boolean(serverSorting),
-    manualFiltering: Boolean(serverFiltering),
     pageCount: serverPagination
       ? Math.ceil(serverPagination.totalCount / serverPagination.pageSize)
       : undefined,
@@ -339,7 +223,7 @@ export function DataTable<TData>({
     }
   };
 
-  const hasActiveFilters = columnFilters.length > 0 || Boolean(!onSearchValueChange && visibleGlobalFilter);
+  const hasActiveFilters = Boolean(!onSearchValueChange && visibleGlobalFilter) || compactFilterActiveCount > 0;
   const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
     const query = visibleGlobalFilter.trim().toLocaleLowerCase();
     const searchableColumns = table.getVisibleLeafColumns().filter((column) => column.getCanGlobalFilter());
@@ -378,28 +262,12 @@ export function DataTable<TData>({
   const emptyStateRole = unavailable ? "alert" : "status";
 
   const clearAllFilters = () => {
-    if (serverFiltering) {
-      if (serverFiltering.onClearAll) {
-        onSearchValueChange?.("");
-        serverFiltering.onClearAll();
-      }
-      else {
-        serverFiltering.onChange([]);
-        onSearchValueChange?.("");
-      }
-    } else {
-      setColumnFilters([]);
-      if (onSearchValueChange) onSearchValueChange("");
-      else setGlobalFilter("");
-    }
+    if (onSearchValueChange) onSearchValueChange("");
+    else setGlobalFilter("");
     onClearCompactFilters?.();
   };
 
-  const filterableHeaders = table
-    .getHeaderGroups()[0]
-    ?.headers.filter((header) => header.column.getCanFilter());
-
-  const shouldRenderHeader = showHeader ?? Boolean(title || subtitle || actions || filterableHeaders?.length || compactFilterContent || enableGrouping || hasActiveFilters);
+  const shouldRenderHeader = showHeader ?? Boolean(title || subtitle || actions || compactFilterContent || enableGrouping || hasActiveFilters);
   const desktopVisibility = tableBreakpoint === "md" ? "md:block" : "lg:block";
   const stackedVisibility = tableBreakpoint === "md" ? "md:hidden" : "lg:hidden";
   const isStickyColumn = (columnId: string) => stickyColumnIds.includes(columnId);
@@ -420,16 +288,12 @@ export function DataTable<TData>({
       inputClassName="h-11 w-full rounded-lg border border-border bg-surface pl-10 pr-10 text-sm text-ellipsis text-on-surface placeholder:text-text-secondary focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
     />
   ) : null;
-  const filtersControl = filterableHeaders?.length || compactFilterContent ? (
+  const filtersControl = compactFilterContent ? (
     <div className={filterButtonAlwaysVisible ? "" : stackedVisibility}>
       <TableFiltersPopover
-        columns={(filterableHeaders ?? []).map((header) => header.column)}
-        table={table}
         label="Filters"
         extraActiveCount={(visibleGlobalFilter ? 1 : 0) + compactFilterActiveCount}
         onClearAll={clearAllFilters}
-        mobileDrawer={mobileFilterDrawer}
-        applyOnConfirm={deferMobileFilterApply}
       >
         {compactFilterContent}
       </TableFiltersPopover>
@@ -527,8 +391,7 @@ export function DataTable<TData>({
           </div>
         </div>}
       </div>
-    )}
-
+                              )}
       {/* ── Desktop Data-Dense Table (lg:block) ────────────────────────── */}
       <div className={`hidden ${desktopVisibility} rounded-xl border border-border bg-surface shadow-elevation-1`}>
         <div
@@ -548,7 +411,7 @@ export function DataTable<TData>({
             className={`bui-table ${stickyColumnIds.length > 0 ? "bui-table--sticky" : ""}`}
             aria-label={title ?? "Data table records"}
           >
-            {/* Header with sorting and per-column filters */}
+            {/* Sortable table headers */}
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id} className="select-none">
@@ -601,8 +464,6 @@ export function DataTable<TData>({
                                 />
                               )}
                             </div>
-                            {header.column.getCanFilter() && <ColumnFilter column={header.column} table={table} />}
-
                           </div>
                         )}
                       </th>

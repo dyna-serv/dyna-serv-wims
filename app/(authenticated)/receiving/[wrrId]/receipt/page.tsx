@@ -96,7 +96,6 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
           documentTitle="Inbound Goods Turnover Receipt"
           documentNumber={receiptNumber}
           documentDate={wrr.confirmedAt ?? wrr.createdAt}
-          status={wrr.status.toUpperCase()}
           companyName={template.companyName}
           logoUrl={template.logoUrl}
           subtitle="Official carrier dock handover and physical receipt record"
@@ -108,7 +107,6 @@ export default async function InboundTurnoverReceiptPage({ params }: PageProps) 
           titleAlignment={template.titleAlignment}
           orientation="portrait"
           showPrintButton={false}
-          documentQrValue={receiptNumber}
         />
 
         {/* Handover & Vendor Logistics Details */}

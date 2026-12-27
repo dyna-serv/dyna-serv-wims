@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
+import type { SortingState } from "@tanstack/react-table";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
 import { WrrDocumentsTable } from "@/components/tables/WrrDocumentsTable";
 
@@ -13,7 +13,6 @@ export function WrrFilterableTable({
   pageSize,
   search,
   sorting,
-  filters,
 }: {
   rows: WrrDocumentRow[];
   total: number;
@@ -22,7 +21,6 @@ export function WrrFilterableTable({
   pageSize: number;
   search: string;
   sorting: SortingState;
-  filters: ColumnFiltersState;
 }) {
-  return <WrrDocumentsTable data={rows} total={total} canCreate={canCreate} pageIndex={pageIndex} pageSize={pageSize} search={search} sorting={sorting} filters={filters} />;
+  return <WrrDocumentsTable data={rows} total={total} canCreate={canCreate} pageIndex={pageIndex} pageSize={pageSize} search={search} sorting={sorting} />;
 }

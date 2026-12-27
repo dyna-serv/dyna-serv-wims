@@ -19,12 +19,23 @@ const RECEIPT_FONT_SIZE = PDF_FONT_SIZE;
 const RECEIPT_LINE_HEIGHT = PDF_FONT_SIZE + 2;
 const RECEIPT_LABEL_SIZE = PDF_FONT_SIZE;
 
-function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+function wrapText(
+  text: string,
+  font: PDFFont,
+  size: number,
+  maxWidth: number,
+  breakLongWords = true,
+): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
     if (font.widthOfTextAtSize(word, size) > maxWidth) {
+      if (!breakLongWords) {
+        if (line) lines.push(line);
+        line = word;
+        continue;
+      }
       if (line) {
         lines.push(line);
         line = "";
@@ -65,6 +76,7 @@ function drawCell(
   size: number,
   align: "left" | "center" = "left",
   fillColor?: ReturnType<typeof rgb>,
+  breakLongWords = true,
 ) {
   page.drawRectangle({
     x,
@@ -76,7 +88,7 @@ function drawCell(
     color: fillColor,
   });
 
-  const lines = wrapText(text, font, size, width - 8);
+  const lines = wrapText(text, font, size, width - 8, breakLongWords);
   const lineHeight = Math.min(RECEIPT_LINE_HEIGHT, size + 2);
   const blockHeight = lines.length * lineHeight;
   const startY = yTop - (height - blockHeight) / 2 - size;
@@ -130,12 +142,12 @@ export async function GET(
     ? ["NO.", "CUSTOMER PART NO.", "ITEM CODE", "DESCRIPTION", "LOT", "MFG DATE", "EXPIRY DATE", "LOCATION", "SPQ", "BOXES", "QTY", "UNIT PRICE", "LINE TOTAL", "REMARKS"]
     : ["NO.", "CUSTOMER PART NO.", "ITEM CODE", "ITEM DESCRIPTION", "LOT NUMBER", "MFG DATE", "EXPIRY DATE", "LOCATION", "SPQ", "NO. OF BOXES", "QTY", "PO NUMBER", "INVOICE NO.", "REMARKS"];
   const widths = isPricedFlow
-    ? [34, 50, 64, 90, 58, 45, 45, 75, 32, 42, 38, 60, 70, 73.89]
-    : [34, 56, 74, 96, 62, 45, 45, 65.89, 38, 54, 42, 54, 60, 60];
+    ? [34, 70, 64, 82, 58, 45, 50, 65, 32, 45, 38, 60, 70, 63.89]
+    : [34, 70, 74, 86, 62, 45, 50, 60, 38, 54, 42, 54, 60, 54.89];
   const tableHeaderHeight = Math.max(
     28,
     ...headings.map((heading, index) =>
-      wrapText(heading, bold, RECEIPT_LABEL_SIZE, widths[index]! - 8).length * RECEIPT_LINE_HEIGHT + 8,
+      wrapText(heading, bold, RECEIPT_LABEL_SIZE, widths[index]! - 8, false).length * RECEIPT_LINE_HEIGHT + 8,
     ),
   );
 
@@ -152,8 +164,8 @@ export async function GET(
       ["DELIVERY DATE", formatDate(nonNullPickList.createdAt, formatPreferences)],
     ];
     meta.forEach(([label, value], index) => {
-      page.drawText(label, { x: 580, y: 544 - index * 11, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
-      page.drawText(value, { x: 705, y: 544 - index * 11, size: RECEIPT_FONT_SIZE, font: bold, color: INK });
+      page.drawText(label, { x: 580, y: 544 - index * 11, size: 9, font: bold, color: INK });
+      page.drawText(value, { x: 702, y: 544 - index * 11, size: 9, font: bold, color: INK });
     });
 
     if (totalPages > 1) {
@@ -169,7 +181,7 @@ export async function GET(
     // Table Column Headers
     let x = MARGIN;
     headings.forEach((heading, index) => {
-      drawCell(page, heading, x, 442, widths[index], tableHeaderHeight, bold, RECEIPT_LABEL_SIZE, "center", HEADER_FILL);
+      drawCell(page, heading, x, 442, widths[index], tableHeaderHeight, bold, RECEIPT_LABEL_SIZE, "center", HEADER_FILL, false);
       x += widths[index];
     });
 
@@ -259,16 +271,22 @@ export async function GET(
       let x = MARGIN;
       const totalQty = lines.reduce((sum, line) => sum + line.qty, 0);
       const totalBoxes = lines.reduce((sum, line) => sum + line.numberOfBoxes, 0);
-      const referenceTotal = isPricedFlow
-        ? lines.reduce((sum, line) => sum + (line.unitPrice == null ? 0 : Number(line.unitPrice) * line.qty), 0)
+      const pricedLines = lines.filter((line) => line.unitPrice != null);
+      const referenceTotal = isPricedFlow && pricedLines.length > 0
+        ? pricedLines.reduce((sum, line) => sum + Number(line.unitPrice) * line.qty, 0)
         : null;
-      const totals = isPricedFlow
-        ? ["TOTAL", totalQty.toLocaleString(), "-", totalBoxes.toLocaleString(), "", "", "", "", "", "", "", "", referenceTotal == null ? "-" : referenceTotal.toFixed(2), ""]
-        : ["TOTAL", totalQty.toLocaleString(), "-", totalBoxes.toLocaleString(), "", "", "", "", "", "", "", "", "", ""];
-      totals.forEach((value, column) => {
-        drawCell(page, value, x, rowTop, widths[column], 20, bold, column === 0 ? RECEIPT_LABEL_SIZE : RECEIPT_FONT_SIZE, column < 4 ? "center" : "left", HEADER_FILL);
-        x += widths[column];
-      });
+      const totalLabelWidth = widths.slice(0, 9).reduce((sum, width) => sum + width, 0);
+      drawCell(page, "TOTAL", x, rowTop, totalLabelWidth, 20, bold, RECEIPT_LABEL_SIZE, "right", HEADER_FILL);
+      x += totalLabelWidth;
+      drawCell(page, totalBoxes.toLocaleString(), x, rowTop, widths[9]!, 20, bold, RECEIPT_FONT_SIZE, "right", HEADER_FILL);
+      x += widths[9]!;
+      drawCell(page, totalQty.toLocaleString(), x, rowTop, widths[10]!, 20, bold, RECEIPT_FONT_SIZE, "right", HEADER_FILL);
+      x += widths[10]!;
+      drawCell(page, "", x, rowTop, widths[11]!, 20, bold, RECEIPT_FONT_SIZE, "right", HEADER_FILL);
+      x += widths[11]!;
+      drawCell(page, referenceTotal == null ? "—" : referenceTotal.toFixed(2), x, rowTop, widths[12]!, 20, bold, RECEIPT_FONT_SIZE, "right", HEADER_FILL);
+      x += widths[12]!;
+      drawCell(page, "", x, rowTop, widths[13]!, 20, bold, RECEIPT_FONT_SIZE, "right", HEADER_FILL);
 
       if (nonNullPickList.flowType === "vmi") {
         page.drawText("Unit prices are per-release reference values only. Authoritative billing is the period VMI statement.", {

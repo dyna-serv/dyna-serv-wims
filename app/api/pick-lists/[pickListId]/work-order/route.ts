@@ -92,7 +92,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     page.drawText(template.companyName, { x: MARGIN, y, size: FONT_SIZE, font: bold, color: PDF_THEME.ink });
     page.drawText(`PICK LIST ${pickList.pickListNumber}${continued ? " (CONTINUED)" : ""}`, { x: PAGE.width - MARGIN - 250, y, size: FONT_SIZE, font: bold, color: PDF_THEME.ink });
     y -= 18;
-    page.drawText(`Date: ${pickList.createdAt.toISOString().slice(0, 10)}    Status: ${pickList.status.toUpperCase()}    Inventory Model: ${pickList.flowType.toUpperCase()}`, { x: MARGIN, y, size: FONT_SIZE, font: regular, color: PDF_THEME.muted });
+    page.drawText(`Date: ${pickList.createdAt.toISOString().slice(0, 10)}    Inventory Model: ${pickList.flowType.toUpperCase()}`, { x: MARGIN, y, size: FONT_SIZE, font: regular, color: PDF_THEME.muted });
     y -= 16;
     page.drawText(`Delivery To: ${partyRows[0]?.name ?? pickList.endCustomerPartyId}`, { x: MARGIN, y, size: FONT_SIZE, font: bold, color: PDF_THEME.ink });
     y -= 14;

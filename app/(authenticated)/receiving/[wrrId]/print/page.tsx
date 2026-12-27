@@ -142,7 +142,6 @@ export default async function WrrPrintPage({ params }: PageProps) {
             documentTitle="Warehouse Receiving Report (WRR)"
             documentNumber={wrr.wrrNumber}
             documentDate={wrr.confirmedAt ?? new Date()}
-            status={wrr.status.toUpperCase()}
             companyName={template.companyName}
             logoUrl={template.logoUrl}
             subtitle={template.subtitle}
@@ -154,7 +153,6 @@ export default async function WrrPrintPage({ params }: PageProps) {
             titleAlignment={template.titleAlignment}
             orientation="landscape"
             showPrintButton={false}
-            documentQrValue={wrr.wrrNumber}
           />
 
           {/* Header metadata grid — compact & readable */}

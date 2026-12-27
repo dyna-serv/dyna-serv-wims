@@ -228,7 +228,7 @@ export function MasterInventoryTable({
       data={data}
       stickyColumnIds={["itemCode"]}
       title="Master Inventory Table"
-      subtitle="Google Sheets-style per-column filtering with category hierarchy volume aggregation"
+      subtitle="Search inventory and review category hierarchy volume aggregation"
       icon={<Package size={18} />}
       enableGrouping={false}
       initialSorting={[{ id: "totalStock", desc: true }]}

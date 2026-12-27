@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ColumnDef, ColumnFiltersState, PaginationState, Row, SortingState } from "@tanstack/react-table";
+import type { ColumnDef, PaginationState, Row, SortingState } from "@tanstack/react-table";
 import { DataTable } from "@/components/tables/DataTable";
 import type { PickListRow } from "@/lib/db/queries/withdrawals";
 import { useEnrollmentTableSearch } from "@/components/tables/useEnrollmentTableSearch";
@@ -90,8 +90,8 @@ interface Props {
   canExecute?: boolean;
 }
 
-export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = false, canExecute = false, search = "", pageIndex = 0, pageSize = 10, sorting = [{ id: "createdAt", desc: false }], filters = [] }: Props & {
-  search?: string; pageIndex?: number; pageSize?: number; sorting?: SortingState; filters?: ColumnFiltersState;
+export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = false, canExecute = false, search = "", pageIndex = 0, pageSize = 10, sorting = [{ id: "createdAt", desc: false }] }: Props & {
+  search?: string; pageIndex?: number; pageSize?: number; sorting?: SortingState;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -171,11 +171,6 @@ export function PickListsFilterableTable({ rows, total, isDeleted, isArchived = 
       pageSizeOptions={[10, 25, 50, 100]}
       serverPagination={{ pageIndex, pageSize, totalCount: total, onChange: (next: PaginationState) => updateQuery({ page: String(next.pageIndex + 1), pageSize: String(next.pageSize) }) }}
       serverSorting={{ value: sorting, onChange: (next: SortingState) => updateQuery({ sort: next[0]?.id ?? "createdAt", direction: next[0]?.desc ? "desc" : "asc", page: "1" }) }}
-      serverFiltering={{
-        value: filters,
-        onChange: (next: ColumnFiltersState) => updateQuery({ filters: next.length ? JSON.stringify(next) : null, page: "1" }),
-        onClearAll: () => updateQuery({ filters: null, search: null, page: "1" }),
-      }}
       showRowSummary={false}
       title={isDeleted ? "Deleted Pick Lists" : isArchived ? "Archived Pick Lists" : "Open Pick Lists"}
       subtitle="Review pick list status, recipient, inventory model, and created date."

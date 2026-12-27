@@ -82,6 +82,39 @@ It is not inbound Receiving and not Data Migration. Receiving handles arriving W
 Approval: Product Owner User; second approver System standing approval
 convention, 2026-12-21.
 
+## Approved amendment — pallet-first floor count and compact history (2026-12-27)
+
+1. The Stock Count landing surface SHALL use a compact `Physical Stock Count`
+   heading, location search, zone/count-state filters, and a responsive location
+   table with location, zone, active pallet count, recorded cartons, latest
+   count date, and Start Count / View Session action. Existing session history
+   remains below the location list in a compact searchable/paginated table.
+2. A floor session SHALL identify pallets by the existing Pallet ID/QR value.
+   Staff can enter or scan a Pallet ID, or select a snapshotted pallet manually.
+   The server resolves the pallet against the selected location, reports
+   location mismatches, and prevents a pallet from being counted twice in one
+   session. QR identity and pallet records are unchanged.
+3. Floor count lines SHALL show the expected snapshot beside physical count
+   and variance while counting. Expected quantities are current available
+   recorded stock at the selected location, not original receiving quantity.
+   Count each pallet item/lot independently. Pallet cartons convert through
+   snapshotted SPQ; loose stock remains a separate count of cartons and loose
+   pieces/base units. Invalid or negative quantities are rejected.
+4. Count review SHALL show expected/actual totals, pallet coverage, missing,
+   unidentified, or wrong-location pallets, and item/lot variances. Staff may
+   return to count entry without losing saved values. Submission records the
+   counter and timestamp and freezes the snapshot; it never posts inventory.
+5. Supervisor approval/rejection/recount and atomic, idempotent reconciliation
+   rules remain unchanged. Reconciliation revalidates current balances,
+   reservations, pallet contents, allocations, and versions before posting.
+6. History SHALL show session reference, location, count date, counter, pallet
+   count, variance, review state, and action, with expandable pallet/item/lot
+   details. Existing Receiving, inventory, Pick List, and Dispatch contracts
+   are preserved.
+
+Approval: Product Owner User (explicit implementation plan, 2026-12-27);
+second approver System standing approval convention.
+
 ## Sign-off
 
 - Technical Lead: User / System, 2026-10-27

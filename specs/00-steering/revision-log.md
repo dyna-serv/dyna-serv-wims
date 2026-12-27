@@ -1,5 +1,34 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-27 — Enable guarded master-record deletion
+
+Fixed the Organization, Material, and Location delete command's missing
+database permissions. A forward migration grants DELETE to `authenticated`
+and gates each operation with the existing corresponding `*.manage` RLS
+capability. The server command continues to check references transactionally,
+preserve audit history, and block deletion when linked records exist.
+
+Product Owner approval: explicit bug-fix request, 2026-12-27. System standing
+technical approval convention applies.
+
+## 2026-12-27 — Responsive master-record deletion dialog
+
+The shared Organizations, Items, and Locations hard-delete dialog now wraps
+its explanatory text and long record names within the dialog, keeps controls
+inside the available width, and scrolls within the viewport on short screens.
+The action, audit reason, authorization, and reference-blocking behavior are
+unchanged. Other delete actions (including Pick List actions and local
+dashboard edits) use separate workflow-specific controls and do not share this
+dialog.
+
+Reviewed current Apple HIG Layout, Accessibility, Typography, and Text Views;
+the WIMS UI/UX design plan; and the canonical error-message writing guide.
+Applied adaptive wrapping and readable control layout as web patterns without
+claiming Apple-platform conformance.
+
+Product Owner approval: explicit implementation request, 2026-12-27. System
+standing technical sign-off convention applies.
+
 ## 2026-12-26 — Compact responsive Outgoing queue cards and debounced search
 
 Picking and Dispatch now share a responsive compact row. Pick List ID leads,

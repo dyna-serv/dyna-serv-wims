@@ -62,3 +62,25 @@ UAT completion.
 
 Approval: Product Owner User; second approver System standing approval
 convention, 2026-12-21.
+
+## Approved task amendment — pallet-first count UX (2026-12-27)
+
+- [x] Replace the oversized landing copy and location cards with compact
+  searchable location rows showing zone, active pallets, recorded cartons,
+  latest count date, and Start Count / View Session.
+- [x] Add manual-first Pallet ID lookup and camera scanning to the active
+  location count. Resolve only registered snapshot pallets; report location
+  mismatch and duplicate scan states without changing QR/pallet records.
+- [x] Group count lines by pallet and show expected/actual cartons, pieces,
+  units, and variance. Keep loose/unpalletized counts separate and resumable.
+- [x] Add a compact review stage for coverage, missing/mismatched pallets,
+  totals, and item/lot variances. Submission records actor/time and preserves
+  existing Supervisor approval and atomic reconciliation posting.
+- [x] Replace session history cards with a compact responsive table and
+  expandable pallet/item/lot details.
+- [x] Review the updated mobile layouts and feedback states against the
+  reviewed HIG and `/ui-ux-pro-max` guidance; retain the existing schema unless
+  implementation proves a required fact cannot be represented.
+
+Approval: Product Owner User (explicit implementation plan, 2026-12-27);
+second approver System standing approval convention.

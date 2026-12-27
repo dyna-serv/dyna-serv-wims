@@ -71,15 +71,15 @@ export function SettingsSaveBar({
           )}
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:flex xl:w-fit xl:items-center xl:justify-end">
-          <div className="relative h-11 min-w-0 w-full xl:w-fit">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:ml-auto xl:w-fit xl:grid-cols-3 xl:items-center">
+          <div className="relative h-11 min-w-0 w-full xl:w-64">
             <Button
               type="button"
               size="sm"
               variant="secondary"
               onClick={onResetDefaults}
               disabled={saving || isDefault}
-              className="h-11 min-w-0 w-full whitespace-nowrap pr-14 xl:w-fit"
+              className="h-11 min-w-0 w-full whitespace-nowrap pr-14"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Reset to defaults
@@ -91,11 +91,11 @@ export function SettingsSaveBar({
               />
             </span>
           </div>
-          <Button type="button" size="sm" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty} className="h-11 min-w-0 w-full whitespace-nowrap xl:w-fit">
+          <Button type="button" size="sm" variant="secondary" onClick={onDiscard} disabled={saving || !isDirty} className="h-11 min-w-0 w-full whitespace-nowrap xl:w-64">
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             Discard changes
           </Button>
-          <Button type="submit" size="sm" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="settings-save-button h-11 min-w-0 w-full whitespace-nowrap sm:col-span-2 xl:col-span-1 xl:w-fit">
+          <Button type="submit" size="sm" variant="primary" onClick={onSave} disabled={saving || !isDirty} className="settings-save-button h-11 min-w-0 w-full whitespace-nowrap sm:col-span-2 xl:col-span-1 xl:w-64">
             <Save className="h-4 w-4" aria-hidden="true" />
             {saving ? "Saving…" : saveLabel}
           </Button>

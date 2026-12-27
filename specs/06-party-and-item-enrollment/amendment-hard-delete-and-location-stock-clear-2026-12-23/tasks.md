@@ -14,6 +14,8 @@ Status: Approved
   Materials, and Locations, using the existing manage capabilities.
 - [x] Revalidate references under transaction and preserve all dependent
   history. Prohibit cascades and report stable blocker categories.
+- [x] Grant authenticated DELETE only through RLS policies gated by each
+  existing master-data manage capability (`parties`, `items`, and `locations`).
 - [x] Add confirmation UI and list/detail actions for eligible records.
 - [x] Add a Location “Clear Location Stock” entry point to the existing
   stock-count/reconciliation workflow. Do not write balance or transaction
@@ -28,6 +30,11 @@ Status: Approved
 Implementation note (2026-12-23): TypeScript and the focused unit suite passed.
 Real-PostgreSQL concurrency/rollback coverage and hands-on viewport and
 screen-reader review remain open.
+
+Implementation correction (2026-12-27): `20261227130000_master_data_hard_delete_policies.sql`
+adds the missing DELETE grants and manage-capability RLS policies required by
+the guarded server action. Without these policies, PostgreSQL rejected the
+delete before its dependency checks could complete.
 
 ## Sign-off
 

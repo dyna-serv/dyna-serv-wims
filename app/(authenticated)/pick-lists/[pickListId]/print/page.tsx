@@ -122,7 +122,6 @@ export default async function PickListPrintPage({
           documentTitle="Official Warehouse Pick List"
           documentNumber={pickList.pickListNumber}
           documentDate={pickList.createdAt}
-          status={pickList.status.toUpperCase()}
           companyName={template.companyName}
           logoUrl={template.logoUrl}
           subtitle={template.subtitle}

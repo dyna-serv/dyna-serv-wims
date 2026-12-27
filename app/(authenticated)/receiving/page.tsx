@@ -17,13 +17,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClipboardList, Plus, Truck, Warehouse } from "@/components/ui/icons";
-import type { ColumnFiltersState, SortingState } from "@tanstack/react-table";
+import type { SortingState } from "@tanstack/react-table";
 import { createPageResolver } from "@/lib/auth/page-resolver";
 import { requirePermission } from "@/lib/rbac/guard";
 import { db } from "@/lib/db/client";
 import { listWrrDocuments, findWrrDocumentByNumber, getWrrDocument, listIncomingLedger, type IncomingLedgerFilters } from "@/lib/db/queries/receiving";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
-import { readTextFilterValue } from "@/lib/table-filter-values";
 import { QuickJumpScanner } from "./_components/QuickJumpScanner";
 import { WrrFilterableTable } from "./_components/WrrFilterableTable";
 import { WrrLedgerFilterableTable } from "./_components/WrrLedgerFilterableTable";
@@ -93,7 +92,7 @@ const TABS: Array<{ key: TabKey; label: string; mobileLabel: string }> = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; status?: string; page?: string; pageSize?: string; sort?: string; direction?: string; filters?: string; search?: string; created?: string; cancelled?: string; cancelError?: string; q?: string; from?: string; to?: string; flow?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; page?: string; pageSize?: string; sort?: string; direction?: string; search?: string; created?: string; cancelled?: string; cancelError?: string; q?: string; from?: string; to?: string; flow?: string }>;
 }
 
 export default async function ReceivingListPage({ searchParams }: PageProps) {
@@ -104,7 +103,6 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
     pageSize: pageSizeParam,
     sort: sortParam,
     direction: directionParam,
-    filters: filtersParam,
     search: searchParam,
     created: createdWrrId,
     cancelled: cancelledParam,
@@ -194,7 +192,7 @@ export default async function ReceivingListPage({ searchParams }: PageProps) {
       {activeTab === "receive" ? (
         <ReceiveTab statusFilter={statusFilter} pageParam={pageParam} canCancel={canCreate} cancelled={cancelledParam === "1"} cancelError={cancelErrorParam === "1"} />
       ) : activeTab === "wrrs" ? (
-        <WrrsTab statusFilter={statusFilter} pageParam={pageParam} pageSizeParam={pageSizeParam} search={searchParam} sort={sortParam} direction={directionParam} filtersParam={filtersParam} createdWrrId={createdWrrId} canCreate={canCreate} />
+        <WrrsTab statusFilter={statusFilter} pageParam={pageParam} pageSizeParam={pageSizeParam} search={searchParam} sort={sortParam} direction={directionParam} createdWrrId={createdWrrId} canCreate={canCreate} />
       ) : (
         <LedgerTab filters={{ q, from, to, flow: flow as IncomingLedgerFilters["flow"] }} page={pageParam} pageSize={pageSizeParam} sort={sortParam} direction={directionParam} />
       )}
@@ -442,7 +440,6 @@ async function WrrsTab({
   search,
   sort,
   direction,
-  filtersParam,
   createdWrrId,
   canCreate,
 }: {
@@ -452,7 +449,6 @@ async function WrrsTab({
   search?: string;
   sort?: string;
   direction?: string;
-  filtersParam?: string;
   createdWrrId?: string;
   canCreate: boolean;
 }) {
@@ -461,7 +457,6 @@ async function WrrsTab({
   const pageSize = [10, 25, 50, 100].includes(parsedPageSize) ? parsedPageSize : 25;
   const validSorts = new Set(["wrrNumber", "flowType", "status", "vendorPartyName", "createdAt"]);
   const sorting: SortingState = [{ id: sort && validSorts.has(sort) ? sort : "createdAt", desc: direction !== "asc" }];
-  const filters = parseWrrFilters(filtersParam);
   const offset = (currentPage - 1) * pageSize;
   const status =
     statusFilter && statusFilter !== "" ? statusFilter : undefined;
@@ -474,7 +469,6 @@ async function WrrsTab({
       offset,
       status,
       search,
-      filters,
       sorting: sorting[0],
       newestFirst: true,
     })));
@@ -509,29 +503,9 @@ async function WrrsTab({
           </dl>
         </section>
       ) : null}
-      <WrrFilterableTable rows={rows} total={total} canCreate={canCreate} pageIndex={currentPage - 1} pageSize={pageSize} search={search ?? ""} sorting={sorting} filters={filters} />
+      <WrrFilterableTable rows={rows} total={total} canCreate={canCreate} pageIndex={currentPage - 1} pageSize={pageSize} search={search ?? ""} sorting={sorting} />
     </div>
   );
-}
-
-function parseWrrFilters(raw?: string): ColumnFiltersState {
-  if (!raw || raw.length > 4_000) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const validIds = new Set(["wrrNumber", "flowType", "status", "vendorPartyName", "createdAt"]);
-    return parsed.flatMap((entry): ColumnFiltersState => {
-      if (!entry || typeof entry !== "object" || !("id" in entry) || !("value" in entry) || typeof entry.id !== "string" || !validIds.has(entry.id)) return [];
-      const value = entry.value;
-      if (entry.id === "flowType" && Array.isArray(value) && value.every((item) => typeof item === "string")) return [{ id: entry.id, value }];
-      if (["wrrNumber", "vendorPartyName"].includes(entry.id) && readTextFilterValue(value)) return [{ id: entry.id, value }];
-      if (entry.id === "status" && typeof value === "string") return [{ id: entry.id, value }];
-      if (entry.id === "createdAt" && Array.isArray(value) && value.length === 2 && value.every((item) => typeof item === "string" && (!item || /^\d{4}-\d{2}-\d{2}$/.test(item)))) return [{ id: entry.id, value }];
-      return [];
-    });
-  } catch {
-    return [];
-  }
 }
 
 // ─── Incoming Ledger tab ──────────────────────────────────────────────────────

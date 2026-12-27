@@ -58,8 +58,7 @@ export const MENU_POPOVER_SURFACE = [
   // The menu rung of the slice 9 stacking ladder: above --z-modal, so menus
   // opened inside a Modal or Drawer render over it rather than behind its
   // backdrop, and below --z-tooltip, because a menu row can carry a tooltip.
-  // Slice 3 wrote this as a bare `z-110`, which is what clashed with
-  // ColumnFilter's `z-1000`; the ladder is in app/globals.css.
+  // Slice 3 wrote this as a bare `z-110`; the ladder is in app/globals.css.
   // The viewport inset is two floor paddings (§9), not a loose 32px.
   "z-(--z-menu) max-w-[calc(100vw_-_2_*_var(--spacing-floor-padding))] overflow-y-auto",
   "rounded-lg border border-border bg-surface p-2.5 shadow-elevation-1",

@@ -3,9 +3,7 @@
 // Why this test exists
 // --------------------
 // Slice 4 found the clash and left it: `menu-styles.ts` claims `z-110` clears
-// the modal layer, while `components/tables/ColumnFilter.tsx` floats its filter
-// panel at `z-1000`, so a dropdown opened over that filter renders *underneath*
-// it. Slice 9 adds two more floating layers (tooltip, toast), so the order is
+// the modal layer. Slice 9 adds two more floating layers (tooltip, toast), so the order is
 // settled here as named tokens rather than as magic numbers spread across
 // files, and this test is what holds it.
 //
@@ -13,7 +11,7 @@
 //
 //   --z-shell    40   app chrome: header, sidebar, floor bottom tab bar
 //   --z-modal   100   modal and drawer surfaces, and their backdrops
-//   --z-menu    110   dropdown, select and column-filter panels
+//   --z-menu    110   dropdown and select panels
 //   --z-tooltip 120   tooltips (above a menu, because a menu row can carry one)
 //   --z-toast   130   the toast region (never covered by anything)
 //
@@ -95,7 +93,6 @@ describe("BoardUI slice 9 — the floating-layer stacking order", () => {
       ["components/ui/boardui/menu-styles.ts", "menu"],
       ["components/ui/boardui/Notification.tsx", "toast"],
       ["components/ui/Tooltip.tsx", "tooltip"],
-      ["components/tables/ColumnFilter.tsx", "menu"],
       ["components/ui/Modal.tsx", "modal"],
     ])("%s uses z-(--z-%s)", (file, layer) => {
       expect(read(file)).toContain(`z-(--z-${layer})`);
@@ -106,7 +103,6 @@ describe("BoardUI slice 9 — the floating-layer stacking order", () => {
       "components/ui/boardui/Toast.tsx",
       "components/ui/boardui/Notification.tsx",
       "components/ui/Tooltip.tsx",
-      "components/tables/ColumnFilter.tsx",
     ])("%s carries no bare numeric z-index utility", (file) => {
       // `z-10` on a child inside an already-stacked surface is still a magic
       // number at a floating layer: the whole point of the ladder is that a
@@ -115,8 +111,5 @@ describe("BoardUI slice 9 — the floating-layer stacking order", () => {
       expect(bare).toEqual([]);
     });
 
-    it("ColumnFilter no longer floats above the menu layer at z-1000", () => {
-      expect(code("components/tables/ColumnFilter.tsx")).not.toContain("z-1000");
-    });
   });
 });

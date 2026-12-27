@@ -295,9 +295,7 @@
    *
    * The stacking order for every surface that floats over the page, named
    * once. Slice 4 found the clash this replaces and left it: `menu-styles.ts`
-   * claimed `z-110` cleared the modal layer while
-   * `components/tables/ColumnFilter.tsx` floated its filter panel at `z-1000`,
-   * so a dropdown opened over that filter rendered underneath it. Slice 9 adds
+   * claimed `z-110` cleared the modal layer. Slice 9 adds
    * two more floating layers, so the order is settled here rather than guessed
    * at each call site.
    *
@@ -307,7 +305,7 @@
    *                the page, below everything that opens over the page.
    *   --z-modal    modal and drawer surfaces and their backdrops. Above the
    *                chrome, because a modal takes the whole screen's attention.
-   *   --z-menu     dropdown, select and column-filter panels. Above a modal:
+   *   --z-menu     dropdown and select panels. Above a modal:
    *                a menu opened inside a modal must not fall behind it.
    *   --z-tooltip  tooltips. Above a menu, because a menu row can carry one.
    *   --z-toast    the toast region. The top layer: a confirmation the user is

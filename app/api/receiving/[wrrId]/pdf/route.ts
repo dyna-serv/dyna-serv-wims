@@ -92,7 +92,7 @@ export async function GET(request: Request, { params }: RouteParams) {
   const drawPageHeader = (continued = false) => {
     page.drawText(template.companyName, { x: MARGIN, y, size: BODY, font: bold, color: PDF_THEME.ink });
     page.drawText(`WRR ${wrr.wrrNumber}`, { x: PAGE.width - MARGIN - 190, y, size: BODY, font: bold, color: PDF_THEME.ink });
-    page.drawText(`Date: ${(wrr.confirmedAt ?? wrr.createdAt).toISOString().slice(0, 10)}  Status: ${wrr.status.toUpperCase()}${continued ? "  (CONTINUED)" : ""}`, { x: PAGE.width - MARGIN - 310, y: y - 15, size: BODY, font, color: PDF_THEME.muted });
+    page.drawText(`Date: ${(wrr.confirmedAt ?? wrr.createdAt).toISOString().slice(0, 10)}${continued ? "  (CONTINUED)" : ""}`, { x: PAGE.width - MARGIN - 180, y: y - 15, size: BODY, font, color: PDF_THEME.muted });
     y -= 31;
     page.drawText("WAREHOUSE RECEIVING REPORT", { x: MARGIN, y, size: PDF_TYPE_SCALE.section, font: bold, color: PDF_THEME.ink });
     y -= 20;

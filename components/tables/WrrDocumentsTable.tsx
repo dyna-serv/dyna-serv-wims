@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ColumnDef, ColumnFiltersState, PaginationState, SortingState } from "@tanstack/react-table";
+import type { ColumnDef, PaginationState, SortingState } from "@tanstack/react-table";
 import { FileText } from "@/components/ui/icons";
 import { DataTable } from "./DataTable";
 import type { WrrDocumentRow } from "@/lib/db/queries/receiving";
@@ -31,7 +31,6 @@ export function WrrDocumentsTable({
   pageSize = 20,
   search = "",
   sorting = [{ id: "createdAt", desc: true }],
-  filters = [],
 }: {
   data: WrrDocumentRow[];
   canCreate?: boolean;
@@ -40,7 +39,6 @@ export function WrrDocumentsTable({
   pageSize?: number;
   search?: string;
   sorting?: SortingState;
-  filters?: ColumnFiltersState;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -198,11 +196,6 @@ export function WrrDocumentsTable({
       pageSizeOptions={[10, 25, 50, 100]}
       serverPagination={{ pageIndex, pageSize, totalCount: total, onChange: (next: PaginationState) => updateQuery({ page: String(next.pageIndex + 1), pageSize: String(next.pageSize) }) }}
       serverSorting={{ value: sorting, onChange: (next: SortingState) => updateQuery({ sort: next[0]?.id ?? "createdAt", direction: next[0]?.desc ? "desc" : "asc", page: "1" }) }}
-      serverFiltering={{
-        value: filters,
-        onChange: (next: ColumnFiltersState) => updateQuery({ filters: next.length ? JSON.stringify(next) : null, page: "1" }),
-        onClearAll: () => updateQuery({ filters: null, search: null, page: "1" }),
-      }}
       showRowSummary={false}
       emptyMessage="No WRR documents found."
     />

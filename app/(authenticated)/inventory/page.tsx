@@ -34,7 +34,7 @@ import { InspectionTab } from "./_components/InspectionTab";
 import { CreatePickListLink } from "../pick-lists/_components/CreatePickListLink";
 import { ToPickQueue } from "./_components/ToPickQueue";
 import { StockViewFilterableRegister, type GroupedItem } from "./_components/StockViewFilterableRegister";
-import { approveCycleCountAction, createCycleCountAction, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction } from "./actions";
+import { approveCycleCountAction, createCycleCountAction, lookupPalletForCycleCount, postCycleCountAction, recordCycleCountAction, rejectCycleCountAction, requestCycleCountRecountAction, submitCycleCountAction } from "./actions";
 import { piecesToBoxes } from "@/lib/inventory/quantities";
 import { evaluateExpiry } from "@/lib/inventory/expiry-policy";
 import { PageContainer, PageHeader } from "@/components/ui/Page";
@@ -282,7 +282,7 @@ async function StockCountTabSection({ countId, error }: { countId?: string; erro
     listCycleCountSessions(db),
     countId ? getCycleCountSession(db, countId) : Promise.resolve(null),
   ]);
-  return <StockCountTab locations={locations} sessions={sessions} active={active} error={error} createAction={createCycleCountAction} recordAction={recordCycleCountAction} submitAction={submitCycleCountAction} approveAction={approveCycleCountAction} rejectAction={rejectCycleCountAction} recountAction={requestCycleCountRecountAction} postAction={postCycleCountAction} />;
+  return <StockCountTab locations={locations} sessions={sessions} active={active} error={error} createAction={createCycleCountAction} recordAction={recordCycleCountAction} submitAction={submitCycleCountAction} approveAction={approveCycleCountAction} rejectAction={rejectCycleCountAction} recountAction={requestCycleCountRecountAction} postAction={postCycleCountAction} lookupPalletAction={lookupPalletForCycleCount} />;
 }
 
 // ─── Stock View tab (default) ─────────────────────────────────────────────────

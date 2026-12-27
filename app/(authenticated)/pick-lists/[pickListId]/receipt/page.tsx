@@ -110,7 +110,6 @@ export default async function DeliveryReceiptPage({
             documentTitle="Official Acknowledgement Receipt (Delivery Proof)"
             documentNumber={`DR-${pickList.pickListNumber.replace(/^PL-/, "")}`}
             documentDate={pickList.createdAt}
-            status={pickList.status.toUpperCase()}
             companyName={template.companyName}
             logoUrl={template.logoUrl}
             subtitle="Official carrier custody handover and delivery record"
@@ -122,7 +121,6 @@ export default async function DeliveryReceiptPage({
             titleAlignment={template.titleAlignment}
             orientation="landscape"
             showPrintButton={false}
-            documentQrValue={pickList.pickListNumber}
           />
 
           {/* Delivery & Logistics Details Grid */}

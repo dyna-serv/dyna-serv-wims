@@ -2,15 +2,12 @@
 
 import React from "react";
 import { Printer } from "@/components/ui/icons";
-import QRCode from "react-qr-code";
 import { useFormatSettings } from "@/components/global/FormatSettingsProvider";
 
 export interface MasterDocumentHeaderProps {
   documentTitle: string;
   documentNumber?: string;
   documentDate?: string | Date;
-  status?: string;
-  warehouseName?: string;
   companyName?: string;
   logoUrl?: string;
   subtitle?: string;
@@ -20,7 +17,6 @@ export interface MasterDocumentHeaderProps {
   isoAccreditation?: string;
   orientation?: "portrait" | "landscape";
   showPrintButton?: boolean;
-  documentQrValue?: string;
   headerAlignment?: "left" | "center";
   titleAlignment?: "left" | "center";
 }
@@ -29,8 +25,6 @@ export function MasterDocumentHeader({
   documentTitle,
   documentNumber,
   documentDate = new Date(),
-  status,
-  warehouseName = "Warehouse not configured",
   companyName = "Organization not configured",
   logoUrl = "/logo-hd.png",
   subtitle = "",
@@ -40,7 +34,6 @@ export function MasterDocumentHeader({
   isoAccreditation,
   orientation = "portrait",
   showPrintButton = true,
-  documentQrValue,
   headerAlignment = "left",
   titleAlignment = "left",
 }: MasterDocumentHeaderProps) {
@@ -129,11 +122,6 @@ export function MasterDocumentHeader({
 
             <div className="flex items-center gap-3">
               <span>Date: <strong className="text-slate-800">{formattedDate}</strong></span>
-              {status && (
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-slate-700 print:border print:border-black">
-                  {status}
-                </span>
-              )}
               {showPrintButton && (
                 <div className="print-header-actions print:hidden">
                   <button
@@ -148,19 +136,6 @@ export function MasterDocumentHeader({
               )}
             </div>
           </div>
-          {documentQrValue ? (
-            <div className="mt-1 flex w-full justify-end">
-              <div className="shrink-0 rounded border border-slate-200 bg-white p-1">
-                <QRCode
-                  value={documentQrValue}
-                  size={40}
-                  aria-label="Document QR code"
-                  style={{ display: "block", height: "40px", width: "40px" }}
-                  viewBox="0 0 256 256"
-                />
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : (
         /* Left-aligned layout */
@@ -227,24 +202,8 @@ export function MasterDocumentHeader({
                 </div>
                 <div className="flex items-center sm:justify-end gap-2 text-slate-600">
                   <span>Date: <strong className="text-slate-800">{formattedDate}</strong></span>
-                  {status && (
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-slate-700 print:border print:border-black">
-                      {status}
-                    </span>
-                  )}
                 </div>
               </div>
-              {documentQrValue ? (
-                <div className="shrink-0 rounded border border-slate-200 bg-white p-1">
-                  <QRCode
-                    value={documentQrValue}
-                    size={40}
-                    aria-label="Document QR code"
-                    style={{ display: "block", height: "40px", width: "40px" }}
-                    viewBox="0 0 256 256"
-                  />
-                </div>
-              ) : null}
             </div>
           </div>
         </div>
@@ -263,9 +222,6 @@ export function MasterDocumentHeader({
         <h2 className="font-heading text-[10px] leading-[13px] font-bold uppercase tracking-[0.04em] text-slate-900">
           {documentTitle}
         </h2>
-        <span className="font-mono text-[8px] leading-[11px] font-medium text-slate-500">
-          Warehouse: <strong className="text-slate-700">{warehouseName}</strong>
-        </span>
       </div>
     </div>
   );

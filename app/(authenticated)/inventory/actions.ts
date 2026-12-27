@@ -8,6 +8,8 @@ import { commitWithdrawal, requestFifoOverride } from "@/lib/actions/withdrawals
 import { approveCycleCount, createCycleCount, postCycleCount, recordCycleCount, rejectCycleCount, requestCycleCountRecount, submitCycleCount } from "@/lib/actions/cycle-count";
 import { db } from "@/lib/db/client";
 import { getPalletMonitoringDetail } from "@/lib/db/queries/pallet-monitoring";
+import { getCycleCountSession } from "@/lib/db/queries/cycle-count";
+import { cycleCountEvents } from "@/lib/db/schema/cycle_count";
 import { requirePermission } from "@/lib/rbac/guard";
 import { withdrawalValidationMessages } from "@/lib/ui/user-messages";
 import { deleteUnsubmittedPickList } from "@/lib/actions/delete-unsubmitted-pick-list";
@@ -139,7 +141,8 @@ export async function createCycleCountAction(formData: FormData): Promise<void> 
 }
 
 export async function recordCycleCountAction(formData: FormData): Promise<void> {
-  cycleCountRedirect(await recordCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), String(formData.get("lineId") ?? ""), Number(formData.get("countedQty")), String(formData.get("note") ?? ""), formData.get("zeroConfirmed") === "yes"));
+  const cartonValue = formData.get("countedCartons");
+  cycleCountRedirect(await recordCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? ""), String(formData.get("lineId") ?? ""), Number(formData.get("countedQty") ?? 0), String(formData.get("note") ?? ""), formData.get("zeroConfirmed") === "yes", undefined, cartonValue === null ? undefined : Number(cartonValue)));
 }
 
 export async function submitCycleCountAction(formData: FormData): Promise<void> {
@@ -165,4 +168,31 @@ export async function requestCycleCountRecountAction(formData: FormData): Promis
 
 export async function postCycleCountAction(formData: FormData): Promise<void> {
   cycleCountRedirect(await postCycleCount(await createPageResolver(), String(formData.get("sessionId") ?? "")));
+}
+
+export async function lookupPalletForCycleCount(sessionId: string, rawPalletId: string) {
+  const palletId = rawPalletId.trim();
+  if (!sessionId || !palletId || palletId.length > 100) return { ok: false as const, reason: "invalid_scan" as const };
+  const permission = await requirePermission(await createPageResolver(), "cycle_count.count");
+  if (permission.kind !== "authorized") return { ok: false as const, reason: "forbidden" as const };
+  const session = await getCycleCountSession(db, sessionId);
+  if (!session || !["counting", "rejected"].includes(session.session.status)) return { ok: false as const, reason: "session_unavailable" as const };
+  const pallet = await getPalletMonitoringDetail(db, palletId);
+  if (!pallet) {
+    await db.insert(cycleCountEvents).values({ sessionId, eventType: "unidentified_pallet", rawValue: palletId, note: "No active pallet matched the scanned Pallet ID.", actorUserId: permission.context.userId });
+    return { ok: false as const, reason: "not_found" as const };
+  }
+  const palletLines = session.lines.filter((line) => line.palletId === palletId);
+  if (palletLines.length === 0) {
+    const locations = pallet.currentLocations.map((location) => location.label ?? "Unlabelled location");
+    const isAtCountLocation = pallet.currentLocations.some((location) => location.id === session.session.locationId);
+    await db.insert(cycleCountEvents).values({ sessionId, eventType: isAtCountLocation ? "unidentified_pallet" : "location_mismatch", rawValue: palletId, note: isAtCountLocation ? "Pallet is at the count location but has no matching snapshot line." : `Pallet is currently assigned to ${locations.join(", ") || "no active location"}.`, actorUserId: permission.context.userId });
+    return { ok: false as const, reason: isAtCountLocation ? "unidentified_pallet" as const : "location_mismatch" as const, locations, palletId };
+  }
+  if (session.events.some((event: { eventType: string; rawValue: string | null }) => event.eventType === "pallet_scan" && event.rawValue === palletId) || palletLines.every((line) => line.status !== "uncounted")) {
+    await db.insert(cycleCountEvents).values({ sessionId, lineId: palletLines[0].id, eventType: "duplicate_scan", rawValue: palletId, actorUserId: permission.context.userId });
+    return { ok: false as const, reason: "duplicate" as const, palletId };
+  }
+  await db.insert(cycleCountEvents).values({ sessionId, lineId: palletLines[0].id, eventType: "pallet_scan", rawValue: palletId, actorUserId: permission.context.userId });
+  return { ok: true as const, palletId, locationLabel: session.session.locationLabel, lineIds: palletLines.map((line) => line.id) };
 }

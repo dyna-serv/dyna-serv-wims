@@ -335,7 +335,6 @@ export function SoaDetailClient({
           documentTitle="Statement of Account"
           documentNumber={soaData.soaNumber}
           documentDate={soaData.issueDate}
-          status={status?.toUpperCase() ?? "ISSUED"}
           companyName={documentTemplate.companyName}
           logoUrl={documentTemplate.logoUrl}
           subtitle={documentTemplate.subtitle}

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import React from "react";
 import { MasterInventoryTable, type MasterInventoryRow } from "../MasterInventoryTable";
 import { TransactionLedgerTable, type TransactionLedgerRow } from "../TransactionLedgerTable";
 import { OrganizationsEnrollmentTable } from "../OrganizationsEnrollmentTable";
 import type { PartyListRow } from "@/lib/db/queries/parties";
-import { customFilterFns, DataTable } from "../DataTable";
+import { DataTable } from "../DataTable";
 
 vi.mock("next/navigation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next/navigation")>();
@@ -102,16 +102,7 @@ const mockOrganizationData: PartyListRow[] = [
 ];
 
 describe("MasterInventoryTable & Universal DataTable", () => {
-  it("filters multi-valued cells when any selected value matches", () => {
-    const row = {
-      getValue: () => ["supplier", "end_customer"],
-    } as unknown as Parameters<typeof customFilterFns.multiSelect>[0];
-
-    expect(customFilterFns.multiSelect(row, "roles", ["supplier"], () => {})).toBe(true);
-    expect(customFilterFns.multiSelect(row, "roles", ["customer"], () => {})).toBe(false);
-  });
-
-  it("renders table headers with Google Sheets-style filter trigger buttons", () => {
+  it("renders sortable table headers without per-column filter controls", () => {
     render(<MasterInventoryTable data={mockInventoryData} />);
     expect(screen.getAllByText("Item Code")[0]).toBeInTheDocument();
     expect(screen.getAllByText("Item Name")[0]).toBeInTheDocument();
@@ -122,6 +113,7 @@ describe("MasterInventoryTable & Universal DataTable", () => {
     expect(screen.getAllByText("Status")[0]).toBeInTheDocument();
     expect(screen.getAllByText("Total Stock")[0]).toBeInTheDocument();
     expect(screen.getAllByText("Available")[0]).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Filter by/i })).not.toBeInTheDocument();
   });
 
   it("renders rows and filters by text search on Item Code", async () => {
@@ -129,14 +121,8 @@ describe("MasterInventoryTable & Universal DataTable", () => {
     expect(screen.getAllByText("TRD-PUMP-01")[0]).toBeInTheDocument();
     expect(screen.getAllByText("VMI-VALVE-02")[0]).toBeInTheDocument();
 
-    // Open filter for Item Code
-    const filterBtn = screen.getByRole("button", { name: /Filter by Item Code/i });
-    fireEvent.click(filterBtn);
-
-    // Search for "VALVE"
-    const input = screen.getByPlaceholderText(/Search Item Code/i);
+    const input = screen.getByRole("searchbox");
     fireEvent.change(input, { target: { value: "VALVE" } });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(screen.getAllByText("VMI-VALVE-02")[0]).toBeInTheDocument();
     expect(screen.queryAllByText("TRD-PUMP-01")).toHaveLength(0);
@@ -149,17 +135,10 @@ describe("MasterInventoryTable & Universal DataTable", () => {
     expect(screen.getAllByText("TRD-PUMP-01")[0]).toBeInTheDocument();
   });
 
-  it("renders the Business Roles filter trigger for array-valued roles", async () => {
+  it("renders business roles without a per-column filter trigger", () => {
     render(<OrganizationsEnrollmentTable data={mockOrganizationData} />);
-
-    const filterButton = screen.getByRole("button", { name: /Filter by Business Roles/i });
-    expect(filterButton).toBeInTheDocument();
-
-    fireEvent.click(filterButton);
-    await waitFor(() => {
-      expect(screen.getAllByText("Supplier").length).toBeGreaterThan(1);
-      expect(screen.getByText("Vendor")).toBeInTheDocument();
-    });
+    expect(screen.getByText("Supplier")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Filter by Business Roles/i })).not.toBeInTheDocument();
   });
 });
 

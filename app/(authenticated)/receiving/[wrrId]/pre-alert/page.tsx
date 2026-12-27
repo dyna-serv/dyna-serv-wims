@@ -98,7 +98,6 @@ export default async function PreAlertExportPage({ params }: PageProps) {
             documentTitle="Pre-Alert / Incoming Shipment Advice"
             documentNumber={wrr.wrrNumber}
             documentDate={wrr.createdAt}
-            status={wrr.status.replace(/_/g, " ").toUpperCase()}
             companyName={template.companyName}
             logoUrl={template.logoUrl}
             subtitle="Official advance inbound freight and cargo notification"
@@ -110,7 +109,6 @@ export default async function PreAlertExportPage({ params }: PageProps) {
             titleAlignment={template.titleAlignment}
             orientation="landscape"
             showPrintButton={false}
-            documentQrValue={wrr.wrrNumber}
           />
 
           {/* Shipment Summary Grid */}

@@ -84,6 +84,7 @@ export async function createCycleCount(
       locationId: locations.id,
       systemQty: lotLocationBalances.qtyRemaining,
       balanceVersion: lotLocationBalances.version,
+      spq: items.spq,
     }).from(lotLocationBalances)
       .innerJoin(lots, eq(lots.id, lotLocationBalances.lotId))
       .innerJoin(items, eq(items.id, lots.itemId))
@@ -141,6 +142,7 @@ export async function createCycleCount(
       if (looseQty > 0) countLines.push({
         sessionId: session.id, balanceId: balance.balanceId, itemId: balance.itemId, lotId: balance.lotId,
         locationId: balance.locationId, systemQty: looseQty, balanceVersion: Number(balance.balanceVersion), lineKind: "loose",
+        spqSnapshot: Number(balance.spq),
       });
     }
     if (countLines.length > 0) await db.insert(cycleCountLines).values(countLines as any);
@@ -157,6 +159,7 @@ export async function recordCycleCount(
   note?: string,
   zeroConfirmed = false,
   rlsDeps: RlsTransactionDeps = defaultRlsDeps,
+  countedCartons?: number,
 ): Promise<Result> {
   const perm = await requirePermission(resolver, "cycle_count.count");
   if (perm.kind !== "authorized" || !Number.isSafeInteger(countedQty) || countedQty < 0) return { ok: false, reason: "invalid_count" };
@@ -165,15 +168,23 @@ export async function recordCycleCount(
   const result = await withRlsTransaction(rlsDeps, async (tx) => {
     const db = tx.db as DbLike;
     const [session] = await db.select({ status: cycleCountSessions.status }).from(cycleCountSessions).where(eq(cycleCountSessions.id, sessionId)).for("update").limit(1);
-    const [line] = await db.select({ id: cycleCountLines.id, systemQty: cycleCountLines.systemQty, lineKind: cycleCountLines.lineKind, spqSnapshot: cycleCountLines.spqSnapshot }).from(cycleCountLines)
+    const [line] = await db.select({ id: cycleCountLines.id, itemId: cycleCountLines.itemId, systemQty: cycleCountLines.systemQty, lineKind: cycleCountLines.lineKind, spqSnapshot: cycleCountLines.spqSnapshot }).from(cycleCountLines)
       .where(and(eq(cycleCountLines.id, lineId), eq(cycleCountLines.sessionId, sessionId))).limit(1);
     if (!session || !line) return { ok: false as const, reason: "not_found" };
     if (session.status !== "counting" && session.status !== "rejected") return { ok: false as const, reason: "invalid_status" };
-    const physicalQty = line.lineKind === "pallet" ? countedQty * Number(line.spqSnapshot) : countedQty;
+    const [item] = line.lineKind === "loose" && countedCartons !== undefined && line.spqSnapshot == null
+      ? await db.select({ spq: items.spq }).from(items).where(eq(items.id, line.itemId)).limit(1)
+      : [];
+    const spq = Number(line.spqSnapshot ?? item?.spq ?? 1);
+    if (line.lineKind === "loose" && countedCartons !== undefined && (!Number.isSafeInteger(countedCartons) || countedCartons < 0 || countedQty >= spq)) {
+      return { ok: false as const, reason: "invalid_count" };
+    }
+    const physicalQty = line.lineKind === "pallet" ? countedQty * Number(line.spqSnapshot)
+      : countedCartons === undefined ? countedQty : countedCartons * spq + countedQty;
     if (!Number.isSafeInteger(physicalQty) || physicalQty > POSTGRES_INTEGER_MAX) return { ok: false as const, reason: "count_exceeds_limit" };
     const variance = physicalQty - Number(line.systemQty);
     if (variance > 0 && !note?.trim()) return { ok: false as const, reason: "surplus_explanation_required", sessionId };
-    await db.update(cycleCountLines).set({ countedQty: physicalQty, countedCartons: line.lineKind === "pallet" ? countedQty : null, variance, status: "counted", countedByUserId: perm.context.userId, countedAt: new Date(), updatedAt: new Date() })
+    await db.update(cycleCountLines).set({ countedQty: physicalQty, countedCartons: line.lineKind === "pallet" || countedCartons !== undefined ? (line.lineKind === "pallet" ? countedQty : countedCartons) : null, variance, status: "counted", countedByUserId: perm.context.userId, countedAt: new Date(), updatedAt: new Date() })
       .where(eq(cycleCountLines.id, lineId));
     await db.insert(cycleCountEvents).values({ sessionId, lineId, eventType: "counted", countedQty: physicalQty, note: note?.trim() || null, actorUserId: perm.context.userId });
     return { ok: true as const };
@@ -192,6 +203,7 @@ export async function submitCycleCount(resolver: RequestAuthorizationResolver, s
     if (!session) return { ok: false as const, reason: "not_found" };
     if (session.status !== "counting" && session.status !== "rejected" || openLines.length > 0) return { ok: false as const, reason: openLines.length > 0 ? "uncounted_lines" : "invalid_status" };
     await db.update(cycleCountSessions).set({ status: "submitted", submittedByUserId: perm.context.userId, version: sql`${cycleCountSessions.version} + 1`, updatedAt: new Date() }).where(and(eq(cycleCountSessions.id, sessionId)));
+    await db.insert(cycleCountEvents).values({ sessionId, eventType: "submitted", note: "Count submitted for Supervisor review.", actorUserId: perm.context.userId });
     return { ok: true as const };
   });
   return result.kind === "unauthenticated" ? { ok: false, reason: "forbidden" } : result.value;
