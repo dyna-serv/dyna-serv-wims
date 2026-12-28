@@ -261,6 +261,7 @@ function PickListItemSearch({
   flowType,
   selectedItemId,
   importedItemCode,
+  importedRowMessage,
   canEnroll,
   onEnroll,
   onSelectItem,
@@ -270,6 +271,7 @@ function PickListItemSearch({
   flowType: string;
   selectedItemId: string;
   importedItemCode?: string;
+  importedRowMessage?: string;
   canEnroll?: boolean;
   onEnroll?: () => void;
   onSelectItem: (itemId: string) => void;
@@ -421,13 +423,19 @@ function PickListItemSearch({
         </button>
       </div>
 
-      {!selectedItem && importedItemCode && !disabled && <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => {
-          setIsOpen(true);
-          inputRef.current?.focus();
-          inputRef.current?.select();
-        }} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Select Existing Item</button>
-        {canEnroll && <button type="button" onClick={onEnroll} className="min-h-10 rounded-lg bg-brand-navy px-3 text-sm font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Add to Master Data</button>}
+      {!selectedItem && importedRowMessage && !disabled && <div className="mt-2 grid min-w-0 gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div role="status" className="min-w-0">
+          <p className="font-label text-sm font-bold text-amber-950">{importedRowMessage ?? "This DRA row needs an item match."}</p>
+          <p className="mt-1 text-sm leading-5 text-amber-900">Select an enrolled item or add this material to Master Data.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => {
+            setIsOpen(true);
+            inputRef.current?.focus();
+            inputRef.current?.select();
+          }} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Select Existing Item</button>
+          {canEnroll && <button type="button" onClick={onEnroll} className="min-h-11 rounded-lg bg-brand-navy px-3 text-sm font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">Add to Master Data</button>}
+        </div>
       </div>}
 
       {isOpen && !disabled && menuPosition && typeof document !== "undefined" && createPortal(
@@ -1372,7 +1380,9 @@ export function MultiItemPickListDraft({
         {!canEditLines && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm">Select the organization and required recipient to enter items.</p>}
         {lineDetails.map((detail) => {
           const { line, item, requestedUnits, requestedBoxes, fifoAllocations, recommendedAllocations, allocationPlan, allocatedBoxes, stockShortageBoxes, allocationShortageBoxes, totalAvailableBoxes, selectedAvailableBoxes, selectedSource, requiresOverride } = detail;
-          const recommendedAge = stockAge(recommendedAllocations[0]?.source.receivedAt, formatDateKey);
+          const allocatedSources = fifoAllocations.filter(({ boxes }) => boxes > 0);
+          const allocatedLocationLabel = [...new Set(allocatedSources.map(({ source }) => source.locationLabel))].join(", ");
+          const allocatedAge = stockAge(allocatedSources[0]?.source.receivedAt, formatDateKey);
           const recommendedSource = item?.sources[0] ?? null;
           const allocationStrategy = allocationPlan?.strategy ?? (item?.isPerishable ? "FEFO" : "FIFO");
           return (
@@ -1384,13 +1394,16 @@ export function MultiItemPickListDraft({
                 <Trash2 size={18} aria-hidden="true" />
               </button>
             </div>
-                    <div className="grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700">
+                    <div className={`grid min-w-0 gap-1 font-label text-sm font-bold text-slate-700 ${!item && line.importedSourceRow !== undefined ? "col-span-full" : ""}`}>
                       <span>Customer PN</span>
                       <PickListItemSearch
                         catalog={catalog}
                         flowType={flowType}
                         selectedItemId={line.itemId}
                         importedItemCode={line.unmappedItemCode}
+                        importedRowMessage={!item && line.importedSourceRow !== undefined
+                          ? `Unmapped DRA row ${line.importedSourceRow}${line.unmappedItemCode ? ` · ${line.unmappedItemCode}` : ""}${line.unmappedDescription ? ` · ${line.unmappedDescription}` : ""}. Requested ${line.unmappedQuantity} ${line.unmappedQuantityUnit}.`
+                          : undefined}
                         canEnroll={canEnrollItems}
                         onEnroll={() => void openEnrollment(line.id)}
                         onSelectItem={(itemId) => {
@@ -1440,7 +1453,6 @@ export function MultiItemPickListDraft({
                         </div>
                       </label>
                     </div>
-                    {!item && line.importedSourceRow !== undefined && <p role="status" className="text-sm font-semibold text-red-700">Unmapped imported row {line.importedSourceRow}{line.unmappedItemCode ? ` · ${line.unmappedItemCode}` : ""}{line.unmappedDescription ? ` · ${line.unmappedDescription}` : ""}. Requested {line.unmappedQuantity} {line.unmappedQuantityUnit}. Select an enrolled material to continue.</p>}
                     <section className="grid min-w-0 gap-3 sm:col-span-2 lg:col-span-4" aria-label="Location allocation">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="font-label text-base font-bold text-slate-800">Location allocation</h4>
@@ -1451,8 +1463,8 @@ export function MultiItemPickListDraft({
                           <p><span className="block text-sm font-semibold text-slate-600">Requested</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{requestedBoxes} boxes</strong></p>
                           <p><span className="block text-sm font-semibold text-slate-600">Available</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{totalAvailableBoxes} boxes</strong></p>
                           <p><span className="block text-sm font-semibold text-slate-600">Allocated</span><strong className="mt-0.5 block font-mono text-base text-slate-900">{allocatedBoxes} boxes</strong></p>
-                          {recommendedAllocations[0] && <p><span className="block text-sm font-semibold text-slate-600">Location</span><strong className="mt-0.5 block text-base text-slate-900">{recommendedAllocations[0].source.locationLabel}</strong></p>}
-                          {recommendedAllocations[0] && <p><span className="block text-sm font-semibold text-slate-600">Aging</span><strong className="mt-0.5 block text-base text-slate-900">{recommendedAge ?? "—"}</strong></p>}
+                          {allocatedSources.length > 0 && <p><span className="block text-sm font-semibold text-slate-600">Location</span><strong className="mt-0.5 block text-base text-slate-900">{allocatedLocationLabel}</strong></p>}
+                          {allocatedSources.length > 0 && <p><span className="block text-sm font-semibold text-slate-600">Aging</span><strong className="mt-0.5 block text-base text-slate-900">{allocatedAge ?? "—"}</strong></p>}
                         </div>
                         <button type="button" onClick={() => toggleAllocationDetails(line.id)} aria-expanded={openAllocationLineIds.has(line.id)} aria-controls={`allocation-editor-mobile-${line.id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 font-label text-sm font-bold text-brand-navy hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
                           {openAllocationLineIds.has(line.id) ? "Hide location options" : `Change from ${allocationStrategy}`}

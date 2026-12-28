@@ -1,5 +1,18 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-28 — DRA unmapped-row mapping layout
+
+The Pick List draft keeps an unresolved DRA row's source code/description,
+requested quantity, and existing-item or Master Data actions together in a
+full-width responsive panel. The adjacent item fields and quantity controls
+retain their grid alignment. Reviewed Apple HIG Layout, Accessibility,
+Controls, Labels, and Writing guidance, plus the local `ui-ux-pro-max` UX form
+and Next.js guidance; applied accessible labels, an announced status, and
+readable responsive layout using the existing Dyna-Serv visual system.
+
+Product Owner approval: User, explicit instruction, 2026-12-28. System
+standing technical approval convention applies.
+
 ## 2026-12-28 — Same-batch Pick List location splits
 
 The Product Owner clarified that FIFO/FEFO applies across lots/batches, while

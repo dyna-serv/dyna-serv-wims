@@ -386,6 +386,18 @@ Floor entry exposes a labeled packs field and a labeled canonical base-unit fiel
 
 Applying review replaces draft rows only after confirmation when entered work exists. It neither reserves inventory nor writes a pick list. The operator reviews or edits lot/location quantities in the normal draft, and the normal Stage 1 command revalidates scope, stock, FIFO/FEFO, and concurrent reservations before committing. This import implementation changes no dispatch scan or carton-identity behavior.
 
+An unresolved imported item keeps its Customer PN search, source-row identity,
+requested quantity, and mapping actions together in a full-width responsive
+mapping panel. The panel offers **Select Existing Item** and, when authorized,
+**Add to Master Data**; the item fields and quantity controls retain their
+normal grid alignment below it. Keep the source details readable at narrow and
+wide widths and announce the unresolved mapping as status, with the next action
+beside it. Reviewed Apple HIG Layout, Accessibility, Controls, Labels, and
+Writing guidance: preserve predictable relationships between controls and
+content, clear labels and focus order, readable adaptable text, and concise
+feedback. Applied as accessible web guidance; Apple-platform-only behavior is
+not applicable.
+
 ## 4. State and ownership model
 
 ```text
@@ -474,6 +486,11 @@ location's recorded allocation movements and outstanding pick reservations.
 The parent pallet's nullable `location_id` is not authoritative for split
 location traceability; direct-location legacy pallets remain supported when
 they have no committed location-allocation rows.
+
+The Pick List draft's allocation summary SHALL show the location labels and
+aging for the currently allocated location rows. It must update when the
+operator changes a fixed location or edits a multi-location split; the FIFO
+recommendation is shown separately and must not stand in for the selection.
 
 Product Owner approval: User, explicit instruction, 2026-12-28. System
 standing technical approval convention applies.

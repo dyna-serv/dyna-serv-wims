@@ -11,6 +11,8 @@ convention.
 - [x] Resolve split-pallet source traceability and available cartons from
       committed per-location allocations, movements, and outstanding picks;
       retain the direct-location fallback for legacy pallets.
+- [x] Show the current allocated location labels and aging in the draft summary;
+      update the summary when fixed or split locations change.
 - [x] Reserve the exact selected location quantities after server-side
       availability, eligibility, and whole-box checks.
 - [x] Keep alternate lot/batch selection on the existing FIFO/FEFO approval
@@ -247,6 +249,9 @@ Testing: Documentation/schema review; no implementation tests.
 - [x] Reservation data belongs in the dedicated core `inventory_commitments` / `inventory_commitment_lines` relation; define and verify uniqueness, concurrency, expiry, release, and execution constraints there.
 - [x] Define request-to-pick-list ownership and whether a separate request table is required or a feature-level draft structure suffices. (Resolved: no separate request table; users initiate directly from Master Inventory; `pick_list` is created atomically at Stage 1 commitment.)
 - [x] **Added 2026-08-28; implemented 2026-11-04**: Implement `lib/parsers/dra-parser.ts` and the multi-item `DraImportReview.tsx` review surface for Excel (`.xlsx`, `.xls`, `.csv`) and searchable PDF (`.pdf`) import. Supports explicit spreadsheet mapping, retained/correctable/excludable source rows, Organization/model/recipient review, editable Customer item code, enrolled-SPQ quantity review, cumulative FIFO/FEFO suggestions, preserved shortage demand, and confirmed draft replacement before Stage 1 commitment. All 59 DRA-focused tests pass (19 parser, 11 Server Action, 29 UI/draft); allocation regressions, TypeScript, and production build pass. Lint has no errors and three pre-existing warnings. The broad suite was not fully green: its initial run had 2,430 passes and three failures; the DRA failure was subsequently fixed and rechecked, while two untouched dispatch source-string assertions still expect earlier wording. See the 2026-11-04 DRA entry in `revision-log.md` for scope and verification limits.
+- [x] Keep an unmapped DRA row's source identity, requested quantity, and
+      existing-item/enrollment actions in one responsive full-width panel;
+      preserve the item-field and quantity grid alignment.
 - [x] **Product Owner revision, 2026-12-23**: Cap manually entered box quantity at currently available whole-box stock, accounting for same-item lines, and replace the browser number spinner with minus/plus controls. DRA source shortages remain reviewable under the existing import contract.
 - [x] Resolve partial pick, shortage, damage, cancellation, expiry, reversal, and reallocation behavior before implementation. *(Superseded and reconciled by the Product Owner's approved pallet-only pick/recovery decision, 2026-12-20; see `design.md` §17.)*
   - [x] **Picking is non-scanning:** display customer item code, internal item code, description, FIFO/FEFO lot, location, source Pallet ID, and allocated carton quantity as a route checklist. The worker confirms actual quantity manually; source location/Pallet ID scans and location QR labels are not part of picking.
