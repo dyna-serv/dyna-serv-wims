@@ -95,16 +95,6 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
     .orderBy(receivingPalletDrafts.createdAt);
-  const batchLocationRows = stagedDrafts.length > 0 ? await db.select({ draftId: receivingPalletDraftAllocations.draftId, label: locations.label })
-    .from(receivingPalletDraftAllocations)
-    .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
-    .where(inArray(receivingPalletDraftAllocations.draftId, stagedDrafts.map((staged) => staged.id))) : [];
-  const batchLocationsByDraft = new Map<string, string[]>();
-  for (const row of batchLocationRows) {
-    const label = displayLocationLabel(row.label) ?? row.label;
-    const labels = batchLocationsByDraft.get(row.draftId) ?? [];
-    if (!labels.includes(label)) batchLocationsByDraft.set(row.draftId, [...labels, label]);
-  }
   const committedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, createdAt: receivingPalletDrafts.createdAt })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed")))
