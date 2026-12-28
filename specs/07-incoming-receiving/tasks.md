@@ -4,6 +4,15 @@ Status: Approved
 Historical incoming import tasks are amended by [amendment-historical-import.md](amendment-historical-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-12-17
 
+## Per-location label scans and split pallet monitoring — 2026-12-28 (Approved)
+
+- [x] Require one matching shared Pallet ID scan per distinct saved destination, with visible progress and a server-side count check before the existing atomic placement.
+- [x] Show current split destinations in Pallet Monitoring as the first location plus additional-location count, and list live cartons per location in expanded details.
+- [x] Avoid Placement pending when committed destination allocations exist; account for recorded movements and count adjustments when showing current cartons.
+- [x] Preserve one logical pallet/QR and all inventory data; add no schema migration.
+- [x] Product/Operations Lead approval — User, explicit implementation request, 2026-12-28.
+- [x] Technical approval — System standing approval convention, 2026-12-28.
+
 ## Shared pallet QR with location-specific labels — 2026-12-26 (Approved)
 
 - [x] Keep one Pallet ID/QR for one logical pallet while printing one label per assigned location, with identical QR/ID and location-specific carton totals.

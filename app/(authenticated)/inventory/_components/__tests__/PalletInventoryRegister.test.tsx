@@ -40,6 +40,7 @@ const pallet: PalletInventoryRow = {
     heldCartons: 2,
     needsReview: false,
     wrrNumber: "WRR-2026-001",
+    locations: [{ label: "A01-1", cartons: 10 }],
   }],
 };
 

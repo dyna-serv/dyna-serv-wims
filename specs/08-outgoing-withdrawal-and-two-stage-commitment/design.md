@@ -459,6 +459,18 @@ The output is a deterministic allocation plan containing item, lot, location, re
 
 If the selected plan is out of sequence, the server creates an explicit FIFO override approval request for `09`. Standard FIFO/FEFO plans proceed directly to pick-list generation. A pending, rejected, expired, or mismatched override approval blocks generation. The final command rechecks the plan because available stock and approvals can change between screens.
 
+### Approved amendment — same-batch location splits (2026-12-28)
+
+FIFO/FEFO order applies to the lot/batch quantity. The operator can split that
+quantity among eligible locations within the same lot/batch without an
+override. The UI and server compare selected totals by lot/batch against the
+current allocation plan, then reserve the exact selected location rows after
+revalidating availability and eligibility. Selecting stock from a later lot or
+batch still follows the existing override approval path.
+
+Product Owner approval: User, explicit instruction, 2026-12-28. System
+standing technical approval convention applies.
+
 ## 6. Stage 1 commitment transaction
 
 The online pick-list generation command receives the selected destination/flow/item quantities, expected inventory version, allocation plan, optional FIFO override reference, pricing-reference context as allowed by the owning pricing spec, and an idempotency key.

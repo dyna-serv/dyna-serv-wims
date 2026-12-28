@@ -51,7 +51,6 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "stock-view", label: "Stock View" },
   { key: "pick-lists", label: "Pick Lists" },
   { key: "inspection", label: "Inspection" },
-  { key: "stock-count", label: "Stock Count" },
   { key: "pallets", label: "Pallets" },
 ];
 

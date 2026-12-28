@@ -99,6 +99,21 @@ commit. The existing command still revalidates every saved allocation and
 commits one logical pallet atomically. QR payload and normalization are
 unchanged; no schema migration is needed.
 
+For a pallet with multiple distinct saved destination locations, require one
+successful scan of the printed Pallet ID label per location-specific label.
+The same Pallet ID is scanned repeatedly; show progress as verified labels
+versus required labels. The server action checks that the submitted scan count
+meets the current distinct-location count before commit, alongside the existing
+explicit allocation confirmation and atomic revalidation. One-location pallets
+still require one scan. This adds no schema migration.
+
+In Pallet Monitoring, derive the displayed location from committed
+`pallet_location_allocations` when present, because a split pallet has no
+single `pallets.location_id`. Show the first location plus the count of
+additional locations in the compact table; expanded detail retains each
+location's carton allocation. Do not classify a pallet with saved destination
+allocations as placement pending.
+
 Review guidance: current Apple HIG [Labels](https://developer.apple.com/design/human-interface-guidelines/labels), [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) (clear action names, consistent feedback, accessible non-color status, and readable label text). Apply as semantic web controls within the WIMS floor workflow. The local `/ui-ux-pro-max` skill was not present in this session's available skill catalog; use the approved WIMS design plan and reviewed HIG.
 
 ## Receiving navigation and final-step QR visibility — 2026-12-26

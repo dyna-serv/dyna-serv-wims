@@ -555,14 +555,15 @@ function allocationsMatchFifoPlan(
   selected: FifoBoxAllocation[],
   fifoPlan: FifoBoxAllocation[],
 ): boolean {
-  const selectedByBalance = new Map(selected.map(({ source, boxes }) => [source.balanceId, boxes]));
-  const fifoByBalance = new Map(fifoPlan.map(({ source, boxes }) => [source.balanceId, boxes]));
-  const balanceIds = new Set([...selectedByBalance.keys(), ...fifoByBalance.keys()]);
-  return [...balanceIds].every((balanceId) => (
-    selectedByBalance.get(balanceId) ?? 0
-  ) === (
-    fifoByBalance.get(balanceId) ?? 0
-  ));
+  // FIFO/FEFO orders receipt lots. Locations are interchangeable within one
+  // lot/batch, so a split across two locations in that same batch is not an
+  // alternate-lot override.
+  const selectedByLot = new Map<string, number>();
+  const fifoByLot = new Map<string, number>();
+  for (const { source, boxes } of selected) selectedByLot.set(source.lotId, (selectedByLot.get(source.lotId) ?? 0) + boxes);
+  for (const { source, boxes } of fifoPlan) fifoByLot.set(source.lotId, (fifoByLot.get(source.lotId) ?? 0) + boxes);
+  const lotIds = new Set([...selectedByLot.keys(), ...fifoByLot.keys()]);
+  return [...lotIds].every((lotId) => (selectedByLot.get(lotId) ?? 0) === (fifoByLot.get(lotId) ?? 0));
 }
 
 function rebalanceManualAllocations(

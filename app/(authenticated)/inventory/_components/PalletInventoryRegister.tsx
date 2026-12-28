@@ -204,8 +204,10 @@ function renderDetails(pallet: PalletInventoryRow, onViewQr: (palletId: string) 
                   <p className="truncate font-mono text-[0.7rem] text-text-secondary" title={`${content.itemCode} · Lot ${content.lotNumber}`}>
                     {content.itemCode} · Lot {content.lotNumber}
                     {content.wrrNumber && <span className="font-body"> · WRR {content.wrrNumber}</span>}
-                    {pallet.locationLabel && <span className="font-body"> · {pallet.locationLabel}</span>}
                   </p>
+                  {content.locations.length > 0 && <p className="mt-0.5 flex flex-wrap gap-x-3 text-[0.7rem] text-text-secondary">
+                    {content.locations.map((location) => <span key={location.label}>{location.label} · <span className="font-mono tabular-nums">{location.cartons}</span> carton{location.cartons === 1 ? "" : "s"}</span>)}
+                  </p>}
                 </div>
                 <p className="text-xs text-on-surface sm:text-right">
                   <span className="font-mono tabular-nums">{content.availableCartons.toLocaleString()}</span> available · <span className="font-mono tabular-nums">{content.reservedCartons.toLocaleString()}</span> reserved · <span className="font-mono tabular-nums">{content.pickedCartons.toLocaleString()}</span> picked · <span className="font-mono tabular-nums">{content.shippedCartons.toLocaleString()}</span> shipped

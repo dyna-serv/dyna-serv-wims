@@ -34,6 +34,7 @@ Updated: 2026-12-17
 1. Each final pallet has one or more eligible Storage destinations. Searchable suggestions show active status, location type, and current remaining CBM.
 2. Receiving capacity is based on combined allocated CBM, not a one-pallet-per-location rule or the location's configured pallet-slot count. Multiple pallets may share a Storage location while combined CBM stays within its configured capacity. Inactive, wrong-type, or over-CBM destinations block commit and provide a recovery choice.
 3. When the physical load is separated into distinct pallets, split into separately handled child pallets, issue new Pallet IDs, keep parent lineage, and conserve each item/lot quantity. When only storage destinations differ for one logical pallet, use the approved shared-ID location-label amendment below.
+4. Explicitly unpalletized quantities are supported only where the inventory model allows them; do not create a virtual pallet to force reconciliation.
 
 #### Approved amendment — location-specific labels for one pallet identity (2026-12-26)
 
@@ -61,8 +62,21 @@ Remove the Back control from pallet grouping (Step 1) and location assignment
 Pallet ID QR on Step 4 beside the saved location/carton summary and scanner.
 The visible QR uses the same Pallet ID payload as the printed location labels.
 Do not change scan matching or placement authorization.
-4. Explicitly unpalletized quantities are supported only where the inventory model allows them; do not create a virtual pallet to force reconciliation.
 
+#### Approved amendment — scan each location label and show split placement (2026-12-28)
+
+For one logical pallet allocated to multiple distinct locations, require a
+successful scan of its shared Pallet ID QR once per location-specific printed
+label before final placement. Show the number scanned and required. Before
+commit, recheck the submitted scan count against the current distinct saved
+locations. Keep one-location pallets at one required scan and retain the
+existing physical location/carton confirmation and atomic commit.
+
+After commit, Pallet Monitoring must show the first current location and the
+number of additional locations in its compact row. Expanded details must show
+each current location and its live carton count, so a 40-carton pallet split
+evenly across two locations shows 20 cartons at each. A committed split
+allocation must not be labeled Placement pending. No schema change is required.
 ### R4. Label, scan, and atomic placement
 
 1. After manifest and destination allocations are finalized, the server issues one unique, never-reused Pallet ID for the logical pallet. The physical QR payload is only that ID. Print compact 2×2-inch location-specific label copies with the same QR/ID and their own location/carton details.

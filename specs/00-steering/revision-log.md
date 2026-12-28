@@ -1,5 +1,17 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-28 — Same-batch Pick List location splits
+
+The Product Owner clarified that FIFO/FEFO applies across lots/batches, while
+locations within the same batch can be split without an override. The Pick
+List draft now compares selected quantities by lot/batch and the server
+revalidates and reserves the exact selected locations. Alternate lot/batch
+quantities still require the existing approval path. No schema change or
+existing inventory rewrite is required.
+
+Product Owner approval: explicit instruction, 2026-12-28. System standing
+technical approval convention applies.
+
 ## 2026-12-28 — Compact location stock details
 
 Approved a compact two-column location stock contents disclosure that shows
@@ -5521,3 +5533,15 @@ Specs 08 and 09.
 Product Owner approval: User, explicit instruction in conversation,
 2026-12-26. Second approval: System standing technical approval convention,
 2026-12-26.
+## 2026-12-28 — Per-location Receiving scans and split pallet monitoring
+
+The Product Owner clarified that split placement requires one successful scan
+of the shared Pallet ID per location-specific label. Pallet Monitoring must
+show the primary location plus the additional-location count and show current
+cartons at each location in expanded details. Committed destination allocations
+must not appear as Placement pending. Current counts account for recorded
+movements and available count adjustments. No schema change or inventory-data
+rewrite is required.
+
+Product Owner approval: explicit implementation request, 2026-12-28. System
+standing technical approval convention applies.

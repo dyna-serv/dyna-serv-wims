@@ -39,7 +39,7 @@ const messages: Record<string, string> = {
   different_wrr: "This pallet belongs to a different WRR. No placement was recorded.",
   pallet_not_found: "Pallet not found.",
   incomplete_pallet: "This pallet is not staged for confirmation. Check its current Receiving status before scanning again.",
-  pallet_scan_required: "Scan this pallet's QR label before confirming placement. Nothing was posted.",
+  pallet_scan_required: "Scan the Pallet ID label once for each destination location before confirming. Nothing was posted.",
   network_restricted: "This action is available on the configured warehouse network. Connect to approved warehouse Wi-Fi, then retry.",
   location_unavailable: "That location is unavailable or cannot receive this pallet. Choose an active Storage location.",
   location_occupied: "That Storage location is occupied or assigned to another single-location pallet. Choose another location.",
@@ -79,7 +79,7 @@ async function getUngroupedCartonCount(wrrId: string): Promise<number> {
   );
 }
 
-export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; reference?:string; scannedPalletId?:string; split?:string; edit?:string; batchTotal?:string; confirmedDraftId?:string }> }) {
+export default async function PlaceReceivingPalletPage({ params, searchParams }: { params: Promise<{ wrrId: string; draftId: string }>; searchParams: Promise<{ error?: string; requestId?: string; reviewKey?:string; reference?:string; scannedPalletId?:string; scanCount?:string; split?:string; edit?:string; batchTotal?:string; confirmedDraftId?:string }> }) {
   const { wrrId, draftId } = await params;
   const query = await searchParams;
   const resolver = await createPageResolver();
@@ -114,7 +114,11 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     .innerJoin(items, eq(items.id, receivingPalletDraftContents.itemId))
     .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
     .where(eq(receivingPalletDraftAllocations.draftId, justConfirmed.id)) : [];
-  const palletVerified = normalisePalletId(query.scannedPalletId ?? "") === normalisePalletId(draft.palletId);
+  const requiredLabelScans = Math.max(1, new Set(savedAllocations.map((allocation) => allocation.locationId)).size);
+  const requestedScanCount = Number(query.scanCount ?? 0);
+  const verifiedLabelScans = Number.isInteger(requestedScanCount) ? Math.max(0, Math.min(requiredLabelScans, requestedScanCount)) : 0;
+  const palletIdMatched = normalisePalletId(query.scannedPalletId ?? "") === normalisePalletId(draft.palletId);
+  const palletVerified = palletIdMatched && verifiedLabelScans >= requiredLabelScans;
   const editingAllocations = query.edit === "1" || savedAllocations.length === 0 || draftsNeedingLocations.includes(draftId);
   const destinationSelected = !editingAllocations && savedAllocations.length > 0;
   const currentStep: ReceivingStepId = editingAllocations ? "location" : "confirmation";
@@ -230,6 +234,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     const actionResolver = await createPageResolver();
     const flowAction = String(formData.get("flowAction") ?? "place");
     const scannedPallet = String(formData.get("scannedPalletId") ?? "").trim();
+    const submittedScanCount = Number(formData.get("scanCount") ?? 0);
     const requestKey = String(formData.get("idempotencyKey") ?? "");
     const batchTotalParam = String(formData.get("batchTotal") ?? "");
     if (await getUngroupedCartonCount(wrrId) > 0) redirect(`/receiving/${wrrId}/receive/pallet/new?needs_pallets=1`);
@@ -266,7 +271,13 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
             : scannedDraft ? "different_wrr" : "pallet_not_found";
         redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=${reason}&requestId=${encodeURIComponent(requestKey)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
       }
-      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+      const savedLocations = await db.select({ locationId: receivingPalletDraftAllocations.locationId })
+        .from(receivingPalletDraftAllocations)
+        .where(eq(receivingPalletDraftAllocations.draftId, draftId));
+      const requiredScans = Math.max(1, new Set(savedLocations.map((row) => row.locationId)).size);
+      const priorScans = Number(formData.get("scanCount") ?? 0);
+      const scanCount = Number.isInteger(priorScans) ? Math.min(requiredScans, Math.max(0, priorScans) + 1) : 1;
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(draft.palletId)}&scanCount=${scanCount}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
     }
     if (normalisePalletId(scannedPallet) !== normalisePalletId(draft.palletId)) {
       redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_mismatch&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
@@ -279,6 +290,10 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     }).from(receivingPalletDraftAllocations)
       .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
       .where(eq(receivingPalletDraftAllocations.draftId, draftId));
+    const requiredScans = Math.max(1, new Set(currentAllocations.map((allocation) => allocation.locationId)).size);
+    if (!Number.isInteger(submittedScanCount) || submittedScanCount < requiredScans) {
+      redirect(`/receiving/${wrrId}/receive/pallet/${draftId}/place?error=pallet_scan_required&requestId=${encodeURIComponent(requestKey)}&scannedPalletId=${encodeURIComponent(scannedPallet)}&scanCount=${Math.max(0, Number.isInteger(submittedScanCount) ? submittedScanCount : 0)}&batchTotal=${encodeURIComponent(batchTotalParam)}`);
+    }
     const input = {
       draftId,
       scannedPalletId: scannedPallet,
@@ -370,7 +385,11 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       </>}
 
       {!editingAllocations && <>
-        <PalletQrScanInput palletId={draft.palletId} initialValue={query.scannedPalletId ?? ""} />
+        {!palletVerified && <>
+          <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm font-medium text-blue-950">Scan the Pallet ID label for each location. {Math.min(verifiedLabelScans + 1, requiredLabelScans)} of {requiredLabelScans} scans required.</p>
+          <input type="hidden" name="scanCount" value={verifiedLabelScans} />
+        </>}
+        <PalletQrScanInput palletId={draft.palletId} initialValue="" />
       </>}
 
       {!editingAllocations && !palletVerified && <>
@@ -386,6 +405,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
         </label>
         <input type="hidden" name="expiryReviewKey" value={query.reviewKey ?? ""} />
         <input type="hidden" name="scannedPalletId" value={query.scannedPalletId ?? draft.palletId} />
+        <input type="hidden" name="scanCount" value={verifiedLabelScans} />
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
         <div className="space-y-3">

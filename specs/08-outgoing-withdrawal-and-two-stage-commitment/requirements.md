@@ -325,6 +325,18 @@ The Outgoing page (`/outgoing`) features 2 primary sub-tabs:
 5. The creation UI SHALL show the recommended FIFO/FEFO source by default and offer an explicit **Choose another source** path. An alternate selection requires a reason, identifies one exact item/lot/location/source Pallet ID/quantity/version, and remains unreserved until another authorized actor approves it.
 6. An approved override SHALL be consumable once only. Pick-list generation SHALL reject an expired, changed, mismatched, self-approved, or already-consumed decision.
 
+#### Approved amendment — location splits within the same lot batch (2026-12-28)
+
+FIFO/FEFO override checks compare the requested quantity by lot/batch, not by
+location. The operator may split that same batch across any of its eligible
+locations without a FIFO/FEFO override. The server SHALL reserve the exact
+selected locations after checking their current capacity and availability. A
+selection that changes the lot/batch quantity away from the authoritative
+FIFO/FEFO plan still requires the existing supervisor approval.
+
+Product Owner approval: User, explicit instruction, 2026-12-28. System
+standing technical approval convention applies.
+
 ### R3. Physical picking and Stage 2 dispatch confirmation
 
 1. Pick-list generation creates an `allocated` list and staged pick PDF. It exposes **View / PDF** and **Review & Approve**.

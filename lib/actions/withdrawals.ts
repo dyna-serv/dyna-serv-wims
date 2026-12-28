@@ -636,43 +636,54 @@ export async function commitWithdrawal(
       );
       if (!allocation.ok) throw new Error("insufficient_stock");
 
-      // A Pick Lists-tab draft names the exact lot/location rows the operator
-      // reviewed. It may only commit those sources directly when they are the
-      // current FIFO/FEFO allocation; a different source remains an approval
-      // path and is never silently substituted or reserved.
-      const requestedBySource = new Map<string, number>();
+      // FIFO/FEFO ranks receipt lots/batches. Locations within the same lot
+      // are an allowed physical split, provided the selected quantity from
+      // each lot still matches the current FIFO/FEFO plan.
+      const requestedByLot = new Map<string, number>();
       for (const requestedLine of data.lines.filter((line) => line.itemId === itemId)) {
-        const key = `${requestedLine.lotId}:${requestedLine.locationId}`;
-        requestedBySource.set(key, (requestedBySource.get(key) ?? 0) + requestedLine.qty);
+        requestedByLot.set(requestedLine.lotId, (requestedByLot.get(requestedLine.lotId) ?? 0) + requestedLine.qty);
       }
-      const allocatedBySource = new Map<string, number>();
+      const allocatedByLot = new Map<string, number>();
       for (const allocatedLine of allocation.lines) {
-        const key = `${allocatedLine.lotId}:${allocatedLine.locationId}`;
-        allocatedBySource.set(key, (allocatedBySource.get(key) ?? 0) + allocatedLine.qtyAllocated);
+        allocatedByLot.set(allocatedLine.lotId, (allocatedByLot.get(allocatedLine.lotId) ?? 0) + allocatedLine.qtyAllocated);
       }
-      const sourceSelectionMatchesPlan =
-        requestedBySource.size === allocatedBySource.size &&
-        [...allocatedBySource.entries()].every(([key, qty]) => requestedBySource.get(key) === qty);
-      if (data.enforceSourceSelection && !sourceSelectionMatchesPlan) {
+      const lotSelectionMatchesPlan =
+        requestedByLot.size === allocatedByLot.size &&
+        [...allocatedByLot.entries()].every(([lotId, qty]) => requestedByLot.get(lotId) === qty);
+      if (data.enforceSourceSelection && !lotSelectionMatchesPlan) {
         throw new Error("fifo_override_required");
       }
 
-      for (const allocatedLine of allocation.lines) {
+      const linesToReserve = data.enforceSourceSelection
+        ? data.lines.filter((line) => line.itemId === itemId).map((line) => ({
+            lotId: line.lotId,
+            locationId: line.locationId,
+            qtyAllocated: line.qty,
+            itemCode: line.itemCode,
+          }))
+        : allocation.lines.map((line) => ({
+            lotId: line.lotId,
+            locationId: line.locationId,
+            qtyAllocated: line.qtyAllocated,
+            itemCode: undefined,
+          }));
+      for (const allocatedLine of linesToReserve) {
         const source = rows.find(
           (row) =>
             row.lotId === allocatedLine.lotId &&
             row.locationId === allocatedLine.locationId,
         );
-        if (!source) throw new Error("unable_to_reserve_stock");
-        const requestedSource = data.lines.find((line) =>
-          line.itemId === itemId && line.lotId === allocatedLine.lotId && line.locationId === allocatedLine.locationId,
-        );
+        if (!source || allocatedLine.qtyAllocated <= 0 || allocatedLine.qtyAllocated % positiveInteger(item.spq) !== 0 ||
+            source.qtyRemaining - source.qtyCommitted < allocatedLine.qtyAllocated ||
+            !evaluateExpiry({ expiryDate: source.expiryDate ?? null, expiryPolicy: source.expiryPolicy, lotStatus: source.lotStatus, isPerishable: source.isPerishable }).eligible) {
+          throw new Error("unable_to_reserve_stock");
+        }
         verifiedLines.push({
           ...source,
           // Keep the committed snapshot consistent with the editable Pick
           // List Item Code. An explicit blank must not fall back to the
           // catalog item's internal code.
-          itemCode: requestedSource?.itemCode ?? source.wrrCustomerItemCode?.trim() ?? "",
+          itemCode: allocatedLine.itemCode ?? source.wrrCustomerItemCode?.trim() ?? "",
           qty: allocatedLine.qtyAllocated,
           customerItemCode: source.itemMasterCustomerItemCode,
         });

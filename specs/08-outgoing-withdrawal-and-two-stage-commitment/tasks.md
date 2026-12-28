@@ -1,5 +1,19 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved amendment — same-batch location splits — 2026-12-28
+
+Status: Approved. Product Owner approval: User, explicit instruction in
+conversation, 2026-12-28. Second approval: System standing technical approval
+convention.
+
+- [x] Compare FIFO/FEFO selection totals by lot/batch so a location split in
+      the same batch does not request supervisor override.
+- [x] Reserve the exact selected location quantities after server-side
+      availability, eligibility, and whole-box checks.
+- [x] Keep alternate lot/batch selection on the existing FIFO/FEFO approval
+      path.
+- [x] Preserve existing inventory and reservation records; no schema change.
+
 ## Approved amendment — dispatch review rejection correction (2026-12-28)
 
 Status: Approved. Product Owner approval: User, explicit instruction in
