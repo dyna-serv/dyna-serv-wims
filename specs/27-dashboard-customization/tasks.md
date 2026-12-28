@@ -236,6 +236,8 @@ and Calendar row in the untouched recommended office overview.
 - [x] Source recommended-overview KPIs from a focused summary query and
   exclude the documented `9999.9999` unconfigured-capacity sentinel from
   occupancy totals while retaining those zones and their occupied volume.
+- [x] Display configured location-capacity averages and location counts by
+  zone using the CBM unit from Location master data.
 - [ ] Verify protected-region DOM/style equivalence, data-source semantics,
   unavailable and empty states, chart accessibility, and viewport behavior.
 

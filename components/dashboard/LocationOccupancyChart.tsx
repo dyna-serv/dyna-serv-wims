@@ -28,13 +28,17 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
     { name: "Available", volume: Math.max(0, totalCapacity - totalUsed), color: "var(--color-surface-light-grey)" },
   ].filter((slice) => slice.volume > 0) : [];
   const number = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const unit = showCapacityProgress ? "CBM" : "m³";
   const zoneCapacityLabel = (zone: LocationOccupancyDatum) => zone.cbmTotal > 0
-    ? `${number(zone.cbmUsed)} / ${number(zone.cbmTotal)} m³`
-    : `${number(zone.cbmUsed)} m³ used · capacity not configured`;
+    ? `${number(zone.cbmUsed)} / ${number(zone.cbmTotal)} ${unit}`
+    : `${number(zone.cbmUsed)} ${unit} used · capacity not configured`;
+  const zoneLocationLabel = (zone: LocationOccupancyDatum) => zone.configuredLocationCount
+    ? `${zone.configuredLocationCount} configured · avg ${zone.averageLocationCapacityCbm?.toFixed(4)} CBM per location${zone.unconfiguredLocationCount ? ` · ${zone.unconfiguredLocationCount} without capacity` : ""}`
+    : `${zone.unconfiguredLocationCount ?? 0} locations · capacity not configured`;
 
-  return <ChartFrame title={title} description={showCapacityProgress ? "Capacity totals include configured storage limits. Zones without a configured limit are identified below." : "Allocated and remaining warehouse capacity by zone, shown in cubic meters."} action={
+  return <ChartFrame title={title} description={showCapacityProgress ? "Zone totals add the configured CBM from each location. Average location capacity is shown for each zone." : "Allocated and remaining warehouse capacity by zone, shown in cubic meters."} action={
       <span className="rounded-full bg-surface-light-grey px-3 py-1 text-[12px] font-semibold tabular-nums text-brand-navy">
-        {number(totalUsed)} / {number(totalCapacity)} m³
+        {number(totalUsed)} / {number(totalCapacity)} {unit}
       </span>
     }>
     {initialData === undefined ? <ChartState kind="unavailable" title="Location capacity is unavailable" description="Refresh the dashboard to try again." /> : !data.length ? <ChartState kind="empty" title="No warehouse locations available" description="Add or activate warehouse locations to view capacity." /> : showCapacityProgress && totalCapacity <= 0 ? <ChartState kind="empty" title="No storage capacity configured" description="Add capacity to active storage locations to view warehouse utilization." /> :
@@ -44,7 +48,7 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
             <CartesianGrid horizontal={false} stroke="var(--color-border)" />
             <XAxis type="number" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
             <YAxis type="category" dataKey="name" width={76} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
-            <Tooltip formatter={(value) => [`${number(Number(value))} m³`, "Allocated volume"]} />
+            <Tooltip formatter={(value) => [`${number(Number(value))} ${unit}`, "Allocated volume"]} />
             <Bar isAnimationActive={false} dataKey="cbmUsed" fill="var(--color-primary)" radius={[0, 4, 4, 0]} maxBarSize={22} />
           </BarChart>
         </ResponsiveContainer> : <p className="py-8 text-center text-[14px] text-text-grey">No allocated volume in these zones.</p>}
@@ -55,7 +59,7 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
               <Pie isAnimationActive={false} data={slices} dataKey="volume" nameKey="name" cx="50%" cy="50%" innerRadius={39} outerRadius={56}>
                 {slices.map((slice) => <Cell key={slice.name} fill={slice.color} />)}
               </Pie>
-              <Tooltip formatter={(value, name) => [`${number(Number(value))} m³`, String(name)]} />
+            <Tooltip formatter={(value, name) => [`${number(Number(value))} ${unit}`, String(name)]} />
             </PieChart>
           </ResponsiveContainer> : <div className="absolute inset-4 rounded-full border-[18px] border-surface-light-grey" />}
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -71,6 +75,7 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
                 <span className="min-w-0 break-words">{zone.name}</span>
                 <span className="shrink-0 tabular-nums">{showCapacityProgress ? zoneCapacityLabel(zone) : `${number(zone.cbmUsed)} m³`}</span>
               </div>
+              {showCapacityProgress && <p className="mt-0.5 text-[11px] leading-4 text-text-secondary">{zoneLocationLabel(zone)}</p>}
               <div
                 className="mt-1 h-1.5 rounded-full bg-surface-light-grey"
                 role={showCapacityProgress && zone.cbmTotal > 0 ? "progressbar" : undefined}
@@ -78,7 +83,7 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
                 aria-valuemin={showCapacityProgress && zone.cbmTotal > 0 ? 0 : undefined}
                 aria-valuemax={showCapacityProgress && zone.cbmTotal > 0 ? 100 : undefined}
                 aria-valuenow={showCapacityProgress && zone.cbmTotal > 0 ? Math.min(100, Math.round((zone.cbmUsed / zone.cbmTotal) * 100)) : undefined}
-                aria-valuetext={showCapacityProgress && zone.cbmTotal > 0 ? `${number(zone.cbmUsed)} of ${number(zone.cbmTotal)} cubic meters` : undefined}
+                aria-valuetext={showCapacityProgress && zone.cbmTotal > 0 ? `${number(zone.cbmUsed)} of ${number(zone.cbmTotal)} CBM` : undefined}
                 aria-hidden={!showCapacityProgress || zone.cbmTotal <= 0 ? true : undefined}
               >
                 <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, showCapacityProgress ? (zone.cbmTotal > 0 ? (zone.cbmUsed / zone.cbmTotal) * 100 : 0) : (zone.cbmUsed / Math.max(top[0].cbmUsed, 1)) * 100)}%` }} />
@@ -88,8 +93,8 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
         </div>
       </div>}
     {showCapacityProgress && data.length > 0 && totalCapacity > 0 && <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] leading-4 text-text-secondary" aria-label="Warehouse capacity chart legend">
-      <span className="flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-brand-navy" />Used {number(totalUsed)} m³</span>
-      <span className="flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-surface-light-grey ring-1 ring-border" />Available {number(Math.max(0, totalCapacity - totalUsed))} m³</span>
+      <span className="flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-brand-navy" />Used {number(totalUsed)} {unit}</span>
+      <span className="flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-surface-light-grey ring-1 ring-border" />Available {number(Math.max(0, totalCapacity - totalUsed))} {unit}</span>
     </div>}
     {data.length > 0 && <details className="mt-3 border-t border-border pt-2 text-[12px] text-text-grey">
       <summary className="cursor-pointer font-semibold text-brand-navy">All zones ({data.length})</summary>
@@ -98,7 +103,8 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
           const zonePct = zone.cbmTotal > 0 ? Math.min(100, Math.round((zone.cbmUsed / zone.cbmTotal) * 100)) : 0;
           return <li key={zone.name}>
             <div className="flex flex-wrap justify-between gap-2"><span>{zone.name}</span><span className="tabular-nums">{zoneCapacityLabel(zone)}</span></div>
-          {zone.cbmTotal > 0 ? <div className="mt-1 h-1.5 rounded-full bg-surface-light-grey" role="progressbar" aria-label={`${zone.name} capacity used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={zonePct} aria-valuetext={`${number(zone.cbmUsed)} of ${number(zone.cbmTotal)} cubic meters`}>
+            <p className="mt-0.5 text-[11px] leading-4 text-text-secondary">{zoneLocationLabel(zone)}</p>
+          {zone.cbmTotal > 0 ? <div className="mt-1 h-1.5 rounded-full bg-surface-light-grey" role="progressbar" aria-label={`${zone.name} capacity used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={zonePct} aria-valuetext={`${number(zone.cbmUsed)} of ${number(zone.cbmTotal)} CBM`}>
               <div className="h-full rounded-full bg-primary" style={{ width: `${zonePct}%` }} />
             </div> : null}
           </li>;

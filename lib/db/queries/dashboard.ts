@@ -249,15 +249,20 @@ export async function getDashboardOverviewOccupancy(): Promise<LocationOccupancy
   }
 
   const usedByLocation = new Map(usedRows.map((row) => [row.locationId, Number(row.usedCbm) || 0]));
-  const zones = new Map<string, { used: number; capacity: number }>();
+  const zones = new Map<string, { used: number; capacity: number; configuredLocationCount: number; unconfiguredLocationCount: number }>();
   for (const location of locationRows) {
-    const zone = zones.get(location.zone) ?? { used: 0, capacity: 0 };
+    const zone = zones.get(location.zone) ?? { used: 0, capacity: 0, configuredLocationCount: 0, unconfiguredLocationCount: 0 };
     zone.used += usedByLocation.get(location.id) ?? 0;
     // Legacy 9999.9999 values mean capacity was not configured. This sentinel
     // is documented by the receiving capacity warning and must not inflate
     // the warehouse's actual configured capacity.
     const configuredCapacity = Number(location.capacityCbm ?? 0) || 0;
-    if (configuredCapacity !== 9999.9999) zone.capacity += configuredCapacity;
+    if (configuredCapacity > 0 && configuredCapacity !== 9999.9999) {
+      zone.capacity += configuredCapacity;
+      zone.configuredLocationCount += 1;
+    } else {
+      zone.unconfiguredLocationCount += 1;
+    }
     zones.set(location.zone, zone);
   }
 
@@ -268,6 +273,11 @@ export async function getDashboardOverviewOccupancy(): Promise<LocationOccupancy
     color: "var(--color-brand-navy)",
     cbmUsed: Number(totals.used.toFixed(4)),
     cbmTotal: Number(totals.capacity.toFixed(4)),
+    configuredLocationCount: totals.configuredLocationCount,
+    unconfiguredLocationCount: totals.unconfiguredLocationCount,
+    averageLocationCapacityCbm: totals.configuredLocationCount > 0
+      ? Number((totals.capacity / totals.configuredLocationCount).toFixed(4))
+      : undefined,
   }));
 }
 

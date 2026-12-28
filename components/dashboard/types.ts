@@ -79,6 +79,9 @@ export interface LocationOccupancyDatum {
   color: string;
   cbmUsed: number;
   cbmTotal: number;
+  configuredLocationCount?: number;
+  unconfiguredLocationCount?: number;
+  averageLocationCapacityCbm?: number;
 }
 
 export type HeatmapMetricView = "pickActivity" | "inventoryAging" | "varianceRate";

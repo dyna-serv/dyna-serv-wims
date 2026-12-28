@@ -66,6 +66,16 @@ count beside the heading when space permits and combine the two secondary
 counts on one line with wrapping at narrow widths. Use tighter mobile padding
 while retaining the larger-screen spacing.
 
+## Compact pending-pallet actions — 2026-12-29
+
+In the mobile batch pallet status list, pending-pallet buttons use a compact
+40px visible outline while retaining a 56px interactive hit area. Keep the
+Pending label readable and the action available for opening that pallet.
+Review guidance: Apple Human Interface Guidelines Buttons and Layout; local
+`/ui-ux-pro-max` touch-target and responsive-layout guidance. Apply these as
+accessible web patterns within the WIMS design system; do not claim
+Apple-platform conformance.
+
 ## Data and validation rules
 
 - Lot text never substitutes for `lot_id`; item/owner context is visible with every lot choice.

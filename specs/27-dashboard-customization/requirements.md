@@ -304,11 +304,14 @@ units, and an accessible text/table alternative. It SHALL not count staged
 work as a completed movement.
 
 Occupancy SHALL retain the existing live `locations.max_cbm_capacity` and
-canonical stock-volume source, show used and total capacity in m³, and provide
-zone-level progress against each zone's own capacity with expandable zone
-details. The legacy `9999.9999` value SHALL be treated as unconfigured
-capacity, not a physical CBM limit; its location and occupied volume remain
-visible. Neither chart nor KPI may use sample or guessed values.
+canonical stock-volume source, show used and total capacity in CBM, and provide
+zone-level progress against each zone's own summed location capacity with
+expandable zone details. Each zone SHALL also show its average configured
+location capacity and configured location count. CBM and m³ represent the same
+volume unit; use CBM in this dashboard so the display matches Location master
+data. The legacy `9999.9999` value SHALL be treated as unconfigured capacity,
+not a physical CBM limit; its location and occupied volume remain visible.
+Neither chart nor KPI may use sample or guessed values.
 
 The new content SHALL be added after the protected row without changing that
 row's position, spacing, dimensions, styling, responsive behavior, data

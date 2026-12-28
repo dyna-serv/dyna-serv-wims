@@ -358,7 +358,10 @@ represent completed movement, so queued or staged work does not appear as
 completed. It returns bounded daily facts for the current quarter and the UI
 groups them by the existing selected date horizon. Zone capacity and used CBM
 remain sourced from `locations.max_cbm_capacity` and the existing stock-volume
-calculation; progress is `used / zone capacity`. The legacy `9999.9999`
+calculation; progress is `used / zone capacity`. Zone totals sum the configured
+CBM from each location, and zone details show average configured CBM per
+location and the number of configured locations. Display CBM to match Location
+master data; this is the same physical volume as m³. The legacy `9999.9999`
 capacity sentinel is excluded from capacity totals and identified as
 unconfigured per zone; its locations and stock volume remain visible.
 

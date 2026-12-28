@@ -1,5 +1,17 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-29 — Show Location CBM measurements in occupancy
+
+The overview occupancy panel uses each Location record's configured CBM value
+and sums configured positions for zone totals. Zone details show the average
+configured capacity per location and its configured location count. Display
+CBM to match Location master data; CBM and m³ are equivalent units. Locations
+with the legacy unconfigured-capacity sentinel and their occupied stock remain
+visible without adding the sentinel to capacity totals.
+
+Product Owner approval: User, explicit instruction, 2026-12-29.
+System technical approval follows the source review, 2026-12-29.
+
 ## 2026-12-28 — DRA unmapped-row mapping layout
 
 The Pick List draft keeps an unresolved DRA row's source code/description,
