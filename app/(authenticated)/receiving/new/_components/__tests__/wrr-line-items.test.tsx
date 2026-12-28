@@ -20,14 +20,14 @@ const assignedItem = {
 };
 
 describe("WrrLineItems mobile item selection", () => {
-  it("labels the item and date controls with their visible field names", () => {
+  it("labels date segments and omits the calendar buttons in WRR lines", () => {
     render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
 
     expect(screen.getByRole("combobox", { name: "DSGC Item Number" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Manufacturing Date/ }));
-    expect(screen.getByRole("dialog", { name: "Choose date" })).toBeInTheDocument();
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(screen.getByRole("button", { name: /Expiry Date/ })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: /month, Manufacturing Date/ })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: /month, Expiry Date/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Manufacturing Date/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Expiry Date/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Choose date" })).not.toBeInTheDocument();
   });
 
@@ -44,10 +44,9 @@ describe("WrrLineItems mobile item selection", () => {
     expect(screen.queryByRole("textbox", { name: "IP Number" })).not.toBeInTheDocument();
   });
 
-  it("constrains the responsive calendar popover to the viewport", () => {
+  it("keeps calendar popovers unavailable in WRR line date fields", () => {
     render(<WrrLineItems flowType="trading" vendorPartyId="vendor-1" itemOptions={[assignedItem]} />);
-    fireEvent.click(screen.getByRole("button", { name: /Manufacturing Date/ }));
-    expect(screen.getByRole("dialog", { name: "Choose date" }).parentElement).toHaveClass("max-w-[calc(100vw-0.5rem)]");
+    expect(screen.queryByRole("dialog", { name: "Choose date" })).not.toBeInTheDocument();
   });
 
   it("shows an assigned material and applies its enrolled values", () => {
