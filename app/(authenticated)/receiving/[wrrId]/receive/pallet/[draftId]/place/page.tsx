@@ -95,6 +95,16 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "staged")))
     .orderBy(receivingPalletDrafts.createdAt);
+  const batchLocationRows = stagedDrafts.length > 0 ? await db.select({ draftId: receivingPalletDraftAllocations.draftId, label: locations.label })
+    .from(receivingPalletDraftAllocations)
+    .innerJoin(locations, eq(locations.id, receivingPalletDraftAllocations.locationId))
+    .where(inArray(receivingPalletDraftAllocations.draftId, stagedDrafts.map((staged) => staged.id))) : [];
+  const batchLocationsByDraft = new Map<string, string[]>();
+  for (const row of batchLocationRows) {
+    const label = displayLocationLabel(row.label) ?? row.label;
+    const labels = batchLocationsByDraft.get(row.draftId) ?? [];
+    if (!labels.includes(label)) batchLocationsByDraft.set(row.draftId, [...labels, label]);
+  }
   const committedDrafts = await db.select({ id: receivingPalletDrafts.id, palletId: receivingPalletDrafts.palletId, createdAt: receivingPalletDrafts.createdAt })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed")))
@@ -381,7 +391,7 @@ export default async function PlaceReceivingPalletPage({ params, searchParams }:
       {editingAllocations && <>
         <input type="hidden" name="idempotencyKey" value={requestId} />
         <input type="hidden" name="batchTotal" value={batchTotal} />
-        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No Storage locations are configured. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No Storage position has enough free CBM for this allocation.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationId: row.locationId, cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Next pallet" : "Proceed to Step 3"} batchPallets={(draftsNeedingLocations.length > 0 ? stagedDrafts : stagedDrafts.filter((staged) => staged.id === draftId)).map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id) }))} currentDraftId={draftId} /></>}
+        {locationOptionsUnavailable ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">Available locations could not be loaded. Refresh this page to try again; inventory has not been posted.</p> : locationOptions.length === 0 ? <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No Storage locations are configured. Ask a supervisor to review locations before placing this pallet.</p> : <>{locationOptions.every((option) => option.disabled) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">No Storage position has enough free CBM for this allocation.</p>}<StorageAllocationEditor contents={contents.map((row) => ({ id: row.id, itemName: row.itemName, lotNumber: row.lotNumber, cartonCount: row.cartonCount, quantity: row.quantity, uom: row.uom, unitCbm: Number(row.unitCbm) || 0 }))} options={locationOptions} initialAllocations={savedAllocations.map((row) => ({ draftContentId: row.draftContentId, locationId: row.locationId, cartonCount: row.cartonCount }))} nextStepLabel={draftsNeedingLocations.some((pendingDraftId) => pendingDraftId !== draftId) ? "Next pallet" : "Proceed to Step 3"} batchPallets={(draftsNeedingLocations.length > 0 ? stagedDrafts : stagedDrafts.filter((staged) => staged.id === draftId)).map((staged) => ({ ...staged, completed: !draftsNeedingLocations.includes(staged.id), locationLabel: (batchLocationsByDraft.get(staged.id) ?? []).join(", ") }))} currentDraftId={draftId} /></>}
       </>}
 
       {!editingAllocations && <>

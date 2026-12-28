@@ -67,6 +67,16 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), inArray(receivingPalletDrafts.status, ["staged", "committed"]), isNotNull(receivingPalletDraftContents.ipNumber)))
     .orderBy(desc(receivingPalletDraftContents.createdAt))
     .limit(1);
+  const priorLotRows = await db.select({ itemId: receivingPalletDraftContents.itemId, lotNumber: receivingPalletDraftContents.lotNumber })
+    .from(receivingPalletDraftContents)
+    .innerJoin(receivingPalletDrafts, eq(receivingPalletDrafts.id, receivingPalletDraftContents.draftId))
+    .where(and(eq(receivingPalletDrafts.wrrId, wrrId), inArray(receivingPalletDrafts.status, ["staged", "committed"])))
+    .orderBy(desc(receivingPalletDraftContents.createdAt));
+  const priorLotByItemId = new Map<string, string>();
+  for (const row of priorLotRows) {
+    const lotNumber = row.lotNumber.trim();
+    if (lotNumber && !priorLotByItemId.has(row.itemId)) priorLotByItemId.set(row.itemId, lotNumber);
+  }
   const committedPalletRows = await db.select({ palletId: receivingPalletDrafts.palletId })
     .from(receivingPalletDrafts)
     .where(and(eq(receivingPalletDrafts.wrrId, wrrId), eq(receivingPalletDrafts.status, "committed")))
@@ -118,7 +128,7 @@ export default async function NewReceivingPalletPage({ params, searchParams }: {
     cartonProgressLines.push({ expected: expectedCartons, committed: committedByDraft, staged: stagedByDraft, committedAtLine: lineCommitted });
     const allocatedCartons = committedByDraft + stagedByDraft - (editCartonsByLine.get(line.id) ?? 0);
     const remainingCartons = Math.max(0, expectedCartons - allocatedCartons);
-    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: line.lotNumber ?? "", ipNumber: line.ipNumber ?? null, spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom, lengthCm: catalog[0].lengthCm == null ? null : Number(catalog[0].lengthCm), widthCm: catalog[0].widthCm == null ? null : Number(catalog[0].widthCm), heightCm: catalog[0].heightCm == null ? null : Number(catalog[0].heightCm), boxesPerPallet: catalog[0].boxesPerPallet, weightKg: catalog[0].weightKg == null ? null : Number(catalog[0].weightKg) });
+    lines.push({ id: line.id, itemId: line.itemId, itemCode: catalog[0].code, itemName: catalog[0].name, lot: priorLotByItemId.get(line.itemId) ?? line.lotNumber ?? "", ipNumber: line.ipNumber ?? null, spq: line.spq, expectedCartons, allocatedCartons, remainingCartons, unitCbm: Number(line.unitCbm ?? 0), uom: line.uom, lengthCm: catalog[0].lengthCm == null ? null : Number(catalog[0].lengthCm), widthCm: catalog[0].widthCm == null ? null : Number(catalog[0].widthCm), heightCm: catalog[0].heightCm == null ? null : Number(catalog[0].heightCm), boxesPerPallet: catalog[0].boxesPerPallet, weightKg: catalog[0].weightKg == null ? null : Number(catalog[0].weightKg) });
   }
   const remainingCartons = lines.reduce((sum, line) => sum + line.remainingCartons, 0);
   const cartonProgress = summarizeReceivingCartons(cartonProgressLines, stagedDraftRows.length, invalidLineCount);

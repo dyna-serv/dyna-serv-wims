@@ -4,6 +4,13 @@ Status: Approved
 Historical incoming import tasks are amended by [amendment-historical-import.md](amendment-historical-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-12-17
 
+## Batch pallet location summary — 2026-12-28 (Approved)
+
+- [x] Show the saved destination label or labels beside Completed pallets in the Step 2 batch list.
+- [x] Remove the Edit action for completed location assignments; keep Pending pallet navigation available.
+- [x] Product/Operations Lead approval — User, explicit implementation request, 2026-12-28.
+- [x] Technical approval — System standing approval convention, 2026-12-28.
+
 ## Print-only pallet label contents removal — 2026-12-28 (Approved)
 
 - [x] Preserve the on-screen label preview and Step 3 workflow.

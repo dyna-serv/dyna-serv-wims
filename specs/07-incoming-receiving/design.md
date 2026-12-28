@@ -121,6 +121,20 @@ allocations as placement pending.
 
 Review guidance: current Apple HIG [Labels](https://developer.apple.com/design/human-interface-guidelines/labels), [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback), and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) (clear action names, consistent feedback, accessible non-color status, and readable label text). Apply as semantic web controls within the WIMS floor workflow. The local `/ui-ux-pro-max` skill was not present in this session's available skill catalog; use the approved WIMS design plan and reviewed HIG.
 
+## Batch pallet location summary — 2026-12-28
+
+In the Step 2 batch status list, a pallet whose location assignment is saved
+shows its saved destination label(s) beside the Completed state. Remove the
+Edit action from this list for completed assignments. A pallet awaiting its
+location remains Pending and retains its open action. For a pallet allocated
+across multiple destinations, show every distinct saved location label.
+
+Review guidance: current Apple HIG Layout and Accessibility topics (keep
+related status and destination information grouped, readable, and responsive;
+retain a visible text status rather than relying on color). Use semantic web
+text within the approved WIMS floor workflow. The local `/ui-ux-pro-max` skill
+was not present in this session's available skill catalog.
+
 ## Receiving navigation and final-step QR visibility — 2026-12-26
 
 Hide Back controls on the Step 1 grouping and Step 2 location-assignment

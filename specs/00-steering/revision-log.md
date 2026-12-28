@@ -5564,3 +5564,20 @@ rewrite is required.
 
 Product Owner approval: explicit implementation request, 2026-12-28. System
 standing technical approval convention applies.
+
+## 2026-12-28 — Receiving batch list shows completed pallet locations
+
+The Step 2 batch status list now shows saved destination labels beside each
+Completed pallet and no longer offers Edit for completed location assignments.
+Pending pallets retain their navigation action. A pallet split across
+destinations shows each distinct saved location. This is presentation and
+navigation only; saved allocations, capacity checks, confirmation, and
+inventory quantities are unchanged.
+
+Reviewed current Apple HIG Layout and Accessibility guidance for grouping,
+responsive readability, and visible text status. The local `/ui-ux-pro-max`
+skill was not listed in the available skill catalog; applied the approved WIMS
+design plan and semantic web patterns.
+
+Product Owner approval: User, explicit implementation request, 2026-12-28.
+System standing technical approval convention applies.
