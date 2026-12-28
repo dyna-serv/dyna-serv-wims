@@ -462,7 +462,6 @@ export function WrrLineItems({
                   labelId={`line-${index}-manufactureDate-label`}
                   surface="floor"
                   fitViewport
-                  showCalendarButton={false}
                   name={`line_${index}_manufactureDate`}
                   value={line.manufactureDate}
                   onChange={(value) => updateLine(index, "manufactureDate", value)}
@@ -479,7 +478,6 @@ export function WrrLineItems({
                   labelId={`line-${index}-expiryDate-label`}
                   surface="floor"
                   fitViewport
-                  showCalendarButton={false}
                   name={`line_${index}_expiryDate`}
                   value={line.expiryDate}
                   required={isPerishable}
