@@ -49,23 +49,23 @@ export function StagedPalletCard({
           </p>
           <p className="text-xs font-semibold text-amber-800">{statusMessage}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-nowrap items-center gap-2 sm:w-auto">
           <button
             type="button"
             aria-expanded={showDetails}
             aria-controls={`staged-pallet-details-${draftId}`}
             onClick={() => setShowDetails((open) => !open)}
-            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-brand-navy"
+            className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg border border-slate-300 px-2 text-center text-sm font-semibold leading-tight text-slate-800 focus-visible:outline-2 focus-visible:outline-brand-navy sm:flex-none sm:px-3"
           >
             {showDetails ? "Hide pallet details" : "View pallet details"}
           </button>
           <CancelPalletDraftForm draftId={draftId} action={detailsAction} />
-          {nextHref && nextLabel && (
-            <Link href={nextHref} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-brand-navy px-3 text-sm font-bold text-brand-navy">
-              {nextLabel}
-            </Link>
-          )}
         </div>
+        {nextHref && nextLabel && (
+          <Link href={nextHref} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-navy px-3 text-sm font-bold text-brand-navy sm:w-auto">
+            {nextLabel}
+          </Link>
+        )}
       </div>
       {showDetails && (
         <section id={`staged-pallet-details-${draftId}`} aria-label={`On this pallet: ${palletId}`} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 sm:p-3">

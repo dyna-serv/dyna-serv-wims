@@ -216,3 +216,29 @@ the widget registry and saved user-authored layouts.
 
 - [x] Technical Lead: System after design/HIG review, 2026-12-21.
 - [x] Product/Operations Lead: User approval in conversation, 2026-12-21.
+
+## Approved amendment — lower overview visualization refresh (2026-12-28)
+
+Status: Approved. This amendment applies only below the protected Current Work
+and Calendar row in the untouched recommended office overview.
+
+- [x] Add four compact live KPIs for available cartons, active pallets with
+  remaining stock, incomplete WRRs, and `for_dispatch` Pick Lists. Preserve
+  capability gates and unavailable versus zero states.
+- [x] Add equally sized Inventory Movement and Warehouse Occupancy panels.
+  Group completed receiving/dispatch movement daily, weekly, or monthly from
+  the existing date horizon. Retain the existing occupancy capacity source,
+  show used/total m³, and provide zone-capacity progress and expandable detail.
+- [x] Keep the greeting, dashboard controls, Current Work/Calendar row, all
+  queue and calendar behavior, and their parent layout/styles unchanged.
+- [x] Keep editor registry and saved user layouts intact; replace only the
+  lower duplicate default movement, occupancy, and stock-health presentations.
+- [ ] Verify protected-region DOM/style equivalence, data-source semantics,
+  unavailable and empty states, chart accessibility, and viewport behavior.
+
+### Required amendment sign-offs
+
+- [x] Product/Operations Lead — User, explicit implementation request,
+  2026-12-28.
+- [x] Technical Lead — System, after source/authorization review,
+  2026-12-28.

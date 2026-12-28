@@ -46,6 +46,9 @@ import type { WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
 import {
   getDashboardKpis,
   getDashboardMonthlyFlow,
+  getDashboardDailyMovement,
+  getDashboardOverviewCounts,
+  getDashboardOverviewOccupancy,
   getDashboardLocationOccupancy,
   getDashboardDeliveryPerformance,
 } from "@/lib/db/queries/dashboard";
@@ -59,7 +62,7 @@ import { DEFAULT_DASHBOARD_CONFIGURATION, WIDGET_FILTER_FIELDS, WIDGET_REGISTRY,
 import { dashboardDateRangeStart, dashboardWidgetFilters, isDashboardFilterOptionValid, type DashboardFilterOptions } from "@/lib/dashboard/filters";
 import type { DashboardWidgetData } from "@/components/dashboard/CustomizableDashboard";
 import { getFormatPreferences } from "@/lib/user-settings/shell-settings";
-import { formatDateLong, toIanaTimeZone, type FormatPreferences } from "@/lib/user-settings/format";
+import { formatDateKey, formatDateLong, toIanaTimeZone, type FormatPreferences } from "@/lib/user-settings/format";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -349,6 +352,8 @@ export default async function Home() {
   const needsMonthlyFlow = hasReportingAccess && hasUnfilteredWidget("movement-trend", "inventory-model-summary");
   const needsLocationOccupancy = hasReportingAccess && hasUnfilteredWidget("location-occupancy");
   const needsDeliveryPerformance = hasReportingAccess && hasUnfilteredWidget("delivery-performance");
+  const needsOverviewCounts = hasReportingAccess && needsDashboardKpis && hasWidget("work-queue", "activity-calendar");
+  const needsOverviewOccupancy = needsOverviewCounts && needsLocationOccupancy;
 
   const dashboardDataResultsPromise = Promise.all([
     // Chart and KPI data is loaded only when its widget is in the effective
@@ -384,6 +389,15 @@ export default async function Home() {
       chartData: [],
       miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 },
     })),
+    needsMonthlyFlow
+      ? withDashboardDataFallback(getDashboardDailyMovement(toIanaTimeZone(formatPreferences.timezone)), [] as Array<{ date: string; inbound: number; outbound: number }>)
+      : Promise.resolve(availableDashboardData([] as Array<{ date: string; inbound: number; outbound: number }>)),
+    needsOverviewCounts
+      ? withDashboardDataFallback(getDashboardOverviewCounts(hasPickListAccess), null)
+      : Promise.resolve(availableDashboardData(null)),
+    needsOverviewOccupancy
+      ? withDashboardDataFallback(getDashboardOverviewOccupancy(), [] as Array<{ name: string; value: number; chartValue?: number; color: string; cbmUsed: number; cbmTotal: number }>)
+      : Promise.resolve(availableDashboardData([] as Array<{ name: string; value: number; chartValue?: number; color: string; cbmUsed: number; cbmTotal: number }>)),
   ]);
   const [dashboardDataResults, filterOptions] = await Promise.all([dashboardDataResultsPromise, filterOptionsPromise]);
   const [
@@ -395,6 +409,9 @@ export default async function Home() {
     dashboardMonthlyFlowResult,
     dashboardLocationOccupancyResult,
     dashboardDeliveryPerformanceResult,
+    dashboardDailyMovementResult,
+    dashboardOverviewCountsResult,
+    dashboardOverviewOccupancyResult,
   ] = dashboardDataResults;
 
   const weeklyTrendRows = weeklyTrendRowsResult.data;
@@ -601,6 +618,10 @@ export default async function Home() {
       monthlyTrend={monthlyTrend}
       dashboardKpis={dashboardKpisResult.unavailable ? undefined : dashboardKpis ?? undefined}
       dashboardMonthlyFlow={dashboardMonthlyFlowResult.unavailable ? undefined : dashboardMonthlyFlow}
+      dashboardDailyMovement={dashboardDailyMovementResult.unavailable ? undefined : dashboardDailyMovementResult.data}
+      dashboardOverviewCounts={dashboardOverviewCountsResult.unavailable ? undefined : dashboardOverviewCountsResult.data ?? undefined}
+      dashboardOverviewOccupancy={dashboardOverviewOccupancyResult.unavailable ? undefined : dashboardOverviewOccupancyResult.data}
+      dashboardTodayDateKey={formatDateKey(now, formatPreferences)}
       dashboardLocationOccupancy={dashboardLocationOccupancyResult.unavailable ? undefined : dashboardLocationOccupancy}
       dashboardDeliveryPerformance={dashboardDeliveryPerformanceResult.unavailable ? undefined : dashboardDeliveryPerformance}
       dashboardUnavailableWidgets={{

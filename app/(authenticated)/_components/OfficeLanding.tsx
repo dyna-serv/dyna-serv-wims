@@ -9,6 +9,8 @@ import type { WeeklyTrendDatum } from "@/components/analytics/WeeklyTrendChart";
 
 import type {
   DashboardKpiData,
+  DashboardOverviewCounts,
+  DailyMovementDatum,
   MonthlyFlowDatum,
   DeliveryPerformanceDatum,
   DeliveryPerformanceMiniMetrics,
@@ -64,6 +66,10 @@ export function OfficeLanding({
   stockOwnershipSplit: _stockOwnershipSplit,
   dashboardKpis,
   dashboardMonthlyFlow,
+  dashboardDailyMovement,
+  dashboardOverviewCounts,
+  dashboardOverviewOccupancy,
+  dashboardTodayDateKey,
   dashboardLocationOccupancy,
   dashboardDeliveryPerformance,
   dashboardUnavailableWidgets,
@@ -102,6 +108,10 @@ export function OfficeLanding({
   stockOwnershipSplit?: { trading: number; vmi: number; supplies: number };
   dashboardKpis?: DashboardKpiData;
   dashboardMonthlyFlow?: Record<string, MonthlyFlowDatum[]>;
+  dashboardDailyMovement?: DailyMovementDatum[];
+  dashboardOverviewCounts?: DashboardOverviewCounts;
+  dashboardOverviewOccupancy?: LocationOccupancyDatum[];
+  dashboardTodayDateKey?: string;
   dashboardLocationOccupancy?: LocationOccupancyDatum[];
   dashboardDeliveryPerformance?: {
     chartData: DeliveryPerformanceDatum[];
@@ -127,6 +137,10 @@ export function OfficeLanding({
         initialTimestamp={initialTimestamp}
         kpis={dashboardKpis}
         flowData={dashboardMonthlyFlow}
+        dailyMovementData={dashboardDailyMovement}
+        todayDateKey={dashboardTodayDateKey}
+        overviewCounts={dashboardOverviewCounts}
+        overviewOccupancyData={dashboardOverviewOccupancy}
         occupancyData={dashboardLocationOccupancy}
         deliveryPerformance={dashboardDeliveryPerformance}
         unavailableWidgets={dashboardUnavailableWidgets}

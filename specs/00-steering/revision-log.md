@@ -5582,6 +5582,24 @@ design plan and semantic web patterns.
 Product Owner approval: User, explicit implementation request, 2026-12-28.
 System standing technical approval convention applies.
 
+## 2026-12-28 — Overview dashboard lower visualization refresh
+
+The office overview adds a live four-metric summary and equal Inventory
+Movement / Warehouse Occupancy panels after the protected Current Work and
+Calendar row. The protected greeting, controls, work queues, calendar, layout,
+and interactions remain unchanged. Movement uses completed operational ledger
+entries and the existing date horizon; occupancy keeps live location capacity.
+Only the untouched recommended default replaces its lower duplicate movement,
+occupancy, and stock-health cards; user-authored layouts and the widget
+registry remain available.
+
+Reviewed current Apple HIG Charts, Charting data, Layout, and Accessibility
+guidance and the local `/ui-ux-pro-max` skill. WIMS branding, permission gates,
+and canonical data definitions remain authoritative.
+
+Product Owner approval: User, explicit implementation request, 2026-12-28.
+System technical approval: source and authorization review, 2026-12-28.
+
 ## 2026-12-28 — Receiving batch scans advance sequentially
 
 The Product Owner clarified the Step 4 scan loop: scanning any staged Pallet

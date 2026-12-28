@@ -13,6 +13,8 @@ import { locations } from "@/lib/db/schema/locations";
 import { parties } from "@/lib/db/schema/parties";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
 import { pickLists, pickListItems } from "@/lib/db/schema/pick_lists";
+import { pallets } from "@/lib/db/schema/pallets";
+import { palletContents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { wrrDocuments, wrrInspectionLogs } from "@/lib/db/schema/wrr";
 import { vmiContractTerms, vmiBillingPeriods } from "@/lib/db/schema/vmi_billing";
 import { tradingPolicies } from "@/lib/db/schema/trading_pricing";
@@ -20,6 +22,8 @@ import { getInventoryPositionSummary } from "@/lib/db/queries/inventory";
 import { dashboardDateRangeStart, dashboardLast12MonthsStart, type DashboardWidgetFilters } from "@/lib/dashboard/filters";
 import type {
   DashboardKpiData,
+  DailyMovementDatum,
+  DashboardOverviewCounts,
   MonthlyFlowDatum,
   DeliveryPerformanceDatum,
   DeliveryPerformanceMiniMetrics,
@@ -191,6 +195,97 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
     console.error("Error fetching dashboard KPIs:", error);
     throw error;
   }
+}
+
+/** Narrow lower-dashboard counts. This read is intentionally isolated from the
+ * existing KPI and Current Work query so failures cannot change protected UI. */
+export async function getDashboardOverviewCounts(includePickLists: boolean): Promise<DashboardOverviewCounts> {
+  const [[activePalletCountRow], [pendingDispatchRow]] = await Promise.all([
+    db.select({ count: sql<number>`count(distinct ${pallets.id})::int` })
+      .from(pallets)
+      .innerJoin(palletContents, eq(palletContents.palletId, pallets.id))
+      .where(and(
+        eq(pallets.status, "active"),
+        sql`${palletContents.remainingCartonCount} > 0`,
+      )),
+    includePickLists ? db.select({ count: sql<number>`count(*)::int` }).from(pickLists)
+      .where(and(
+        eq(pickLists.status, "for_dispatch"),
+        sql`${pickLists.deletedAt} IS NULL`,
+      )) : Promise.resolve([]),
+  ]);
+  return {
+    activePallets: activePalletCountRow?.count ?? 0,
+    pendingDispatchPickLists: includePickLists ? pendingDispatchRow?.count ?? 0 : null,
+  };
+}
+
+/** Strict lower-overview occupancy read; never fills missing item volume with an estimate. */
+export async function getDashboardOverviewOccupancy(): Promise<LocationOccupancyDatum[]> {
+  const [locationRows, usedRows] = await Promise.all([
+    db.select({ id: locations.id, zone: locations.zone, capacityCbm: locations.maxCbmCapacity })
+      .from(locations)
+      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"))),
+    db.select({
+      locationId: lotLocationBalances.locationId,
+      usedCbm: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 and ${items.spq} > 0 and ${items.volumeCbm} is not null then (${lotLocationBalances.qtyRemaining}::numeric / ${items.spq}) * ${items.volumeCbm} else 0 end), 0)`,
+      missingVolumeCount: sql<number>`count(*) filter (where ${lotLocationBalances.qtyRemaining} > 0 and (${items.spq} <= 0 or ${items.volumeCbm} is null))::int`,
+    })
+      .from(lotLocationBalances)
+      .innerJoin(lots, eq(lotLocationBalances.lotId, lots.id))
+      .innerJoin(items, eq(lots.itemId, items.id))
+      .innerJoin(locations, eq(lotLocationBalances.locationId, locations.id))
+      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
+      .groupBy(lotLocationBalances.locationId),
+  ]);
+
+  if (usedRows.some((row) => row.missingVolumeCount > 0)) {
+    throw new Error("Location capacity cannot be measured because stock dimensions are incomplete.");
+  }
+
+  const usedByLocation = new Map(usedRows.map((row) => [row.locationId, Number(row.usedCbm) || 0]));
+  const zones = new Map<string, { used: number; capacity: number }>();
+  for (const location of locationRows) {
+    const zone = zones.get(location.zone) ?? { used: 0, capacity: 0 };
+    zone.used += usedByLocation.get(location.id) ?? 0;
+    zone.capacity += Number(location.capacityCbm ?? 0) || 0;
+    zones.set(location.zone, zone);
+  }
+
+  return [...zones.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([zone, totals]) => ({
+    name: zone.startsWith("Zone") ? zone : `Zone ${zone}`,
+    value: totals.capacity > 0 ? Math.min(100, Number(((totals.used / totals.capacity) * 100).toFixed(2))) : 0,
+    chartValue: totals.used,
+    color: "var(--color-brand-navy)",
+    cbmUsed: Number(totals.used.toFixed(4)),
+    cbmTotal: Number(totals.capacity.toFixed(4)),
+  }));
+}
+
+/** Daily completed operational receiving/dispatch quantities for the current quarter. */
+export async function getDashboardDailyMovement(timeZone = "UTC"): Promise<DailyMovementDatum[]> {
+  const startDate = new Date(dashboardDateRangeStart("90d", new Date(), timeZone)!.valueOf() - 14 * 86_400_000);
+  const dayBucket = sql`date_trunc('day', ${inventoryTransactions.createdAt} AT TIME ZONE ${timeZone})`;
+  const rows = await db
+    .select({
+      date: sql<string>`to_char(${dayBucket}, 'YYYY-MM-DD')`,
+      inbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} = 'receiving' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+      outbound: sql<number>`coalesce(sum(case when ${inventoryTransactions.movementType} = 'pick' then ${inventoryTransactions.qty} else 0 end), 0)::int`,
+    })
+    .from(inventoryTransactions)
+    .where(and(
+      gte(inventoryTransactions.createdAt, startDate),
+      eq(inventoryTransactions.originType, "operational"),
+      inArray(inventoryTransactions.movementType, ["receiving", "pick"]),
+    ))
+    .groupBy(dayBucket)
+    .orderBy(dayBucket);
+
+  return rows.map((row) => ({
+    date: row.date,
+    inbound: row.inbound,
+    outbound: row.outbound,
+  }));
 }
 
 /**

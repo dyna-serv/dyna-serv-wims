@@ -18,6 +18,37 @@ Specs 01, 02, 06, 11, 18, 23, and 24. WRR lines own expected item quantities. `r
 6. Issue the shared Pallet ID QR; print/apply one location-specific label per destination, scan the shared ID, review every location/carton allocation, and confirm physical presence.
 7. A single idempotent server transaction creates/links stock lot segments, inserts pallet and manifest rows, updates authoritative lot/location balances, creates inventory transactions and pallet events, and commits the draft. Every guard is repeated inside the transaction.
 
+## WRR queue mobile action sizing — 2026-12-28
+
+On mobile WRR cards, the Begin Receiving and Cancel controls use the same
+44px visible height and compact horizontal padding so their edges align in
+the action row. Preserve the 44px minimum interactive target and the existing
+desktop sizing. Review guidance: Apple Human Interface Guidelines Buttons
+(consistent sizing for adjacent controls) and Accessibility; local
+`/ui-ux-pro-max` touch-target, responsive-layout, and stable-interaction
+guidance. Apply these as accessible web patterns within the WIMS design
+system; do not claim Apple-platform conformance.
+
+## Mobile pallet form field containment — 2026-12-28
+
+Pallet row field groups use an explicit single-column mobile grid with
+shrinkable grid children. Inputs and the carton stepper stay within the
+content card at narrow handheld widths; the two-column field layout begins at
+the small-screen breakpoint. Review guidance: Apple Human Interface
+Guidelines Layout and Accessibility; local `/ui-ux-pro-max` responsive-layout
+and touch-target guidance. Apply these as accessible web patterns within the
+WIMS design system; do not claim Apple-platform conformance.
+
+## Saved pallet mobile actions — 2026-12-28
+
+Keep View pallet details and Cancel pallet side by side on mobile. Each action
+shares the available row width, keeps its label readable, and retains at least
+a 44px interactive height. Any follow-up location or label action can wrap
+below this pair. Review guidance: Apple Human Interface Guidelines Buttons
+and Layout; local `/ui-ux-pro-max` responsive-layout and touch-target
+guidance. Apply these as accessible web patterns within the WIMS design
+system; do not claim Apple-platform conformance.
+
 ## Data and validation rules
 
 - Lot text never substitutes for `lot_id`; item/owner context is visible with every lot choice.

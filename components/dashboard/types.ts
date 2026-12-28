@@ -46,6 +46,17 @@ export interface MonthlyFlowDatum {
   flowType: FlowTypeFilter;
 }
 
+export interface DailyMovementDatum {
+  date: string;
+  inbound: number;
+  outbound: number;
+}
+
+export interface DashboardOverviewCounts {
+  activePallets: number;
+  pendingDispatchPickLists: number | null;
+}
+
 export interface DeliveryPerformanceDatum {
   month: string;
   conformanceRate: number;

@@ -148,6 +148,7 @@ type Props = {
   filterOptions?: DashboardFilterOptions;
   widgetData?: Record<string, DashboardWidgetData>;
   quickLinks?: { label: string; href: string }[];
+  afterFeaturedContent?: ReactNode;
 };
 
 function formatNumber(value: number): string {
@@ -504,6 +505,7 @@ export function CustomizableDashboard({
   monthlyOutgoingQty,
   widgetData,
   quickLinks = [],
+  afterFeaturedContent,
   editing,
   onEditingChange,
   showEditButton = true,
@@ -940,7 +942,12 @@ export function CustomizableDashboard({
   const canShowFeaturedLayout = isRecommendedDefault && !isEditing && workWidgetId && calendarWidgetId;
   const featuredIds = new Set([workWidgetId, calendarWidgetId]);
   const remainingWidgetCards = canShowFeaturedLayout
-    ? widgetCards.filter((card) => !featuredIds.has((card as React.ReactElement<{ id?: string }>).props.id?.replace("dashboard-widget-", "") ?? ""))
+    ? widgetCards.filter((card) => {
+      const instanceId = (card as React.ReactElement<{ id?: string }>).props.id?.replace("dashboard-widget-", "") ?? "";
+      if (featuredIds.has(instanceId)) return false;
+      const widget = displayWidgets.find((item) => item.instanceId === instanceId);
+      return !widget || !["movement-trend", "location-occupancy", "stock-health"].includes(widget.widgetKey);
+    })
     : widgetCards;
 
   const settingsWidget = draft.widgets.find((widget) => widget.instanceId === settingsWidgetId) ?? null;
@@ -1053,6 +1060,7 @@ export function CustomizableDashboard({
           <div className={styles.featuredWork}>{widgetCardById.get(workWidgetId!)}</div>
           <div className={styles.featuredCalendar}>{widgetCardById.get(calendarWidgetId!)}</div>
         </section> : null}
+        {canShowFeaturedLayout && afterFeaturedContent}
         <div className={styles.widgetMasonry}>{remainingWidgetCards}</div>
       </>
     )}

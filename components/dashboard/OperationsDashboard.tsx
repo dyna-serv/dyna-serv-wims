@@ -8,9 +8,12 @@ const DashboardChartLoading = () => <div aria-hidden="true" className="min-h-48 
 const FlowMovementChart = dynamic(() => import("./FlowMovementChart").then((module) => module.FlowMovementChart), { loading: DashboardChartLoading });
 const DeliveryPerformanceChart = dynamic(() => import("./DeliveryPerformanceChart").then((module) => module.DeliveryPerformanceChart), { loading: DashboardChartLoading });
 const LocationOccupancyChart = dynamic(() => import("./LocationOccupancyChart").then((module) => module.LocationOccupancyChart), { loading: DashboardChartLoading });
+const OverviewDashboardInsights = dynamic(() => import("./OverviewDashboardInsights").then((module) => module.OverviewDashboardInsights), { loading: DashboardChartLoading });
 import { useRouter } from "next/navigation";
 import type {
   DashboardKpiData,
+  DashboardOverviewCounts,
+  DailyMovementDatum,
   MonthlyFlowDatum,
   DeliveryPerformanceDatum,
   DeliveryPerformanceMiniMetrics,
@@ -33,6 +36,10 @@ export interface OperationsDashboardProps {
   initialTimestamp?: string;
   kpis?: DashboardKpiData;
   flowData?: Record<string, MonthlyFlowDatum[]>;
+  dailyMovementData?: DailyMovementDatum[];
+  todayDateKey?: string;
+  overviewCounts?: DashboardOverviewCounts;
+  overviewOccupancyData?: LocationOccupancyDatum[];
   occupancyData?: LocationOccupancyDatum[];
   deliveryPerformance?: {
     chartData: DeliveryPerformanceDatum[];
@@ -64,6 +71,10 @@ export function OperationsDashboard({
   initialTimestamp = "2000-01-01T00:00:00.000Z",
   kpis,
   flowData,
+  dailyMovementData,
+  todayDateKey,
+  overviewCounts,
+  overviewOccupancyData,
   occupancyData,
   deliveryPerformance,
   unavailableWidgets,
@@ -179,6 +190,17 @@ export function OperationsDashboard({
             canCustomize={canCustomizeDashboard && !editingDashboard}
             onEdit={() => setEditingDashboard(true)}
             dataUnavailable={dataUnavailable}
+          />}
+          afterFeaturedContent={<OverviewDashboardInsights
+            dateHorizon={dateHorizon}
+            todayDateKey={todayDateKey ?? "2000-01-01"}
+            hasReportingAccess={hasReportingAccess}
+            hasReceivingAccess={hasReceivingAccess}
+            hasPickListAccess={hasPickListAccess}
+            kpis={kpis}
+            counts={overviewCounts}
+            movementData={dailyMovementData}
+            occupancyData={overviewOccupancyData}
           />}
         />
       </div>

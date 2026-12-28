@@ -379,7 +379,7 @@ async function ReceiveTab({
                   <div className="flex flex-wrap justify-end gap-2">
                     <Link
                       href={`/receiving/${row.id}/receive`}
-                      className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand-navy px-4 text-base font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all"
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-3 text-base font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all md:min-h-12 md:px-4"
                     >
                       Begin Receiving
                     </Link>

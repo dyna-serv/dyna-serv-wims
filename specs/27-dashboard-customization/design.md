@@ -336,6 +336,33 @@ widgets continue to show their own unavailable state beside the affected
 content.
 Refresh, report export, and dashboard editing stay in the Actions menu.
 
+### Lower overview visualization refresh (2026-12-28)
+
+The existing Current Work and Calendar featured row is rendered unchanged.
+The lower recommended-default content replaces the duplicate movement,
+occupancy, and stock-health widgets with a compact four-card summary followed
+by equal-width Inventory Movement and Warehouse Occupancy panels. Recent
+Activity remains after those panels. This presentation applies only to the
+untouched recommended default; user-authored dashboard layouts and the widget
+registry continue to render through their existing path.
+
+Data sources remain server-owned and permission-gated. Available cartons and
+incomplete WRRs reuse the current dashboard KPI read. Active pallets count
+distinct active `pallets` having `pallet_contents.remaining_carton_count > 0`.
+Pending dispatch counts undeleted Pick Lists at `for_dispatch` only, meaning
+approved work awaiting physical dispatch. Movement reads only operational
+`inventory_transactions` rows for receiving/pick movements; these records
+represent completed movement, so queued or staged work does not appear as
+completed. It returns bounded daily facts for the current quarter and the UI
+groups them by the existing selected date horizon. Zone capacity and used CBM
+remain sourced from `locations.max_cbm_capacity` and the existing stock-volume
+calculation; progress is `used / zone capacity`.
+
+Accessibility and layout retain compact content-driven cards, named icon
+labels, text values alongside colored indicators, chart legend/tooltips,
+screen-reader data, and responsive single-column fallback. No new parent
+styles are applied to the protected row.
+
 HIG topics reviewed: Buttons, Layout, Design Principles, Accessibility, and
 Feedback. Applied as accessible web guidance for consistent action hierarchy,
 adaptive grouping, clear status feedback, and direct next actions. WIMS brand,
@@ -345,3 +372,11 @@ the compact page heading; the subtitle stays at the existing 16px regular role.
 
 Approval: Product Owner User, explicit approval in conversation, 2026-12-21.
 Technical/design sign-off: System after dashboard and HIG review, 2026-12-21.
+
+For R17, Apple HIG Charts, Charting data, Layout, and Accessibility guidance
+was reviewed on 2026-12-28. The implementation applies suitable web patterns
+for clear series meaning, restrained chart density, readable data context,
+adaptive layout, and accessible alternatives. Local `/ui-ux-pro-max`
+accessibility, responsive layout, typography/token, and data-visualization
+guidance was also reviewed. WIMS contracts and brand remain authoritative;
+this does not claim Apple-platform conformance.

@@ -280,6 +280,50 @@ Approval: Product Owner User, explicit implementation request in conversation,
 Approval: Product Owner User, explicit approval in conversation, 2026-12-21.
 Technical/design sign-off: System after dashboard and HIG review, 2026-12-21.
 
+### R17 — Lower overview visualization refresh (2026-12-28)
+
+The existing greeting, date/time, Warehouse Overview heading and Chart Date
+Range controls, Actions menu, Current Work and Calendar row, all queue cards,
+calendar interactions, and parent layout/styles are protected. They SHALL
+remain visually and behaviorally unchanged. All additions and replacements
+begin after the existing Current Work and Calendar row.
+
+The recommended office overview SHALL show four compact data-backed summary
+cards after that row: available cartons from the canonical pickable-stock
+summary; active Pallet IDs with remaining cartons from active pallets and
+their canonical pallet contents; incomplete WRRs in the existing receiving
+queue source; and Pick Lists in the approved `for_dispatch` state awaiting
+physical dispatch. Each value SHALL preserve unavailable versus zero state.
+
+Below the summary, the overview SHALL show equally sized Inventory Movement
+and Warehouse Occupancy panels. Movement SHALL compare completed receiving
+and dispatch transactions from the operational inventory ledger. It SHALL
+bucket the selected existing range as daily for Today/7D, weekly for 30D MTD,
+and monthly for 90D QTD. It SHALL include a legend, usable tooltips, labeled
+units, and an accessible text/table alternative. It SHALL not count staged
+work as a completed movement.
+
+Occupancy SHALL retain the existing live `locations.max_cbm_capacity` and
+canonical stock-volume source, show used and total capacity in m³, and provide
+zone-level progress against each zone's own capacity with expandable zone
+details. Neither chart nor KPI may use sample or guessed values.
+
+The new content SHALL be added after the protected row without changing that
+row's position, spacing, dimensions, styling, responsive behavior, data
+loading, actions, or navigation. The untouched recommended layout may replace
+its lower duplicate movement, occupancy, and stock-health presentations with
+the new summary and panels; the widget registry and user-authored saved
+layouts remain intact. This amendment supersedes R16's lower-card composition
+and its rule that receiving and pick-list totals appear only in Current Work;
+the protected Current Work data and presentation remain unchanged.
+
+### Approval
+
+- [x] Product/Operations Lead — User, explicit implementation request,
+  2026-12-28.
+- [x] Technical Lead — System, after source/authorization review,
+  2026-12-28.
+
 ## Acceptance criteria for pending amendment
 
 - The greeting uses authenticated display-name data or the defined fallback,

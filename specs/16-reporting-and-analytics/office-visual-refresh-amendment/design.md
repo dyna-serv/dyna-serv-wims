@@ -57,5 +57,7 @@ state; do not fill gaps with client-side guesses.
 
 The project UI design plan; approved Spec 16 design, motion, report workspace,
 and model-specific value amendments; local `unslop` and `ui-ux-pro-max` skills;
-Apple HIG Charts, Motion, Accessibility, and Layout topics translated to
-accessible web patterns. No Apple-platform conformance is claimed.
+Apple HIG Charts, Motion, Accessibility, Layout, and Lists and tables topics
+translated to accessible web patterns. The archive table keeps rows easy to
+scan and its actions in one visible row. No Apple-platform conformance is
+claimed.
