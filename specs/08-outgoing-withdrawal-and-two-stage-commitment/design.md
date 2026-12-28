@@ -487,6 +487,12 @@ The parent pallet's nullable `location_id` is not authoritative for split
 location traceability; direct-location legacy pallets remain supported when
 they have no committed location-allocation rows.
 
+Pallet Monitoring counts every active unpicked `pallet_pick_allocations` row as
+reserved, including allocations on a Pick List awaiting initial review. The
+pending approval state does not make reserved source cartons available again.
+Quarantined cartons are shown separately and are not combined with pick
+reservations.
+
 The Pick List draft's allocation summary SHALL show the location labels and
 aging for the currently allocated location rows. It must update when the
 operator changes a fixed location or edits a multi-location split; the FIFO

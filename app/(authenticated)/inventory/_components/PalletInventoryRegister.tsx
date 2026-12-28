@@ -191,7 +191,7 @@ function renderDetails(pallet: PalletInventoryRow, onViewQr: (palletId: string) 
         <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">{quantities.map(({ label, value, color }) => <div key={label} className="inline-flex items-center gap-1.5"><span className={`size-2 rounded-full ${color}`} aria-hidden="true" /><dt className="text-text-secondary">{label}</dt><dd className="font-mono font-semibold tabular-nums text-on-surface">{value.toLocaleString()}</dd></div>)}</dl>
         <button type="button" onClick={() => onViewQr(pallet.palletId)} className="min-h-9 rounded-md px-2 font-label text-label-xs font-semibold text-brand-navy underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-navy">View QR</button>
       </div>
-      {quantitySummary.held > 0 && <p className="mt-1 text-xs text-text-secondary">{quantitySummary.held} carton{quantitySummary.held === 1 ? "" : "s"} held for review or pending approval</p>}
+      {quantitySummary.held > 0 && <p className="mt-1 text-xs text-text-secondary">{quantitySummary.held} carton{quantitySummary.held === 1 ? "" : "s"} quarantined</p>}
       {needsReview && <p className="mt-1 text-xs font-semibold text-status-pending">Needs Review · pallet quantities do not reconcile with recorded allocations or movements.</p>}
         {pallet.contents.length === 0 ? (
           <p className="py-1 text-xs text-text-secondary">No pallet contents recorded.</p>

@@ -1,5 +1,16 @@
 # Outgoing Withdrawal & Two-Stage Commitment — Implementation Plan
 
+## Approved amendment — pending Pick List reservation visibility — 2026-12-28
+
+Status: Approved. Product Owner approval: User, explicit request to trace and
+fix the Pick List reservation display, 2026-12-28. Second approval: System
+standing technical approval convention.
+
+- [x] Count active unpicked pallet allocations as Reserved even while initial
+      Pick List approval is pending.
+- [x] Keep quarantined cartons separate from Pick List reservations.
+- [x] Verify reserved and available quantities with a focused regression test.
+
 ## Approved amendment — same-batch location splits — 2026-12-28
 
 Status: Approved. Product Owner approval: User, explicit instruction in

@@ -35,12 +35,12 @@ export type PalletInventoryRow = {
   contents: Array<{ itemId: string; itemCode: string; itemName: string; lotId: string; lotNumber: string; quantity: number; cartonCount: number; totalCartons: number; availableCartons: number; pickedCartons: number; shippedCartons: number; reservedCartons: number; heldCartons: number; needsReview: boolean; wrrNumber: string | null; locations: Array<{ label: string; cartons: number }> }>;
 };
 
-type PickQuantity = { palletContentId: string; status: string; pickListStatus?: string; ledgerConfirmed?: boolean; cartonsReserved: number; cartonsPicked: number; cartonsReleased: number };
+type PickQuantity = { palletContentId: string; status: string; ledgerConfirmed?: boolean; cartonsReserved: number; cartonsPicked: number; cartonsReleased: number };
 
 export function summarizePalletPickQuantities(rows: PickQuantity[]) {
-  const byContent = new Map<string, { reserved: number; pendingHold: number; picked: number; shipped: number; needsReview: boolean }>();
+  const byContent = new Map<string, { reserved: number; picked: number; shipped: number; needsReview: boolean }>();
   for (const row of rows) {
-    const entry = byContent.get(row.palletContentId) ?? { reserved: 0, pendingHold: 0, picked: 0, shipped: 0, needsReview: false };
+    const entry = byContent.get(row.palletContentId) ?? { reserved: 0, picked: 0, shipped: 0, needsReview: false };
     if (row.status === "dispatched") {
       if (row.ledgerConfirmed !== false) entry.shipped += row.cartonsPicked;
       else entry.needsReview = true;
@@ -48,8 +48,7 @@ export function summarizePalletPickQuantities(rows: PickQuantity[]) {
     else if (row.status !== "voided") {
       entry.picked += row.cartonsPicked;
       const unpicked = Math.max(0, row.cartonsReserved - row.cartonsPicked - row.cartonsReleased);
-      if (row.pickListStatus === "allocated") entry.pendingHold += unpicked;
-      else entry.reserved += unpicked;
+      entry.reserved += unpicked;
     }
     byContent.set(row.palletContentId, entry);
   }
@@ -141,7 +140,7 @@ export async function listPalletInventory(db: DbLike, search = ""): Promise<Pall
     .orderBy(asc(items.customerItemCode), asc(lots.createdAt));
 
   const allocationRows: PickQuantity[] = await db.select({ palletContentId: palletPickAllocations.palletContentId,
-    status: palletPickAllocations.status, pickListStatus: pickLists.status,
+    status: palletPickAllocations.status,
     ledgerConfirmed: sql<boolean>`EXISTS (SELECT 1 FROM ${inventoryTransactions} movement WHERE movement.pick_list_id = ${pickLists.id} AND movement.item_id = ${palletPickAllocations.itemId} AND movement.lot_id = ${palletPickAllocations.lotId} AND movement.movement_type = 'pick')`,
     cartonsReserved: palletPickAllocations.cartonsReserved,
     cartonsPicked: palletPickAllocations.cartonsPicked, cartonsReleased: palletPickAllocations.cartonsReleased })
@@ -159,9 +158,9 @@ export async function listPalletInventory(db: DbLike, search = ""): Promise<Pall
   const contentsByPallet = new Map<string, PalletInventoryRow["contents"]>();
   for (const row of contentRows) {
     const entry = contentsByPallet.get(row.palletUuid) ?? [];
-    const movement = picks.get(row.contentId) ?? { reserved: 0, pendingHold: 0, picked: 0, shipped: 0, needsReview: false };
+    const movement = picks.get(row.contentId) ?? { reserved: 0, picked: 0, shipped: 0, needsReview: false };
     const shippedCartons = movement.shipped;
-    const heldCartons = movement.pendingHold + (held.get(`${row.palletUuid}:${row.lotId}`) ?? 0);
+    const heldCartons = held.get(`${row.palletUuid}:${row.lotId}`) ?? 0;
     const unallocated = row.cartonCount - movement.reserved - heldCartons;
     const needsReview = movement.needsReview || unallocated < 0 || row.totalCartons < row.cartonCount + movement.picked + shippedCartons;
     entry.push({ itemId: row.itemId, itemCode: row.itemCode || row.internalCode, itemName: row.itemName, lotId: row.lotId, lotNumber: row.lotNumber, quantity: row.quantity, cartonCount: row.cartonCount, totalCartons: row.totalCartons, availableCartons: Math.max(0, unallocated), pickedCartons: movement.picked, shippedCartons, reservedCartons: movement.reserved, heldCartons, needsReview, wrrNumber: row.wrrNumber, locations: committedLocationsByContent.get(row.contentId) ?? [] });

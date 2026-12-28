@@ -91,6 +91,7 @@ describe("PalletInventoryRegister", () => {
     expect(within(table).getAllByText((_, element) => element?.tagName === "P" && element.textContent?.includes("7 available") === true).length).toBeGreaterThan(0);
     expect(within(table).getAllByText(/A01-1/).length).toBeGreaterThan(1);
     expect(within(table).getAllByText("Reserved").length).toBeGreaterThan(0);
+    expect(within(table).getByText("2 cartons quarantined")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "View QR" })[0]);
     expect(screen.getByRole("dialog", { name: "Pallet QR" })).toHaveTextContent(pallet.palletId);
     expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
