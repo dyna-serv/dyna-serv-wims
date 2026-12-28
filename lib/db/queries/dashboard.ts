@@ -227,10 +227,11 @@ export async function getDashboardOverviewCounts(includeReceiving: boolean, incl
 
 /** Strict lower-overview occupancy read; never fills missing item volume with an estimate. */
 export async function getDashboardOverviewOccupancy(): Promise<LocationOccupancyDatum[]> {
+  const visibleRacks = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
   const [locationRows, usedRows] = await Promise.all([
-    db.select({ id: locations.id, zone: locations.zone, capacityCbm: locations.maxCbmCapacity })
+    db.select({ id: locations.id, rack: locations.rack, capacityCbm: locations.maxCbmCapacity })
       .from(locations)
-      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"))),
+      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"), inArray(locations.rack, visibleRacks))),
     db.select({
       locationId: lotLocationBalances.locationId,
       usedCbm: sql<string>`coalesce(sum(case when ${lotLocationBalances.qtyRemaining} > 0 and ${items.spq} > 0 and ${items.volumeCbm} is not null then (${lotLocationBalances.qtyRemaining}::numeric / ${items.spq}) * ${items.volumeCbm} else 0 end), 0)`,
@@ -240,7 +241,7 @@ export async function getDashboardOverviewOccupancy(): Promise<LocationOccupancy
       .innerJoin(lots, eq(lotLocationBalances.lotId, lots.id))
       .innerJoin(items, eq(lots.itemId, items.id))
       .innerJoin(locations, eq(lotLocationBalances.locationId, locations.id))
-      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
+      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage"), inArray(locations.rack, visibleRacks)))
       .groupBy(lotLocationBalances.locationId),
   ]);
 
@@ -249,25 +250,27 @@ export async function getDashboardOverviewOccupancy(): Promise<LocationOccupancy
   }
 
   const usedByLocation = new Map(usedRows.map((row) => [row.locationId, Number(row.usedCbm) || 0]));
-  const zones = new Map<string, { used: number; capacity: number; configuredLocationCount: number; unconfiguredLocationCount: number }>();
+  const racks = new Map<string, { used: number; capacity: number; configuredLocationCount: number; unconfiguredLocationCount: number }>();
   for (const location of locationRows) {
-    const zone = zones.get(location.zone) ?? { used: 0, capacity: 0, configuredLocationCount: 0, unconfiguredLocationCount: 0 };
-    zone.used += usedByLocation.get(location.id) ?? 0;
+    const rack = location.rack;
+    if (!rack) continue;
+    const totals = racks.get(rack) ?? { used: 0, capacity: 0, configuredLocationCount: 0, unconfiguredLocationCount: 0 };
+    totals.used += usedByLocation.get(location.id) ?? 0;
     // Legacy 9999.9999 values mean capacity was not configured. This sentinel
     // is documented by the receiving capacity warning and must not inflate
     // the warehouse's actual configured capacity.
     const configuredCapacity = Number(location.capacityCbm ?? 0) || 0;
     if (configuredCapacity > 0 && configuredCapacity !== 9999.9999) {
-      zone.capacity += configuredCapacity;
-      zone.configuredLocationCount += 1;
+      totals.capacity += configuredCapacity;
+      totals.configuredLocationCount += 1;
     } else {
-      zone.unconfiguredLocationCount += 1;
+      totals.unconfiguredLocationCount += 1;
     }
-    zones.set(location.zone, zone);
+    racks.set(rack, totals);
   }
 
-  return [...zones.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([zone, totals]) => ({
-    name: zone.startsWith("Zone") ? zone : `Zone ${zone}`,
+  return [...racks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([rack, totals]) => ({
+    name: `Rack ${rack}`,
     value: totals.capacity > 0 ? Math.min(100, Number(((totals.used / totals.capacity) * 100).toFixed(2))) : 0,
     chartValue: totals.used,
     color: "var(--color-brand-navy)",
@@ -523,29 +526,28 @@ export async function getDashboardHeatmapData(
     const monthName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(rangeStart);
     const queriedLocRows = await db
       .select({
-        label: locations.label,
-        zone: locations.zone,
+        rack: locations.rack,
         id: locations.id,
       })
       .from(locations)
-      .where(and(eq(locations.isActive, true), eq(locations.locationType, "storage")))
-      .limit(6);
+      .where(and(
+        eq(locations.isActive, true),
+        eq(locations.locationType, "storage"),
+        inArray(locations.rack, ["A", "B", "C", "D", "E", "F", "G", "H", "I"]),
+      ));
 
-    const locRows = queriedLocRows.flatMap((row) => {
-      const label = displayLocationLabel(row.label);
-      return label ? [{ ...row, label }] : [];
-    });
+    const locRows = queriedLocRows.filter((row) => row.rack !== null);
 
     if (locRows.length === 0) {
       return [];
     }
 
     const locIds = locRows.map((l) => l.id);
-    const locMap = new Map(locRows.map((l) => [l.id, l.label]));
-    const binRows = locRows.map((l) => l.label);
+    const rackMap = new Map(locRows.map((l) => [l.id, `Rack ${l.rack}`]));
+    const binRows = [...new Set(locRows.map((l) => `Rack ${l.rack}`))].sort();
     const grid: HeatmapCellDatum[][] = [];
 
-    // Query transactions efficiently with limit
+    // Read completed pick movements for the selected racks and month.
     const locationTxnsRaw = await db
       .select({
         toLocationId: inventoryTransactions.toLocationId,
@@ -568,15 +570,16 @@ export async function getDashboardHeatmapData(
             inArray(inventoryTransactions.toLocationId, locIds),
             inArray(inventoryTransactions.fromLocationId, locIds),
           ),
+          eq(inventoryTransactions.movementType, "pick"),
           gte(inventoryTransactions.createdAt, rangeStart),
           lt(inventoryTransactions.createdAt, rangeEnd),
         ),
       )
-      .limit(300);
+      .orderBy(inventoryTransactions.createdAt);
 
     const locationTxns = locationTxnsRaw.map((t) => {
       const matchedId = locIds.find((id) => id === t.toLocationId || id === t.fromLocationId);
-      const label = matchedId ? locMap.get(matchedId) || "" : "";
+      const label = matchedId ? rackMap.get(matchedId) || "" : "";
       return {
         ...t,
         locationLabel: displayLocationLabel(label) ?? label,

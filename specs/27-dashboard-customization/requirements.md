@@ -305,12 +305,14 @@ work as a completed movement.
 
 Occupancy SHALL retain the existing live `locations.max_cbm_capacity` and
 canonical stock-volume source, show used and total capacity in CBM, and provide
-zone-level progress against each zone's own summed location capacity with
-expandable zone details. Each zone SHALL also show its average configured
+Rack A–I progress against each rack's own summed location capacity with
+expandable rack details. Locations outside the managed A–I racks or in
+legacy/custom location groups SHALL not appear in this dashboard panel. Each rack SHALL also show its average configured
 location capacity and configured location count. CBM and m³ represent the same
 volume unit; use CBM in this dashboard so the display matches Location master
-data. The legacy `9999.9999` value SHALL be treated as unconfigured capacity,
-not a physical CBM limit; its location and occupied volume remain visible.
+data. Within Racks A–I, the legacy `9999.9999` value SHALL be treated as
+unconfigured capacity, not a physical CBM limit; its location and occupied
+volume remain visible.
 Neither chart nor KPI may use sample or guessed values.
 
 The new content SHALL be added after the protected row without changing that
@@ -328,6 +330,22 @@ the protected Current Work data and presentation remain unchanged.
   2026-12-28.
 - [x] Technical Lead — System, after source/authorization review,
   2026-12-28.
+
+### R18 — Calendar heatmap location activity (2026-12-29)
+
+The existing Calendar heatmap layout, navigation, date selection, and audit
+drawer presentation SHALL remain unchanged. Its Picks Velocity data SHALL
+include completed `pick` ledger transactions for active Storage locations in
+managed Racks A–I, grouped by rack and calendar day. It SHALL not choose an arbitrary
+subset of locations or count receiving, transfer, adjustment, or other
+non-pick movements as picks. The grid SHALL show one row per represented rack
+and use only actual ledger data; a zero means no matching completed picks in
+that rack for that day. Racks outside A–I and other location groups SHALL not
+be displayed.
+
+Approval: Product Owner User, explicit implementation request,
+2026-12-29. Technical/design sign-off: System after source review,
+2026-12-29.
 
 ## Acceptance criteria for pending amendment
 

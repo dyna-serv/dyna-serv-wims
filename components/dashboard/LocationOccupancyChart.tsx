@@ -68,7 +68,7 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
           </div>
         </div>
         <div className="min-w-0 flex-1 basis-36">
-          <p className="mb-2 text-[12px] font-semibold leading-4 text-text-grey">{showCapacityProgress ? "Zone capacity used" : "Largest zone allocations"}</p>
+          <p className="mb-2 text-[12px] font-semibold leading-4 text-text-grey">{showCapacityProgress ? "Rack capacity used" : "Largest zone allocations"}</p>
           {top.length ? <ul aria-label="Largest zone allocations" className="space-y-1.5 text-[12px] leading-4 text-text-grey">
             {top.map((zone) => <li key={zone.name}>
               <div className="flex items-center justify-between gap-2">
@@ -97,7 +97,7 @@ export function LocationOccupancyChart({ initialData, format = "donut", title = 
       <span className="flex items-center gap-1.5"><i aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-surface-light-grey ring-1 ring-border" />Available {number(Math.max(0, totalCapacity - totalUsed))} {unit}</span>
     </div>}
     {data.length > 0 && <details className="mt-3 border-t border-border pt-2 text-[12px] text-text-grey">
-      <summary className="cursor-pointer font-semibold text-brand-navy">All zones ({data.length})</summary>
+      <summary className="cursor-pointer font-semibold text-brand-navy">{showCapacityProgress ? `All racks (${data.length})` : `All zones (${data.length})`}</summary>
       {showCapacityProgress ? <ul className="mt-2 space-y-2">
         {sorted.map((zone) => {
           const zonePct = zone.cbmTotal > 0 ? Math.min(100, Math.round((zone.cbmUsed / zone.cbmTotal) * 100)) : 0;

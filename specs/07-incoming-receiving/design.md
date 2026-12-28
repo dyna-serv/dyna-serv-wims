@@ -68,9 +68,10 @@ while retaining the larger-screen spacing.
 
 ## Compact pending-pallet actions — 2026-12-29
 
-In the mobile batch pallet status list, pending-pallet buttons use a compact
-40px visible outline while retaining a 56px interactive hit area. Keep the
-Pending label readable and the action available for opening that pallet.
+In the mobile batch pallet status list, pending-pallet actions show the
+colored Pending text without a button outline or filled shape, while retaining
+a 56px interactive hit area. Keep the label readable and the action available
+for opening that pallet.
 Review guidance: Apple Human Interface Guidelines Buttons and Layout; local
 `/ui-ux-pro-max` touch-target and responsive-layout guidance. Apply these as
 accessible web patterns within the WIMS design system; do not claim

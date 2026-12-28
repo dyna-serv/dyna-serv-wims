@@ -358,12 +358,14 @@ represent completed movement, so queued or staged work does not appear as
 completed. It returns bounded daily facts for the current quarter and the UI
 groups them by the existing selected date horizon. Zone capacity and used CBM
 remain sourced from `locations.max_cbm_capacity` and the existing stock-volume
-calculation; progress is `used / zone capacity`. Zone totals sum the configured
-CBM from each location, and zone details show average configured CBM per
-location and the number of configured locations. Display CBM to match Location
-master data; this is the same physical volume as m³. The legacy `9999.9999`
-capacity sentinel is excluded from capacity totals and identified as
-unconfigured per zone; its locations and stock volume remain visible.
+calculation for active Storage locations in managed Racks A–I; progress is `used / rack
+capacity`. Rack totals sum the configured CBM from each location, and rack
+details show average configured CBM per location and the number of configured
+locations. Racks outside A–I and legacy/custom location groups are omitted from this
+dashboard panel without changing their Location records. Display CBM to match
+Location master data; this is the same physical volume as m³. The legacy
+`9999.9999` capacity sentinel is excluded from capacity totals and identified
+as unconfigured within Racks A–I.
 
 Accessibility and layout retain compact content-driven cards, named icon
 labels, text values alongside colored indicators, chart legend/tooltips,
@@ -387,3 +389,13 @@ adaptive layout, and accessible alternatives. Local `/ui-ux-pro-max`
 accessibility, responsive layout, typography/token, and data-visualization
 guidance was also reviewed. WIMS contracts and brand remain authoritative;
 this does not claim Apple-platform conformance.
+
+### Calendar heatmap activity source (2026-12-29)
+
+Keep the existing Calendar component and interactions. Its monthly grid is
+backed by completed `inventory_transactions` with `movement_type = 'pick'`,
+joined to active Storage locations whose rack is A–I. Resolve each matching
+location to its rack and aggregate pick transaction counts by rack and day.
+This keeps all supported racks represented without selecting an arbitrary
+location limit. The drawer continues to receive the matching actual pick
+records for its existing activity details.

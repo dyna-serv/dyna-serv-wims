@@ -237,7 +237,9 @@ and Calendar row in the untouched recommended office overview.
   exclude the documented `9999.9999` unconfigured-capacity sentinel from
   occupancy totals while retaining those zones and their occupied volume.
 - [x] Display configured location-capacity averages and location counts by
-  zone using the CBM unit from Location master data.
+  rack using the CBM unit from Location master data.
+- [x] Limit the overview occupancy details to managed Racks A–I, leaving all other
+  Location records unchanged.
 - [ ] Verify protected-region DOM/style equivalence, data-source semantics,
   unavailable and empty states, chart accessibility, and viewport behavior.
 
@@ -247,3 +249,20 @@ and Calendar row in the untouched recommended office overview.
   2026-12-28.
 - [x] Technical Lead — System, after source/authorization review,
   2026-12-28.
+
+## Calendar heatmap location activity amendment (2026-12-29)
+
+- [x] Use active Storage locations in managed Racks A–I, with one activity row per
+  represented rack; remove the arbitrary six-location selection.
+- [x] Count only completed `pick` ledger transactions in Picks Velocity.
+- [x] Preserve the Calendar layout, month navigation, date selection, and
+  existing audit drawer presentation.
+- [ ] Verify rack/day counts against seeded or live ledger records and confirm
+  all active supported racks are returned without unrelated racks.
+
+Approval: Product Owner User, explicit implementation request, 2026-12-29.
+Technical sign-off: System after source review, 2026-12-29.
+
+Correction from the Product Owner on 2026-12-29: Location Management has nine
+managed racks, A–I. The implemented and approved rack scope is A–I; the earlier
+A–E scope was mistaken and is superseded.

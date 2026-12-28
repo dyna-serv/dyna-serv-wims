@@ -1,5 +1,16 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2026-12-29 — Limit overview occupancy to Racks A–E
+
+The Overview Dashboard occupancy panel now shows only active Storage locations
+whose rack code is A, B, C, D, or E. It continues to use each included
+Location's configured CBM and current stock volume. Other Location records are
+unchanged and remain available in their existing management and operational
+surfaces.
+
+Product Owner approval: User, explicit instruction, 2026-12-29.
+System technical approval after live occupancy scope review, 2026-12-29.
+
 ## 2026-12-29 — Show Location CBM measurements in occupancy
 
 The overview occupancy panel uses each Location record's configured CBM value
@@ -5617,6 +5628,24 @@ and canonical data definitions remain authoritative.
 
 Product Owner approval: User, explicit implementation request, 2026-12-28.
 System technical approval: source and authorization review, 2026-12-28.
+
+## 2026-12-29 — Calendar heatmap rack activity source
+
+Corrected the approved Calendar heatmap data contract to remove its arbitrary
+six-location limit and count only completed pick movements for active Storage
+locations in Racks A–E. Activity is grouped by rack/day; the calendar controls
+and audit drawer remain unchanged. The change follows the user's explicit
+request to fix broken or misleading calendar activity.
+
+## 2026-12-29 — Correct dashboard rack scope to A–I
+
+The Product Owner clarified that Location Management contains nine managed
+racks, A–I. Correct the dashboard occupancy and Calendar heatmap scopes from
+A–E to A–I. Dashboard queries remain limited to active Storage locations in
+those managed racks; other Location records are unchanged.
+
+Product Owner approval: User, explicit correction, 2026-12-29.
+System technical approval: source review, 2026-12-29.
 
 ## 2026-12-28 — Receiving batch scans advance sequentially
 

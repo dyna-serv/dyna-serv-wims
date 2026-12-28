@@ -206,7 +206,7 @@ export function OverviewDashboardInsights({
         <LocationOccupancyChart initialData={hasReportingAccess ? occupancyData : undefined} showCapacityProgress />
       </div>
       {hasReportingAccess && occupancyData && <table className="sr-only">
-        <caption>Warehouse capacity by zone, in cubic meters</caption>
+        <caption>Warehouse capacity by rack, in CBM</caption>
         <thead><tr><th scope="col">Zone</th><th scope="col">Used capacity</th><th scope="col">Total capacity</th></tr></thead>
         <tbody>{occupancyData.map((zone) => <tr key={zone.name}><th scope="row">{zone.name}</th><td>{zone.cbmUsed}</td><td>{zone.cbmTotal}</td></tr>)}</tbody>
       </table>}
