@@ -85,7 +85,7 @@ export function DatePickerField({
           <CalendarDays size={18} aria-hidden="true" />
         </AriaButton>
       </div>
-      <Popover className="z-(--z-popover) mt-1 w-[min(24rem,calc(100vw-0.5rem))] max-w-[calc(100vw-0.5rem)] rounded-xl border border-border bg-surface p-1.5 shadow-elevation-2 sm:p-3">
+      <Popover className="z-(--z-menu) mt-1 w-[min(24rem,calc(100vw-0.5rem))] max-w-[calc(100vw-0.5rem)] rounded-xl border border-border bg-surface p-1.5 shadow-elevation-2 sm:p-3">
         <Dialog aria-label={placeholder} className="outline-hidden">
           <Calendar className="w-full" aria-label={placeholder}>
             <header className="mb-2 flex items-center justify-between gap-2">
