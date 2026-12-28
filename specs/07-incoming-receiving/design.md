@@ -93,6 +93,11 @@ same Pallet ID; location and carton count come from current saved allocations.
 Individual print actions target one label; Print All Labels prints every label
 in the staged receiving batch.
 
+Keep the on-screen label preview and its Contents section unchanged. Print
+styles hide the brand heading and Contents section so the physical label shows
+only the shared QR, Pallet ID, and location. Individual and all-label printing
+use the same output.
+
 After a matching QR scan, show all destination/carton totals grouped by
 location and require explicit physical allocation confirmation before server
 commit. The existing command still revalidates every saved allocation and

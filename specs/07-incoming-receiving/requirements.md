@@ -50,6 +50,11 @@ each shows its location and the total cartons stored there. Staff can print one
 location label or all labels. Label details come from current saved allocations
 so edited locations/counts update labels without changing QR identity.
 
+The on-screen label preview continues to show pallet contents for review. The
+printed label output contains only the QR code, Pallet ID, and location; it
+omits the brand heading and item/lot/carton contents. This output-only rule
+applies equally to individual-label and print-all actions.
+
 When the shared QR is scanned, show the Pallet ID and all assigned locations
 with their carton quantities. Require the receiver to attest that the displayed
 location allocations match the physical placement before commit. This does not

@@ -55,7 +55,7 @@
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    justify-content: space-between !important;
+    justify-content: center !important;
     gap: 1mm !important;
     width: 49.5mm !important;
     height: 49.5mm !important;
@@ -76,10 +76,9 @@
     break-after: auto !important;
   }
 
-  .pallet-label-print-brand {
-    margin: 0 !important;
-    font-size: 6pt !important;
-    line-height: 7pt !important;
+  .pallet-label-print-brand,
+  .pallet-label-print-contents {
+    display: none !important;
   }
 
   body[data-pallet-label-print-mode="single"] .pallet-label-print-card:not([data-print-target="true"]) {
@@ -121,36 +120,4 @@
     line-height: 8pt !important;
   }
 
-  .pallet-label-print-cartons {
-    margin: 0 !important;
-    font-size: 6pt !important;
-    line-height: 7pt !important;
-  }
-
-  .pallet-label-print-contents {
-    flex: 1 1 auto !important;
-    align-self: stretch !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 1mm 0 0 !important;
-    overflow: hidden !important;
-    text-align: left !important;
-  }
-
-  .pallet-label-print-contents-heading {
-    margin: 0 0 0.5mm !important;
-    font-size: 5.5pt !important;
-    line-height: 6pt !important;
-  }
-
-  .pallet-label-print-content-row {
-    margin: 0 0 0.5mm !important;
-    overflow-wrap: anywhere !important;
-    font-size: 5pt !important;
-    line-height: 1.05 !important;
-  }
-
-  .pallet-label-print-content-row > p {
-    margin: 0 !important;
-  }
 }

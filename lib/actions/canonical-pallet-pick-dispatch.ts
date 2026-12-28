@@ -17,7 +17,7 @@ import { validateCreateRequest } from "@/lib/approval/request-validation";
 import { pallets } from "@/lib/db/schema/pallets";
 import { palletContents, palletEvents } from "@/lib/db/schema/mixed_pallet_receiving";
 import { locations } from "@/lib/db/schema/locations";
-import { palletAllocationMovements } from "@/lib/db/schema/pallet_allocations";
+import { palletAllocationMovements, palletLocationAllocations } from "@/lib/db/schema/pallet_allocations";
 import { outboundPalletStagingContents } from "@/lib/db/schema/outbound-staged-content";
 import { isOutboundSourceCartonCountConserved, remainingPickableCartons } from "@/lib/withdrawal/pallet-pick-conservation";
 import { evaluatePalletPickReadiness } from "@/lib/withdrawal/pallet-pick-readiness";
@@ -272,15 +272,25 @@ export async function recordCanonicalPalletPick(
     const txResult = await withRlsTransaction(deps, async (tx) => {
       const db = tx.db as Db;
       const rows = await db.select({ allocation: palletPickAllocations, listStatus: pickLists.status, pausedAt: pickLists.pausedAt,
-        pallet: pallets, content: palletContents, locationActive: locations.isActive })
+        pallet: pallets, content: palletContents, locationActive: locations.isActive,
+        locationAllocationId: palletLocationAllocations.id,
+        legacyDirectLocation: sql<boolean>`(${pallets.locationId} = ${palletPickAllocations.sourceLocationId} AND NOT EXISTS (
+          SELECT 1 FROM pallet_location_allocations existing_location
+          WHERE existing_location.pallet_uuid = ${pallets.id}
+        ))` })
         .from(palletPickAllocations)
         .innerJoin(pickListItems, eq(pickListItems.id, palletPickAllocations.pickListItemId))
         .innerJoin(pickLists, eq(pickLists.id, pickListItems.pickListId))
         .innerJoin(pallets, eq(pallets.id, palletPickAllocations.sourcePalletId))
         .innerJoin(locations, eq(locations.id, palletPickAllocations.sourceLocationId))
         .innerJoin(palletContents, eq(palletContents.id, palletPickAllocations.palletContentId))
+        .leftJoin(palletLocationAllocations, and(
+          eq(palletLocationAllocations.palletUuid, pallets.id),
+          eq(palletLocationAllocations.palletContentId, palletContents.id),
+          eq(palletLocationAllocations.locationId, palletPickAllocations.sourceLocationId),
+        ))
         .where(and(eq(palletPickAllocations.id, input.allocationId), eq(pickListItems.pickListId, input.pickListId)))
-        .limit(1).for("update");
+        .limit(1).for("update", { of: [palletPickAllocations, palletContents, pallets] });
       const row = rows[0];
       if (!row) return fail("allocation_not_found", "This source pallet is not assigned to the pick list.", "Refresh the pick list or ask a supervisor to review the source allocation.");
       if (row.listStatus !== "for_picking" && row.listStatus !== "needs_revision") return fail("invalid_transition", "This Pick List is not open for picking.", "Wait for picking approval or review its current approval status.");
@@ -310,7 +320,8 @@ export async function recordCanonicalPalletPick(
       if (priorResult) return priorResult;
       if (row.pausedAt) return fail("pick_list_paused", "This pick list is paused. No pick quantity was recorded.", "Resume the pick list before continuing.");
       if ((row.listStatus !== "for_picking" && row.listStatus !== "needs_revision") || !["reserved", "short"].includes(String(a.status))) return fail("invalid_transition", "This source allocation is no longer awaiting a pick.", "Refresh to load the current allocation and exception status.");
-      if (row.pallet.status !== "active" || row.pallet.locationId !== a.sourceLocationId || row.locationActive !== true) return fail("source_unavailable", "The reserved pallet is no longer active at its listed position.", "Stop picking this allocation and ask a supervisor to review the source.");
+      const sourceLocationIsCommitted = row.locationAllocationId != null || row.legacyDirectLocation === true;
+      if (row.pallet.status !== "active" || !sourceLocationIsCommitted || row.locationActive !== true) return fail("source_unavailable", "The reserved pallet is no longer active at its listed position.", "Stop picking this allocation and ask a supervisor to review the source.");
       const remainingAllocation = remainingPickableCartons(Number(a.cartonsReserved), Number(a.cartonsPicked), Number(a.cartonsReleased ?? 0));
       if (remainingAllocation === null) return fail("allocation_not_conserved", "The source allocation has invalid picked and released carton totals.", "Keep this pick list blocked and ask a supervisor to review its history.");
       if (input.actualCartons > remainingAllocation) return fail("quantity_exceeds_allocation", "The counted quantity exceeds the remaining reservation.", "Enter no more than the remaining assigned cartons.");

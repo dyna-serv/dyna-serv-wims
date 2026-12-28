@@ -4,6 +4,14 @@ Status: Approved
 Historical incoming import tasks are amended by [amendment-historical-import.md](amendment-historical-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-12-17
 
+## Print-only pallet label contents removal — 2026-12-28 (Approved)
+
+- [x] Preserve the on-screen label preview and Step 3 workflow.
+- [x] Hide the brand heading and item/lot/carton Contents only in print output.
+- [x] Keep the QR, Pallet ID, and location on both individual and print-all labels.
+- [x] Product/Operations Lead approval — User, explicit instruction, 2026-12-28.
+- [x] Technical approval — System standing approval convention, 2026-12-28.
+
 ## Per-location label scans and split pallet monitoring — 2026-12-28 (Approved)
 
 - [x] Require one matching shared Pallet ID scan per distinct saved destination, with visible progress and a server-side count check before the existing atomic placement.
