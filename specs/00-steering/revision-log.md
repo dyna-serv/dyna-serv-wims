@@ -9,6 +9,12 @@ revalidates and reserves the exact selected locations. Alternate lot/batch
 quantities still require the existing approval path. No schema change or
 existing inventory rewrite is required.
 
+The Stock View source preview also resolves split pallet contents from their
+committed per-location allocation rows, accounting for allocation movements and
+outstanding pick reservations. This prevents `pallets.location_id = NULL` on a
+split pallet from falsely blocking Pick List creation for otherwise traceable
+stock.
+
 Product Owner approval: explicit instruction, 2026-12-28. System standing
 technical approval convention applies.
 

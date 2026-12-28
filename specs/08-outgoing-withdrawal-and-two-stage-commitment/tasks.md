@@ -8,6 +8,9 @@ convention.
 
 - [x] Compare FIFO/FEFO selection totals by lot/batch so a location split in
       the same batch does not request supervisor override.
+- [x] Resolve split-pallet source traceability and available cartons from
+      committed per-location allocations, movements, and outstanding picks;
+      retain the direct-location fallback for legacy pallets.
 - [x] Reserve the exact selected location quantities after server-side
       availability, eligibility, and whole-box checks.
 - [x] Keep alternate lot/batch selection on the existing FIFO/FEFO approval

@@ -334,6 +334,13 @@ selected locations after checking their current capacity and availability. A
 selection that changes the lot/batch quantity away from the authoritative
 FIFO/FEFO plan still requires the existing supervisor approval.
 
+For pickability and pallet traceability, stock split across locations SHALL
+resolve source Pallet IDs and available cartons from committed
+`pallet_location_allocations`, subtracting recorded movements and active pick
+reservations for each content/location pair. A null `pallets.location_id` on a
+split pallet SHALL NOT make its allocated stock appear to have missing source
+records.
+
 Product Owner approval: User, explicit instruction, 2026-12-28. System
 standing technical approval convention applies.
 

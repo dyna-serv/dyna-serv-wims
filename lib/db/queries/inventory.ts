@@ -88,16 +88,42 @@ export async function listStockView(db: DbLike, options: { includePalletSources?
             'palletId', source.pallet_id, 'availableCartons', source.available_cartons
           ) ORDER BY source.created_at, source.pallet_id), '[]'::jsonb)
           FROM (
-            SELECT p.pallet_id, p.created_at,
-              pc.remaining_carton_count - coalesce((
-                SELECT sum(greatest(0, a.cartons_reserved - a.cartons_picked))
+            SELECT p.id AS pallet_uuid, p.pallet_id, p.created_at,
+              sum(greatest(pla.carton_count
+                - coalesce((
+                    SELECT sum(m.cartons_removed)
+                    FROM public.pallet_allocation_movements m
+                    WHERE m.pallet_content_id = pc.id AND m.location_id = pla.location_id
+                  ), 0)
+                - coalesce((
+                    SELECT sum(greatest(0, a.cartons_reserved - a.cartons_picked - a.cartons_released))
+                    FROM public.pallet_pick_allocations a
+                    WHERE a.pallet_content_id = pc.id AND a.source_location_id = pla.location_id
+                      AND a.status IN ('reserved','picked','short')
+                  ), 0), 0))::int AS available_cartons
+            FROM public.pallet_location_allocations pla
+            JOIN public.pallet_contents pc ON pc.id = pla.pallet_content_id
+            JOIN public.pallets p ON p.id = pla.pallet_uuid
+            WHERE pc.lot_id = ${lots.id} AND pc.item_id = ${items.id}
+              AND pla.location_id = ${locations.id} AND p.status = 'active'
+              AND pc.spq_snapshot = ${items.spq}
+            GROUP BY p.id, p.pallet_id, p.created_at
+            UNION ALL
+            SELECT p.id AS pallet_uuid, p.pallet_id, p.created_at,
+              sum(pc.remaining_carton_count - coalesce((
+                SELECT sum(greatest(0, a.cartons_reserved - a.cartons_picked - a.cartons_released))
                 FROM public.pallet_pick_allocations a
                 WHERE a.pallet_content_id = pc.id AND a.status IN ('reserved','picked','short')
-              ), 0) AS available_cartons
+              ), 0))::int AS available_cartons
             FROM public.pallet_contents pc JOIN public.pallets p ON p.id = pc.pallet_id
             WHERE pc.lot_id = ${lots.id} AND pc.item_id = ${items.id}
               AND p.location_id = ${locations.id} AND p.status = 'active'
+              AND NOT EXISTS (
+                SELECT 1 FROM public.pallet_location_allocations pla
+                WHERE pla.pallet_uuid = p.id
+              )
               AND pc.spq_snapshot = ${items.spq}
+            GROUP BY p.id, p.pallet_id, p.created_at
           ) source WHERE source.available_cartons > 0
         )`,
       } : {}),

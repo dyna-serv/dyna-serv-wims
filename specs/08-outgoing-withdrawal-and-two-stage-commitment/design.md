@@ -468,6 +468,13 @@ current allocation plan, then reserve the exact selected location rows after
 revalidating availability and eligibility. Selecting stock from a later lot or
 batch still follows the existing override approval path.
 
+Stock View pallet-source previews resolve split pallet contents through
+`pallet_location_allocations` for the selected location, then subtract that
+location's recorded allocation movements and outstanding pick reservations.
+The parent pallet's nullable `location_id` is not authoritative for split
+location traceability; direct-location legacy pallets remain supported when
+they have no committed location-allocation rows.
+
 Product Owner approval: User, explicit instruction, 2026-12-28. System
 standing technical approval convention applies.
 
