@@ -22,8 +22,10 @@ Specs 01, 02, 06, 11, 18, 23, and 24. WRR lines own expected item quantities. `r
 
 On mobile WRR cards, the Begin Receiving and Cancel controls use the same
 44px visible height and compact horizontal padding so their edges align in
-the action row. Preserve the 44px minimum interactive target and the existing
-desktop sizing. Review guidance: Apple Human Interface Guidelines Buttons
+the action row beside the Created date. Keep these three items on one row,
+with compact button labels and no wrapping between the two actions. Preserve
+the 44px minimum interactive target and the existing desktop sizing. Review
+guidance: Apple Human Interface Guidelines Buttons
 (consistent sizing for adjacent controls) and Accessibility; local
 `/ui-ux-pro-max` touch-target, responsive-layout, and stable-interaction
 guidance. Apply these as accessible web patterns within the WIMS design
@@ -48,6 +50,21 @@ below this pair. Review guidance: Apple Human Interface Guidelines Buttons
 and Layout; local `/ui-ux-pro-max` responsive-layout and touch-target
 guidance. Apply these as accessible web patterns within the WIMS design
 system; do not claim Apple-platform conformance.
+
+## WRR line date entry — 2026-12-28
+
+Manufacturing and expiry dates in the WRR line form use editable date
+segments without the nonfunctional calendar button or popover. Keep calendar
+controls available in other shared date-picker surfaces unless separately
+changed.
+
+## Mobile shipment progress summary — 2026-12-28
+
+Keep the shipment allocation count, staged-pallet count, remaining cartons,
+and accessible progress bar in a compact mobile summary. Place the allocated
+count beside the heading when space permits and combine the two secondary
+counts on one line with wrapping at narrow widths. Use tighter mobile padding
+while retaining the larger-screen spacing.
 
 ## Data and validation rules
 

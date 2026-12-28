@@ -32,6 +32,7 @@ export function DatePickerField({
   min,
   max,
   compact = false,
+  showCalendarButton = true,
 }: {
   id: string;
   name: string;
@@ -44,6 +45,7 @@ export function DatePickerField({
   min?: string;
   max?: string;
   compact?: boolean;
+  showCalendarButton?: boolean;
   /** @deprecated React Aria Popover handles viewport placement automatically. */
   fitViewport?: boolean;
   surface?: "office" | "floor";
@@ -78,14 +80,14 @@ export function DatePickerField({
         >
           {(segment) => <DateSegment segment={segment} className="rounded-sm px-0.5 outline-hidden focus:bg-primary/10 focus:text-text-primary" />}
         </DateInput>
-        <AriaButton
+        {showCalendarButton && <AriaButton
           aria-label="Open calendar"
           className={`grid shrink-0 place-items-center rounded-lg text-text-secondary outline-hidden hover:bg-surface-light-grey focus-visible:ring-2 focus-visible:ring-primary ${surface === "floor" ? "min-h-14 min-w-14" : "min-h-11 min-w-11"}`}
         >
           <CalendarDays size={18} aria-hidden="true" />
-        </AriaButton>
+        </AriaButton>}
       </div>
-      <Popover className="z-(--z-menu) mt-1 w-[min(24rem,calc(100vw-0.5rem))] max-w-[calc(100vw-0.5rem)] rounded-xl border border-border bg-surface p-1.5 shadow-elevation-2 sm:p-3">
+      {showCalendarButton && <Popover className="z-(--z-menu) mt-1 w-[min(24rem,calc(100vw-0.5rem))] max-w-[calc(100vw-0.5rem)] rounded-xl border border-border bg-surface p-1.5 shadow-elevation-2 sm:p-3">
         <Dialog aria-label={placeholder} className="outline-hidden">
           <Calendar className="w-full" aria-label={placeholder}>
             <header className="mb-2 flex items-center justify-between gap-2">
@@ -107,7 +109,7 @@ export function DatePickerField({
             </CalendarGrid>
           </Calendar>
         </Dialog>
-      </Popover>
+      </Popover>}
     </DatePicker>
   );
 }

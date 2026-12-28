@@ -581,3 +581,17 @@ HIG topics reviewed: Feedback, Pickers, Buttons, Text Fields, Layout, and
 Accessibility. Apply as accessible web patterns, preserving product behavior.
 
 Approval: Product Owner User and System, 2026-12-18, per linked amendment.
+
+## Mobile floor tab active state — 2026-12-29
+
+Keep the existing floating pill dimensions, placement, and shadow. Give the
+active destination a compact soft-blue icon tile with a navy icon; inactive
+icons stay muted gray-blue and receive a subtle hover fill. Remove the
+selected-item outline/shadow, retain the full touch target and a distinct
+visible keyboard-focus ring, and use brief color/background transitions that
+respect reduced motion. Resolve the selected item from the current pathname,
+including nested work-area routes.
+
+HIG topics reviewed: Tab Bars, Focus and Selection, Layout, and Accessibility.
+Apply these as accessible web patterns within the WIMS design system; do not
+claim Apple-platform conformance.

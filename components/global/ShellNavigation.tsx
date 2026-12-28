@@ -382,12 +382,14 @@ function NavLink({
         onClick={onNavigate}
         title={label}
         className={`group relative flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-lg px-1 py-1
-          font-label tracking-normal transition-[transform,color,background-color] duration-200 ease-out
-          active:scale-[0.94] active:opacity-75 hover:bg-primary/5
-          focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none
-          ${isActive ? "bg-primary/8 text-primary-hover shadow-nav-selected" : "text-text-secondary"}`}
+          font-label tracking-normal text-text-secondary transition-colors duration-200 ease-out
+          active:opacity-75 focus:outline-hidden motion-reduce:transition-none`}
       >
-        <Icon size={floorIconSize} strokeWidth={2.25} className="shrink-0 transition-transform duration-200 ease-out group-active:scale-90 motion-reduce:transition-none" aria-hidden="true" />
+        <span
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-[background-color,color,box-shadow] duration-200 ease-out motion-reduce:transition-none group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface ${isActive ? "bg-primary/10 text-brand-navy" : "bg-transparent text-text-secondary group-hover:bg-primary/5 group-hover:text-brand-navy"}`}
+        >
+          <Icon size={floorIconSize} strokeWidth={2.25} className="shrink-0" aria-hidden="true" />
+        </span>
       </Link>
     );
   }

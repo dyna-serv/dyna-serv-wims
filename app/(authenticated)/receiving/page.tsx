@@ -347,7 +347,7 @@ async function ReceiveTab({
                 key={row.id}
                 className="rounded-2xl border border-slate-200/80 bg-surface-white p-4 transition-all duration-150 hover:border-slate-300 hover:shadow-xs"
               >
-                <div className="grid items-center gap-4 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-4 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand-navy border border-blue-200/60">
                     <Truck size={20} aria-hidden="true" />
                   </div>
@@ -370,21 +370,22 @@ async function ReceiveTab({
                       {row.vendorPartyName ?? row.vendorPartyId} · <span className="font-mono font-normal text-text-secondary">{FLOW_LABELS[row.flowType] ?? row.flowType}</span>
                     </p>
                   </div>
-                  <div className="md:text-right">
-                    <p className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Created</p>
-                    <p className="mt-0.5 font-mono text-body-sm font-semibold text-text-primary">
-                      {formatDate(row.createdAt, formatPreferences)}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="col-span-2 flex min-w-0 items-end justify-between gap-2 md:contents">
+                    <div className="shrink-0 md:text-right">
+                      <p className="font-label text-label-xs font-bold uppercase tracking-wider text-text-grey">Created</p>
+                      <p className="mt-0.5 font-mono text-body-sm font-semibold text-text-primary">
+                        {formatDate(row.createdAt, formatPreferences)}
+                      </p>
+                    </div>
+                    <div className="flex min-w-0 flex-nowrap justify-end gap-1.5">
                     <Link
                       href={`/receiving/${row.id}/receive`}
-                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-3 text-base font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all md:min-h-12 md:px-4"
+                      className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl bg-brand-navy px-2.5 text-sm font-bold text-white hover:bg-brand-navy/90 active:scale-98 transition-all md:min-h-12 md:px-4 md:text-base"
                     >
                       Begin Receiving
                     </Link>
                     {canCancel && <details className="relative">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl border border-rose-300 px-3 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-50">Cancel</summary>
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center whitespace-nowrap rounded-xl border border-rose-300 px-2.5 font-label text-label-xs font-bold text-rose-700 hover:bg-rose-50">Cancel</summary>
                       <div className="absolute right-0 top-full z-20 mt-2 w-64 rounded-xl border border-rose-200 bg-white p-3 text-left shadow-lg">
                         <p className="text-xs text-slate-700">Cancel this WRR? It will remain in audit history and leave the active queue.</p>
                         <form action={handleCancel} className="mt-2">
@@ -393,6 +394,7 @@ async function ReceiveTab({
                         </form>
                       </div>
                     </details>}
+                  </div>
                   </div>
                 </div>
               </article>
