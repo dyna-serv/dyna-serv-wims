@@ -82,14 +82,30 @@ number of additional locations in its compact row. Expanded details must show
 each current location and its live carton count, so a 40-carton pallet split
 evenly across two locations shows 20 cartons at each. A committed split
 allocation must not be labeled Placement pending. No schema change is required.
+
+#### Approved amendment — sequential scan-to-place Receiving batch (2026-12-28)
+
+In Step 4, each successful scan of a staged pallet's shared Pallet ID is the
+physical verification for one of its saved location labels. Count one scan per
+distinct saved destination and show progress while a pallet needs more than
+one scan. A scan that identifies a different staged pallet in the same WRR
+counts as that pallet's first scan; do not ask the operator to scan that QR a
+second time after opening its page. When the required scans for a pallet are
+complete, commit that pallet through the existing atomic placement command and
+advance to the next staged pallet. After the last pallet is committed, show the
+confirmed completion state. Remove the separate location-verification
+checkbox; matching scans of the required location-specific labels provide
+that confirmation. Preserve expiry review, authorization, capacity,
+idempotency, exact allocation revalidation, and quantity conservation.
+
 ### R4. Label, scan, and atomic placement
 
 1. After manifest and destination allocations are finalized, the server issues one unique, never-reused Pallet ID for the logical pallet. The physical QR payload is only that ID. Print compact 2×2-inch location-specific label copies with the same QR/ID and their own location/carton details.
-2. Staff print, attach, and inspect the location label, then scan the shared Pallet ID. The system presents expected/scanned identities and every location/carton allocation for explicit physical confirmation.
+2. Staff print, attach, and inspect the location label, then scan the shared Pallet ID. A matching scan for each distinct saved destination provides physical confirmation; show expected/scanned identities and every location/carton allocation while scans are in progress.
 3. The command rechecks authorization, WRR and item/lot consistency, expected/actual/discrepancy state, SPQ conversion, location eligibility/capacity, current versions, idempotency, and quantity conservation.
 4. Successful placement atomically creates/activates the pallet and manifest, updates lot/location balances, posts immutable inventory transactions/events, and marks the draft committed. No available-stock success appears before server confirmation.
 5. Wrong, duplicate, stale, retired Pallet ID scans or unconfirmed/mismatched location allocations do not mutate stock. Retry uses the same idempotency identity and returns the original confirmed result.
-6. Printed labels or scanned observations alone never imply a stock commit.
+6. A complete set of matching scans for the saved locations authorizes the existing atomic placement command; incomplete or mismatched scans never imply a stock commit.
 
 7. An authorized receiver can discard a staged pallet with an immutable
    release record. Its cartons return to WRR availability without posting

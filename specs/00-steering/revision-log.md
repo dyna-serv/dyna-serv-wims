@@ -5581,3 +5581,18 @@ design plan and semantic web patterns.
 
 Product Owner approval: User, explicit implementation request, 2026-12-28.
 System standing technical approval convention applies.
+
+## 2026-12-28 — Receiving batch scans advance sequentially
+
+The Product Owner clarified the Step 4 scan loop: scanning any staged Pallet
+ID opens that pallet and counts as its first matching location-label scan.
+Once all distinct destination labels for a pallet are scanned, the existing
+atomic placement runs and the workflow advances to the next staged pallet.
+The separate location-verification checkbox is removed; scan progress and
+per-pallet statuses remain visible. Expiry review and server-side
+authorization, capacity, allocation, idempotency, and quantity checks remain.
+
+Reviewed current Apple HIG [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback) and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) topics for immediate scan progress, predictable reading/focus order, and visible text status. The local `/ui-ux-pro-max` skill was not listed in the available skill catalog; applied the approved WIMS design plan and accessible web patterns.
+
+Product Owner approval: User, explicit implementation request, 2026-12-28.
+System standing technical approval convention applies.

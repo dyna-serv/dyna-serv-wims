@@ -54,10 +54,16 @@ describe("PalletQrScanInput", () => {
     expect(screen.getByText(/pallet.*verified/i)).toBeInTheDocument();
   });
 
-  it("hides pallet details after a matching scan and waits for explicit placement confirmation", async () => {
+  it("keeps scanning when the matching ID still needs another destination-label scan", () => {
+    render(<PalletQrScanInput palletId="DSGC-PLT-20261215-000001" initialValue="DSGC-PLT-20261215-000001" isVerified={false} />);
+    expect(screen.getByRole("textbox", { name: "Pallet" })).toBeInTheDocument();
+    expect(screen.queryByText(/pallet verified/i)).not.toBeInTheDocument();
+  });
+
+  it("hides the scanner after the parent confirms all required label scans", async () => {
     const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
-    render(<form><PalletQrScanInput palletId="DSGC-PLT-20261215-000001" initialValue="dsgc-plt-20261215-000001" /></form>);
-    expect(screen.getByRole("status")).toHaveTextContent(/confirm placement/i);
+    render(<form><PalletQrScanInput palletId="DSGC-PLT-20261215-000001" initialValue="dsgc-plt-20261215-000001" isVerified /></form>);
+    expect(screen.getByRole("status")).toHaveTextContent(/required location-label scans are recorded/i);
     expect(screen.queryByLabelText("Pallet details")).not.toBeInTheDocument();
     expect(submit).not.toHaveBeenCalled();
   });

@@ -4,8 +4,8 @@ import { useRef, useState } from "react";
 import { ReceivingCameraScanner } from "../../../_components/ReceivingCameraScanner";
 import { normalisePalletId } from "@/lib/receiving/loop-rules";
 
-export function PalletQrScanInput({ palletId, initialValue = "" }: { palletId: string; initialValue?: string }) {
-  const verified = normalisePalletId(initialValue) === normalisePalletId(palletId);
+export function PalletQrScanInput({ palletId, initialValue = "", isVerified }: { palletId: string; initialValue?: string; isVerified?: boolean }) {
+  const verified = isVerified ?? (normalisePalletId(initialValue) === normalisePalletId(palletId));
   const [value, setValue] = useState(initialValue);
   const [scanAttempted, setScanAttempted] = useState(Boolean(initialValue) && !verified);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -29,7 +29,7 @@ export function PalletQrScanInput({ palletId, initialValue = "" }: { palletId: s
             <p id="pallet-qr-help" className="font-body text-body-md text-text-grey">Scan any pallet in this WRR. The system will identify it and open the matching pallet automatically.</p>
           </>
         )}
-        {verified && <p role="status" aria-live="polite" className="font-body text-body-md font-semibold text-status-success-strong">Pallet ID matched. Confirm placement to finish receiving this pallet.</p>}
+        {verified && <p role="status" aria-live="polite" className="font-body text-body-md font-semibold text-status-success-strong">All required location-label scans are recorded. Review the message below and retry placement.</p>}
       </header>
       {!verified && <>
         <input

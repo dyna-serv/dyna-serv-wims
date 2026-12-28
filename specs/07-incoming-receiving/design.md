@@ -135,6 +135,21 @@ retain a visible text status rather than relying on color). Use semantic web
 text within the approved WIMS floor workflow. The local `/ui-ux-pro-max` skill
 was not present in this session's available skill catalog.
 
+## Sequential scan-to-place Receiving batch — 2026-12-28
+
+Step 4 is a sequential scan loop. Scan any staged pallet ID to open the
+matching pallet and count that same scan as its first location-label
+verification. Require one matching scan per distinct saved destination. When
+the final required label is scanned, call the existing atomic placement
+command with the saved allocation snapshot and advance to the next staged
+pallet. The final pallet returns to the confirmed completion state. The
+per-pallet status list remains a read-only progress view; remove the separate
+location-verification checkbox. Expiry review remains an explicit recovery
+step. Keep all server-side location, authorization, quantity, and idempotency
+checks authoritative.
+
+Review guidance: current Apple HIG [Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback) and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) (give immediate, clear scan progress and outcome; preserve a predictable reading and focus order; make status legible without color alone). Apply accessible web patterns within the approved WIMS floor workflow. The local `/ui-ux-pro-max` skill was not present in this session's available skill catalog.
+
 ## Receiving navigation and final-step QR visibility — 2026-12-26
 
 Hide Back controls on the Step 1 grouping and Step 2 location-assignment

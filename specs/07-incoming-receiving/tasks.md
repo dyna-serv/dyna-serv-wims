@@ -4,6 +4,14 @@ Status: Approved
 Historical incoming import tasks are amended by [amendment-historical-import.md](amendment-historical-import.md); original task status/sign-offs remain unchanged.
 Updated: 2026-12-17
 
+## Sequential scan-to-place Receiving batch — 2026-12-28 (Approved)
+
+- [x] Count the scan that identifies a different staged pallet as that pallet's first location-label scan; do not require a duplicate scan after routing.
+- [x] Auto-commit through the existing atomic placement command when all required destination-label scans for a pallet are complete, then advance to the next staged pallet.
+- [x] Remove the separate location-verification checkbox while preserving expiry review and all server-side commit checks.
+- [x] Product/Operations Lead approval — User, explicit implementation request, 2026-12-28.
+- [x] Technical approval — System standing approval convention, 2026-12-28.
+
 ## Batch pallet location summary — 2026-12-28 (Approved)
 
 - [x] Show the saved destination label or labels beside Completed pallets in the Step 2 batch list.
