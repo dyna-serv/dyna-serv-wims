@@ -259,6 +259,7 @@ function makeWithdrawalDb(
   selectRows: unknown[][] = [],
   cartonQueue: AnyRecord[][] = [],
   sourceLocationRows: AnyRecord[] = [],
+  sourcePalletRows?: AnyRecord[],
 ) {
   // Each inventory_units select (one per commit line) consumes the next entry in
   // cartonQueue. The following carton update returns those same rows, as the
@@ -317,7 +318,7 @@ function makeWithdrawalDb(
           return makeSelectChain([], forCalls);
         }
         if (tableName === "pallet_contents") {
-          return makeSelectChain([{
+          return makeSelectChain(sourcePalletRows ?? [{
             palletUuid: "source-pallet-uuid-1", palletId: "PAL-0001", createdAt: new Date("2026-08-01T00:00:00Z"),
             contentId: "pallet-content-uuid-1", contentCartons: 20, contentQty: 100,
             contentCartonsRemaining: 20, spqSnapshot: 5,
@@ -691,6 +692,39 @@ describe("commitWithdrawal — success (R5.1, R5.3, design.md §6)", () => {
 
     expect(result.ok).toBe(true);
     expect(db.insert).toHaveBeenCalled();
+  });
+
+  it("reserves a split pallet source from the exact selected location", async () => {
+    const selectedLocation = "loc-uuid-2";
+    const db = makeWithdrawalDb(
+      [],
+      [[allocationRow({ locationId: selectedLocation, locationLabel: "A05-2", qtyRemaining: 200 })]],
+      [cartonRows(2, selectedLocation)],
+      [],
+      [{
+        palletUuid: "split-pallet-uuid-1",
+        palletId: "DSGC-PLT-20261228-000051",
+        createdAt: new Date("2026-12-28T00:00:00Z"),
+        contentId: "split-pallet-content-uuid-1",
+        contentCartons: 20,
+        contentQty: 100,
+        contentCartonsRemaining: 20,
+        spqSnapshot: 5,
+      }],
+    );
+    const input = validCommitInput();
+    input.lines[0].locationId = selectedLocation;
+
+    const result = await commitWithdrawal(supervisorResolver(), input, mockRlsDeps(db).deps);
+
+    expect(result.ok).toBe(true);
+    expect(db._inserted).toContainEqual(expect.objectContaining({
+      sourceLocationId: selectedLocation,
+      sourcePalletId: "split-pallet-uuid-1",
+      palletContentId: "split-pallet-content-uuid-1",
+      cartonsReserved: 2,
+      quantityReserved: 10,
+    }));
   });
 
   it("uses the exact alternate pallet only when an approval reference is supplied", async () => {

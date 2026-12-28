@@ -50,6 +50,7 @@ import { approvalRequests } from "@/lib/db/schema/approvals";
 import { notifyPendingApproval } from "@/lib/notifications/approval-pending";
 import { expireWorkflowAudienceNotice, notifyGlobalCapabilityAudience } from "@/lib/notifications/capability-audience";
 import { pallets } from "@/lib/db/schema/pallets";
+import { palletAllocationMovements, palletLocationAllocations } from "@/lib/db/schema/pallet_allocations";
 import { parties, partyRoles, partyFlowRelationships } from "@/lib/db/schema/parties";
 import {
   listOutgoingLedger as queryListOutgoingLedger,
@@ -810,19 +811,43 @@ export async function commitWithdrawal(
       const sources = (await db.select({
         palletUuid: pallets.id, palletId: pallets.palletId, createdAt: pallets.createdAt,
         contentId: palletContents.id, contentCartons: palletContents.cartonCount,
-        contentQty: palletContents.remainingQuantity, contentCartonsRemaining: palletContents.remainingCartonCount, spqSnapshot: palletContents.spqSnapshot,
+        contentQty: palletContents.remainingQuantity,
+        contentCartonsRemaining: sql<number>`CASE WHEN ${palletLocationAllocations.id} IS NOT NULL THEN GREATEST(
+          ${palletLocationAllocations.cartonCount} - COALESCE((
+            SELECT SUM(${palletAllocationMovements.cartonsRemoved})
+            FROM ${palletAllocationMovements}
+            WHERE ${palletAllocationMovements.palletContentId} = ${palletContents.id}
+              AND ${palletAllocationMovements.locationId} = ${line.locationId}
+          ), 0), 0)
+          ELSE ${palletContents.remainingCartonCount}
+        END`,
+        spqSnapshot: palletContents.spqSnapshot,
       }).from(palletContents).innerJoin(pallets, eq(pallets.id, palletContents.palletId))
+        .leftJoin(palletLocationAllocations, and(
+          eq(palletLocationAllocations.palletUuid, pallets.id),
+          eq(palletLocationAllocations.palletContentId, palletContents.id),
+          eq(palletLocationAllocations.locationId, line.locationId),
+        ))
         .where(and(eq(palletContents.itemId, line.itemId), eq(palletContents.lotId, line.lotId),
-          eq(pallets.locationId, line.locationId), eq(pallets.status, "active")))
+          eq(pallets.status, "active"), sql`(
+            ${palletLocationAllocations.id} IS NOT NULL OR (
+              ${pallets.locationId} = ${line.locationId}
+              AND NOT EXISTS (
+                SELECT 1 FROM public.pallet_location_allocations existing
+                WHERE existing.pallet_uuid = ${pallets.id}
+              )
+            )
+          )`))
         .orderBy(asc(pallets.createdAt), asc(pallets.palletId)).for("update", { of: palletContents })) as AnyRecord[];
       let cartonsLeft = cartonsRequired;
       for (const source of sources) {
         if (cartonsLeft <= 0) break;
-        const activeRows = (await db.select({ cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked })
+        const activeRows = (await db.select({ cartonsReserved: palletPickAllocations.cartonsReserved, cartonsPicked: palletPickAllocations.cartonsPicked, cartonsReleased: palletPickAllocations.cartonsReleased })
           .from(palletPickAllocations).where(and(eq(palletPickAllocations.sourcePalletId, source.palletUuid),
             eq(palletPickAllocations.palletContentId, source.contentId),
+            eq(palletPickAllocations.sourceLocationId, line.locationId),
             inArray(palletPickAllocations.status, ["reserved", "picked", "short"])))) as AnyRecord[];
-        const reservedCartons = activeRows.reduce((sum, row) => sum + Math.max(0, Number(row.cartonsReserved) - Number(row.cartonsPicked)), 0);
+        const reservedCartons = activeRows.reduce((sum, row) => sum + Math.max(0, Number(row.cartonsReserved) - Number(row.cartonsPicked) - Number(row.cartonsReleased)), 0);
         const availableCartons = Math.max(0, Number(source.contentCartonsRemaining) - reservedCartons);
         const assign = Math.min(cartonsLeft, availableCartons);
         if (assign <= 0) continue;
