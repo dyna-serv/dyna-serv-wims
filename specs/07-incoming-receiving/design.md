@@ -77,6 +77,13 @@ Review guidance: Apple Human Interface Guidelines Buttons and Layout; local
 accessible web patterns within the WIMS design system; do not claim
 Apple-platform conformance.
 
+## WRR detail action row — 2026-12-29
+
+On the WRR detail page, keep Export Pre-Alert (PDF) and Cancel WRR side by
+side in one mobile row. Share the available width between them, permit the
+export label to wrap, and preserve the existing destinations and cancellation
+behavior.
+
 ## Data and validation rules
 
 - Lot text never substitutes for `lot_id`; item/owner context is visible with every lot choice.

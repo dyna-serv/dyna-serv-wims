@@ -282,22 +282,23 @@ export default async function WrrDetailPage({ params, searchParams }: PageProps)
             </Link>
           )}
 
-          <Link
-            href={`/receiving/${wrrId}/pre-alert`}
-            target="_blank"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded border border-brand-navy/40 bg-surface-white px-4 font-label text-label font-bold text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
-          >
-            Export Pre-Alert (PDF)
-          </Link>
-
           {wrr.ciplFileUrl && (
             <CiplDocumentLink onGetSignedUrl={handleGetCiplSignedUrl} />
           )}
-          {(wrr.status === "staged_pending_arrival" || wrr.status === "receiving_in_progress") && (
-            <form action={handleCancelWrr}>
-              <button type="submit" className="inline-flex h-11 items-center justify-center rounded border border-status-held px-4 font-label text-label text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy">Cancel WRR</button>
+          <div className="flex w-full flex-nowrap gap-2 sm:w-auto">
+            <Link
+              href={`/receiving/${wrrId}/pre-alert`}
+              target="_blank"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded border border-brand-navy/40 bg-surface-white px-2 text-center font-label text-label font-bold leading-tight text-brand-navy hover:bg-brand-navy/5 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy sm:flex-none sm:px-4"
+            >
+              Export Pre-Alert (PDF)
+            </Link>
+            {(wrr.status === "staged_pending_arrival" || wrr.status === "receiving_in_progress") && (
+            <form action={handleCancelWrr} className="min-w-0 flex-1 sm:flex-none">
+              <button type="submit" className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap rounded border border-status-held px-2 font-label text-label text-status-held hover:bg-status-held/10 focus:outline-hidden focus:ring-2 focus:ring-brand-navy sm:w-auto sm:px-4">Cancel WRR</button>
             </form>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
