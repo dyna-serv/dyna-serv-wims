@@ -199,8 +199,11 @@ export async function getDashboardKpis(options: { includeFinancial?: boolean; in
 
 /** Narrow lower-dashboard counts. This read is intentionally isolated from the
  * existing KPI and Current Work query so failures cannot change protected UI. */
-export async function getDashboardOverviewCounts(includePickLists: boolean): Promise<DashboardOverviewCounts> {
-  const [[activePalletCountRow], [pendingDispatchRow]] = await Promise.all([
+export async function getDashboardOverviewCounts(includeReceiving: boolean, includePickLists: boolean): Promise<DashboardOverviewCounts> {
+  const [inventoryPosition, [pendingReceivingRow], [activePalletCountRow], [pendingDispatchRow]] = await Promise.all([
+    getInventoryPositionSummary(db),
+    includeReceiving ? db.select({ count: sql<number>`count(*)::int` }).from(wrrDocuments)
+      .where(inArray(wrrDocuments.status, ["staged_pending_arrival", "receiving_in_progress"])) : Promise.resolve([]),
     db.select({ count: sql<number>`count(distinct ${pallets.id})::int` })
       .from(pallets)
       .innerJoin(palletContents, eq(palletContents.palletId, pallets.id))
@@ -215,6 +218,8 @@ export async function getDashboardOverviewCounts(includePickLists: boolean): Pro
       )) : Promise.resolve([]),
   ]);
   return {
+    availableCartons: inventoryPosition.totalBoxes,
+    pendingReceivingWrrs: includeReceiving ? pendingReceivingRow?.count ?? 0 : null,
     activePallets: activePalletCountRow?.count ?? 0,
     pendingDispatchPickLists: includePickLists ? pendingDispatchRow?.count ?? 0 : null,
   };
@@ -248,7 +253,11 @@ export async function getDashboardOverviewOccupancy(): Promise<LocationOccupancy
   for (const location of locationRows) {
     const zone = zones.get(location.zone) ?? { used: 0, capacity: 0 };
     zone.used += usedByLocation.get(location.id) ?? 0;
-    zone.capacity += Number(location.capacityCbm ?? 0) || 0;
+    // Legacy 9999.9999 values mean capacity was not configured. This sentinel
+    // is documented by the receiving capacity warning and must not inflate
+    // the warehouse's actual configured capacity.
+    const configuredCapacity = Number(location.capacityCbm ?? 0) || 0;
+    if (configuredCapacity !== 9999.9999) zone.capacity += configuredCapacity;
     zones.set(location.zone, zone);
   }
 

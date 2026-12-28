@@ -15,7 +15,7 @@ import { ChartFrame } from "@/components/analytics/ChartFrame";
 import { ChartState } from "@/components/analytics/ChartState";
 import { useReducedMotion } from "@/components/analytics/useReducedMotion";
 import { Boxes, ClipboardList, Layers, PackageCheck } from "@/components/ui/icons";
-import type { DashboardKpiData, DashboardOverviewCounts, DailyMovementDatum, LocationOccupancyDatum } from "./types";
+import type { DashboardOverviewCounts, DailyMovementDatum, LocationOccupancyDatum } from "./types";
 import { LocationOccupancyChart } from "./LocationOccupancyChart";
 
 type DateHorizon = "Today" | "7D" | "30D MTD" | "90D QTD" | "Custom";
@@ -26,7 +26,6 @@ interface OverviewDashboardInsightsProps {
   hasReportingAccess: boolean;
   hasReceivingAccess: boolean;
   hasPickListAccess: boolean;
-  kpis?: DashboardKpiData;
   counts?: DashboardOverviewCounts;
   movementData?: DailyMovementDatum[];
   occupancyData?: LocationOccupancyDatum[];
@@ -130,29 +129,26 @@ export function OverviewDashboardInsights({
   hasReportingAccess,
   hasReceivingAccess,
   hasPickListAccess,
-  kpis,
   counts,
   movementData,
   occupancyData,
 }: OverviewDashboardInsightsProps) {
   const reducedMotion = useReducedMotion();
-  const summary = kpis?.inventoryPosition;
-  const queueCounts = kpis?.floorQueues;
   const number = (value: number | null | undefined) => value === null || value === undefined ? "—" : value.toLocaleString("en-PH");
   const unavailableDetail = hasReportingAccess ? "Data unavailable" : "Not available for this account";
-  const availableCartons = hasReportingAccess ? number(summary?.totalBoxes) : "—";
+  const availableCartons = hasReportingAccess ? number(counts?.availableCartons) : "—";
   const activePallets = hasReportingAccess ? number(counts?.activePallets) : "—";
   const pendingReceiving = hasReportingAccess && hasReceivingAccess
-    ? number(queueCounts?.pendingReceivingWrrs)
+    ? number(counts?.pendingReceivingWrrs)
     : "—";
   const pendingDispatch = hasReportingAccess && hasPickListAccess
     ? number(counts?.pendingDispatchPickLists)
     : "—";
   const unavailableOrPermission = (allowed: boolean, loaded: boolean, available: boolean) =>
     !allowed ? "Not available for this account" : !loaded ? "Data unavailable" : !available ? "Not available for this account" : undefined;
-  const stockDetail = unavailableOrPermission(hasReportingAccess, Boolean(kpis), Boolean(summary));
+  const stockDetail = unavailableOrPermission(hasReportingAccess, counts !== undefined, counts?.availableCartons !== undefined);
   const palletDetail = unavailableOrPermission(hasReportingAccess, counts !== undefined, counts !== undefined);
-  const receivingDetail = unavailableOrPermission(hasReportingAccess && hasReceivingAccess, Boolean(kpis), Boolean(queueCounts));
+  const receivingDetail = unavailableOrPermission(hasReportingAccess && hasReceivingAccess, counts !== undefined, counts?.pendingReceivingWrrs != null);
   const dispatchDetail = unavailableOrPermission(hasReportingAccess && hasPickListAccess, counts !== undefined, counts?.pendingDispatchPickLists != null);
 
   const groups = movementData ? movementGroups(movementData, dateHorizon, todayDateKey) : [];

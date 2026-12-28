@@ -53,6 +53,8 @@ export interface DailyMovementDatum {
 }
 
 export interface DashboardOverviewCounts {
+  availableCartons: number;
+  pendingReceivingWrrs: number | null;
   activePallets: number;
   pendingDispatchPickLists: number | null;
 }

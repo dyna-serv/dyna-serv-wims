@@ -259,7 +259,8 @@ export default async function Home() {
     upgradeDashboardTemplateLayouts(baseWorkspace, widgetGrants),
     widgetGrants,
   );
-  const dashboardConfiguration = dashboardWorkspace.layouts.find((layout) => layout.id === dashboardWorkspace.activeLayoutId)!.configuration;
+  const activeDashboardLayout = dashboardWorkspace.layouts.find((layout) => layout.id === dashboardWorkspace.activeLayoutId)!;
+  const dashboardConfiguration = activeDashboardLayout.configuration;
   const configuredWidgets = dashboardConfiguration.widgets;
   const authorizedConfiguredWidgets = configuredWidgets;
   const productivityKeys = new Set<ProductivityWidgetKey>([
@@ -344,16 +345,24 @@ export default async function Home() {
   const widgetHasFilters = (widget: DashboardWidget) => Object.values(dashboardWidgetFilters(widget)).some((value) => value !== undefined);
   const hasWidget = (...keys: string[]) => configuredWidgets.some((widget) => keys.includes(widget.widgetKey));
   const hasUnfilteredWidget = (...keys: string[]) => configuredWidgets.some((widget) => keys.includes(widget.widgetKey) && !widgetHasFilters(widget));
+  const isRecommendedDefaultDashboard = activeDashboardLayout.pinnedWidgetIds.length === 0 &&
+    configuredWidgets.length === DEFAULT_DASHBOARD_CONFIGURATION.widgets.length &&
+    DEFAULT_DASHBOARD_CONFIGURATION.widgets.every((recommended) => {
+      const widget = configuredWidgets.find((candidate) => candidate.instanceId === recommended.instanceId);
+      return Boolean(widget && widget.widgetKey === recommended.widgetKey &&
+        widget.layout.x === recommended.layout.x && widget.layout.y === recommended.layout.y &&
+        widget.layout.w === recommended.layout.w && widget.layout.h === recommended.layout.h);
+    });
   const needsRecentReceiving = hasUnfilteredWidget("recent-activity", "recent-receiving");
   const needsRecentOutgoing = hasUnfilteredWidget("recent-activity", "recent-outgoing");
   const needsWeeklyTrend = hasPickListAccess && hasUnfilteredWidget("weekly-outgoing-trend");
   const needsMonthlyOutgoing = hasPickListAccess && hasUnfilteredWidget("outgoing-volume");
-  const needsDashboardKpis = hasReportingAccess && hasWidget("stock-health", "low-stock");
-  const needsMonthlyFlow = hasReportingAccess && hasUnfilteredWidget("movement-trend", "inventory-model-summary");
-  const needsLocationOccupancy = hasReportingAccess && hasUnfilteredWidget("location-occupancy");
+  const needsDashboardKpis = hasReportingAccess && !isRecommendedDefaultDashboard && hasWidget("stock-health", "low-stock");
+  const needsMonthlyFlow = hasReportingAccess && !isRecommendedDefaultDashboard && hasUnfilteredWidget("movement-trend", "inventory-model-summary");
+  const needsLocationOccupancy = hasReportingAccess && !isRecommendedDefaultDashboard && hasUnfilteredWidget("location-occupancy");
   const needsDeliveryPerformance = hasReportingAccess && hasUnfilteredWidget("delivery-performance");
-  const needsOverviewCounts = hasReportingAccess && needsDashboardKpis && hasWidget("work-queue", "activity-calendar");
-  const needsOverviewOccupancy = needsOverviewCounts && needsLocationOccupancy;
+  const needsOverviewCounts = hasReportingAccess && isRecommendedDefaultDashboard;
+  const needsOverviewOccupancy = needsOverviewCounts;
 
   const dashboardDataResultsPromise = Promise.all([
     // Chart and KPI data is loaded only when its widget is in the effective
@@ -389,11 +398,11 @@ export default async function Home() {
       chartData: [],
       miniMetrics: { avgLeadTimeHours: 0, firstAttemptDeliveryRatePct: 0, freightDamageClaimsPct: 0, slaTargetPct: 95 },
     })),
-    needsMonthlyFlow
+    needsOverviewCounts
       ? withDashboardDataFallback(getDashboardDailyMovement(toIanaTimeZone(formatPreferences.timezone)), [] as Array<{ date: string; inbound: number; outbound: number }>)
       : Promise.resolve(availableDashboardData([] as Array<{ date: string; inbound: number; outbound: number }>)),
     needsOverviewCounts
-      ? withDashboardDataFallback(getDashboardOverviewCounts(hasPickListAccess), null)
+      ? withDashboardDataFallback(getDashboardOverviewCounts(hasReceivingAccess, hasPickListAccess), null)
       : Promise.resolve(availableDashboardData(null)),
     needsOverviewOccupancy
       ? withDashboardDataFallback(getDashboardOverviewOccupancy(), [] as Array<{ name: string; value: number; chartValue?: number; color: string; cbmUsed: number; cbmTotal: number }>)

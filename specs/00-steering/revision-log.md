@@ -5593,6 +5593,12 @@ Only the untouched recommended default replaces its lower duplicate movement,
 occupancy, and stock-health cards; user-authored layouts and the widget
 registry remain available.
 
+The lower summary uses a focused database read so it is not blocked by the
+legacy broad dashboard KPI query. The legacy `9999.9999` capacity sentinel is
+treated as unconfigured capacity; those locations and their occupied volume
+remain visible, while their sentinel values are excluded from configured
+capacity totals.
+
 Reviewed current Apple HIG Charts, Charting data, Layout, and Accessibility
 guidance and the local `/ui-ux-pro-max` skill. WIMS branding, permission gates,
 and canonical data definitions remain authoritative.

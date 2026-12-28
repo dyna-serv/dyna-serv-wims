@@ -233,6 +233,9 @@ and Calendar row in the untouched recommended office overview.
   queue and calendar behavior, and their parent layout/styles unchanged.
 - [x] Keep editor registry and saved user layouts intact; replace only the
   lower duplicate default movement, occupancy, and stock-health presentations.
+- [x] Source recommended-overview KPIs from a focused summary query and
+  exclude the documented `9999.9999` unconfigured-capacity sentinel from
+  occupancy totals while retaining those zones and their occupied volume.
 - [ ] Verify protected-region DOM/style equivalence, data-source semantics,
   unavailable and empty states, chart accessibility, and viewport behavior.
 

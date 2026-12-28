@@ -197,7 +197,6 @@ export function OperationsDashboard({
             hasReportingAccess={hasReportingAccess}
             hasReceivingAccess={hasReceivingAccess}
             hasPickListAccess={hasPickListAccess}
-            kpis={kpis}
             counts={overviewCounts}
             movementData={dailyMovementData}
             occupancyData={overviewOccupancyData}

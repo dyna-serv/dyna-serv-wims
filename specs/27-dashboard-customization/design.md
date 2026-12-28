@@ -347,16 +347,20 @@ untouched recommended default; user-authored dashboard layouts and the widget
 registry continue to render through their existing path.
 
 Data sources remain server-owned and permission-gated. Available cartons and
-incomplete WRRs reuse the current dashboard KPI read. Active pallets count
-distinct active `pallets` having `pallet_contents.remaining_carton_count > 0`.
-Pending dispatch counts undeleted Pick Lists at `for_dispatch` only, meaning
-approved work awaiting physical dispatch. Movement reads only operational
+incomplete WRRs use a focused summary read so lower overview cards do not
+depend on the full legacy KPI query. Available cartons reuse the canonical
+pickable-stock summary. Active pallets count distinct active `pallets` having
+`pallet_contents.remaining_carton_count > 0`. Pending dispatch counts
+undeleted Pick Lists at `for_dispatch` only, meaning approved work awaiting
+physical dispatch. Movement reads only operational
 `inventory_transactions` rows for receiving/pick movements; these records
 represent completed movement, so queued or staged work does not appear as
 completed. It returns bounded daily facts for the current quarter and the UI
 groups them by the existing selected date horizon. Zone capacity and used CBM
 remain sourced from `locations.max_cbm_capacity` and the existing stock-volume
-calculation; progress is `used / zone capacity`.
+calculation; progress is `used / zone capacity`. The legacy `9999.9999`
+capacity sentinel is excluded from capacity totals and identified as
+unconfigured per zone; its locations and stock volume remain visible.
 
 Accessibility and layout retain compact content-driven cards, named icon
 labels, text values alongside colored indicators, chart legend/tooltips,
