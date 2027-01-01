@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
+import { ArrowLeft } from "@/components/ui/icons";
 import {
   approveMigration,
   commitMigration,
@@ -124,6 +126,7 @@ type MigrationReviewData = {
 type EnrollmentDraft = { sourceRowId: string; code: string; name: string; category: string; uom: "piece" | "roll" | "meter"; spq: string; volumeCbm: string; customerItemCode: string; supplierItemCode: string; dsgcItemNumber: string; spqMeter: string };
 type LocationEnrollmentDraft = { sourceRowId: string; zone: string; rack: string; level: string; position: string; locationType: "storage" | "receiving_bay" | "inspection" | "picking" | "dispatch"; maxCbmCapacity: string };
 export function MigrationWizard({ importType }: { importType: MigrationImportType }) {
+  const router = useRouter();
   const importTypeRole = ({ organizations: "master_data", items: "master_data", incoming: "incoming_history", outgoing: "outgoing_history", opening_inventory: "opening_snapshot", mixed: "archive_only" } as const)[importType];
   const importTypeTitle = ({ organizations: "Organizations", items: "Items", incoming: "Incoming (IN)", outgoing: "Outgoing (OUT)", opening_inventory: "Opening Inventory", mixed: "Migration" } as const)[importType];
   const [organizations, setOrganizations] = useState<Organization[]>([]);
@@ -155,6 +158,31 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
   const [passwordExpired, setPasswordExpired] = useState(false);
   const [committed, setCommitted] = useState(false);
   const [pending, startTransition] = useTransition();
+
+  function wizardUrl(nextStep: 0 | 1) {
+    const params = new URLSearchParams({ type: importType, wizard: nextStep === 0 ? "worksheet" : "mapping" });
+    return `/migration/new?${params.toString()}`;
+  }
+  function moveToWizardStep(nextStep: 0 | 1, mode: "push" | "replace") {
+    setStep(nextStep);
+    router[mode](wizardUrl(nextStep), { scroll: false });
+  }
+
+  useEffect(() => {
+    const syncWizardStep = () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("type") !== importType) return;
+      if (batchId) {
+        router.replace(`/migration/new?type=${encodeURIComponent(importType)}&wizard=review`, { scroll: false });
+        return;
+      }
+      const wizardStep = params.get("wizard");
+      if (wizardStep === "worksheet") setStep(0);
+      if (wizardStep === "mapping") setStep(1);
+    };
+    window.addEventListener("popstate", syncWizardStep);
+    return () => window.removeEventListener("popstate", syncWizardStep);
+  }, [batchId, importType, router]);
 
   useEffect(() => {
     void getMigrationOrganizationOptions().then((r) => {
@@ -274,7 +302,7 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
         setColumnOverrides({});
         setFieldSources({});
         setShowAllSourceColumns(false);
-        setStep(0);
+        moveToWizardStep(0, "replace");
         setImportPanel("review");
       } catch (error) {
         setMessage(
@@ -720,7 +748,7 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
       >
         <ol className="flex flex-wrap items-center gap-2">
           <li>
-            <span>Data Migration</span>
+          <Link href="/migration" className="font-semibold text-brand-blue underline underline-offset-2">Data Migration</Link>
           </li>
           <li aria-hidden="true">/</li>
           <li aria-current="page">
@@ -767,14 +795,19 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
             />
             {file && <p className="break-all font-body text-body-sm text-text-grey" aria-live="polite">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB · Ready to read</p>}
           </div>
-          <button
-            type="button"
-            onClick={discover}
-            disabled={!file || pending}
-            className="min-h-11 rounded-lg bg-brand-blue px-5 font-label text-label font-semibold text-white disabled:opacity-50"
-          >
-            {pending ? "Finding sheets…" : "Detect sheets"}
-          </button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <Link href="/migration" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+              <ArrowLeft size={18} aria-hidden="true" /> Back to Data Migration
+            </Link>
+            <button
+              type="button"
+              onClick={discover}
+              disabled={!file || pending}
+              className="min-h-12 rounded-xl bg-brand-blue px-5 font-label text-body-md font-semibold text-white hover:bg-brand-blue/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-50"
+            >
+              {pending ? "Finding sheets…" : "Detect sheets"}
+            </button>
+          </div>
         </section>
       )}
       {discovery && step < 4 && (
@@ -884,7 +917,18 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
           {step === 1 && <section className="rounded-lg border border-outline-variant p-3"><h3 className="font-label text-label font-semibold">Unclear columns</h3><p className="mt-1 font-body text-body-sm text-text-grey">Review the suggested source columns. Required fields that need attention are highlighted; optional columns may remain unmapped.</p><label className="mt-2 flex min-h-10 items-center gap-2 font-body text-body-sm"><input type="checkbox" checked={showAllSourceColumns} onChange={(event) => setShowAllSourceColumns(event.target.checked)} className="h-4 w-4 accent-brand-blue" />Show all source columns in field selectors</label><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" onClick={requestAiMappings} disabled={pending || aiMappingLoading} className="min-h-10 rounded-lg border border-outline px-3 font-label text-label font-semibold">{aiMappingLoading ? "Checking headers…" : "Suggest unclear columns"}</button>{aiMappingMessage && <span role="status" className="font-body text-body-sm text-text-grey">{aiMappingMessage}</span>}</div></section>}
           </>
           )}
-          <div className="flex justify-between gap-2"><button type="button" onClick={() => setStep(0)} disabled={step === 0 || Boolean(batchId)} className="min-h-11 rounded-lg border border-outline px-4 font-label text-label font-semibold disabled:opacity-50">Back</button><button type="button" onClick={() => { if (step === 0) { setMessage(""); setStep(1); } else { mapSheet(); } }} disabled={pending || (step === 0 && !scopeSetupComplete) || (step === 1 && !activeScopes.length)} className="min-h-11 rounded-lg bg-brand-blue px-5 font-label text-label font-semibold text-white disabled:opacity-50">{pending ? "Checking workbook…" : step === 1 ? "Preview & validate" : "Continue"}</button></div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            {step === 0 ? (
+              <Link href="/migration" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
+                <ArrowLeft size={18} aria-hidden="true" /> Back to Data Migration
+              </Link>
+            ) : (
+              <button type="button" onClick={() => moveToWizardStep(0, "replace")} disabled={pending || Boolean(batchId)} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-50">
+                <ArrowLeft size={18} aria-hidden="true" /> Back
+              </button>
+            )}
+            <button type="button" onClick={() => { if (step === 0) { setMessage(""); moveToWizardStep(1, "push"); } else { mapSheet(); } }} disabled={pending || (step === 0 && !scopeSetupComplete) || (step === 1 && !activeScopes.length)} className="min-h-12 rounded-xl bg-brand-blue px-5 font-label text-body-md font-semibold text-white hover:bg-brand-blue/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-50">{pending ? "Checking workbook…" : step === 1 ? "Preview & validate" : "Continue"}</button>
+          </div>
         </section>
       )}
       {discovery && step === 4 && importPanel === "review" && (
