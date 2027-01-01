@@ -88,6 +88,7 @@
 // ---------------------------------------------------------------------------
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
 // These tests cover reservation and dispatch inventory effects. Approval
 // snapshot behavior has its own adapter contract; provide an approved review
 // at this boundary so the inventory tests continue exercising Stage 2.
@@ -1943,6 +1944,7 @@ type TableRef = any;
 function makeQueuedSelect(
   queues: Map<TableRef, unknown[][]>,
   forCalls: Array<{ table: TableRef; strength: string }> = [],
+  whereCalls: Array<{ table: TableRef | undefined; condition: unknown }> = [],
 ) {
   const callCounts = new Map<TableRef, number>();
   return vi.fn().mockImplementation(() => {
@@ -1958,7 +1960,11 @@ function makeQueuedSelect(
       callCounts.set(table, idx + 1);
       return chain;
     });
-    for (const method of ["where", "leftJoin", "innerJoin", "orderBy", "offset"]) {
+    chain.where = vi.fn((condition: unknown) => {
+      whereCalls.push({ table: currentTable, condition });
+      return chain;
+    });
+    for (const method of ["leftJoin", "innerJoin", "orderBy", "offset"]) {
       chain[method] = vi.fn(() => chain);
     }
     chain.limit = vi.fn((n: number) => {
@@ -2182,7 +2188,8 @@ function makeFullDispatchDb(
   ]]);
 
   const forCalls: Array<{ table: TableRef; strength: string }> = [];
-  const select = makeQueuedSelect(queues, forCalls);
+  const whereCalls: Array<{ table: TableRef | undefined; condition: unknown }> = [];
+  const select = makeQueuedSelect(queues, forCalls, whereCalls);
   const insertCap = makeCapturingInsert();
   const updateCap = makeCapturingUpdate(updateOpts);
   const execute = vi.fn().mockResolvedValue([{ handling_unit_id: "DSGC-HU-20261215-000001" }]);
@@ -2196,10 +2203,29 @@ function makeFullDispatchDb(
     _updateCalls: updateCap.calls,
     _execute: execute,
     _forCalls: forCalls,
+    _whereCalls: whereCalls,
   };
 }
 
 describe("dispatchPickList — Stage 2 full transaction contract (R3.3, design.md §7)", () => {
+  it("excludes terminal Pick Lists from the competing active-reservation check", async () => {
+    const db = makeFullDispatchDb();
+    await dispatchPickList(
+      supervisorResolver(),
+      dispatchPickListRow.id,
+      ["pli-uuid-1", "pli-uuid-2"],
+      mockRlsDeps(db).deps,
+    );
+
+    const competingReservationFilter = db._whereCalls.filter(
+      (call) => call.table === inventoryCommitmentLines,
+    )[1];
+    expect(competingReservationFilter).toBeDefined();
+    const query = new PgDialect().sqlToQuery(competingReservationFilter.condition as Parameters<PgDialect["sqlToQuery"]>[0]);
+    expect(query.sql).toContain('"pick_lists"."status" not in');
+    expect(query.params).toEqual(expect.arrayContaining(["dispatched", "cancelled", "rejected"]));
+  });
+
   it("requires the exact current picked allocation set for physical confirmation", async () => {
     const db = makeFullDispatchDb();
     const result = await dispatchPickList(

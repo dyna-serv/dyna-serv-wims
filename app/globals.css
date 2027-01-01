@@ -2557,7 +2557,7 @@ html[data-reduced-motion="true"] [role="button"]:not([data-surface="floor"] *) {
   }
 
   :is([role="tablist"], [data-tab-navigation], [data-floor-tabs], nav[aria-label*="sections" i])
-    :is(button, a, [role="tab"]):not([aria-selected="true"]):not([data-tab-active="true"]):not([aria-current="page"]):hover {
+    :is(button, a, [role="tab"]):not([data-export-excel]):not([aria-selected="true"]):not([data-tab-active="true"]):not([aria-current="page"]):hover {
     color: var(--color-primary) !important;
     background-color: transparent !important;
     border-radius: 0 !important;

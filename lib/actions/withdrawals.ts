@@ -27,7 +27,7 @@
 //     withdrawal.request, withdrawal.execute, withdrawal.view
 //   specs/00-steering/tech.md — RBAC always from session, never client params.
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import type { RequestAuthorizationResolver } from "@/lib/rbac/session";
 import { requirePermission } from "@/lib/rbac/guard";
@@ -1358,10 +1358,18 @@ export async function dispatchPickList(
             .select({ balanceId: inventoryCommitmentLines.lotLocationBalanceId, qtyCommitted: inventoryCommitmentLines.qtyCommitted })
             .from(inventoryCommitmentLines)
             .innerJoin(inventoryCommitments, eq(inventoryCommitments.id, inventoryCommitmentLines.commitmentId))
+            .innerJoin(pickLists, eq(pickLists.id, inventoryCommitments.pickListId))
             .where(and(
               inArray(inventoryCommitmentLines.lotLocationBalanceId, affectedBalanceIds),
               eq(inventoryCommitmentLines.status, "active"),
               eq(inventoryCommitments.status, "active"),
+              // Older completed lists can retain an active commitment line
+              // even though dispatch already deducted their stock. They no
+              // longer own a reservation: counting them here makes a valid
+              // later dispatch look like it would consume another list's
+              // stock. The balance counter and immutable dispatch ledger are
+              // the source of truth for terminal Pick Lists.
+              notInArray(pickLists.status, ["dispatched", "cancelled", "rejected"]),
               sql`${inventoryCommitments.id} <> ${commitmentId}`,
             ))) as AnyRecord[]
         : [];

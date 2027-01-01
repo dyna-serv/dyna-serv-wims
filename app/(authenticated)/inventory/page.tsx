@@ -190,7 +190,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         aria-label="Inventory sections"
         className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/30"
       >
-        <div data-floor-tabs className="flex gap-6 overflow-x-auto">
+        <div data-floor-tabs className="flex w-full flex-wrap items-center gap-6 overflow-x-auto">
           {TABS.filter((tab) => tab.key !== "pallets" || canViewPallets).map((tab) => {
             const isActive = tab.key === activeTab;
             const href =
@@ -215,18 +215,17 @@ export default async function InventoryPage({ searchParams }: PageProps) {
               </Link>
             );
           })}
-        </div>
-        {activeTab === "stock-view" && (
-          <div className="flex items-center pb-2">
+          {activeTab === "stock-view" && (
             <Link
               href="/inventory/export"
-              className="inline-flex h-11 items-center gap-2 rounded bg-on-surface px-4 font-label text-label font-semibold text-surface-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy"
+              data-export-excel
+              className="ml-auto inline-flex h-11 min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-on-surface px-2.5 font-label text-sm font-semibold text-surface-white hover:bg-on-surface/90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2"
             >
-              <Download size={16} aria-hidden="true" />
+              <Download size={14} aria-hidden="true" />
               Export Excel
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </nav>
 
       {pickListError && (
