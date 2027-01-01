@@ -742,20 +742,6 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
           ))}
         </ol>
       </nav>
-      <nav
-        aria-label="Breadcrumb"
-        className="font-body text-body-sm text-text-grey"
-      >
-        <ol className="flex flex-wrap items-center gap-2">
-          <li>
-          <Link href="/migration" className="font-semibold text-brand-blue underline underline-offset-2">Data Migration</Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page">
-            {batchId ? `Batch ${batchId.slice(0, 8)}` : `Import ${importTypeTitle}`}
-          </li>
-        </ol>
-      </nav>
       {message && (
         <div
           role="status"
@@ -795,10 +781,7 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
             />
             {file && <p className="break-all font-body text-body-sm text-text-grey" aria-live="polite">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB · Ready to read</p>}
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <Link href="/migration" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
-              <ArrowLeft size={18} aria-hidden="true" /> Back to Data Migration
-            </Link>
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={discover}
@@ -918,11 +901,7 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
           </>
           )}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {step === 0 ? (
-              <Link href="/migration" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy">
-                <ArrowLeft size={18} aria-hidden="true" /> Back to Data Migration
-              </Link>
-            ) : (
+            {step === 1 && (
               <button type="button" onClick={() => moveToWizardStep(0, "replace")} disabled={pending || Boolean(batchId)} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-white px-4 font-label text-body-md font-bold text-on-surface hover:bg-surface-light-grey focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-navy disabled:opacity-50">
                 <ArrowLeft size={18} aria-hidden="true" /> Back
               </button>
