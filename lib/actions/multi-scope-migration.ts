@@ -16,7 +16,7 @@ import {
   partyRoles,
   partyFlowRelationships,
 } from "@/lib/db/schema/parties";
-import { items, itemCategories } from "@/lib/db/schema/items";
+import { items, itemCategories, itemOrganizationLinks } from "@/lib/db/schema/items";
 import { lots } from "@/lib/db/schema/lots";
 import { locations } from "@/lib/db/schema/locations";
 import { inventoryTransactions } from "@/lib/db/schema/transactions";
@@ -51,6 +51,7 @@ import {
   getOpeningPalletPlan,
 } from "@/lib/actions/opening-stock-palletization";
 import { reconcileMigrationBoundary, validateMigrationScopes } from "@/lib/migration/multi-scope-contract";
+import { findDuplicateSourceRows } from "@/lib/migration/duplicate-source-rows";
 import * as XLSX from "xlsx";
 
 const deps = { getAuthenticatedSession, pool: rlsPool };
@@ -414,7 +415,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
   if (!expectedRole) return { ok: false, error: "Choose a supported import type before staging this workbook." };
   const allowedFields: Record<Exclude<MigrationImportType, "mixed">, Set<string>> = {
     organizations: new Set(["party_code", "party_name", "party_role"]),
-    items: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "spq", "uom", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]),
+    items: new Set(["item_code", "customer_item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "spq", "uom", "volume_cbm", "volume_cm3", "length_cm", "width_cm", "height_cm", "boxes_per_pallet", "spq_meter"]),
     incoming: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
     outgoing: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty", "uom", "reference", "commercial_invoice_no", "ar_reference_no"]),
     opening_inventory: new Set(["item_code", "dsgc_item_number", "supplier_item_code", "item_name", "category", "quantity", "movement_date", "lot_number", "location", "owner_party", "uom"]),
@@ -502,23 +503,7 @@ export async function stageMigration(input: StageMigrationInput): Promise<
       ...(location && !knownLocationLabels.has(location.toLocaleLowerCase()) ? ["invalid_location"] : []),
     ];
   };
-  const duplicateSourceRows = new Set<string>();
-  const firstByIdentity = new Map<string, string>();
-  for (const row of preparedRows) {
-    const values = row.normalizedData;
-    const value = (...fields: string[]) => fields.map((field) => String(values[field] ?? "").trim().toLocaleLowerCase()).join("|");
-    const identity = row.profileRole === "master_data"
-      ? values.party_code ? `party|${value("party_code")}` : values.item_code ? `item|${value("item_code")}` : ""
-      : row.profileRole === "opening_snapshot"
-        ? `opening|${value("item_code", "lot_number", "location")}`
-        : row.profileRole === "incoming_history" || row.profileRole === "outgoing_history"
-          ? `movement|${row.profileRole}|${value("movement_date", "item_code", "lot_number", "location", "counterparty", "quantity", "reference", "commercial_invoice_no", "ar_reference_no")}`
-          : "";
-    if (!identity || identity.endsWith("||")) continue;
-    const prior = firstByIdentity.get(identity);
-    if (prior) duplicateSourceRows.add(`${row.sheetName}:${row.sourceRowNumber}`);
-    else firstByIdentity.set(identity, `${row.sheetName}:${row.sourceRowNumber}`);
-  }
+  const duplicateSourceRows = findDuplicateSourceRows(preparedRows);
   const operationalRoles = new Set([
     "master_data",
     "opening_snapshot",
@@ -955,7 +940,7 @@ export async function correctMigrationSourceRow(input: {
   const userId = await authorized();
   if (!userId) return { ok: false, error: "You do not have permission to correct migration data." };
   const allowedFields = new Set([
-    "item_code", "supplier_item_code", "dsgc_item_number", "item_name", "party_code", "party_name", "party_role",
+    "item_code", "customer_item_code", "supplier_item_code", "dsgc_item_number", "item_name", "party_code", "party_name", "party_role",
     "quantity", "movement_date", "lot_number", "location", "owner_party", "counterparty",
     "spq", "uom", "zone", "rack", "level", "position", "location_type", "max_cbm_capacity",
     "commercial_invoice_no", "ar_reference_no", "reference", "price", "volume_cbm", "volume_cm3",
@@ -1382,6 +1367,7 @@ export async function commitMigration(
                 .select({
                   id: items.id,
                   name: items.name,
+                  customerItemCode: items.customerItemCode,
                   supplierItemCode: items.supplierItemCode,
                   dsgcItemNumber: items.dsgcItemNumber,
                   uom: items.uom,
@@ -1402,6 +1388,7 @@ export async function commitMigration(
                 (itemMatches[0] &&
                   (itemMatches[0].name.trim().toLocaleLowerCase() !==
                     name.toLocaleLowerCase() ||
+                    (String(values.customer_item_code ?? "").trim() && String(itemMatches[0].customerItemCode ?? "").trim().toLocaleLowerCase() !== String(values.customer_item_code).trim().toLocaleLowerCase()) ||
                     (String(values.supplier_item_code ?? "").trim() && String(itemMatches[0].supplierItemCode ?? "").trim().toLocaleLowerCase() !== String(values.supplier_item_code).trim().toLocaleLowerCase()) ||
                     (String(values.dsgc_item_number ?? "").trim() && String(itemMatches[0].dsgcItemNumber ?? "").trim().toLocaleLowerCase() !== String(values.dsgc_item_number).trim().toLocaleLowerCase()) ||
                     itemMatches[0].uom.trim().toLocaleLowerCase() !==
@@ -1445,9 +1432,10 @@ export async function commitMigration(
                   const [insertedCategory] = await db.insert(itemCategories).values({ name: categoryName, flowType: scope.flowType }).returning({ id: itemCategories.id });
                   categoryId = insertedCategory?.id ?? null;
                 }
-                await db.insert(items).values({
+                const itemId = itemMatches[0]?.id ?? (await db.insert(items).values({
                   code,
                   name,
+                  customerItemCode: String(values.customer_item_code ?? "").trim() || null,
                   supplierItemCode: String(values.supplier_item_code ?? "").trim() || null,
                   dsgcItemNumber: String(values.dsgc_item_number ?? "").trim() || null,
                   barcode: code,
@@ -1464,7 +1452,9 @@ export async function commitMigration(
                   ...(volumeCm3 !== null ? { volumeCm3: volumeCm3.toFixed(2) } : {}),
                   ...(boxesPerPallet !== null ? { boxesPerPallet } : {}),
                   isActive: true,
-                });
+                }).returning({ id: items.id }))[0]?.id;
+                if (!itemId) throw new Error("Item enrollment returned no canonical item ID.");
+                await db.insert(itemOrganizationLinks).values({ itemId, partyId: scope.organizationPartyId }).onConflictDoNothing();
               }
               masterDataRowsCommitted += 1;
               continue;
@@ -1815,12 +1805,14 @@ export async function commitMigration(
       console.error("Opening stock migration commit failed", error);
       return { ok: false, error: "Opening stock could not be committed. Review the pallet and location details, then try again." };
     }
-    throw error;
+    console.error("Data migration commit failed", error);
+    return { ok: false, error: "The migration could not be committed. No imported records were saved. Refresh the review and try again. If the problem continues, contact an administrator." };
   }
   if (result.kind === "unauthenticated")
     return { ok: false, error: "Your session is no longer authenticated." };
   if (!result.value.ok) return result.value;
   revalidatePath("/inventory");
+  revalidatePath("/master-data/items");
   revalidatePath("/master-data/parties");
   revalidatePath("/master-data/locations");
   return {

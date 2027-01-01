@@ -878,6 +878,7 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
             const invalidLocationCount = rows.filter((row) => Array.isArray(row.validationErrors) && row.validationErrors.some((item) => String(item).includes("invalid_location"))).length;
             const missingCount = rows.filter((row) => row.status === "needs_review" && !(Array.isArray(row.validationErrors) && row.validationErrors.some((item) => ["duplicate_source_record", "unmatched_material", "invalid_location"].some((code) => String(item).includes(code))))).length;
             const duplicateCount = rows.filter((row) => Array.isArray(row.validationErrors) && row.validationErrors.some((item) => String(item).includes("duplicate_source_record"))).length;
+            const invalidCount = rows.filter((row) => Array.isArray(row.validationErrors) && row.validationErrors.some((item) => /quantity must be|movement date must be|internal item code exceeds/i.test(String(item)))).length;
             const errorCount = review?.exceptions?.filter((issue) => issue.severity === "blocking").length ?? 0;
             const referenceCount = rows.filter((row) => row.status === "evidence_only" || row.status === "excluded").length;
             const unresolvedCount = rows.filter((row) => row.status === "needs_review").length;
@@ -886,14 +887,15 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
             const pageRows = visibleRows.slice((reviewPage - 1) * 10, reviewPage * 10);
             return (
               <>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-                  {[["Ready", readyCount], ["Missing fields", missingCount], ["Duplicates", duplicateCount], ["Unmatched materials", unmatchedCount], ["Invalid locations", invalidLocationCount], ["Other conflicts", errorCount], ["Kept out", referenceCount]].map(([label, count]) => (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" aria-label="Import validation summary">
+                  {[["Total rows", rows.length], ["Valid records", readyCount], ["Requires review", unresolvedCount], ["Duplicates", duplicateCount], ["Invalid records", invalidCount]].map(([label, count]) => (
                     <div key={String(label)} className="rounded-lg border border-outline-variant p-3">
                       <p className="font-body text-body-sm text-text-grey">{label}</p>
                       <p className="mt-1 font-heading text-title-sm font-semibold text-on-surface">{count}</p>
                     </div>
                   ))}
                 </div>
+                {(missingCount + unmatchedCount + invalidLocationCount + errorCount + referenceCount > 0) && <p className="font-body text-xs text-text-grey">Review details: {missingCount} missing required values, {unmatchedCount} unmatched materials, {invalidLocationCount} unmatched locations, {errorCount} blocking issues, and {referenceCount} rows kept out or for reference.</p>}
                 {review?.exceptions?.filter((issue) => issue.severity === "blocking").map((issue, index) => <p key={`${issue.code}-${index}`} role="alert" className="rounded-lg border border-error/30 bg-error/5 p-3 font-body text-body-sm text-error">{issue.message}</p>)}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-2" aria-label="Filter preview rows">{(["all", "ready", "duplicates", "needs_review"] as const).map((filter) => <button key={filter} type="button" aria-pressed={reviewFilter === filter} onClick={() => { setReviewFilter(filter); setReviewPage(1); }} className={`min-h-10 rounded-lg border px-3 font-label text-label font-semibold ${reviewFilter === filter ? "border-brand-blue bg-brand-blue text-white" : "border-outline"}`}>{filter === "needs_review" ? "Needs review" : filter === "all" ? "All" : filter === "ready" ? "Valid" : "Duplicates"}</button>)}</div>

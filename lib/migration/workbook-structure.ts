@@ -27,6 +27,7 @@ const aliases: Record<string, string[]> = {
   payment_terms: ["payment terms", "terms", "credit terms"],
   is_active: ["active", "active?", "is active"],
   notes: ["notes", "remarks", "comment"],
+  customer_item_code: ["customer item code", "customer part number", "customer part no", "end customer item code", "buyer item code"],
   supplier_item_code: ["supplier item code", "supplier part number", "supplier part no", "supplier material code", "vendor item code", "vendor part number"],
   dsgc_item_number: ["dsgc item number", "dsgc part number", "dsgc part no", "company item number", "company part number", "internal dsgc number"],
   item_code: ["item code", "item id", "item ref", "item no", "item number", "sku", "product code", "product no", "material no", "stock code", "article number"],
@@ -59,10 +60,11 @@ const aliases: Record<string, string[]> = {
   price: ["price", "unit price", "unit cost", "selling price", "sell price", "sales rate", "rate", "unit rate"],
 };
 
-/** Customer item code is entered on WRRs, not imported into item enrollment. */
+/** Resolve identifiers whose meaning depends on the selected migration model. */
 export function modelAwareMappingField(header: string, model: MigrationInventoryModel): string | null {
   void model;
-  void header;
+  const normalized = key(header);
+  if (/^(?:end customer|customer|buyer) (?:item|part|material|product) (?:code|number|id)$/.test(normalized)) return "customer_item_code";
   return null;
 }
 

@@ -1,5 +1,19 @@
 # Revision Log — Hyperion 3PL / Dyna-Serv
 
+## 2027-01-01 — Data Migration shared items and review totals
+
+Generic item imports now keep customer, supplier, DSGC, and WIMS item codes
+separate, link an existing or newly enrolled item to each explicitly selected
+organization, and treat repeated item codes as duplicates only within the same
+organization/model scope. The import review summary shows detected, valid,
+review, duplicate, and invalid row counts. No inventory or database records
+were changed by this code update.
+
+Reviewed current Apple HIG Layout, Accessibility, Entering Data, Feedback, and
+Navigation guidance and local `/ui-ux-pro-max`; applied compact responsive
+grouping, explicit count labels, and readable text status within the approved
+WIMS design system. No Apple-platform conformance is claimed.
+
 ## 2026-12-29 — Limit overview occupancy to Racks A–E
 
 The Overview Dashboard occupancy panel now shows only active Storage locations

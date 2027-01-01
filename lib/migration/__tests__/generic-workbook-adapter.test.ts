@@ -146,6 +146,20 @@ describe("Spec 24 R2/R3/R4 generic mapped workbook adapter", () => {
     ]);
   });
 
+  it("keeps customer, supplier, and WIMS item identifiers mapped to separate fields", () => {
+    const structure = inspectSheetMatrix("Items", [
+      ["WIMS Item Code", "Customer Item Code", "Supplier Part No", "Description", "CBM per Box"],
+      ["W-100", "C-200", "S-300", "Widget", 0.02],
+    ]);
+    expect(structure.mappingSuggestions.map(({ sourceHeader, canonicalField }) => [sourceHeader, canonicalField])).toEqual([
+      ["WIMS Item Code", "item_code"],
+      ["Customer Item Code", "customer_item_code"],
+      ["Supplier Part No", "supplier_item_code"],
+      ["Description", "item_name"],
+      ["CBM per Box", "volume_cbm"],
+    ]);
+  });
+
   it("normalizes camel-case and common ERP abbreviations before matching", () => {
     const structure = inspectSheetMatrix("OpeningSnapshot", [
       ["ItemCode", "LotNo", "OnHandQty", "TransactionDate"],
