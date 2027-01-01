@@ -126,7 +126,9 @@ export const DEFAULT_SECURITY_SETTINGS: SecuritySettingsData = {
   authRules: {
     passwordMinLength: 10,
     requireSpecialChars: true,
-    passwordExpiryDays: 90,
+    // Passwords do not expire by default. Administrators may still opt into
+    // an expiry interval through Security settings when the warehouse needs it.
+    passwordExpiryDays: 0,
     mfaPolicy: "role_gated",
   },
   sessionConfig: {

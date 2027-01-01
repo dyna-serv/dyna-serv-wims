@@ -35,7 +35,7 @@ export function MigrationHub({ history, query, page, totalPages }: { history: Mi
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {importTypes.map(({ id, title, description, Icon }) => <article key={id} className="flex min-h-40 flex-col rounded-xl border border-outline-variant bg-surface-white p-4 shadow-elevation-1">
           <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-navy text-white"><Icon size={20} aria-hidden="true" /></span><div><h3 className="font-heading text-title-sm font-semibold text-on-surface">{title}</h3><p className="mt-1 font-body text-body-sm text-text-grey">{description}</p></div></div>
-          <Link href={`/migration/new?type=${id}`} className="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-lg bg-brand-blue px-4 pt-3 font-label text-label font-semibold text-white hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">Import {title}</Link>
+          <Link href={`/migration/new?type=${id}`} className="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-lg bg-brand-blue px-4 text-center font-label text-label font-semibold text-white hover:bg-brand-blue/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">Import {title}</Link>
         </article>)}
       </div>
     </section>

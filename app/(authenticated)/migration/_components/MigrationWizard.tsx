@@ -152,6 +152,7 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
   const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [importPanel, setImportPanel] = useState<ImportPanel>("review");
   const [message, setMessage] = useState("");
+  const [passwordExpired, setPasswordExpired] = useState(false);
   const [committed, setCommitted] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -171,12 +172,14 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
     if (!extension || !["xlsx", "xls", "csv"].includes(extension)) {
       setFile(null);
       setDiscovery(null);
+      setPasswordExpired(false);
       setMessage("Choose an Excel workbook (.xlsx or .xls) or a CSV file.");
       return;
     }
     setFile(candidate);
     setDiscovery(null);
     setMessage("");
+    setPasswordExpired(false);
     setAiMappingSuggestions([]);
     setAiMappingMessage("");
     setBatchId(null);
@@ -211,14 +214,32 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
     if (!file) return;
     startTransition(async () => {
       setMessage("");
+      setPasswordExpired(false);
       try {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const path = `migration/${crypto.randomUUID()}/${safeName}`;
-        const upload = await createClient()
+        const supabase = createClient();
+        const expiryCheck = await supabase.rpc("password_expiry_status");
+        const expiryStatus = expiryCheck.data as { expired?: boolean } | null;
+        if (!expiryCheck.error && expiryStatus?.expired) {
+          setPasswordExpired(true);
+          setMessage("Your password has expired. Change it in Profile before uploading a workbook.");
+          return;
+        }
+        const upload = await supabase
           .storage.from("migration-source-files")
           .upload(path, file, { upsert: false });
-        if (upload.error)
-          throw new Error("The workbook could not be uploaded. Try again.");
+        if (upload.error) {
+          console.error("[migration] source workbook upload failed", {
+            bucket: "migration-source-files",
+            fileName: file.name,
+            status: upload.error.statusCode,
+            errorName: upload.error.name,
+            message: upload.error.message,
+          });
+          setMessage("Storage rejected the workbook upload. Refresh your sign-in and try again. If the problem continues, contact an administrator.");
+          return;
+        }
         const response = await discoverMigrationWorkbook({
           sourcePath: path,
           sourceFileName: file.name,
@@ -708,13 +729,14 @@ export function MigrationWizard({ importType }: { importType: MigrationImportTyp
         </ol>
       </nav>
       {message && (
-        <p
+        <div
           role="status"
           aria-live="polite"
           className="rounded-lg border border-outline-variant p-3 font-body text-body-sm text-on-surface"
         >
-          {message}
-        </p>
+          <p>{message}</p>
+          {passwordExpired && <Link href="/profile" className="mt-2 inline-flex min-h-10 items-center font-label font-semibold text-brand-blue underline">Open Profile to change your password</Link>}
+        </div>
       )}
       {!discovery && (
         <section
